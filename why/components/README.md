@@ -1,6 +1,6 @@
 # Components
 
-A component is a cohesive part of the compiled cockpit with one responsibility. The [Why standard](https://github.com/please-behave/why/tree/main/standard) defines the structure.
+A component is a cohesive part of the compiled cockpit with one responsibility. The [Why specification](https://github.com/why-first/why/tree/main/spec) defines the structure.
 
 - Every file below `src` and `frontend/src` and every file the Rust sources embed at compile time belongs to exactly one component. Tests are not components; requirements verify them.
 - `files` lists each file by its path from the repository root, without wildcards, so a new file cannot join a component unnoticed. The embedded `frontend/dist` pages are build output and are listed as well.
