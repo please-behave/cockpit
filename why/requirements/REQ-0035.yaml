@@ -1,0 +1,22 @@
+id: REQ-0035
+name: Cockpit Preview Review Sheet
+area: preview
+description: >-
+  The fixture review sheet measures the rendered entries at 1440, 1024, 640 and
+  320 CSS pixels in light and dark themes, with a viewport height of 900 CSS
+  pixels. During measurement it reports the completed count as each frame
+  finishes, which frames are running, and elapsed time for the running batch.
+  The consistency inventory samples both themes at 1440 and 320 CSS pixels.
+  Each volume fixture contributes only its 320-pixel light frame, with at most
+  20 rows spread across the rendered entries. The sheet displays this limit.
+  Volume sampling applies to the inventory while layout measurements cover
+  all rendered entries. Review frames have automatic refresh disabled, and
+  the sheet releases each measurement frame after success or failure. A
+  reviewer can reopen a fixture at a measured width and theme on demand.
+  The sheet labels the deliberate fixture HTTP errors and displays a separate
+  count of unexpected console messages.
+rationale: >-
+  Reviewers can complete a repeatable visual comparison and distinguish regressions
+  from deliberate fixture failures.
+decisions:
+  - why:DEC-0026

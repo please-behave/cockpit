@@ -18,6 +18,7 @@ const reviewFiles = new Map([
   ['/preview/review.css', ['review.css', 'text/css']],
   ['/preview/review.mjs', ['review.mjs', 'text/javascript']],
   ['/preview/review-metrics.mjs', ['review-metrics.mjs', 'text/javascript']],
+  ['/preview/review-diagnostics.mjs', ['review-diagnostics.mjs', 'text/javascript']],
   ['/preview/review-inventory.mjs', ['review-inventory.mjs', 'text/javascript']],
 ]);
 const host = '127.0.0.1';
@@ -61,6 +62,7 @@ async function serve(request, response) {
   const fixture = respond(url);
   if (fixture) {
     if (fixture.delay) await setTimeout(fixture.delay);
+    if (fixture.expectedError) response.setHeader('X-Preview-Expected-Error', fixture.expectedError);
     return send(response, fixture.status, 'application/json', JSON.stringify(fixture.body));
   }
 
@@ -70,7 +72,13 @@ async function serve(request, response) {
     return send(response, 200, types[extname(file)] ?? 'application/octet-stream', await readFile(file));
   }
   const page = pages.get(pathname) ?? 'index.html';
-  return send(response, 200, 'text/html; charset=utf-8', await readFile(join(dist, page)));
+  const html = await readFile(join(dist, page), 'utf8');
+  const referrer = request.headers.referer && new URL(request.headers.referer);
+  const reviewFrame = request.headers['sec-fetch-dest'] === 'iframe' && referrer?.pathname === '/preview/review';
+  const body = reviewFrame
+    ? html.replace('<head>', '<head><script type="module" src="/preview/review-diagnostics.mjs?frame"></script>')
+    : html;
+  return send(response, 200, 'text/html; charset=utf-8', body);
 }
 
 createServer((request, response) => {

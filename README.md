@@ -53,18 +53,20 @@ Open `/preview/review` to see every fixture view in light and dark at widths of
 entries fit in the initial 900-pixel viewport, header and toolbar heights,
 how many rendered entries have wrapped text, and the largest horizontal scroll
 distance in the page or any nested scroll region. Each view lists the entries
-it counts. The frames scroll independently,
-and each row of frames can be scrolled horizontally. The 640-pixel width
+it counts. The sheet releases each measurement frame when it finishes. Select a width and
+theme under a case to reopen its preview in a scrollable frame. The 640-pixel width
 represents 200% zoom in a 1280-pixel window. Compare in the same browser with
 the same settings and fixture data.
 
 The same manifest includes the detail routes and fixed empty, error, long-value
 and volume fixtures. The consistency inventory samples 1440 and 320 CSS pixels
-in both themes, with one 320-pixel light frame per volume fixture. It groups
+in both themes, with up to 20 rows spread across the rendered entries of each
+320-pixel light volume frame. It groups
 outcomes, classifications and object references by
 their computed styling, lists visible time and version formats, and probes
 controls with focus and hover to find popups that repeat visible text. Expand
-an inventory group to see examples and counts for each view.
+an inventory group to see examples and counts for each view. The sheet lists
+expected fixture errors separately from unexpected console messages.
 
 Open `/?preview=volume` (or `/attestations`, `/releases` and `/deployments` with the
 same parameter) to review the volume scenario. A seeded generator builds

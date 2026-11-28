@@ -9,7 +9,8 @@ description: >-
   together with the newest ten entries of CON-0003, CON-0010 and CON-0013.
   Attestations reads CON-0003, Releases reads CON-0010, Deployments reads
   CON-0013, and the Rules list reads CON-0004, CON-0007 and CON-0008.
-  Overview pages make no refresh reads while the tab is hidden. Detail pages have no
+  Overview pages make no refresh reads while the tab is hidden. Frames in the
+  fixture review sheet follow REQ-0035. Detail pages have no
   refresh control. Every view reserves the toolbar row below the header from the
   first render. After a successful read, refreshable views show a status line
   at the end of that row, with a refresh button

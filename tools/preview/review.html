@@ -14,6 +14,8 @@
       <p>Visible entries fit vertically in the viewport and any nested scroll region. Wrapped entries include all rendered
         entries with a field spanning multiple lines. Heights and overflow are in CSS pixels. Overflow is the largest horizontal scroll distance in the page or any nested scroll region.</p>
       <p id="status" role="status">Loading preview cases…</p>
+      <p id="running"></p>
+      <div id="measurement-frames"></div>
       <div class="scroll" role="region" aria-label="Measurements" tabindex="0">
         <table id="measurements">
           <thead>
@@ -30,7 +32,13 @@
       <section id="inventory" aria-labelledby="inventory-heading">
         <h2 id="inventory-heading">Consistency inventory</h2>
         <p>Forms and popups are sampled at 1440 and 320 CSS pixels in both themes. Volume fixtures are sampled at
-          320 CSS pixels in the light theme. Each entry lists the view, width, theme and number of occurrences.</p>
+          320 CSS pixels in the light theme, with up to <span id="volume-sample"></span> rows spread across the rendered entries.
+          Each entry lists the view, width, theme and number of occurrences.</p>
+      </section>
+      <section aria-labelledby="console-heading">
+        <h2 id="console-heading">Console messages</h2>
+        <p id="console-summary">Unexpected console messages (0) · Expected fixture errors (0)</p>
+        <ul id="console-messages"></ul>
       </section>
       <div id="views"></div>
     </main>

@@ -6,11 +6,11 @@ const versionNumber = /(?:v)?[0-9]+(?:\.[0-9]+)+(?:[-+][\w.-]+)?$/i;
 const normalize = text => text.trim().replace(/\s+/g, ' ');
 const localTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'long' });
 
-function* rendered(root) {
+function* rendered(root, omitted) {
   for (const element of children(root)) {
-    if (element.nodeType !== 1 || visitedElements.has(element.localName) || element.hidden) continue;
+    if (element.nodeType !== 1 || visitedElements.has(element.localName) || element.hidden || omitted?.has(element)) continue;
     yield element;
-    yield* rendered(element);
+    yield* rendered(element, omitted);
   }
 }
 
@@ -133,7 +133,16 @@ function focusForProbe(trigger, popup) {
   }
 }
 
-export async function inventory(document) {
+export const volumeSampleSize = 20;
+
+export function omittedVolumeEntries(entries) {
+  if (entries.length <= volumeSampleSize) return new Set();
+  const included = new Set(Array.from({ length: volumeSampleSize },
+    (_, index) => entries[Math.round(index * (entries.length - 1) / (volumeSampleSize - 1))]));
+  return new Set(entries.filter(entry => !included.has(entry)));
+}
+
+export async function inventory(document, omitted) {
   const groups = new Map();
   const styles = new WeakMap();
   const style = element => {
@@ -150,7 +159,7 @@ export async function inventory(document) {
   const seen = new Set();
   function collect(root) {
     const interactive = [];
-    for (const element of rendered(root)) {
+    for (const element of rendered(root, omitted)) {
       if (seen.has(element) || !visible(element, style)) continue;
       seen.add(element);
       const entry = form(element);

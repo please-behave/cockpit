@@ -1,4 +1,4 @@
-export function respond(target: string): { status: number; body: unknown; delay?: number } | undefined;
+export function respond(target: string): { status: number; body: unknown; delay?: number; expectedError?: string } | undefined;
 export const statusPillLabels: readonly string[];
 
 export const fixtureTargets: {

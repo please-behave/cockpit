@@ -91,7 +91,7 @@ export abstract class CockpitView<T = never> extends LitElement {
       this.announced = undefined;
       this.requestUpdate();
       this.startTimer();
-      document.addEventListener('visibilitychange', this.visibility);
+      if (!this.reviewPreview) document.addEventListener('visibilitychange', this.visibility);
     }
     void this.updateComplete.then(() => {
       if (!this.isConnected) return;
@@ -107,9 +107,14 @@ export abstract class CockpitView<T = never> extends LitElement {
     super.disconnectedCallback();
   }
 
+  private get reviewPreview() {
+    return import.meta.env.MODE === 'preview' && document.documentElement.hasAttribute('data-review-frame');
+  }
+
   private startTimer() {
     window.clearInterval(this.timer);
     this.cycleStart = Date.now();
+    if (this.reviewPreview) return;
     this.timer = window.setInterval(() => {
       this.cycleStart = Date.now();
       this.refreshIfVisible();

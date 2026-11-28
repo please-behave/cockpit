@@ -275,9 +275,9 @@ const setHistories = sets.map(({ registration, members, description }) => {
   return [setVersion(registration, memberRules, description)];
 });
 
-const fixtureBindings = [baselineSet, securitySet, markupSet,
-  { source: ruleSource, path: 'sets/missing', id: 'unregistered-set', version: '1.0' },
-].map(({ source, path, id, version }) => {
+const missingSet = { ...identity('sets/missing', 'unregistered-set'), version: '1.0' };
+const missingRule = identity('checks/missing', 'missing');
+const fixtureBindings = [baselineSet, securitySet, markupSet, missingSet].map(({ source, path, id, version }) => {
   const registration = setHistories.flat().find(set =>
     set.source === source && set.path === path && set.id === id && set.version === version,
   );
@@ -330,6 +330,9 @@ const ruleSummaries = rules
 
 const json = (status, body) => ({ status, body });
 const code = (status, value) => json(status, { code: value });
+const expectedError = (status, value, reason) => ({ ...code(status, value), expectedError: reason });
+const matchesIdentity = (fixture, source, path, id) =>
+  fixture.source === source && fixture.path === path && fixture.id === id;
 
 function limitFrom(params) {
   if (!params.has('limit')) return 100;
@@ -617,6 +620,7 @@ function ruleDetail(params) {
   const [source, path, id] = ['source', 'path', 'id'].map(name => params.get(name));
   if (source === null || path === null || id === null) return code(400, 'invalid_rule_identity');
   const versions = rules.find(candidate => candidate[0].source === source && candidate[0].path === path && candidate[0].id === id);
+  if (matchesIdentity(missingRule, source, path, id)) return expectedError(404, 'rule_not_found', 'Missing rule');
   return versions ? json(200, versions) : code(404, 'rule_not_found');
 }
 
@@ -628,7 +632,9 @@ function activityPreview(pathname, searchParams) {
   const preview = searchParams.get('preview');
   searchParams.delete('preview');
   if (preview === 'dashboard-no-activity') return json(200, []);
-  if (preview === 'dashboard-activity-failed' && pathname === '/v0/releases/latest') return code(503, 'ledger_unavailable');
+  if (preview === 'dashboard-activity-failed' && pathname === '/v0/releases/latest') {
+    return expectedError(503, 'ledger_unavailable', 'Failed dashboard activity read');
+  }
   return undefined;
 }
 
@@ -672,6 +678,9 @@ function fixtureResponse({ pathname, searchParams }) {
   if (previewLists.has(pathname)) {
     const preview = searchParams.get('preview');
     if (preview === 'empty') return json(200, []);
+    if (preview === 'error' && pathname === '/v0/attestations') {
+      return expectedError(503, 'ledger_unavailable', 'Attestation list error');
+    }
     if (preview === 'error') return code(503, 'ledger_unavailable');
   }
   const volume = pathname.startsWith('/v0') ? volumeRequest(searchParams) : undefined;
@@ -724,6 +733,7 @@ function fixtureResponse({ pathname, searchParams }) {
     const [source, path, id] = ['source', 'path', 'id'].map(name => searchParams.get(name));
     if (searchParams.size !== 3 || !source || !path || !id) return code(400, 'invalid_rule_set_identity');
     const versions = setHistories.find(([set]) => set.source === source && set.path === path && set.id === id);
+    if (matchesIdentity(missingSet, source, path, id)) return expectedError(404, 'rule_set_not_found', 'Unregistered Rule Set');
     return versions ? json(200, versions) : code(404, 'rule_set_not_found');
   }
   if (pathname === '/v0/rule-sets/compliance') return setCompliance(searchParams);
@@ -770,7 +780,7 @@ export const reviewTargets = {
   rule: `/v0/rules/detail?${new URLSearchParams(identity('reviews/design', 'design-review'))}`,
   ruleLong: `/v0/rules/detail?${new URLSearchParams(identity('checks/long',
     'rule-with-a-very-long-identifier-that-needs-to-wrap-on-narrow-screens'))}`,
-  ruleMissing: `/v0/rules/detail?${new URLSearchParams(identity('checks/missing', 'missing'))}`,
+  ruleMissing: `/v0/rules/detail?${new URLSearchParams(missingRule)}`,
   ruleSet: `/v0/rule-sets/detail?${new URLSearchParams(identity('sets/baseline', 'baseline'))}`,
 };
 

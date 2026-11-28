@@ -341,6 +341,30 @@ test('refreshes every 5 minutes while visible, keeps focus and the active filter
   expect(overview).toHaveBeenCalledTimes(calls);
 });
 
+// Verifies REQ-0035.
+test('review previews read initially and on demand with automatic refresh suspended', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+  vi.stubEnv('MODE', 'preview');
+  document.documentElement.setAttribute('data-review-frame', '');
+  overview.mockResolvedValue(repositories(entry('a/one')));
+  try {
+    const view = await mount();
+    await vi.advanceTimersByTimeAsync(600_000);
+    setVisibility('hidden');
+    await vi.advanceTimersByTimeAsync(600_000);
+    setVisibility('visible');
+    expect(overview).toHaveBeenCalledTimes(1);
+
+    view.refresh();
+    await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2));
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(overview).toHaveBeenCalledTimes(2);
+  } finally {
+    document.documentElement.removeAttribute('data-review-frame');
+    vi.unstubAllEnvs();
+  }
+});
+
 test('does nothing while hidden and refreshes when shown after more than 5 minutes', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   overview.mockResolvedValue(repositories(entry('a/one')));
