@@ -5,9 +5,10 @@ description: >-
   The dashboard answers which repositories need attention and why, and
   provides a link to each repository in the ledger overview (CON-0014).
   The Repository health widget presents the four status counts in one compact
-  row that wraps as space runs out. At desktop widths Repository health and
-  Needs attention stack beside a second column containing Recent activity
-  and the Repository map. At
+  row that wraps as space runs out. At desktop widths Repository health,
+  Needs attention and the Repository map stack in that order in the left
+  column, and Recent activity occupies the right column. Needs attention
+  precedes Recent activity and the Repository map in reading order. At
   narrow widths Repository health, Needs attention, Recent activity and the
   map appear in that order in a single column. At every width the Repository
   health widget uses the palette's blue accent surface for a stronger
@@ -61,12 +62,11 @@ description: >-
   attention, the widget shows an all-clear message and the number checked.
 
   The Repository map presents one chip per repository identity in wrapping
-  lists grouped by the owner segment of the repository identifier. When the
-  overview has multiple organizations, each visible section has a heading
-  below the map heading showing its organization and counts by health across
-  the full overview with the same count wording as the health widget. A
-  single organization has no heading. A missing owner is shown as
-  "No organization" when section headings are present. Sections
+  lists grouped by the owner segment of the repository identifier. Each
+  named organization has a heading below the map heading. When the overview
+  has multiple owner groups, each visible section also shows counts by
+  health across the full overview with the same count wording as the health
+  widget, and a missing owner is labeled "No organization". Sections
   are ordered by their worst health in the overview, then organization
   name. Within a section, chips are ordered by health severity, shortened
   repository name and platform. Text is compared by lower-cased code points,
@@ -75,8 +75,9 @@ description: >-
   An absent or unrecognized value shows every repository. The current filter
   is visible and exposed to assistive
   technology. The map offers a link to clear it and explains when no
-  repository matches. Each chip shows the shared outcome indicator and the
-  repository reference under REQ-0017. Hover, keyboard focus and the first
+  repository matches. Each chip shows the shared outcome indicator and links
+  the repository name alone under REQ-0017. The indicator and name share a
+  baseline and font size. Hover, keyboard focus and the first
   touch tap open the preview. Its controls are keyboard accessible. A second
   tap follows the repository link, as in REQ-0017.
 

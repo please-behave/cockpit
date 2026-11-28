@@ -96,6 +96,7 @@ export class RepositoryMap extends LitElement {
 
   override render() {
     const groups = groupRepositories(this.repositories, this.filter);
+    const showCounts = groups.size > 1;
     const visible = [...groups.values()].filter(group => group.matching.length)
       .sort((left, right) => left.worstRank - right.worstRank || compareText(left.name, right.name));
     return html`
@@ -104,12 +105,12 @@ export class RepositoryMap extends LitElement {
           <div class="organizations">
             ${repeat(visible, group => group.name, group => html`
               <section>
-                ${groups.size > 1 ? html`
+                ${group.name || showCounts ? html`
                   <pb-section>
                     <h3 slot="heading">${group.name || 'No organization'}</h3>
-                    <p slot="count" class="counts">
+                    ${showCounts ? html`<p slot="count" class="counts">
                       ${statuses.map(status => html`<span>${group.counts[status]} ${outcomeLabel(healthStatuses[status].outcome)}</span>`)}
-                    </p>
+                    </p>` : nothing}
                   </pb-section>
                 ` : nothing}
                 <ul role="list">

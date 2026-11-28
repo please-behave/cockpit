@@ -10,10 +10,12 @@ description: >-
   A link without a popup follows on the first tap. The attestation detail shows
   the shortened repository name in its heading and the reference in the
   "Repository" field. Repository references in dashboard widgets and
-  evidence views show organization/repository on one line, linking the
-  repository segment and exposing the canonical reference when shortened
-  or clipped. Where space is constrained, the organization is truncated
-  before the repository segment. The attestation rules table uses the labels
+  evidence views show organization/repository on one line. Inside a group
+  whose heading names the organization, the reference shows the repository
+  name alone. Both forms link the repository segment and expose the
+  canonical reference when shortened or clipped. Where space is constrained,
+  a visible organization is truncated before the repository segment.
+  The attestation rules table uses the labels
   defined in REQ-0010.
 rationale: >-
   Viewers recognize long names quickly without losing the exact reported

@@ -34,7 +34,13 @@ export class RepoChip extends LitElement {
       }
 
       .chip:hover { background: var(--surface-hover); }
-      .chip > pb-status-pill { flex: none; }
+      .chip > pb-status-pill { display: flex; flex: none; }
+      .chip a.repository-name {
+        display: inline-block;
+        /* Keep the text baseline while clipping long names to an ellipsis. */
+        overflow: clip;
+        font-size: var(--type-meta);
+      }
 
       .preview-name { font-weight: var(--weight-semibold); }
 
@@ -60,14 +66,14 @@ export class RepoChip extends LitElement {
     return html`
       <span class="chip">
         <pb-status-pill .status=${outcome}></pb-status-pill>
-        ${repositoryReference(repository, html`
+        ${repositoryReference(repository, { showOwner: false, preview: html`
           <div class="preview" slot="preview">
             <span class="preview-name">${repository}</span>
             ${completedRuleSetChips(completedSets ?? [])}
             ${entry.latest_check?.overall === outcome ? nothing : html`<div>${repositoryVerdict(entry)}</div>`}
             ${repositoryEvidence(entry)}
           </div>
-        `)}
+        ` })}
       </span>
     `;
   }

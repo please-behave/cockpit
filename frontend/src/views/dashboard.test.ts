@@ -117,12 +117,11 @@ test('counts the overview and composes the widgets in reading order', async () =
   overview.mockResolvedValue(fixtures);
   const view = await mount();
   const root = view.shadowRoot!;
-  const columns = root.querySelector('.widgets')!.children;
-  expect(Array.from(columns, column => Array.from(column.children, node => node.localName))).toEqual([
-    ['pb-widget', 'pb-needs-attention'],
-    ['pb-activity-feed', 'pb-repository-map'],
+  const widgets = root.querySelector('.widgets')!.children;
+  expect(Array.from(widgets, widget => widget.localName)).toEqual([
+    'pb-widget', 'pb-needs-attention', 'pb-activity-feed', 'pb-repository-map',
   ]);
-  const health = columns[0].firstElementChild!;
+  const health = widgets[0];
   expect(health.getAttribute('heading')).toBe('Repository health');
   expect(health.hasAttribute('prominent')).toBe(true);
   const row = health.querySelector('ul.status-counts[role="list"]')!;
@@ -133,6 +132,17 @@ test('counts the overview and composes the widgets in reading order', async () =
   expect(names(view)).toHaveLength(fixtures.repositories.length);
   expect(names(view)).toHaveLength(new Set(names(view)).size);
   expect(names(view)).not.toContain('github.com/acme/archived');
+});
+
+// Verifies REQ-0019. JSDOM does not lay out grids, so check the desktop CSS.
+test('assigns the dashboard widgets to desktop columns', () => {
+  const styles = DashboardView.styles.at(-1)!.cssText;
+  const desktop = styles.slice(styles.indexOf('@media (min-width: 56rem)'));
+  expect(desktop).toMatch(/grid-template-areas:\s*"health activity"\s*"attention activity"\s*"map activity";/);
+  expect(desktop).toMatch(/\.widgets > pb-widget\s*\{ grid-area: health; \}/);
+  expect(desktop).toMatch(/\.widgets > pb-needs-attention\s*\{ grid-area: attention; \}/);
+  expect(desktop).toMatch(/\.widgets > pb-activity-feed\s*\{ grid-area: activity; \}/);
+  expect(desktop).toMatch(/\.widgets > pb-repository-map\s*\{ grid-area: map; \}/);
 });
 
 const activityFixtures = {

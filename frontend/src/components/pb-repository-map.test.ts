@@ -94,13 +94,15 @@ test('breaks case-only ties by original code points in organization, repository 
   expect(chips.map(chip => chip.entry)).toEqual([entries[3], entries[4], entries[2], entries[1], entries[0]]);
 });
 
-test('omits the organization heading for an overview with one organization', async () => {
+test('names a single organization above its repository names without repeating health counts', async () => {
   const { repositories: single } = respond(
     fixtureTargets.repositoryOverview + '?preview=dashboard-single-organization',
   )!.body as RepositoryOverview;
   const { root, chips } = await mount(single);
-  expect(root.querySelector('h3')).toBeNull();
+  expect(root.querySelector('h3')?.textContent).toBe('acme');
+  expect(root.querySelector('.counts')).toBeNull();
   expect(chips).toHaveLength(single.length);
+  expect(chips.every(chip => !chip.shadowRoot!.querySelector('.repository-prefix'))).toBe(true);
 });
 
 test.each([
@@ -119,7 +121,7 @@ test.each([
   expect(outcome?.querySelector('pb-icon')?.getAttribute('name')).toBe(icon);
   expect(outcome?.querySelector('.pill span')?.textContent).toBe(health);
   expect(link.textContent).toBe(name);
-  expect(chip.shadowRoot!.querySelector('.repository-prefix')?.textContent).toBe('acme/');
+  expect(chip.shadowRoot!.querySelector('.repository-prefix')).toBeNull();
   expect(link.getAttribute('aria-label')).toBe(repository);
   expect(link.getAttribute('href')).toBe(repositoryPath(repository));
   expect(preview.querySelector('.preview-name')?.textContent).toBe(repository);

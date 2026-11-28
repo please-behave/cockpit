@@ -59,7 +59,19 @@ export class DashboardView extends CockpitView<DashboardData> {
       }
 
       @media (min-width: 56rem) {
-        .widgets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .widgets {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          grid-template-rows: auto auto 1fr;
+          grid-template-areas:
+            "health activity"
+            "attention activity"
+            "map activity";
+        }
+
+        .widgets > pb-widget { grid-area: health; }
+        .widgets > pb-needs-attention { grid-area: attention; }
+        .widgets > pb-activity-feed { grid-area: activity; }
+        .widgets > pb-repository-map { grid-area: map; }
       }
     }
   `];
@@ -155,15 +167,11 @@ export class DashboardView extends CockpitView<DashboardData> {
 
     return html`
       <div class="widgets">
-        <div class="widget-column">
-          ${health}
-          <pb-needs-attention .repositories=${repositories}></pb-needs-attention>
-        </div>
-        <div class="widget-column">
-          <pb-activity-feed .entries=${activity} .failed=${activityFailed}></pb-activity-feed>
-          <pb-repository-map .repositories=${repositories} .filter=${filter} .setsByRepository=${setsByRepository}
-            .link=${clearFilter}></pb-repository-map>
-        </div>
+        ${health}
+        <pb-needs-attention .repositories=${repositories}></pb-needs-attention>
+        <pb-activity-feed .entries=${activity} .failed=${activityFailed}></pb-activity-feed>
+        <pb-repository-map .repositories=${repositories} .filter=${filter} .setsByRepository=${setsByRepository}
+          .link=${clearFilter}></pb-repository-map>
       </div>
     `;
   }

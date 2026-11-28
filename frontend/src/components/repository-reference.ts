@@ -46,9 +46,12 @@ export const repositoryReferenceStyles = css`
   }
 `;
 
-export function repositoryReference(repository: string, preview?: TemplateResult) {
+export function repositoryReference(
+  repository: string,
+  { preview, showOwner = true }: { preview?: TemplateResult; showOwner?: boolean } = {},
+) {
   const name = shortName(repository);
-  const owner = ownerName(repository);
+  const owner = showOwner ? ownerName(repository) : '';
   const prefix = owner ? `${owner}/` : '';
   return html`<span class="repository-reference">${owner
     ? html`<span class="repository-prefix" aria-hidden="true"><span class="repository-owner">${owner}</span>/</span>`

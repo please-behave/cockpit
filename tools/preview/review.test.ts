@@ -73,6 +73,24 @@ test('counts only entries that fit completely between the viewport edges', () =>
   expect(fullyVisible(rect(21, 100.001), 20, 100)).toBe(true);
 });
 
+test('inventories repository links with and without an organization prefix', async () => {
+  const fixture = document.createElement('div');
+  fixture.innerHTML = `
+    <span class="repository-reference"><span class="repository-prefix">acme/</span><a href="/repositories/detail" style="border-radius: 3px">one</a></span>
+    <span class="repository-reference"><a href="/repositories/detail" style="border-radius: 12px">two</a></span>`;
+  document.body.append(fixture);
+  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([rect(0, 25)] as unknown as DOMRectList);
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+  try {
+    const { groups } = await inventory(document);
+    expect(groups.filter(group => group.category === 'Object references').map(group => group.example))
+      .toEqual(['acme/one', 'two']);
+  } finally {
+    vi.restoreAllMocks();
+    fixture.remove();
+  }
+});
+
 test('distinguishes a second line from mixed font sizes and zero-width fragments', () => {
   expect(spansLines([rect(3, 15), rect(1, 17), rect(20, 30, 0)])).toBe(false);
   expect(spansLines([rect(3, 15), rect(16, 26)])).toBe(true);

@@ -169,10 +169,8 @@ export async function inventory(document, omitted) {
         const radius = [css.borderTopLeftRadius, css.borderTopRightRadius, css.borderBottomRightRadius,
           css.borderBottomLeftRadius];
         const corners = new Set(radius).size === 1 ? radius[0] : radius.join(' / ');
-        const reference = role === 'Repository' && element.closest('.repository-reference');
-        const text = reference
-          ? `${label(reference.querySelector('.repository-prefix'))}${label(element)}`
-          : label(element);
+        const prefix = role === 'Repository' && element.closest('.repository-reference')?.querySelector('.repository-prefix');
+        const text = (prefix ? label(prefix) : '') + label(element);
         add(category, `${role} · radius ${corners} · border ${border(css)} · background ${css.backgroundColor} · weight ${css.fontWeight}`,
           text);
       }
