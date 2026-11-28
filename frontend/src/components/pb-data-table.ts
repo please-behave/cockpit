@@ -162,10 +162,13 @@ export class DataTable<Row extends DataTableRow = DataTableRow> extends LitEleme
         vertical-align: baseline;
       }
 
-      caption {
+      caption, thead th, th[scope='rowgroup'] {
         font-weight: var(--weight-semibold);
-        overflow-wrap: anywhere;
       }
+
+      caption { overflow-wrap: anywhere; }
+
+      tbody th[scope='row'] { font-weight: normal; }
 
       .assistive {
         position: absolute;

@@ -4,7 +4,14 @@ import {
 } from '../api/client';
 import { CockpitApp } from '../components/app';
 import type { DataTable } from '../components/pb-data-table';
+import { controlStyles } from '../styles/controls';
 import { RulesView } from './rules';
+
+// Verifies REQ-0015 and REQ-0026.
+test('keeps control labels regular and inherits that weight for native control values', () => {
+  expect(controlStyles.cssText).toMatch(/label\s*{\s*font-weight: normal/);
+  expect(controlStyles.cssText).toMatch(/input, select, button\s*{[^}]*font: inherit/);
+});
 
 const scan = { through: 1795334400123456, registrations: 300 };
 const source = 'github.com/team/catalog+more';
@@ -66,7 +73,7 @@ function groups(root: ShadowRoot) {
 }
 
 function labels(root: ShadowRoot) {
-  return groups(root).map(group => group.querySelector('summary strong')?.textContent);
+  return groups(root).map(group => group.querySelector('summary > .strong')?.textContent);
 }
 
 function ruleNames(group: HTMLDetailsElement) {

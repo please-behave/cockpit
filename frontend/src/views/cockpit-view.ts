@@ -30,12 +30,20 @@ export abstract class CockpitView<T = never> extends LitElement {
         margin-block: 0;
         overflow-wrap: anywhere;
         font-size: var(--type-heading);
+        font-weight: var(--weight-semibold);
         line-height: var(--line-heading);
       }
 
       h2, h3 { line-height: var(--line-heading); }
-      h2 { font-size: var(--type-section); }
-      h3 { font-size: var(--type-subsection); }
+      h2 {
+        font-size: var(--type-section);
+        font-weight: var(--weight-semibold);
+      }
+
+      h3 {
+        font-size: var(--type-subsection);
+        font-weight: var(--weight-semibold);
+      }
 
       p, .plain-text { max-inline-size: var(--measure-prose); }
 

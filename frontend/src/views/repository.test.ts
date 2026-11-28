@@ -5,7 +5,8 @@ import type { Deployment, RepositoryRuleSets, Summary } from '../api/client';
 import { CockpitApp } from '../components/app';
 import type { DataTable } from '../components/pb-data-table';
 import type { RelativeTime } from '../components/pb-relative-time';
-import type { RuleSetChip } from '../components/pb-rule-set-chip';
+import { ruleSetChipStyles, type RuleSetChip } from '../components/pb-rule-set-chip';
+import { ruleSetListStyles } from '../components/pb-rule-set-summary';
 import type { RuleSetSummary } from '../components/pb-rule-set-summary';
 import type { StatusPill } from '../components/pb-status-pill';
 import type { Tooltip } from '../components/pb-tooltip';
@@ -88,7 +89,17 @@ test.each([repositoryPath(repository), '/releases/repository?repository=github.c
 
 test('lists only this repository’s completed sets with links to their bound versions', async () => {
   const { root } = await open(repositoryPath(repository));
-  const chips = [...root.querySelectorAll<RuleSetChip>('[aria-labelledby="completed-rule-sets"] pb-rule-set-chip')];
+  const list = root.querySelector('[aria-labelledby="completed-rule-sets"] ul.rule-sets.row')!;
+  const chips = [...list.querySelectorAll<RuleSetChip>('li > pb-rule-set-chip[wrap]')];
+  expect(list.getAttribute('role')).toBe('list');
+  expect(ruleSetListStyles.cssText).toMatch(/list-style: none/);
+  expect(ruleSetListStyles.cssText).toMatch(/\.rule-sets\.row\s*{\s*display: flex;\s*flex-wrap: wrap;/);
+  expect(ruleSetListStyles.cssText).toContain('--rule-set-chip-link-decoration: none');
+  expect(ruleSetChipStyles.cssText).toContain('text-decoration: var(--rule-set-chip-link-decoration, underline)');
+  for (const chip of chips) {
+    await chip.updateComplete;
+    expect(chip.shadowRoot!.querySelector('a.chip')?.getAttribute('href')).toBe(chip.href);
+  }
   const completed = respond('/v0/repositories/completed-rule-sets')!.body as RepositoryRuleSets[];
   const sets = completed.find(entry => entry.repository === repository)!.sets;
   expect(chips).toHaveLength(3);

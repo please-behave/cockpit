@@ -15,7 +15,10 @@ description: >-
   Case-insensitive search matches rule names, rule IDs, set names and IDs,
   and source or bound repositories. It opens matching groups and shows only
   those groups. Viewers can combine search with a rule-kind filter and a
-  Rule Set or local filter using labeled native controls. Search covers all
+  Rule Set or local filter using labeled native controls. Control labels and
+  values and table cell text, including rule links, use regular weight.
+  Section and group headings, column headers and outcomes use semibold weight.
+  Search covers all
   registry pages, and the view reveals groups and their rules in batches.
   Within a group, rule summaries retain ledger order and show a link named
   with the display name or ID and version as "Name · major.minor", the reported owner, and the description.

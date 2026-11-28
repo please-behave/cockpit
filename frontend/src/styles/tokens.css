@@ -15,6 +15,8 @@
     --accent-focus: light-dark(#2563EB, #7BAAFF);
     --accent-fill: light-dark(#1C56BD, var(--accent-link));
     --accent-text: var(--surface);
+    --refresh-arc-track: var(--border);
+    --refresh-arc-progress: var(--accent-fill);
     --accent-surface: light-dark(#EAF2FF, #243653);
 
     --surface-hover: var(--accent-surface);
@@ -82,6 +84,7 @@
     --content-width-wide: 88rem;
     --content-width-detail: 64rem;
     --measure-prose: 70ch;
+    --rule-set-chip-max-inline-size: 16rem;
 
     --cell-padding-block: var(--space-1);
     --control-padding-block: var(--space-1);
@@ -128,6 +131,9 @@
     :root {
       --accent-link: LinkText;
       --accent-link-hover: LinkText;
+      --refresh-arc-track: GrayText;
+      --refresh-arc-progress: Highlight;
+      --refresh-icon: ButtonText;
       --nav-hover-surface: Canvas;
       --border: CanvasText;
       --border-subtle: CanvasText;

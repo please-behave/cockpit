@@ -14,11 +14,22 @@ export const ruleSetListStyles = css`
       padding: 0;
       list-style: none;
     }
+
+    .rule-sets.row {
+      display: flex;
+      flex-wrap: wrap;
+      --rule-set-chip-link-decoration: none;
+    }
+
+    .rule-sets.row > li {
+      min-inline-size: 0;
+      max-inline-size: min(100%, var(--rule-set-chip-max-inline-size));
+    }
   }
 `;
 
-export function completedRuleSetChips(sets: readonly CompletedRuleSet[]) {
-  return sets.length ? html`<ul class="rule-sets" role="list">
+export function completedRuleSetChips(sets: readonly CompletedRuleSet[], layout: 'stack' | 'row' = 'stack') {
+  return sets.length ? html`<ul class=${layout === 'row' ? 'rule-sets row' : 'rule-sets'} role="list">
     ${sets.map(set => html`<li><pb-rule-set-chip wrap .label=${versionedName(set.name, set.version)}
       .href=${ruleSetPath(set, set.version)}></pb-rule-set-chip></li>`)}
   </ul>` : nothing;

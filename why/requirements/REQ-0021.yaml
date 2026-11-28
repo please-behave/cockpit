@@ -12,6 +12,8 @@ description: >-
   overall outcome (REQ-0016) are the first two columns and fit without
   horizontal scrolling at 320 and 640 CSS pixels. The row also shows the
   first seven characters of the commit. Cells in each row share a baseline.
+  Column headers and outcome labels use semibold weight. Other cell text
+  and links use regular weight.
   The repository link exposes the canonical value when shortened or clipped.
   A tooltip and assistive technology
   expose the full value of a shortened commit. The commit links to github.com

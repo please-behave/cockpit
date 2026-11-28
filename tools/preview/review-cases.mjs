@@ -2,7 +2,7 @@ import { reviewTargets } from './fixtures.mjs';
 
 const tableRows = 'tbody > tr:has(td)';
 const dashboardEntries = 'pb-stat-tile, li:has(> .reason, > .fact), li:has(> pb-repo-chip)';
-const repositoryEntries = `.sets > li, ${tableRows}`;
+const repositoryEntries = `.rule-sets > li, ${tableRows}`;
 
 // A heavy case renders thousands of entries, so the review sheet measures its frames one at a time.
 // Select the primary entries in every route and fixture state, including open shadow roots.

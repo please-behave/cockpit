@@ -33,6 +33,8 @@ test('exposes a named table with column and optional row headers in a focusable 
   expect([...root.querySelectorAll('thead th[scope="col"]')].map(cell => cell.textContent))
     .toEqual(['Status', 'Check', 'Details']);
   expect(root.querySelector('tbody th[scope="row"]')?.textContent).toBe('Format');
+  expect(DataTable.styles.cssText).toMatch(/thead th, th\[scope='rowgroup'\]\s*{\s*font-weight: var\(--weight-semibold\)/);
+  expect(DataTable.styles.cssText).toMatch(/tbody th\[scope='row'\]\s*{\s*font-weight: normal/);
   expect(root.querySelector('tbody td pb-status-pill')).not.toBeNull();
   expect(root.querySelector('tbody td a')?.getAttribute('href')).toBe('/attestations');
 

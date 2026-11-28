@@ -75,7 +75,7 @@ test('requests a refresh and ignores clicks while busy', async () => {
   expect(refresh).toHaveBeenCalledTimes(1);
 });
 
-const ring = (status: RefreshStatus) => status.shadowRoot!.querySelector<SVGElement>('.ring')!;
+const arc = (status: RefreshStatus) => status.shadowRoot!.querySelector<SVGPathElement>('.arc-progress')!;
 const select = (status: RefreshStatus) => status.shadowRoot!.querySelector('select')!;
 
 // Verifies REQ-0020.
@@ -107,6 +107,8 @@ test('uses the shared icon control focus ring on the interval select itself', as
   expect(status.shadowRoot!.querySelector('button')?.matches('.icon-control')).toBe(true);
   const css = RefreshStatus.styles.toString();
   expect(css).toMatch(/\.icon-control:focus-visible\s*{\s*outline: var\(--focus-ring\);/);
+  expect(css).toMatch(/\.icon-control\s*{\s*background: var\(--surface\);/);
+  expect(css).toMatch(/\.icon-control:hover\s*{\s*background: var\(--surface-hover\);/);
   expect(css).toMatch(/select\.icon-control\s*{\s*appearance: none;/);
 });
 
@@ -129,7 +131,7 @@ test.each([
   ['middle', 15_000, 30_000, -15_000],
   ['end', 30_000, 30_000, -30_000],
   ['past the end', 45_000, 30_000, -30_000],
-])('fills the ring over the interval: %s', async (_name, elapsed, interval, delay) => {
+])('fills the arrow arc over the interval: %s', async (_name, elapsed, interval, delay) => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now });
   const status = new RefreshStatus();
   status.updatedAt = now;
@@ -137,34 +139,44 @@ test.each([
   status.cycleStart = now.getTime() - elapsed;
   document.body.append(status);
   await status.updateComplete;
-  expect(ring(status).style.getPropertyValue('--ring-duration')).toBe(`${interval}ms`);
-  expect(Number.parseFloat(ring(status).style.getPropertyValue('--ring-delay')) || 0).toBe(delay);
-  expect(ring(status).getAttribute('aria-hidden')).toBe('true');
+  const sheet = status.shadowRoot!.adoptedStyleSheets.at(-1)!;
+  const timing = (sheet.cssRules[0] as CSSStyleRule).style;
+  expect(timing.getPropertyValue('--arc-duration')).toBe(`${interval}ms`);
+  expect(Number.parseFloat(timing.getPropertyValue('--arc-delay')) || 0).toBe(delay);
+  expect(arc(status).hasAttribute('style')).toBe(false);
 });
 
 // Verifies REQ-0020.
-test('restarts the ring when a new interval begins', async () => {
+test('restarts the fill when a new cycle begins or the interval changes', async () => {
   const status = await mount(new Date());
-  const first = ring(status);
+  const first = arc(status);
   status.cycleStart += 1000;
   await status.updateComplete;
-  expect(ring(status)).not.toBe(first);
+  const second = arc(status);
+  expect(second).not.toBe(first);
+  status.interval = 10_000;
+  await status.updateComplete;
+  expect(arc(status)).not.toBe(second);
 });
 
 // Verifies REQ-0020.
-test('moves the ring in steps with reduced motion and uses no other animation on it', () => {
+test('moves the arc fill in steps and keeps the busy arrow still with reduced motion', () => {
   const css = RefreshStatus.styles.toString();
   const reduced = css.slice(css.indexOf('prefers-reduced-motion'));
-  expect(reduced).toMatch(/\.ring circle\s*{\s*animation-timing-function: steps\(\d+\)/);
+  expect(reduced).toMatch(/\.arc-progress\s*{\s*animation-timing-function: steps\(\d+\)/);
+  expect(reduced).toMatch(/\.busy svg\.icon\s*{\s*animation: none/);
 });
 
 // Verifies REQ-0020.
-test('insets the entire progress stroke from each edge of the refresh button', async () => {
-  const svg = ring(await mount(new Date()));
-  const [, , width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number);
-  const circle = svg.querySelector('circle')!;
-  const x = Number(circle.getAttribute('cx'));
-  const y = Number(circle.getAttribute('cy'));
-  const outerRadius = Number(circle.getAttribute('r')) + Number(circle.getAttribute('stroke-width')) / 2;
-  expect(Math.min(x, y, width - x, height - y) - outerRadius).toBeGreaterThanOrEqual(3);
+test('fills along the muted arrow arc inside one decorative icon', async () => {
+  const status = await mount(new Date());
+  const path = arc(status);
+  const button = status.shadowRoot!.querySelector('button')!;
+  const icon = button.querySelector('svg')!;
+  expect(icon.getAttribute('aria-hidden')).toBe('true');
+  expect(path.namespaceURI).toBe('http://www.w3.org/2000/svg');
+  expect(path.getAttribute('d')).toBe(icon.querySelector('.arc-track')!.getAttribute('d'));
+  expect(path.getAttribute('pathLength')).toBe('100');
+  expect(button.querySelectorAll('svg')).toHaveLength(1);
+  expect(button.querySelector('circle')).toBeNull();
 });

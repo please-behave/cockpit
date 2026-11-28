@@ -33,8 +33,9 @@ description: >-
   provides space for view-specific controls and the refresh status of REQ-0020.
   At narrow widths the header uses tighter spacing and the reserved toolbar
   row fits the refresh controls without adding an empty row. The theme toggle,
-  refresh button and interval menu share a size and surface treatment, with
-  larger targets for coarse pointers. The interval menu uses a custom indicator
+  refresh button and interval menu share a size, with larger targets for
+  coarse pointers. The refresh button and interval menu use the page surface
+  as specified in REQ-0020. The interval menu uses a custom indicator
   and the same visible focus ring as the buttons in both themes and forced colors.
   The current segment uses the page surface and semibold text so it is
   distinguishable beyond color alone. It exposes aria-current="page",

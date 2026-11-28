@@ -25,7 +25,7 @@ export const ruleSetChipStyles = css`
     }
 
     a.chip {
-      text-decoration: underline;
+      text-decoration: var(--rule-set-chip-link-decoration, underline);
       text-underline-offset: 0.15em;
     }
 
@@ -51,7 +51,7 @@ export class RuleSetChip extends LitElement {
     @layer components {
       :host {
         display: block;
-        max-inline-size: min(100%, 16rem);
+        max-inline-size: min(100%, var(--rule-set-chip-max-inline-size));
       }
 
       pb-tooltip { display: block; }

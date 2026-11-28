@@ -13,14 +13,10 @@ export function updatedText(then: Date, now: Date): string {
   return `Updated ${seconds < 60 ? 'a few seconds ago' : relativeTime(then, now)}`;
 }
 
-const refreshIcon = svg`
-  <path d="M20 12a8 8 0 1 1-2.35-5.65"/>
-  <path d="M20 4v5h-5"/>
-`;
+const refreshArc = 'M20 12a8 8 0 1 1-0.5-2.78';
+const progressSteps = 10;
 
-const ringSteps = 10;
-
-/** The age of the data, the refresh button with a progress ring towards the next refresh and the interval menu. */
+/** Data age, manual refresh with interval progress, and interval selection. */
 export class RefreshStatus extends LitElement {
   static override properties = {
     updatedAt: { attribute: false },
@@ -45,8 +41,12 @@ export class RefreshStatus extends LitElement {
         align-items: center;
       }
 
-      button {
-        position: relative;
+      .icon-control {
+        background: var(--surface);
+      }
+
+      .icon-control:hover {
+        background: var(--surface-hover);
       }
 
       button[aria-disabled='true'] {
@@ -59,22 +59,18 @@ export class RefreshStatus extends LitElement {
         block-size: auto;
       }
 
-      svg.ring {
-        position: absolute;
-        inset: 0;
-        inline-size: 100%;
-        block-size: 100%;
-        transform: rotate(-90deg);
-        pointer-events: none;
-      }
+      .arc-track { stroke: var(--refresh-arc-track); }
 
-      .ring circle {
-        fill: none;
-        stroke: var(--accent-fill);
+      .arc-progress {
+        stroke: var(--refresh-arc-progress);
+        stroke-linecap: butt;
         stroke-dasharray: 100;
         stroke-dashoffset: 100;
-        animation: fill var(--ring-duration, 0s) linear var(--ring-delay, 0s) 1 forwards;
+        animation: fill var(--arc-duration, 0s) linear var(--arc-delay, 0s) 1 forwards;
       }
+
+      .busy .arc-track { stroke: currentColor; }
+      .busy .arc-progress { visibility: hidden; }
 
       @keyframes fill {
         to { stroke-dashoffset: 0; }
@@ -105,7 +101,7 @@ export class RefreshStatus extends LitElement {
       }
 
       .busy svg.icon {
-        color: var(--accent-fill);
+        color: var(--refresh-arc-progress);
         animation: spin 1s linear infinite;
       }
 
@@ -114,8 +110,12 @@ export class RefreshStatus extends LitElement {
       }
 
       @media (forced-colors: active) {
-        .busy svg.icon { color: inherit; }
-        .ring circle { stroke: currentColor; }
+        svg.icon { forced-color-adjust: none; color: var(--refresh-icon); }
+
+        .icon-control:hover:not(:focus-visible) {
+          outline: 1px solid var(--border);
+          outline-offset: -1px;
+        }
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -123,8 +123,8 @@ export class RefreshStatus extends LitElement {
           animation: none;
         }
 
-        .ring circle {
-          animation-timing-function: steps(${ringSteps});
+        .arc-progress {
+          animation-timing-function: steps(${progressSteps});
         }
       }
 
@@ -144,7 +144,7 @@ export class RefreshStatus extends LitElement {
   /** Time in milliseconds since the epoch at which the current interval started. */
   declare cycleStart: number;
   private timer?: number;
-  private ringDelay = 0;
+  private arcTiming?: CSSStyleDeclaration;
 
   constructor() {
     super();
@@ -164,16 +164,20 @@ export class RefreshStatus extends LitElement {
     super.disconnectedCallback();
   }
 
-  protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('cycleStart') || changed.has('interval')) {
-      this.ringDelay = -Math.min(Math.max(Date.now() - this.cycleStart, 0), this.interval);
-    }
-  }
+  protected override updated(changed: PropertyValues<this>) {
+    const root = this.shadowRoot!;
+    if (!(changed.has('cycleStart') || changed.has('interval')) || !root.adoptedStyleSheets) return;
 
-  protected override updated() {
-    const ring = this.renderRoot.querySelector<SVGElement>('.ring');
-    ring?.style.setProperty('--ring-duration', `${this.interval}ms`);
-    ring?.style.setProperty('--ring-delay', `${this.ringDelay}ms`);
+    if (!this.arcTiming) {
+      const sheet = new CSSStyleSheet();
+      sheet.insertRule('.arc-progress {}');
+      this.arcTiming = (sheet.cssRules[0] as CSSStyleRule).style;
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    }
+
+    const elapsed = Math.min(Math.max(Date.now() - this.cycleStart, 0), this.interval);
+    this.arcTiming.setProperty('--arc-duration', `${this.interval}ms`);
+    this.arcTiming.setProperty('--arc-delay', `${-elapsed}ms`);
   }
 
   private chooseInterval(event: Event) {
@@ -193,12 +197,14 @@ export class RefreshStatus extends LitElement {
         <pb-tooltip external-trigger description="Refresh">
           <button type="button" class=${this.busy ? 'icon-control busy' : 'icon-control'} aria-label="Refresh"
             aria-disabled=${this.busy ? 'true' : 'false'} @click=${this.refresh}>
-            ${keyed(this.cycleStart, html`
-              <svg class="ring" viewBox="0 0 32 32" aria-hidden="true">
-                <circle cx="16" cy="16" r="11" stroke-width="2" pathLength="100"/>
-              </svg>`)}
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${refreshIcon}</svg>
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="arc-track" d=${refreshArc}/>
+              ${keyed(`${this.cycleStart}:${this.interval}`, svg`
+                <path class="arc-progress" d=${refreshArc} pathLength="100"/>
+              `)}
+              <path d="M20 4v5h-5"/>
+            </svg>
           </button>
         </pb-tooltip>
         <pb-tooltip external-trigger .description=${`Refresh every ${refreshIntervalLabel(this.interval)}`}>

@@ -216,9 +216,9 @@ export class RulesView extends CockpitView<Registry> {
     return html`
       <details class=${setGroup ? 'disclosure set' : 'disclosure local'} ?open=${open}>
         <summary>
-          <strong>${setGroup
+          <span class="strong">${setGroup
             ? html`<a data-route href=${ruleSetPath(setGroup.set)}>${versionedName(group.label, setGroup.set.version)}</a>`
-            : group.label}</strong>
+            : group.label}</span>
           ${setGroup ? html`
             <span class="facts">
               <span>${countLabel(setGroup.set.member_count, 'rule', 'rules')}</span>

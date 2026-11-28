@@ -26,12 +26,14 @@ description: >-
   offers 10 seconds, 30 seconds, 1 minute, 2 minutes and 5 minutes, with 5
   minutes as the default. The choice applies to all refreshable views, is kept
   in the browser's local storage under one key and falls back to the default
-  when storage is missing or fails. A ring around the refresh icon fills slowly
-  in the accent color towards the next refresh and empties after it, at every
-  interval. The ring leaves a visible gap to the button edge and is legible
-  in both themes and forced colors. It is decorative, uses no other animation
-  and advances in steps when reduced motion is requested. Nothing else blinks or moves because of
-  the interval. A refresh replaces content in place and keeps keyboard
+  when storage is missing or fails. The refresh button and interval menu use
+  the page background with visible hover and keyboard focus states. The
+  circular arrow's arc fills with the accent color over a muted track towards
+  the next refresh and resets when a new interval starts. The arc is
+  decorative and remains legible in both themes and forced colors. During a
+  read the arrow shows the busy state. With reduced motion, the fill advances
+  in steps and the busy arrow is stationary. Nothing else blinks or moves
+  because of the interval. A refresh replaces content in place and keeps keyboard
   focus, scroll position, the list's sort order and loaded pages, and the
   dashboard's active status filter. Repository rows and chips are identified
   by repository key (the repository and platform from CON-0014). If a

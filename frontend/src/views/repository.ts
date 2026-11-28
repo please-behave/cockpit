@@ -7,14 +7,13 @@ import '../components/pb-commit-link';
 import type { DataTableColumn } from '../components/pb-data-table';
 import '../components/pb-data-table';
 import '../components/pb-empty-state';
-import { versionedName } from '../components/pb-rule-set-chip';
+import { completedRuleSetChips, ruleSetListStyles } from '../components/pb-rule-set-summary';
 import { shortName } from '../components/pb-short-name';
 import '../components/pb-status-pill';
 import '../components/pb-relative-time';
 import { CockpitView } from './cockpit-view';
 import { compareEvidence, deploymentTableStyles, repositoryDeploymentTable, targetLabel } from './deployment-table';
 import { releaseTable } from './releases';
-import { ruleSetPath } from './router';
 
 const historyLimit = 100;
 const attestationColumns: DataTableColumn[] = [
@@ -57,7 +56,7 @@ function attestationRow(summary: Summary) {
 export class RepositoryView extends CockpitView<RepositoryData> {
   static override properties = { repository: { attribute: false } };
 
-  static override styles = [CockpitView.styles as CSSResult, deploymentTableStyles, css`
+  static override styles = [CockpitView.styles as CSSResult, deploymentTableStyles, ruleSetListStyles, css`
     @layer components {
       .canonical { margin-block: var(--space-2) 0; }
       section { margin-block-start: var(--space-6); }
@@ -115,10 +114,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   private ruleSets(sets: CompletedRuleSet[]) {
-    return sets.length ? html`<ul class="sets" role="list">${sets.map(set => html`
-      <li><pb-rule-set-chip .label=${versionedName(set.name, set.version)}
-        .href=${ruleSetPath(set, set.version)}></pb-rule-set-chip></li>
-    `)}</ul>` : html`<p>No completed Rule Sets.</p>`;
+    return sets.length ? completedRuleSetChips(sets, 'row') : html`<p>No completed Rule Sets.</p>`;
   }
 
   private currentDeployments(entries: Deployment[]) {

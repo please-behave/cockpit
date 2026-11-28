@@ -2,9 +2,7 @@ import { css } from 'lit';
 
 export const controlStyles = css`
   @layer components {
-    label {
-      font-weight: var(--weight-semibold);
-    }
+    label { font-weight: normal; }
 
     input, select, button {
       box-sizing: border-box;
