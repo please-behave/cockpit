@@ -1,6 +1,6 @@
 # Release Detail
 
-`GET /v0/releases/detail?repository=<repository>&version=<version>` returns
+`GET /v1/releases/detail?repository=<repository>&version=<version>` returns
 HTTP 200 and the JSON object from `ledger:CON-0019` unchanged. See the
 [response schema](release.schema.json). The release carries its version,
 commit, receipt time and the sender with its authentication method. Its

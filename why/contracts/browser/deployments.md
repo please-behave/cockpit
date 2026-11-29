@@ -1,6 +1,6 @@
 # Current Deployments
 
-`GET /v0/deployments` returns HTTP 200 and the JSON array from
+`GET /v1/deployments` returns HTTP 200 and the JSON array from
 `ledger:CON-0022` unchanged, including each entry's deployment reference and
 reported evidence. See the [response schema](deployments.schema.json).
 

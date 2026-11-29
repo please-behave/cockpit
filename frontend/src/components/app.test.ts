@@ -368,7 +368,7 @@ test.each([
 test.each([
   fixtureTargets.details[0].slice(3),
   fixtureTargets.releaseDetails[0].slice(3),
-  '/repositories/detail' + fixtureTargets.releaseHistory.slice('/v0/releases'.length),
+  '/repositories/detail' + fixtureTargets.releaseHistory.slice('/v1/releases'.length),
   fixtureTargets.ruleDetails[0].slice(3),
   fixtureTargets.ruleSetDetails[0].slice(3),
   '/missing',

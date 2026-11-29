@@ -3,7 +3,7 @@
 Cockpit serves this API to browsers on its own origin. The compatibility
 version is recorded in [api.yaml](api.yaml) and appears in the path.
 
-`GET /v0/attestations/latest` returns HTTP 200 and the JSON array reported by
+`GET /v1/attestations/latest` returns HTTP 200 and the JSON array reported by
 the ledger under `ledger:CON-0002`. [latest.schema.json](latest.schema.json)
 defines the summary array. There is one summary per repository and
 execution-point combination, in ledger order. An empty ledger returns an empty
@@ -25,7 +25,7 @@ Content Security Policy specified by REQ-0004.
 Errors carry no redirect or upstream details. HEAD uses the same status and
 headers as GET with an empty body.
 
-Unknown routes under `/v0` return HTTP 404 with `{"code":"route_not_found"}`
+Unknown routes under `/v1` return HTTP 404 with `{"code":"route_not_found"}`
 regardless of session state. The [frontend API client](../../../frontend/src/api/client.ts)
 defines the TypeScript types for the endpoint responses. Update those types
 with any change to the response schemas.

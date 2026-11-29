@@ -1,6 +1,6 @@
 # Completed Rule Sets by repository
 
-`GET /v0/repositories/completed-rule-sets` returns HTTP 200 and the array
+`GET /v1/repositories/completed-rule-sets` returns HTTP 200 and the array
 reported by the ledger under `ledger:CON-0014`.
 [completed-rule-sets.schema.json](completed-rule-sets.schema.json) defines the
 response. Each entry contains the repository and its completed Rule Sets in

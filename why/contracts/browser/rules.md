@@ -1,6 +1,6 @@
 # Registered rules
 
-`GET /v0/rules` returns HTTP 200 with the JSON array reported by the ledger
+`GET /v1/rules` returns HTTP 200 with the JSON array reported by the ledger
 under `ledger:CON-0007`. [rules.schema.json](rules.schema.json) defines the
 response. The array has one summary per identity and describes each rule's
 latest registered version. An empty page returns an empty array.

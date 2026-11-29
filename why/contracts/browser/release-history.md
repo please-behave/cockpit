@@ -1,6 +1,6 @@
 # Repository Release History
 
-`GET /v0/releases?repository=<repository>` returns HTTP 200 and the JSON
+`GET /v1/releases?repository=<repository>` returns HTTP 200 and the JSON
 array from `ledger:CON-0018` unchanged, newest receipt first. An unknown
 repository or exhausted page returns an empty array. The
 [response schema](releases.schema.json) defines the summaries. A release

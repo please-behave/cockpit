@@ -36,10 +36,10 @@ function open(path: string) {
     ...identity, version: '1.10', name: markup, member_count: 1, scan: { through: 10, registrations: 2 },
   };
   const fetch = vi.fn(async (url: string) => {
-    if (url === `/v0/rule-sets/detail?${query}`) return Response.json(versions);
-    if (url === `/v0/rule-sets/compliance?${query}`) return Response.json(compliance);
-    if (url === '/v0/rule-sets?limit=100') return Response.json([summary]);
-    if (url === '/v0/rules?limit=100') return Response.json([]);
+    if (url === `/v1/rule-sets/detail?${query}`) return Response.json(versions);
+    if (url === `/v1/rule-sets/compliance?${query}`) return Response.json(compliance);
+    if (url === '/v1/rule-sets?limit=100') return Response.json([summary]);
+    if (url === '/v1/rules?limit=100') return Response.json([]);
     return Response.json({}, { status: 404 });
   });
   vi.stubGlobal('fetch', fetch);

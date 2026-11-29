@@ -17,23 +17,23 @@ use crate::{
 
 pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
     Router::new()
-        .route("/v0/attestations", get(list))
-        .route("/v0/attestations/latest", get(latest))
-        .route("/v0/repositories/overview", get(repository_overview))
+        .route("/v1/attestations", get(list))
+        .route("/v1/attestations/latest", get(latest))
+        .route("/v1/repositories/overview", get(repository_overview))
         .route(
-            "/v0/repositories/completed-rule-sets",
+            "/v1/repositories/completed-rule-sets",
             get(completed_rule_sets),
         )
-        .route("/v0/attestations/{id}", get(attestation))
-        .route("/v0/rules", get(rules))
-        .route("/v0/rules/detail", get(rule_versions))
-        .route("/v0/rule-sets", get(rule_sets))
-        .route("/v0/rule-sets/detail", get(rule_set_versions))
-        .route("/v0/rule-sets/compliance", get(rule_set_compliance))
-        .route("/v0/releases/latest", get(latest_releases))
-        .route("/v0/releases", get(release_history))
-        .route("/v0/releases/detail", get(release_detail))
-        .route("/v0/deployments", get(deployments))
+        .route("/v1/attestations/{id}", get(attestation))
+        .route("/v1/rules", get(rules))
+        .route("/v1/rules/detail", get(rule_versions))
+        .route("/v1/rule-sets", get(rule_sets))
+        .route("/v1/rule-sets/detail", get(rule_set_versions))
+        .route("/v1/rule-sets/compliance", get(rule_set_compliance))
+        .route("/v1/releases/latest", get(latest_releases))
+        .route("/v1/releases", get(release_history))
+        .route("/v1/releases/detail", get(release_detail))
+        .route("/v1/deployments", get(deployments))
         .method_not_allowed_fallback(|| async { ApiError::MethodNotAllowed })
         .with_state(ledger)
         .layer(middleware::from_fn_with_state(

@@ -1,6 +1,6 @@
 # Attestation
 
-`GET /v0/attestations/{id}` takes the attestation UUID in the path. HTTP 200
+`GET /v1/attestations/{id}` takes the attestation UUID in the path. HTTP 200
 returns the JSON object reported by the ledger under `ledger:CON-0003`.
 [attestation.schema.json](attestation.schema.json) defines its structure.
 The object contains the summary fields, the bound Rule Sets and the results

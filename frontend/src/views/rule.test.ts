@@ -90,8 +90,8 @@ test('links each Rule Set for the selected version and the repository for a loca
 // @verifies REQ-0004, REQ-0025, REQ-0026.
 test('opens a registered rule and shows the newest version and switches to an older version with escaped text', async () => {
   const fetch = vi.fn(async (path: string) => Response.json(
-    path.startsWith('/v0/rule-sets?') ? []
-      : path.startsWith('/v0/rules/detail?') ? history
+    path.startsWith('/v1/rule-sets?') ? []
+      : path.startsWith('/v1/rules/detail?') ? history
       : [summary, { ...summary, id: 'unnamed', name: undefined, owner: undefined }],
   ));
   vi.stubGlobal('fetch', fetch);
@@ -180,9 +180,9 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(first).not.toHaveProperty('Prompt');
   expect(first).not.toHaveProperty('Blocking');
   expect(fetch.mock.calls.map(([path]) => path)).toEqual([
-    '/v0/rule-sets?limit=100',
-    '/v0/rules?limit=100',
-    '/v0/rules/detail?source=github.com%2Fteam%2Fcatalog%2Bmore&path=.please%2Fchecks%2Fshell%26tools&id=example',
+    '/v1/rule-sets?limit=100',
+    '/v1/rules?limit=100',
+    '/v1/rules/detail?source=github.com%2Fteam%2Fcatalog%2Bmore&path=.please%2Fchecks%2Fshell%26tools&id=example',
   ]);
 });
 

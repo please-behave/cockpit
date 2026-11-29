@@ -1,4 +1,4 @@
-// Browser Read v0: why/contracts/browser/.
+// Browser Read v1: why/contracts/browser/.
 export type Overall = 'PASS' | 'FAIL' | 'ERROR';
 
 export interface RepositoryOverview {
@@ -237,15 +237,15 @@ async function read<T>(
 }
 
 export function latestAttestations(signal: AbortSignal): Promise<Summary[]> {
-  return read('/v0/attestations/latest', signal);
+  return read('/v1/attestations/latest', signal);
 }
 
 export function repositoryOverview(signal: AbortSignal): Promise<RepositoryOverview> {
-  return read('/v0/repositories/overview', signal);
+  return read('/v1/repositories/overview', signal);
 }
 
 export function completedRuleSets(signal: AbortSignal): Promise<RepositoryRuleSets[]> {
-  return read('/v0/repositories/completed-rule-sets', signal);
+  return read('/v1/repositories/completed-rule-sets', signal);
 }
 
 export interface PageOptions {
@@ -263,21 +263,21 @@ export function attestationPage(
   if (before !== undefined) query.set('before', before);
   if (repository !== undefined) query.set('repository', repository);
   const suffix = query.size > 0 ? `?${query}` : '';
-  return read(`/v0/attestations${suffix}`, signal, 'invalid_query');
+  return read(`/v1/attestations${suffix}`, signal, 'invalid_query');
 }
 
 export function newestReleases(limit: number, signal: AbortSignal): Promise<ReleaseSummary[]> {
-  return read(`/v0/releases/latest?${new URLSearchParams({ limit: String(limit) })}`, signal, 'invalid_query');
+  return read(`/v1/releases/latest?${new URLSearchParams({ limit: String(limit) })}`, signal, 'invalid_query');
 }
 
 export function newestDeployments(limit: number, signal: AbortSignal): Promise<Deployment[]> {
-  return read(`/v0/deployments?${new URLSearchParams({ limit: String(limit) })}`, signal, 'invalid_query');
+  return read(`/v1/deployments?${new URLSearchParams({ limit: String(limit) })}`, signal, 'invalid_query');
 }
 
 const releasePageSize = 100;
 
 export async function releases(repository: string | null, signal: AbortSignal): Promise<ReleaseSummary[]> {
-  const path = repository === null ? '/v0/releases/latest' : '/v0/releases';
+  const path = repository === null ? '/v1/releases/latest' : '/v1/releases';
   const query = new URLSearchParams({ limit: String(releasePageSize) });
   if (repository !== null) query.set('repository', repository);
 
@@ -307,7 +307,7 @@ export async function deployments(signal: AbortSignal, repository?: string): Pro
   const entries = new Map<string, Deployment>();
   const cursors = new Set<string>();
   for (;;) {
-    const page = await read<Deployment[]>(`/v0/deployments?${query}`, signal, 'invalid_query');
+    const page = await read<Deployment[]>(`/v1/deployments?${query}`, signal, 'invalid_query');
     for (const entry of page) {
       // Each page reflects the ledger's current events at the time it is read.
       const key = JSON.stringify([entry.target.owner, entry.target.name, entry.repository]);
@@ -324,24 +324,24 @@ export async function deployments(signal: AbortSignal, repository?: string): Pro
 
 export function getRelease(repository: string, version: string, signal: AbortSignal): Promise<ReleaseDetail> {
   const query = new URLSearchParams({ repository, version });
-  return read(`/v0/releases/detail?${query}`, signal, 'invalid_release', 'release_not_found');
+  return read(`/v1/releases/detail?${query}`, signal, 'invalid_release', 'release_not_found');
 }
 
 export async function getAttestation(id: string, signal: AbortSignal): Promise<Attestation> {
   // These segments resolve to a different endpoint instead of reaching the identifier handler.
   if (['', '.', '..', 'latest'].includes(id)) throw new ApiError('invalid_identifier');
 
-  return read(`/v0/attestations/${encodeURIComponent(id)}`, signal);
+  return read(`/v1/attestations/${encodeURIComponent(id)}`, signal);
 }
 
 export const rulePageSize = 100;
 
 export function registeredRules(before: string | null, signal: AbortSignal): Promise<RegisteredRule[]> {
-  return registryPage('/v0/rules', before, signal);
+  return registryPage('/v1/rules', before, signal);
 }
 
 export function registeredRuleSets(before: string | null, signal: AbortSignal): Promise<RegisteredRuleSet[]> {
-  return registryPage('/v0/rule-sets', before, signal);
+  return registryPage('/v1/rule-sets', before, signal);
 }
 
 function registryPage<T>(path: string, before: string | null, signal: AbortSignal): Promise<T[]> {
@@ -351,13 +351,13 @@ function registryPage<T>(path: string, before: string | null, signal: AbortSigna
 }
 
 export function ruleSetCompliance({ source, path, id }: RuleIdentity, signal: AbortSignal): Promise<RuleSetCompliance[]> {
-  return read(`/v0/rule-sets/compliance?${new URLSearchParams({ source, path, id })}`, signal, 'invalid_query');
+  return read(`/v1/rule-sets/compliance?${new URLSearchParams({ source, path, id })}`, signal, 'invalid_query');
 }
 
 export function registeredRuleSetVersions(identity: URLSearchParams, signal: AbortSignal): Promise<RegisteredRuleSetVersion[]> {
-  return read(`/v0/rule-sets/detail?${identity}`, signal, 'invalid_rule_set_identity', 'rule_set_not_found');
+  return read(`/v1/rule-sets/detail?${identity}`, signal, 'invalid_rule_set_identity', 'rule_set_not_found');
 }
 
 export function registeredVersions(identity: URLSearchParams, signal: AbortSignal): Promise<RegisteredVersion[]> {
-  return read(`/v0/rules/detail?${identity}`, signal, 'invalid_rule_identity', 'rule_not_found');
+  return read(`/v1/rules/detail?${identity}`, signal, 'invalid_rule_identity', 'rule_not_found');
 }

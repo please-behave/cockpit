@@ -1,6 +1,6 @@
 # Registered Rule Set versions
 
-`GET /v0/rule-sets/detail` takes a Rule Set identity as the query parameters
+`GET /v1/rule-sets/detail` takes a Rule Set identity as the query parameters
 `source`, `path` and `id`. URL-encode each value as a query parameter.
 Cockpit forwards the query to the ledger unchanged.
 

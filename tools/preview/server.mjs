@@ -30,7 +30,7 @@ async function send(response, status, type, body) {
 }
 
 const volumeParameters = ['preview', 'seed', 'repositories', 'attestations', 'delay'];
-const dashboardReads = new Set(['/v0/repositories/overview', '/v0/attestations', '/v0/releases/latest', '/v0/deployments']);
+const dashboardReads = new Set(['/v1/repositories/overview', '/v1/attestations', '/v1/releases/latest', '/v1/deployments']);
 
 async function serve(request, response) {
   const url = new URL(request.url, `http://${host}`);
@@ -50,7 +50,7 @@ async function serve(request, response) {
     const preview = referrer.searchParams.get('preview');
     if (referrer.pathname === '/' && preview) url.searchParams.set('preview', preview);
   }
-  if (pathname.startsWith('/v0') && request.headers.referer && !url.searchParams.has('preview')) {
+  if (pathname.startsWith('/v1') && request.headers.referer && !url.searchParams.has('preview')) {
     const referrer = new URL(request.headers.referer);
     const preview = referrer.searchParams.get('preview');
     if (['volume', 'empty', 'error', 'slow-refresh'].includes(preview)) {

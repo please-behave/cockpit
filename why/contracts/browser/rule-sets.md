@@ -1,6 +1,6 @@
 # Registered Rule Sets
 
-`GET /v0/rule-sets` returns HTTP 200 and the JSON array from
+`GET /v1/rule-sets` returns HTTP 200 and the JSON array from
 `ledger:CON-0011` unchanged. [rule-sets.schema.json](rule-sets.schema.json)
 defines the response. The ledger provides one summary per identity, with the
 latest version, display name and total member count, including disabled

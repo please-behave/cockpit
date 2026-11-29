@@ -79,7 +79,7 @@ test('states explicitly that a release has no evidence', async () => {
 });
 
 test('makes the weaker trust of an API-key sender visible and shows registered text as text', async () => {
-  const { repository: markupRepository, version } = (respond('/v0/releases/latest')!.body as { repository: string; version: string }[])
+  const { repository: markupRepository, version } = (respond('/v1/releases/latest')!.body as { repository: string; version: string }[])
     .find(entry => entry.version.startsWith('release-<'))!;
   const root = await open(releasePath(markupRepository, version));
   const facts = root.querySelector('pb-key-value')!.shadowRoot!;

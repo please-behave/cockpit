@@ -104,7 +104,7 @@ test('lists the latest releases across pages with attention first and escapes st
   expect(chip.shadowRoot?.querySelector('img')).toBeNull();
 
   const paths = fetch.mock.calls.map(([path]) => new URL(path, window.location.origin));
-  expect(paths.map(path => path.pathname)).toEqual(['/v0/releases/latest', '/v0/releases/latest']);
+  expect(paths.map(path => path.pathname)).toEqual(['/v1/releases/latest', '/v1/releases/latest']);
   const cursor = JSON.parse(paths[1].searchParams.get('before')!);
   expect(cursor).toMatchObject({ repository: expect.stringContaining('project-'), version: '1.0' });
 

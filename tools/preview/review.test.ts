@@ -24,13 +24,13 @@ test('the manifest covers every router pattern with a working fixture address', 
   for (const { path, selector } of viewManifest) {
     const route = routeFor(path);
     if (route.view === 'detail' || route.view === 'release' || route.view === 'rule' || route.view === 'rule-set') {
-      expect(respond('/v0' + path)?.status, path).toBe(selector === 'pb-error-state' ? 404 : 200);
+      expect(respond('/v1' + path)?.status, path).toBe(selector === 'pb-error-state' ? 404 : 200);
     }
     if (route.view === 'repository') {
       const query = new URLSearchParams({ repository: route.repository });
-      expect(respond('/v0/releases?' + query)?.body, path).not.toEqual([]);
-      expect(respond('/v0/deployments?' + query)?.body, path).not.toEqual([]);
-      expect(respond('/v0/attestations?' + query)?.body, path).not.toEqual([]);
+      expect(respond('/v1/releases?' + query)?.body, path).not.toEqual([]);
+      expect(respond('/v1/deployments?' + query)?.body, path).not.toEqual([]);
+      expect(respond('/v1/attestations?' + query)?.body, path).not.toEqual([]);
     }
   }
 });
@@ -227,14 +227,14 @@ test('volume inventory skips styles and controls in omitted rows and samples acr
 test('only labels the deliberate fixture responses as expected', () => {
   const identity = '?source=github.com%2Fplease-behave%2Frules&path=';
   const expected = [
-    ['/v0/releases/latest?limit=10&preview=dashboard-activity-failed', 'Failed dashboard activity read'],
-    ['/v0/attestations?preview=error', 'Attestation list error'],
-    ['/v0/rules/detail' + identity + 'checks%2Fmissing&id=missing', 'Missing rule'],
-    ['/v0/rule-sets/detail' + identity + 'sets%2Fmissing&id=unregistered-set', 'Unregistered Rule Set'],
+    ['/v1/releases/latest?limit=10&preview=dashboard-activity-failed', 'Failed dashboard activity read'],
+    ['/v1/attestations?preview=error', 'Attestation list error'],
+    ['/v1/rules/detail' + identity + 'checks%2Fmissing&id=missing', 'Missing rule'],
+    ['/v1/rule-sets/detail' + identity + 'sets%2Fmissing&id=unregistered-set', 'Unregistered Rule Set'],
   ];
   for (const [url, reason] of expected) expect(respond(url)?.expectedError).toBe(reason);
-  expect(respond('/v0/rules/detail' + identity + 'checks%2Ftypo&id=missing')?.expectedError).toBeUndefined();
-  expect(respond('/v0/releases?preview=error')?.expectedError).toBeUndefined();
+  expect(respond('/v1/rules/detail' + identity + 'checks%2Ftypo&id=missing')?.expectedError).toBeUndefined();
+  expect(respond('/v1/releases?preview=error')?.expectedError).toBeUndefined();
 });
 
 // Verifies REQ-0035.
@@ -248,21 +248,21 @@ test('distinguishes a marked HTTP failure from other console messages', async ()
   const origin = 'http://preview.test';
   const expectedHeaders = new Headers({ 'X-Preview-Expected-Error': 'Missing rule' });
   const fetch = vi.fn()
-    .mockResolvedValueOnce({ ok: false, status: 404, url: origin + '/v0/rules/detail', headers: expectedHeaders })
-    .mockResolvedValueOnce({ ok: false, status: 404, url: origin + '/v0/unknown', headers: new Headers() })
+    .mockResolvedValueOnce({ ok: false, status: 404, url: origin + '/v1/rules/detail', headers: expectedHeaders })
+    .mockResolvedValueOnce({ ok: false, status: 404, url: origin + '/v1/unknown', headers: new Headers() })
     .mockResolvedValueOnce({ ok: false, status: 404, url: 'http://elsewhere.test/object', headers: expectedHeaders });
   const fixture = Object.assign(view, { fetch, location: { origin }, console: { warn } });
   monitor(fixture, report);
 
-  await fixture.fetch('/v0/rules/detail');
-  await fixture.fetch('/v0/unknown');
+  await fixture.fetch('/v1/rules/detail');
+  await fixture.fetch('/v1/unknown');
   await fixture.fetch('http://elsewhere.test/object');
   fixture.console.warn('Unexpected warning');
   fixture.dispatchEvent(new ErrorEvent('error', { message: 'Unexpected runtime error' }));
   expect(warn).toHaveBeenCalledWith('Unexpected warning');
   expect(report.mock.calls).toEqual([
-    ['HTTP 404 /v0/rules/detail', 'Missing rule'],
-    ['HTTP 404 /v0/unknown', undefined],
+    ['HTTP 404 /v1/rules/detail', 'Missing rule'],
+    ['HTTP 404 /v1/unknown', undefined],
     ['HTTP 404 /object', undefined],
     ['warn Unexpected warning'],
     ['Unexpected runtime error'],

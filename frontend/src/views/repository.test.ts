@@ -71,18 +71,18 @@ test.each([repositoryPath(repository), '/releases/repository?repository=github.c
     expect(latest.rows.map(row => row.cells[0])).toEqual(['check']);
     expect(history.label).toBe('Recent attestations');
     expect(history.shadowRoot?.querySelector('thead button, [aria-sort]')).toBeNull();
-    const filteredHistory = '/v0/attestations?limit=100&repository=github.com%2Facme%2Freturn-navigation';
+    const filteredHistory = '/v1/attestations?limit=100&repository=github.com%2Facme%2Freturn-navigation';
     const expected = respond(filteredHistory)!.body as Summary[];
     expect(history.rows.map(row => row.key)).toEqual(expected.map(summary => summary.id));
     expect(history.shadowRoot?.querySelector('tbody pb-relative-time')?.shadowRoot?.querySelector('a')?.getAttribute('href'))
       .toBe(`/attestations/${expected[0].id}`);
     expect(fetch.mock.calls.map(([target]) => target)).toEqual([
-      '/v0/releases?limit=100&repository=github.com%2Facme%2Freturn-navigation',
-      '/v0/attestations/latest',
+      '/v1/releases?limit=100&repository=github.com%2Facme%2Freturn-navigation',
+      '/v1/attestations/latest',
       filteredHistory,
-      '/v0/deployments?limit=100&repository=github.com%2Facme%2Freturn-navigation',
-      '/v0/repositories/completed-rule-sets',
-      '/v0/deployments?limit=100&repository=github.com%2Facme%2Freturn-navigation&before=9',
+      '/v1/deployments?limit=100&repository=github.com%2Facme%2Freturn-navigation',
+      '/v1/repositories/completed-rule-sets',
+      '/v1/deployments?limit=100&repository=github.com%2Facme%2Freturn-navigation&before=9',
     ]);
   },
 );
@@ -100,7 +100,7 @@ test('lists only this repository’s completed sets with links to their bound ve
     await chip.updateComplete;
     expect(chip.shadowRoot!.querySelector('a.chip')?.getAttribute('href')).toBe(chip.href);
   }
-  const completed = respond('/v0/repositories/completed-rule-sets')!.body as RepositoryRuleSets[];
+  const completed = respond('/v1/repositories/completed-rule-sets')!.body as RepositoryRuleSets[];
   const sets = completed.find(entry => entry.repository === repository)!.sets;
   expect(chips).toHaveLength(3);
   expect(chips.map(chip => [chip.label, chip.href]))
@@ -141,7 +141,7 @@ test('shows each current target with its release or commit and reported evidence
   const time = production.querySelector<RelativeTime>('pb-relative-time')!;
   expect(time.shadowRoot?.querySelector('time')?.dateTime).toBe(time.value);
   const summary = production.querySelector<RuleSetSummary>('pb-rule-set-summary')!;
-  const entries = respond('/v0/deployments')!.body as Deployment[];
+  const entries = respond('/v1/deployments')!.body as Deployment[];
   expect(summary.sets).toEqual(entries[0].evidence!.completed_rule_sets);
   version.click();
   await app.updateComplete;
@@ -194,7 +194,7 @@ test.each([
 });
 
 test('shows long and markup-like repository names as text', async () => {
-  const summaries = respond('/v0/attestations/latest')!.body as Summary[];
+  const summaries = respond('/v1/attestations/latest')!.body as Summary[];
   const longName = summaries.find(summary => summary.repository.length > 120)!.repository;
   const markup = summaries.find(summary => summary.repository.includes('<img'))!.repository;
   for (const repository of [longName, markup]) {

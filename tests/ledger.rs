@@ -56,7 +56,7 @@ fn summary(id: &str, repository: &str) -> Value {
 async fn reads_the_two_v0_contracts_and_preserves_reported_values() {
     let router = Router::new()
         .route(
-            "/v0/attestations/latest",
+            "/v1/attestations/latest",
             get(|| async {
                 json!([
                     summary(ID, "org/<reported>"),
@@ -66,7 +66,7 @@ async fn reads_the_two_v0_contracts_and_preserves_reported_values() {
             }),
         )
         .route(
-            "/v0/attestations/{id}",
+            "/v1/attestations/{id}",
             get(|Path(id): Path<String>| async move {
                 match id.as_str() {
                     ID => {
@@ -163,7 +163,7 @@ fn rejects_missing_or_invalid_verification() {
 #[tokio::test]
 async fn accepts_an_empty_latest_list() {
     let (ledger, _mock) =
-        mock_ledger(Router::new().route("/v0/attestations/latest", get(|| async { "[]" }))).await;
+        mock_ledger(Router::new().route("/v1/attestations/latest", get(|| async { "[]" }))).await;
     assert!(ledger.latest().await.unwrap().is_empty());
 }
 
@@ -171,7 +171,7 @@ async fn accepts_an_empty_latest_list() {
 async fn redirects_and_invalid_payloads_are_ledger_failures() {
     let router = Router::new()
         .route(
-            "/v0/attestations/latest",
+            "/v1/attestations/latest",
             get(|| async {
                 (
                     StatusCode::TEMPORARY_REDIRECT,
@@ -181,7 +181,7 @@ async fn redirects_and_invalid_payloads_are_ledger_failures() {
         )
         .route("/elsewhere", get(|| async { "[]" }))
         .route(
-            "/v0/attestations/{id}",
+            "/v1/attestations/{id}",
             get(|| async { "synthetic upstream detail" }),
         );
     let (ledger, _mock) = mock_ledger(router).await;
@@ -191,7 +191,7 @@ async fn redirects_and_invalid_payloads_are_ledger_failures() {
 
 #[tokio::test]
 async fn ledger_read_has_a_request_deadline() {
-    let router = Router::new().route("/v0/attestations/latest", get(pending::<&'static str>));
+    let router = Router::new().route("/v1/attestations/latest", get(pending::<&'static str>));
     let (ledger, _mock) = mock_ledger(router).await;
     let start = Instant::now();
     let result = tokio::time::timeout(Duration::from_secs(10), ledger.latest()).await;
@@ -202,7 +202,7 @@ async fn ledger_read_has_a_request_deadline() {
 #[tokio::test]
 async fn reads_a_page_of_the_list_with_the_given_query() {
     let router = Router::new().route(
-        "/v0/attestations",
+        "/v1/attestations",
         get(|RawQuery(query): RawQuery| async move {
             match query.as_deref() {
                 None => (
@@ -232,7 +232,7 @@ async fn reads_a_page_of_the_list_with_the_given_query() {
 #[tokio::test]
 async fn a_failed_list_read_is_a_ledger_failure() {
     let router = Router::new().route(
-        "/v0/attestations",
+        "/v1/attestations",
         get(|| async { (StatusCode::BAD_GATEWAY, "synthetic upstream detail") }),
     );
     let (ledger, _mock) = mock_ledger(router).await;

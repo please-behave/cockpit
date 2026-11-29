@@ -25,9 +25,9 @@ test('reads the same-origin contracts and encodes the detail segment', async () 
     redirect: 'error',
     signal: expect.any(AbortSignal),
   });
-  expect(fetch).toHaveBeenNthCalledWith(1, '/v0/repositories/overview', options);
-  expect(fetch).toHaveBeenNthCalledWith(2, '/v0/attestations/latest', options);
-  expect(fetch).toHaveBeenNthCalledWith(3, '/v0/attestations/a%2Fb%3F%23', options);
+  expect(fetch).toHaveBeenNthCalledWith(1, '/v1/repositories/overview', options);
+  expect(fetch).toHaveBeenNthCalledWith(2, '/v1/attestations/latest', options);
+  expect(fetch).toHaveBeenNthCalledWith(3, '/v1/attestations/a%2Fb%3F%23', options);
 });
 
 test.each([
@@ -112,9 +112,9 @@ test('reads one page of the list with the given query', async () => {
   await attestationPage({ limit: 5 }, signal);
   await attestationPage({ before: 'a b', limit: 200 }, signal);
   expect(fetch.mock.calls.map(call => call[0])).toEqual([
-    '/v0/attestations',
-    '/v0/attestations?limit=5',
-    '/v0/attestations?limit=200&before=a+b',
+    '/v1/attestations',
+    '/v1/attestations?limit=5',
+    '/v1/attestations?limit=200&before=a+b',
   ]);
 });
 

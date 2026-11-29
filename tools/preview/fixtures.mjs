@@ -624,15 +624,15 @@ function ruleDetail(params) {
   return versions ? json(200, versions) : code(404, 'rule_not_found');
 }
 
-const activityReads = new Set(['/v0/attestations', '/v0/releases/latest', '/v0/deployments']);
-const previewLists = new Set([...activityReads, '/v0/releases', '/v0/rules', '/v0/rule-sets']);
+const activityReads = new Set(['/v1/attestations', '/v1/releases/latest', '/v1/deployments']);
+const previewLists = new Set([...activityReads, '/v1/releases', '/v1/rules', '/v1/rule-sets']);
 
 function activityPreview(pathname, searchParams) {
   if (!activityReads.has(pathname) || !searchParams.has('limit')) return undefined;
   const preview = searchParams.get('preview');
   searchParams.delete('preview');
   if (preview === 'dashboard-no-activity') return json(200, []);
-  if (preview === 'dashboard-activity-failed' && pathname === '/v0/releases/latest') {
+  if (preview === 'dashboard-activity-failed' && pathname === '/v1/releases/latest') {
     return expectedError(503, 'ledger_unavailable', 'Failed dashboard activity read');
   }
   return undefined;
@@ -650,19 +650,19 @@ function volumeResponse(pathname, searchParams, { options, invalid }) {
   if (invalid) return code(400, 'invalid_query');
   const data = volumeData(options);
   const response = {
-    '/v0/repositories/overview': () => json(200, data.overview),
-    '/v0/repositories/completed-rule-sets': () => json(200, data.completedRuleSets),
-    '/v0/attestations': () => attestations(searchParams, data.attestations),
-    '/v0/releases/latest': () => releasePage(searchParams, true, data.releases, data.latestReleases),
-    '/v0/releases': () => releasePage(searchParams, false, data.releases, data.latestReleases),
-    '/v0/deployments': () => deploymentPage(searchParams, data.deployments),
+    '/v1/repositories/overview': () => json(200, data.overview),
+    '/v1/repositories/completed-rule-sets': () => json(200, data.completedRuleSets),
+    '/v1/attestations': () => attestations(searchParams, data.attestations),
+    '/v1/releases/latest': () => releasePage(searchParams, true, data.releases, data.latestReleases),
+    '/v1/releases': () => releasePage(searchParams, false, data.releases, data.latestReleases),
+    '/v1/deployments': () => deploymentPage(searchParams, data.deployments),
   }[pathname]?.();
   return response && options.delay ? { ...response, delay: options.delay } : response;
 }
 
 const refreshReads = new Set([
-  '/v0/repositories/overview', '/v0/attestations', '/v0/attestations/latest',
-  '/v0/releases/latest', '/v0/deployments', '/v0/rules', '/v0/rule-sets', '/v0/rule-sets/compliance',
+  '/v1/repositories/overview', '/v1/attestations', '/v1/attestations/latest',
+  '/v1/releases/latest', '/v1/deployments', '/v1/rules', '/v1/rule-sets', '/v1/rule-sets/compliance',
 ]);
 
 /** Answers a read API request path with the status and JSON body of the fixture, or undefined for other paths. */
@@ -678,19 +678,19 @@ function fixtureResponse({ pathname, searchParams }) {
   if (previewLists.has(pathname)) {
     const preview = searchParams.get('preview');
     if (preview === 'empty') return json(200, []);
-    if (preview === 'error' && pathname === '/v0/attestations') {
+    if (preview === 'error' && pathname === '/v1/attestations') {
       return expectedError(503, 'ledger_unavailable', 'Attestation list error');
     }
     if (preview === 'error') return code(503, 'ledger_unavailable');
   }
-  const volume = pathname.startsWith('/v0') ? volumeRequest(searchParams) : undefined;
+  const volume = pathname.startsWith('/v1') ? volumeRequest(searchParams) : undefined;
   if (volume) {
     const response = volumeResponse(pathname, searchParams, volume);
     if (response) return response;
   }
   const activity = activityPreview(pathname, searchParams);
   if (activity) return activity;
-  if (pathname === '/v0/repositories/overview') {
+  if (pathname === '/v1/repositories/overview') {
     const preview = searchParams.get('preview');
     if (Object.hasOwn(dashboardOverviews, preview)) return json(200, dashboardOverviews[preview]);
     if (searchParams.get('preview') === 'repository-map') {
@@ -719,69 +719,69 @@ function fixtureResponse({ pathname, searchParams }) {
     }
     return json(200, repositoryOverview);
   }
-  if (pathname === '/v0/attestations/latest' || pathname === '/v0/attestations') {
+  if (pathname === '/v1/attestations/latest' || pathname === '/v1/attestations') {
     return pathname.endsWith('/latest') ? json(200, latest) : attestations(searchParams);
   }
-  if (pathname === '/v0/releases/latest' || pathname === '/v0/releases') {
+  if (pathname === '/v1/releases/latest' || pathname === '/v1/releases') {
     return releasePage(searchParams, pathname.endsWith('/latest'));
   }
-  if (pathname === '/v0/releases/detail') return releaseDetail(searchParams);
-  if (pathname === '/v0/deployments') return deploymentPage(searchParams);
-  if (pathname === '/v0/rules') return registryList(searchParams, ruleSummaries, scan);
-  if (pathname === '/v0/rule-sets') return registryList(searchParams, setSummaries, setScan);
-  if (pathname === '/v0/rule-sets/detail') {
+  if (pathname === '/v1/releases/detail') return releaseDetail(searchParams);
+  if (pathname === '/v1/deployments') return deploymentPage(searchParams);
+  if (pathname === '/v1/rules') return registryList(searchParams, ruleSummaries, scan);
+  if (pathname === '/v1/rule-sets') return registryList(searchParams, setSummaries, setScan);
+  if (pathname === '/v1/rule-sets/detail') {
     const [source, path, id] = ['source', 'path', 'id'].map(name => searchParams.get(name));
     if (searchParams.size !== 3 || !source || !path || !id) return code(400, 'invalid_rule_set_identity');
     const versions = setHistories.find(([set]) => set.source === source && set.path === path && set.id === id);
     if (matchesIdentity(missingSet, source, path, id)) return expectedError(404, 'rule_set_not_found', 'Unregistered Rule Set');
     return versions ? json(200, versions) : code(404, 'rule_set_not_found');
   }
-  if (pathname === '/v0/rule-sets/compliance') return setCompliance(searchParams);
-  if (pathname === '/v0/repositories/completed-rule-sets') return json(200, completedRuleSets);
-  if (pathname === '/v0/rules/detail') return ruleDetail(searchParams);
-  const detail = /^\/v0\/attestations\/([^/]+)$/.exec(pathname);
+  if (pathname === '/v1/rule-sets/compliance') return setCompliance(searchParams);
+  if (pathname === '/v1/repositories/completed-rule-sets') return json(200, completedRuleSets);
+  if (pathname === '/v1/rules/detail') return ruleDetail(searchParams);
+  const detail = /^\/v1\/attestations\/([^/]+)$/.exec(pathname);
   if (detail) {
     const found = details.get(decodeURIComponent(detail[1]));
     return found ? json(200, found) : code(404, 'attestation_not_found');
   }
-  return pathname.startsWith('/v0') ? code(404, 'route_not_found') : undefined;
+  return pathname.startsWith('/v1') ? code(404, 'route_not_found') : undefined;
 }
 
 export const fixtureTargets = {
-  latest: '/v0/attestations/latest',
-  repositoryOverview: '/v0/repositories/overview',
-  repositoryMap: '/v0/repositories/overview?preview=repository-map',
-  completedRuleSets: '/v0/repositories/completed-rule-sets',
-  history: '/v0/attestations',
-  releases: '/v0/releases/latest',
-  deployments: '/v0/deployments',
-  releaseHistory: `/v0/releases?${new URLSearchParams({ repository: releaseRepository })}`,
+  latest: '/v1/attestations/latest',
+  repositoryOverview: '/v1/repositories/overview',
+  repositoryMap: '/v1/repositories/overview?preview=repository-map',
+  completedRuleSets: '/v1/repositories/completed-rule-sets',
+  history: '/v1/attestations',
+  releases: '/v1/releases/latest',
+  deployments: '/v1/deployments',
+  releaseHistory: `/v1/releases?${new URLSearchParams({ repository: releaseRepository })}`,
   releaseDetails: releaseFacts.map(({ repository, version }) =>
-    `/v0/releases/detail?${new URLSearchParams({ repository, version })}`),
-  rules: '/v0/rules',
-  ruleSets: '/v0/rule-sets',
+    `/v1/releases/detail?${new URLSearchParams({ repository, version })}`),
+  rules: '/v1/rules',
+  ruleSets: '/v1/rule-sets',
   ruleSetDetails: setSummaries.map(({ source, path, id }) =>
-    `/v0/rule-sets/detail?${new URLSearchParams({ source, path, id })}`),
+    `/v1/rule-sets/detail?${new URLSearchParams({ source, path, id })}`),
   ruleSetCompliance: setSummaries.map(({ source, path, id }) =>
-    `/v0/rule-sets/compliance?${new URLSearchParams({ source, path, id })}`),
-  details: [...details.keys()].map(id => `/v0/attestations/${id}`),
-  ruleDetails: rules.map(([first]) => `/v0/rules/detail?${new URLSearchParams({ source: first.source, path: first.path, id: first.id })}`),
+    `/v1/rule-sets/compliance?${new URLSearchParams({ source, path, id })}`),
+  details: [...details.keys()].map(id => `/v1/attestations/${id}`),
+  ruleDetails: rules.map(([first]) => `/v1/rules/detail?${new URLSearchParams({ source: first.source, path: first.path, id: first.id })}`),
 };
 
 // Use populated detail cases, including the repository with evidence in every section.
 export const reviewTargets = {
   repository: `?${new URLSearchParams({ repository: releaseRepository })}`,
-  release: `/v0/releases/detail?${new URLSearchParams({ repository: releaseRepository, version: '2.0' })}`,
-  attestation: `/v0/attestations/${uuid(130)}`,
+  release: `/v1/releases/detail?${new URLSearchParams({ repository: releaseRepository, version: '2.0' })}`,
+  attestation: `/v1/attestations/${uuid(130)}`,
   attestationPassed: fixtureTargets.details[1],
   attestationError: fixtureTargets.details[3],
-  attestationLong: `/v0/attestations/${uuid(124)}`,
-  advisoryReview: `/v0/rules/detail?${new URLSearchParams(identity('reviews/docs', 'docs-review'))}`,
-  rule: `/v0/rules/detail?${new URLSearchParams(identity('reviews/design', 'design-review'))}`,
-  ruleLong: `/v0/rules/detail?${new URLSearchParams(identity('checks/long',
+  attestationLong: `/v1/attestations/${uuid(124)}`,
+  advisoryReview: `/v1/rules/detail?${new URLSearchParams(identity('reviews/docs', 'docs-review'))}`,
+  rule: `/v1/rules/detail?${new URLSearchParams(identity('reviews/design', 'design-review'))}`,
+  ruleLong: `/v1/rules/detail?${new URLSearchParams(identity('checks/long',
     'rule-with-a-very-long-identifier-that-needs-to-wrap-on-narrow-screens'))}`,
-  ruleMissing: `/v0/rules/detail?${new URLSearchParams(missingRule)}`,
-  ruleSet: `/v0/rule-sets/detail?${new URLSearchParams(identity('sets/baseline', 'baseline'))}`,
+  ruleMissing: `/v1/rules/detail?${new URLSearchParams(missingRule)}`,
+  ruleSet: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/baseline', 'baseline'))}`,
 };
 
 export const statusPillLabels = [

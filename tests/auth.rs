@@ -27,10 +27,10 @@ use tokio::{net::TcpListener, task::JoinHandle};
 const STATE: &str = "__Host-cockpit-state";
 const SESSION: &str = "__Host-cockpit-session";
 const ATTESTATION: &str = "00000000-0000-0000-0000-000000000001";
-const API_LATEST: &str = "/v0/attestations/latest";
-const API_LIST: &str = "/v0/attestations";
-const API_DETAIL: &str = "/v0/attestations/00000000-0000-0000-0000-000000000001";
-const API_COMPLETED_SETS: &str = "/v0/repositories/completed-rule-sets";
+const API_LATEST: &str = "/v1/attestations/latest";
+const API_LIST: &str = "/v1/attestations";
+const API_DETAIL: &str = "/v1/attestations/00000000-0000-0000-0000-000000000001";
+const API_COMPLETED_SETS: &str = "/v1/repositories/completed-rule-sets";
 const DETAIL_PATH: &str = "/attestations/00000000-0000-0000-0000-000000000001";
 
 struct Server {
@@ -63,7 +63,7 @@ struct TestSite {
 impl TestSite {
     async fn start() -> Self {
         Self::start_with_ledger(
-            Router::new().route("/v0/attestations/latest", get(|| async { "[]" })),
+            Router::new().route("/v1/attestations/latest", get(|| async { "[]" })),
         )
         .await
     }
@@ -543,10 +543,10 @@ async fn unknown_api_routes_return_json_with_or_without_a_session() {
     let site = TestSite::start().await;
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
     for path in [
-        "/v0",
-        "/v0/",
-        "/v0/unknown",
-        "/v0/attestations/unknown/nested",
+        "/v1",
+        "/v1/",
+        "/v1/unknown",
+        "/v1/attestations/unknown/nested",
     ] {
         let response = site.get(path).send().await.unwrap();
         assert_api_error(response, StatusCode::NOT_FOUND, "route_not_found").await;
@@ -684,7 +684,7 @@ async fn browser_rule_set_reads_require_sessions_and_preserve_ledger_responses()
     let site = TestSite::start_with_ledger(
         Router::new()
             .route(
-                "/v0/rule-sets",
+                "/v1/rule-sets",
                 get(move |RawQuery(query): RawQuery| async move {
                     match query.as_deref() {
                         Some("limit=100") => (StatusCode::OK, upstream_sets),
@@ -696,7 +696,7 @@ async fn browser_rule_set_reads_require_sessions_and_preserve_ledger_responses()
                 }),
             )
             .route(
-                "/v0/rule-sets/detail",
+                "/v1/rule-sets/detail",
                 get(move |RawQuery(query): RawQuery| async move {
                     match query.as_deref() {
                         Some(IDENTITY) => (StatusCode::OK, upstream_versions),
@@ -708,7 +708,7 @@ async fn browser_rule_set_reads_require_sessions_and_preserve_ledger_responses()
                 }),
             )
             .route(
-                "/v0/rule-sets/compliance",
+                "/v1/rule-sets/compliance",
                 get(move |RawQuery(query): RawQuery| async move {
                     match query.as_deref() {
                         Some(IDENTITY) => (StatusCode::OK, upstream_compliance),
@@ -721,9 +721,9 @@ async fn browser_rule_set_reads_require_sessions_and_preserve_ledger_responses()
     .await;
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
     for (path, body) in [
-        ("/v0/rule-sets?limit=100".to_owned(), sets),
-        (format!("/v0/rule-sets/compliance?{IDENTITY}"), compliance),
-        (format!("/v0/rule-sets/detail?{IDENTITY}"), versions),
+        ("/v1/rule-sets?limit=100".to_owned(), sets),
+        (format!("/v1/rule-sets/compliance?{IDENTITY}"), compliance),
+        (format!("/v1/rule-sets/detail?{IDENTITY}"), versions),
     ] {
         assert_api_error(
             site.get(&path).send().await.unwrap(),
@@ -743,42 +743,42 @@ async fn browser_rule_set_reads_require_sessions_and_preserve_ledger_responses()
     }
     for (path, status, code) in [
         (
-            "/v0/rule-sets?before=invalid",
+            "/v1/rule-sets?before=invalid",
             StatusCode::BAD_REQUEST,
             "invalid_query",
         ),
         (
-            "/v0/rule-sets?limit=1",
+            "/v1/rule-sets?limit=1",
             StatusCode::SERVICE_UNAVAILABLE,
             "ledger_unavailable",
         ),
         (
-            "/v0/rule-sets/detail",
+            "/v1/rule-sets/detail",
             StatusCode::BAD_REQUEST,
             "invalid_rule_set_identity",
         ),
         (
-            "/v0/rule-sets/detail?id=unknown",
+            "/v1/rule-sets/detail?id=unknown",
             StatusCode::NOT_FOUND,
             "rule_set_not_found",
         ),
         (
-            "/v0/rule-sets/detail?id=empty",
+            "/v1/rule-sets/detail?id=empty",
             StatusCode::SERVICE_UNAVAILABLE,
             "ledger_unavailable",
         ),
         (
-            "/v0/rule-sets/detail?id=malformed",
+            "/v1/rule-sets/detail?id=malformed",
             StatusCode::SERVICE_UNAVAILABLE,
             "ledger_unavailable",
         ),
         (
-            "/v0/rule-sets/compliance",
+            "/v1/rule-sets/compliance",
             StatusCode::BAD_REQUEST,
             "invalid_query",
         ),
         (
-            "/v0/rule-sets/compliance?id=malformed",
+            "/v1/rule-sets/compliance?id=malformed",
             StatusCode::SERVICE_UNAVAILABLE,
             "ledger_unavailable",
         ),
@@ -838,7 +838,7 @@ async fn browser_registry_reads_preserve_ledger_texts_order_and_encoded_queries(
     let site = TestSite::start_with_ledger(
         Router::new()
             .route(
-                "/v0/rules",
+                "/v1/rules",
                 get(move |RawQuery(query): RawQuery| async move {
                     match query.as_deref() {
                         Some(CURSOR) => (StatusCode::OK, upstream_list),
@@ -852,7 +852,7 @@ async fn browser_registry_reads_preserve_ledger_texts_order_and_encoded_queries(
                 }),
             )
             .route(
-                "/v0/rules/detail",
+                "/v1/rules/detail",
                 get(move |RawQuery(query): RawQuery| async move {
                     match query.as_deref() {
                         Some(IDENTITY) => (StatusCode::OK, upstream_versions),
@@ -870,8 +870,8 @@ async fn browser_registry_reads_preserve_ledger_texts_order_and_encoded_queries(
     .await;
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
     for (path, body) in [
-        (format!("/v0/rules?{CURSOR}"), list),
-        (format!("/v0/rules/detail?{IDENTITY}"), versions),
+        (format!("/v1/rules?{CURSOR}"), list),
+        (format!("/v1/rules/detail?{IDENTITY}"), versions),
     ] {
         let unauthorized = site.get(&path).send().await.unwrap();
         assert_api_error(unauthorized, StatusCode::UNAUTHORIZED, "unauthorized").await;
@@ -887,37 +887,37 @@ async fn browser_registry_reads_preserve_ledger_texts_order_and_encoded_queries(
     }
     for (path, status, code) in [
         (
-            "/v0/rules?before=invalid",
+            "/v1/rules?before=invalid",
             StatusCode::BAD_REQUEST,
             "invalid_query",
         ),
         (
-            "/v0/rules?limit=1",
+            "/v1/rules?limit=1",
             StatusCode::SERVICE_UNAVAILABLE,
             "ledger_unavailable",
         ),
         (
-            "/v0/rules?limit=2",
+            "/v1/rules?limit=2",
             StatusCode::SERVICE_UNAVAILABLE,
             "ledger_unavailable",
         ),
         (
-            "/v0/rules/detail?id=invalid",
+            "/v1/rules/detail?id=invalid",
             StatusCode::BAD_REQUEST,
             "invalid_rule_identity",
         ),
         (
-            "/v0/rules/detail?id=missing",
+            "/v1/rules/detail?id=missing",
             StatusCode::NOT_FOUND,
             "rule_not_found",
         ),
         (
-            "/v0/rules/detail?id=malformed-response",
+            "/v1/rules/detail?id=malformed-response",
             StatusCode::SERVICE_UNAVAILABLE,
             "ledger_unavailable",
         ),
         (
-            "/v0/rules/detail?id=empty-response",
+            "/v1/rules/detail?id=empty-response",
             StatusCode::SERVICE_UNAVAILABLE,
             "ledger_unavailable",
         ),
@@ -974,7 +974,7 @@ async fn browser_api_preserves_ledger_json_and_distinguishes_identifier_errors()
         Router::new()
             .route(API_LATEST, get(move || async { ledger_latest }))
             .route(
-                "/v0/attestations/{id}",
+                "/v1/attestations/{id}",
                 get(move |Path(id): Path<String>| async move {
                     match id.as_str() {
                         ATTESTATION => (StatusCode::OK, ledger_detail),
@@ -1009,7 +1009,7 @@ async fn browser_api_preserves_ledger_json_and_distinguishes_identifier_errors()
         ),
     ] {
         let response = site
-            .get(&format!("/v0/attestations/{id}"))
+            .get(&format!("/v1/attestations/{id}"))
             .header(header::COOKIE, &session)
             .send()
             .await
@@ -1042,7 +1042,7 @@ async fn browser_api_hides_ledger_failures() {
                 get(|| async { r#"{"upstream":"unexpected shape"}"# }),
             )
             .route(
-                "/v0/attestations/00000000-0000-0000-0000-000000000002",
+                "/v1/attestations/00000000-0000-0000-0000-000000000002",
                 get(|| async { (StatusCode::BAD_GATEWAY, "synthetic upstream error") }),
             ),
     )
@@ -1053,7 +1053,7 @@ async fn browser_api_hides_ledger_failures() {
         format!("{}{API_LATEST}", unreachable.origin),
         format!("{}{API_DETAIL}", site.cockpit.origin),
         format!(
-            "{}/v0/attestations/00000000-0000-0000-0000-000000000002",
+            "{}/v1/attestations/00000000-0000-0000-0000-000000000002",
             site.cockpit.origin
         ),
         format!("{}{API_LATEST}", site.cockpit.origin),
@@ -1116,7 +1116,7 @@ async fn browser_api_forwards_the_list_and_its_query() {
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
     for path in [
         API_LIST,
-        "/v0/attestations?limit=2&before=00000000-0000-0000-0000-000000000009",
+        "/v1/attestations?limit=2&before=00000000-0000-0000-0000-000000000009",
     ] {
         let response = site
             .get(path)
@@ -1147,7 +1147,7 @@ async fn browser_api_forwards_the_list_and_its_query() {
         assert_api_error(response, StatusCode::BAD_REQUEST, "invalid_query").await;
     }
     let response = site
-        .get("/v0/attestations?limit=3")
+        .get("/v1/attestations?limit=3")
         .header(header::COOKIE, &session)
         .send()
         .await
@@ -1206,7 +1206,7 @@ async fn browser_release_reads_preserve_paged_ledger_responses_and_require_sessi
     let site = TestSite::start_with_ledger(
         Router::new()
             .route(
-                "/v0/releases/latest",
+                "/v1/releases/latest",
                 get(move |RawQuery(query): RawQuery| async move {
                     match query.as_deref() {
                         Some("limit=100") => (StatusCode::OK, upstream_latest),
@@ -1216,7 +1216,7 @@ async fn browser_release_reads_preserve_paged_ledger_responses_and_require_sessi
                 }),
             )
             .route(
-                "/v0/releases",
+                "/v1/releases",
                 get(move |RawQuery(query): RawQuery| async move {
                     match query.as_deref() {
                         Some(HISTORY) => (StatusCode::OK, upstream_older),
@@ -1230,10 +1230,10 @@ async fn browser_release_reads_preserve_paged_ledger_responses_and_require_sessi
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
 
     for (path, body) in [
-        ("/v0/releases/latest?limit=100".to_owned(), latest),
-        (format!("/v0/releases?{HISTORY}"), older),
+        ("/v1/releases/latest?limit=100".to_owned(), latest),
+        (format!("/v1/releases?{HISTORY}"), older),
         (
-            "/v0/releases?repository=missing".to_owned(),
+            "/v1/releases?repository=missing".to_owned(),
             "[]".to_owned(),
         ),
     ] {
@@ -1255,14 +1255,14 @@ async fn browser_release_reads_preserve_paged_ledger_responses_and_require_sessi
     }
 
     for (path, status, code) in [
-        ("/v0/releases", StatusCode::BAD_REQUEST, "invalid_query"),
+        ("/v1/releases", StatusCode::BAD_REQUEST, "invalid_query"),
         (
-            "/v0/releases/latest?before=invalid",
+            "/v1/releases/latest?before=invalid",
             StatusCode::BAD_REQUEST,
             "invalid_query",
         ),
         (
-            "/v0/releases/latest?before=malformed-response",
+            "/v1/releases/latest?before=malformed-response",
             StatusCode::SERVICE_UNAVAILABLE,
             "ledger_unavailable",
         ),
@@ -1302,7 +1302,7 @@ async fn browser_release_detail_preserves_the_ledger_response_and_maps_errors() 
     let upstream = body.clone();
     let malformed = missing.to_string();
     let site = TestSite::start_with_ledger(Router::new().route(
-        "/v0/releases/detail",
+        "/v1/releases/detail",
         get(move |RawQuery(query): RawQuery| async move {
             match query.as_deref() {
                 Some(QUERY) => (StatusCode::OK, upstream),
@@ -1314,7 +1314,7 @@ async fn browser_release_detail_preserves_the_ledger_response_and_maps_errors() 
     ))
     .await;
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
-    let path = format!("/v0/releases/detail?{QUERY}");
+    let path = format!("/v1/releases/detail?{QUERY}");
 
     assert_api_error(
         site.get(&path).send().await.unwrap(),
@@ -1334,17 +1334,17 @@ async fn browser_release_detail_preserves_the_ledger_response_and_maps_errors() 
 
     for (path, status, code) in [
         (
-            "/v0/releases/detail?repository=gone&version=v1",
+            "/v1/releases/detail?repository=gone&version=v1",
             StatusCode::NOT_FOUND,
             "release_not_found",
         ),
         (
-            "/v0/releases/detail?repository=x",
+            "/v1/releases/detail?repository=x",
             StatusCode::BAD_REQUEST,
             "invalid_query",
         ),
         (
-            "/v0/releases/detail?repository=broken&version=v1",
+            "/v1/releases/detail?repository=broken&version=v1",
             StatusCode::SERVICE_UNAVAILABLE,
             "ledger_unavailable",
         ),
@@ -1390,7 +1390,7 @@ async fn browser_deployment_reads_require_session_and_preserve_ledger_pages() {
     with_evidence["reported_commit"] = json!("b".repeat(40));
     let malformed = json!([with_evidence]).to_string();
     let site = TestSite::start_with_ledger(Router::new().route(
-        "/v0/deployments",
+        "/v1/deployments",
         get(move |RawQuery(query): RawQuery| async move {
             match query.as_deref() {
                 Some(QUERY) => (StatusCode::OK, upstream),
@@ -1402,7 +1402,7 @@ async fn browser_deployment_reads_require_session_and_preserve_ledger_pages() {
     ))
     .await;
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
-    let path = format!("/v0/deployments?{QUERY}");
+    let path = format!("/v1/deployments?{QUERY}");
     assert_api_error(
         site.get(&path).send().await.unwrap(),
         StatusCode::UNAUTHORIZED,
@@ -1412,7 +1412,7 @@ async fn browser_deployment_reads_require_session_and_preserve_ledger_pages() {
 
     for (path, expected) in [
         (path.as_str(), body.as_str()),
-        ("/v0/deployments?before=47", "[]"),
+        ("/v1/deployments?before=47", "[]"),
     ] {
         let response = site
             .get(path)
@@ -1426,12 +1426,12 @@ async fn browser_deployment_reads_require_session_and_preserve_ledger_pages() {
     }
     for (path, status, code) in [
         (
-            "/v0/deployments?before=invalid",
+            "/v1/deployments?before=invalid",
             StatusCode::BAD_REQUEST,
             "invalid_query",
         ),
         (
-            "/v0/deployments?before=100",
+            "/v1/deployments?before=100",
             StatusCode::SERVICE_UNAVAILABLE,
             "ledger_unavailable",
         ),
@@ -1449,7 +1449,7 @@ async fn browser_deployment_reads_require_session_and_preserve_ledger_pages() {
 // @verifies REQ-0012, REQ-0013 and CON-0014.
 #[tokio::test]
 async fn browser_repository_overview_requires_session_and_preserves_the_ledger_response() {
-    const PATH: &str = "/v0/repositories/overview";
+    const PATH: &str = "/v1/repositories/overview";
     let body = json!({
         "heartbeat": { "completed_at": "2026-11-23T09:00:00Z", "stale": false },
         "repositories": [{

@@ -132,7 +132,7 @@ test('serves every attestation in the client shape with matching counts', () => 
   const scrollable = body<Summary[]>(fixtureTargets.latest).find(summary =>
     summary.repository === 'github.com/acme/return-navigation',
   )!;
-  const { results } = body<Attestation>(`/v0/attestations/${scrollable.id}`);
+  const { results } = body<Attestation>(`/v1/attestations/${scrollable.id}`);
   expect(new Set(results.map(item => item.id)).size).toBe(36);
   expect(new Set(results.map(item => item.status))).toEqual(new Set(['WARN', 'PASS']));
   expect(results.at(-2)?.verification).toEqual({ status: 'unverified', reason: 'mismatch' });
@@ -142,7 +142,7 @@ test('serves every attestation in the client shape with matching counts', () => 
   )!;
   expect(factStrip.repository.length).toBeGreaterThan(70);
   expect(factStrip.commit).toMatch(/^[0-9a-f]{40}$/);
-  expect(respond('/v0/attestations/missing')!.status).toBe(404);
+  expect(respond('/v1/attestations/missing')!.status).toBe(404);
 });
 
 test('serves registered rules and their versions in the client shape', () => {
@@ -194,8 +194,8 @@ test('serves registered rules and their versions in the client shape', () => {
     );
   }
   expect(longest).toBeGreaterThan(2);
-  expect(respond('/v0/rules/detail?source=a&path=b&id=c')!.status).toBe(404);
-  expect(respond('/v0/rules/detail')!.status).toBe(400);
+  expect(respond('/v1/rules/detail?source=a&path=b&id=c')!.status).toBe(404);
+  expect(respond('/v1/rules/detail')!.status).toBe(400);
 });
 
 test('pages the registered rules in ledger order and rejects invalid cursors', () => {
@@ -246,7 +246,7 @@ test('serves Rule Sets, latest rule memberships and current repository complianc
 });
 
 test('answers unknown API routes and leaves other paths to the server', () => {
-  expect(respond('/v0/nothing')).toEqual({ status: 404, body: { code: 'route_not_found' } });
+  expect(respond('/v1/nothing')).toEqual({ status: 404, body: { code: 'route_not_found' } });
   expect(respond('/rules')).toBeUndefined();
 });
 
@@ -311,8 +311,8 @@ test('serves paged release summaries and repository history in the client shape'
   expect(history[0].evidence?.completed_rule_sets).toHaveLength(2);
   expect(history.at(-1)?.evidence).toBeNull();
   expect(history[0]).toEqual(all.find(entry => entry.repository === history[0].repository));
-  expect(body<ReleaseSummary[]>('/v0/releases?repository=unknown')).toEqual([]);
-  expect(respond('/v0/releases/latest?before=invalid')?.status).toBe(400);
+  expect(body<ReleaseSummary[]>('/v1/releases?repository=unknown')).toEqual([]);
+  expect(respond('/v1/releases/latest?before=invalid')?.status).toBe(400);
 });
 
 test('serves release details with the complete evidence in the client shape', () => {
@@ -328,8 +328,8 @@ test('serves release details with the complete evidence in the client shape', ()
     }
   }
   expect(details.some(detail => detail.evidence?.rule_sets.some(set => !set.complete))).toBe(true);
-  expect(respond('/v0/releases/detail?repository=x')?.status).toBe(400);
-  expect(respond('/v0/releases/detail?repository=x&version=y')?.status).toBe(404);
+  expect(respond('/v1/releases/detail?repository=x')?.status).toBe(400);
+  expect(respond('/v1/releases/detail?repository=x&version=y')?.status).toBe(404);
 });
 
 test('filters the attestation history by exact repository before paging', () => {
@@ -521,8 +521,8 @@ test('serves the activity feed reads in the client shape with ties across kinds 
 });
 
 const volume = 'preview=volume&seed=7&repositories=300&attestations=450';
-const volumeTargets = ['/v0/repositories/overview', '/v0/repositories/completed-rule-sets', '/v0/attestations',
-  '/v0/releases/latest', '/v0/releases?repository=github.com/acme/service-0001', '/v0/deployments'];
+const volumeTargets = ['/v1/repositories/overview', '/v1/repositories/completed-rule-sets', '/v1/attestations',
+  '/v1/releases/latest', '/v1/releases?repository=github.com/acme/service-0001', '/v1/deployments'];
 
 function walk<T>(path: string, limit: number, cursor: (item: T) => string): T[][] {
   const pages: T[][] = [];
@@ -541,12 +541,12 @@ test('generates identical volume data for the same seed and different data for a
     const url = `${target}${target.includes('?') ? '&' : '?'}${volume}`;
     expect(respond(url), target).toEqual(respond(url));
   }
-  const other = respond(`/v0/attestations?${volume.replace('seed=7', 'seed=8')}`);
-  expect(other).not.toEqual(respond(`/v0/attestations?${volume}`));
+  const other = respond(`/v1/attestations?${volume.replace('seed=7', 'seed=8')}`);
+  expect(other).not.toEqual(respond(`/v1/attestations?${volume}`));
 });
 
 test('serves the volume overview with a skewed mix of states in the client shape', () => {
-  const { repositories } = body<RepositoryOverview>(`/v0/repositories/overview?${volume}`);
+  const { repositories } = body<RepositoryOverview>(`/v1/repositories/overview?${volume}`);
   expect(repositories).toHaveLength(300);
   expect(repositories.map(entry => entry.repository)).toEqual(repositories.map(entry => entry.repository).sort());
   const counts = Map.groupBy(repositories, entry => entry.state);
@@ -563,21 +563,21 @@ test('serves the volume overview with a skewed mix of states in the client shape
 });
 
 test('pages the generated attestations newest first down to a short last page', () => {
-  const pages = walk<Summary>('/v0/attestations', 64, summary => summary.id);
+  const pages = walk<Summary>('/v1/attestations', 64, summary => summary.id);
   expect(pages.map(page => page.length)).toEqual([64, 64, 64, 64, 64, 64, 64, 2]);
   const all = pages.flat();
   all.forEach(expectSummary);
   expect(new Set(all.map(summary => summary.id)).size).toBe(450);
   expect(all.map(summary => summary.id)).toEqual(all.map(summary => summary.id).sort().reverse());
   const repository = all[0].repository;
-  const filtered = body<Summary[]>(`/v0/attestations?${volume}&repository=${encodeURIComponent(repository)}`);
+  const filtered = body<Summary[]>(`/v1/attestations?${volume}&repository=${encodeURIComponent(repository)}`);
   expect(filtered.every(summary => summary.repository === repository)).toBe(true);
-  expect(body<Summary[]>(`/v0/attestations?${volume}`)).toHaveLength(100);
-  expect(respond(`/v0/attestations?${volume}&limit=201`)!.status).toBe(400);
+  expect(body<Summary[]>(`/v1/attestations?${volume}`)).toHaveLength(100);
+  expect(respond(`/v1/attestations?${volume}&limit=201`)!.status).toBe(400);
 });
 
 test('pages the generated releases and deployments exactly as the contracts define', () => {
-  const latest = walk<ReleaseSummary>('/v0/releases/latest', 50, ({ repository, version }) => JSON.stringify({ repository, version })).flat();
+  const latest = walk<ReleaseSummary>('/v1/releases/latest', 50, ({ repository, version }) => JSON.stringify({ repository, version })).flat();
   expect(new Set(latest.map(release => release.repository)).size).toBe(latest.length);
   expect(latest.length).toBeGreaterThan(100);
   expect(latest.map(release => release.received_at)).toEqual(latest.map(release => release.received_at).sort().reverse());
@@ -586,10 +586,10 @@ test('pages the generated releases and deployments exactly as the contracts defi
     expect(['api_key', 'github_oidc']).toContain(release.auth_method);
     expect(release.evidence === null || ['PASS', 'FAIL', 'ERROR'].includes(release.evidence.overall)).toBe(true);
   }
-  const history = body<ReleaseSummary[]>(`/v0/releases?${volume}&repository=${encodeURIComponent(latest[0].repository)}`);
+  const history = body<ReleaseSummary[]>(`/v1/releases?${volume}&repository=${encodeURIComponent(latest[0].repository)}`);
   expect(history.every(release => release.repository === latest[0].repository)).toBe(true);
 
-  const pages = walk<Deployment>('/v0/deployments', 40, deployment => deployment.id);
+  const pages = walk<Deployment>('/v1/deployments', 40, deployment => deployment.id);
   const deployments = pages.flat();
   expect(deployments.length).toBeGreaterThan(100);
   expect(pages.slice(0, -1).every(page => page.length === 40)).toBe(true);
@@ -600,8 +600,8 @@ test('pages the generated releases and deployments exactly as the contracts defi
 });
 
 test('serves generated completed Rule Sets for repositories of the overview', () => {
-  const overview = body<RepositoryOverview>(`/v0/repositories/overview?${volume}`).repositories.map(entry => entry.repository);
-  const entries = body<RepositoryRuleSets[]>(`/v0/repositories/completed-rule-sets?${volume}`);
+  const overview = body<RepositoryOverview>(`/v1/repositories/overview?${volume}`).repositories.map(entry => entry.repository);
+  const entries = body<RepositoryRuleSets[]>(`/v1/repositories/completed-rule-sets?${volume}`);
   expect(entries.length).toBeGreaterThan(100);
   for (const { repository, sets } of entries) {
     expect(overview).toContain(repository);
@@ -610,17 +610,17 @@ test('serves generated completed Rule Sets for repositories of the overview', ()
 });
 
 test('delays volume responses on request and rejects invalid volume options', () => {
-  expect(respond(`/v0/deployments?${volume}&delay=250`)).toEqual({ ...respond(`/v0/deployments?${volume}`), delay: 250 });
+  expect(respond(`/v1/deployments?${volume}&delay=250`)).toEqual({ ...respond(`/v1/deployments?${volume}`), delay: 250 });
   for (const option of ['delay=-1', 'delay=1.5', 'delay=9999', 'seed=x', 'repositories=0', 'attestations=100001', 'seed=']) {
-    expect(respond(`/v0/deployments?preview=volume&${option}`)!.status, option).toBe(400);
+    expect(respond(`/v1/deployments?preview=volume&${option}`)!.status, option).toBe(400);
   }
-  expect(respond('/v0/rules?preview=volume')!.status).toBe(200);
+  expect(respond('/v1/rules?preview=volume')!.status).toBe(200);
 });
 
 test('generates the default volume without noticeable delay', () => {
   const started = performance.now();
-  const { repositories } = body<RepositoryOverview>('/v0/repositories/overview?preview=volume');
+  const { repositories } = body<RepositoryOverview>('/v1/repositories/overview?preview=volume');
   expect(repositories).toHaveLength(1000);
-  expect(body<Summary[]>('/v0/attestations?preview=volume&limit=200')).toHaveLength(200);
+  expect(body<Summary[]>('/v1/attestations?preview=volume&limit=200')).toHaveLength(200);
   expect(performance.now() - started).toBeLessThan(2000);
 });

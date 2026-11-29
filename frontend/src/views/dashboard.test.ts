@@ -146,9 +146,9 @@ test('assigns the dashboard widgets to desktop columns', () => {
 });
 
 const activityFixtures = {
-  attestations: respond('/v0/attestations?limit=10')!.body as Summary[],
-  releases: respond('/v0/releases/latest?limit=10')!.body as ReleaseSummary[],
-  deployments: respond('/v0/deployments?limit=10')!.body as Deployment[],
+  attestations: respond('/v1/attestations?limit=10')!.body as Summary[],
+  releases: respond('/v1/releases/latest?limit=10')!.body as ReleaseSummary[],
+  deployments: respond('/v1/deployments?limit=10')!.body as Deployment[],
 };
 
 const feed = (view: DashboardView) => view.shadowRoot!.querySelector<ActivityFeed>('pb-activity-feed')!;

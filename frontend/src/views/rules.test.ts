@@ -46,9 +46,9 @@ const failure: RuleSetCompliance = {
 
 function mount(respond: (url: URL) => unknown = url => {
   switch (url.pathname) {
-    case '/v0/rules': return rules;
-    case '/v0/rule-sets': return [baseline, release];
-    case '/v0/rule-sets/compliance': return url.searchParams.get('id') === baseline.id
+    case '/v1/rules': return rules;
+    case '/v1/rule-sets': return [baseline, release];
+    case '/v1/rule-sets/compliance': return url.searchParams.get('id') === baseline.id
       ? [success, failure, { ...failure, version: '2.0' }] : [];
     default: throw new Error(`Unexpected request ${url.pathname}`);
   }
@@ -102,9 +102,9 @@ test('refreshes the registry and compliance together while preserving order and 
   let fail = false;
   const fetch = vi.fn(async (path: string) => {
     switch (new URL(path, window.location.origin).pathname) {
-      case '/v0/rules': return Response.json(members.map(rule => ({ ...rule, owner })));
-      case '/v0/rule-sets': return Response.json([baseline]);
-      case '/v0/rule-sets/compliance':
+      case '/v1/rules': return Response.json(members.map(rule => ({ ...rule, owner })));
+      case '/v1/rule-sets': return Response.json([baseline]);
+      case '/v1/rule-sets/compliance':
         return fail ? Response.json({}, { status: 503 }) : Response.json([success]);
       default: throw new Error(`Unexpected request ${path}`);
     }
@@ -179,7 +179,7 @@ test('shows set facts and keeps same-name local rules in distinct collapsed grou
   expect(root.querySelector('img, [onerror]')).toBeNull();
   expect(table.shadowRoot!.querySelector('img, [onerror]')).toBeNull();
   expect(fetch.mock.calls.some(([path]) => path ===
-    '/v0/rule-sets/compliance?source=github.com%2Fteam%2Fcatalog%2Bmore&path=sets%2Fquality%26security&id=baseline-id')).toBe(true);
+    '/v1/rule-sets/compliance?source=github.com%2Fteam%2Fcatalog%2Bmore&path=sets%2Fquality%26security&id=baseline-id')).toBe(true);
 });
 
 // @verifies REQ-0015, REQ-0026.
@@ -226,7 +226,7 @@ test('continues both registries independently and searches across page and rende
   const laterSet = { ...release, name: 'Zebra set' };
   const { view, fetch } = mount(url => {
     if (url.pathname.endsWith('/compliance')) return [];
-    const isRules = url.pathname === '/v0/rules';
+    const isRules = url.pathname === '/v1/rules';
     return url.searchParams.has('before') ? [isRules ? laterRule : laterSet] : isRules ? pageOneRules : pageOneSets;
   });
   const root = await loaded(view);
@@ -239,7 +239,7 @@ test('continues both registries independently and searches across page and rende
   expect(labels(root)).toEqual([`Zebra set · ${laterSet.version}`, laterRule.source]);
   expect(groups(root).every(group => group.open)).toBe(true);
   const calls = fetch.mock.calls.map(([path]) => new URL(path, window.location.origin));
-  for (const [path, page] of [['/v0/rules', pageOneRules], ['/v0/rule-sets', pageOneSets]] as const) {
+  for (const [path, page] of [['/v1/rules', pageOneRules], ['/v1/rule-sets', pageOneSets]] as const) {
     const { source, path: rulePath, id, version, scan } = page.at(-1)!;
     const cursor = calls.find(url => url.pathname === path && url.searchParams.has('before'))!.searchParams.get('before')!;
     expect(JSON.parse(cursor)).toEqual({ source, path: rulePath, id, version, scan });
@@ -247,7 +247,7 @@ test('continues both registries independently and searches across page and rende
 });
 
 test('can retry after a ledger cursor is invalidated', async () => {
-  const { view } = mount(url => url.pathname === '/v0/rules'
+  const { view } = mount(url => url.pathname === '/v1/rules'
     ? Response.json({ code: 'invalid_query' }, { status: 400 }) : []);
   await vi.waitFor(() => expect(view.shadowRoot?.querySelector('pb-error-state')?.getAttribute('heading'))
     .toBe('Ledger unavailable'));

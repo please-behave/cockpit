@@ -62,7 +62,7 @@ test('shows all pages grouped by target with the worst evidence first', async ()
   expect(root.activeElement).toBe(root.querySelector('h1.assistive'));
   expect(root.querySelector('h1')?.textContent).toBe('Deployments');
   expect(fetch.mock.calls.map(([path]) => path)).toEqual([
-    '/v0/deployments?limit=100', '/v0/deployments?limit=100&before=16',
+    '/v1/deployments?limit=100', '/v1/deployments?limit=100&before=16',
   ]);
   const grid = table(root)!.shadowRoot!;
   expect(grid.querySelector('caption.assistive')?.textContent).toBe('Deployments');

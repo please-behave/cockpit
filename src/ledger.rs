@@ -27,7 +27,7 @@ pub enum ReadError {
     Unavailable,
 }
 
-// Ledger read API v0 (ledger:CON-0002, ledger:CON-0003 and ledger:CON-0004).
+// Ledger read API v1 (ledger:CON-0002, ledger:CON-0003 and ledger:CON-0004).
 #[derive(Debug, Deserialize, Eq, PartialEq)]
 pub struct Summary {
     pub id: String,
@@ -715,19 +715,19 @@ impl LedgerClient {
     ) -> Result<(T, Bytes), ReadError> {
         let mut url = self.base_url.clone();
         url.set_path(match endpoint {
-            Endpoint::Latest => "/v0/attestations/latest",
-            Endpoint::RepositoryOverview => "/v0/repositories/overview",
-            Endpoint::CompletedRuleSets => "/v0/repositories/completed-rule-sets",
-            Endpoint::List | Endpoint::Attestation(_) => "/v0/attestations",
-            Endpoint::Rules => "/v0/rules",
-            Endpoint::RuleVersions => "/v0/rules/detail",
-            Endpoint::RuleSets => "/v0/rule-sets",
-            Endpoint::RuleSetVersions => "/v0/rule-sets/detail",
-            Endpoint::RuleSetCompliance => "/v0/rule-sets/compliance",
-            Endpoint::LatestReleases => "/v0/releases/latest",
-            Endpoint::ReleaseHistory => "/v0/releases",
-            Endpoint::ReleaseDetail => "/v0/releases/detail",
-            Endpoint::Deployments => "/v0/deployments",
+            Endpoint::Latest => "/v1/attestations/latest",
+            Endpoint::RepositoryOverview => "/v1/repositories/overview",
+            Endpoint::CompletedRuleSets => "/v1/repositories/completed-rule-sets",
+            Endpoint::List | Endpoint::Attestation(_) => "/v1/attestations",
+            Endpoint::Rules => "/v1/rules",
+            Endpoint::RuleVersions => "/v1/rules/detail",
+            Endpoint::RuleSets => "/v1/rule-sets",
+            Endpoint::RuleSetVersions => "/v1/rule-sets/detail",
+            Endpoint::RuleSetCompliance => "/v1/rule-sets/compliance",
+            Endpoint::LatestReleases => "/v1/releases/latest",
+            Endpoint::ReleaseHistory => "/v1/releases",
+            Endpoint::ReleaseDetail => "/v1/releases/detail",
+            Endpoint::Deployments => "/v1/deployments",
         });
         if let Endpoint::Attestation(id) = endpoint {
             url.path_segments_mut()

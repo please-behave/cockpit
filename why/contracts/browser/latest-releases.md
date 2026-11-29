@@ -1,6 +1,6 @@
 # Latest Releases
 
-`GET /v0/releases/latest` returns HTTP 200 and the JSON array from
+`GET /v1/releases/latest` returns HTTP 200 and the JSON array from
 `ledger:CON-0017` unchanged. The ledger selects the latest release of every
 repository with a release by receipt time. Repositories without releases
 are absent. See the [response schema](releases.schema.json).

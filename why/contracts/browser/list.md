@@ -1,6 +1,6 @@
 # Attestation list
 
-`GET /v0/attestations` returns HTTP 200 and the JSON array reported by the
+`GET /v1/attestations` returns HTTP 200 and the JSON array reported by the
 ledger under `ledger:CON-0004`. [list.schema.json](list.schema.json) defines the
 summary array. The summaries are ordered from newest to oldest and the array is
 empty when nothing matches. Fields, values and order are preserved as reported.
