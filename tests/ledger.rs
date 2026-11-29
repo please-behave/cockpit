@@ -1,4 +1,4 @@
-// Verifies REQ-0002 and REQ-0024.
+// @verifies REQ-0002, REQ-0024.
 
 use std::{
     future::pending,

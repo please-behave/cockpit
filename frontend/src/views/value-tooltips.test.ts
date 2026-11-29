@@ -1,4 +1,4 @@
-// Verifies REQ-0016, REQ-0030 and REQ-0034.
+// @verifies REQ-0016, REQ-0030, REQ-0034.
 import { html, render } from 'lit';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Deployment, ReleaseSummary } from '../api/client';

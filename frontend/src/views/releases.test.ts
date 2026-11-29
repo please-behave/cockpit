@@ -1,4 +1,4 @@
-// Verifies REQ-0004, REQ-0015, REQ-0016, REQ-0030 and REQ-0031.
+// @verifies REQ-0004, REQ-0015, REQ-0016, REQ-0030, REQ-0031.
 import { afterEach, expect, test, vi } from 'vitest';
 import { CockpitApp } from '../components/app';
 import type { ReleaseSummary } from '../api/client';
@@ -116,7 +116,7 @@ test('lists the latest releases across pages with attention first and escapes st
   expect(app.shadowRoot!.querySelector('pb-app-shell')!.shadowRoot!.querySelector('pb-refresh-status')).toBeNull();
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('refreshes both release pages in place and retains the sorted list if a later page fails', async () => {
   let version = '2.0';
   let fail = false;

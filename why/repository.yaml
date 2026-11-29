@@ -10,3 +10,10 @@ linked:
     source: github:please-behave/why
   - alias: why-spec
     source: github:why-first/why
+code:
+  - src/**
+  - frontend/src/**
+tests:
+  - tests/**
+  - frontend/src/**/*.test.*
+  - frontend/src/**/*.spec.*

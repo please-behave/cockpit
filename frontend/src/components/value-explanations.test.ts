@@ -9,7 +9,7 @@ const verificationValues = result.verification.oneOf.flatMap(({ properties }) =>
   properties.reason?.enum ?? [properties.status.const],
 );
 
-// Verifies REQ-0010 and REQ-0024 against the browser read contract.
+// @verifies REQ-0010, REQ-0024 against the browser read contract.
 test.each([
   ['overall', attestationSchema.$defs.summary.properties.overall.enum, overallExplanations],
   ['kind', result.kind.enum, kindExplanations],

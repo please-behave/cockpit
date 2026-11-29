@@ -11,7 +11,7 @@ afterEach(() => {
 const now = new Date('2026-11-22T12:00:00Z');
 const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000);
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test.each([
   [0, 'Updated a few seconds ago'],
   [59, 'Updated a few seconds ago'],
@@ -32,7 +32,7 @@ async function mount(updatedAt: Date, busy = false) {
   return status;
 }
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('shows the age with the exact time, a named button, and no live region', async () => {
   const status = await mount(new Date());
   const root = status.shadowRoot!;
@@ -43,7 +43,7 @@ test('shows the age with the exact time, a named button, and no live region', as
   expect(root.querySelector('[aria-live], [role=status], [role=alert]')).toBeNull();
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('updates the text every 10 seconds without a request and stops when removed', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   const status = await mount(new Date());
@@ -58,7 +58,7 @@ test('updates the text every 10 seconds without a request and stops when removed
   expect(vi.getTimerCount()).toBe(0);
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('requests a refresh and ignores clicks while busy', async () => {
   const status = await mount(new Date());
   const refresh = vi.fn();
@@ -78,7 +78,7 @@ test('requests a refresh and ignores clicks while busy', async () => {
 const arc = (status: RefreshStatus) => status.shadowRoot!.querySelector<SVGPathElement>('.arc-progress')!;
 const select = (status: RefreshStatus) => status.shadowRoot!.querySelector('select')!;
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('names the interval menu, lists the intervals and exposes the current value', async () => {
   const status = new RefreshStatus();
   status.updatedAt = new Date();
@@ -93,12 +93,12 @@ test('names the interval menu, lists the intervals and exposes the current value
   expect(menu.selectedOptions[0].textContent!.trim()).toBe('2 minutes');
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('defaults to 5 minutes', async () => {
   expect(select(await mount(new Date())).value).toBe('300000');
 });
 
-// Verifies REQ-0015.
+// @verifies REQ-0015.
 test('uses the shared icon control focus ring on the interval select itself', async () => {
   const status = await mount(new Date());
   const menu = select(status);
@@ -112,7 +112,7 @@ test('uses the shared icon control focus ring on the interval select itself', as
   expect(css).toMatch(/select\.icon-control\s*{\s*appearance: none;/);
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('reports a chosen interval, which a native select lets the keyboard operate', async () => {
   const status = await mount(new Date());
   const chosen = vi.fn();
@@ -125,7 +125,7 @@ test('reports a chosen interval, which a native select lets the keyboard operate
   expect(menu.tabIndex).toBe(0);
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test.each([
   ['start', 0, 30_000, 0],
   ['middle', 15_000, 30_000, -15_000],
@@ -146,7 +146,7 @@ test.each([
   expect(arc(status).hasAttribute('style')).toBe(false);
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('restarts the fill when a new cycle begins or the interval changes', async () => {
   const status = await mount(new Date());
   const first = arc(status);
@@ -159,7 +159,7 @@ test('restarts the fill when a new cycle begins or the interval changes', async 
   expect(arc(status)).not.toBe(second);
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('moves the arc fill in steps and keeps the busy arrow still with reduced motion', () => {
   const css = RefreshStatus.styles.toString();
   const reduced = css.slice(css.indexOf('prefers-reduced-motion'));
@@ -167,7 +167,7 @@ test('moves the arc fill in steps and keeps the busy arrow still with reduced mo
   expect(reduced).toMatch(/\.busy svg\.icon\s*{\s*animation: none/);
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('fills along the muted arrow arc inside one decorative icon', async () => {
   const status = await mount(new Date());
   const path = arc(status);

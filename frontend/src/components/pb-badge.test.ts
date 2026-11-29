@@ -3,7 +3,7 @@ import { Badge, kindTone } from './pb-badge';
 
 afterEach(() => document.body.replaceChildren());
 
-// Verifies REQ-0015.
+// @verifies REQ-0015.
 test.each([
   ['check', 'check'],
   ['review', 'review'],
@@ -13,7 +13,7 @@ test.each([
   expect(kindTone(kind)).toBe(tone);
 });
 
-// Verifies REQ-0015.
+// @verifies REQ-0015.
 test('a tone is reflected as an attribute and the label stays written out', async () => {
   const badge = new Badge();
   badge.tone = 'blocking';
@@ -24,7 +24,7 @@ test('a tone is reflected as an attribute and the label stays written out', asyn
   expect(badge.textContent).toBe('Blocking');
 });
 
-// Verifies REQ-0016.
+// @verifies REQ-0016.
 test('uses a pointer cursor and prevents label text selection', () => {
   const styles = Badge.styles.cssText;
   expect(styles).toMatch(/:host \{[^}]*cursor: pointer;[^}]*user-select: none;/);

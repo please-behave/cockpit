@@ -50,7 +50,7 @@ test('exposes a named table with column and optional row headers in a focusable 
   expect(root.querySelectorAll('tbody td')).toHaveLength(3);
 });
 
-// Verifies REQ-0018.
+// @verifies REQ-0018.
 test('pins the original column headers to the page viewport within the table bounds', async () => {
   const component = new DataTable();
   component.columns = ['Name'];
@@ -107,7 +107,7 @@ test('retains rows by key through reordering, updates, insertion and removal', a
   expect(body.rows[2]).toBe(one);
 });
 
-// Verifies REQ-0018.
+// @verifies REQ-0018.
 test('keeps content columns on one line, truncates fill columns and leaves other columns wrapping', async () => {
   const table = new DataTable();
   table.columns = [{ label: 'Rule', mode: 'fill' }, { label: 'Kind', mode: 'content' }, 'Notes'];
@@ -126,7 +126,7 @@ test('keeps content columns on one line, truncates fill columns and leaves other
   expect(css).toMatch(/\.fill\s*{[^}]*text-overflow:\s*ellipsis/);
 });
 
-// Verifies REQ-0018.
+// @verifies REQ-0018.
 test('sorts opt-in columns stably within each group and keeps focus on the header button', async () => {
   const table = new DataTable<{ key: string; cells: string[]; rank: number }>();
   table.columns = [

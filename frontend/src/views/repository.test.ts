@@ -1,4 +1,4 @@
-// Verifies REQ-0030 and REQ-0033.
+// @verifies REQ-0030, REQ-0033.
 import { afterEach, expect, test, vi } from 'vitest';
 import { respond } from '../../../tools/preview/fixtures.mjs';
 import type { Deployment, RepositoryRuleSets, Summary } from '../api/client';

@@ -7,7 +7,7 @@ import {
 const entry = (kind: ActivityEntry['kind'], key: string, receivedAt: string): ActivityEntry =>
   ({ kind, key, repository: 'github.com/acme/widget', receivedAt, fact: key });
 
-// Verifies REQ-0019.
+// @verifies REQ-0019.
 test('maps each kind to its key fact', () => {
   const attestation = { id: 'a1', repository: 'github.com/acme/a', received_at: '2026-11-23T11:00:00Z', overall: 'FAIL' } as Summary;
   const release = { repository: 'github.com/acme/r', version: '1.2', received_at: '2026-11-23T11:01:00Z' } as ReleaseSummary;

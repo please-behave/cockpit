@@ -19,7 +19,7 @@ async function mount(status: RepositoryHealth, active = false, repositories = ov
 
 afterEach(() => document.body.replaceChildren());
 
-// Verifies REQ-0015 and REQ-0019.
+// @verifies REQ-0015, REQ-0019.
 test.each([
   ['failed', 'cross', '4', 'Fail', '4 Fail'],
   ['warning', 'warning', '1', 'Warn', '1 Warn'],
@@ -81,7 +81,7 @@ test.each([
   expect(root.querySelector('pb-tooltip, [aria-describedby], #preview')).toBeNull();
 });
 
-// Verifies REQ-0004.
+// @verifies REQ-0004.
 test('renders stored repository names as text in both descriptions', async () => {
   const repository = overview.repositories.find(entry => entry.repository.includes('<img'))!;
   const root = await mount('passed', false, [repository]);

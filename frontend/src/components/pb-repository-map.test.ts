@@ -46,7 +46,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// Verifies REQ-0015, REQ-0017 and REQ-0019.
+// @verifies REQ-0015, REQ-0017, REQ-0019.
 test('groups the map by worst health, with a heading and counts for each organization', async () => {
   const { root, chips } = await mount();
   const widget = root.querySelector<Widget>('pb-widget')!;
@@ -149,7 +149,7 @@ test.each([
   if (!version && !target) expect(facts).toBeNull();
 });
 
-// Verifies REQ-0028.
+// @verifies REQ-0028.
 test('shows reported evidence, waiting details and completed Rule Sets when present', async () => {
   const { preview } = await mountChip('return-navigation');
   const entry = fixture('return-navigation');
@@ -225,7 +225,7 @@ test('previews on the first tap, navigates on the second and dismisses on outsid
   }
 });
 
-// Verifies REQ-0004.
+// @verifies REQ-0004.
 test('renders fixture markup as text in the chip and preview', async () => {
   const { chips } = await mount();
   const chip = chips.find(chip => chip.entry!.repository.startsWith('<b>'))!;

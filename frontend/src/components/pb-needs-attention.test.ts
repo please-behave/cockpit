@@ -25,7 +25,7 @@ const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, ' ').t
 
 afterEach(() => document.body.replaceChildren());
 
-// Verifies REQ-0015, REQ-0017 and REQ-0019.
+// @verifies REQ-0015, REQ-0017, REQ-0019.
 test('lists every non-passed repository by severity then name with linked names and health labels', async () => {
   const root = await mount();
   const frame = root.querySelector<Widget>('pb-widget')!;
@@ -105,7 +105,7 @@ test.each([
   expect(text(root.querySelector('p'))).toBe(`No repositories need attention. ${count} checked.`);
 });
 
-// Verifies REQ-0004.
+// @verifies REQ-0004.
 test('renders markup in the organization and repository name as text', async () => {
   const entry = { ...longName, repository: 'github.com/<img src=owner>/<img src=x>' };
   const root = await mount([entry]);

@@ -29,7 +29,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// Verifies REQ-0015.
+// @verifies REQ-0015.
 test('pb-app renders its content in the application shell', async () => {
   const app = document.createElement('pb-app');
   expect(app).toBeInstanceOf(CockpitApp);
@@ -65,7 +65,7 @@ test('pb-app renders its content in the application shell', async () => {
   expect(root.activeElement).toBe(root.querySelector('main'));
 });
 
-// Verifies REQ-0015.
+// @verifies REQ-0015.
 test.each([false, true])('returns focus and scroll to the top with reduced motion %s', async reducedMotion => {
   const height = window.innerHeight;
   const scrollY = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(height - 1);
@@ -99,7 +99,7 @@ test.each([false, true])('returns focus and scroll to the top with reduced motio
   expect(button()).toBeNull();
 });
 
-// Verifies REQ-0015.
+// @verifies REQ-0015.
 test('updates the header links for direct routes, link clicks, and history traversal', async () => {
   vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
@@ -142,7 +142,7 @@ test('updates the header links for direct routes, link clicks, and history trave
   expect(window.location.pathname).toBe('/');
 });
 
-// Verifies REQ-0007.
+// @verifies REQ-0007.
 test('mounts a deep link, disposes it on history navigation and focuses the next view', async () => {
   window.history.replaceState(null, '', '/attestations/example');
   vi.mocked(getAttestation).mockReturnValue(new Promise(() => {}));
@@ -175,7 +175,7 @@ test('mounts a deep link, disposes it on history navigation and focuses the next
   expect(dashboard.shadowRoot!.activeElement?.textContent).toBe('Dashboard');
 });
 
-// Verifies REQ-0021.
+// @verifies REQ-0021.
 test('mounts the history at its route', async () => {
   vi.stubGlobal('IntersectionObserver', class { observe() {} unobserve() {} disconnect() {} });
   window.history.replaceState(null, '', '/attestations');
@@ -189,7 +189,7 @@ test('mounts the history at its route', async () => {
   expect(attestationPage).toHaveBeenCalledWith({ limit: 100 }, expect.any(AbortSignal));
 });
 
-// Verifies REQ-0022.
+// @verifies REQ-0022.
 describe('history kept across detail navigation', () => {
   const summaries = (count: number) => Array.from({ length: count }, (_, index) => ({
     id: `id-${index}`,
@@ -301,7 +301,7 @@ async function mountAt(path: string) {
 
 const status = (shell: CockpitAppShell) => shell.shadowRoot!.querySelector('pb-refresh-status');
 
-// Verifies REQ-0019.
+// @verifies REQ-0019.
 test('follows and clears a status filter on the same dashboard without reading again', async () => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   const overview = respond(fixtureTargets.repositoryOverview)!.body as RepositoryOverview;
@@ -334,7 +334,7 @@ test('follows and clears a status filter on the same dashboard without reading a
   expect(repositoryOverview).toHaveBeenCalledTimes(1);
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test.each([
   ['/', repositoryOverview],
   ['/attestations', attestationPage],
@@ -364,7 +364,7 @@ test.each([
   expect(status(shell)!.shadowRoot!.querySelector('button')?.getAttribute('aria-label')).toBe('Refresh');
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test.each([
   fixtureTargets.details[0].slice(3),
   fixtureTargets.releaseDetails[0].slice(3),
@@ -385,7 +385,7 @@ test.each([
   expect(status(shell)).toBeNull();
 });
 
-// Verifies REQ-0015.
+// @verifies REQ-0015.
 test('places view controls in the toolbar', async () => {
   const { shell } = await mountAt('/rules');
   const control = document.createElement('button');
@@ -397,7 +397,7 @@ test('places view controls in the toolbar', async () => {
   expect(slot?.assignedElements()).toEqual([control]);
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('ages the text without a request and reads once per 5 minutes while visible', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   const { shell } = await mountAt('/');
@@ -416,7 +416,7 @@ test('ages the text without a request and reads once per 5 minutes while visible
   expect(repositoryOverview).toHaveBeenCalledTimes(3);
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('the button reads at once, is busy meanwhile and restarts the interval', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   const { shell } = await mountAt('/');

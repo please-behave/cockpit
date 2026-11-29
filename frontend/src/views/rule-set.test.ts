@@ -62,7 +62,7 @@ async function detail(app: CockpitApp) {
   return app.shadowRoot!.querySelector('pb-rule-set')!.shadowRoot!;
 }
 
-// Verifies REQ-0004, REQ-0015, REQ-0025 and REQ-0029.
+// @verifies REQ-0004, REQ-0015, REQ-0025, REQ-0029.
 test('opens a Rule Set from Rules, escapes registered text, and shows exact member and compliance versions', async () => {
   const { app, fetch } = open('/rules');
   const link = () => app.shadowRoot?.querySelector('pb-rules')?.shadowRoot?.querySelector<HTMLAnchorElement>('summary a');
@@ -117,7 +117,7 @@ test('opens a Rule Set from Rules, escapes registered text, and shows exact memb
   expect(view.querySelector('.non-passing a')!.getAttribute('href')).toBe(rulePath(member, '1.1'));
 });
 
-// Verifies REQ-0029.
+// @verifies REQ-0029.
 test('supports historical deep links and falls back from an unavailable version', async () => {
   const { app } = open(ruleSetPath(identity, '1.2'));
   const historical = await detail(app);
@@ -131,7 +131,7 @@ test('supports historical deep links and falls back from an unavailable version'
   expect(latest.textContent).toContain('Version 9.0 is unavailable.');
 });
 
-// Verifies REQ-0025.
+// @verifies REQ-0025.
 test('shows a missing set without querying current bindings', async () => {
   const { app, fetch } = open(ruleSetPath({ ...identity, id: 'missing' }));
   const error = () => app.shadowRoot?.querySelector('pb-rule-set')?.shadowRoot?.querySelector('pb-error-state');

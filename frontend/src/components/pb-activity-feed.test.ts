@@ -23,7 +23,7 @@ async function mount(items: readonly ActivityEntry[], failed: ActivityFeed['fail
 
 const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, ' ').trim();
 
-// Verifies REQ-0015, REQ-0016 and REQ-0019.
+// @verifies REQ-0015, REQ-0016, REQ-0019.
 test('shows kind as symbol and text, the organization and linked repository, the key fact and the receipt time', async () => {
   const root = await mount(entries);
   const rows = [...root.querySelectorAll('li')];

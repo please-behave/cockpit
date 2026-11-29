@@ -1,4 +1,4 @@
-// Verifies REQ-0004, REQ-0015, REQ-0016 and REQ-0032.
+// @verifies REQ-0004, REQ-0015, REQ-0016, REQ-0032.
 import { afterEach, expect, test, vi } from 'vitest';
 import { CockpitApp } from '../components/app';
 import type { RuleSetChip } from '../components/pb-rule-set-chip';

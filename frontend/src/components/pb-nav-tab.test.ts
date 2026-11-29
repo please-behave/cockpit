@@ -3,7 +3,7 @@ import { NavTab } from './pb-nav-tab';
 
 afterEach(() => document.body.replaceChildren());
 
-// Verifies REQ-0015.
+// @verifies REQ-0015.
 test('renders a focusable native link and updates its current-page state', async () => {
   const tab = new NavTab();
   tab.href = '/attestations';

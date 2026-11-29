@@ -11,7 +11,7 @@ afterEach(() => {
 const now = new Date('2026-11-22T12:00:00Z');
 const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000);
 
-// Verifies REQ-0019.
+// @verifies REQ-0019.
 test.each([
   [0, 'just now'],
   [59, 'just now'],

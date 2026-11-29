@@ -20,7 +20,7 @@ const statuses = [
   ['constructor', 'unknown', 'question'],
 ];
 
-// Verifies REQ-0016.
+// @verifies REQ-0016.
 test.each(statuses)('renders %s with the shared label with its own visual cue', async (status, style, icon, label) => {
   const pill = document.createElement('pb-status-pill') as StatusPill;
   pill.setAttribute('status', status);
@@ -48,13 +48,13 @@ test('offers one unframed presentation as the reported status changes', async ()
   expect(pill.shadowRoot!.querySelector('.pill.passed')?.lastElementChild?.textContent).toBe('Pass');
 });
 
-// Verifies REQ-0016.
+// @verifies REQ-0016.
 test('uses a pointer cursor and prevents label text selection', () => {
   const styles = StatusPill.styles.cssText;
   expect(styles).toMatch(/\.pill \{[^}]*cursor: pointer;[^}]*user-select: none;/);
 });
 
-// Verifies REQ-0016.
+// @verifies REQ-0016.
 test('keeps the outcome and icon together beside a long identity', () => {
   const styles = StatusPill.styles.cssText;
   expect(styles).toMatch(/:host\s*{\s*flex-shrink: 0;/);

@@ -50,7 +50,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// Verifies REQ-0015 and REQ-0026.
+// @verifies REQ-0015, REQ-0026.
 test('links each Rule Set for the selected version and the repository for a local version', async () => {
   const sets = [
     { source: identity.source, path: 'sets/base & tools', id: 'base', name: markup, version: '1.0' },
@@ -87,7 +87,7 @@ test('links each Rule Set for the selected version and the repository for a loca
   expect(root.querySelector('.memberships pb-rule-set-chip')).toBeNull();
 });
 
-// Verifies REQ-0004, REQ-0025 and REQ-0026.
+// @verifies REQ-0004, REQ-0025, REQ-0026.
 test('opens a registered rule and shows the newest version and switches to an older version with escaped text', async () => {
   const fetch = vi.fn(async (path: string) => Response.json(
     path.startsWith('/v0/rule-sets?') ? []
@@ -186,7 +186,7 @@ test('opens a registered rule and shows the newest version and switches to an ol
   ]);
 });
 
-// Verifies REQ-0026.
+// @verifies REQ-0026.
 test('uses the local ID and omits absent optional fields for an unnamed check', async () => {
   const version = { ...history[0], name: undefined, description: undefined, owner: undefined };
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json([version])));
@@ -201,7 +201,7 @@ test('uses the local ID and omits absent optional fields for an unnamed check', 
   expect([...facts.querySelectorAll('dt')].map(term => term.textContent)).toEqual(['Kind', 'Registered']);
 });
 
-// Verifies REQ-0026 and REQ-0027.
+// @verifies REQ-0026, REQ-0027.
 test('deep links to the selected version without changing the ledger query', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(Response.json(history));
   vi.stubGlobal('fetch', fetch);
@@ -225,7 +225,7 @@ test('deep links to the selected version without changing the ledger query', asy
   }
 });
 
-// Verifies REQ-0004 and REQ-0026.
+// @verifies REQ-0004, REQ-0026.
 test('shows an escaped notice and defaults to the newest when the requested version is unavailable', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(history)));
   const app = open(`/rules/detail?${new URLSearchParams({ ...identity, version: markup })}`);

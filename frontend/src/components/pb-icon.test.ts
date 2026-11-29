@@ -4,7 +4,7 @@ import { Icon } from './pb-icon';
 
 afterEach(() => document.body.replaceChildren());
 
-// Verifies REQ-0015 and REQ-0016.
+// @verifies REQ-0015, REQ-0016.
 test('renders distinct SVG artwork with a common grid, stroke and inherited color', async () => {
   const artwork = new Set<string>();
   const serializer = new XMLSerializer();

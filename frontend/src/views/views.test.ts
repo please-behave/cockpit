@@ -69,7 +69,7 @@ async function popupFor(trigger: Element) {
   return tooltip.shadowRoot!.querySelector<HTMLElement>('[role="tooltip"]')!;
 }
 
-// Verifies REQ-0004, REQ-0010, REQ-0016, REQ-0017, REQ-0018, REQ-0024 and REQ-0027.
+// @verifies REQ-0004, REQ-0010, REQ-0016, REQ-0017, REQ-0018, REQ-0024, REQ-0027.
 test.each(['light', 'dark'])('detail presents reported results and verification in the %s theme', async theme => {
   document.documentElement.setAttribute('data-theme', theme);
   const name = '<img src=x>';
@@ -212,7 +212,7 @@ test.each(['light', 'dark'])('detail presents reported results and verification 
   }
 });
 
-// Verifies REQ-0010.
+// @verifies REQ-0010.
 test.each([
   ['PASS', 'The run reported overall success. Advisory warnings can still be present.'],
   ['ERROR', 'An error or an incomplete required result prevented the run from passing.'],
@@ -234,7 +234,7 @@ test.each([
   await expectExplanation(row.cells[2], 'A problem prevented the rule from reaching a verdict.');
 });
 
-// Verifies REQ-0010 and REQ-0015.
+// @verifies REQ-0010, REQ-0015.
 test('groups results by the exact bound versions, preserving both binding and result order', async () => {
   const value = summary('id', 'FAIL', 'github.com/acme/widget');
   const source = 'github.com/team/catalog';
@@ -373,7 +373,7 @@ test('detail reports loading and cancels work on disposal', async () => {
   expect(signal.aborted).toBe(true);
 });
 
-// Verifies REQ-0010.
+// @verifies REQ-0010.
 test.each([
   [undefined, 'Back to dashboard', '/', true],
   ['dashboard', 'Back to dashboard', '/', false],

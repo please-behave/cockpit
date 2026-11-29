@@ -87,7 +87,7 @@ async function reach(view: HistoryView) {
   await view.updateComplete;
 }
 
-// Verifies REQ-0021.
+// @verifies REQ-0021.
 test('loads the first page of 100, shows the loading state and the heading', async () => {
   let complete!: (summaries: Summary[]) => void;
   page.mockReturnValue(new Promise<Summary[]>(resolve => { complete = resolve; }));
@@ -106,7 +106,7 @@ test('loads the first page of 100, shows the loading state and the heading', asy
   expect(root.textContent).not.toContain('shown as reported');
 });
 
-// Verifies REQ-0021.
+// @verifies REQ-0021.
 test('shows one row per attestation with its columns, links and tooltips', async () => {
   const report = { ...summary(1, 'github.com/acme/widget'), id: 'first?query', received_at: '2026-11-22T12:00:00Z' };
   page.mockResolvedValue([report, summary(2, 'gitlab.com/acme/other')]);
@@ -155,7 +155,7 @@ test('shows one row per attestation with its columns, links and tooltips', async
   expect([...root.querySelectorAll<StatusPill>('pb-status-pill')].map(pill => pill.status)).toEqual(['FAIL', 'PASS']);
 });
 
-// Verifies REQ-0021.
+// @verifies REQ-0021.
 test('has an explicit empty state without table and sentinel', async () => {
   page.mockResolvedValue([]);
   const view = await mount();
@@ -165,7 +165,7 @@ test('has an explicit empty state without table and sentinel', async () => {
   expect(root.querySelector('pb-data-table, .sentinel')).toBeNull();
 });
 
-// Verifies REQ-0022.
+// @verifies REQ-0022.
 test('loads follow-up pages with the cursor until a short page ends the list', async () => {
   page.mockResolvedValueOnce(Array.from({ length: 100 }, (_, i) => summary(1000 - i)));
   const view = await mount();
@@ -206,7 +206,7 @@ test('loads follow-up pages with the cursor until a short page ends the list', a
   expect(sorted.querySelector('pb-icon')?.getAttribute('name')).toBe('sort-descending');
 });
 
-// Verifies REQ-0022.
+// @verifies REQ-0022.
 test('announces a short first page as the end without a visible message', async () => {
   page.mockResolvedValue(range(1, 1));
   const view = await mount();
@@ -218,7 +218,7 @@ test('announces a short first page as the end without a visible message', async 
   expect(page).toHaveBeenCalledTimes(1);
 });
 
-// Verifies REQ-0022.
+// @verifies REQ-0022.
 test('shows rows that arrive twice once and keeps their order', async () => {
   const firstPage = Array.from({ length: 100 }, (_, i) => summary(500 - i));
   page.mockResolvedValueOnce(firstPage);
@@ -231,7 +231,7 @@ test('shows rows that arrive twice once and keeps their order', async () => {
   expect(page).toHaveBeenLastCalledWith({ before: 'id-0401', limit: 100 }, expect.any(AbortSignal));
 });
 
-// Verifies REQ-0022.
+// @verifies REQ-0022.
 test('stops when a full page adds no new row instead of asking for it again', async () => {
   const firstPage = Array.from({ length: 100 }, (_, i) => summary(500 - i));
   page.mockResolvedValueOnce(firstPage);
@@ -245,7 +245,7 @@ test('stops when a full page adds no new row instead of asking for it again', as
   expect(page).toHaveBeenCalledTimes(2);
 });
 
-// Verifies REQ-0022.
+// @verifies REQ-0022.
 test('loads one page at a time and checks the sentinel again after each page', async () => {
   page.mockResolvedValueOnce(Array.from({ length: 100 }, (_, i) => summary(900 - i)));
   const view = await mount();
@@ -265,7 +265,7 @@ test('loads one page at a time and checks the sentinel again after each page', a
   expect(observers[0].observed.has(sentinel(view))).toBe(true);
 });
 
-// Verifies REQ-0022.
+// @verifies REQ-0022.
 test('keeps loaded rows on a failed later page, offers an inline retry and continues', async () => {
   page.mockResolvedValueOnce(Array.from({ length: 100 }, (_, i) => summary(900 - i)));
   const view = await mount();
@@ -291,7 +291,7 @@ test('keeps loaded rows on a failed later page, offers an inline retry and conti
   expect(page).toHaveBeenLastCalledWith({ before: 'id-0801', limit: 100 }, expect.any(AbortSignal));
 });
 
-// Verifies REQ-0003.
+// @verifies REQ-0003.
 test('shows the existing error state for a failed first page and retries it', async () => {
   page.mockRejectedValueOnce(new ApiError('ledger_unavailable')).mockResolvedValueOnce(range(1, 2));
   const view = await mount();
@@ -306,7 +306,7 @@ test('shows the existing error state for a failed first page and retries it', as
   expect(view.shadowRoot!.activeElement).toBe(view.shadowRoot!.querySelector('h1'));
 });
 
-// Verifies REQ-0022.
+// @verifies REQ-0022.
 test('abandons a pending page when the view is removed', async () => {
   page.mockResolvedValueOnce(Array.from({ length: 100 }, (_, i) => summary(900 - i)));
   const view = await mount();
@@ -318,7 +318,7 @@ test('abandons a pending page when the view is removed', async () => {
   expect(observers[0].observed.size).toBe(0);
 });
 
-// Verifies REQ-0020 and REQ-0022.
+// @verifies REQ-0020, REQ-0022.
 test('a refresh prepends entries without re-anchoring the page or dropping loaded rows', async () => {
   page.mockResolvedValueOnce(range(2, 100)).mockResolvedValueOnce(range(102, 20));
   const view = await mount();
@@ -336,7 +336,7 @@ test('a refresh prepends entries without re-anchoring the page or dropping loade
   expect(view.shadowRoot!.querySelector('[role=status]:not(.assistive)')).toBeNull();
 });
 
-// Verifies REQ-0022.
+// @verifies REQ-0022.
 test('a refresh page without a loaded entry replaces the list', async () => {
   page.mockResolvedValueOnce(range(500, 100)).mockResolvedValueOnce(range(600, 20));
   const view = await mount();
@@ -350,7 +350,7 @@ test('a refresh page without a loaded entry replaces the list', async () => {
   expect(announcement(view)).toBe('100 attestations loaded.');
 });
 
-// Verifies REQ-0022.
+// @verifies REQ-0022.
 test('a failed refresh keeps the loaded entries and shows the notice', async () => {
   page.mockResolvedValueOnce(range(1, 100));
   const view = await mount();

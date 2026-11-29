@@ -1,5 +1,5 @@
-// Verifies REQ-0004, REQ-0006, REQ-0007, REQ-0011, REQ-0012, REQ-0013,
-// REQ-0014, REQ-0015, REQ-0024, REQ-0025, REQ-0028, REQ-0031 and REQ-0032.
+// @verifies REQ-0004, REQ-0006, REQ-0007, REQ-0011, REQ-0012, REQ-0013,
+// @verifies REQ-0014, REQ-0015, REQ-0024, REQ-0025, REQ-0028, REQ-0031, REQ-0032.
 
 #[path = "support/auth_settings.rs"]
 mod support;
@@ -1359,7 +1359,7 @@ async fn browser_release_detail_preserves_the_ledger_response_and_maps_errors() 
     }
 }
 
-// Verifies REQ-0012, REQ-0013 and REQ-0034.
+// @verifies REQ-0012, REQ-0013, REQ-0034.
 #[tokio::test]
 async fn browser_deployment_reads_require_session_and_preserve_ledger_pages() {
     const QUERY: &str = "repository=github.com%2Facme%2Fapp&limit=5&before=50";
@@ -1446,7 +1446,7 @@ async fn browser_deployment_reads_require_session_and_preserve_ledger_pages() {
     }
 }
 
-// Verifies REQ-0012, REQ-0013 and CON-0014.
+// @verifies REQ-0012, REQ-0013 and CON-0014.
 #[tokio::test]
 async fn browser_repository_overview_requires_session_and_preserves_the_ledger_response() {
     const PATH: &str = "/v0/repositories/overview";

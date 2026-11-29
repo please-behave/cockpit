@@ -90,7 +90,7 @@ test('preserves native behavior for modified clicks, new tabs and regular links'
 
 const rule = '/rules/detail?source=example&path=checks%2Fexample&id=example&version=1.0';
 
-// Verifies REQ-0010 and REQ-0026.
+// @verifies REQ-0010, REQ-0026.
 test.each([
   ['/', '/attestations/id', 'dashboard'],
   ['/attestations', '/attestations/id', 'history'],
@@ -121,7 +121,7 @@ test.each([
   }
 });
 
-// Verifies REQ-0026.
+// @verifies REQ-0026.
 test('replaces the rule version in history and keeps the attestation as the Back destination', async () => {
   const from = '/attestations/id';
   window.history.replaceState(null, '', from);
@@ -192,7 +192,7 @@ test('accepts only known origins from the navigation state', () => {
   expect(originOf(null)).toBeUndefined();
 });
 
-// Verifies REQ-0026.
+// @verifies REQ-0026.
 test('the back link follows history for an ordinary activation and preserves modified clicks', () => {
   const back = vi.spyOn(window.history, 'back').mockImplementation(() => {});
   for (const modifier of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true }, { button: 1 }]) {

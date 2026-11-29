@@ -12,7 +12,7 @@ import './pb-widget';
 
 afterEach(() => document.body.replaceChildren());
 
-// Verifies REQ-0004, REQ-0015 and REQ-0016.
+// @verifies REQ-0004, REQ-0015, REQ-0016.
 test('renders the component catalog and keeps long, markup-like values inert', async () => {
   const longValue = 'x'.repeat(400) + '<img src="/fake-image" onerror="alert(1)">';
   const time = '2026-11-22T19:23:07Z';

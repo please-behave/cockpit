@@ -7,7 +7,7 @@ const overview = respond(fixtureTargets.repositoryOverview)!.body as RepositoryO
 const entry = overview.repositories.find(repository => repository.repository.endsWith('/widget'))!;
 const verdicts = ['PASS', 'FAIL', 'ERROR', null] as const satisfies readonly (Overall | null)[];
 
-// Verifies REQ-0019. The expected health columns follow the verdict order above.
+// @verifies REQ-0019. The expected health columns follow the verdict order above.
 const healthCases = [
   ['unknown', null, 'not-run', 'not-run', 'not-run', 'not-run'],
   ['never_integrated', null, 'failed', 'failed', 'failed', 'failed'],

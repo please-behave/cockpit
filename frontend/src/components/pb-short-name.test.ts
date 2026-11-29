@@ -3,7 +3,7 @@ import { ownerName, ShortName, shortName } from './pb-short-name';
 
 afterEach(() => document.body.replaceChildren());
 
-// Verifies REQ-0017.
+// @verifies REQ-0017.
 test.each([
   ['git:0a1b:ruleset/example/rule-name', 'rule-name'],
   ['rule-name', 'rule-name'],
@@ -13,7 +13,7 @@ test.each([
   expect(shortName(value)).toBe(expected);
 });
 
-// Verifies REQ-0017.
+// @verifies REQ-0017.
 test('shows the short name and exposes the full value to assistive technology', async () => {
   const element = new ShortName();
   element.value = 'org/<img src=x>/name';
@@ -36,7 +36,7 @@ test('renders nothing for an empty value', async () => {
   expect(element.shadowRoot!.querySelector('span')).toBeNull();
 });
 
-// Verifies REQ-0019.
+// @verifies REQ-0019.
 test('names the owner as the segment before the shortened name', () => {
   expect(ownerName('github.com/acme/widget')).toBe('acme');
   expect(ownerName('acme/widget')).toBe('acme');

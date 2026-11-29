@@ -1,4 +1,4 @@
-// Verifies REQ-0004, REQ-0015, REQ-0016 and REQ-0034.
+// @verifies REQ-0004, REQ-0015, REQ-0016, REQ-0034.
 import { afterEach, expect, test, vi } from 'vitest';
 import { CockpitApp } from '../components/app';
 import type { Deployment } from '../api/client';
@@ -173,7 +173,7 @@ test('follows a recorded version link to its release detail', async () => {
   expect(app.shadowRoot!.querySelector('pb-release')).not.toBeNull();
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('refreshes every deployment page while keeping grouping, filters and evidence order', async () => {
   let version = '2.0';
   let fail = false;

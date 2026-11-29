@@ -39,7 +39,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// Verifies REQ-0023.
+// @verifies REQ-0023.
 describe('theme choice', () => {
   test('follows the system theme until the viewer chooses', async () => {
     const listeners = stubSystemTheme(true);

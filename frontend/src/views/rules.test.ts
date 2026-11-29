@@ -7,7 +7,7 @@ import type { DataTable } from '../components/pb-data-table';
 import { controlStyles } from '../styles/controls';
 import { RulesView } from './rules';
 
-// Verifies REQ-0015 and REQ-0026.
+// @verifies REQ-0015, REQ-0026.
 test('keeps control labels regular and inherits that weight for native control values', () => {
   expect(controlStyles.cssText).toMatch(/label\s*{\s*font-weight: normal/);
   expect(controlStyles.cssText).toMatch(/input, select, button\s*{[^}]*font: inherit/);
@@ -93,7 +93,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('refreshes the registry and compliance together while preserving order and expanded rule batches', async () => {
   const members = Array.from({ length: 25 }, (_, index) => ({
     ...check, id: `rule-${index}`, name: `Check ${index}`, owner: 'Initial owner',
@@ -147,7 +147,7 @@ test('refreshes the registry and compliance together while preserving order and 
   expect(requests).toEqual([...requests.slice(0, 3), ...requests.slice(0, 3), ...requests.slice(0, 3)]);
 });
 
-// Verifies REQ-0004, REQ-0015, REQ-0025 and REQ-0026.
+// @verifies REQ-0004, REQ-0015, REQ-0025, REQ-0026.
 test('shows set facts and keeps same-name local rules in distinct collapsed groups', async () => {
   const { view, fetch } = mount();
   const root = await loaded(view);
@@ -182,7 +182,7 @@ test('shows set facts and keeps same-name local rules in distinct collapsed grou
     '/v0/rule-sets/compliance?source=github.com%2Fteam%2Fcatalog%2Bmore&path=sets%2Fquality%26security&id=baseline-id')).toBe(true);
 });
 
-// Verifies REQ-0015 and REQ-0026.
+// @verifies REQ-0015, REQ-0026.
 test('matches names, local IDs and repositories and combines the labeled native filters', async () => {
   const { view, fetch } = mount();
   const root = await loaded(view);
@@ -213,7 +213,7 @@ test('matches names, local IDs and repositories and combines the labeled native 
   expect(fetch).toHaveBeenCalledTimes(4);
 });
 
-// Verifies REQ-0025 and REQ-0026.
+// @verifies REQ-0025, REQ-0026.
 test('continues both registries independently and searches across page and render boundaries', async () => {
   const pageOneRules = Array.from({ length: rulePageSize }, (_, index) => ({
     ...local[0], source: `github.com/team/repository-${String(index).padStart(3, '0')}`,

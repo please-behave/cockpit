@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { commitUrl } from './commit-link';
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test.each([
   ['github.com/acme/widget', 'abc1234', 'https://github.com/acme/widget/commit/abc1234'],
   ['github.com/a-b/c_d.e', '0123456789ABCDEF', 'https://github.com/a-b/c_d.e/commit/0123456789ABCDEF'],

@@ -28,7 +28,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// Verifies REQ-0016 and REQ-0024.
+// @verifies REQ-0016, REQ-0024.
 test('opens after a short hover and stays open over its surface', async () => {
   vi.useFakeTimers();
   const { hoverArea, tooltip } = await mount();
@@ -169,7 +169,7 @@ test('positions above a trigger near the bottom and clamps to the viewport edge'
   expect(tooltip.hasAttribute('style')).toBe(false);
 });
 
-// Verifies REQ-0004 and REQ-0016.
+// @verifies REQ-0004, REQ-0016.
 test('keeps the text description available to the trigger and renders it as text', async () => {
   const { component, trigger, tooltip } = await mount();
   expect(trigger.tabIndex).toBe(0);

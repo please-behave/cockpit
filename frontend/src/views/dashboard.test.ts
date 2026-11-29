@@ -72,7 +72,7 @@ const chips = (view: DashboardView) => [...map(view).shadowRoot!.querySelectorAl
 const names = (view: DashboardView) => chips(view).map(chip => chip.entry!.repository);
 const tiles = (view: DashboardView) => [...view.shadowRoot!.querySelectorAll<StatTile>('pb-stat-tile')];
 
-// Verifies REQ-0028.
+// @verifies REQ-0028.
 test('passes completed sets to the matching map preview and clears them on refresh', async () => {
   const set = { source: 'github.com/acme/rules', path: 'sets/security', id: 'security', version: '1.0', name: 'Security' };
   overview.mockResolvedValue(repositories(entry('a/one'), entry('a/two')));
@@ -92,7 +92,7 @@ test('passes completed sets to the matching map preview and clears them on refre
   });
 });
 
-// Verifies REQ-0019.
+// @verifies REQ-0019.
 test('shows loading and then the empty state and missing sync status', async () => {
   let complete!: (data: RepositoryOverview) => void;
   overview.mockReturnValue(new Promise<RepositoryOverview>(resolve => { complete = resolve; }));
@@ -134,7 +134,7 @@ test('counts the overview and composes the widgets in reading order', async () =
   expect(names(view)).not.toContain('github.com/acme/archived');
 });
 
-// Verifies REQ-0019. JSDOM does not lay out grids, so check the desktop CSS.
+// @verifies REQ-0019. JSDOM does not lay out grids, so check the desktop CSS.
 test('assigns the dashboard widgets to desktop columns', () => {
   const styles = DashboardView.styles.at(-1)!.cssText;
   const desktop = styles.slice(styles.indexOf('@media (min-width: 56rem)'));
@@ -155,7 +155,7 @@ const feed = (view: DashboardView) => view.shadowRoot!.querySelector<ActivityFee
 const feedRows = (view: DashboardView) => [...feed(view).shadowRoot!.querySelectorAll('li')]
   .map(row => row.textContent!.replace(/\s+/g, ' ').trim());
 
-// Verifies REQ-0019 and REQ-0020.
+// @verifies REQ-0019, REQ-0020.
 test('reads the three kinds with a small limit together with the overview and merges them', async () => {
   overview.mockResolvedValue(fixtures);
   attestations.mockResolvedValue(activityFixtures.attestations.slice(0, 10));
@@ -249,7 +249,7 @@ test.each([
     .toBe(`/?preview=${fixture}&status=${status}`);
 });
 
-// Verifies REQ-0019.
+// @verifies REQ-0019.
 test.each([
   ['', true, '2 days ago'],
   ['?preview=dashboard-clear', false, '25 minutes ago'],
@@ -279,7 +279,7 @@ test.each([
     .toBe(describeTime(completedAt, fixture.heartbeat.completed_at!));
 });
 
-// Verifies REQ-0019.
+// @verifies REQ-0019.
 test('shows when the listed repositories have no completed sync', async () => {
   overview.mockResolvedValue(respond(fixtureTargets.repositoryOverview + '?preview=dashboard-unsynced')!.body as RepositoryOverview);
 
@@ -290,7 +290,7 @@ test('shows when the listed repositories have no completed sync', async () => {
   expect(sync.querySelector('pb-relative-time, pb-icon')).toBeNull();
 });
 
-// Verifies REQ-0003.
+// @verifies REQ-0003.
 test('shows a ledger error without upstream details and retries', async () => {
   overview.mockRejectedValueOnce(new ApiError('ledger_unavailable')).mockResolvedValueOnce(repositories());
   const view = await mount();
@@ -310,7 +310,7 @@ function setVisibility(state: 'visible' | 'hidden') {
   document.dispatchEvent(new Event('visibilitychange'));
 }
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('refreshes every 5 minutes while visible, keeps focus and the active filter on a keyed map chip', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   const reports = [entry('a/one'), entry('a/two')];
@@ -351,7 +351,7 @@ test('refreshes every 5 minutes while visible, keeps focus and the active filter
   expect(overview).toHaveBeenCalledTimes(calls);
 });
 
-// Verifies REQ-0035.
+// @verifies REQ-0035.
 test('review previews read initially and on demand with automatic refresh suspended', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   vi.stubEnv('MODE', 'preview');
@@ -393,7 +393,7 @@ test('does nothing while hidden and refreshes when shown after more than 5 minut
   expect(overview).toHaveBeenCalledTimes(2);
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('refreshes at the stored interval and applies a changed interval from then on', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   localStorage.setItem('cockpit-refresh-interval', '30000');
@@ -420,7 +420,7 @@ test('refreshes at the stored interval and applies a changed interval from then 
   localStorage.clear();
 });
 
-// Verifies REQ-0020.
+// @verifies REQ-0020.
 test('refreshes at the default interval without usable storage', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
