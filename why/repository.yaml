@@ -17,3 +17,5 @@ tests:
   - tests/**
   - frontend/src/**/*.test.*
   - frontend/src/**/*.spec.*
+docs:
+  - README.md
