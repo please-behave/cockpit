@@ -10,13 +10,13 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const pin = /^LEDGER_SCHEMA_VERSION = "(\d+\.\d+\.\d+)"$/m.exec(
+const pin = /^LEDGER_SCHEMA_VERSION = "(?<version>\d+\.\d+\.\d+)"$/mu.exec(
   readFileSync('mise.toml', 'utf8'),
 )
 if (pin === null) {
   throw new Error('mise.toml does not pin LEDGER_SCHEMA_VERSION')
 }
-const url = `https://github.com/please-behave/ledger/releases/download/v${pin[1]}/ledger-read-schemas.tar.gz`
+const url = `https://github.com/please-behave/ledger/releases/download/v${pin.groups.version}/ledger-read-schemas.tar.gz`
 const response = await fetch(url)
 if (!response.ok) {
   throw new Error(`Cannot fetch ${url}: ${response.status}`)
