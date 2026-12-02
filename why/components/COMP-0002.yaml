@@ -2,7 +2,7 @@ id: COMP-0002
 name: Ledger Client
 purpose: "Reads reported evidence, registry data, releases and deployments from the ledger API."
 scope:
-  - "Sends authenticated read requests to the ledger and decodes its responses."
+  - "Sends authenticated read requests to the ledger and validates each response against the released schema of its contract."
   - "Pages through ledger collections where the browser API needs complete results."
   - "Classifies a failed connection, timeout or unexpected response as an unavailable ledger."
 out_of_scope:

@@ -1,0 +1,18 @@
+id: DEC-0023
+name: Validate Ledger Responses against the Released Read Schemas
+context: >-
+  The cockpit forwards the ledger's read responses unchanged but validates
+  them first. The ledger owns the read contracts and publishes their schemas
+  with each release as ledger:CON-0002 through ledger:CON-0024. A copy of the
+  schemas in the cockpit's own code can drift from them.
+decision: >-
+  Pin one released ledger version and validate each successful response
+  against the schema that the release maps to the response's contract. Embed
+  the schemas of that release in the executable, so no schema is read or
+  fetched at run time. Forward the response bytes as received. A response that
+  violates its schema is an unavailable ledger.
+rationale: >-
+  The ledger's released schemas stay the single definition of the response
+  shape. Within one API version a ledger release only adds optional fields,
+  so the pinned schemas accept the responses of later releases. Moving the
+  pin is a deliberate update.

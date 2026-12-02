@@ -22,12 +22,16 @@ mise run setup
 mise exec -- cargo test --locked
 ```
 
-Setup installs frontend dependencies from `frontend/package-lock.json`, builds
+Setup fetches the read schemas of the ledger release pinned as
+`LEDGER_SCHEMA_VERSION` in `mise.toml` into the git-ignored `vendor/ledger-schemas`,
+installs frontend dependencies from `frontend/package-lock.json`, builds
 `frontend/dist`, and fetches locked Cargo dependencies. The Rust build embeds
-the Vite application shell, sign-in page and assets at compile time. Run `mise run frontend-build`
+the Vite application shell, sign-in page, assets and ledger schemas at compile time;
+the cockpit validates every ledger response against the schema of its contract
+([DEC-0023](why/decisions/DEC-0023.yaml)) and tests stay offline once setup has run. Run `mise run frontend-build`
 after editing the frontend and before invoking Cargo directly. `mise run build`
 builds the frontend and the release executable in that order. CI uses the
-setup task, and the container build generates the assets in its Node stage.
+setup task, and the container build generates the assets and fetches the schemas in its Node stages.
 
 The catalog's TypeScript ruleset checks tracked JavaScript and TypeScript with
 Biome and type-checks the project

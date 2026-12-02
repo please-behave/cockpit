@@ -65,7 +65,7 @@ async fn require_session(
 }
 
 async fn latest(State(ledger): State<LedgerClient>) -> Result<Response, ApiError> {
-    let (_, body) = ledger.latest_response().await?;
+    let body = ledger.latest_response().await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
@@ -83,7 +83,7 @@ async fn list(
     State(ledger): State<LedgerClient>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
-    let (_, body) = ledger.list_response(query.as_deref()).await?;
+    let body = ledger.list_response(query.as_deref()).await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
@@ -93,7 +93,7 @@ async fn attestation(
 ) -> Result<Response, ApiError> {
     let Path(id) = id.map_err(|_| ReadError::InvalidId)?;
     Uuid::parse_str(&id).map_err(|_| ReadError::InvalidId)?;
-    let (_, body) = ledger.attestation_response(&id).await?;
+    let body = ledger.attestation_response(&id).await?;
     Ok(json_response(StatusCode::OK, body))
 }
 

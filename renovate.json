@@ -9,6 +9,20 @@
     "github>christianpflugradt/repository-catalog:renovate-content-aware",
     ":maintainLockFilesMonthly"
   ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^mise\\.toml$/"
+      ],
+      "matchStrings": [
+        "LEDGER_SCHEMA_VERSION = \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "please-behave/ledger",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    }
+  ],
   "platformAutomerge": false,
   "minimumReleaseAge": "7 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",

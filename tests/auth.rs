@@ -642,6 +642,14 @@ async fn browser_completed_rule_sets_reject_invalid_ledger_data() {
     .await;
 }
 
+fn stored_knowledge() -> Value {
+    json!({
+        "purpose": "<b>Stored text</b>", "audience": "Maintainers", "commonality": "Shell",
+        "rules": [{"rule": "syntax", "role": "Parses scripts"}], "admission": ["Shell"],
+        "execution_points": "check"
+    })
+}
+
 #[tokio::test]
 async fn browser_rule_set_reads_require_sessions_and_preserve_ledger_responses() {
     const IDENTITY: &str =
@@ -663,17 +671,19 @@ async fn browser_rule_set_reads_require_sessions_and_preserve_ledger_responses()
     let versions = json!([
         {
             "source": "github.com/team/rules+more", "path": "sets/shell&tools", "id": "shell",
-            "version": "1.2", "members": [], "digest": "old", "commit": "abc",
+            "version": "1.2", "members": [], "digest": format!("v1:sha256:{}", "a".repeat(64)),
+            "commit": "a".repeat(40),
             "registered_at": "2026-11-20T09:00:00Z"
         },
         {
             "source": "github.com/team/rules+more", "path": "sets/shell&tools", "id": "shell",
-            "version": "1.10", "name": "<b>Shell rules</b>", "digest": "new", "commit": "def",
+            "version": "1.10", "name": "<b>Shell rules</b>", "digest": format!("v1:sha256:{}", "b".repeat(64)),
+            "commit": "b".repeat(40),
             "registered_at": "2026-11-23T09:00:00Z",
-            "knowledge": {"purpose":"<b>Stored text</b>", "unknown": [false]},
+            "knowledge": stored_knowledge(),
             "members": [{
                 "source": "github.com/team/rules+more", "path": "checks/shell", "id": "syntax",
-                "version": "1.3", "digest": "member", "enabled": true
+                "version": "1.3", "digest": format!("v1:sha256:{}", "c".repeat(64)), "enabled": true
             }]
         }
     ])
@@ -801,7 +811,8 @@ async fn browser_registry_reads_preserve_ledger_texts_order_and_encoded_queries(
     const MARKUP: &str = "<img src=x onerror=alert(1)>";
     let summary = json!({
         "source": "github.com/team/rules+more", "path": "checks/shell&tools", "id": "shell",
-        "kind": "review", "version": "1.10", "name": MARKUP, "description": MARKUP, "owner": MARKUP
+        "kind": "review", "version": "1.10", "name": MARKUP, "description": MARKUP, "owner": MARKUP,
+        "rule_sets": []
     });
     let mut latest = summary.clone();
     latest["registered_at"] = json!("2026-11-22T09:00:00Z");
@@ -813,7 +824,6 @@ async fn browser_registry_reads_preserve_ledger_texts_order_and_encoded_queries(
     let mut first = latest.clone();
     first["version"] = json!("1.2");
     first.as_object_mut().unwrap().remove("knowledge");
-    first.as_object_mut().unwrap().remove("owner");
     let mut listed = summary;
     listed["rule_sets"] = json!([{
         "source": "github.com/team/rules+more", "path": "sets/shell", "id": "shell",
@@ -823,7 +833,6 @@ async fn browser_registry_reads_preserve_ledger_texts_order_and_encoded_queries(
     let mut second = listed.clone();
     second["id"] = json!("second");
     second["name"] = json!("Zebra");
-    second.as_object_mut().unwrap().remove("owner");
     let list = serde_json::to_string_pretty(&json!([listed, second])).unwrap();
     listed.as_object_mut().unwrap().remove("scan");
     let missing_scan = json!([listed]).to_string();

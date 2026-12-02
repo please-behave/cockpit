@@ -14,6 +14,9 @@ includes = [
   "git::https://github.com/christianpflugradt/repository-catalog.git//mise-tasks/release?ref=5a0b58817c388aedfa445c7713a9599a085322e2",
 ]
 
+[env]
+LEDGER_SCHEMA_VERSION = "0.24.0"
+
 [tools]
 "github:please-behave/cli" = "2.0.0"
 rust = { version = "1.100.0", profile = "minimal", components = "rustfmt,clippy,llvm-tools" }
@@ -50,5 +53,5 @@ description = "Run the deterministic Please Behave checks and stop at the first 
 run = "please run --at pre-push --checks-only --fail-fast"
 
 [tasks.setup]
-description = "Install locked dependencies and build the frontend for Rust checks"
-run = ["npm --prefix frontend ci --no-audit", "mise run frontend-build", "cargo fetch --locked"]
+description = "Install locked dependencies, fetch the pinned ledger schemas and build the frontend for Rust checks"
+run = ["node tools/ledger-schemas/fetch.mjs", "npm --prefix frontend ci --no-audit", "mise run frontend-build", "cargo fetch --locked"]

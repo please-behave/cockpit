@@ -3,6 +3,7 @@
 /frontend/dist/
 /node_modules/
 /frontend/node_modules/
+/vendor/
 /frontend/coverage/
 .please/reports/*
 !.please/reports/.gitignore

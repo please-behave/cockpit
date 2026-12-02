@@ -11,9 +11,7 @@ use axum::{
     http::{StatusCode, header},
     routing::get,
 };
-use cockpit::ledger::{
-    LedgerClient, Overall, ReadError, ReportedStatus, ResultKind, UnverifiedReason, Verification,
-};
+use cockpit::ledger::{LedgerClient, ReadError};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
 
@@ -52,111 +50,118 @@ fn summary(id: &str, repository: &str) -> Value {
     })
 }
 
-#[tokio::test]
-async fn reads_the_two_v0_contracts_and_preserves_reported_values() {
-    let router = Router::new()
-        .route(
-            "/v1/attestations/latest",
-            get(|| async {
-                json!([
-                    summary(ID, "org/<reported>"),
-                    summary(OTHER_ID, "org/second")
-                ])
-                .to_string()
-            }),
-        )
-        .route(
-            "/v1/attestations/{id}",
-            get(|Path(id): Path<String>| async move {
+fn attestation(verification: &Value) -> Value {
+    let mut value = summary(ID, "org/<reported>");
+    value["rule_sets"] = json!([{
+        "source": "github.com/org/catalog",
+        "path": "sets/baseline",
+        "id": "baseline",
+        "version": "1.0",
+        "execution_points": ["check"]
+    }]);
+    value["results"] = json!([
+        {"id": "first", "kind": "review", "status": "WARN", "verification": verification}
+    ]);
+    value
+}
+
+fn attestation_ledger(body: String) -> Router {
+    Router::new().route(
+        "/v1/attestations/{id}",
+        get(move |Path(id): Path<String>| {
+            let body = body.clone();
+            async move {
                 match id.as_str() {
-                    ID => {
-                        let mut value = summary(ID, "org/<reported>");
-                        value["rule_sets"] = json!([{
-                            "source": "github.com/org/catalog",
-                            "path": "sets/baseline",
-                            "id": "baseline",
-                            "version": "1.0",
-                            "execution_points": ["check"]
-                        }]);
-                        value["results"] = json!([
-                            {"id": "first", "kind": "review", "status": "WARN",
-                             "verification": {"status": "verified"}},
-                            {"id": "second", "kind": "integrity", "status": "NOT_RUN",
-                             "verification": {"status": "unverified", "reason": "unregistered"}},
-                            {"id": "third", "kind": "check", "status": "FAIL",
-                             "verification": {"status": "unverified", "reason": "mismatch"}}
-                        ]);
-                        (StatusCode::OK, value.to_string())
-                    }
+                    ID => (StatusCode::OK, body),
                     OTHER_ID => (StatusCode::NOT_FOUND, String::new()),
                     _ => (StatusCode::BAD_REQUEST, String::new()),
                 }
-            }),
-        );
+            }
+        }),
+    )
+}
+
+#[tokio::test]
+async fn forwards_valid_responses_with_the_reported_bytes() {
+    let latest = format!(
+        "[ {}, {} ]",
+        summary(ID, "org/<reported>"),
+        summary(OTHER_ID, "org/second")
+    );
+    let detail = attestation(&json!({"status": "verified"})).to_string();
+    let router = attestation_ledger(detail.clone()).route(
+        "/v1/attestations/latest",
+        get({
+            let latest = latest.clone();
+            move || async move { latest }
+        }),
+    );
     let (ledger, _mock) = mock_ledger(router).await;
 
-    let latest = ledger.latest().await.unwrap();
+    assert_eq!(ledger.latest_response().await.unwrap(), latest.as_bytes());
     assert_eq!(
-        latest
-            .iter()
-            .map(|summary| summary.id.as_str())
-            .collect::<Vec<_>>(),
-        [ID, OTHER_ID]
-    );
-    let attestation = ledger.attestation(ID).await.unwrap();
-    assert_eq!(attestation.summary, latest[0]);
-    let [binding] = attestation.rule_sets.as_slice() else {
-        panic!("expected one Rule Set binding");
-    };
-    assert_eq!(binding.source, "github.com/org/catalog");
-    assert_eq!(binding.path, "sets/baseline");
-    assert_eq!(binding.id, "baseline");
-    assert_eq!(binding.version, "1.0");
-    assert_eq!(binding.execution_points, ["check"]);
-    assert_eq!(attestation.summary.repository, "org/<reported>");
-    assert_eq!(attestation.summary.execution_points, ["check", "release"]);
-    assert_eq!(attestation.summary.overall, Overall::Fail);
-    assert_eq!(attestation.summary.warn_count, 1);
-    assert_eq!(attestation.summary.not_run_count, 1);
-    assert_eq!(attestation.summary.result_count, 3);
-    assert_eq!(attestation.results[0].kind, ResultKind::Review);
-    assert_eq!(attestation.results[0].status, ReportedStatus::Warn);
-    assert_eq!(attestation.results[1].status, ReportedStatus::NotRun);
-    assert_eq!(attestation.results[2].status, ReportedStatus::Fail);
-    assert_eq!(
-        attestation.results[0].verification,
-        Verification::Verified {}
+        ledger.attestation_response(ID).await.unwrap(),
+        detail.as_bytes()
     );
     assert_eq!(
-        attestation.results[1].verification,
-        Verification::Unverified {
-            reason: UnverifiedReason::Unregistered,
-        }
+        ledger.attestation_response(OTHER_ID).await,
+        Err(ReadError::NotFound)
     );
-    assert_eq!(
-        attestation.results[2].verification,
-        Verification::Unverified {
-            reason: UnverifiedReason::Mismatch,
-        }
-    );
-    assert_eq!(ledger.attestation(OTHER_ID).await, Err(ReadError::NotFound));
     for id in ["bad", "fake/../../latest", "?", "latest", ".."] {
-        assert_eq!(ledger.attestation(id).await, Err(ReadError::InvalidId));
+        assert_eq!(
+            ledger.attestation_response(id).await,
+            Err(ReadError::InvalidId)
+        );
     }
 }
 
-#[test]
-fn rejects_missing_or_invalid_verification() {
-    let mut result = json!({"id": "rule", "kind": "check", "status": "PASS"});
-    assert!(serde_json::from_value::<cockpit::ledger::ReportedResult>(result.clone()).is_err());
+#[tokio::test]
+async fn rejects_missing_or_invalid_verification() {
+    let valid = attestation(&json!({"status": "verified"}));
+    let mut missing = valid.clone();
+    missing["results"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("verification");
+    let mut bodies = vec![missing];
     for verification in [
         json!({"status": "unverified"}),
         json!({"status": "unverified", "reason": "unknown"}),
         json!({"status": "verified", "reason": "mismatch"}),
         json!({"status": "unknown"}),
     ] {
-        result["verification"] = verification;
-        assert!(serde_json::from_value::<cockpit::ledger::ReportedResult>(result.clone()).is_err());
+        bodies.push(attestation(&verification));
+    }
+    for body in bodies {
+        let (ledger, _mock) = mock_ledger(attestation_ledger(body.to_string())).await;
+        assert_eq!(
+            ledger.attestation_response(ID).await,
+            Err(ReadError::Unavailable)
+        );
+    }
+}
+
+#[tokio::test]
+async fn rejects_responses_that_violate_the_schema_of_their_contract() {
+    let mut missing_field = summary(ID, "org/second");
+    missing_field.as_object_mut().unwrap().remove("commit");
+    let mut wrong_type = summary(ID, "org/second");
+    wrong_type["warn_count"] = json!("1");
+    for body in [
+        json!([missing_field]).to_string(),
+        json!([wrong_type]).to_string(),
+        json!(summary(ID, "org/second")).to_string(),
+        "[".to_owned(),
+    ] {
+        let router = Router::new().route(
+            "/v1/attestations/latest",
+            get(move || {
+                let body = body.clone();
+                async move { body }
+            }),
+        );
+        let (ledger, _mock) = mock_ledger(router).await;
+        assert_eq!(ledger.latest_response().await, Err(ReadError::Unavailable));
     }
 }
 
@@ -164,10 +169,7 @@ fn rejects_missing_or_invalid_verification() {
 async fn accepts_an_empty_latest_list() {
     let (ledger, _mock) =
         mock_ledger(Router::new().route("/v1/attestations/latest", get(|| async { "[]" }))).await;
-    assert_eq!(
-        ledger.latest().await.unwrap(),
-        [] as [cockpit::ledger::Summary; 0]
-    );
+    assert_eq!(ledger.latest_response().await.unwrap(), "[]".as_bytes());
 }
 
 #[tokio::test]
@@ -188,8 +190,11 @@ async fn redirects_and_invalid_payloads_are_ledger_failures() {
             get(|| async { "synthetic upstream detail" }),
         );
     let (ledger, _mock) = mock_ledger(router).await;
-    assert_eq!(ledger.latest().await, Err(ReadError::Unavailable));
-    assert_eq!(ledger.attestation(ID).await, Err(ReadError::Unavailable));
+    assert_eq!(ledger.latest_response().await, Err(ReadError::Unavailable));
+    assert_eq!(
+        ledger.attestation_response(ID).await,
+        Err(ReadError::Unavailable)
+    );
 }
 
 #[tokio::test]
@@ -197,7 +202,7 @@ async fn ledger_read_has_a_request_deadline() {
     let router = Router::new().route("/v1/attestations/latest", get(pending::<&'static str>));
     let (ledger, _mock) = mock_ledger(router).await;
     let start = Instant::now();
-    let result = tokio::time::timeout(Duration::from_secs(10), ledger.latest()).await;
+    let result = tokio::time::timeout(Duration::from_secs(10), ledger.latest_response()).await;
     assert_eq!(result.unwrap(), Err(ReadError::Unavailable));
     assert!(start.elapsed() >= Duration::from_secs(4));
 }
@@ -218,13 +223,21 @@ async fn reads_a_page_of_the_list_with_the_given_query() {
         }),
     );
     let (ledger, _mock) = mock_ledger(router).await;
-    assert_eq!(ledger.list(None).await.unwrap()[0].id, OTHER_ID);
     assert_eq!(
-        ledger.list(Some("limit=1&before=x")).await.unwrap(),
-        [] as [cockpit::ledger::Summary; 0]
+        ledger.list_response(None).await.unwrap(),
+        json!([summary(OTHER_ID, "org/second")])
+            .to_string()
+            .as_bytes()
     );
     assert_eq!(
-        ledger.list(Some("limit=0")).await,
+        ledger
+            .list_response(Some("limit=1&before=x"))
+            .await
+            .unwrap(),
+        "[]".as_bytes()
+    );
+    assert_eq!(
+        ledger.list_response(Some("limit=0")).await,
         Err(ReadError::InvalidQuery)
     );
 }
@@ -236,5 +249,8 @@ async fn a_failed_list_read_is_a_ledger_failure() {
         get(|| async { (StatusCode::BAD_GATEWAY, "synthetic upstream detail") }),
     );
     let (ledger, _mock) = mock_ledger(router).await;
-    assert_eq!(ledger.list(None).await, Err(ReadError::Unavailable));
+    assert_eq!(
+        ledger.list_response(None).await,
+        Err(ReadError::Unavailable)
+    );
 }
