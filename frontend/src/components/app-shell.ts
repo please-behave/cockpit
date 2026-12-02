@@ -296,7 +296,9 @@ export class CockpitAppShell extends LitElement {
   }
 
   private refreshStatus(state: RefreshState | undefined) {
-    if (!state) return nothing
+    if (!state) {
+      return nothing
+    }
     return html`
       <pb-refresh-status .updatedAt=${state.updatedAt} .busy=${state.busy}
         .interval=${state.interval} .cycleStart=${state.cycleStart}

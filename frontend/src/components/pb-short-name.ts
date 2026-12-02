@@ -5,8 +5,7 @@ export function shortName(value: string) {
 }
 
 export function ownerName(value: string) {
-  const segments = value.split('/')
-  return segments.length > 1 ? segments[segments.length - 2] : ''
+  return value.split('/').at(-2) ?? ''
 }
 
 export class ShortName extends LitElement {
@@ -33,7 +32,9 @@ export class ShortName extends LitElement {
   }
 
   override render() {
-    if (!this.value) return nothing
+    if (!this.value) {
+      return nothing
+    }
 
     return html`<span aria-hidden="true" class="short">${shortName(this.value)}</span><span class="assistive">${this.value}</span>`
   }

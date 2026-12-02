@@ -6,13 +6,16 @@ export type RepositoryHealth = 'passed' | 'warning' | 'failed' | 'not-run'
 export function repositoryHealth(
   entry: RepositoryOverviewEntry,
 ): RepositoryHealth {
-  if (entry.state === 'unknown') return 'not-run'
+  if (entry.state === 'unknown') {
+    return 'not-run'
+  }
   if (
     entry.state === 'never_integrated' ||
     entry.latest_check?.overall === 'FAIL' ||
     entry.latest_check?.overall === 'ERROR'
-  )
+  ) {
     return 'failed'
+  }
   if (entry.state === 'overdue') {
     return entry.overdue_step === entry.overdue_steps ? 'failed' : 'warning'
   }
@@ -38,20 +41,19 @@ export const stateLabels = {
 } satisfies Record<RepositoryOverviewEntry['state'], string>
 
 function compareCodePoints(left: string, right: string): number {
-  const leftPoints = Array.from(left, (character) => character.codePointAt(0)!)
-  const rightPoints = Array.from(
-    right,
-    (character) => character.codePointAt(0)!,
-  )
-  for (
-    let index = 0;
-    index < Math.min(leftPoints.length, rightPoints.length);
-    index++
-  ) {
-    const difference = leftPoints[index] - rightPoints[index]
-    if (difference) return difference
+  const rightCharacters = right[Symbol.iterator]()
+  for (const character of left) {
+    const next = rightCharacters.next()
+    if (next.done) {
+      return 1
+    }
+    const difference =
+      (character.codePointAt(0) ?? 0) - (next.value.codePointAt(0) ?? 0)
+    if (difference) {
+      return difference
+    }
   }
-  return leftPoints.length - rightPoints.length
+  return rightCharacters.next().done ? 0 : -1
 }
 
 export function compareText(left: string, right: string): number {

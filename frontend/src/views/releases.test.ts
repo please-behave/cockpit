@@ -77,7 +77,7 @@ test('lists the latest releases across pages with attention first and escapes st
     'github.com/acme/evidence-error',
     'github.com/acme/failing-evidence',
     'github.com/acme/missing-evidence',
-    expect.stringMatching(/^github.com\/.{100,}/),
+    expect.stringMatching(/^github.com\/.{100,}/u),
   ])
   expect(names.slice(4)).toEqual(
     names.slice(4).sort((a, b) => a.localeCompare(b)),
@@ -92,23 +92,23 @@ test('lists the latest releases across pages with attention first and escapes st
     'No evidence',
   ])
   expect(pills.every((pill) => !pill.hasAttribute('variant'))).toBe(true)
-  const noEvidence = pills[2]
-  await noEvidence.updateComplete
+  const [, , noEvidence] = pills
+  await noEvidence!.updateComplete
   expect(
-    noEvidence.shadowRoot?.querySelector('pb-icon')?.getAttribute('name'),
+    noEvidence!.shadowRoot?.querySelector('pb-icon')?.getAttribute('name'),
   ).toBe('dash')
   expect(
-    rows[2].querySelector<RuleSetSummary>('pb-rule-set-summary')!.sets,
+    rows[2]!.querySelector<RuleSetSummary>('pb-rule-set-summary')!.sets,
   ).toEqual([])
 
   const latest = rows[names.indexOf(repository)]
   const [deepLink, versionLink] =
-    latest.querySelectorAll<HTMLAnchorElement>('a')
-  expect(deepLink.textContent).toBe('return-navigation')
-  expect(latest.querySelector('.repository-prefix')?.textContent).toBe('acme/')
-  expect(versionLink.textContent).toBe('2.0')
-  expect(versionLink.getAttribute('href')).toBe(releasePath(repository, '2.0'))
-  const summary = latest.querySelector<RuleSetSummary>('pb-rule-set-summary')!
+    latest!.querySelectorAll<HTMLAnchorElement>('a')
+  expect(deepLink!.textContent).toBe('return-navigation')
+  expect(latest!.querySelector('.repository-prefix')?.textContent).toBe('acme/')
+  expect(versionLink!.textContent).toBe('2.0')
+  expect(versionLink!.getAttribute('href')).toBe(releasePath(repository, '2.0'))
+  const summary = latest!.querySelector<RuleSetSummary>('pb-rule-set-summary')!
   await summary.updateComplete
   expect(summary.shadowRoot?.querySelector('button')?.textContent).toBe(
     '2 Rule Sets',
@@ -117,15 +117,17 @@ test('lists the latest releases across pages with attention first and escapes st
     ...summary.shadowRoot!.querySelectorAll<RuleSetChip>('pb-rule-set-chip'),
   ]
   expect(chips.map((chip) => chip.label)).toEqual([
-    expect.stringMatching(/^Repository baseline · [0-9]+\.[0-9]+$/),
-    expect.stringMatching(/Security and release readiness.* · [0-9]+\.[0-9]+$/),
+    expect.stringMatching(/^Repository baseline · [0-9]+\.[0-9]+$/u),
+    expect.stringMatching(
+      /Security and release readiness.* · [0-9]+\.[0-9]+$/u,
+    ),
   ])
   expect(chips.map((chip) => chip.href)).toEqual(
     summary.sets.map((set) => ruleSetPath(set, set.version)),
   )
-  const recorded = latest.querySelector<RelativeTime>('pb-relative-time')!
+  const recorded = latest!.querySelector<RelativeTime>('pb-relative-time')!
   await recorded.updateComplete
-  const tooltip = recorded.shadowRoot?.querySelector<Tooltip>('pb-tooltip')!
+  const tooltip = recorded.shadowRoot!.querySelector<Tooltip>('pb-tooltip')!
   expect(tooltip.description).toContain('2026')
   expect(
     recorded.shadowRoot?.querySelector('time')?.getAttribute('datetime'),
@@ -153,13 +155,13 @@ test('lists the latest releases across pages with attention first and escapes st
     '/v1/releases/latest',
     '/v1/releases/latest',
   ])
-  const cursor = JSON.parse(paths[1].searchParams.get('before')!)
+  const cursor = JSON.parse(paths[1]!.searchParams.get('before')!)
   expect(cursor).toMatchObject({
     repository: expect.stringContaining('project-'),
     version: '1.0',
   })
 
-  deepLink.click()
+  deepLink!.click()
   await app.updateComplete
   const view = app.shadowRoot!.querySelector('pb-repository')!
   expect(window.location.pathname + window.location.search).toBe(
@@ -184,7 +186,9 @@ test('refreshes both release pages in place and retains the sorted list if a lat
   const fetch = vi.fn(async (path: string) => {
     const { body, status } = respond(path)!
     const query = new URL(path, window.location.origin).searchParams
-    if (fail && query.has('before')) return Response.json({}, { status: 503 })
+    if (fail && query.has('before')) {
+      return Response.json({}, { status: 503 })
+    }
     return Response.json(
       (body as ReleaseSummary[]).map((entry) =>
         entry.repository === repository ? { ...entry, version } : entry,

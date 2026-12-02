@@ -170,11 +170,11 @@ test('shows one row per attestation with its columns, links and tooltips', async
   ).toEqual(['fill', 'content', 'content', 'content'])
 
   const [first, second] = [...root.querySelectorAll('tbody tr')]
-  const time = first.querySelector<RelativeTime>('pb-relative-time')!
+  const time = first!.querySelector<RelativeTime>('pb-relative-time')!
   expect(time.value).toBe('2026-11-22T12:00:00Z')
   await time.updateComplete
   const timestamp = time.shadowRoot!.querySelector('time')!
-  expect(timestamp.textContent).toMatch(/ago$|^just now$/)
+  expect(timestamp.textContent).toMatch(/ago$|^just now$/u)
   expect(timestamp.dateTime).toBe(report.received_at)
   expect(timestamp.hasAttribute('title')).toBe(false)
 
@@ -187,7 +187,7 @@ test('shows one row per attestation with its columns, links and tooltips', async
     externalTrigger: true,
     description: exactTime,
   })
-  const link = first.querySelector<HTMLAnchorElement>(
+  const link = first!.querySelector<HTMLAnchorElement>(
     'pb-tooltip > a[data-route]',
   )!
   expect(link.getAttribute('href')).toBe(
@@ -195,13 +195,13 @@ test('shows one row per attestation with its columns, links and tooltips', async
   )
   expect(link.textContent).toBe('widget')
   expect(link.getAttribute('aria-label')).toBe('github.com/acme/widget')
-  expect(first.querySelector('.repository-prefix')?.textContent).toBe('acme/')
+  expect(first!.querySelector('.repository-prefix')?.textContent).toBe('acme/')
   expect(link.parentElement).toMatchObject({
     localName: 'pb-tooltip',
     description: report.repository,
   })
 
-  const commit = first.querySelector<CommitLink>('pb-commit-link')!
+  const commit = first!.querySelector<CommitLink>('pb-commit-link')!
   await commit.updateComplete
   const external = commit.shadowRoot!.querySelector<HTMLAnchorElement>('a')!
   expect(external.getAttribute('href')).toBe(
@@ -212,7 +212,7 @@ test('shows one row per attestation with its columns, links and tooltips', async
   expect(external.querySelector('code')!.textContent).toBe('0123456')
   expect(external.textContent).toContain('(opens in a new tab)')
 
-  const plain = second.querySelector<CommitLink>('pb-commit-link')!
+  const plain = second!.querySelector<CommitLink>('pb-commit-link')!
   await plain.updateComplete
   expect(plain.shadowRoot!.querySelector('a')).toBeNull()
   expect(plain.shadowRoot!.querySelector('code')!.textContent).toBe('0123456')
@@ -242,11 +242,11 @@ test('loads follow-up pages with the cursor until a short page ends the list', a
   )
   const view = await mount()
   expect(observers).toHaveLength(1)
-  expect(observers[0].options).toEqual({
+  expect(observers[0]!.options).toEqual({
     root: null,
     rootMargin: `0px 0px ${window.innerHeight}px`,
   })
-  expect(observers[0].observed.has(sentinel(view))).toBe(true)
+  expect(observers[0]!.observed.has(sentinel(view))).toBe(true)
   expect(announcement(view)).toBe('100 attestations loaded.')
   const lastOfFirst = 'id-0901'
   expect(page.mock.calls).toHaveLength(1)
@@ -277,7 +277,7 @@ test('loads follow-up pages with the cursor until a short page ends the list', a
   ).toBeNull()
   expect(announcement(view)).toBe('All 202 attestations loaded.')
 
-  observers[0].reach()
+  observers[0]!.reach()
   await view.updateComplete
   expect(page).toHaveBeenCalledTimes(3)
   expect(new Set(hrefs(view)).size).toBe(202)
@@ -303,7 +303,7 @@ test('announces a short first page as the end without a visible message', async 
     view.shadowRoot!.querySelector('[role=status]:not(.assistive)'),
   ).toBeNull()
   expect(announcement(view)).toBe('All 1 attestation loaded.')
-  observers[0].reach()
+  observers[0]!.reach()
   await view.updateComplete
   expect(page).toHaveBeenCalledTimes(1)
 })
@@ -341,7 +341,7 @@ test('stops when a full page adds no new row instead of asking for it again', as
   await reach(view)
   expect(await rowCount(view)).toBe(100)
   expect(announcement(view)).toBe('All 100 attestations loaded.')
-  observers[0].reach()
+  observers[0]!.reach()
   await view.updateComplete
   expect(page).toHaveBeenCalledTimes(2)
 })
@@ -358,14 +358,14 @@ test('loads one page at a time and checks the sentinel again after each page', a
       complete = resolve
     }),
   )
-  observers[0].reach()
+  observers[0]!.reach()
   await vi.waitFor(() =>
     expect(
       view.shadowRoot!.querySelector('[role=status]:not(.assistive)')
         ?.textContent,
     ).toBe('Loading older attestations…'),
   )
-  observers[0].reach()
+  observers[0]!.reach()
   expect(page).toHaveBeenCalledTimes(2)
   expect(announcement(view)).toBe('')
   const rows = await rowCount(view)
@@ -375,7 +375,7 @@ test('loads one page at a time and checks the sentinel again after each page', a
     expect(announcement(view)).toBe('All 101 attestations loaded.'),
   )
   expect(await rowCount(view)).toBe(rows + 1)
-  expect(observers[0].observed.has(sentinel(view))).toBe(true)
+  expect(observers[0]!.observed.has(sentinel(view))).toBe(true)
 })
 
 // @verifies REQ-0022.
@@ -385,7 +385,7 @@ test('keeps loaded rows on a failed later page, offers an inline retry and conti
   )
   const view = await mount()
   page.mockRejectedValueOnce(new ApiError('ledger_unavailable'))
-  observers[0].reach()
+  observers[0]!.reach()
   await vi.waitFor(() =>
     expect(view.shadowRoot!.querySelector('pb-error-state')).not.toBeNull(),
   )
@@ -398,7 +398,7 @@ test('keeps loaded rows on a failed later page, offers an inline retry and conti
   ).toBeNull()
   expect(announcement(view)).toBe('')
 
-  observers[0].reach()
+  observers[0]!.reach()
   await view.updateComplete
   expect(page).toHaveBeenCalledTimes(2)
 
@@ -443,11 +443,11 @@ test('abandons a pending page when the view is removed', async () => {
   )
   const view = await mount()
   page.mockReturnValueOnce(new Promise(() => {}))
-  observers[0].reach()
+  observers[0]!.reach()
   await vi.waitFor(() => expect(page).toHaveBeenCalledTimes(2))
   view.remove()
-  expect(page.mock.calls[1][1].aborted).toBe(true)
-  expect(observers[0].observed.size).toBe(0)
+  expect(page.mock.calls[1]![1].aborted).toBe(true)
+  expect(observers[0]!.observed.size).toBe(0)
 })
 
 // @verifies REQ-0020, REQ-0022.
@@ -466,7 +466,7 @@ test('a refresh prepends entries without re-anchoring the page or dropping loade
   const sheet = view.shadowRoot!.adoptedStyleSheets.at(-1)!
   expect(
     [...sheet.cssRules].some((rule) =>
-      /:host\s*\{\s*overflow-anchor:\s*none/.test(rule.cssText),
+      /:host\s*\{\s*overflow-anchor:\s*none/u.test(rule.cssText),
     ),
   ).toBe(true)
   expect(hrefs(view)[1]).toBe('/attestations/id-0002')

@@ -9,7 +9,7 @@ import type { Widget } from './pb-widget'
 
 const { repositoryOverview } = fixtureTargets
 const { repositories } = respond(
-  repositoryOverview + '?preview=needs-attention',
+  `${repositoryOverview}?preview=needs-attention`,
 )!.body as RepositoryOverview
 const fixture = (name: string) =>
   repositories.find((entry) => entry.repository.endsWith(`/${name}`))!
@@ -31,7 +31,7 @@ async function mount(
 }
 
 const text = (node: Element | null) =>
-  node?.textContent?.replace(/\s+/g, ' ').trim()
+  node?.textContent?.replace(/\s+/gu, ' ').trim()
 
 afterEach(() => document.body.replaceChildren())
 
@@ -58,14 +58,14 @@ test('lists every non-passed repository by severity then name with linked names 
   expect(rows).toHaveLength(expected.length)
   expected.forEach(([{ repository }, label, icon], index) => {
     const row = rows[index]
-    const link = row.querySelector('.repository-name')!
+    const link = row!.querySelector('.repository-name')!
     expect(link.getAttribute('href')).toBe(repositoryPath(repository))
     expect(link.getAttribute('aria-label')).toBe(repository)
     expect(link.textContent).toBe(repository.split('/').at(-1))
-    expect(text(row.querySelector('.repository-prefix'))).toBe(
-      repository.split('/').at(-2) + '/',
+    expect(text(row!.querySelector('.repository-prefix'))).toBe(
+      `${repository.split('/').at(-2)}/`,
     )
-    const outcome = row.querySelector('pb-status-pill')?.shadowRoot
+    const outcome = row!.querySelector('pb-status-pill')?.shadowRoot
     expect(text(outcome?.querySelector('.pill span') ?? null)).toBe(label)
     expect(outcome?.querySelector('pb-icon')?.getAttribute('name')).toBe(icon)
   })
@@ -121,10 +121,10 @@ test('uses failing evidence before the overdue reason, and unknown health before
   const root = await mount([unknown, overdue])
   const [failure, missing] = root.querySelectorAll('.reason')
   expect(
-    failure.parentElement?.querySelector('.title pb-status-pill'),
+    failure!.parentElement?.querySelector('.title pb-status-pill'),
   ).toHaveProperty('status', 'FAIL')
-  expect(failure.querySelector('pb-commit-link')).not.toBeNull()
-  expect(text(missing)).toBe('Evidence status unknown')
+  expect(failure!.querySelector('pb-commit-link')).not.toBeNull()
+  expect(text(missing!)).toBe('Evidence status unknown')
 })
 
 test.each([
@@ -132,7 +132,7 @@ test.each([
   [[fixture('pending')], '1 repository'],
   [
     (
-      respond(repositoryOverview + '?preview=needs-attention-clear')!
+      respond(`${repositoryOverview}?preview=needs-attention-clear`)!
         .body as RepositoryOverview
     ).repositories,
     '3 repositories',

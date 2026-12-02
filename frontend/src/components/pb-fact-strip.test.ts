@@ -34,5 +34,5 @@ test('renders ordered term and description pairs and allows long values to wrap'
       ['dd', 'CI'],
     ],
   ])
-  expect(FactStrip.styles.cssText).toMatch(/overflow-wrap:\s*anywhere/)
+  expect(FactStrip.styles.cssText).toMatch(/overflow-wrap:\s*anywhere/u)
 })

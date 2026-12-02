@@ -27,5 +27,7 @@ test('a tone is reflected as an attribute and the label stays written out', asyn
 // @verifies REQ-0016.
 test('uses a pointer cursor and prevents label text selection', () => {
   const styles = Badge.styles.cssText
-  expect(styles).toMatch(/:host \{[^}]*cursor: pointer;[^}]*user-select: none;/)
+  expect(styles).toMatch(
+    /:host \{[^}]*cursor: pointer;[^}]*user-select: none;/u,
+  )
 })

@@ -24,7 +24,9 @@ const security = {
 async function mount(sets: readonly CompletedRuleSet[], href?: string) {
   const summary = new RuleSetSummary()
   summary.sets = sets
-  summary.href = href
+  if (href !== undefined) {
+    summary.href = href
+  }
   document.body.append(summary)
   await summary.updateComplete
   return summary
@@ -72,7 +74,7 @@ test('omits an empty summary and uses the singular for one completed set', async
   const { links, trigger } = await controls(summary)
   expect(trigger.tagName).toBe('BUTTON')
   expect(trigger.textContent).toBe('1 Rule Set')
-  expect(links[0].getAttribute('href')).toBe(ruleSetPath(baseline, '0.9'))
+  expect(links[0]!.getAttribute('href')).toBe(ruleSetPath(baseline, '0.9'))
 })
 
 // @verifies REQ-0004, REQ-0028, REQ-0029.
@@ -88,7 +90,7 @@ test('shows the count and links each escaped name to its bound version', async (
       ruleSetPath(set, set.version),
     ]),
   )
-  expect(links[1].querySelector('img')).toBeNull()
+  expect(links[1]!.querySelector('img')).toBeNull()
 })
 
 test('keeps links reachable from the keyboard, restores focus on Escape and dismisses on focus exit', async () => {
@@ -105,7 +107,7 @@ test('keeps links reachable from the keyboard, restores focus on Escape and dism
     expect(link.tabIndex).toBe(0)
   }
 
-  links[1].dispatchEvent(
+  links[1]!.dispatchEvent(
     new KeyboardEvent('keydown', {
       key: 'Escape',
       bubbles: true,
@@ -157,7 +159,7 @@ test('opens on the first touch tap and follows the selected link on the next tap
     expect(tap(trigger)).toBe(false)
     expect(popup.hidden).toBe(false)
     expect(navigate).not.toHaveBeenCalled()
-    tap(links[1])
+    tap(links[1]!)
     expect(navigate).toHaveBeenLastCalledWith(
       ruleSetPath(security, security.version),
       undefined,

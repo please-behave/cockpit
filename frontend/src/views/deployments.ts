@@ -76,10 +76,10 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
   ]
 
   private groupBy: GroupBy = 'target'
-  private target = ''
+  private target: string = ''
   private selectedTargetLabel = ''
-  private repository = ''
-  private evidence = ''
+  private repository: string = ''
+  private evidence: string = ''
 
   protected override readonly refreshable = true
   protected override get headingVisible() {
@@ -98,11 +98,14 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
   ) {
     const select = event.currentTarget as HTMLSelectElement
     const { value } = select
-    if (field === 'target')
+    if (field === 'target') {
       this.selectedTargetLabel = select.selectedOptions[0]?.textContent ?? ''
-    if (field === 'groupBy')
+    }
+    if (field === 'groupBy') {
       this.groupBy = value === 'repository' ? 'repository' : 'target'
-    else this[field] = value
+    } else {
+      this[field] = value
+    }
     this.requestUpdate()
   }
 
@@ -112,9 +115,12 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
     )
     const repositories = new Set(entries.map((entry) => entry.repository))
     // An active filter can outlive the matching deployment.
-    if (this.target && !targets.has(this.target))
+    if (this.target && !targets.has(this.target)) {
       targets.set(this.target, this.selectedTargetLabel)
-    if (this.repository) repositories.add(this.repository)
+    }
+    if (this.repository) {
+      repositories.add(this.repository)
+    }
     return html`
       <div class="controls panel" role="group" aria-label="Group and filter deployments">
         <label>Group by
@@ -154,7 +160,9 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
   }
 
   protected override content(entries?: Deployment[]) {
-    if (!entries) return html``
+    if (!entries) {
+      return html``
+    }
     const hasSelection =
       this.groupBy !== 'target' ||
       this.target ||
@@ -175,14 +183,14 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
       )
     const groups = groupDeployments(matching, this.groupBy)
     return html`
-      ${entries.length || hasSelection ? this.controls(entries) : ''}
+      ${entries.length > 0 || hasSelection ? this.controls(entries) : ''}
       <p class="assistive" role="status">${matching.length} matching ${matching.length === 1 ? 'deployment' : 'deployments'}</p>
       ${
         groups.length > 0
           ? groupedDeploymentTable(groups, this.groupBy)
           : html`
-        <pb-empty-state heading=${entries.length ? 'No matching deployments' : 'No deployments'}
-          message=${entries.length ? 'Try changing the filters.' : 'No deployment has been recorded yet.'}></pb-empty-state>`
+        <pb-empty-state heading=${entries.length > 0 ? 'No matching deployments' : 'No deployments'}
+          message=${entries.length > 0 ? 'Try changing the filters.' : 'No deployment has been recorded yet.'}></pb-empty-state>`
       }
     `
   }

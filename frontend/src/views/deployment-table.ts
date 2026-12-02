@@ -22,7 +22,9 @@ export const statuses = [
 type EvidenceStatus = (typeof statuses)[number]
 
 export function evidenceStatus(entry: Deployment): EvidenceStatus {
-  if (entry.state === 'release_not_recorded') return 'release not recorded'
+  if (entry.state === 'release_not_recorded') {
+    return 'release not recorded'
+  }
   return entry.evidence?.overall ?? 'No evidence'
 }
 
@@ -64,8 +66,9 @@ function textWithPreview(value: string) {
 }
 
 function deploymentReference(entry: Deployment) {
-  if (entry.state === 'release_not_recorded')
+  if (entry.state === 'release_not_recorded') {
     return textWithPreview(entry.version)
+  }
   if (entry.version !== null) {
     return html`<pb-tooltip text-value external-trigger .description=${entry.version}>
       <a data-route href=${releasePath(entry.repository, entry.version)}>${entry.version}</a>
@@ -96,7 +99,11 @@ function deploymentRow(
   }
 }
 
-export type DeploymentGroup = { key: string; label: string; rows: Deployment[] }
+export interface DeploymentGroup {
+  key: string
+  label: string
+  rows: [Deployment, ...Deployment[]]
+}
 
 export function groupedDeploymentTable(
   groups: DeploymentGroup[],

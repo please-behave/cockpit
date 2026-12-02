@@ -103,7 +103,7 @@ test('names the interval menu, lists the intervals and exposes the current value
     ['10 seconds', '30 seconds', '1 minute', '2 minutes', '5 minutes'],
   )
   expect(menu.value).toBe('120000')
-  expect(menu.selectedOptions[0].textContent!.trim()).toBe('2 minutes')
+  expect(menu.selectedOptions[0]!.textContent!.trim()).toBe('2 minutes')
 })
 
 // @verifies REQ-0020.
@@ -122,13 +122,13 @@ test('uses the shared icon control focus ring on the interval select itself', as
   ).toBe(true)
   const css = RefreshStatus.styles.toString()
   expect(css).toMatch(
-    /\.icon-control:focus-visible\s*{\s*outline: var\(--focus-ring\);/,
+    /\.icon-control:focus-visible\s*\{\s*outline: var\(--focus-ring\);/u,
   )
-  expect(css).toMatch(/\.icon-control\s*{\s*background: var\(--surface\);/)
+  expect(css).toMatch(/\.icon-control\s*\{\s*background: var\(--surface\);/u)
   expect(css).toMatch(
-    /\.icon-control:hover\s*{\s*background: var\(--surface-hover\);/,
+    /\.icon-control:hover\s*\{\s*background: var\(--surface-hover\);/u,
   )
-  expect(css).toMatch(/select\.icon-control\s*{\s*appearance: none;/)
+  expect(css).toMatch(/select\.icon-control\s*\{\s*appearance: none;/u)
 })
 
 // @verifies REQ-0020.
@@ -190,9 +190,9 @@ test('moves the arc fill in steps and keeps the busy arrow still with reduced mo
   const css = RefreshStatus.styles.toString()
   const reduced = css.slice(css.indexOf('prefers-reduced-motion'))
   expect(reduced).toMatch(
-    /\.arc-progress\s*{\s*animation-timing-function: steps\(\d+\)/,
+    /\.arc-progress\s*\{\s*animation-timing-function: steps\(\d+\)/u,
   )
-  expect(reduced).toMatch(/\.busy svg\.icon\s*{\s*animation: none/)
+  expect(reduced).toMatch(/\.busy svg\.icon\s*\{\s*animation: none/u)
 })
 
 // @verifies REQ-0020.

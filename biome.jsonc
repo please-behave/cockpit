@@ -1,0 +1,397 @@
+{
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "asNeeded"
+    }
+  },
+  "linter": {
+    "rules": {
+      "preset": "all",
+      "complexity": {
+        // Explicit void marks intentionally detached Promises for noFloatingPromises.
+        "noVoid": "off",
+        "noExcessiveCognitiveComplexity": {
+          "level": "info",
+          "options": { "maxAllowedComplexity": 25 }
+        },
+        "noExcessiveLinesPerFunction": {
+          "level": "info",
+          "options": { "maxLines": 70, "skipBlankLines": true }
+        }
+      },
+      "correctness": {
+        // Node.js modules are valid in build tooling and server entry points.
+        "noNodejsModules": "off",
+        // Node.js entry points can use the global process directly.
+        "noProcessGlobal": "off",
+        // Each project decides how its resolver and emitted imports handle extensions.
+        "useImportExtensions": "off",
+        // Enable this framework-specific check in repositories that use Qwik.
+        "useQwikValidLexicalScope": "off"
+      },
+      "style": {
+        // Domain constants deserve names where the name adds meaning to the number.
+        "noMagicNumbers": "off",
+        // Node.js entry points read configuration through process.env.
+        "noProcessEnv": "off",
+        // A short ternary is readable. The nested ternary check still applies.
+        "noTernary": "off",
+        // Both test() and it() express the same test case in supporting runners.
+        "useConsistentTestIt": "off",
+        // Explicit window access identifies the browser APIs used by the UI and its tests.
+        "useGlobalThis": "off",
+        // Exports stay with their declarations in components and Browser Read API types.
+        "useExportsLast": "off",
+        // Parameter properties keep typed constructor parameters next to the fields they initialize.
+        "noParameterProperties": "off",
+        // Guard clauses skip unsuitable fixture rows and DOM nodes in traversal loops.
+        "noContinue": "off",
+        "noExcessiveLinesPerFile": {
+          "level": "info",
+          "options": { "maxLines": 500, "skipBlankLines": true }
+        },
+        "useNamingConvention": {
+          "level": "info",
+          "options": {
+            "conventions": [
+              {
+                // Browser Read API fields and their local bindings use snake_case.
+                "match": "[a-z][a-z0-9]*(?:_[a-z0-9]+)+|(.*)"
+              },
+              {
+                "selector": { "kind": "objectLiteralProperty" },
+                "formats": ["camelCase", "PascalCase", "CONSTANT_CASE"]
+              }
+            ]
+          }
+        },
+        "useThisInClassMethods": {
+          "level": "info",
+          "options": {
+            "ignoreOverrideMethods": true,
+            "ignoreMethods": [
+              "headingVisible", "reviewPreview", "navLabel", "refreshStatus",
+              "syncStatus", "results", "currentDeployments", "attestations",
+              "ruleSets", "stateFor", "memberships", "blockingBadge"
+            ]
+          }
+        }
+      },
+      "nursery": {
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.test.ts", "**/*.test.mjs"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            // End-to-end cases keep setup, actions and assertions together.
+            "noExcessiveLinesPerFunction": "off",
+            // Parameterized fixtures consume positional columns from the test case table.
+            "useMaxParams": "off"
+          },
+          "performance": {
+            // Assertion patterns live alongside their test expectations.
+            "useTopLevelRegex": "off",
+            // Cases mount or change one interactive state at a time.
+            "noAwaitInLoops": "off"
+          },
+          "security": {
+            // Only synthetic fixture strings occur in test sources.
+            "noSecrets": "off"
+          },
+          "style": {
+            // Test suites group case tables and related scenarios in one module.
+            "noExcessiveLinesPerFile": "off",
+            // Required DOM nodes and known fixture rows use non-null assertions.
+            "noNonNullAssertion": "off",
+            // DOM tests resolve exact ID references, including ids produced by components.
+            "useDomQuerySelector": "off",
+            // Observer stubs must have the complete instance interface.
+            "useThisInClassMethods": "off",
+            // Test suites colocate the test-specific observer implementations.
+            "noExcessiveClassesPerFile": "off"
+          },
+          "suspicious": {
+            // Fixture suites branch on fixture variants with different expected outcomes.
+            "noConditionalExpect": "off",
+            // Stubbed observers and browser methods deliberately do nothing.
+            "noEmptyBlockStatements": "off",
+            // Shared assertions run from the test bodies that call their helpers.
+            "noMisplacedAssertion": "off",
+            // Mock fetch implementations preserve the platform's asynchronous contract.
+            "useAwait": "off",
+            // Mutable mock state changes from outside the callback during the case.
+            "noUnnecessaryConditions": "off",
+            // Fixtures and the cases that exercise them reuse the same domain vocabulary.
+            "noShadow": "off",
+            // String arrays are sorted in default code-unit order for deterministic assertions.
+            "useArraySortCompare": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [".please/checks/**/*.test.mjs"],
+      "linter": {
+        "rules": {
+          "style": {
+            // node:test passes a TestContext, which owns fixture cleanup.
+            "noDoneCallback": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [".please/checks/frontend-colors/check.mjs", ".please/checks/frontend-safe-dom/check.mjs"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": {
+              "level": "info",
+              "options": {
+                "conventions": [
+                  {
+                    "selector": { "kind": "objectLiteralMethod" },
+                    "formats": ["camelCase", "PascalCase"]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tools/**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            // The frontend Vitest project resolves test imports from its package.
+            "noUndeclaredDependencies": "off",
+            // These suites sit outside the frontend package root that owns Vitest.
+            "noUnresolvedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["frontend/src/components/app-shell.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            // Vite supplies the default URL export for bundled SVG assets.
+            "noUnresolvedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["frontend/vite.config.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            // Vite loads its configuration through the module's default export.
+            "noDefaultExport": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["frontend/src/api/client.ts", "frontend/src/views/rules.ts", "tools/preview/review*.mjs"],
+      "linter": {
+        "rules": {
+          "performance": {
+            // Ledger cursors and fixture frames must complete in sequence.
+            "noAwaitInLoops": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["frontend/src/api/client.ts", "frontend/src/views/rules.ts", "tools/preview/fixtures.mjs", "tools/preview/review-inventory.mjs"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            // Cursor loops terminate with response checks. Fixture visitors narrow dynamic data at runtime.
+            "noUnnecessaryConditions": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "frontend/src/components/pb-tooltip.ts", "frontend/src/views/cockpit-view.ts",
+        "frontend/src/views/deployments.ts", "frontend/src/views/rule.ts", "frontend/src/views/rules.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            // Mutable field types prevent Biome's flow analysis from treating their initial values as constant.
+            "noInferrableTypes": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "frontend/src/components/pb-activity-feed.ts", "frontend/src/components/pb-tooltip.ts",
+        "frontend/src/views/detail.ts", "frontend/src/views/history.ts",
+        "frontend/src/views/rule.test.ts", "frontend/src/views/rules.test.ts",
+        "tools/preview/fixtures.mjs", "tools/preview/review-inventory.mjs",
+        "tools/preview/review.test.ts", "tools/preview/volume.mjs"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            // Render branches and fixture tables keep related alternatives next to their shared result.
+            "noNestedTernary": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "frontend/src/components/pb-tooltip.ts", "tools/preview/review-cases.mjs",
+        "tools/preview/review-inventory.mjs"
+      ],
+      "linter": {
+        "rules": {
+          "security": {
+            // The reported dense strings are DOM selectors and fixture routes.
+            "noSecrets": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tools/preview/fixtures.mjs", "tools/preview/review.mjs", "tools/preview/volume.mjs"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            // Fixture factories and preview cases accept positional case fields.
+            "useMaxParams": "off"
+          },
+          "suspicious": {
+            // Fixture inputs and nested preview rows intentionally share field names.
+            "noShadow": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tools/preview/review.mjs"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            // Measurement callbacks complete before advancing to the next batch.
+            "noLoopFunc": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tools/preview/fixtures.mjs", "tools/preview/review-inventory.mjs"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            // Fixture dispatch and the isolated inventory probe keep their control flow together.
+            "noExcessiveLinesPerFunction": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tools/preview/fixtures.mjs"],
+      "linter": {
+        "rules": {
+          "style": {
+            // All fixture scenarios share one dispatch and can be compared in one module.
+            "noExcessiveLinesPerFile": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["frontend/src/views/router.ts", "tools/preview/fixtures.mjs", "tools/preview/server.mjs", "tools/preview/volume.mjs"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            // Route matching and fixture generation walk several ordered branches in one place.
+            "noExcessiveCognitiveComplexity": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["frontend/src/views/deployments.ts", "frontend/src/views/rules.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            // Filter fields are assigned through a checked union of field names.
+            "useReadonlyClassProperties": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "frontend/src/components/pb-data-table.ts",
+        "frontend/src/components/pb-refresh-status.ts",
+        "frontend/src/components/pb-tooltip.ts",
+        "frontend/src/components/pb-widget.ts",
+        "frontend/src/*-preview.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            // Rendered templates and preview entry pages supply the required nodes.
+            "noNonNullAssertion": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tools/preview/volume.mjs"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            // Seeded fixture generation uses unsigned 32-bit arithmetic.
+            "noBitwiseOperators": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["frontend/src/commit-link.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            // The URL validator deliberately rejects ASCII control characters.
+            "noControlCharactersInRegex": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tools/preview/server.mjs", ".please/checks/**/check.mjs"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            // Developer and hook entry points report status through the console.
+            "noConsole": "off"
+          }
+        }
+      }
+    }
+  ]
+}

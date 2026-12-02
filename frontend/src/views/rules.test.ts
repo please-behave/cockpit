@@ -10,33 +10,38 @@ import type { DataTable } from '../components/pb-data-table'
 import { controlStyles } from '../styles/controls'
 import { RulesView } from './rules'
 
+afterEach(() => {
+  document.body.replaceChildren()
+  window.history.replaceState(null, '', '/')
+  vi.unstubAllGlobals()
+})
+
 // @verifies REQ-0015, REQ-0026.
 test('keeps control labels regular and inherits that weight for native control values', () => {
-  expect(controlStyles.cssText).toMatch(/label\s*{\s*font-weight: normal/)
+  expect(controlStyles.cssText).toMatch(/label\s*\{\s*font-weight: normal/u)
   expect(controlStyles.cssText).toMatch(
-    /input, select, button\s*{[^}]*font: inherit/,
+    /input, select, button\s*\{[^}]*font: inherit/u,
   )
 })
 
-const scan = { through: 1795334400123456, registrations: 300 }
+const scan = { through: 1_795_334_400_123_456, registrations: 300 }
 const source = 'github.com/team/catalog+more'
 const markup = '<img src=x onerror=alert(1)>'
-const baseline = {
+const setIdentity = {
   source,
   path: 'sets/quality&security',
   id: 'baseline-id',
   name: `Baseline ${markup}`,
   version: '2.0',
   member_count: 3,
-  description: markup,
   scan,
 }
+const baseline = { ...setIdentity, description: markup }
 const release = {
-  ...baseline,
+  ...setIdentity,
   id: 'release',
   name: 'Release',
   member_count: 1,
-  description: undefined,
 }
 const baselineLabel = `${baseline.name} · 2.0`
 const releaseLabel = 'Release · 2.0'
@@ -60,13 +65,14 @@ const check: RegisteredRule = {
   rule_sets: [baseline],
 }
 const local: RegisteredRule[] = ['cli', 'gateway'].map((repo) => ({
-  ...check,
+  path: check.path,
+  version: check.version,
+  kind: check.kind,
+  scan: check.scan,
   source: `github.com/team/${repo}`,
   id: 'lint-id',
   name: 'Syntax',
   rule_sets: [],
-  owner: undefined,
-  description: undefined,
 }))
 const rules = [check, review, ...local]
 
@@ -156,12 +162,6 @@ async function filter(
   await view.updateComplete
 }
 
-afterEach(() => {
-  document.body.replaceChildren()
-  window.history.replaceState(null, '', '/')
-  vi.unstubAllGlobals()
-})
-
 // @verifies REQ-0020.
 test('refreshes the registry and compliance together while preserving order and expanded rule batches', async () => {
   const members = Array.from({ length: 25 }, (_, index) => ({
@@ -195,7 +195,7 @@ test('refreshes the registry and compliance together while preserving order and 
   const root = await loaded(view)
   const search = root.querySelector('input')!
   await filter(view, search, 'Check')
-  const group = groups(root)[0]
+  const group = groups(root)[0]!
   expect(group.open).toBe(true)
   expect(ruleNames(group)).toHaveLength(20)
   group.querySelector('button.more')!.dispatchEvent(new Event('click'))
@@ -210,7 +210,7 @@ test('refreshes the registry and compliance together while preserving order and 
 
   owner = 'Updated owner'
   refresh.click()
-  await vi.waitFor(() => expect(table.rows[0].cells[1]).toBe(owner))
+  await vi.waitFor(() => expect(table.rows[0]!.cells[1]).toBe(owner))
   expect(ruleNames(group)).toEqual(order)
   expect(groups(root)[0]).toBe(group)
   expect(group.open).toBe(true)
@@ -222,7 +222,7 @@ test('refreshes the registry and compliance together while preserving order and 
   await vi.waitFor(() =>
     expect(root.textContent).toContain('Showing the last data received'),
   )
-  expect(table.rows[0].cells[1]).toBe('Updated owner')
+  expect(table.rows[0]!.cells[1]).toBe('Updated owner')
   expect(ruleNames(group)).toEqual(order)
   const requests = fetch.mock.calls.map(([path]) => path)
   expect(requests).toEqual([
@@ -239,38 +239,38 @@ test('shows set facts and keeps same-name local rules in distinct collapsed grou
   expect(labels(root)).toEqual([
     baselineLabel,
     releaseLabel,
-    local[0].source,
-    local[1].source,
+    local[0]!.source,
+    local[1]!.source,
   ])
   const [baselineGroup, releaseGroup, cli, gateway] = groups(root)
-  expect(baselineGroup.className).toBe('disclosure set')
-  expect(baselineGroup.querySelector('summary')?.textContent).toMatch(
-    /· 2\.0\s+3 rules\s+2 repositories/,
+  expect(baselineGroup!.className).toBe('disclosure set')
+  expect(baselineGroup!.querySelector('summary')?.textContent).toMatch(
+    /· 2\.0\s+3 rules\s+2 repositories/u,
   )
-  expect(releaseGroup.querySelector('summary')?.textContent).toMatch(
-    /1 rule\s+0 repositories/,
+  expect(releaseGroup!.querySelector('summary')?.textContent).toMatch(
+    /1 rule\s+0 repositories/u,
   )
-  expect(baselineGroup.querySelector('summary pb-status-pill')).toHaveProperty(
+  expect(baselineGroup!.querySelector('summary pb-status-pill')).toHaveProperty(
     'status',
     'Repository not compliant',
   )
-  expect(releaseGroup.querySelector('summary pb-status-pill')).toBeNull()
-  expect(ruleNames(baselineGroup)).toEqual(['safety', 'shared-id'])
-  expect(ruleNames(releaseGroup)).toEqual(['shared-id'])
+  expect(releaseGroup!.querySelector('summary pb-status-pill')).toBeNull()
+  expect(ruleNames(baselineGroup!)).toEqual(['safety', 'shared-id'])
+  expect(ruleNames(releaseGroup!)).toEqual(['shared-id'])
   for (const [index, group] of [cli, gateway].entries()) {
-    expect(group.className).toBe('disclosure local')
-    expect(group.open).toBe(false)
-    group.querySelector('summary')!.click()
-    expect(group.open).toBe(true)
-    const table = group.querySelector<DataTable>('pb-data-table')!
+    expect(group!.className).toBe('disclosure local')
+    expect(group!.open).toBe(false)
+    group!.querySelector('summary')!.click()
+    expect(group!.open).toBe(true)
+    const table = group!.querySelector<DataTable>('pb-data-table')!
     await table.updateComplete
     const link = table.shadowRoot!.querySelector<HTMLAnchorElement>('tbody a')!
-    expect(link.textContent).toBe(`Syntax · ${local[index].version}`)
+    expect(link.textContent).toBe(`Syntax · ${local[index]!.version}`)
     expect(new URL(link.href).searchParams.get('source')).toBe(
-      local[index].source,
+      local[index]!.source,
     )
   }
-  const table = baselineGroup.querySelector<DataTable>('pb-data-table')!
+  const table = baselineGroup!.querySelector<DataTable>('pb-data-table')!
   await table.updateComplete
   expect(
     [...table.shadowRoot!.querySelectorAll('thead th')].map((cell) => [
@@ -304,28 +304,28 @@ test('matches names, local IDs and repositories and combines the labeled native 
   const [kind, scope] = [...root.querySelectorAll('select')]
   expect(
     [search, kind, scope].map((control) =>
-      control.labels?.[0].firstChild?.textContent?.trim(),
+      control!.labels?.[0]?.firstChild?.textContent?.trim(),
     ),
   ).toEqual(['Search rules', 'Kind', 'Scope'])
   search.focus()
   await filter(view, search, ' bAsELine SHARED-ID ')
   expect(labels(root)).toEqual([baselineLabel])
-  expect(groups(root)[0].open).toBe(true)
-  expect(ruleNames(groups(root)[0])).toEqual(['shared-id'])
+  expect(groups(root)[0]!.open).toBe(true)
+  expect(ruleNames(groups(root)[0]!)).toEqual(['shared-id'])
   expect(root.activeElement).toBe(search)
   await filter(view, search, 'needs-work')
   expect(labels(root)).toEqual([baselineLabel])
-  await filter(view, kind, 'review')
-  expect(ruleNames(groups(root)[0])).toEqual(['shared-id'])
-  await filter(view, scope, 'local')
+  await filter(view, kind!, 'review')
+  expect(ruleNames(groups(root)[0]!)).toEqual(['shared-id'])
+  await filter(view, scope!, 'local')
   expect(root.querySelector('[role=status]')?.textContent).toBe(
     '0 matching groups',
   )
-  await filter(view, kind, 'check')
+  await filter(view, kind!, 'check')
   await filter(view, search, 'SYNTAX gateway')
-  expect(labels(root)).toEqual([local[1].source])
-  expect(groups(root)[0].open).toBe(true)
-  await filter(view, scope, 'set')
+  expect(labels(root)).toEqual([local[1]!.source])
+  expect(groups(root)[0]!.open).toBe(true)
+  await filter(view, scope!, 'set')
   expect(labels(root)).toEqual([])
   await filter(view, search, '')
   expect(labels(root)).toEqual([baselineLabel])
@@ -353,7 +353,9 @@ test('continues both registries independently and searches across page and rende
   const laterRule = { ...local[0], name: 'Zebra' }
   const laterSet = { ...release, name: 'Zebra set' }
   const { view, fetch } = mount((url) => {
-    if (url.pathname.endsWith('/compliance')) return []
+    if (url.pathname.endsWith('/compliance')) {
+      return []
+    }
     const isRules = url.pathname === '/v1/rules'
     return url.searchParams.has('before')
       ? [isRules ? laterRule : laterSet]

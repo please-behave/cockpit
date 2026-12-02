@@ -52,9 +52,9 @@ test.each([
 test('leaves count links unframed and uses muted text for subdued outcomes', () => {
   const styles = StatTile.styles.at(-1)!.cssText
   expect(styles).not.toMatch(
-    /\b(?:border(?:-[\w-]+)?|background(?:-[\w-]+)?|box-shadow)\s*:/,
+    /\b(?:border(?:-[\w-]+)?|background(?:-[\w-]+)?|box-shadow)\s*:/u,
   )
-  expect(styles).toMatch(/\.muted\s*\{\s*color:\s*var\(--text-muted\)/)
+  expect(styles).toMatch(/\.muted\s*\{\s*color:\s*var\(--text-muted\)/u)
 })
 
 test('exposes the current filter and shows the first three names on keyboard focus', async () => {
@@ -98,7 +98,7 @@ test.each([
     expect(link.getAttribute('href')).toBe(`/?status=${status}`)
     expect(link.getAttribute('aria-label')).toBe(name)
     expect(link.getAttribute('aria-current')).toBe('true')
-    expect(link.textContent).toMatch(new RegExp(`0\\s+${label}`))
+    expect(link.textContent).toMatch(new RegExp(`0\\s+${label}`, 'u'))
     expect(link.querySelector('.active-label')?.textContent).toBe(
       'Current filter',
     )

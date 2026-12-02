@@ -65,7 +65,7 @@ test('shows a complete release with its commit, sender, evidence link and Rule S
   )
   const time = reported?.nextElementSibling?.querySelector('pb-relative-time')
   expect(time?.shadowRoot?.querySelector('time')?.textContent).toMatch(
-    /ago$|^just now$/,
+    /ago$|^just now$/u,
   )
   expect(time?.shadowRoot?.querySelector('pb-tooltip')).toHaveProperty(
     'description',
@@ -75,7 +75,7 @@ test('shows a complete release with its commit, sender, evidence link and Rule S
   expect(facts.textContent).toContain('GitHub OIDC')
   expect(facts.querySelector('pb-commit-link')).toHaveProperty(
     'commit',
-    expect.stringMatching(/^[0-9a-f]{40}$/),
+    expect.stringMatching(/^[0-9a-f]{40}$/u),
   )
   expect(facts.textContent).not.toContain('self-asserted')
   expect(pills(root)).toEqual(['PASS', 'Complete', 'Complete'])
@@ -90,7 +90,7 @@ test('shows a complete release with its commit, sender, evidence link and Rule S
     ),
   ).toEqual([
     'Repository baseline · 1.0',
-    expect.stringMatching(/^Security and release readiness .+ · 2\.0$/),
+    expect.stringMatching(/^Security and release readiness .+ · 2\.0$/u),
   ])
   expect(root.querySelector('.non-passing')).toBeNull()
 })
@@ -99,7 +99,7 @@ test('names the failing members of an incomplete Rule Set as links to the rule d
   const root = await open(releasePath(repository, '1.11'))
   expect(pills(root)).toEqual(['ERROR', 'Incomplete', 'ERROR'])
   const link = root.querySelector<HTMLAnchorElement>('.non-passing a')!
-  expect(link.getAttribute('href')).toMatch(/^\/rules\/detail\?/)
+  expect(link.getAttribute('href')).toMatch(/^\/rules\/detail\?/u)
   expect(link.textContent).toContain('design-review')
 })
 

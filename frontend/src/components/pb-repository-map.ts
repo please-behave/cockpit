@@ -41,9 +41,11 @@ function groupRepositories(
       }
       groups.set(name, group)
     }
-    group.counts[health]++
+    group.counts[health] += 1
     group.worstRank = Math.min(group.worstRank, rank)
-    if (!filter || health === filter) group.matching.push(entry)
+    if (!filter || health === filter) {
+      group.matching.push(entry)
+    }
   }
   return groups
 }
@@ -126,7 +128,7 @@ export class RepositoryMap extends LitElement {
     return html`
       <pb-widget heading="Repository map" .link=${this.link}>
         ${
-          visible.length
+          visible.length > 0
             ? html`
           <div class="organizations">
             ${repeat(

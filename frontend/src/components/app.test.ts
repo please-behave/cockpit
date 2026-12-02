@@ -162,10 +162,10 @@ test('updates the header links for direct routes, link clicks, and history trave
     links.filter((link) => link.getAttribute('aria-current') === 'page')
   expect(current()).toEqual([links[1]])
 
-  links[2].click()
+  links[2]!.click()
   await app.updateComplete
   await shell.updateComplete
-  await tabs[2].updateComplete
+  await tabs[2]!.updateComplete
   expect(window.location.pathname).toBe('/releases')
   expect(current()).toEqual([links[2]])
 
@@ -185,7 +185,7 @@ test('updates the header links for direct routes, link clicks, and history trave
     expect(current()).toEqual(expected)
   }
 
-  links[0].click()
+  links[0]!.click()
   expect(window.location.pathname).toBe('/')
 })
 
@@ -334,11 +334,11 @@ describe('history kept across detail navigation', () => {
       signals.push(signal!)
       return new Promise(() => {})
     })
-    ;(history as unknown as { loadMore(): Promise<void> }).loadMore()
+    void (history as unknown as { loadMore: () => Promise<void> }).loadMore()
     await vi.waitFor(() => expect(signals).toHaveLength(1))
 
     await open(app, '/attestations/id-3', 'history')
-    expect(signals[0].aborted).toBe(true)
+    expect(signals[0]!.aborted).toBe(true)
   })
 
   test.each([
@@ -489,12 +489,12 @@ test.each([
 
 // @verifies REQ-0020.
 test.each([
-  fixtureTargets.details[0].slice(3),
-  fixtureTargets.releaseDetails[0].slice(3),
+  fixtureTargets.details[0]!.slice(3),
+  fixtureTargets.releaseDetails[0]!.slice(3),
   '/repositories/detail' +
     fixtureTargets.releaseHistory.slice('/v1/releases'.length),
-  fixtureTargets.ruleDetails[0].slice(3),
-  fixtureTargets.ruleSetDetails[0].slice(3),
+  fixtureTargets.ruleDetails[0]!.slice(3),
+  fixtureTargets.ruleSetDetails[0]!.slice(3),
   '/missing',
 ])('reserves a toolbar without refresh status on %s', async (path) => {
   vi.mocked(getAttestation).mockReturnValue(new Promise(() => {}))
@@ -582,6 +582,6 @@ test('the button reads at once, is busy meanwhile and restarts the interval', as
 
   await vi.advanceTimersByTimeAsync(299_000)
   expect(repositoryOverview).toHaveBeenCalledTimes(2)
-  await vi.advanceTimersByTimeAsync(1_000)
+  await vi.advanceTimersByTimeAsync(1000)
   expect(repositoryOverview).toHaveBeenCalledTimes(3)
 })

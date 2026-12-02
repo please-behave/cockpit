@@ -1,5 +1,10 @@
-const repository = /^github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/
-const commitId = /^[0-9a-f]+$/i
+const repository =
+  /^github\.com\/(?<owner>[A-Za-z0-9_.-]+)\/(?<name>[A-Za-z0-9_.-]+)$/u
+const commitId = /^[0-9a-f]+$/iu
+const dots = /^\.+$/u
+const hostName =
+  /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*$/u
+const unsafePathCharacter = /[%\\?#\s\u0000-\u001f\u007f]/u
 
 /**
  * The repository value is a claim of the sender. Only the exact form
@@ -9,30 +14,29 @@ export function commitUrl(
   repositoryValue: string,
   commit: string,
 ): string | undefined {
-  const match = repository.exec(repositoryValue)
+  const { owner, name } = repository.exec(repositoryValue)?.groups ?? {}
   if (
-    !match ||
-    !commitId.test(commit) ||
-    [match[1], match[2]].some((part) => /^\.+$/.test(part))
-  )
+    !(owner && name && commitId.test(commit)) ||
+    dots.test(owner) ||
+    dots.test(name)
+  ) {
     return undefined
-  return `https://github.com/${match[1]}/${match[2]}/commit/${commit}`
+  }
+  return `https://github.com/${owner}/${name}/commit/${commit}`
 }
 
 // Rule sources are scheme-free Git identities. Only build HTTPS links from a host and repository path.
 export function repositoryUrl(source: string): string | undefined {
-  const [host, ...path] = source.split('/')
+  const [host = '', ...path] = source.split('/')
   if (
-    !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/i.test(
-      host,
-    ) ||
-    !path.length ||
+    !hostName.test(host) ||
+    path.length === 0 ||
     path.some(
       (part) =>
         !part ||
         part === '.' ||
         part === '..' ||
-        /[%\\?#\s\u0000-\u001f\u007f]/u.test(part),
+        unsafePathCharacter.test(part),
     )
   ) {
     return undefined

@@ -111,13 +111,15 @@ test('groups the map by worst health, with a heading and counts for each organiz
 
 test('breaks case-only ties by original code points in organization, repository and platform order', async () => {
   const base = fixture('pending')
-  const entries = [
-    ['gitlab.com/alpha/z', 'gitlab'],
-    ['gitlab.com/Alpha/a', 'gitlab'],
-    ['github.com/Alpha/a', 'github'],
-    ['gitlab.com/Alpha/A', 'gitlab'],
-    ['github.com/Alpha/a', 'GitHub'],
-  ].map(([repository, platform]) => ({ ...base, repository, platform }))
+  const entries = (
+    [
+      ['gitlab.com/alpha/z', 'gitlab'],
+      ['gitlab.com/Alpha/a', 'gitlab'],
+      ['github.com/Alpha/a', 'github'],
+      ['gitlab.com/Alpha/A', 'gitlab'],
+      ['github.com/Alpha/a', 'GitHub'],
+    ] as const
+  ).map(([repository, platform]) => ({ ...base, repository, platform }))
   const { root, chips } = await mount(entries)
   expect(
     [...root.querySelectorAll('h3')].map((heading) => heading.textContent),
@@ -189,11 +191,13 @@ test.each([
     const { preview } = await mountChip(name)
     const entry = fixture(name)
     const facts = preview.querySelector('.facts')
-    if (version)
+    if (version) {
       expect(facts?.querySelector('a')?.getAttribute('href')).toBe(
         releasePath(entry.repository, version),
       )
-    else expect(facts?.querySelector('a') ?? null).toBeNull()
+    } else {
+      expect(facts?.querySelector('a') ?? null).toBeNull()
+    }
     if (target) {
       expect(facts?.textContent).toContain(target)
       expect(
@@ -202,7 +206,9 @@ test.each([
     } else {
       expect(facts?.querySelector('pb-relative-time') ?? null).toBeNull()
     }
-    if (!version && !target) expect(facts).toBeNull()
+    if (!(version || target)) {
+      expect(facts).toBeNull()
+    }
   },
 )
 
@@ -218,9 +224,9 @@ test('shows reported evidence, waiting details and completed Rule Sets when pres
     entry.latest_check!.received_at,
   )
   const chips = [...preview.querySelectorAll<RuleSetChip>('pb-rule-set-chip')]
-  const sets = completed.find(
+  const { sets } = completed.find(
     (item) => item.repository === entry.repository,
-  )!.sets
+  )!
   expect(chips.map((chip) => [chip.label, chip.href])).toEqual(
     sets.map((set) => [
       `${set.name} · ${set.version}`,

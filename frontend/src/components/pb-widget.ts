@@ -74,7 +74,9 @@ export class Widget extends LitElement {
 
   async focusHeading() {
     await this.updateComplete
-    if (!this.isConnected) return
+    if (!this.isConnected) {
+      return
+    }
     const heading = this.renderRoot.querySelector<HTMLElement>('.heading')!
     heading.focus({ preventScroll: true })
     heading.scrollIntoView()

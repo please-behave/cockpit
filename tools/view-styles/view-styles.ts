@@ -8,7 +8,7 @@ const frontend = createRequire(
 const { parse } = frontend('postcss') as typeof import('postcss')
 
 const visual =
-  /^(?:border(?:-.+)?|background(?:-.+)?|box-shadow|text-shadow|color|font|font-size|font-weight)$/
+  /^(?:border(?:-.+)?|background(?:-.+)?|box-shadow|text-shadow|color|font|font-size|font-weight)$/u
 
 export interface Exception {
   file: string
@@ -25,20 +25,28 @@ export interface Finding {
 
 export function findings(file: string, source: string): Finding[] {
   const found: Finding[] = []
-  for (const match of source.matchAll(/\bcss`([^`]*)`/g)) {
-    const css = match[1].replace(/\$\{[^}]*\}/g, (expression) =>
-      expression.replace(/[^\n]/g, ' '),
+  for (const match of source.matchAll(/\bcss`(?<content>[^`]*)`/gu)) {
+    const [, content] = match
+    if (content === undefined) {
+      continue
+    }
+    const css = content.replace(/\$\{[^}]*\}/gu, (expression) =>
+      expression.replace(/[^\n]/gu, ' '),
     )
     const start =
       source.slice(0, match.index + 'css`'.length).split('\n').length - 1
     parse(css).walkDecls((declaration) => {
-      if (!visual.test(declaration.prop) || declaration.parent?.type !== 'rule')
+      if (
+        !visual.test(declaration.prop) ||
+        declaration.parent?.type !== 'rule'
+      ) {
         return
+      }
       found.push({
         file,
         selector: (
           declaration.parent as import('postcss').Rule
-        ).selector.replace(/\s+/g, ' '),
+        ).selector.replace(/\s+/gu, ' '),
         property: declaration.prop,
         line: start + (declaration.source?.start?.line ?? 1),
       })

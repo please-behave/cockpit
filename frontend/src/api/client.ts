@@ -236,8 +236,11 @@ type ApiErrorCode =
   | 'request_failed'
 
 export class ApiError extends Error {
-  constructor(readonly code: ApiErrorCode) {
-    super(code)
+  readonly code: ApiErrorCode
+
+  constructor(code: ApiErrorCode, options?: ErrorOptions) {
+    super(code, options)
+    this.code = code
     this.name = 'ApiError'
   }
 }
@@ -271,23 +274,30 @@ async function read<T>(
       signal: AbortSignal.any([signal, deadline.signal]),
     })
     signal.throwIfAborted()
-    if (response.status === 401) window.location.assign('/sign-in')
+    if (response.status === 401) {
+      window.location.assign('/sign-in')
+    }
 
     if (!response.ok) {
-      const code =
-        response.status === 400
-          ? badRequest
-          : response.status === 404
-            ? notFound
-            : errorCodes[response.status as keyof typeof errorCodes]
+      if (response.status === 400) {
+        throw new ApiError(badRequest)
+      }
+      if (response.status === 404) {
+        throw new ApiError(notFound)
+      }
+      const code = errorCodes[response.status as keyof typeof errorCodes]
       throw new ApiError(code ?? 'request_failed')
     }
     return (await response.json()) as T
   } catch (error) {
     signal.throwIfAborted()
-    if (deadline.signal.aborted) throw new ApiError('timeout')
-    if (error instanceof ApiError) throw error
-    throw new ApiError('request_failed')
+    if (deadline.signal.aborted) {
+      throw new ApiError('timeout', { cause: error })
+    }
+    if (error instanceof ApiError) {
+      throw error
+    }
+    throw new ApiError('request_failed', { cause: error })
   } finally {
     window.clearTimeout(timeout)
   }
@@ -320,9 +330,15 @@ export function attestationPage(
   signal: AbortSignal,
 ): Promise<Summary[]> {
   const query = new URLSearchParams()
-  if (limit !== undefined) query.set('limit', String(limit))
-  if (before !== undefined) query.set('before', before)
-  if (repository !== undefined) query.set('repository', repository)
+  if (limit !== undefined) {
+    query.set('limit', String(limit))
+  }
+  if (before !== undefined) {
+    query.set('before', before)
+  }
+  if (repository !== undefined) {
+    query.set('repository', repository)
+  }
   const suffix = query.size > 0 ? `?${query}` : ''
   return read(`/v1/attestations${suffix}`, signal, 'invalid_query')
 }
@@ -357,11 +373,13 @@ export async function releases(
 ): Promise<ReleaseSummary[]> {
   const path = repository === null ? '/v1/releases/latest' : '/v1/releases'
   const query = new URLSearchParams({ limit: String(releasePageSize) })
-  if (repository !== null) query.set('repository', repository)
+  if (repository !== null) {
+    query.set('repository', repository)
+  }
 
   const entries = new Map<string, ReleaseSummary>()
   const cursors = new Set<string>()
-  for (;;) {
+  while (true) {
     const page = await read<ReleaseSummary[]>(
       `${path}?${query}`,
       signal,
@@ -370,16 +388,25 @@ export async function releases(
     for (const entry of page) {
       // A release can become the newest for a repository while pages are in flight.
       const key = repository === null ? entry.repository : entry.version
-      if (!entries.has(key)) entries.set(key, entry)
+      if (!entries.has(key)) {
+        entries.set(key, entry)
+      }
     }
-    if (page.length < releasePageSize) return [...entries.values()]
+    if (page.length < releasePageSize) {
+      return [...entries.values()]
+    }
 
-    const last = page[page.length - 1]
+    const last = page.at(-1)
+    if (!last) {
+      throw new ApiError('ledger_unavailable')
+    }
     const cursor = JSON.stringify({
       repository: last.repository,
       version: last.version,
     })
-    if (cursors.has(cursor)) throw new ApiError('ledger_unavailable')
+    if (cursors.has(cursor)) {
+      throw new ApiError('ledger_unavailable')
+    }
     cursors.add(cursor)
     query.set('before', cursor)
   }
@@ -391,10 +418,12 @@ export async function deployments(
 ): Promise<Deployment[]> {
   const pageSize = 100
   const query = new URLSearchParams({ limit: String(pageSize) })
-  if (repository !== undefined) query.set('repository', repository)
+  if (repository !== undefined) {
+    query.set('repository', repository)
+  }
   const entries = new Map<string, Deployment>()
   const cursors = new Set<string>()
-  for (;;) {
+  while (true) {
     const page = await read<Deployment[]>(
       `/v1/deployments?${query}`,
       signal,
@@ -407,12 +436,22 @@ export async function deployments(
         entry.target.name,
         entry.repository,
       ])
-      if (!entries.has(key)) entries.set(key, entry)
+      if (!entries.has(key)) {
+        entries.set(key, entry)
+      }
     }
-    if (page.length < pageSize) return [...entries.values()]
+    if (page.length < pageSize) {
+      return [...entries.values()]
+    }
 
-    const cursor = page[page.length - 1].id
-    if (cursors.has(cursor)) throw new ApiError('ledger_unavailable')
+    const last = page.at(-1)
+    if (!last) {
+      throw new ApiError('ledger_unavailable')
+    }
+    const cursor = last.id
+    if (cursors.has(cursor)) {
+      throw new ApiError('ledger_unavailable')
+    }
     cursors.add(cursor)
     query.set('before', cursor)
   }
@@ -437,10 +476,11 @@ export async function getAttestation(
   signal: AbortSignal,
 ): Promise<Attestation> {
   // These segments resolve to a different endpoint instead of reaching the identifier handler.
-  if (['', '.', '..', 'latest'].includes(id))
+  if (['', '.', '..', 'latest'].includes(id)) {
     throw new ApiError('invalid_identifier')
+  }
 
-  return read(`/v1/attestations/${encodeURIComponent(id)}`, signal)
+  return await read(`/v1/attestations/${encodeURIComponent(id)}`, signal)
 }
 
 export const rulePageSize = 100
@@ -465,7 +505,9 @@ function registryPage<T>(
   signal: AbortSignal,
 ): Promise<T[]> {
   const query = new URLSearchParams({ limit: String(rulePageSize) })
-  if (before !== null) query.set('before', before)
+  if (before !== null) {
+    query.set('before', before)
+  }
   return read(`${path}?${query}`, signal, 'invalid_query')
 }
 

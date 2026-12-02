@@ -54,7 +54,7 @@ export class Section extends LitElement {
   override render() {
     return html`<div>
       <slot name="heading"></slot>
-      ${this.count == null ? nothing : html`<span class="count">${this.count}</span>`}
+      ${this.count === null || this.count === undefined ? nothing : html`<span class="count">${this.count}</span>`}
       <slot name="metadata"></slot>
       <slot name="count"></slot>
       ${this.link ? html`<a data-route href=${this.link.href}>${this.link.label}</a>` : nothing}

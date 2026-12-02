@@ -32,7 +32,7 @@ export function completedRuleSetChips(
   sets: readonly CompletedRuleSet[],
   layout: 'stack' | 'row' = 'stack',
 ) {
-  return sets.length
+  return sets.length > 0
     ? html`<ul class=${layout === 'row' ? 'rule-sets row' : 'rule-sets'} role="list">
     ${sets.map(
       (
@@ -71,7 +71,9 @@ export class RuleSetSummary extends LitElement {
 
   override render() {
     const { sets, href } = this
-    if (!sets.length) return nothing
+    if (sets.length === 0) {
+      return nothing
+    }
 
     const label = `${sets.length} Rule ${sets.length === 1 ? 'Set' : 'Sets'}`
     return html`

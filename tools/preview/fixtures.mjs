@@ -10,6 +10,9 @@ const longText =
     .repeat(6)
     .trim()
 const sha = (digit) => digit.repeat(40)
+const firstCharacter = /^./u
+const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu
+const attestationRoute = /^\/v1\/attestations\/(?<id>[^/]+)$/u
 
 const ruleSource = 'github.com/please-behave/rules'
 
@@ -357,7 +360,7 @@ const newest = [
   points,
   overall,
   results,
-  commit: sha(digit).replace(/^./, 'a'),
+  commit: sha(digit).replace(firstCharacter, 'a'),
   minutesAgo: 5 + index,
 }))
 
@@ -397,8 +400,9 @@ for (let number = total; number >= 1; number -= 1) {
     now - entry.minutesAgo * 60_000,
   )
   // Exercise precision beyond milliseconds in the exact timestamp tooltip.
-  if (number === total)
-    summary.received_at = summary.received_at.replace(/Z$/, '123Z')
+  if (number === total) {
+    summary.received_at = summary.received_at.replace(/Z$/u, '123Z')
+  }
   history.push(summary)
   details.set(summary.id, { ...summary, results: entry.results })
 }
@@ -524,7 +528,7 @@ const setHistories = sets.map(({ registration, members, description }) => {
   const memberRules = members.map((id) =>
     rules.find(([rule]) => rule.id === id).at(-1),
   )
-  if (registration.id === 'baseline')
+  if (registration.id === 'baseline') {
     return [
       setVersion(
         originalBaseline,
@@ -560,7 +564,8 @@ const setHistories = sets.map(({ registration, members, description }) => {
         ],
       }),
     ]
-  if (registration.id === 'markup')
+  }
+  if (registration.id === 'markup') {
     return [
       setVersion(
         registration,
@@ -572,6 +577,7 @@ const setHistories = sets.map(({ registration, members, description }) => {
         },
       ),
     ]
+  }
   return [setVersion(registration, memberRules, description)]
 })
 
@@ -686,7 +692,9 @@ const matchesIdentity = (fixture, source, path, id) =>
   fixture.source === source && fixture.path === path && fixture.id === id
 
 function limitFrom(params) {
-  if (!params.has('limit')) return 100
+  if (!params.has('limit')) {
+    return 100
+  }
   const limit = Number(params.get('limit'))
   return Number.isInteger(limit) && limit >= 1 && limit <= 200
     ? limit
@@ -702,8 +710,7 @@ function attestations(params, entries = history) {
     limit === undefined ||
     repository === '' ||
     repository?.includes('\0') ||
-    (before !== null &&
-      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(before)) ||
+    (before !== null && !uuidPattern.test(before)) ||
     [...params.keys()].some(
       (key) => !allowed.includes(key) || params.getAll(key).length !== 1,
     )
@@ -765,14 +772,14 @@ function release(
   minutesAgo,
   overall,
   completed_rule_sets = [],
-  auth_method = 'github_oidc',
+  authMethod = 'github_oidc',
 ) {
   return {
     repository,
     version,
     commit: sha('c').slice(0, -2) + minutesAgo.toString(16).padStart(2, '0'),
     sender: 'ci@example.com',
-    auth_method,
+    auth_method: authMethod,
     received_at: new Date(now - minutesAgo * 60_000).toISOString(),
     evidence: overall === null ? null : { overall, completed_rule_sets },
   }
@@ -781,14 +788,19 @@ function release(
 function releaseDetail(params) {
   const repository = params.get('repository')
   const version = params.get('version')
-  if (params.size !== 2 || !repository || !version)
+  if (params.size !== 2 || !repository || !version) {
     return code(400, 'invalid_query')
+  }
   const fact = releaseFacts.find(
     (candidate) =>
       candidate.repository === repository && candidate.version === version,
   )
-  if (!fact) return code(404, 'release_not_found')
-  if (fact.evidence === null) return json(200, fact)
+  if (!fact) {
+    return code(404, 'release_not_found')
+  }
+  if (fact.evidence === null) {
+    return json(200, fact)
+  }
   const { overall, completed_rule_sets } = fact.evidence
   const complete = completed_rule_sets.map((set) => ({
     ...set,
@@ -841,7 +853,7 @@ function releasePage(
     : ['limit', 'before', 'repository']
   if (
     limit === undefined ||
-    (!latestOnly && !repository) ||
+    !(latestOnly || repository) ||
     [...params.keys()].some(
       (key) => !allowed.includes(key) || params.getAll(key).length !== 1,
     )
@@ -853,7 +865,9 @@ function releasePage(
     : facts.filter((fact) => fact.repository === repository)
   const page = latestOnly ? latestFacts : history
   const before = params.get('before')
-  if (before === null) return json(200, page.slice(0, limit))
+  if (before === null) {
+    return json(200, page.slice(0, limit))
+  }
   try {
     const cursor = JSON.parse(before)
     const index = history.findIndex(
@@ -861,8 +875,9 @@ function releasePage(
         fact.repository === cursor.repository &&
         fact.version === cursor.version,
     )
-    if (index === -1 || Object.keys(cursor).length !== 2)
+    if (index === -1 || Object.keys(cursor).length !== 2) {
       return code(400, 'invalid_query')
+    }
     const older = new Set(history.slice(index + 1))
     return json(200, page.filter((fact) => older.has(fact)).slice(0, limit))
   } catch {
@@ -961,13 +976,17 @@ function deploymentPage(params, deployments = currentDeployments) {
   )
   const index =
     before === null ? -1 : entries.findIndex((entry) => entry.id === before)
-  if (before !== null && index === -1) return code(400, 'invalid_query')
+  if (before !== null && index === -1) {
+    return code(400, 'invalid_query')
+  }
   return json(200, entries.slice(index + 1, index + 1 + limit))
 }
 
 function registryList(params, summaries, scan) {
   const limit = limitFrom(params)
-  if (limit === undefined) return code(400, 'invalid_query')
+  if (limit === undefined) {
+    return code(400, 'invalid_query')
+  }
   const before = params.get('before')
   let start = 0
   if (before !== null) {
@@ -990,7 +1009,9 @@ function registryList(params, summaries, scan) {
           item.id === id &&
           item.version === version,
       )
-      if (index === -1) return code(400, 'invalid_query')
+      if (index === -1) {
+        return code(400, 'invalid_query')
+      }
       start = index + 1
     } catch {
       return code(400, 'invalid_query')
@@ -1003,8 +1024,9 @@ function setCompliance(params) {
   const [source, path, id] = ['source', 'path', 'id'].map((name) =>
     params.get(name),
   )
-  if (params.size !== 3 || !source || !path || !id)
+  if (params.size !== 3 || !source || !path || !id) {
     return code(400, 'invalid_query')
+  }
   const bindings = completedRuleSets.flatMap(({ repository, sets }) =>
     sets
       .filter(
@@ -1022,8 +1044,9 @@ function setCompliance(params) {
     source === baselineSet.source &&
     path === baselineSet.path &&
     id === baselineSet.id
-  )
+  ) {
     bindings.push(failedBaseline)
+  }
   return json(
     200,
     bindings.sort((a, b) => compare(a.repository, b.repository)),
@@ -1046,7 +1069,7 @@ const repositoryFixtures = [
   ['github.com/acme/gadget', 'current', 'ERROR'],
   [
     latest.find((summary) =>
-      summary.repository.startsWith('github.com/' + longOwner),
+      summary.repository.startsWith(`github.com/${longOwner}`),
     ).repository,
     'current',
     'FAIL',
@@ -1057,7 +1080,7 @@ const repositoryFixtures = [
 
 function repositoryEntry([repository, state, overall, step], index) {
   const managed = !repository.startsWith('gitlab.com/')
-  const heartbeat_completed_at = repository.endsWith('/stale-sync')
+  const heartbeatCompletedAt = repository.endsWith('/stale-sync')
     ? new Date(overviewNow - 2 * 86_400_000).toISOString()
     : repository.endsWith('/never-synced') || !managed
       ? null
@@ -1094,7 +1117,7 @@ function repositoryEntry([repository, state, overall, step], index) {
     managed,
     platform: managed ? 'github' : null,
     state,
-    heartbeat_completed_at,
+    heartbeat_completed_at: heartbeatCompletedAt,
     status_token: {
       current: 'status-passed',
       pending: 'status-allowed',
@@ -1103,13 +1126,13 @@ function repositoryEntry([repository, state, overall, step], index) {
       unknown: 'status-not-run',
     }[state],
     latest_check: check,
-    head: heartbeat_completed_at
+    head: heartbeatCompletedAt
       ? {
           branch: 'main',
           commit: waiting ? sha('a') : (check?.commit ?? sha('b')),
           observed_at: observedAt,
           committed_at: observedAt,
-          direct_evidence: !!check && !waiting,
+          direct_evidence: Boolean(check) && !waiting,
         }
       : null,
     pending_since: waiting ? observedAt : null,
@@ -1197,16 +1220,18 @@ function ruleDetail(params) {
   const [source, path, id] = ['source', 'path', 'id'].map((name) =>
     params.get(name),
   )
-  if (source === null || path === null || id === null)
+  if (source === null || path === null || id === null) {
     return code(400, 'invalid_rule_identity')
+  }
   const versions = rules.find(
     (candidate) =>
       candidate[0].source === source &&
       candidate[0].path === path &&
       candidate[0].id === id,
   )
-  if (matchesIdentity(missingRule, source, path, id))
+  if (matchesIdentity(missingRule, source, path, id)) {
     return expectedError(404, 'rule_not_found', 'Missing rule')
+  }
   return versions ? json(200, versions) : code(404, 'rule_not_found')
 }
 
@@ -1223,11 +1248,14 @@ const previewLists = new Set([
 ])
 
 function activityPreview(pathname, searchParams) {
-  if (!activityReads.has(pathname) || !searchParams.has('limit'))
-    return undefined
+  if (!(activityReads.has(pathname) && searchParams.has('limit'))) {
+    return
+  }
   const preview = searchParams.get('preview')
   searchParams.delete('preview')
-  if (preview === 'dashboard-no-activity') return json(200, [])
+  if (preview === 'dashboard-no-activity') {
+    return json(200, [])
+  }
   if (
     preview === 'dashboard-activity-failed' &&
     pathname === '/v1/releases/latest'
@@ -1238,7 +1266,6 @@ function activityPreview(pathname, searchParams) {
       'Failed dashboard activity read',
     )
   }
-  return undefined
 }
 
 let volumeCache
@@ -1249,13 +1276,16 @@ function volumeData(options) {
     options.repositories,
     options.attestations,
   ])
-  if (volumeCache?.key !== key)
+  if (volumeCache?.key !== key) {
     volumeCache = { key, data: generateVolume(options) }
+  }
   return volumeCache.data
 }
 
 function volumeResponse(pathname, searchParams, { options, invalid }) {
-  if (invalid) return code(400, 'invalid_query')
+  if (invalid) {
+    return code(400, 'invalid_query')
+  }
   const data = volumeData(options)
   const response = {
     '/v1/repositories/overview': () => json(200, data.overview),
@@ -1290,7 +1320,9 @@ export function respond(target) {
   const slow =
     refreshReads.has(url.pathname) &&
     url.searchParams.get('preview') === 'slow-refresh'
-  if (slow) url.searchParams.delete('preview')
+  if (slow) {
+    url.searchParams.delete('preview')
+  }
   const response = fixtureResponse(url)
   return slow && response ? { ...response, delay: 750 } : response
 }
@@ -1298,25 +1330,34 @@ export function respond(target) {
 function fixtureResponse({ pathname, searchParams }) {
   if (previewLists.has(pathname)) {
     const preview = searchParams.get('preview')
-    if (preview === 'empty') return json(200, [])
+    if (preview === 'empty') {
+      return json(200, [])
+    }
     if (preview === 'error' && pathname === '/v1/attestations') {
       return expectedError(503, 'ledger_unavailable', 'Attestation list error')
     }
-    if (preview === 'error') return code(503, 'ledger_unavailable')
+    if (preview === 'error') {
+      return code(503, 'ledger_unavailable')
+    }
   }
   const volume = pathname.startsWith('/v1')
     ? volumeRequest(searchParams)
     : undefined
   if (volume) {
     const response = volumeResponse(pathname, searchParams, volume)
-    if (response) return response
+    if (response) {
+      return response
+    }
   }
   const activity = activityPreview(pathname, searchParams)
-  if (activity) return activity
+  if (activity) {
+    return activity
+  }
   if (pathname === '/v1/repositories/overview') {
     const preview = searchParams.get('preview')
-    if (Object.hasOwn(dashboardOverviews, preview))
+    if (Object.hasOwn(dashboardOverviews, preview)) {
       return json(200, dashboardOverviews[preview])
+    }
     if (searchParams.get('preview') === 'repository-map') {
       const longName = repositoryEntry(
         [
@@ -1383,33 +1424,45 @@ function fixtureResponse({ pathname, searchParams }) {
   if (pathname === '/v1/releases/latest' || pathname === '/v1/releases') {
     return releasePage(searchParams, pathname.endsWith('/latest'))
   }
-  if (pathname === '/v1/releases/detail') return releaseDetail(searchParams)
-  if (pathname === '/v1/deployments') return deploymentPage(searchParams)
-  if (pathname === '/v1/rules')
+  if (pathname === '/v1/releases/detail') {
+    return releaseDetail(searchParams)
+  }
+  if (pathname === '/v1/deployments') {
+    return deploymentPage(searchParams)
+  }
+  if (pathname === '/v1/rules') {
     return registryList(searchParams, ruleSummaries, scan)
-  if (pathname === '/v1/rule-sets')
+  }
+  if (pathname === '/v1/rule-sets') {
     return registryList(searchParams, setSummaries, setScan)
+  }
   if (pathname === '/v1/rule-sets/detail') {
     const [source, path, id] = ['source', 'path', 'id'].map((name) =>
       searchParams.get(name),
     )
-    if (searchParams.size !== 3 || !source || !path || !id)
+    if (searchParams.size !== 3 || !source || !path || !id) {
       return code(400, 'invalid_rule_set_identity')
+    }
     const versions = setHistories.find(
       ([set]) => set.source === source && set.path === path && set.id === id,
     )
-    if (matchesIdentity(missingSet, source, path, id))
+    if (matchesIdentity(missingSet, source, path, id)) {
       return expectedError(404, 'rule_set_not_found', 'Unregistered Rule Set')
+    }
     return versions ? json(200, versions) : code(404, 'rule_set_not_found')
   }
-  if (pathname === '/v1/rule-sets/compliance')
+  if (pathname === '/v1/rule-sets/compliance') {
     return setCompliance(searchParams)
-  if (pathname === '/v1/repositories/completed-rule-sets')
+  }
+  if (pathname === '/v1/repositories/completed-rule-sets') {
     return json(200, completedRuleSets)
-  if (pathname === '/v1/rules/detail') return ruleDetail(searchParams)
-  const detail = /^\/v1\/attestations\/([^/]+)$/.exec(pathname)
+  }
+  if (pathname === '/v1/rules/detail') {
+    return ruleDetail(searchParams)
+  }
+  const detail = attestationRoute.exec(pathname)?.groups?.id
   if (detail) {
-    const found = details.get(decodeURIComponent(detail[1]))
+    const found = details.get(decodeURIComponent(detail))
     return found ? json(200, found) : code(404, 'attestation_not_found')
   }
   return pathname.startsWith('/v1') ? code(404, 'route_not_found') : undefined

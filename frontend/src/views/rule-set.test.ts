@@ -89,11 +89,18 @@ function open(path: string) {
     scan: { through: 10, registrations: 2 },
   }
   const fetch = vi.fn(async (url: string) => {
-    if (url === `/v1/rule-sets/detail?${query}`) return Response.json(versions)
-    if (url === `/v1/rule-sets/compliance?${query}`)
+    if (url === `/v1/rule-sets/detail?${query}`) {
+      return Response.json(versions)
+    }
+    if (url === `/v1/rule-sets/compliance?${query}`) {
       return Response.json(compliance)
-    if (url === '/v1/rule-sets?limit=100') return Response.json([summary])
-    if (url === '/v1/rules?limit=100') return Response.json([])
+    }
+    if (url === '/v1/rule-sets?limit=100') {
+      return Response.json([summary])
+    }
+    if (url === '/v1/rules?limit=100') {
+      return Response.json([])
+    }
     return Response.json({}, { status: 404 })
   })
   vi.stubGlobal('fetch', fetch)
@@ -156,8 +163,9 @@ test('opens a Rule Set from Rules, escapes registered text, and shows exact memb
     'Shell checks',
     'Protect the build',
     'Run in CI',
-  ])
+  ]) {
     expect(knowledge.textContent).toContain(content)
+  }
   const members = view.querySelector('article pb-data-table')!.shadowRoot!
   expect(members.textContent).toContain(`Role ${markup}`)
   expect(members.querySelector('img')).toBeNull()
@@ -191,8 +199,8 @@ test('opens a Rule Set from Rules, escapes registered text, and shows exact memb
     '1.2',
   ])
   expect(select.value).toBe('1.10')
-  expect(select.options[0].textContent).toContain('Latest')
-  const length = window.history.length
+  expect(select.options[0]!.textContent).toContain('Latest')
+  const { length } = window.history
   const requests = fetch.mock.calls.length
   select.value = '1.2'
   select.dispatchEvent(new Event('change'))

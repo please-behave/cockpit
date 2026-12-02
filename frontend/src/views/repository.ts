@@ -31,12 +31,12 @@ import {
 import { releaseTable } from './releases'
 
 const historyLimit = 100
-const attestationColumns: DataTableColumn[] = [
+const attestationColumns = [
   { label: 'Execution points', part: 'execution-points' },
   { label: 'Reported', mode: 'content' },
   { label: 'Commit', mode: 'content' },
   { label: 'Overall', mode: 'content' },
-]
+] as const satisfies readonly DataTableColumn[]
 
 type AttestationRow = ReturnType<typeof attestationRow>
 const latestColumns: DataTableColumn<AttestationRow>[] = [
@@ -106,7 +106,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   protected override async read(signal: AbortSignal): Promise<RepositoryData> {
-    const repository = this.repository
+    const { repository } = this
     const [recorded, latest, recent, current, completed] = await Promise.all([
       releases(repository, signal),
       latestAttestations(signal),
@@ -154,13 +154,13 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   private ruleSets(sets: CompletedRuleSet[]) {
-    return sets.length
+    return sets.length > 0
       ? completedRuleSetChips(sets, 'row')
       : html`<p>No completed Rule Sets.</p>`
   }
 
   private currentDeployments(entries: Deployment[]) {
-    return entries.length
+    return entries.length > 0
       ? repositoryDeploymentTable(entries)
       : html`
       <pb-empty-state heading="No deployments"
@@ -176,13 +176,13 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     const recentRows = recent.map(attestationRow)
     return html`
       ${
-        latestRows.length
+        latestRows.length > 0
           ? html`<pb-data-table label="Latest by execution-point combination"
         .columns=${latestColumns} .rows=${latestRows} row-header-column="0"></pb-data-table>`
           : nothing
       }
       ${
-        recentRows.length
+        recentRows.length > 0
           ? html`<pb-data-table label="Recent attestations"
         .columns=${attestationColumns} .rows=${recentRows}></pb-data-table>`
           : nothing

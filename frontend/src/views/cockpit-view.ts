@@ -19,10 +19,10 @@ import {
   storeRefreshInterval,
 } from '../refresh-interval'
 
-export type RefreshState = {
+export interface RefreshState {
   view: Element & {
-    refresh(): void
-    setRefreshInterval(interval: number): void
+    refresh: () => void
+    setRefreshInterval: (interval: number) => void
   }
   updatedAt: Date
   busy: boolean
@@ -83,19 +83,21 @@ export abstract class CockpitView<T = never> extends LitElement {
     }
   `
 
-  private request?: AbortController
-  private data?: T
-  private error?: ApiError
-  private refreshing = false
-  private stale = false
+  private request: AbortController | undefined
+  private data: T | undefined
+  private error: ApiError | undefined
+  private refreshing: boolean = false
+  private stale: boolean = false
   private updatedAt?: Date
-  private timer?: number
-  private hiddenSince?: number
+  private timer: number | undefined
+  private hiddenSince: number | undefined
   private interval = defaultRefreshInterval
   private cycleStart = Date.now()
-  private announced?: Pick<RefreshState, 'interval' | 'cycleStart' | 'busy'> & {
-    updatedAt?: Date
-  }
+  private announced:
+    | (Pick<RefreshState, 'interval' | 'cycleStart' | 'busy'> & {
+        updatedAt?: Date
+      })
+    | undefined
 
   /** Top-level views hide the headline visually; it stays exposed and focusable. */
   protected get headingVisible(): boolean {
@@ -109,17 +111,22 @@ export abstract class CockpitView<T = never> extends LitElement {
 
   override connectedCallback() {
     super.connectedCallback()
-    if (this.data === undefined) void this.load()
+    if (this.data === undefined) {
+      void this.load()
+    }
     if (this.refreshable) {
       this.interval = storedRefreshInterval()
       this.announced = undefined
       this.requestUpdate()
       this.startTimer()
-      if (!this.reviewPreview)
+      if (!this.reviewPreview) {
         document.addEventListener('visibilitychange', this.visibility)
+      }
     }
     void this.updateComplete.then(() => {
-      if (!this.isConnected) return
+      if (!this.isConnected) {
+        return
+      }
       this.setTitle()
       this.focusHeading()
     })
@@ -142,7 +149,9 @@ export abstract class CockpitView<T = never> extends LitElement {
   private startTimer() {
     window.clearInterval(this.timer)
     this.cycleStart = Date.now()
-    if (this.reviewPreview) return
+    if (this.reviewPreview) {
+      return
+    }
     this.timer = window.setInterval(() => {
       this.cycleStart = Date.now()
       this.refreshIfVisible()
@@ -151,7 +160,9 @@ export abstract class CockpitView<T = never> extends LitElement {
   }
 
   private refreshIfVisible() {
-    if (document.visibilityState === 'visible') void this.load(true)
+    if (document.visibilityState === 'visible') {
+      void this.load(true)
+    }
   }
 
   private readonly visibility = () => {
@@ -161,13 +172,16 @@ export abstract class CockpitView<T = never> extends LitElement {
     }
     const since = this.hiddenSince
     this.hiddenSince = undefined
-    if (since !== undefined && Date.now() - since > this.interval)
+    if (since !== undefined && Date.now() - since > this.interval) {
       this.refreshIfVisible()
+    }
   }
 
   /** Applies and stores the viewer's choice, and starts counting the new interval. */
   setRefreshInterval(interval: number) {
-    if (!isRefreshInterval(interval)) return
+    if (!isRefreshInterval(interval)) {
+      return
+    }
     this.interval = interval
     storeRefreshInterval(interval)
     this.startTimer()
@@ -176,30 +190,40 @@ export abstract class CockpitView<T = never> extends LitElement {
 
   /** Reads immediately and restarts the interval. */
   refresh() {
-    if (this.refreshing) return
+    if (this.refreshing) {
+      return
+    }
     this.startTimer()
     void this.load(true)
   }
 
   /** A refresh keeps the data on screen and reports a failure as a notice. */
   async load(refresh = false) {
-    if (!this.read || !this.isConnected || (refresh && this.request)) return
+    if (!(this.read && this.isConnected) || (refresh && this.request)) {
+      return
+    }
     this.dispose()
     const request = new AbortController()
     this.request = request
     this.refreshing = refresh && this.data !== undefined
-    if (!this.refreshing) this.error = undefined
+    if (!this.refreshing) {
+      this.error = undefined
+    }
     this.requestUpdate()
     try {
       const data = await this.read(request.signal, this.refreshing)
       if (!request.signal.aborted) {
-        if (this.refreshing) this.keepRefreshFocus()
+        if (this.refreshing) {
+          this.keepRefreshFocus()
+        }
         this.data = data
         this.stale = false
         this.updatedAt = new Date()
       }
     } catch (error) {
-      if (request.signal.aborted) return
+      if (request.signal.aborted) {
+        return
+      }
       if (this.refreshing) {
         this.stale = true
       } else {
@@ -218,9 +242,12 @@ export abstract class CockpitView<T = never> extends LitElement {
 
   private keepRefreshFocus() {
     let focused = this.shadowRoot?.activeElement
-    while (focused?.shadowRoot?.activeElement)
+    while (focused?.shadowRoot?.activeElement) {
       focused = focused.shadowRoot.activeElement
-    if (!(focused instanceof HTMLElement)) return
+    }
+    if (!(focused instanceof HTMLElement)) {
+      return
+    }
     const target = focused
     // Wait for the view and its keyed list to render before restoring a moved control.
     this.requestUpdate()
@@ -240,21 +267,26 @@ export abstract class CockpitView<T = never> extends LitElement {
   }
 
   protected override updated() {
-    if (this.isConnected) this.setTitle()
+    if (this.isConnected) {
+      this.setTitle()
+    }
     this.announceRefresh()
   }
 
   private announceRefresh() {
     const { data, updatedAt, refreshing, interval, cycleStart, announced } =
       this
-    if (!this.refreshable || !updatedAt || data === undefined) return
+    if (!(this.refreshable && updatedAt) || data === undefined) {
+      return
+    }
     if (
       announced?.updatedAt === updatedAt &&
       announced.busy === refreshing &&
       announced.interval === interval &&
       announced.cycleStart === cycleStart
-    )
+    ) {
       return
+    }
     this.announced = { updatedAt, busy: refreshing, interval, cycleStart }
     this.dispatchEvent(
       new CustomEvent<RefreshState>('refresh-state', {

@@ -88,7 +88,7 @@ export class ActivityFeed extends LitElement {
     return html`
       <pb-widget heading="Recent activity">
         ${
-          entries.length
+          entries.length > 0
             ? html`
           <ul role="list">
             ${repeat(
@@ -110,12 +110,12 @@ export class ActivityFeed extends LitElement {
             )}
           </ul>
         `
-            : failed.length
+            : failed.length > 0
               ? nothing
               : html`<p>No attestations, releases or deployments have been received.</p>`
         }
         ${
-          failed.length
+          failed.length > 0
             ? html`
           <p role="status">Could not read the latest ${kindList(failed)}. The feed may be incomplete or outdated.</p>
         `

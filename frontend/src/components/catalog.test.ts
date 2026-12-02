@@ -14,8 +14,7 @@ afterEach(() => document.body.replaceChildren())
 
 // @verifies REQ-0004, REQ-0015, REQ-0016.
 test('renders the component catalog and keeps long, markup-like values inert', async () => {
-  const longValue =
-    'x'.repeat(400) + '<img src="/fake-image" onerror="alert(1)">'
+  const longValue = `${'x'.repeat(400)}<img src="/fake-image" onerror="alert(1)">`
   const time = '2026-11-22T19:23:07Z'
   const rows = [
     {
@@ -77,77 +76,77 @@ test('renders the component catalog and keeps long, markup-like values inert', a
   const [pass, fail, error, warn, notRun, unknown] = roots('pb-status-pill')
   expect(
     [pass, fail, error, warn, notRun, unknown].map(
-      (root) => root.querySelector('.pill span:last-child')?.textContent,
+      (root) => root!.querySelector('.pill span:last-child')?.textContent,
     ),
   ).toEqual(['Pass', 'Fail', 'Error', 'Warn', 'Not run', longValue])
   const [withRowHeader, plainTable, noRows] = roots('pb-data-table')
-  expect(withRowHeader.querySelector('caption')?.textContent).toBe(longValue)
-  expect(withRowHeader.querySelector('thead th')?.textContent).toBe(longValue)
-  expect(withRowHeader.querySelector('tbody th')?.textContent).toBe(longValue)
-  expect(plainTable.querySelector('tbody td')?.textContent).toBe(longValue)
-  expect(noRows.querySelector('tbody')?.children).toHaveLength(0)
-  expect(plainTable.querySelector('td a')?.textContent).toBe('Overview')
-  const nestedTime = plainTable.querySelector<LitElement>('td pb-time')!
+  expect(withRowHeader!.querySelector('caption')?.textContent).toBe(longValue)
+  expect(withRowHeader!.querySelector('thead th')?.textContent).toBe(longValue)
+  expect(withRowHeader!.querySelector('tbody th')?.textContent).toBe(longValue)
+  expect(plainTable!.querySelector('tbody td')?.textContent).toBe(longValue)
+  expect(noRows!.querySelector('tbody')?.children).toHaveLength(0)
+  expect(plainTable!.querySelector('td a')?.textContent).toBe('Overview')
+  const nestedTime = plainTable!.querySelector<LitElement>('td pb-time')!
   await nestedTime.updateComplete
   expect(nestedTime.shadowRoot!.querySelector('time')?.dateTime).toBe(time)
   const [definitions, noDefinitions] = roots('pb-fact-strip')
-  expect(definitions.querySelector('dt')?.textContent).toBe(longValue)
-  expect(definitions.querySelector('dd')?.textContent).toBe(longValue)
-  expect(noDefinitions.querySelector('dl')?.children).toHaveLength(0)
+  expect(definitions!.querySelector('dt')?.textContent).toBe(longValue)
+  expect(definitions!.querySelector('dd')?.textContent).toBe(longValue)
+  expect(noDefinitions!.querySelector('dl')?.children).toHaveLength(0)
   const [keyValue] = roots('pb-key-value')
   expect(
-    [...keyValue.querySelectorAll('dl > div')].map((pair) =>
+    [...keyValue!.querySelectorAll('dl > div')].map((pair) =>
       [...pair.children].map((child) => child.localName),
     ),
   ).toEqual([
     ['dt', 'dd'],
     ['dt', 'dd'],
   ])
-  expect(keyValue.querySelector('dt')?.textContent).toBe(longValue)
-  expect(keyValue.querySelector('dd')?.textContent).toBe(longValue)
-  expect(keyValue.querySelector('dd a')?.textContent).toBe('Overview')
+  expect(keyValue!.querySelector('dt')?.textContent).toBe(longValue)
+  expect(keyValue!.querySelector('dd')?.textContent).toBe(longValue)
+  expect(keyValue!.querySelector('dd a')?.textContent).toBe('Overview')
   const [section] = roots('pb-section')
   expect(
-    section
+    section!
       .querySelector<HTMLSlotElement>('slot[name="heading"]')
       ?.assignedElements()[0]?.localName,
   ).toBe('h2')
-  expect(section.querySelector('.count, a')).toBeNull()
+  expect(section!.querySelector('.count, a')).toBeNull()
   const [emptyState] = roots('pb-empty-state')
   const [errorState, retryState] = roots('pb-error-state')
   for (const root of [emptyState, errorState, retryState]) {
-    expect(root.querySelector('h2')?.textContent).toBe(longValue)
-    expect(root.querySelector('p')?.textContent).toBe(longValue)
+    expect(root!.querySelector('h2')?.textContent).toBe(longValue)
+    expect(root!.querySelector('p')?.textContent).toBe(longValue)
   }
-  expect(errorState.querySelector('button')).toBeNull()
-  expect(retryState.querySelector('button')?.textContent).toBe('Retry')
+  expect(errorState!.querySelector('button')).toBeNull()
+  expect(retryState!.querySelector('button')?.textContent).toBe('Retry')
   const [validTime, invalidTime] = roots('pb-time')
-  expect(validTime.querySelector('time')?.dateTime).toBe(time)
-  expect(invalidTime.querySelector('span')?.textContent).toBe(longValue)
+  expect(validTime!.querySelector('time')?.dateTime).toBe(time)
+  expect(invalidTime!.querySelector('span')?.textContent).toBe(longValue)
 
   const [widget, minimalWidget] = roots('pb-widget')
-  const region = widget.querySelector('section')!
-  const heading = widget.querySelector('h3')!
+  const region = widget!.querySelector('section')!
+  const heading = widget!.querySelector('h3')!
   expect(region.getAttribute('aria-labelledby')).toBe(heading.id)
   expect(heading.textContent).toBe(longValue)
-  const widgetHeader = widget.querySelector('pb-section')!.shadowRoot!
+  const widgetHeader = widget!.querySelector('pb-section')!.shadowRoot!
   expect(widgetHeader.querySelector('.count')?.textContent).toBe('0')
   expect(widgetHeader.querySelector('a')?.getAttribute('href')).toBe('/rules')
   expect(widgetHeader.querySelector('a')?.textContent).toBe(longValue)
   expect(widgetHeader.querySelector('img')).toBeNull()
   expect(
-    widget
+    widget!
       .querySelector<HTMLSlotElement>('slot:not([name])')
       ?.assignedElements()[0]?.textContent,
   ).toBe('View rule')
-  expect(widget.host.hasAttribute('accent')).toBe(true)
-  expect(minimalWidget.querySelector('h2')?.textContent).toBe('Overview')
+  expect(widget!.host.hasAttribute('accent')).toBe(true)
+  expect(minimalWidget!.querySelector('h2')?.textContent).toBe('Overview')
   expect(
-    minimalWidget
+    minimalWidget!
       .querySelector('pb-section')!
       .shadowRoot!.querySelector('.count, a'),
   ).toBeNull()
-  expect(minimalWidget.host.hasAttribute('accent')).toBe(false)
+  expect(minimalWidget!.host.hasAttribute('accent')).toBe(false)
 
   for (const component of components) {
     expect(component.shadowRoot!.querySelector('img, [onerror]')).toBeNull()

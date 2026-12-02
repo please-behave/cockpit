@@ -43,7 +43,7 @@ async function mount(
 }
 
 const text = (node: Element | null) =>
-  node?.textContent?.replace(/\s+/g, ' ').trim()
+  node?.textContent?.replace(/\s+/gu, ' ').trim()
 
 // @verifies REQ-0015, REQ-0016, REQ-0019.
 test('shows kind as symbol and text, the organization and linked repository, the key fact and the receipt time', async () => {
@@ -61,7 +61,7 @@ test('shows kind as symbol and text, the organization and linked repository, the
   expect(
     rows.map((row) => row.querySelector('pb-icon')?.hasAttribute('label')),
   ).toEqual([false, false, false])
-  const verdict = rows[0].querySelector('pb-status-pill')!
+  const verdict = rows[0]!.querySelector('pb-status-pill')!
   expect(verdict.shadowRoot?.querySelector('.pill span')?.textContent).toBe(
     'Fail',
   )
@@ -73,15 +73,15 @@ test('shows kind as symbol and text, the organization and linked repository, the
   rows.forEach((row, index) => {
     const link = row.querySelector('.repository-name')!
     expect(link.getAttribute('href')).toBe(
-      repositoryPath(entries[index].repository),
+      repositoryPath(entries[index]!.repository),
     )
-    expect(link.getAttribute('aria-label')).toBe(entries[index].repository)
+    expect(link.getAttribute('aria-label')).toBe(entries[index]!.repository)
     expect(row.querySelector('.repository-prefix')?.textContent).toBe(
-      entries[index].repository.split('/').at(-2) + '/',
+      `${entries[index]!.repository.split('/').at(-2)}/`,
     )
-    expect(link.textContent).toBe(entries[index].repository.split('/').at(-1))
+    expect(link.textContent).toBe(entries[index]!.repository.split('/').at(-1))
     expect(row.querySelector<RelativeTime>('pb-relative-time')!.value).toBe(
-      entries[index].receivedAt,
+      entries[index]!.receivedAt,
     )
   })
   expect(root.querySelector('b')).toBeNull()
@@ -93,7 +93,7 @@ test('exposes the exact time of an entry as an accessible description', async ()
   const time = root.querySelector<RelativeTime>('pb-relative-time')!
   await time.updateComplete
   expect(time.shadowRoot!.querySelector('time')?.getAttribute('datetime')).toBe(
-    entries[0].receivedAt,
+    entries[0]!.receivedAt,
   )
   expect(time.shadowRoot!.querySelector('pb-tooltip')).not.toBeNull()
 })

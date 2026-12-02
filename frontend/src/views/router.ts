@@ -12,15 +12,21 @@ export type Route =
   | { view: 'rule' | 'rule-set'; search: string; version: string | null }
   | { view: 'not-found' }
 
-export type AttestationOrigin = { attestationPath: string }
+export interface AttestationOrigin {
+  attestationPath: string
+}
 export type Origin = 'dashboard' | 'history' | AttestationOrigin
 
 export function originOf(state: unknown): Origin | undefined {
   const origin = (state as { origin?: unknown } | null)?.origin
-  if (origin === 'dashboard' || origin === 'history') return origin
+  if (origin === 'dashboard' || origin === 'history') {
+    return origin
+  }
   const path = (origin as Partial<AttestationOrigin> | null)?.attestationPath
-  if (typeof path === 'string' && routeFor(path).view === 'detail')
+  if (typeof path === 'string' && routeFor(path).view === 'detail') {
     return { attestationPath: path }
+  }
+  return undefined
 }
 
 function isPlainClick(event: MouseEvent): boolean {
@@ -35,7 +41,9 @@ function isPlainClick(event: MouseEvent): boolean {
 }
 
 export function followHistoryBack(event: MouseEvent) {
-  if (!isPlainClick(event)) return
+  if (!isPlainClick(event)) {
+    return
+  }
   event.preventDefault()
   window.history.back()
 }
@@ -59,34 +67,46 @@ export const routePatterns = {
   rules: '/rules',
   rule: '/rules/detail',
   ruleSet: '/rule-sets/detail',
-  attestation: /^\/attestations\/([^/]+)$/,
+  attestation: /^\/attestations\/(?<id>[^/]+)$/u,
 } as const
 
 export function routeFor(location: string): Route {
   const query = location.indexOf('?')
   const path = query === -1 ? location : location.slice(0, query)
   const search = query === -1 ? '' : location.slice(query)
-  if (path === routePatterns.dashboard) return { view: 'dashboard', search }
-  if (path === routePatterns.history) return { view: 'history' }
-  if (path === routePatterns.releases) return { view: 'releases' }
-  if (path === routePatterns.deployments) return { view: 'deployments' }
+  if (path === routePatterns.dashboard) {
+    return { view: 'dashboard', search }
+  }
+  if (path === routePatterns.history) {
+    return { view: 'history' }
+  }
+  if (path === routePatterns.releases) {
+    return { view: 'releases' }
+  }
+  if (path === routePatterns.deployments) {
+    return { view: 'deployments' }
+  }
   if (
     path === routePatterns.repository ||
     path === routePatterns.repositoryReleaseHistory
   ) {
     const params = new URLSearchParams(search)
     const repository = params.get('repository')
-    if (repository && params.size === 1)
+    if (repository && params.size === 1) {
       return { view: 'repository', repository }
+    }
   }
   if (path === routePatterns.release) {
     const params = new URLSearchParams(search)
     const repository = params.get('repository')
     const version = params.get('version')
-    if (repository && version && params.size === 2)
+    if (repository && version && params.size === 2) {
       return { view: 'release', repository, version }
+    }
   }
-  if (path === routePatterns.rules) return { view: 'rules', search }
+  if (path === routePatterns.rules) {
+    return { view: 'rules', search }
+  }
   if (path === routePatterns.rule || path === routePatterns.ruleSet) {
     const identity = new URLSearchParams(search)
     const version = identity.get('version')
@@ -97,12 +117,14 @@ export function routeFor(location: string): Route {
       version,
     }
   }
-  const detail = routePatterns.attestation.exec(path)
+  const detail = routePatterns.attestation.exec(path)?.groups?.id
   if (detail) {
     try {
-      return { view: 'detail', id: decodeURIComponent(detail[1]) }
+      return { view: 'detail', id: decodeURIComponent(detail) }
     } catch (error) {
-      if (!(error instanceof URIError)) throw error
+      if (!(error instanceof URIError)) {
+        throw error
+      }
       return { view: 'detail', id: '' }
     }
   }
@@ -123,7 +145,9 @@ function registryPath(
   version?: string,
 ): string {
   const query = new URLSearchParams({ source, path, id })
-  if (version !== undefined) query.set('version', version)
+  if (version !== undefined) {
+    query.set('version', version)
+  }
   return `${route}?${query}`
 }
 
@@ -166,7 +190,9 @@ export class Router {
   }
 
   private readonly click = (event: MouseEvent) => {
-    if (!isPlainClick(event)) return
+    if (!isPlainClick(event)) {
+      return
+    }
 
     const link = event
       .composedPath()
@@ -175,18 +201,22 @@ export class Router {
       !link?.hasAttribute('data-route') ||
       link.hasAttribute('download') ||
       (link.target && link.target !== '_self')
-    )
+    ) {
       return
+    }
 
     const url = new URL(link.href)
-    if (url.origin !== window.location.origin || url.hash) return
+    if (url.origin !== window.location.origin || url.hash) {
+      return
+    }
 
     event.preventDefault()
     if (
       url.pathname === window.location.pathname &&
       url.search === window.location.search
-    )
+    ) {
       return
+    }
     window.history.pushState(this.stateFor(url.pathname), '', url)
     this.pop(false)
     window.scrollTo(0, 0)
@@ -196,10 +226,15 @@ export class Router {
     const from = window.location.pathname + window.location.search
     const current = routeFor(from).view
     const next = routeFor(target).view
-    if (next === 'detail' && (current === 'dashboard' || current === 'history'))
+    if (
+      next === 'detail' &&
+      (current === 'dashboard' || current === 'history')
+    ) {
       return { origin: current }
-    if (next === 'rule' && current === 'detail')
+    }
+    if (next === 'rule' && current === 'detail') {
       return { origin: { attestationPath: from } }
+    }
     return null
   }
 }

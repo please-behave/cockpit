@@ -34,7 +34,7 @@ const reviewFiles = new Map([
 const host = '127.0.0.1'
 const port = Number(process.env.PREVIEW_PORT ?? 8090)
 
-async function send(response, status, type, body) {
+function send(response, status, type, body) {
   response.writeHead(status, {
     'Content-Type': type,
     'Cache-Control': 'no-store',
@@ -82,8 +82,9 @@ async function serve(request, response) {
   ) {
     const referrer = new URL(request.headers.referer)
     const preview = referrer.searchParams.get('preview')
-    if (referrer.pathname === '/' && preview)
+    if (referrer.pathname === '/' && preview) {
       url.searchParams.set('preview', preview)
+    }
   }
   if (
     pathname.startsWith('/v1') &&
@@ -96,16 +97,20 @@ async function serve(request, response) {
       for (const name of preview === 'volume'
         ? volumeParameters
         : ['preview']) {
-        if (referrer.searchParams.has(name))
+        if (referrer.searchParams.has(name)) {
           url.searchParams.set(name, referrer.searchParams.get(name))
+        }
       }
     }
   }
   const fixture = respond(url)
   if (fixture) {
-    if (fixture.delay) await setTimeout(fixture.delay)
-    if (fixture.expectedError)
+    if (fixture.delay) {
+      await setTimeout(fixture.delay)
+    }
+    if (fixture.expectedError) {
       response.setHeader('X-Preview-Expected-Error', fixture.expectedError)
+    }
     return send(
       response,
       fixture.status,
@@ -116,8 +121,9 @@ async function serve(request, response) {
 
   if (pathname.startsWith('/assets/')) {
     const file = normalize(join(dist, pathname))
-    if (!file.startsWith(join(dist, 'assets')))
+    if (!file.startsWith(join(dist, 'assets'))) {
       return send(response, 404, 'text/plain', 'not found')
+    }
     return send(
       response,
       200,
@@ -141,7 +147,7 @@ async function serve(request, response) {
 }
 
 createServer((request, response) => {
-  serve(request, response).catch((error) => {
+  void serve(request, response).catch((error) => {
     const missing = error?.code === 'ENOENT'
     send(
       response,

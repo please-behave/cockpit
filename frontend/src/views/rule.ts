@@ -42,14 +42,20 @@ function text(value: unknown): string | undefined {
 }
 
 function knowledgeEntries(key: string, value: unknown) {
-  if (!Array.isArray(value)) return []
+  if (!Array.isArray(value)) {
+    return []
+  }
   return value.flatMap((item) => {
     if (key === 'conditions' || key === 'out_of_scope') {
-      if (!item || typeof item !== 'object') return []
+      if (!item || typeof item !== 'object') {
+        return []
+      }
       const statement = text(
         key === 'conditions' ? item.statement : item.description,
       )
-      if (!statement) return []
+      if (!statement) {
+        return []
+      }
       const reason =
         key === 'conditions' ? text(item.rationale) : text(item.owner)
       return [
@@ -62,12 +68,16 @@ function knowledgeEntries(key: string, value: unknown) {
 }
 
 function knowledgeDocument(knowledge: Record<string, unknown> | undefined) {
-  if (!knowledge) return nothing
+  if (!knowledge) {
+    return nothing
+  }
   const sections = Object.entries(knowledgeFields).flatMap(([key, label]) => {
     const value = knowledge[key]
     const paragraph = text(value)
     const entries = knowledgeEntries(key, value)
-    if (!paragraph && entries.length === 0) return []
+    if (!paragraph && entries.length === 0) {
+      return []
+    }
     return [
       html`<div><dt>${label}</dt>
       <dd class="plain-text">${paragraph ?? html`<ul>${entries}</ul>`}</dd></div>`,
@@ -147,7 +157,7 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
   declare search: string
   declare requestedVersion: string | null
   declare origin?: AttestationOrigin
-  private positioned = false
+  private positioned: boolean = false
 
   protected override read(signal: AbortSignal) {
     return registeredVersions(new URLSearchParams(this.search), signal)
@@ -162,11 +172,17 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
 
   protected override updated() {
     super.updated()
-    if (this.positioned) return
+    if (this.positioned) {
+      return
+    }
     const target = this.renderRoot.querySelector<Widget>('pb-widget')
-    if (!target) return
+    if (!target) {
+      return
+    }
     this.positioned = true
-    if (!target.hasAttribute('data-requested-version')) return
+    if (!target.hasAttribute('data-requested-version')) {
+      return
+    }
     // The view's initial heading focus runs when the update completes.
     void this.updateComplete.then(() => target.focusHeading())
   }
@@ -280,7 +296,7 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
             ${version.name ? html`<div><dt>Name</dt><dd class="plain-text">${versionedName(version.name, version.version)}</dd></div>` : nothing}
             <div><dt>Kind</dt><dd><pb-badge tone=${version.kind}>${version.kind}</pb-badge></dd></div>
             <div><dt>Registered</dt><dd><pb-time .value=${version.registered_at}></pb-time></dd></div>
-            ${version.owner !== undefined ? html`<div><dt>Owner</dt><dd class="plain-text">${version.owner}</dd></div>` : nothing}
+            ${version.owner === undefined ? nothing : html`<div><dt>Owner</dt><dd class="plain-text">${version.owner}</dd></div>`}
             ${version.description ? html`<div><dt>Description</dt><dd class="plain-text">${version.description}</dd></div>` : nothing}
             ${
               version.kind === 'review'

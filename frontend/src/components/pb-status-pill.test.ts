@@ -45,7 +45,7 @@ test('offers one unframed presentation as the reported status changes', async ()
   expect(pill.shadowRoot!.querySelector('.pill.unknown')).not.toBeNull()
   expect(StatusPill.observedAttributes).toEqual(['status'])
   expect(StatusPill.styles.cssText).not.toMatch(
-    /\b(?:border(?:-[\w-]+)?|background(?:-[\w-]+)?|box-shadow|padding(?:-[\w-]+)?)\s*:/,
+    /\b(?:border(?:-[\w-]+)?|background(?:-[\w-]+)?|box-shadow|padding(?:-[\w-]+)?)\s*:/u,
   )
 
   pill.status = 'PASS'
@@ -60,13 +60,13 @@ test('offers one unframed presentation as the reported status changes', async ()
 test('uses a pointer cursor and prevents label text selection', () => {
   const styles = StatusPill.styles.cssText
   expect(styles).toMatch(
-    /\.pill \{[^}]*cursor: pointer;[^}]*user-select: none;/,
+    /\.pill \{[^}]*cursor: pointer;[^}]*user-select: none;/u,
   )
 })
 
 // @verifies REQ-0016.
 test('keeps the outcome and icon together beside a long identity', () => {
   const styles = StatusPill.styles.cssText
-  expect(styles).toMatch(/:host\s*{\s*flex-shrink: 0;/)
-  expect(styles).toMatch(/\.pill\s*{[^}]*white-space: nowrap;/)
+  expect(styles).toMatch(/:host\s*\{\s*flex-shrink: 0;/u)
+  expect(styles).toMatch(/\.pill\s*\{[^}]*white-space: nowrap;/u)
 })

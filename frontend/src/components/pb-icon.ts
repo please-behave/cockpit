@@ -27,7 +27,9 @@ export class Icon extends LitElement {
   declare label?: string
 
   override render() {
-    if (!this.name || !Object.hasOwn(icons, this.name)) return nothing
+    if (!(this.name && Object.hasOwn(icons, this.name))) {
+      return nothing
+    }
     const label = this.label?.trim() || nothing
     return html`
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"

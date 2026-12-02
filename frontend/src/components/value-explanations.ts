@@ -54,6 +54,8 @@ export function explainValue(
   explanations: Record<string, string>,
   value: string,
 ) {
-  if (!Object.hasOwn(explanations, value)) return chip
+  if (!Object.hasOwn(explanations, value)) {
+    return chip
+  }
   return html`<pb-tooltip value-chip .description=${explanations[value]}>${chip}</pb-tooltip>`
 }

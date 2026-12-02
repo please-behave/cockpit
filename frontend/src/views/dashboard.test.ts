@@ -46,7 +46,7 @@ const fixtures = respond(fixtureTargets.repositoryOverview)!
 
 function entry(
   repository: string,
-  received_at = '2026-11-22T11:18:19Z',
+  receivedAt = '2026-11-22T11:18:19Z',
 ): RepositoryOverviewEntry {
   const current = fixtures.repositories.find(
     (item) => item.state === 'current' && item.latest_check?.overall === 'PASS',
@@ -54,7 +54,7 @@ function entry(
   return {
     ...current,
     repository,
-    latest_check: { ...current.latest_check!, received_at },
+    latest_check: { ...current.latest_check!, received_at: receivedAt },
   }
 }
 
@@ -122,15 +122,15 @@ test('passes completed sets to the matching map preview and clears them on refre
 
   const view = await mount()
   const [one, two] = chips(view)
-  const link = one.shadowRoot!.querySelector<RuleSetChip>('pb-rule-set-chip')!
+  const link = one!.shadowRoot!.querySelector<RuleSetChip>('pb-rule-set-chip')!
   expect(link.href).toBe(ruleSetPath(set, set.version))
-  expect(two.shadowRoot!.querySelector('pb-rule-set-chip')).toBeNull()
+  expect(two!.shadowRoot!.querySelector('pb-rule-set-chip')).toBeNull()
 
   completed.mockResolvedValue([])
   view.refresh()
   await vi.waitFor(() => {
     expect(completed).toHaveBeenCalledTimes(2)
-    expect(one.shadowRoot!.querySelector('pb-rule-set-chip')).toBeNull()
+    expect(one!.shadowRoot!.querySelector('pb-rule-set-chip')).toBeNull()
   })
 })
 
@@ -175,13 +175,13 @@ test('counts the overview and composes the widgets in reading order', async () =
     'pb-activity-feed',
     'pb-repository-map',
   ])
-  const health = widgets[0]
-  expect(health.getAttribute('heading')).toBe('Repository health')
-  expect(health.hasAttribute('prominent')).toBe(true)
-  const row = health.querySelector('ul.status-counts[role="list"]')!
+  const [health] = widgets
+  expect(health!.getAttribute('heading')).toBe('Repository health')
+  expect(health!.hasAttribute('prominent')).toBe(true)
+  const row = health!.querySelector('ul.status-counts[role="list"]')!
   expect(row.querySelectorAll(':scope > li > pb-stat-tile')).toHaveLength(4)
   expect(DashboardView.styles.at(-1)!.cssText).toMatch(
-    /\.status-counts\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/,
+    /\.status-counts\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/u,
   )
   const counts = tiles(view).map((tile) =>
     tile.shadowRoot!.querySelector('a')!.getAttribute('aria-label'),
@@ -197,17 +197,17 @@ test('assigns the dashboard widgets to desktop columns', () => {
   const styles = DashboardView.styles.at(-1)!.cssText
   const desktop = styles.slice(styles.indexOf('@media (min-width: 56rem)'))
   expect(desktop).toMatch(
-    /grid-template-areas:\s*"health activity"\s*"attention activity"\s*"map activity";/,
+    /grid-template-areas:\s*"health activity"\s*"attention activity"\s*"map activity";/u,
   )
-  expect(desktop).toMatch(/\.widgets > pb-widget\s*\{ grid-area: health; \}/)
+  expect(desktop).toMatch(/\.widgets > pb-widget\s*\{ grid-area: health; \}/u)
   expect(desktop).toMatch(
-    /\.widgets > pb-needs-attention\s*\{ grid-area: attention; \}/,
-  )
-  expect(desktop).toMatch(
-    /\.widgets > pb-activity-feed\s*\{ grid-area: activity; \}/,
+    /\.widgets > pb-needs-attention\s*\{ grid-area: attention; \}/u,
   )
   expect(desktop).toMatch(
-    /\.widgets > pb-repository-map\s*\{ grid-area: map; \}/,
+    /\.widgets > pb-activity-feed\s*\{ grid-area: activity; \}/u,
+  )
+  expect(desktop).toMatch(
+    /\.widgets > pb-repository-map\s*\{ grid-area: map; \}/u,
   )
 })
 
@@ -221,7 +221,7 @@ const feed = (view: DashboardView) =>
   view.shadowRoot!.querySelector<ActivityFeed>('pb-activity-feed')!
 const feedRows = (view: DashboardView) =>
   [...feed(view).shadowRoot!.querySelectorAll('li')].map((row) =>
-    row.textContent!.replace(/\s+/g, ' ').trim(),
+    row.textContent!.replace(/\s+/gu, ' ').trim(),
   )
 
 // @verifies REQ-0019, REQ-0020.
@@ -414,7 +414,7 @@ test.each([
 // @verifies REQ-0019.
 test('shows when the listed repositories have no completed sync', async () => {
   overview.mockResolvedValue(
-    respond(fixtureTargets.repositoryOverview + '?preview=dashboard-unsynced')!
+    respond(`${fixtureTargets.repositoryOverview}?preview=dashboard-unsynced`)!
       .body as RepositoryOverview,
   )
 
@@ -461,14 +461,20 @@ test('refreshes every 5 minutes while visible, keeps focus and the active filter
   const view = await mount('?status=passed')
   const [firstChip] = chips(view)
   const link =
-    firstChip.shadowRoot!.querySelector<HTMLAnchorElement>('a.repository-name')!
+    firstChip!.shadowRoot!.querySelector<HTMLAnchorElement>(
+      'a.repository-name',
+    )!
   link.focus()
   expect(overview).toHaveBeenCalledTimes(1)
 
   overview.mockResolvedValue(
-    repositories(reports[0], {
-      ...reports[1],
-      latest_check: { ...reports[1].latest_check!, id: 'new', overall: 'FAIL' },
+    repositories(reports[0]!, {
+      ...reports[1]!,
+      latest_check: {
+        ...reports[1]!.latest_check!,
+        id: 'new',
+        overall: 'FAIL',
+      },
     }),
   )
   await vi.advanceTimersByTimeAsync(300_000)
@@ -476,7 +482,7 @@ test('refreshes every 5 minutes while visible, keeps focus and the active filter
   expect(overview).toHaveBeenCalledTimes(2)
   expect(chips(view)[0]).toBe(firstChip)
   expect(map(view).shadowRoot!.activeElement).toBe(firstChip)
-  expect(firstChip.shadowRoot!.activeElement).toBe(link)
+  expect(firstChip!.shadowRoot!.activeElement).toBe(link)
   expect(view.search).toBe('?status=passed')
   expect(view.shadowRoot!.querySelector('[role=status]')).toBeNull()
 
@@ -490,7 +496,7 @@ test('refreshes every 5 minutes while visible, keeps focus and the active filter
   expect(chips(view)).toHaveLength(1)
   expect(view.shadowRoot!.querySelector('pb-error-state')).toBeNull()
   expect(map(view).shadowRoot!.activeElement).toBe(firstChip)
-  expect(firstChip.shadowRoot!.activeElement).toBe(link)
+  expect(firstChip!.shadowRoot!.activeElement).toBe(link)
 
   overview.mockResolvedValue(repositories(...reports))
   await vi.advanceTimersByTimeAsync(300_000)
@@ -560,7 +566,7 @@ test('refreshes at the stored interval and applies a changed interval from then 
 
   await vi.advanceTimersByTimeAsync(29_000)
   expect(overview).toHaveBeenCalledTimes(1)
-  await vi.advanceTimersByTimeAsync(2_000)
+  await vi.advanceTimersByTimeAsync(2000)
   await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2))
   await vi.waitFor(() => expect(states.at(-1)?.interval).toBe(30_000))
 
@@ -588,7 +594,7 @@ test('refreshes at the default interval without usable storage', async () => {
   const view = await mount()
   await vi.advanceTimersByTimeAsync(299_000)
   expect(overview).toHaveBeenCalledTimes(1)
-  await vi.advanceTimersByTimeAsync(2_000)
+  await vi.advanceTimersByTimeAsync(2000)
   await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2))
   expect(() => view.setRefreshInterval(30_000)).not.toThrow()
 })

@@ -99,7 +99,9 @@ export class StatTile extends LitElement {
         aria-label=${name} aria-current=${this.active ? 'true' : nothing}
         aria-describedby=${count ? 'preview' : nothing}>${content}</a>
     `
-    if (count === 0) return link
+    if (count === 0) {
+      return link
+    }
 
     const names = matching
       .slice(0, previewLimit)

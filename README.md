@@ -29,7 +29,10 @@ after editing the frontend and before invoking Cargo directly. `mise run build`
 builds the frontend and the release executable in that order. CI uses the
 setup task, and the container build generates the assets in its Node stage.
 
-Frontend type checks and tests can also run on their own:
+The catalog's TypeScript ruleset checks tracked JavaScript and TypeScript with
+Biome and type-checks the project
+in `frontend/tsconfig.json`. Frontend type checks and tests can also run on
+their own:
 
 ```sh
 mise exec -- npm --prefix frontend run typecheck

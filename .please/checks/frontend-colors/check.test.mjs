@@ -54,22 +54,22 @@ const background = 'rgb(1 2 3)';
 
   const result = runCheck(root)
   assert.equal(result.status, 1, result.stderr)
-  assert.match(result.stderr, /tokens\.css:3: color literal hsl\(/)
-  assert.match(result.stderr, /component\.ts:2: color literal rebeccapurple/)
-  assert.match(result.stderr, /component\.ts:2: color literal #ff000080/)
-  assert.match(result.stderr, /component\.ts:3: color literal oklch\(/)
-  assert.match(result.stderr, /component\.ts:4: color literal rgb\(/)
+  assert.match(result.stderr, /tokens\.css:3: color literal hsl\(/u)
+  assert.match(result.stderr, /component\.ts:2: color literal rebeccapurple/u)
+  assert.match(result.stderr, /component\.ts:2: color literal #ff000080/u)
+  assert.match(result.stderr, /component\.ts:3: color literal oklch\(/u)
+  assert.match(result.stderr, /component\.ts:4: color literal rgb\(/u)
   assert.ok(!result.stderr.includes('#fff'), result.stderr)
 })
 
 function luminance(value) {
-  assert.match(value, /^#[\da-f]{6}$/i)
+  assert.match(value, /^#[\da-f]{6}$/iu)
   const channels = value
     .slice(1)
-    .match(/../g)
+    .match(/../gu)
     .map((pair) => {
       const channel = Number.parseInt(pair, 16) / 255
-      return channel <= 0.04045
+      return channel <= 0.040_45
         ? channel / 12.92
         : ((channel + 0.055) / 1.055) ** 2.4
     })
@@ -95,7 +95,7 @@ test('declared token pairings meet the shared contrast minimums in both themes a
     '--panel-padding',
     '--target-min-size',
   ])
-  stylesheet.walkDecls(/^--/, ({ prop, value, parent }) => {
+  stylesheet.walkDecls(/^--/u, ({ prop, value, parent }) => {
     const scope = parent.parent
     if (
       parent.selector === ':root' &&
@@ -113,8 +113,9 @@ test('declared token pairings meet the shared contrast minimums in both themes a
       assert.ok(densityTokens.has(prop), `${prop} is not a density token`)
       return
     }
-    if (prop === '--logo-light-display' || prop === '--logo-dark-display')
+    if (prop === '--logo-light-display' || prop === '--logo-dark-display') {
       return
+    }
     assert.ok(
       parent.selector === ':root' &&
         scope.name === 'layer' &&
@@ -125,16 +126,19 @@ test('declared token pairings meet the shared contrast minimums in both themes a
       !light.has(prop),
       `${prop} has one declaration outside forced colors`,
     )
-    const pair = value.match(/^light-dark\(([^,]+),\s*([^,]+)\)$/)
-    light.set(prop, pair ? pair[1].trim() : value)
-    dark.set(prop, pair ? pair[2].trim() : value)
+    const pair = value.match(
+      /^light-dark\((?<light>[^,]+),\s*(?<dark>[^,]+)\)$/u,
+    )?.groups
+    light.set(prop, pair ? pair.light.trim() : value)
+    dark.set(prop, pair ? pair.dark.trim() : value)
   })
 
   const darkLogo = readFileSync(
     new URL('../../../frontend/brand/logo-dark.svg', import.meta.url),
     'utf8',
   )
-  const darkLogoOutline = darkLogo.match(/stroke="(#[\da-f]{6})"/i)?.[1]
+  const darkLogoOutline = darkLogo.match(/stroke="(?<color>#[\da-f]{6})"/iu)
+    ?.groups?.color
   assert.ok(darkLogoOutline, 'the dark logo has a visible outline')
   const textTokens = [
     'text',
@@ -155,7 +159,7 @@ test('declared token pairings meet the shared contrast minimums in both themes a
     function token(name) {
       const value = tokens.get(`--${name}`)
       assert.ok(value, `${theme} is missing the ${name} token`)
-      const alias = value.match(/^var\(--([\w-]+)\)$/)?.[1]
+      const alias = value.match(/^var\(--(?<token>[\w-]+)\)$/u)?.groups?.token
       return alias ? token(alias) : value
     }
     function assertContrast(foreground, background, minimum) {
@@ -176,13 +180,18 @@ test('declared token pairings meet the shared contrast minimums in both themes a
       'panel-surface',
       'panel-surface-prominent',
     ]) {
-      for (const text of textTokens) assertContrast(text, surface, 4.5)
-      for (const boundary of ['border', 'accent-focus', 'accent-fill'])
+      for (const text of textTokens) {
+        assertContrast(text, surface, 4.5)
+      }
+      for (const boundary of ['border', 'accent-focus', 'accent-fill']) {
         assertContrast(boundary, surface, 3)
+      }
     }
     for (const surface of ['surface', 'surface-raised']) {
       assertContrast('badge-border', surface, 3)
-      if (theme === 'dark') assertContrast(darkLogoOutline, surface, 3)
+      if (theme === 'dark') {
+        assertContrast(darkLogoOutline, surface, 3)
+      }
     }
     assertContrast('accent-text', 'accent-fill', 4.5)
     assert.equal(

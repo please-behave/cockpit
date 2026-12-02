@@ -36,7 +36,7 @@ test('flags borders, backgrounds, radii, shadows, colors, font size and weight',
 
 test('reports the source line of a finding', () => {
   expect(
-    findings('sample.ts', `\n\n${view('.a { color: red; }')}`)[0].line,
+    findings('sample.ts', `\n\n${view('.a { color: red; }')}`)[0]!.line,
   ).toBe(5)
 })
 
@@ -67,8 +67,9 @@ test('lets an exception cover a selector in its file only', () => {
 })
 
 test('every exception states its reason', () => {
-  for (const entry of exceptions)
+  for (const entry of exceptions) {
     expect(entry.reason.trim(), `${entry.file} ${entry.selector}`).not.toBe('')
+  }
 })
 
 test('views style no shared elements beyond the listed exceptions', () => {

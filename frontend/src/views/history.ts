@@ -24,7 +24,9 @@ function withoutDuplicates(
   known = new Set<string>(),
 ): Summary[] {
   return summaries.filter((summary) => {
-    if (known.has(summary.id)) return false
+    if (known.has(summary.id)) {
+      return false
+    }
     known.add(summary.id)
     return true
   })
@@ -60,9 +62,9 @@ export class HistoryView extends CockpitView<Summary[]> {
   declare ended: boolean
   declare loadingMore: boolean
   declare moreFailed: boolean
-  private observer?: IntersectionObserver
-  private more?: AbortController
-  private watching?: Element
+  private observer: IntersectionObserver | undefined
+  private more: AbortController | undefined
+  private watching: Element | undefined
 
   constructor() {
     super()
@@ -133,7 +135,9 @@ export class HistoryView extends CockpitView<Summary[]> {
   }
 
   private watchSentinel() {
-    if (!this.isConnected) return
+    if (!this.isConnected) {
+      return
+    }
     const sentinel = this.renderRoot.querySelector('.sentinel')
     if (!sentinel) {
       this.observer?.disconnect()
@@ -146,21 +150,26 @@ export class HistoryView extends CockpitView<Summary[]> {
         if (
           this.observer === observer &&
           entries.some((entry) => entry.isIntersecting)
-        )
+        ) {
           void this.loadMore()
+        }
       },
       { root: null, rootMargin: `0px 0px ${window.innerHeight}px` },
     )
 
     // Observe again after a page in case the sentinel is still in range.
-    if (this.watching) this.observer.unobserve(this.watching)
+    if (this.watching) {
+      this.observer.unobserve(this.watching)
+    }
     this.watching = sentinel
     this.observer.observe(sentinel)
   }
 
   private async loadMore() {
     const last = this.loaded.at(-1)
-    if (!last || this.ended || this.loadingMore || this.moreFailed) return
+    if (!last || this.ended || this.loadingMore || this.moreFailed) {
+      return
+    }
 
     const request = new AbortController()
     this.more = request
@@ -178,7 +187,9 @@ export class HistoryView extends CockpitView<Summary[]> {
       // A full page without a new row would ask for the same page again.
       this.ended = page.length < pageSize || fresh.length === 0
     } catch {
-      if (request.signal.aborted) return
+      if (request.signal.aborted) {
+        return
+      }
       this.moreFailed = true
     }
     this.loadingMore = false

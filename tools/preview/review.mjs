@@ -70,20 +70,23 @@ export async function withMeasurementFrame(parent, frame, work) {
 
 async function measureFrame(frame, reviewCase, theme, sample) {
   const document = frame.contentDocument
-  if (!document || document.URL === 'about:blank')
+  if (!document || document.URL === 'about:blank') {
     throw new Error('Frame unavailable')
+  }
   document.documentElement.dataset.theme = theme
 
   // The shell loads before some views finish their fixture requests and render their rows.
   const deadline = performance.now() + (reviewCase.heavy ? 90_000 : 15_000)
   while (performance.now() < deadline) {
-    const root = queryDeep(document, reviewCase.root)[0]
+    const [root] = queryDeep(document, reviewCase.root)
     if (root) {
       const entries = queryDeep(root, reviewCase.selector)
-      if (entries.length) {
+      if (entries.length > 0) {
         await document.fonts.ready
         const metrics = measure(document, entries)
-        if (!sample) return { metrics }
+        if (!sample) {
+          return { metrics }
+        }
         // Allow size-dependent tooltips to render before probing.
         await new Promise((resolve) => setTimeout(resolve, 50))
         const omitted = reviewCase.heavy
@@ -143,12 +146,16 @@ function addCase(reviewCase, index, inventories, reportMessage, openPreview) {
           columns.forEach(([key], index) => {
             cells[index].textContent = metrics[key]
           })
-          if (report) inventories.push({ id, name, width, theme, ...report })
+          if (report) {
+            inventories.push({ id, name, width, theme, ...report })
+          }
           return true
         } catch (error) {
           cells[0].colSpan = columns.length
           cells[0].textContent = error.message
-          cells.slice(1).forEach((cell) => cell.remove())
+          for (const cell of cells.slice(1)) {
+            cell.remove()
+          }
           return false
         }
       }
@@ -240,7 +247,9 @@ export async function runMeasurements(jobs, update) {
     try {
       await Promise.all(
         batch.map(async (job) => {
-          if (!(await job.run())) failed += 1
+          if (!(await job.run())) {
+            failed += 1
+          }
           complete += 1
           active.delete(job)
           publish()
@@ -258,8 +267,11 @@ export function showConsole(summary, messages) {
   let expectedCount = 0
   let unexpectedCount = 0
   return (frame, { message, expected }) => {
-    if (expected) expectedCount += 1
-    else unexpectedCount += 1
+    if (expected) {
+      expectedCount += 1
+    } else {
+      unexpectedCount += 1
+    }
     summary.textContent = `Unexpected console messages (${unexpectedCount}) · Expected fixture errors (${expectedCount})`
     const key = JSON.stringify([frame, expected, message])
     const item = groups.get(key) ?? { row: add(messages, 'li'), count: 0 }
@@ -279,7 +291,9 @@ async function showReview() {
   )
   document.querySelector('#volume-sample').textContent = volumeSampleSize
   const response = await fetch('/preview/review-cases.json')
-  if (!response.ok) throw new Error('Preview cases unavailable')
+  if (!response.ok) {
+    throw new Error('Preview cases unavailable')
+  }
   const cases = await response.json()
   const metrics = document.querySelector('#metrics')
   for (const theme of themes) {
@@ -297,7 +311,9 @@ async function showReview() {
     preview?.remove()
     previewButton?.setAttribute('aria-pressed', 'false')
     previewButton = undefined
-    if (wasOpen) return
+    if (wasOpen) {
+      return
+    }
 
     preview = add(section, 'div')
     preview.className = 'scroll'
@@ -305,8 +321,9 @@ async function showReview() {
     frame.addEventListener(
       'load',
       () => {
-        if (frame.contentDocument)
+        if (frame.contentDocument) {
           frame.contentDocument.documentElement.dataset.theme = theme
+        }
       },
       { once: true },
     )
@@ -323,10 +340,13 @@ async function showReview() {
     jobs,
     (complete, total, active, elapsed) => {
       const progress = `Measuring previews (${complete} of ${total} complete)…`
-      if (status.textContent !== progress) status.textContent = progress
-      running.textContent = active.length
-        ? `Running for ${elapsed} s · ${active.join(' · ')}`
-        : ''
+      if (status.textContent !== progress) {
+        status.textContent = progress
+      }
+      running.textContent =
+        active.length > 0
+          ? `Running for ${elapsed} s · ${active.join(' · ')}`
+          : ''
     },
   )
   showInventory(inventories)
@@ -335,7 +355,8 @@ async function showReview() {
     : `Measured all ${jobs.length} previews.`
 }
 
-if (status)
+if (status) {
   showReview().catch((error) => {
     status.textContent = error.message
   })
+}

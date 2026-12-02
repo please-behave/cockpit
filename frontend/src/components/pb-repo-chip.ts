@@ -70,7 +70,9 @@ export class RepoChip extends LitElement {
 
   override render() {
     const { entry, completedSets } = this
-    if (!entry) return nothing
+    if (!entry) {
+      return nothing
+    }
 
     const { repository } = entry
     const health = repositoryHealth(entry)

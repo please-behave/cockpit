@@ -41,7 +41,9 @@ export function versionSelector(
   versions: Version[],
   selected: Version,
 ) {
-  if (versions.length < 2) return nothing
+  if (versions.length < 2) {
+    return nothing
+  }
   const latest = versions.at(-1)
   return html`<label class="version-field">
     Version

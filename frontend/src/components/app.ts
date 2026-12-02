@@ -1,4 +1,4 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { routeFor, Router, type Origin, type Route } from '../views/router'
 import '../views/dashboard'
@@ -19,11 +19,11 @@ export class CockpitApp extends LitElement {
     path: { state: true },
     origin: { state: true },
   }
-  declare private path: string
-  declare private origin?: Origin
-  private kept?: { path: string; view: Element; scroll: number }
-  private restored?: Element
-  private restoredScroll?: number
+  declare private path: string | undefined
+  declare private origin: Origin | undefined
+  private kept: { path: string; view: Element; scroll: number } | undefined
+  private restored: Element | undefined
+  private restoredScroll: number | undefined
 
   private readonly router = new Router(this, (path, origin, traversal) => {
     this.keep(path, origin, traversal)
@@ -34,13 +34,16 @@ export class CockpitApp extends LitElement {
   /** Keep the view for the immediate return from its detail page. */
   private keep(path: string, origin?: Origin, traversal = false) {
     const target = routeFor(path)
-    const current = this.path === undefined ? undefined : routeFor(this.path)
+    const previousPath = this.path
+    const current =
+      previousPath === undefined ? undefined : routeFor(previousPath)
     if (
       target.view === 'rule' &&
       current?.view === 'rule' &&
       target.search === current.search
-    )
+    ) {
       return
+    }
     this.restored = undefined
     if (traversal && this.kept?.path === path) {
       this.restored = this.kept.view
@@ -63,13 +66,16 @@ export class CockpitApp extends LitElement {
     ) {
       view = this.renderRoot.querySelector('pb-attestation')
     }
-    this.kept = view
-      ? { path: this.path, view, scroll: window.scrollY }
-      : undefined
+    this.kept =
+      view && previousPath !== undefined
+        ? { path: previousPath, view, scroll: window.scrollY }
+        : undefined
   }
 
   protected override updated() {
-    if (this.restoredScroll === undefined) return
+    if (this.restoredScroll === undefined) {
+      return
+    }
     window.scrollTo(0, this.restoredScroll)
     this.restoredScroll = undefined
   }
@@ -113,7 +119,7 @@ export class CockpitApp extends LitElement {
       case 'rule-set':
         return html`<pb-rule-set .search=${route.search} .requestedVersion=${route.version}
         @version-change=${this.selectVersion}></pb-rule-set>`
-      case 'not-found':
+      default:
         return html`<pb-not-found></pb-not-found>`
     }
   }
@@ -123,13 +129,16 @@ export class CockpitApp extends LitElement {
   }
 
   override render() {
+    if (this.path === undefined) {
+      return nothing
+    }
     const route = routeFor(this.path)
-    const key =
-      route.view === 'rule' || route.view === 'rule-set'
-        ? `${route.view}?${route.search}`
-        : route.view === 'dashboard'
-          ? '/'
-          : this.path
+    let key = this.path
+    if (route.view === 'rule' || route.view === 'rule-set') {
+      key = `${route.view}?${route.search}`
+    } else if (route.view === 'dashboard') {
+      key = '/'
+    }
     return html`
       <pb-app-shell .currentView=${route.view}>
         ${keyed(key, this.view(route))}

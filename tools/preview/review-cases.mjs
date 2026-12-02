@@ -7,7 +7,8 @@ const repositoryEntries = `.rule-sets > li, ${tableRows}`
 
 // A heavy case renders thousands of entries, so the review sheet measures its frames one at a time.
 // Select the primary entries in every route and fixture state, including open shadow roots.
-export const viewManifest = [
+/** @type {[string, string, string, string, string, boolean?][]} */
+const cases = [
   [
     'Dashboard',
     '/',
@@ -147,14 +148,14 @@ export const viewManifest = [
   ],
   [
     'Repository',
-    '/repositories/detail' + reviewTargets.repository,
+    `/repositories/detail${reviewTargets.repository}`,
     'pb-repository',
     repositoryEntries,
     'Rule Set chips, deployment, release and attestation rows',
   ],
   [
     'Repository (release history address)',
-    '/releases/repository' + reviewTargets.repository,
+    `/releases/repository${reviewTargets.repository}`,
     'pb-repository',
     repositoryEntries,
     'Rule Set chips, deployment, release and attestation rows',
@@ -260,11 +261,15 @@ export const viewManifest = [
     'p',
     'Message and return link',
   ],
-].map(([name, path, root, selector, entries, heavy = false]) => ({
-  name,
-  path,
-  root,
-  selector,
-  entries,
-  heavy,
-}))
+]
+
+export const viewManifest = cases.map(
+  ([name, path, root, selector, entries, heavy = false]) => ({
+    name,
+    path,
+    root,
+    selector,
+    entries,
+    heavy,
+  }),
+)

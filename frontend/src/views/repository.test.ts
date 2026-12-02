@@ -81,7 +81,7 @@ test.each([
       '1.9',
       '1.8',
     ])
-    expect(versions[0].getAttribute('href')).toBe(
+    expect(versions[0]!.getAttribute('href')).toBe(
       releasePath(repository, '2.0'),
     )
     expect(
@@ -95,9 +95,9 @@ test.each([
           row.querySelector<RuleSetSummary>('pb-rule-set-summary')!.sets.length,
       ),
     ).toEqual([2, 0, 0, 0])
-    const commit = rows[0].querySelector<Tooltip>('td pb-tooltip')!
+    const commit = rows[0]!.querySelector<Tooltip>('td pb-tooltip')!
     await commit.updateComplete
-    expect(commit.description).toMatch(/^[0-9a-f]{40}$/)
+    expect(commit.description).toMatch(/^[0-9a-f]{40}$/u)
     expect(commit.querySelector('code')?.textContent).toBe(
       commit.description.slice(0, 7),
     )
@@ -112,24 +112,24 @@ test.each([
     const [latest, history] = root.querySelectorAll<DataTable>(
       '[aria-labelledby="attestations"] pb-data-table',
     )
-    expect(latest.label).toBe('Latest by execution-point combination')
-    expect(latest.rows.map((row) => row.cells[0])).toEqual(['check'])
-    expect(history.label).toBe('Recent attestations')
+    expect(latest!.label).toBe('Latest by execution-point combination')
+    expect(latest!.rows.map((row) => row.cells[0])).toEqual(['check'])
+    expect(history!.label).toBe('Recent attestations')
     expect(
-      history.shadowRoot?.querySelector('thead button, [aria-sort]'),
+      history!.shadowRoot?.querySelector('thead button, [aria-sort]'),
     ).toBeNull()
     const filteredHistory =
       '/v1/attestations?limit=100&repository=github.com%2Facme%2Freturn-navigation'
     const expected = respond(filteredHistory)!.body as Summary[]
-    expect(history.rows.map((row) => row.key)).toEqual(
+    expect(history!.rows.map((row) => row.key)).toEqual(
       expected.map((summary) => summary.id),
     )
     expect(
-      history.shadowRoot
+      history!.shadowRoot
         ?.querySelector('tbody pb-relative-time')
         ?.shadowRoot?.querySelector('a')
         ?.getAttribute('href'),
-    ).toBe(`/attestations/${expected[0].id}`)
+    ).toBe(`/attestations/${expected[0]!.id}`)
     expect(fetch.mock.calls.map(([target]) => target)).toEqual([
       '/v1/releases?limit=100&repository=github.com%2Facme%2Freturn-navigation',
       '/v1/attestations/latest',
@@ -150,9 +150,9 @@ test('lists only this repository’s completed sets with links to their bound ve
     ...list.querySelectorAll<RuleSetChip>('li > pb-rule-set-chip[wrap]'),
   ]
   expect(list.getAttribute('role')).toBe('list')
-  expect(ruleSetListStyles.cssText).toMatch(/list-style: none/)
+  expect(ruleSetListStyles.cssText).toMatch(/list-style: none/u)
   expect(ruleSetListStyles.cssText).toMatch(
-    /\.rule-sets\.row\s*{\s*display: flex;\s*flex-wrap: wrap;/,
+    /\.rule-sets\.row\s*\{\s*display: flex;\s*flex-wrap: wrap;/u,
   )
   expect(ruleSetListStyles.cssText).toContain(
     '--rule-set-chip-link-decoration: none',
@@ -168,7 +168,7 @@ test('lists only this repository’s completed sets with links to their bound ve
   }
   const completed = respond('/v1/repositories/completed-rule-sets')!
     .body as RepositoryRuleSets[]
-  const sets = completed.find((entry) => entry.repository === repository)!.sets
+  const { sets } = completed.find((entry) => entry.repository === repository)!
   expect(chips).toHaveLength(3)
   expect(chips.map((chip) => [chip.label, chip.href])).toEqual(
     sets.map((set) => [
@@ -187,7 +187,7 @@ test('shows each current target with its release or commit and reported evidence
     ...table.shadowRoot!.querySelectorAll<HTMLTableRowElement>('tbody tr'),
   ]
   expect(rows).toHaveLength(108)
-  const headings = rows.map((row) => row.cells[0].textContent?.trim())
+  const headings = rows.map((row) => row.cells[0]!.textContent?.trim())
   expect(new Set(headings).size).toBe(rows.length)
   expect(headings).toContain('github.com/acme/infrastructure · production')
   expect(headings).toContain(
@@ -204,36 +204,37 @@ test('shows each current target with its release or commit and reported evidence
   ).toEqual(new Set(['ERROR', 'release not recorded', 'No evidence', 'PASS']))
   expect(headings[0]).toBe('github.com/acme/infrastructure · rollback')
 
-  const missingRelease = rows[1]
-  expect(missingRelease.cells[2].textContent?.trim()).toMatch(
-    /^unrecorded-<img/,
+  const [, missingRelease] = rows
+  expect(missingRelease!.cells[2]!.textContent?.trim()).toMatch(
+    /^unrecorded-<img/u,
   )
-  expect(missingRelease.cells[2].querySelector('a, img')).toBeNull()
-  expect(missingRelease.querySelector('pb-rule-set-summary')).toHaveProperty(
+  expect(missingRelease!.cells[2]!.querySelector('a, img')).toBeNull()
+  expect(missingRelease!.querySelector('pb-rule-set-summary')).toHaveProperty(
     'sets',
     [],
   )
-  const missingEvidence = rows[2]
-  const commit = missingEvidence.cells[2].querySelector<Tooltip>('pb-tooltip')!
+  const [, , missingEvidence] = rows
+  const commit =
+    missingEvidence!.cells[2]!.querySelector<Tooltip>('pb-tooltip')!
   expect(commit.description).toBe('9'.repeat(40))
   expect(commit.querySelector('code')?.textContent).toBe('9999999')
-  expect(missingEvidence.querySelector('pb-rule-set-summary')).toHaveProperty(
+  expect(missingEvidence!.querySelector('pb-rule-set-summary')).toHaveProperty(
     'sets',
     [],
   )
 
   const production =
     rows[headings.indexOf('github.com/acme/infrastructure · production')]
-  const version = production.querySelector('a')!
+  const version = production!.querySelector('a')!
   expect(version.textContent).toBe('2.0')
   expect(version.getAttribute('href')).toBe(releasePath(repository, '2.0'))
-  const time = production.querySelector<RelativeTime>('pb-relative-time')!
+  const time = production!.querySelector<RelativeTime>('pb-relative-time')!
   expect(time.shadowRoot?.querySelector('time')?.dateTime).toBe(time.value)
-  const summary = production.querySelector<RuleSetSummary>(
+  const summary = production!.querySelector<RuleSetSummary>(
     'pb-rule-set-summary',
   )!
   const entries = respond('/v1/deployments')!.body as Deployment[]
-  expect(summary.sets).toEqual(entries[0].evidence!.completed_rule_sets)
+  expect(summary.sets).toEqual(entries[0]!.evidence!.completed_rule_sets)
   version.click()
   await app.updateComplete
   expect(app.shadowRoot!.querySelector('pb-release')).not.toBeNull()
@@ -292,7 +293,7 @@ test('shows the latest attestation without execution points', async () => {
   expect(
     root.querySelector<DataTable>(
       '[aria-labelledby="attestations"] pb-data-table',
-    )!.rows[0].cells[0],
+    )!.rows[0]!.cells[0],
   ).toBe('No execution points')
 })
 

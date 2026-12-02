@@ -118,7 +118,7 @@ test('passes cancellation to fetch and leaves no pending timeout', async () => {
   request.abort()
 
   await expect(result).rejects.toMatchObject({ name: 'AbortError' })
-  expect(fetch.mock.calls[0][1].signal.aborted).toBe(true)
+  expect(fetch.mock.calls[0]![1].signal.aborted).toBe(true)
   expect(vi.getTimerCount()).toBe(0)
 })
 
@@ -133,7 +133,7 @@ test('aborts the request at the deadline and reports a timeout', async () => {
   })
   await vi.advanceTimersByTimeAsync(10_000)
   await result
-  expect(fetch.mock.calls[0][1].signal.aborted).toBe(true)
+  expect(fetch.mock.calls[0]![1].signal.aborted).toBe(true)
   expect(vi.getTimerCount()).toBe(0)
 })
 

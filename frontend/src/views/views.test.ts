@@ -14,7 +14,7 @@ import type { RelativeTime } from '../components/pb-relative-time'
 import type { StatusPill } from '../components/pb-status-pill'
 import type { Tooltip } from '../components/pb-tooltip'
 import { DetailView } from './detail'
-import { DashboardView } from './dashboard'
+import './dashboard'
 
 vi.mock(import('../api/client'), async (original) => ({
   ...(await original()),
@@ -30,12 +30,12 @@ const summary = (
   id: string,
   overall: Summary['overall'],
   repository: string,
-  execution_points = ['check'],
+  executionPoints = ['check'],
 ): Summary => ({
   id,
   overall,
   repository,
-  execution_points,
+  execution_points: executionPoints,
   received_at: receipt,
   sender: '<img src=x onerror=alert(1)>',
   commit: '0123456789abcdef0123456789abcdef01234567',
@@ -101,7 +101,7 @@ test.each(['light', 'dark'])(
       id: 'review',
     }
     const registeredName = '<img src=x onerror=alert(1)> <script>bad</script>'
-    const longDescription = '✅'.repeat(158) + '😀' + 'x'.repeat(20)
+    const longDescription = `${'✅'.repeat(158)}😀${'x'.repeat(20)}`
     detail.mockResolvedValue({
       ...value,
       results: [
@@ -163,22 +163,22 @@ test.each(['light', 'dark'])(
     ).toEqual(['Overall', 'Commit', 'Reported', 'Attestation ID', 'Repository'])
     const [overall, commitValue, reported, id, canonicalName] =
       facts.querySelectorAll('dd')
-    expect(id.textContent).toBe(value.id)
+    expect(id!.textContent).toBe(value.id)
     expect(
-      canonicalName
+      canonicalName!
         .querySelector('.repository-reference')
-        ?.textContent?.replace(/\s+/g, ''),
-    ).toBe(repository.replace(/\s+/g, ''))
-    expect(canonicalName.querySelector('a')?.getAttribute('href')).toBe(
+        ?.textContent?.replace(/\s+/gu, ''),
+    ).toBe(repository.replace(/\s+/gu, ''))
+    expect(canonicalName!.querySelector('a')?.getAttribute('href')).toBe(
       `/repositories/detail?${new URLSearchParams({ repository })}`,
     )
-    const commit = commitValue.querySelector<CommitLink>('pb-commit-link')!
+    const commit = commitValue!.querySelector<CommitLink>('pb-commit-link')!
     await commit.updateComplete
     expect(commit.shadowRoot!.querySelector('code')?.textContent).toBe(
       value.commit,
     )
     expect(commit.shadowRoot!.querySelector('a')).toBeNull()
-    const pill = overall.querySelector<StatusPill>('pb-status-pill')!
+    const pill = overall!.querySelector<StatusPill>('pb-status-pill')!
     await pill.updateComplete
     expect(
       pill.shadowRoot!.querySelector('.pill span:last-child')?.textContent,
@@ -187,11 +187,11 @@ test.each(['light', 'dark'])(
       pill.shadowRoot!.querySelector('pb-icon')?.getAttribute('name'),
     ).toBe('cross')
     await expectExplanation(
-      overall,
+      overall!,
       'The run reported a blocking failure, so it did not pass.',
     )
     expect(
-      reported.querySelector<RelativeTime>('pb-relative-time')?.value,
+      reported!.querySelector<RelativeTime>('pb-relative-time')?.value,
     ).toBe(receipt)
     expect(facts.querySelector('img, script')).toBeNull()
 
@@ -215,20 +215,20 @@ test.each(['light', 'dark'])(
       rows.map((row) => [...row.cells].slice(1)),
     )
     expect(
-      rows.map((row) => row.cells[1].querySelector('pb-badge')?.textContent),
+      rows.map((row) => row.cells[1]!.querySelector('pb-badge')?.textContent),
     ).toEqual(['review', 'integrity', 'check', 'review', 'review'])
     expect(
       rows.map((row) =>
-        row.cells[1].querySelector('pb-badge')?.getAttribute('tone'),
+        row.cells[1]!.querySelector('pb-badge')?.getAttribute('tone'),
       ),
     ).toEqual(['review', null, 'check', 'review', 'review'])
     expect(
       rows.map(
         (row) =>
-          row.cells[2].querySelector<StatusPill>('pb-status-pill')?.status,
+          row.cells[2]!.querySelector<StatusPill>('pb-status-pill')?.status,
       ),
     ).toEqual(['FAIL', 'NOT_RUN', 'PASS', 'WARN', 'PASS'])
-    expect(rows.map((row) => row.cells[0].textContent?.trim())).toEqual([
+    expect(rows.map((row) => row.cells[0]!.textContent?.trim())).toEqual([
       `${registeredName} · 1.2`,
       'a/rule',
       'Earlier review · 2.0',
@@ -236,7 +236,7 @@ test.each(['light', 'dark'])(
       'review · 1.0',
     ])
     expect(
-      rows.map((row) => row.cells[0].querySelector('a')?.textContent),
+      rows.map((row) => row.cells[0]!.querySelector('a')?.textContent),
     ).toEqual([
       `${registeredName} · 1.2`,
       undefined,
@@ -245,7 +245,7 @@ test.each(['light', 'dark'])(
       'review · 1.0',
     ])
     const triggers = rows.map((row) =>
-      row.cells[0].querySelector<HTMLElement>('[aria-description]'),
+      row.cells[0]!.querySelector<HTMLElement>('[aria-description]'),
     )
     const popups = await Promise.all(
       triggers.map((trigger) => trigger && popupFor(trigger)),
@@ -268,7 +268,7 @@ test.each(['light', 'dark'])(
     expect(rulePopup.hidden).toBe(true)
     expect(
       rows.map((row) => {
-        const link = row.cells[0].querySelector('a')
+        const link = row.cells[0]!.querySelector('a')
         return link ? Object.fromEntries(new URL(link.href).searchParams) : null
       }),
     ).toEqual([
@@ -281,7 +281,7 @@ test.each(['light', 'dark'])(
     expect(table.querySelector('img, script, [onerror]')).toBeNull()
 
     const verification = rows.map(
-      (row) => row.cells[3].querySelector<StatusPill>('pb-status-pill')!,
+      (row) => row.cells[3]!.querySelector<StatusPill>('pb-status-pill')!,
     )
     await Promise.all(verification.map((pill) => pill.updateComplete))
     expect(
@@ -336,8 +336,8 @@ test.each(['light', 'dark'])(
     ]
     for (const [index, row] of rows.entries()) {
       await Promise.all(
-        descriptions[index].map((text, column) =>
-          expectExplanation(row.cells[column + 1], text),
+        descriptions[index]!.map((text, column) =>
+          expectExplanation(row.cells[column + 1]!, text),
         ),
       )
     }
@@ -383,7 +383,7 @@ test.each([
     await expectExplanation(strip.shadowRoot!.querySelector('dd')!, description)
     const row = table.querySelector<HTMLTableRowElement>('tbody tr + tr')!
     await expectExplanation(
-      row.cells[2],
+      row.cells[2]!,
       'A problem prevented the rule from reaching a verdict.',
     )
   },
@@ -407,8 +407,7 @@ test('groups results by the exact bound versions, preserving both binding and re
     version: '2.0',
   }
   const missing = { ...binding, path: 'sets/missing', id: 'missing' }
-  const longName =
-    'A long name with an unbroken segment ' + 'LongRuleSetName'.repeat(12)
+  const longName = `A long name with an unbroken segment ${'LongRuleSetName'.repeat(12)}`
   const rule = { source, path: 'rules/license', id: 'license', version: '1.0' }
   const sibling = { ...rule, path: 'rules/build' }
   const makeResult = (
@@ -417,7 +416,7 @@ test('groups results by the exact bound versions, preserving both binding and re
   ): Attestation['results'][number] => ({
     id: name,
     name,
-    rule,
+    ...(rule === undefined ? {} : { rule }),
     kind: 'check',
     status: 'PASS',
     verification: { status: 'verified' },
@@ -491,7 +490,7 @@ test('groups results by the exact bound versions, preserving both binding and re
   expect(
     links.map((link) => link.querySelector('.muted')?.textContent),
   ).toEqual(['· 2.0', '· 1.0', '· 1.0'])
-  expect(links[1].querySelector('b')).toBeNull()
+  expect(links[1]!.querySelector('b')).toBeNull()
   expect(links.map((link) => link.getAttribute('aria-description'))).toEqual([
     null,
     'First <b>set</b>.',
@@ -500,7 +499,7 @@ test('groups results by the exact bound versions, preserving both binding and re
   expect(
     links.map((link) => link.closest('pb-tooltip')?.hasAttribute('text-value')),
   ).toEqual([undefined, false, undefined])
-  const setPopup = await popupFor(links[1])
+  const setPopup = await popupFor(links[1]!)
   expect(setPopup.textContent?.trim()).toBe('First <b>set</b>.')
   expect(setPopup.querySelector('b')).toBeNull()
 
@@ -512,7 +511,7 @@ test('groups results by the exact bound versions, preserving both binding and re
   document.addEventListener('click', follow)
   try {
     const tap = () =>
-      links[1].dispatchEvent(
+      links[1]!.dispatchEvent(
         new PointerEvent('click', {
           pointerType: 'touch',
           bubbles: true,
@@ -629,7 +628,7 @@ test('detail reports loading and cancels work on disposal', async () => {
   expect(view.shadowRoot!.querySelector('[role=status]')?.textContent).toBe(
     'Loading…',
   )
-  const signal = detail.mock.calls[0][1]
+  const [, signal] = detail.mock.calls[0]!
   expect(signal.aborted).toBe(false)
   view.remove()
   expect(signal.aborted).toBe(true)

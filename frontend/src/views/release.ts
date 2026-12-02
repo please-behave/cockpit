@@ -18,9 +18,9 @@ const methods: Record<AuthMethod, string> = {
   github_oidc: 'GitHub OIDC',
 }
 
-function sender({ sender, auth_method }: ReleaseDetail) {
+function sender({ sender: identity, auth_method }: ReleaseDetail) {
   return html`
-    <div>${sender}</div>
+    <div>${identity}</div>
     ${
       auth_method === 'api_key'
         ? html`<div><pb-status-pill status="API key"></pb-status-pill></div>
@@ -31,8 +31,9 @@ function sender({ sender, auth_method }: ReleaseDetail) {
 }
 
 function ruleSets({ rule_sets }: NonNullable<ReleaseDetail['evidence']>) {
-  if (rule_sets.length === 0)
+  if (rule_sets.length === 0) {
     return html`<p>No Rule Sets are bound at check in this attestation.</p>`
+  }
   return html`<ul class="rule-sets" role="list">${rule_sets.map(
     (set) => html`
     <li>
@@ -42,7 +43,7 @@ function ruleSets({ rule_sets }: NonNullable<ReleaseDetail['evidence']>) {
         <pb-status-pill slot="metadata" .status=${set.complete ? 'Complete' : 'Incomplete'}></pb-status-pill>
         ${set.registered ? nothing : html`<p>Version is unregistered.</p>`}
         ${
-          !set.complete && set.non_passing_members.length
+          !set.complete && set.non_passing_members.length > 0
             ? html`<ul class="non-passing" aria-label="Non-passing rules">
           ${set.non_passing_members.map(
             (member) => html`<li>
@@ -58,21 +59,21 @@ function ruleSets({ rule_sets }: NonNullable<ReleaseDetail['evidence']>) {
   )}</ul>`
 }
 
-function evidence({ evidence }: ReleaseDetail) {
+function evidence({ evidence: attestation }: ReleaseDetail) {
   return html`
     <pb-widget class="evidence" heading="Evidence"
-      .link=${evidence ? { href: `/attestations/${encodeURIComponent(evidence.id)}`, label: 'View attestation' } : undefined}>
+      .link=${attestation ? { href: `/attestations/${encodeURIComponent(attestation.id)}`, label: 'View attestation' } : undefined}>
       ${
-        evidence === null
+        attestation === null
           ? html`
         <p><pb-status-pill status="No evidence"></pb-status-pill></p>
         <p>No attestation with results at check has been reported for this commit.</p>
       `
           : html`
         <p>
-          <pb-status-pill .status=${evidence.overall}></pb-status-pill>
+          <pb-status-pill .status=${attestation.overall}></pb-status-pill>
         </p>
-        ${ruleSets(evidence)}
+        ${ruleSets(attestation)}
       `
       }
     </pb-widget>`

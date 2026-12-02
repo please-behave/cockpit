@@ -73,17 +73,23 @@ const limits = {
  * selects another scenario, and `invalid` when an option is not an integer within its bounds.
  */
 export function volumeRequest(searchParams) {
-  if (searchParams.get('preview') !== 'volume') return undefined
+  if (searchParams.get('preview') !== 'volume') {
+    return
+  }
   const options = { ...volumeDefaults, delay: 0 }
   let invalid = false
   for (const [name, [min, max]] of Object.entries(limits)) {
     const raw = searchParams.get(name)
     searchParams.delete(name)
-    if (raw === null) continue
+    if (raw === null) {
+      continue
+    }
     const value = Number(raw)
-    if (raw === '' || !Number.isInteger(value) || value < min || value > max)
+    if (raw === '' || !Number.isInteger(value) || value < min || value > max) {
       invalid = true
-    else options[name] = value
+    } else {
+      options[name] = value
+    }
   }
   searchParams.delete('preview')
   return { options, invalid }
@@ -92,10 +98,10 @@ export function volumeRequest(searchParams) {
 function random(seed) {
   let state = seed >>> 0
   return () => {
-    state = (state + 0x6d2b79f5) >>> 0
+    state = (state + 0x6d_2b_79_f5) >>> 0
     let mixed = Math.imul(state ^ (state >>> 15), state | 1)
     mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61)
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296
   }
 }
 
@@ -111,7 +117,9 @@ function pick(rng, weighted) {
   let roll = rng() * weighted.reduce((sum, [, weight]) => sum + weight, 0)
   for (const [value, weight] of weighted) {
     roll -= weight
-    if (roll < 0) return value
+    if (roll < 0) {
+      return value
+    }
   }
   return weighted.at(-1)[0]
 }
@@ -151,8 +159,12 @@ function generateAttestations(rng, repositories, count) {
   // Every repository with a check keeps at least one attestation, taken from the oldest ones.
   const covered = new Set(slots)
   let oldest = count - 1
-  for (const repository of eligible)
-    if (!covered.has(repository) && oldest >= 0) slots[oldest--] = repository
+  for (const repository of eligible) {
+    if (!covered.has(repository) && oldest >= 0) {
+      slots[oldest] = repository
+      oldest -= 1
+    }
+  }
 
   const newest = new Map()
   let elapsed = 0
@@ -184,7 +196,9 @@ function generateAttestations(rng, repositories, count) {
       not_run_count: between(rng, 0, Math.min(2, resultCount - warnCount)),
       result_count: resultCount,
     }
-    if (isNewest) newest.set(repository.repository, summary)
+    if (isNewest) {
+      newest.set(repository.repository, summary)
+    }
     return summary
   })
   return { attestations, newest }
@@ -197,7 +211,9 @@ function generateCompletedRuleSets(rng, repositories) {
       kind === 'never_integrated' || kind === 'unmanaged'
         ? []
         : ruleSets.filter(() => rng() < 0.4)
-    if (sets.length) byRepository.set(repository, sets)
+    if (sets.length > 0) {
+      byRepository.set(repository, sets)
+    }
   }
   return byRepository
 }
@@ -251,8 +267,11 @@ function generateReleases(rng, repositories, completed) {
         compare(b.version, a.version),
     )
   const latest = new Map()
-  for (const release of releases)
-    if (!latest.has(release.repository)) latest.set(release.repository, release)
+  for (const release of releases) {
+    if (!latest.has(release.repository)) {
+      latest.set(release.repository, release)
+    }
+  }
   return { releases, latestReleases: [...latest.values()] }
 }
 
@@ -406,8 +425,9 @@ export function generateVolume({
   )
   const latestDeployment = new Map()
   for (const deployment of deployments) {
-    if (!latestDeployment.has(deployment.repository))
+    if (!latestDeployment.has(deployment.repository)) {
       latestDeployment.set(deployment.repository, deployment)
+    }
   }
   return {
     overview: {

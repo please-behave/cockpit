@@ -40,7 +40,7 @@ test('the retry button emits a bubbling retry event across shadow roots', async 
   button.click()
 
   expect(listener).toHaveBeenCalledTimes(1)
-  expect(listener.mock.calls[0][0]).toMatchObject({
+  expect(listener.mock.calls[0]![0]).toMatchObject({
     type: 'retry',
     bubbles: true,
     composed: true,

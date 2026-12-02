@@ -27,7 +27,7 @@ function body<T>(target: string): T {
 }
 
 function expectSummary(summary: Summary) {
-  expect(summary.id).toMatch(/^[0-9a-f-]{36}$/)
+  expect(summary.id).toMatch(/^[0-9a-f-]{36}$/u)
   expect(Number.isNaN(Date.parse(summary.received_at))).toBe(false)
   expect(
     [summary.sender, summary.repository, summary.commit].every(isString),
@@ -45,7 +45,7 @@ function expectRule(rule: RegisteredRule | RegisteredVersion) {
   expect([rule.source, rule.path, rule.id]).toSatisfy((values: string[]) =>
     values.every((value) => isString(value) && value),
   )
-  expect(rule.version).toMatch(/^(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
+  expect(rule.version).toMatch(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u)
   expect(['check', 'review']).toContain(rule.kind)
   for (const optional of [rule.name, rule.description, rule.owner]) {
     expect(optional === undefined || isString(optional)).toBe(true)
@@ -71,7 +71,7 @@ test.each([
   fixtureTargets.deployments,
   fixtureTargets.rules,
   fixtureTargets.ruleSets,
-  fixtureTargets.ruleSetCompliance[0],
+  fixtureTargets.ruleSetCompliance[0]!,
 ])('delays %s for refresh review', (target) => {
   const url = new URL(target, 'http://preview.invalid')
   url.searchParams.set('preview', 'slow-refresh')
@@ -98,7 +98,7 @@ test('serves completed Rule Sets in the client shape, including short, long and 
     expect(sets.length).toBeGreaterThan(0)
     for (const { source, path, id, version, name } of sets) {
       expect([source, path, id, name].every(isString)).toBe(true)
-      expect(version).toMatch(/^\d+\.\d+$/)
+      expect(version).toMatch(/^\d+\.\d+$/u)
     }
   }
   const names = repositories.flatMap((entry) =>
@@ -113,13 +113,13 @@ test('pages the history newest first with limit and before', () => {
   const first = body<Summary[]>(fixtureTargets.history)
   first.forEach(expectSummary)
   expect(first).toHaveLength(100)
-  expect(first[0].received_at).toMatch(/\.\d{6}Z$/)
+  expect(first[0]!.received_at).toMatch(/\.\d{6}Z$/u)
   const next = body<Summary[]>(
     `${fixtureTargets.history}?before=${first.at(-1)!.id}`,
   )
   expect(next.length).toBeGreaterThan(0)
   expect(next.length).toBeLessThan(100)
-  expect(next[0].id < first.at(-1)!.id).toBe(true)
+  expect(next[0]!.id < first.at(-1)!.id).toBe(true)
   const times = [...first, ...next].map((summary) =>
     Date.parse(summary.received_at),
   )
@@ -139,10 +139,11 @@ test('serves every attestation in the client shape with matching counts', () => 
       expect([binding.source, binding.path, binding.id].every(isString)).toBe(
         true,
       )
-      expect(binding.version).toMatch(/^\d+\.\d+$/)
+      expect(binding.version).toMatch(/^\d+\.\d+$/u)
       expect(binding.execution_points.every(isString)).toBe(true)
-      if (binding.description !== undefined)
+      if (binding.description !== undefined) {
         expect(binding.description).toSatisfy(isString)
+      }
     }
     expect(
       attestation.results.filter((item) => item.status === 'WARN'),
@@ -155,13 +156,17 @@ test('serves every attestation in the client shape with matching counts', () => 
       expect(['PASS', 'FAIL', 'ERROR', 'NOT_RUN', 'WARN']).toContain(
         item.status,
       )
-      if (item.name !== undefined) expect(item.name).toSatisfy(isString)
-      if (item.description !== undefined)
+      if (item.name !== undefined) {
+        expect(item.name).toSatisfy(isString)
+      }
+      if (item.description !== undefined) {
         expect(item.description).toSatisfy(isString)
+      }
       statuses.add(item.status)
       verifications.add(item.verification.status)
-      if (item.verification.status === 'unverified')
+      if (item.verification.status === 'unverified') {
         expect(['unregistered', 'mismatch']).toContain(item.verification.reason)
+      }
     }
   }
   expect(statuses.size).toBe(5)
@@ -173,7 +178,7 @@ test('serves every attestation in the client shape with matching counts', () => 
     statuses,
   )
   expect(verifications).toEqual(new Set(['verified', 'unverified']))
-  const grouped = body<Attestation>(fixtureTargets.details[0])
+  const grouped = body<Attestation>(fixtureTargets.details[0]!)
   expect(grouped.rule_sets?.map((set) => set.id)).toEqual([
     'baseline',
     'security',
@@ -186,8 +191,8 @@ test('serves every attestation in the client shape with matching counts', () => 
     'Registered description <img src=x onerror=alert(1)>',
     undefined,
   ])
-  expect(body<Attestation>(fixtureTargets.details[1]).rule_sets).toEqual([])
-  expect(body<Attestation>(fixtureTargets.details[2])).not.toHaveProperty(
+  expect(body<Attestation>(fixtureTargets.details[1]!).rule_sets).toEqual([])
+  expect(body<Attestation>(fixtureTargets.details[2]!)).not.toHaveProperty(
     'rule_sets',
   )
   const mixed = grouped.results
@@ -225,7 +230,7 @@ test('serves every attestation in the client shape with matching counts', () => 
     summary.repository.endsWith('/fact-strip'),
   )!
   expect(factStrip.repository.length).toBeGreaterThan(70)
-  expect(factStrip.commit).toMatch(/^[0-9a-f]{40}$/)
+  expect(factStrip.commit).toMatch(/^[0-9a-f]{40}$/u)
   expect(respond('/v1/attestations/missing')!.status).toBe(404)
 })
 
@@ -288,8 +293,8 @@ test('serves registered rules and their versions in the client shape', () => {
           ),
         ).toBe(true)
       }
-      expect(version.digest).toMatch(/^v1:sha256:[0-9a-f]{64}$/)
-      expect(version.commit).toMatch(/^[0-9a-f]{40}$/)
+      expect(version.digest).toMatch(/^v1:sha256:[0-9a-f]{64}$/u)
+      expect(version.commit).toMatch(/^[0-9a-f]{40}$/u)
       expect(Number.isNaN(Date.parse(version.registered_at))).toBe(false)
       if (version.kind === 'review') {
         expect(typeof version.blocking).toBe('boolean')
@@ -371,9 +376,9 @@ test('serves Rule Sets, latest rule memberships and current repository complianc
       ).length,
     )
     const bindings = body<RuleSetCompliance[]>(
-      fixtureTargets.ruleSetCompliance[index],
+      fixtureTargets.ruleSetCompliance[index]!,
     )
-    if (set.id === 'baseline')
+    if (set.id === 'baseline') {
       expect(bindings).toEqual([
         expect.objectContaining({
           complete: false,
@@ -387,9 +392,12 @@ test('serves Rule Sets, latest rule memberships and current repository complianc
         }),
         expect.objectContaining({ complete: true, version: '1.0' }),
       ])
-    if (set.id === 'unbound') expect(bindings).toEqual([])
+    }
+    if (set.id === 'unbound') {
+      expect(bindings).toEqual([])
+    }
   }
-  const [{ source, path, id, version, scan }] = sets
+  const { source, path, id, version, scan } = sets[0]!
   const query = new URLSearchParams({
     limit: '1',
     before: JSON.stringify({ source, path, id, version, scan }),
@@ -416,7 +424,7 @@ test('serves Rule Set histories with valid member links, including a historical 
     const versions = body<RegisteredRuleSetVersion[]>(target)
     const latest = versions.at(-1)!
     const summary = sets.find((set) => set.id === latest.id)!
-    if (latest.id === 'baseline')
+    if (latest.id === 'baseline') {
       expect(latest.members).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -425,6 +433,7 @@ test('serves Rule Set histories with valid member links, including a historical 
           }),
         ]),
       )
+    }
     expect(latest.version).toBe(summary.version)
     expect(latest.members).toHaveLength(summary.member_count)
     for (const version of versions) {
@@ -433,9 +442,9 @@ test('serves Rule Set histories with valid member links, including a historical 
         summary.path,
         summary.id,
       ])
-      expect(version.version).toMatch(/^\d+\.\d+$/)
-      expect(version.digest).toMatch(/^v1:sha256:[0-9a-f]{64}$/)
-      expect(version.commit).toMatch(/^[0-9a-f]{40}$/)
+      expect(version.version).toMatch(/^\d+\.\d+$/u)
+      expect(version.digest).toMatch(/^v1:sha256:[0-9a-f]{64}$/u)
+      expect(version.commit).toMatch(/^[0-9a-f]{40}$/u)
       expect(Date.parse(version.registered_at)).not.toBeNaN()
       for (const member of version.members) {
         expect(
@@ -458,9 +467,9 @@ test('serves Rule Set histories with valid member links, including a historical 
     )!,
   )
   expect(baseline.map((version) => version.version)).toEqual(['0.9', '1.0'])
-  expect(baseline[0].knowledge).toHaveProperty('future')
-  expect(baseline[0].knowledge).not.toHaveProperty('audience')
-  expect(baseline[1].knowledge?.admission).toHaveLength(2)
+  expect(baseline[0]!.knowledge).toHaveProperty('future')
+  expect(baseline[0]!.knowledge).not.toHaveProperty('audience')
+  expect(baseline[1]!.knowledge?.admission).toHaveLength(2)
 })
 
 test('serves paged release summaries and repository history in the client shape', () => {
@@ -482,9 +491,9 @@ test('serves paged release summaries and repository history in the client shape'
       expect.objectContaining({
         repository: expect.any(String),
         version: expect.any(String),
-        commit: expect.stringMatching(/^[0-9a-f]{40}$/),
+        commit: expect.stringMatching(/^[0-9a-f]{40}$/u),
         sender: expect.any(String),
-        auth_method: expect.stringMatching(/^(github_oidc|api_key)$/),
+        auth_method: expect.stringMatching(/^(?:github_oidc|api_key)$/u),
         received_at: expect.any(String),
       }),
     )
@@ -509,10 +518,10 @@ test('serves paged release summaries and repository history in the client shape'
     '1.9',
     '1.8',
   ])
-  expect(history[0].evidence?.completed_rule_sets).toHaveLength(2)
+  expect(history[0]!.evidence?.completed_rule_sets).toHaveLength(2)
   expect(history.at(-1)?.evidence).toBeNull()
   expect(history[0]).toEqual(
-    all.find((entry) => entry.repository === history[0].repository),
+    all.find((entry) => entry.repository === history[0]!.repository),
   )
   expect(body<ReleaseSummary[]>('/v1/releases?repository=unknown')).toEqual([])
   expect(respond('/v1/releases/latest?before=invalid')?.status).toBe(400)
@@ -529,8 +538,10 @@ test('serves release details with the complete evidence in the client shape', ()
     expect.arrayContaining(['api_key', 'github_oidc']),
   )
   for (const detail of details) {
-    expect(detail.commit).toMatch(/^[0-9a-f]{40}$/)
-    if (detail.evidence === null) continue
+    expect(detail.commit).toMatch(/^[0-9a-f]{40}$/u)
+    if (detail.evidence === null) {
+      continue
+    }
     expect(Object.keys(detail.evidence).sort()).toEqual([
       'auth_method',
       'id',
@@ -559,7 +570,7 @@ test('filters the attestation history by exact repository before paging', () => 
   const filter = `repository=${encodeURIComponent(repository)}`
   const first = body<Summary[]>(`${fixtureTargets.history}?limit=2&${filter}`)
   const second = body<Summary[]>(
-    `${fixtureTargets.history}?limit=2&${filter}&before=${first[1].id}`,
+    `${fixtureTargets.history}?limit=2&${filter}&before=${first[1]!.id}`,
   )
   expect(first).toHaveLength(2)
   expect(second).toHaveLength(2)
@@ -567,7 +578,7 @@ test('filters the attestation history by exact repository before paging', () => 
     expectSummary(summary)
     expect(summary.repository).toBe(repository)
   }
-  expect(second[0].id < first[1].id).toBe(true)
+  expect(second[0]!.id < first[1]!.id).toBe(true)
   expect(
     body<Summary[]>(`${fixtureTargets.history}?repository=github.com%2Facme`),
   ).toEqual([])
@@ -583,7 +594,7 @@ test('filters the attestation history by exact repository before paging', () => 
 test('serves all current deployment states and continues from the last event ID', () => {
   const path = fixtureTargets.deployments
   const first = body<Deployment[]>(path)
-  const next = body<Deployment[]>(path + '?before=' + first.at(-1)!.id)
+  const next = body<Deployment[]>(`${path}?before=${first.at(-1)!.id}`)
   const entries = [...first, ...next]
   expect(first).toHaveLength(100)
   expect(next.length).toBeGreaterThan(0)
@@ -607,25 +618,30 @@ test('serves all current deployment states and continues from the last event ID'
     ),
   ).toBe(true)
   for (const [index, entry] of entries.entries()) {
-    expect(entry.id).toMatch(/^[1-9][0-9]*$/)
-    if (index > 0)
-      expect(Number(entry.id)).toBeLessThan(Number(entries[index - 1].id))
+    expect(entry.id).toMatch(/^[1-9][0-9]*$/u)
+    if (index > 0) {
+      expect(Number(entry.id)).toBeLessThan(Number(entries[index - 1]!.id))
+    }
     expect(entry.sender).toBe(entry.target.owner)
     expect(Date.parse(entry.received_at)).not.toBeNaN()
     expect(entry.version === null).toBe(entry.reported_commit !== null)
-    if (entry.reported_commit !== null)
+    if (entry.reported_commit !== null) {
       expect(entry.commit).toBe(entry.reported_commit)
-    if (entry.state === 'release_not_recorded') expect(entry.commit).toBeNull()
-    else expect(entry.commit).toMatch(/^[0-9a-f]{40}$/)
+    }
+    if (entry.state === 'release_not_recorded') {
+      expect(entry.commit).toBeNull()
+    } else {
+      expect(entry.commit).toMatch(/^[0-9a-f]{40}$/u)
+    }
     expect(entry.evidence !== null).toBe(entry.state === 'evidence')
   }
-  const repository = entries[0].repository
+  const { repository } = entries[0]!
   expect(
     body<Deployment[]>(
-      path + '?' + new URLSearchParams({ repository, limit: '200' }),
+      `${path}?${new URLSearchParams({ repository, limit: '200' })}`,
     ),
   ).toEqual(entries.filter((entry) => entry.repository === repository))
-  expect(respond(path + '?before=0')?.status).toBe(400)
+  expect(respond(`${path}?before=0`)?.status).toBe(400)
 })
 
 test('serves status tile fixtures for empty, truncated and escaped previews', () => {
@@ -667,7 +683,7 @@ test('serves the repository map fixtures with every health group and a long unbr
   expect(
     repositories.find((entry) => entry.repository.endsWith('-map')),
   ).toMatchObject({
-    repository: expect.stringMatching(/\/[^/\s]{160,}$/),
+    repository: expect.stringMatching(/\/[^/\s]{160,}$/u),
     state: 'current',
     latest_check: { overall: 'PASS' },
     latest_release: null,
@@ -678,7 +694,7 @@ test('serves the repository map fixtures with every health group and a long unbr
       entry.repository.startsWith('github.com/<img '),
     ),
   ).toMatchObject({
-    repository: expect.stringMatching(/\/gadget$/),
+    repository: expect.stringMatching(/\/gadget$/u),
     state: 'unknown',
   })
 })
@@ -718,7 +734,7 @@ test('serves populated dashboard fixtures for fresh, stale and missing syncs', (
 test('serves needs-attention fixtures with an unbroken name and a populated all-clear overview', () => {
   const path = fixtureTargets.repositoryOverview
   const { repositories } = body<RepositoryOverview>(
-    path + '?preview=needs-attention',
+    `${path}?preview=needs-attention`,
   )
   expect(repositories).toEqual(
     expect.arrayContaining(body<RepositoryOverview>(path).repositories),
@@ -726,13 +742,13 @@ test('serves needs-attention fixtures with an unbroken name and a populated all-
   expect(
     repositories.find((entry) => entry.repository.endsWith('-unknown')),
   ).toMatchObject({
-    repository: expect.stringMatching(/\/[^/\s]{160,}$/),
+    repository: expect.stringMatching(/\/[^/\s]{160,}$/u),
     state: 'unknown',
     latest_check: null,
   })
 
   const clear = body<RepositoryOverview>(
-    path + '?preview=needs-attention-clear',
+    `${path}?preview=needs-attention-clear`,
   ).repositories
   expect(clear.length).toBeGreaterThan(0)
   expect(clear.every((entry) => repositoryHealth(entry) === 'passed')).toBe(
@@ -784,13 +800,13 @@ test('serves repository health, evidence and covering syncs in the client shape'
   const [release] = body<ReleaseSummary[]>(fixtureTargets.releaseHistory)
   const [deployment] = body<Deployment[]>(fixtureTargets.deployments)
   expect(both.latest_release).toEqual({
-    version: release.version,
-    commit: release.commit,
-    received_at: release.received_at,
+    version: release!.version,
+    commit: release!.commit,
+    received_at: release!.received_at,
   })
   expect(both.latest_deployment).toEqual({
-    ...deployment.target,
-    received_at: deployment.received_at,
+    ...deployment!.target,
+    received_at: deployment!.received_at,
   })
   expect(byName('pending')).toMatchObject({
     latest_release: null,
@@ -812,7 +828,7 @@ test('serves repository health, evidence and covering syncs in the client shape'
     expect(entry.observed_heads_since_evidence).toSatisfy(isCount)
     if (entry.state === 'pending' || entry.state === 'overdue') {
       expect(entry.head?.direct_evidence).toBe(false)
-      expect(entry.head?.commit).toMatch(/^[0-9a-f]{40}$/)
+      expect(entry.head?.commit).toMatch(/^[0-9a-f]{40}$/u)
       expect(entry.pending_age_seconds).toSatisfy(isCount)
       expect(Date.parse(entry.pending_since!)).not.toBeNaN()
     }
@@ -864,13 +880,13 @@ test('serves the activity feed reads in the client shape with ties across kinds 
     body<{ received_at: string }[]>(target),
   )
   expect(
-    [attestations, releases, deployments].map((page) => page.length),
+    [attestations, releases, deployments].map((page) => page!.length),
   ).toEqual([10, 10, 10])
   const times = [attestations, releases, deployments].map(
-    (page) => new Set(page.map((entry) => entry.received_at)),
+    (page) => new Set(page!.map((entry) => entry.received_at)),
   )
-  expect(times[0].intersection(times[2]).size).toBeGreaterThan(0)
-  expect(times[0].intersection(times[1]).size).toBeGreaterThan(0)
+  expect(times[0]!.intersection(times[2]!).size).toBeGreaterThan(0)
+  expect(times[0]!.intersection(times[1]!).size).toBeGreaterThan(0)
 
   for (const target of reads) {
     expect(respond(`${target}&preview=dashboard-no-activity`)).toEqual({
@@ -949,7 +965,7 @@ test('serves the volume overview with a skewed mix of states in the client shape
     repositoryHealth(entry)
     expect(
       entry.latest_check === null ||
-        /^[0-9a-f-]{36}$/.test(entry.latest_check.id),
+        /^[0-9a-f-]{36}$/u.test(entry.latest_check.id),
     ).toBe(true)
   }
 })
@@ -968,7 +984,7 @@ test('pages the generated attestations newest first down to a short last page', 
       .sort()
       .reverse(),
   )
-  const repository = all[0].repository
+  const { repository } = all[0]!
   const filtered = body<Summary[]>(
     `/v1/attestations?${volume}&repository=${encodeURIComponent(repository)}`,
   )
@@ -996,7 +1012,7 @@ test('pages the generated releases and deployments exactly as the contracts defi
       .reverse(),
   )
   for (const release of latest) {
-    expect(release.version).toMatch(/^1\.\d+$/)
+    expect(release.version).toMatch(/^1\.\d+$/u)
     expect(['api_key', 'github_oidc']).toContain(release.auth_method)
     expect(
       release.evidence === null ||
@@ -1004,10 +1020,10 @@ test('pages the generated releases and deployments exactly as the contracts defi
     ).toBe(true)
   }
   const history = body<ReleaseSummary[]>(
-    `/v1/releases?${volume}&repository=${encodeURIComponent(latest[0].repository)}`,
+    `/v1/releases?${volume}&repository=${encodeURIComponent(latest[0]!.repository)}`,
   )
   expect(
-    history.every((release) => release.repository === latest[0].repository),
+    history.every((release) => release.repository === latest[0]!.repository),
   ).toBe(true)
 
   const pages = walk<Deployment>(

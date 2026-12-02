@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { type RegisteredRule, type RegisteredVersion } from '../api/client'
+import type { RegisteredRule, RegisteredVersion } from '../api/client'
 import { CockpitApp } from '../components/app'
 import type { DataTable } from '../components/pb-data-table'
 import type { RuleSetChip } from '../components/pb-rule-set-chip'
@@ -24,7 +24,7 @@ const registration = {
 }
 const summary: RegisteredRule = {
   ...registration,
-  scan: { through: 1795334400123456, registrations: 254 },
+  scan: { through: 1_795_334_400_123_456, registrations: 254 },
 }
 const history: RegisteredVersion[] = [
   {
@@ -123,7 +123,7 @@ test('links each Rule Set for the selected version and the repository for a loca
   expect(chips).toHaveLength(2)
   await Promise.all(chips.map((chip) => chip.updateComplete))
   for (const [index, chip] of chips.entries()) {
-    const { source, path, id, version, name } = sets[index]
+    const { source, path, id, version, name } = sets[index]!
     const link = chip.shadowRoot!.querySelector('a')!
     expect(link.textContent).toBe(`${name} · ${version}`)
     expect(chip.shadowRoot!.querySelector('img')).toBeNull()
@@ -174,14 +174,14 @@ test('opens a registered rule and shows the newest version and switches to an ol
   ).toBe(true)
   const rows = [...table.querySelectorAll('tbody tr')]
   expect(rows).toHaveLength(2)
-  expect(rows[0].querySelector('td:last-child')?.textContent).toBe(markup)
+  expect(rows[0]!.querySelector('td:last-child')?.textContent).toBe(markup)
   expect(
     rows.map((row) => row.querySelector('[part="rule-owner"]')?.textContent),
   ).toEqual([ownerMarkup, '—'])
-  expect(rows[1].querySelector('a')?.textContent).toBe('unnamed · 1.10')
-  expect(rows[0].querySelector('a')?.textContent).toBe(`${markup} · 1.10`)
+  expect(rows[1]!.querySelector('a')?.textContent).toBe('unnamed · 1.10')
+  expect(rows[0]!.querySelector('a')?.textContent).toBe(`${markup} · 1.10`)
   expect(table.querySelector('b, img, [onerror]')).toBeNull()
-  rows[0].querySelector('a')!.click()
+  rows[0]!.querySelector('a')!.click()
   await app.updateComplete
 
   const detail = app.shadowRoot!.querySelector<RuleView>('pb-rule')!
@@ -228,15 +228,17 @@ test('opens a registered rule and shows the newest version and switches to an ol
       ?.textContent?.trim(),
   ).toBe(identity.source)
   const select = root.querySelector('select')!
-  expect(select.labels?.[0].textContent?.trim().split(/\s+/)[0]).toBe('Version')
+  expect(select.labels?.[0]?.textContent?.trim().split(/\s+/u)[0]).toBe(
+    'Version',
+  )
   expect(select.value).toBe('1.10')
   const optionTime = new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
     timeStyle: 'short',
   })
   expect([...select.options].map((option) => option.textContent)).toEqual([
-    `1.10 · ${optionTime.format(new Date(history[1].registered_at))} · Latest`,
-    `1.2 · ${optionTime.format(new Date(history[0].registered_at))}`,
+    `1.10 · ${optionTime.format(new Date(history[1]!.registered_at))} · Latest`,
+    `1.2 · ${optionTime.format(new Date(history[0]!.registered_at))}`,
   ])
   const widget = root.querySelector('pb-widget')!
   expect(widget.shadowRoot?.querySelector('h2')?.textContent).toBe(
@@ -373,11 +375,13 @@ test('deep links to the selected version without changing the ledger query', asy
     expect(root.querySelector('h1')?.textContent).toBe('Original check · 1.2')
     expect(root.querySelectorAll('article')).toHaveLength(1)
     expect(root.querySelector('select')?.value).toBe('1.2')
-    expect(fetch.mock.calls[0][0]).not.toContain('version=')
+    expect(fetch.mock.calls[0]![0]).not.toContain('version=')
   } finally {
-    if (previous)
+    if (previous) {
       Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', previous)
-    else Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+    }
   }
 })
 

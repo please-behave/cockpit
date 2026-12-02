@@ -4,6 +4,7 @@ include = [
   "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/open-source-software/mise.toml?ref=17ac1df5666acca60b8d66f5e73e35f5d73cb6e8",
   "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/releasable-open-source-software/mise.toml?ref=17ac1df5666acca60b8d66f5e73e35f5d73cb6e8",
   "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/why/mise.toml?ref=17ac1df5666acca60b8d66f5e73e35f5d73cb6e8",
+  "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/typescript/mise.toml?ref=b41b565d010a5b96c54e6aa1b7923f94fdec4757",
 ]
 
 [task_config]
@@ -35,8 +36,12 @@ description = "Serve the built frontend with fixture data, without a ledger or s
 run = ["npm --prefix frontend run build -- --mode preview", "node tools/preview/server.mjs"]
 
 [tasks.format]
-description = "Format Rust and shell sources"
-run = ["cargo fmt --all", "git ls-files -z '*.sh' | xargs -0 -r shfmt -w"]
+description = "Format Rust, shell, JavaScript and TypeScript sources"
+run = [
+  "cargo fmt --all",
+  "git ls-files -z '*.sh' | xargs -0 -r shfmt -w",
+  "git ls-files -z '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' | xargs -0 -r biome format --write",
+]
 
 [tasks.verify]
 description = "Run the deterministic Please Behave checks and stop at the first blocker"

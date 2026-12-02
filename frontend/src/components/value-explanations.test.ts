@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
-import attestationSchema from '../../../why/contracts/browser/attestation.schema.json'
+import attestationSchema from '../../../why/contracts/browser/attestation.schema.json' with {
+  type: 'json',
+}
 import {
   blockingExplanations,
   kindExplanations,
@@ -28,8 +30,9 @@ test.each([
   'has explanation text for every %s value',
   (_group, values, explanations) => {
     expect(Object.keys(explanations).sort()).toEqual([...values].sort())
-    for (const text of Object.values(explanations))
+    for (const text of Object.values(explanations)) {
       expect(text.trim()).not.toBe('')
+    }
   },
 )
 

@@ -32,18 +32,21 @@ export function monitor(view, report) {
     view.console[level] = (...args) => {
       original.apply(view.console, args)
       const values = level === 'assert' ? args.slice(1) : args
-      if (level !== 'assert' || !args[0])
+      if (level !== 'assert' || !args[0]) {
         report([level, ...values.map(String)].join(' '))
+      }
     }
   }
   view.addEventListener(
     'error',
     (event) => {
-      if (event.target === view) report(event.message)
-      else
+      if (event.target === view) {
+        report(event.message)
+      } else {
         report(
           `Could not load ${event.target.src ?? event.target.href ?? event.target.localName}`,
         )
+      }
     },
     true,
   )

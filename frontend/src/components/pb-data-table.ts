@@ -32,7 +32,10 @@ export interface DataTableColumn<Row extends DataTableRow = DataTableRow> {
   sorted?: Sort['direction']
 }
 
-type Sort = { index: number; direction: 'ascending' | 'descending' }
+interface Sort {
+  index: number
+  direction: 'ascending' | 'descending'
+}
 
 export class DataTable<
   Row extends DataTableRow = DataTableRow,
@@ -259,7 +262,9 @@ export class DataTable<
   }
 
   protected override firstUpdated() {
-    if (this.isConnected) this.watchHeader()
+    if (this.isConnected) {
+      this.watchHeader()
+    }
   }
 
   override disconnectedCallback() {
@@ -273,7 +278,9 @@ export class DataTable<
   private watchHeader() {
     const root = this.shadowRoot!
     const viewport = this.ownerDocument.defaultView
-    if (!viewport || !root.adoptedStyleSheets) return
+    if (!(viewport && root.adoptedStyleSheets)) {
+      return
+    }
     if (!this.headerStyle) {
       // The horizontal scroller captures native sticky positioning. Move the
       // original header with the page using an adopted rule for its offset.
@@ -303,7 +310,9 @@ export class DataTable<
       : table.caption!.getBoundingClientRect().bottom
     const end = bounds.bottom - table.tHead!.getBoundingClientRect().height
     const offset = Math.max(0, Math.min(-start, end - start))
-    if (offset === this.headerOffset) return
+    if (offset === this.headerOffset) {
+      return
+    }
     this.headerOffset = offset
     this.headerStyle!.setProperty('--header-offset', `${offset}px`)
   }
@@ -317,10 +326,13 @@ export class DataTable<
     const target = path[0] as Element
     const table = this.renderRoot.querySelector('table')!
     if (
-      !target.matches(':focus-visible') ||
-      !Array.from(table.tBodies).some((body) => path.includes(body))
-    )
+      !(
+        target.matches(':focus-visible') &&
+        Array.from(table.tBodies).some((body) => path.includes(body))
+      )
+    ) {
       return
+    }
     const { top, bottom } = target.getBoundingClientRect()
     const header = table.tHead!.getBoundingClientRect()
     if (header.top <= 0 && bottom > 0 && top < header.bottom) {
@@ -362,15 +374,18 @@ export class DataTable<
           <caption id="caption" class=${this.hideCaption ? 'assistive' : nothing}>${this.label}</caption>
           <thead>
               <tr>${columns.map(
-                ({ label, mode, part, compare, sorted }, index) => {
+                (
+                  { label, mode, part, compare: compareColumn, sorted },
+                  index,
+                ) => {
                   const direction =
-                    compare && this.sort?.index === index
+                    compareColumn && this.sort?.index === index
                       ? this.sort.direction
                       : sorted
                   return html`
                   <th scope="col" class=${mode ?? nothing} part=${part ?? nothing}
                     aria-sort=${direction ?? nothing}>${
-                      compare
+                      compareColumn
                         ? html`<button type="button" @click=${() => this.sortBy(index)}>${label}<pb-icon
                           name=${direction ? `sort-${direction}` : 'sort'}></pb-icon></button>`
                         : html`${label}${direction ? html` <pb-icon name=${`sort-${direction}`}></pb-icon>` : nothing}`

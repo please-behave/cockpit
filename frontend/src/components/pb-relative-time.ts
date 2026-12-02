@@ -12,7 +12,7 @@ export function relativeTime(then: Date, now: Date, duration = false): string {
   )
   const units = [
     [86_400, 'day'],
-    [3_600, 'hour'],
+    [3600, 'hour'],
     [60, 'minute'],
   ] as const
   for (const [size, unit] of units) {

@@ -31,7 +31,7 @@ test('exposes a named table with column and optional row headers in a focusable 
   expect(scroller.tabIndex).toBe(0)
   scroller.focus()
   expect(root.activeElement).toBe(scroller)
-  expect(DataTable.styles.cssText).toMatch(/overflow-x:\s*auto/)
+  expect(DataTable.styles.cssText).toMatch(/overflow-x:\s*auto/u)
   expect(
     [...root.querySelectorAll('thead th[scope="col"]')].map(
       (cell) => cell.textContent,
@@ -41,10 +41,10 @@ test('exposes a named table with column and optional row headers in a focusable 
     'Format',
   )
   expect(DataTable.styles.cssText).toMatch(
-    /thead th, th\[scope='rowgroup'\]\s*{\s*font-weight: var\(--weight-semibold\)/,
+    /thead th, th\[scope='rowgroup'\]\s*\{\s*font-weight: var\(--weight-semibold\)/u,
   )
   expect(DataTable.styles.cssText).toMatch(
-    /tbody th\[scope='row'\]\s*{\s*font-weight: normal/,
+    /tbody th\[scope='row'\]\s*\{\s*font-weight: normal/u,
   )
   expect(root.querySelector('tbody td pb-status-pill')).not.toBeNull()
   expect(root.querySelector('tbody td a')?.getAttribute('href')).toBe(
@@ -117,8 +117,8 @@ test('retains rows by key through reordering, updates, insertion and removal', a
   await table.updateComplete
   expect(body.rows).toHaveLength(3)
   expect(body.rows[0]).toBe(two)
-  expect(body.rows[0].cells[0].textContent).toBe('Updated two')
-  expect(body.rows[1].cells[0].textContent).toBe('Four')
+  expect(body.rows[0]!.cells[0]!.textContent).toBe('Updated two')
+  expect(body.rows[1]!.cells[0]!.textContent).toBe('Four')
   expect(body.rows[2]).toBe(one)
 })
 
@@ -147,15 +147,18 @@ test('keeps content columns on one line, truncates fill columns and leaves other
   ])
   expect(row.querySelector('th')?.getAttribute('scope')).toBe('row')
   const css = DataTable.styles.cssText
-  expect(css).toMatch(/\.content\s*{[^}]*white-space:\s*nowrap/)
-  expect(css).toMatch(/\.fill\s*{[^}]*text-overflow:\s*ellipsis/)
+  expect(css).toMatch(/\.content\s*\{[^}]*white-space:\s*nowrap/u)
+  expect(css).toMatch(/\.fill\s*\{[^}]*text-overflow:\s*ellipsis/u)
 })
 
 // @verifies REQ-0018.
 test('sorts opt-in columns stably within each group and keeps focus on the header button', async () => {
   const table = new DataTable<{ key: string; cells: string[]; rank: number }>()
   table.columns = [
-    { label: 'Name', compare: (a, b) => a.cells[0].localeCompare(b.cells[0]) },
+    {
+      label: 'Name',
+      compare: (a, b) => a.cells[0]!.localeCompare(b.cells[0]!),
+    },
     { label: 'Rank', compare: (a, b) => a.rank - b.rank },
     'Notes',
   ]
@@ -186,15 +189,15 @@ test('sorts opt-in columns stably within each group and keeps focus on the heade
     button.click()
     return table.updateComplete
   }
-  expect(notes.querySelector('button')).toBeNull()
+  expect(notes!.querySelector('button')).toBeNull()
   expect(root.querySelector('[aria-sort]')).toBeNull()
   expect(names()).toEqual(['Zulu', 'Alpha', 'Beta', 'Other'])
-  const rankButton = rank.querySelector('button')!
+  const rankButton = rank!.querySelector('button')!
   expect(rankButton.querySelector('pb-icon')?.getAttribute('name')).toBe('sort')
   rankButton.focus()
 
   await sort(rankButton)
-  expect(rank.getAttribute('aria-sort')).toBe('ascending')
+  expect(rank!.getAttribute('aria-sort')).toBe('ascending')
   expect(rankButton.querySelector('pb-icon')?.getAttribute('name')).toBe(
     'sort-ascending',
   )
@@ -202,18 +205,18 @@ test('sorts opt-in columns stably within each group and keeps focus on the heade
   expect(names()).toEqual(['Alpha', 'Zulu', 'Beta', 'Other'])
 
   await sort(rankButton)
-  expect(rank.getAttribute('aria-sort')).toBe('descending')
+  expect(rank!.getAttribute('aria-sort')).toBe('descending')
   expect(rankButton.querySelector('pb-icon')?.getAttribute('name')).toBe(
     'sort-descending',
   )
   expect(root.activeElement).toBe(rankButton)
   expect(names()).toEqual(['Zulu', 'Beta', 'Alpha', 'Other'])
 
-  await sort(name.querySelector('button')!)
-  expect(name.getAttribute('aria-sort')).toBe('ascending')
-  expect(rank.hasAttribute('aria-sort')).toBe(false)
+  await sort(name!.querySelector('button')!)
+  expect(name!.getAttribute('aria-sort')).toBe('ascending')
+  expect(rank!.hasAttribute('aria-sort')).toBe(false)
   expect(rankButton.querySelector('pb-icon')?.getAttribute('name')).toBe('sort')
-  expect(notes.hasAttribute('aria-sort')).toBe(false)
+  expect(notes!.hasAttribute('aria-sort')).toBe(false)
   expect(names()).toEqual(['Alpha', 'Beta', 'Zulu', 'Other'])
   expect(original.map((row) => row.key)).toEqual([
     'first-tie',

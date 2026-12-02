@@ -72,7 +72,7 @@ describe('theme choice', () => {
         removeEventListener() {},
       })),
     )
-    listeners[0]()
+    listeners[0]!()
     await element.updateComplete
     expectAction(button, 'light')
     element.remove()
@@ -88,7 +88,7 @@ describe('theme choice', () => {
     expect(localStorage.getItem('cockpit-theme')).toBe('light')
     expectAction(button, 'dark')
 
-    listeners[0]()
+    listeners[0]!()
     await element.updateComplete
     expectAction(button, 'dark')
 

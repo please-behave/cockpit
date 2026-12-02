@@ -74,7 +74,7 @@ export function deploymentActivity({
 }
 
 function compare(left: ActivityEntry, right: ActivityEntry): number {
-  const byKey = left.key < right.key ? -1 : left.key > right.key ? 1 : 0
+  const byKey = Number(left.key > right.key) - Number(left.key < right.key)
   return (
     Date.parse(right.receivedAt) - Date.parse(left.receivedAt) ||
     activityKinds.indexOf(left.kind) - activityKinds.indexOf(right.kind) ||

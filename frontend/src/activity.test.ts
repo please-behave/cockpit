@@ -106,7 +106,7 @@ test('keeps the ten newest entries, an empty feed and does not modify its input'
   const snapshot = [...input]
   const merged = mergeActivity(input)
   expect(merged).toHaveLength(10)
-  expect(merged[0].key).toBe('11')
+  expect(merged[0]!.key).toBe('11')
   expect(merged.at(-1)!.key).toBe('2')
   expect(input).toEqual(snapshot)
   expect(mergeActivity([])).toEqual([])

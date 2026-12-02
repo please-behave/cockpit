@@ -137,7 +137,9 @@ export class DashboardView extends CockpitView<DashboardData> {
       activityKinds.map(async (kind) => {
         try {
           const entries = await reads[kind]()
-          if (!signal.aborted) this.recent.set(kind, entries)
+          if (!signal.aborted) {
+            this.recent.set(kind, entries)
+          }
         } catch {
           failed.add(kind)
         }
@@ -159,11 +161,14 @@ export class DashboardView extends CockpitView<DashboardData> {
   protected override readonly refreshable = true
 
   private syncStatus({ completed_at, stale }: RepositoryOverview['heartbeat']) {
-    if (!completed_at)
+    if (!completed_at) {
       return html`<div class="meta sync">The repository list has not been synced yet.</div>`
+    }
 
     const age = html`Repository list synced <pb-relative-time .value=${completed_at}></pb-relative-time>`
-    if (!stale) return html`<div class="meta sync">${age}</div>`
+    if (!stale) {
+      return html`<div class="meta sync">${age}</div>`
+    }
 
     return html`<div class="sync sync-stale">
       <pb-icon name="warning"></pb-icon>
@@ -175,7 +180,9 @@ export class DashboardView extends CockpitView<DashboardData> {
   }
 
   protected override content(data?: DashboardData) {
-    if (!data) return html``
+    if (!data) {
+      return html``
+    }
     const { repositories, setsByRepository, activity, activityFailed } = data
     const requested = new URLSearchParams(this.search).get('status')
     const filter = statuses.find((status) => status === requested)
@@ -188,7 +195,7 @@ export class DashboardView extends CockpitView<DashboardData> {
     const health = html`<pb-widget heading="Repository health" prominent>
       ${hasStaleSync ? sync : nothing}
       ${
-        repositories.length
+        repositories.length > 0
           ? html`<ul class="status-counts" role="list">
         ${statuses.map(
           (status) => html`<li><pb-stat-tile .status=${status}
@@ -222,17 +229,23 @@ export class DashboardView extends CockpitView<DashboardData> {
 
   private filterPath(status?: RepositoryHealth) {
     const params = new URLSearchParams(this.search)
-    if (status) params.set('status', status)
-    else params.delete('status')
-    return params.size ? `/?${params}` : '/'
+    if (status) {
+      params.set('status', status)
+    } else {
+      params.delete('status')
+    }
+    return params.size > 0 ? `/?${params}` : '/'
   }
 
   protected override update(changed: PropertyValues) {
     let focused = this.shadowRoot?.activeElement
-    while (focused?.shadowRoot?.activeElement)
+    while (focused?.shadowRoot?.activeElement) {
       focused = focused.shadowRoot.activeElement
+    }
     super.update(changed)
-    if (focused instanceof HTMLElement) void this.restoreFocus(focused)
+    if (focused instanceof HTMLElement) {
+      void this.restoreFocus(focused)
+    }
   }
 
   private async restoreFocus(focused: HTMLElement) {
@@ -241,7 +254,9 @@ export class DashboardView extends CockpitView<DashboardData> {
       'pb-stat-tile, pb-needs-attention, pb-activity-feed, pb-repository-map',
     )
     await Promise.all(Array.from(widgets, (widget) => widget.updateComplete))
-    if (!this.isConnected || document.activeElement !== document.body) return
+    if (!this.isConnected || document.activeElement !== document.body) {
+      return
+    }
     const target = focused.isConnected
       ? focused
       : this.renderRoot.querySelector('h1')

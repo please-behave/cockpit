@@ -95,21 +95,25 @@ function ruleLabel(result: Result) {
 const teaserLimit = 160
 
 function teaser(description?: string) {
-  const text = description?.trim().replace(/\s+/g, ' ')
-  if (!text) return undefined
+  const text = description?.trim().replace(/\s+/gu, ' ')
+  if (!text) {
+    return
+  }
   const characters = Array.from(text)
   return characters.length > teaserLimit
-    ? characters
+    ? `${characters
         .slice(0, teaserLimit - 1)
         .join('')
-        .trimEnd() + '…'
+        .trimEnd()}…`
     : text
 }
 
 function ruleCell(result: Result) {
   const label = ruleLabel(result)
   const { rule } = result
-  if (!rule?.version) return label
+  if (!rule?.version) {
+    return label
+  }
   const description = teaser(result.description)
   const value = hasRegisteredVersion(result)
     ? html`<a data-route href=${rulePath(rule, rule.version)} aria-description=${ifDefined(description)}>${label}</a>`
@@ -125,7 +129,10 @@ type ResultGroup = DataTableGroup<ResultRow> & { rows: ResultRow[] }
 
 interface Detail {
   attestation: Attestation
-  sets: { binding: BoundRuleSet; registration?: RegisteredRuleSetVersion }[]
+  sets: {
+    binding: BoundRuleSet
+    registration: RegisteredRuleSetVersion | undefined
+  }[]
 }
 
 function versionKey({
@@ -189,7 +196,9 @@ function resultGroups({ attestation, sets }: Detail): ResultGroup[] {
         verificationCell(result.verification),
       ],
     }
-    for (const group of memberships ?? [fallback]) group.rows.push(row)
+    for (const group of memberships ?? [fallback]) {
+      group.rows.push(row)
+    }
   })
 
   return [
@@ -231,7 +240,7 @@ export class DetailView extends CockpitView<Detail> {
   ]
 
   declare attestationId: string
-  declare origin?: 'dashboard' | 'history'
+  declare origin: 'dashboard' | 'history' | undefined
 
   protected override async read(signal: AbortSignal): Promise<Detail> {
     const attestation = await getAttestation(this.attestationId, signal)
@@ -254,8 +263,9 @@ export class DetailView extends CockpitView<Detail> {
               if (
                 error instanceof ApiError &&
                 error.code === 'rule_set_not_found'
-              )
+              ) {
                 return []
+              }
               throw error
             },
           )
@@ -282,8 +292,9 @@ export class DetailView extends CockpitView<Detail> {
   }
 
   private backLink() {
-    if (!this.origin)
+    if (!this.origin) {
       return html`<p><a data-route href="/">Back to dashboard</a></p>`
+    }
     const history = this.origin === 'history'
     return html`<p><a href=${history ? '/attestations' : '/'} @click=${followHistoryBack}>
       ${history ? 'Back to attestations' : 'Back to dashboard'}

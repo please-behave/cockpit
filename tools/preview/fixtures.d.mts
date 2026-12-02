@@ -5,6 +5,20 @@ export function respond(
   | undefined
 export const statusPillLabels: readonly string[]
 
+export const reviewTargets: {
+  repository: string
+  release: string
+  attestation: string
+  attestationPassed: string
+  attestationError: string
+  attestationLong: string
+  advisoryReview: string
+  rule: string
+  ruleLong: string
+  ruleMissing: string
+  ruleSet: string
+}
+
 export const fixtureTargets: {
   latest: string
   repositoryOverview: string

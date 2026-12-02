@@ -27,14 +27,22 @@ const columns: readonly DataTableColumn[] = [
 
 const visibleBatch = 20
 const complianceConcurrency = 6
+const termSeparator = /\s+/u
 
-type RuleGroup = { key: string; label: string; rules: RegisteredRule[] }
+interface RuleGroup {
+  key: string
+  label: string
+  rules: RegisteredRule[]
+}
 type SetGroup = RuleGroup & {
   set: RegisteredRuleSet
   repositories: string[]
   incomplete: boolean
 }
-type Registry = { sets: SetGroup[]; local: RuleGroup[] }
+interface Registry {
+  sets: SetGroup[]
+  local: RuleGroup[]
+}
 
 function cursorFor({ source, path, id, version, scan }: RegistryCursor) {
   return JSON.stringify({ source, path, id, version, scan })
@@ -60,13 +68,21 @@ async function readPages<T extends RegistryCursor>(
 ) {
   const entries: T[] = []
   const cursors = new Set<string>()
-  let before = null
-  for (;;) {
+  let before: string | null = null
+  while (true) {
     const items: T[] = await page(before, signal)
     entries.push(...items)
-    if (items.length < rulePageSize) return entries
-    before = cursorFor(items[items.length - 1])
-    if (cursors.has(before)) throw new ApiError('ledger_unavailable')
+    if (items.length < rulePageSize) {
+      return entries
+    }
+    const last = items.at(-1)
+    if (!last) {
+      throw new ApiError('ledger_unavailable')
+    }
+    before = cursorFor(last)
+    if (cursors.has(before)) {
+      throw new ApiError('ledger_unavailable')
+    }
     cursors.add(before)
   }
 }
@@ -138,9 +154,9 @@ export class RulesView extends CockpitView<Registry> {
   protected override get headingVisible() {
     return false
   }
-  private query = ''
-  private kind = ''
-  private scope = ''
+  private query: string = ''
+  private kind: string = ''
+  private scope: string = ''
   private setLimit = visibleBatch
   private localLimit = visibleBatch
   private readonly ruleLimits = new Map<string, number>()
@@ -171,13 +187,16 @@ export class RulesView extends CockpitView<Registry> {
       }
       const local = new Map<string, RuleGroup>()
       for (const rule of rules) {
-        if (sets.length && rule.rule_sets === undefined)
+        if (sets.length > 0 && rule.rule_sets === undefined) {
           throw new ApiError('ledger_unavailable')
+        }
         if (rule.rule_sets?.length) {
           for (const membership of rule.rule_sets) {
             const group = groups.get(setKey(membership))
             // A registration can change between the two scans. Retry from fresh cursors.
-            if (!group) throw new ApiError('ledger_unavailable')
+            if (!group) {
+              throw new ApiError('ledger_unavailable')
+            }
             group.rules.push(rule)
           }
         } else {
@@ -213,8 +232,9 @@ export class RulesView extends CockpitView<Registry> {
       }
     } catch (error) {
       // The ledger can reject a cursor when an earlier registration becomes visible mid-scan.
-      if (error instanceof ApiError && error.code === 'invalid_query')
-        throw new ApiError('ledger_unavailable')
+      if (error instanceof ApiError && error.code === 'invalid_query') {
+        throw new ApiError('ledger_unavailable', { cause: error })
+      }
       throw error
     } finally {
       controller.abort()
@@ -225,7 +245,8 @@ export class RulesView extends CockpitView<Registry> {
     this[field] = (
       event.currentTarget as HTMLInputElement | HTMLSelectElement
     ).value
-    this.setLimit = this.localLimit = visibleBatch
+    this.setLimit = visibleBatch
+    this.localLimit = visibleBatch
     this.ruleLimits.clear()
     this.requestUpdate()
   }
@@ -241,13 +262,15 @@ export class RulesView extends CockpitView<Registry> {
         (term) => !groupFields.some((field) => field.includes(term)),
       )
       const rules = group.rules.filter((rule) => {
-        if (this.kind && this.kind !== rule.kind) return false
+        if (this.kind && this.kind !== rule.kind) {
+          return false
+        }
         const ruleFields = [rule.name, rule.id, rule.source]
         return unmatched.every((term) =>
           ruleFields.some((field) => field?.toLowerCase().includes(term)),
         )
       })
-      return rules.length || (!this.kind && unmatched.length === 0)
+      return rules.length > 0 || (!this.kind && unmatched.length === 0)
         ? [{ ...group, rules }]
         : []
     })
@@ -290,7 +313,7 @@ export class RulesView extends CockpitView<Registry> {
         <div class="group-content">
           ${setGroup?.set.description ? html`<p>${setGroup.set.description}</p>` : nothing}
           ${
-            rows.length
+            rows.length > 0
               ? html`
             <pb-data-table .label=${`Rules in ${group.label}`} .columns=${columns} .rows=${rows}
               row-header-column="0"></pb-data-table>
@@ -314,9 +337,11 @@ export class RulesView extends CockpitView<Registry> {
   }
 
   protected override content(data?: Registry) {
-    if (!data) return html``
+    if (!data) {
+      return html``
+    }
     const query = this.query.trim().toLowerCase()
-    const terms = query ? query.split(/\s+/) : []
+    const terms = query ? query.split(termSeparator) : []
     const sets = this.scope === 'local' ? [] : this.matching(data.sets, terms)
     const local = this.scope === 'set' ? [] : this.matching(data.local, terms)
     return html`
@@ -341,17 +366,17 @@ export class RulesView extends CockpitView<Registry> {
       </div>
       <p class="assistive" role="status">${countLabel(sets.length + local.length, 'matching group', 'matching groups')}</p>
       ${
-        sets.length || local.length
+        sets.length > 0 || local.length > 0
           ? nothing
           : html`
         <pb-empty-state
-          heading=${data.sets.length || data.local.length ? 'No matching rules' : 'No rules'}
-          message=${data.sets.length || data.local.length ? 'Try changing the search or filters.' : 'No rules or Rule Sets have been registered yet.'}>
+          heading=${data.sets.length > 0 || data.local.length > 0 ? 'No matching rules' : 'No rules'}
+          message=${data.sets.length > 0 || data.local.length > 0 ? 'Try changing the search or filters.' : 'No rules or Rule Sets have been registered yet.'}>
         </pb-empty-state>
       `
       }
       ${
-        sets.length
+        sets.length > 0
           ? html`
         <section aria-labelledby="set-heading">
           <h2 id="set-heading">Rule Sets</h2>
@@ -360,7 +385,7 @@ export class RulesView extends CockpitView<Registry> {
             repeat(
               sets.slice(0, this.setLimit),
               (group) => group.key,
-              (group) => this.renderGroup(group, !!query),
+              (group) => this.renderGroup(group, Boolean(query)),
             ),
           )}
           ${
@@ -376,7 +401,7 @@ export class RulesView extends CockpitView<Registry> {
           : nothing
       }
       ${
-        local.length
+        local.length > 0
           ? html`
         <section aria-labelledby="local-heading">
           <h2 id="local-heading">Local rules</h2>
@@ -385,7 +410,7 @@ export class RulesView extends CockpitView<Registry> {
             repeat(
               local.slice(0, this.localLimit),
               (group) => group.key,
-              (group) => this.renderGroup(group, !!query),
+              (group) => this.renderGroup(group, Boolean(query)),
             ),
           )}
           ${

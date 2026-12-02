@@ -6,6 +6,7 @@ const frontend = createRequire(
   new URL('../../../frontend/package.json', import.meta.url),
 )
 const { parseSync, Visitor } = await import(frontend.resolve('vite'))
+const unsafeHtmlImport = /^lit(?:-html)?\/directives\/unsafe-html(?:\.js)?$/u
 
 const forbidden = new Set([
   'innerHTML',
@@ -15,8 +16,12 @@ const forbidden = new Set([
 ])
 
 function propertyName(node, computed) {
-  if (node.type === 'Identifier' && !computed) return node.name
-  if (node.type === 'Literal') return node.value
+  if (node.type === 'Identifier' && !computed) {
+    return node.name
+  }
+  if (node.type === 'Literal') {
+    return node.value
+  }
   if (node.type === 'TemplateLiteral' && node.expressions.length === 0) {
     return node.quasis[0].value.cooked
   }
@@ -37,8 +42,10 @@ for (const file of globSync('**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}', {
   const path = join(root, file)
   const code = readFileSync(path, 'utf8')
   const { program, errors } = parseSync(path, code)
-  if (errors.length) {
-    for (const error of errors) console.error(path, error.message)
+  if (errors.length > 0) {
+    for (const error of errors) {
+      console.error(path, error.message)
+    }
     process.exitCode = 2
     continue
   }
@@ -46,22 +53,30 @@ for (const file of globSync('**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}', {
   function report(node, api) {
     const line = code.slice(0, node.start).split('\n').length
     console.error(`${path}:${line}: forbidden HTML API ${api}`)
-    if (process.exitCode !== 2) process.exitCode = 1
+    if (process.exitCode !== 2) {
+      process.exitCode = 1
+    }
   }
 
   new Visitor({
     Identifier(node) {
-      if (forbidden.has(node.name)) report(node, node.name)
+      if (forbidden.has(node.name)) {
+        report(node, node.name)
+      }
     },
     MemberExpression(node) {
       const name = propertyName(node.property, node.computed)
-      if (node.property.type !== 'Identifier' && forbidden.has(name))
+      if (node.property.type !== 'Identifier' && forbidden.has(name)) {
         report(node.property, name)
-      if (name === 'write' && isDocument(node.object))
+      }
+      if (name === 'write' && isDocument(node.object)) {
         report(node.property, 'document.write')
+      }
     },
     VariableDeclarator(node) {
-      if (node.id.type !== 'ObjectPattern' || !isDocument(node.init)) return
+      if (node.id.type !== 'ObjectPattern' || !isDocument(node.init)) {
+        return
+      }
       for (const property of node.id.properties) {
         if (
           property.type === 'Property' &&
@@ -72,10 +87,7 @@ for (const file of globSync('**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}', {
       }
     },
     Literal(node) {
-      if (
-        typeof node.value === 'string' &&
-        /^lit(?:-html)?\/directives\/unsafe-html(?:\.js)?$/.test(node.value)
-      ) {
+      if (typeof node.value === 'string' && unsafeHtmlImport.test(node.value)) {
         report(node, 'unsafeHTML')
       }
     },

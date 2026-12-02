@@ -12,13 +12,15 @@ const zonedTime = new Intl.DateTimeFormat(undefined, {
   timeStyle: 'long',
 })
 
+const sourceFraction =
+  /T\d{2}:\d{2}:\d{2}(?<fraction>\.\d+)(?:Z|[+-]\d{2}:?\d{2})$/iu
+const isoFraction = /\.\d{3}Z$/u
+
 export function describeTime(date: Date, value?: string) {
   // Date only retains milliseconds. Keep the source's fractional seconds in UTC.
-  const fraction = value?.match(
-    /T\d{2}:\d{2}:\d{2}(\.\d+)(?:Z|[+-]\d{2}:?\d{2})$/i,
-  )?.[1]
+  const fraction = value?.match(sourceFraction)?.groups?.fraction
   const iso = date.toISOString()
-  const utc = fraction ? iso.replace(/\.\d{3}Z$/, `${fraction}Z`) : iso
+  const utc = fraction ? iso.replace(isoFraction, `${fraction}Z`) : iso
   return `${zonedTime.format(date)} · ${utc} (UTC)`
 }
 

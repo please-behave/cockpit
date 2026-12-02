@@ -34,8 +34,11 @@ export function watchSystemTheme(listener: () => void): () => void {
 /** Sets `data-theme` for a stored choice and leaves the system theme in charge otherwise. */
 export function applyStoredTheme() {
   const theme = storedTheme()
-  if (theme) document.documentElement.dataset.theme = theme
-  else delete document.documentElement.dataset.theme
+  if (theme) {
+    document.documentElement.dataset.theme = theme
+  } else {
+    delete document.documentElement.dataset.theme
+  }
 }
 
 export function chooseTheme(theme: Theme) {

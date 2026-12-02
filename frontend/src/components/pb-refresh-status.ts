@@ -152,7 +152,7 @@ export class RefreshStatus extends LitElement {
 
   constructor() {
     super()
-    this.updatedAt = new Date(NaN)
+    this.updatedAt = new Date(Number.NaN)
     this.busy = false
     this.interval = defaultRefreshInterval
     this.cycleStart = Date.now()
@@ -171,10 +171,13 @@ export class RefreshStatus extends LitElement {
   protected override updated(changed: PropertyValues<this>) {
     const root = this.shadowRoot!
     if (
-      !(changed.has('cycleStart') || changed.has('interval')) ||
-      !root.adoptedStyleSheets
-    )
+      !(
+        (changed.has('cycleStart') || changed.has('interval')) &&
+        root.adoptedStyleSheets
+      )
+    ) {
       return
+    }
 
     if (!this.arcTiming) {
       const sheet = new CSSStyleSheet()
@@ -199,7 +202,9 @@ export class RefreshStatus extends LitElement {
   }
 
   private refresh() {
-    if (!this.busy) this.dispatchEvent(new CustomEvent('refresh'))
+    if (!this.busy) {
+      this.dispatchEvent(new CustomEvent('refresh'))
+    }
   }
 
   override render() {

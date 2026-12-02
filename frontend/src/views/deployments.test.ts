@@ -88,16 +88,16 @@ test('shows all pages grouped by target with the worst evidence first', async ()
   ])
   const groups = [...grid.querySelectorAll('tbody')]
   expect(groups.length).toBeGreaterThan(100)
-  const group = groups[0]
-  const heading = group.querySelector('th[scope="rowgroup"]')!
-  expect(heading.textContent).toContain(owner + ' · production')
+  const [group] = groups
+  const heading = group!.querySelector('th[scope="rowgroup"]')!
+  expect(heading.textContent).toContain(`${owner} · production`)
   expect(heading.querySelector('pb-status-pill')).toHaveProperty(
     'status',
     'ERROR',
   )
   expect(heading.textContent).toContain('1 of 4 deployments')
   expect(
-    [...group.querySelectorAll('td pb-status-pill')].map(
+    [...group!.querySelectorAll('td pb-status-pill')].map(
       (pill) => (pill as StatusPill).status,
     ),
   ).toEqual(['ERROR', 'FAIL', 'No evidence', 'PASS'])
@@ -119,17 +119,17 @@ test('shows all pages grouped by target with the worst evidence first', async ()
     ),
   ).toBe(true)
   expect(
-    rows(root).some((row) => row.cells[2].textContent!.includes('<img')),
+    rows(root).some((row) => row.cells[2]!.textContent!.includes('<img')),
   ).toBe(true)
   expect(grid.querySelector('img')).toBeNull()
-  const pass = group.rows[group.rows.length - 1]
-  expect(pass.cells[0].querySelector('a')?.getAttribute('href')).toBe(
+  const pass = group!.rows[group!.rows.length - 1]
+  expect(pass!.cells[0]!.querySelector('a')?.getAttribute('href')).toBe(
     repositoryPath(repository),
   )
-  expect(pass.cells[2].querySelector('a')?.getAttribute('href')).toBe(
+  expect(pass!.cells[2]!.querySelector('a')?.getAttribute('href')).toBe(
     releasePath(repository, '2.0'),
   )
-  const summary = pass.querySelector<RuleSetSummary>('pb-rule-set-summary')!
+  const summary = pass!.querySelector<RuleSetSummary>('pb-rule-set-summary')!
   await summary.updateComplete
   expect(summary.shadowRoot?.querySelector('button')?.textContent).toBe(
     '2 Rule Sets',
@@ -144,7 +144,7 @@ test('shows all pages grouped by target with the worst evidence first', async ()
   expect(chips.map((chip) => chip.href)).toEqual(
     summary.sets.map((set) => ruleSetPath(set, set.version)),
   )
-  const time = pass.querySelector<RelativeTime>('pb-relative-time')!
+  const time = pass!.querySelector<RelativeTime>('pb-relative-time')!
   await time.updateComplete
   expect(time.shadowRoot?.querySelector('time')?.dateTime).toBe(time.value)
 
@@ -153,13 +153,13 @@ test('shows all pages grouped by target with the worst evidence first', async ()
     commit.description.slice(0, 7),
   )
   const missing = rows(root).find(
-    (row) => row.cells[2].textContent?.trim() === 'v3.0',
+    (row) => row.cells[2]!.textContent?.trim() === 'v3.0',
   )!
   expect(missing.querySelector('pb-status-pill')).toHaveProperty(
     'status',
     'release not recorded',
   )
-  expect(missing.cells[2].querySelector('a')).toBeNull()
+  expect(missing.cells[2]!.querySelector('a')).toBeNull()
   expect(missing.querySelector('pb-rule-set-summary')).toHaveProperty(
     'sets',
     [],
@@ -191,10 +191,10 @@ test('changes grouping and combines labelled filters without losing focus', asyn
   const selects = [...root.querySelectorAll('select')]
   expect(
     selects.map((control) =>
-      control.labels?.[0].firstChild?.textContent?.trim(),
+      control.labels?.[0]?.firstChild?.textContent?.trim(),
     ),
   ).toEqual(['Group by', 'Target', 'Repository', 'Evidence status'])
-  expect([...selects[3].options].map((option) => option.textContent)).toEqual([
+  expect([...selects[3]!.options].map((option) => option.textContent)).toEqual([
     'All evidence statuses',
     'Error',
     'Fail',
@@ -202,7 +202,7 @@ test('changes grouping and combines labelled filters without losing focus', asyn
     'No evidence',
     'Pass',
   ])
-  expect(selects[0].value).toBe('target')
+  expect(selects[0]!.value).toBe('target')
 
   async function change(control: HTMLSelectElement, value: string) {
     control.focus()
@@ -214,7 +214,7 @@ test('changes grouping and combines labelled filters without losing focus', asyn
     expect(control.value).toBe(value)
   }
 
-  await change(selects[0], 'repository')
+  await change(selects[0]!, 'repository')
   const grid = table(root)!.shadowRoot!
   expect(grid.querySelector('thead th')?.textContent?.trim()).toBe('Target')
   const heading = grid.querySelector(
@@ -228,32 +228,32 @@ test('changes grouping and combines labelled filters without losing focus', asyn
   ).toBe('acme/')
   const repositoryGroup = heading.closest('tbody')!
   expect(repositoryGroup.rows.length).toBeGreaterThan(100)
-  expect(repositoryGroup.rows[1].cells[0].textContent?.trim()).toBe(
-    owner + ' · rollback',
+  expect(repositoryGroup.rows[1]!.cells[0]!.textContent?.trim()).toBe(
+    `${owner} · rollback`,
   )
-  await change(selects[1], production)
+  await change(selects[1]!, production)
   expect(statuses(root)).toEqual(['ERROR', 'FAIL', 'No evidence', 'PASS'])
-  await change(selects[2], repository)
+  await change(selects[2]!, repository)
   expect(statuses(root)).toEqual(['PASS'])
   expect(root.querySelector('[role="status"]')?.textContent).toBe(
     '1 matching deployment',
   )
-  await change(selects[3], 'No evidence')
+  await change(selects[3]!, 'No evidence')
   expect(root.querySelector('pb-empty-state')?.getAttribute('heading')).toBe(
     'No matching deployments',
   )
   expect(root.querySelector('[role="status"]')?.textContent).toBe(
     '0 matching deployments',
   )
-  await change(selects[2], '')
+  await change(selects[2]!, '')
   expect(statuses(root)).toEqual(['No evidence'])
   expect(
     table(root)?.shadowRoot?.querySelector(
       'th[scope="rowgroup"] pb-status-pill',
     ),
   ).toHaveProperty('status', 'No evidence')
-  await change(selects[1], '')
-  await change(selects[3], 'release not recorded')
+  await change(selects[1]!, '')
+  await change(selects[3]!, 'release not recorded')
   expect(statuses(root)).toEqual([
     'release not recorded',
     'release not recorded',
@@ -281,7 +281,9 @@ test('refreshes every deployment page while keeping grouping, filters and eviden
   const fetch = vi.fn(async (path: string) => {
     const { body, status } = respond(path)!
     const query = new URL(path, window.location.origin).searchParams
-    if (fail && query.has('before')) return Response.json({}, { status: 503 })
+    if (fail && query.has('before')) {
+      return Response.json({}, { status: 503 })
+    }
     const entries = (body as Deployment[]).map((entry) =>
       entry.repository === repository && entry.version === '2.0'
         ? { ...entry, version }
@@ -293,10 +295,10 @@ test('refreshes every deployment page while keeping grouping, filters and eviden
   const { app, view, root } = await open()
   await vi.waitFor(() => expect(rows(root)).toHaveLength(115))
   const [grouping, target] = root.querySelectorAll('select')
-  grouping.value = 'repository'
-  grouping.dispatchEvent(new Event('change'))
-  target.value = production
-  target.dispatchEvent(new Event('change'))
+  grouping!.value = 'repository'
+  grouping!.dispatchEvent(new Event('change'))
+  target!.value = production
+  target!.dispatchEvent(new Event('change'))
   await view.updateComplete
   await table(root)!.updateComplete
   const grid = table(root)!.shadowRoot!
@@ -315,8 +317,8 @@ test('refreshes every deployment page while keeping grouping, filters and eviden
     ).not.toBeNull(),
   )
   expect(grid.querySelector('thead th')?.textContent?.trim()).toBe('Target')
-  expect(grouping.value).toBe('repository')
-  expect(target.value).toBe(production)
+  expect(grouping!.value).toBe('repository')
+  expect(target!.value).toBe(production)
   expect(statuses(root)).toEqual(order)
 
   version = '2.2'

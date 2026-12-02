@@ -1,5 +1,6 @@
 import { css, html, nothing, type CSSResult, type TemplateResult } from 'lit'
 import {
+  ApiError,
   registeredRuleSetVersions,
   ruleSetCompliance,
   type RegisteredRuleSetVersion,
@@ -22,7 +23,7 @@ import {
 } from './registry-version'
 import { rulePath } from './router'
 
-type RuleSetDetail = {
+interface RuleSetDetail {
   versions: RegisteredRuleSetVersion[]
   repositories: RuleSetCompliance[]
 }
@@ -33,8 +34,10 @@ const entries = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : []
 
 function object(value: unknown): Record<string, unknown> | undefined {
-  if (value && typeof value === 'object' && !Array.isArray(value))
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
     return value as Record<string, unknown>
+  }
+  return undefined
 }
 
 function field(label: string, value: unknown) {
@@ -43,7 +46,7 @@ function field(label: string, value: unknown) {
 }
 
 function listField(label: string, values: (string | TemplateResult)[]) {
-  return values.length
+  return values.length > 0
     ? {
         term: label,
         description: html`<ul>${values.map((value) => html`<li>${value}</li>`)}</ul>`,
@@ -93,7 +96,7 @@ function knowledgeDocument(knowledge: Record<string, unknown> = {}) {
         .filter((value) => value !== undefined),
     ),
   ].filter((value) => value !== undefined)
-  return fields.length
+  return fields.length > 0
     ? html`<h3>Knowledge</h3><pb-key-value prose .items=${fields}></pb-key-value>`
     : nothing
 }
@@ -140,12 +143,14 @@ function memberList(version: RegisteredRuleSetVersion) {
     const record = object(entry)
     const id = text(record?.rule)
     const role = text(record?.role)
-    if (id && role) roles.set(id, role)
+    if (id && role) {
+      roles.set(id, role)
+    }
   }
   return html`
     <h3>Members</h3>
     ${
-      version.members.length
+      version.members.length > 0
         ? html`<pb-data-table label="Member rules" .columns=${memberColumns}
       row-header-column="0" .rows=${version.members.map((member) => memberRow(member, roles.get(member.id) ?? ''))}>
     </pb-data-table>`
@@ -159,7 +164,7 @@ function repositoryList(repositories: RuleSetCompliance[]) {
     <section aria-labelledby="repositories">
       <pb-section><h2 slot="heading" id="repositories">Repositories at check</h2></pb-section>
       ${
-        repositories.length
+        repositories.length > 0
           ? html`<ul class="repositories" role="list">
         ${repositories.map(
           (binding) => html`<li>
@@ -168,9 +173,9 @@ function repositoryList(repositories: RuleSetCompliance[]) {
               <span>Version ${binding.version}</span>
               <pb-status-pill .status=${binding.complete ? 'Complete' : 'Incomplete'}></pb-status-pill>
             </div>
-            ${!binding.registered ? html`<p>Version is unregistered.</p>` : nothing}
+            ${binding.registered ? nothing : html`<p>Version is unregistered.</p>`}
             ${
-              !binding.complete && binding.non_passing_members.length
+              !binding.complete && binding.non_passing_members.length > 0
                 ? html`<ul class="non-passing" aria-label="Non-passing rules">
               ${binding.non_passing_members.map(
                 (member) => html`<li>
@@ -228,7 +233,11 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
   protected override async read(signal: AbortSignal): Promise<RuleSetDetail> {
     const query = new URLSearchParams(this.search)
     const versions = await registeredRuleSetVersions(query, signal)
-    const repositories = await ruleSetCompliance(versions[0], signal)
+    const [first] = versions
+    if (!first) {
+      throw new ApiError('request_failed')
+    }
+    const repositories = await ruleSetCompliance(first, signal)
     return { versions, repositories }
   }
 

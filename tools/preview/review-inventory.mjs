@@ -3,8 +3,15 @@ import { children, composedParent } from './review-metrics.mjs'
 const controls =
   'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]'
 const visitedElements = new Set(['script', 'style', 'svg', 'template'])
-const versionNumber = /(?:v)?[0-9]+(?:\.[0-9]+)+(?:[-+][\w.-]+)?$/i
-const normalize = (text) => text.trim().replace(/\s+/g, ' ')
+const versionNumber = /(?:v)?[0-9]+(?:\.[0-9]+)+(?:[-+][\w.-]+)?$/iu
+const attestationPath = /^\/attestations\/[^/]+$/u
+const relativeTime = /(?:\bago|^just now$)/u
+const duration = /^(?:\d+ (?:days?|hours?|minutes?)|less than a minute)$/u
+const isoTimestamp = /^\d{4}-\d{2}-\d{2}T/u
+const prefixedVersion = /^v\d/iu
+const numericVersion = /^\d/u
+const versionLabel = /^Version v?\d/u
+const normalize = (text) => text.trim().replace(/\s+/gu, ' ')
 const localTime = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
   timeStyle: 'long',
@@ -17,8 +24,9 @@ function* rendered(root, omitted) {
       visitedElements.has(element.localName) ||
       element.hidden ||
       omitted?.has(element)
-    )
+    ) {
       continue
+    }
     yield element
     yield* rendered(element, omitted)
   }
@@ -34,16 +42,21 @@ function visible(element, style) {
 
 function label(element) {
   const selected = element.selectedOptions?.[0]
-  if (selected) return normalize(selected.textContent)
+  if (selected) {
+    return normalize(selected.textContent)
+  }
   function read(node) {
-    if (node.nodeType === 3) return node.data
+    if (node.nodeType === 3) {
+      return node.data
+    }
     if (
       node.nodeType !== 1 ||
       node.hidden ||
       visitedElements.has(node.localName) ||
       node.matches('.assistive')
-    )
+    ) {
       return ''
+    }
     const separator = node.matches('div, p, li, dd, dt') ? ' ' : ''
     return separator + [...children(node)].map(read).join('') + separator
   }
@@ -52,12 +65,21 @@ function label(element) {
 
 function objectType(element) {
   const target = element.pathname
-  if (target === '/rules/detail') return 'Rule'
-  if (target === '/rule-sets/detail') return 'Rule Set'
-  if (target === '/repositories/detail' || target === '/releases/repository')
+  if (target === '/rules/detail') {
+    return 'Rule'
+  }
+  if (target === '/rule-sets/detail') {
+    return 'Rule Set'
+  }
+  if (target === '/repositories/detail' || target === '/releases/repository') {
     return 'Repository'
-  if (target === '/releases/detail') return 'Release'
-  if (/^\/attestations\/[^/]+$/.test(target ?? '')) return 'Attestation'
+  }
+  if (target === '/releases/detail') {
+    return 'Release'
+  }
+  if (attestationPath.test(target ?? '')) {
+    return 'Attestation'
+  }
 }
 
 function form(element) {
@@ -73,8 +95,9 @@ function form(element) {
   ) {
     return ['Outcomes', 'Repository health']
   }
-  if (element.matches('pb-badge'))
+  if (element.matches('pb-badge')) {
     return ['Classifications', element.getAttribute('tone') ?? 'Plain badge']
+  }
   if (
     element.matches('.chip') &&
     element.getRootNode().host?.matches('pb-rule-set-summary')
@@ -82,7 +105,9 @@ function form(element) {
     return ['Object references', 'Rule Set summary']
   }
   const type = objectType(element)
-  if (type) return ['Object references', type]
+  if (type) {
+    return ['Object references', type]
+  }
 }
 
 function border(style) {
@@ -95,7 +120,9 @@ function border(style) {
 }
 
 function versionFormat(text, version) {
-  if (!version || !text.endsWith(version)) return 'no version'
+  if (!(version && text.endsWith(version))) {
+    return 'no version'
+  }
   const prefix = text.slice(0, -version.length)
   const separator = prefix.endsWith(' · ')
     ? 'middle dot'
@@ -110,21 +137,31 @@ function versionFormat(text, version) {
 }
 
 function timeFormat(element, text, host) {
-  if (host?.matches('pb-refresh-status')) return 'Refresh age'
-  if (/(?:\bago|^just now$)/.test(text)) return 'Relative'
-  if (/^(?:\d+ (?:days?|hours?|minutes?)|less than a minute)$/.test(text))
+  if (host?.matches('pb-refresh-status')) {
+    return 'Refresh age'
+  }
+  if (relativeTime.test(text)) {
+    return 'Relative'
+  }
+  if (duration.test(text)) {
     return 'Duration'
+  }
   const date = new Date(element.getAttribute('datetime') ?? '')
-  if (Number.isNaN(date.getTime())) return 'Unparsed'
-  if (text === normalize(localTime.format(date)))
+  if (Number.isNaN(date.getTime())) {
+    return 'Unparsed'
+  }
+  if (text === normalize(localTime.format(date))) {
     return 'Local date and time with seconds and zone'
-  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) return 'ISO timestamp'
+  }
+  if (isoTimestamp.test(text)) {
+    return 'ISO timestamp'
+  }
   return 'Other time format'
 }
 
 function collectFormats(element, add) {
   const type = objectType(element)
-  const host = element.getRootNode().host
+  const { host } = element.getRootNode()
   if (
     element.localName === 'time' ||
     (element.localName === 'span' && host?.matches('pb-time, pb-relative-time'))
@@ -152,16 +189,17 @@ function collectFormats(element, add) {
   ) {
     const text = label(element)
     const format =
-      /^v\d/i.test(text) && versionNumber.test(text)
+      prefixedVersion.test(text) && versionNumber.test(text)
         ? 'v prefix'
-        : /^\d/.test(text) && versionNumber.test(text)
+        : numericVersion.test(text) && versionNumber.test(text)
           ? 'number'
           : 'free text'
     add('Version formats', `Release · ${format}`, text)
   } else if (element.matches('h2, h3, .facts > span, .repositories li span')) {
     const text = label(element)
-    if (/^Version v?\d/.test(text))
+    if (versionLabel.test(text)) {
       add('Version formats', 'Registry · Version label', text)
+    }
   }
 }
 
@@ -187,20 +225,25 @@ function focusForProbe(trigger, popup) {
   const original = Object.getOwnPropertyDescriptor(trigger, 'scrollIntoView')
   Object.defineProperty(trigger, 'scrollIntoView', {
     configurable: true,
-    value: () => {},
+    value: () => undefined,
   })
   try {
     trigger.focus({ preventScroll: true })
   } finally {
-    if (original) Object.defineProperty(trigger, 'scrollIntoView', original)
-    else delete trigger.scrollIntoView
+    if (original) {
+      Object.defineProperty(trigger, 'scrollIntoView', original)
+    } else {
+      Reflect.deleteProperty(trigger, 'scrollIntoView')
+    }
   }
 }
 
 export const volumeSampleSize = 20
 
 export function omittedVolumeEntries(entries) {
-  if (entries.length <= volumeSampleSize) return new Set()
+  if (entries.length <= volumeSampleSize) {
+    return new Set()
+  }
   const included = new Set(
     Array.from(
       { length: volumeSampleSize },
@@ -217,12 +260,15 @@ export async function inventory(document, omitted) {
   const groups = new Map()
   const styles = new WeakMap()
   const style = (element) => {
-    if (!styles.has(element))
+    if (!styles.has(element)) {
       styles.set(element, document.defaultView.getComputedStyle(element))
+    }
     return styles.get(element)
   }
   function add(category, name, example) {
-    if (!example) return
+    if (!example) {
+      return
+    }
     const key = JSON.stringify(
       category === 'Repeated popups'
         ? [category, name, example]
@@ -236,7 +282,9 @@ export async function inventory(document, omitted) {
   function collect(root) {
     const interactive = []
     for (const element of rendered(root, omitted)) {
-      if (seen.has(element) || !visible(element, style)) continue
+      if (seen.has(element) || !visible(element, style)) {
+        continue
+      }
       seen.add(element)
       const entry = form(element)
       if (entry) {
@@ -290,7 +338,9 @@ export async function inventory(document, omitted) {
         const control = node.hasAttribute('external-trigger')
           ? target?.querySelector('slot')?.assignedElements()[0]
           : target?.querySelector('button, .value')
-        if (control === trigger) wrapper = target
+        if (control === trigger) {
+          wrapper = target
+        }
       }
       title ??= node.getAttribute('title') ?? undefined
     }
@@ -304,7 +354,9 @@ export async function inventory(document, omitted) {
       add('Repeated popups', 'Native title', visibleText)
     }
     function pointer(type) {
-      if (!wrapper) return
+      if (!wrapper) {
+        return
+      }
       const rect = trigger.getBoundingClientRect()
       wrapper.dispatchEvent(
         new view.PointerEvent(type, {
@@ -315,12 +367,16 @@ export async function inventory(document, omitted) {
       )
     }
     const readPopup = () => {
-      if (!popup || popup.hidden) return false
+      if (!popup || popup.hidden) {
+        return false
+      }
       const message = label(popup)
       if (message && message === visibleText && !overflows(trigger, style)) {
         add('Repeated popups', 'Cockpit popup', visibleText)
       }
-      for (const control of collect(popup)) inspect(control)
+      for (const control of collect(popup)) {
+        inspect(control)
+      }
       return true
     }
     focusForProbe(trigger, popup)
@@ -347,13 +403,16 @@ export async function inventory(document, omitted) {
     for (const trigger of collect(document.body)) {
       inspect(trigger)
       // Keep the sheet responsive while probing large fixture frames.
-      if (probed % 32 === 0)
+      if (probed % 32 === 0) {
         await new Promise((resolve) => setTimeout(resolve, 0))
+      }
     }
-    while (pending.length) {
+    while (pending.length > 0) {
       const waiting = pending.splice(0)
       await new Promise((resolve) => setTimeout(resolve, 120))
-      waiting.forEach((read) => read())
+      for (const read of waiting) {
+        read()
+      }
     }
   } finally {
     active?.focus({ preventScroll: true })

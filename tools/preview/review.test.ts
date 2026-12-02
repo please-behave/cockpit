@@ -32,7 +32,7 @@ test('the manifest covers every router pattern with a working fixture address', 
     expect(
       viewManifest.some(
         ({ path, selector }: { path: string; selector: string }) => {
-          const pathname = path.split('?')[0]
+          const pathname = path.split('?')[0] ?? ''
           return (
             (typeof pattern === 'string'
               ? pathname === pattern
@@ -59,15 +59,15 @@ test('the manifest covers every router pattern with a working fixture address', 
       route.view === 'rule' ||
       route.view === 'rule-set'
     ) {
-      expect(respond('/v1' + path)?.status, path).toBe(
+      expect(respond(`/v1${path}`)?.status, path).toBe(
         selector === 'pb-error-state' ? 404 : 200,
       )
     }
     if (route.view === 'repository') {
       const query = new URLSearchParams({ repository: route.repository })
-      expect(respond('/v1/releases?' + query)?.body, path).not.toEqual([])
-      expect(respond('/v1/deployments?' + query)?.body, path).not.toEqual([])
-      expect(respond('/v1/attestations?' + query)?.body, path).not.toEqual([])
+      expect(respond(`/v1/releases?${query}`)?.body, path).not.toEqual([])
+      expect(respond(`/v1/deployments?${query}`)?.body, path).not.toEqual([])
+      expect(respond(`/v1/attestations?${query}`)?.body, path).not.toEqual([])
     }
   }
 })
@@ -205,18 +205,16 @@ test('measures nested scroll overflow through shadow roots and accounts for vert
               : 'visible',
       }) as CSSStyleDeclaration,
   )
+  const createRange = page.createRange.bind(page)
   vi.spyOn(page, 'createRange').mockImplementation(() => {
-    let text: Node
-    return {
-      selectNodeContents(node: Node) {
-        text = node
-      },
-      getClientRects() {
-        return text === first.firstChild
+    const range = createRange()
+    Object.defineProperty(range, 'getClientRects', {
+      value: () =>
+        range.startContainer === first.firstChild
           ? [rect(24, 39), rect(43, 58)]
-          : [rect(64, 79)]
-      },
-    } as Range
+          : [rect(64, 79)],
+    })
+    return range
   })
 
   try {
@@ -275,12 +273,17 @@ test.each([true, false])(
     const frame = document.createElement('iframe')
     const result = withMeasurementFrame(parent, frame, async () => {
       expect(frame.parentElement).toBe(parent)
-      if (!success) throw new Error('Measurement failed')
+      if (!success) {
+        throw new Error('Measurement failed')
+      }
       return 42
     })
     frame.dispatchEvent(new Event('load'))
-    if (success) await expect(result).resolves.toBe(42)
-    else await expect(result).rejects.toThrow('Measurement failed')
+    if (success) {
+      await expect(result).resolves.toBe(42)
+    } else {
+      await expect(result).rejects.toThrow('Measurement failed')
+    }
     expect(parent.childElementCount).toBe(0)
   },
 )
@@ -292,14 +295,14 @@ test('volume inventory skips styles and controls in omitted rows and samples acr
   const rows = Array.from({ length: 75 }, (_, index) => {
     const row = fixture.appendChild(document.createElement('div'))
     row.appendChild(document.createElement('button')).textContent =
-      'Row ' + index
+      `Row ${index}`
     return row
   })
   fixture.prepend(document.createElement('button'))
   expect(omittedVolumeEntries(rows.slice(0, 3)).size).toBe(0)
   const omitted: Set<Element> = omittedVolumeEntries(rows)
   expect(omitted.size).toBe(rows.length - volumeSampleSize)
-  expect(omitted.has(rows[0])).toBe(false)
+  expect(omitted.has(rows[0]!)).toBe(false)
   expect(omitted.has(rows.at(-1)!)).toBe(false)
 
   vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([
@@ -333,19 +336,17 @@ test('only labels the deliberate fixture responses as expected', () => {
       'Failed dashboard activity read',
     ],
     ['/v1/attestations?preview=error', 'Attestation list error'],
+    [`/v1/rules/detail${identity}checks%2Fmissing&id=missing`, 'Missing rule'],
     [
-      '/v1/rules/detail' + identity + 'checks%2Fmissing&id=missing',
-      'Missing rule',
-    ],
-    [
-      '/v1/rule-sets/detail' + identity + 'sets%2Fmissing&id=unregistered-set',
+      `/v1/rule-sets/detail${identity}sets%2Fmissing&id=unregistered-set`,
       'Unregistered Rule Set',
     ],
-  ]
-  for (const [url, reason] of expected)
+  ] as const
+  for (const [url, reason] of expected) {
     expect(respond(url)?.expectedError).toBe(reason)
+  }
   expect(
-    respond('/v1/rules/detail' + identity + 'checks%2Ftypo&id=missing')
+    respond(`/v1/rules/detail${identity}checks%2Ftypo&id=missing`)
       ?.expectedError,
   ).toBeUndefined()
   expect(respond('/v1/releases?preview=error')?.expectedError).toBeUndefined()
@@ -370,13 +371,13 @@ test('distinguishes a marked HTTP failure from other console messages', async ()
     .mockResolvedValueOnce({
       ok: false,
       status: 404,
-      url: origin + '/v1/rules/detail',
+      url: `${origin}/v1/rules/detail`,
       headers: expectedHeaders,
     })
     .mockResolvedValueOnce({
       ok: false,
       status: 404,
-      url: origin + '/v1/unknown',
+      url: `${origin}/v1/unknown`,
       headers: new Headers(),
     })
     .mockResolvedValueOnce({

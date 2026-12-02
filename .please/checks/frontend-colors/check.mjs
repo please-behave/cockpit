@@ -9,7 +9,7 @@ const { parse } = frontend('postcss')
 const { transform } = frontend('lightningcss')
 
 const literal =
-  /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{4}|[\da-f]{3})\b|\b(?:rgba?|hsla?|hwb|(?:ok)?lab|(?:ok)?lch|color|device-cmyk)\(/gi
+  /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{4}|[\da-f]{3})\b|\b(?:rgba?|hsla?|hwb|(?:ok)?lab|(?:ok)?lch|color|device-cmyk)\(/giu
 
 const root = process.argv[2] ?? 'frontend/src'
 for (const file of globSync(
@@ -28,8 +28,9 @@ for (const file of globSync(
   }
 
   function checkText(text, offset = 0) {
-    for (const match of text.matchAll(literal))
+    for (const match of text.matchAll(literal)) {
       report(offset + match.index, match[0])
+    }
   }
 
   function checkStyles(css, offset = 0) {
@@ -52,7 +53,9 @@ for (const file of globSync(
       const valueStart =
         start + declaration.prop.length + declaration.raws.between.length
       checkText(declaration.value, valueStart)
-      if (declaration.value.match(literal)) return
+      if (declaration.value.match(literal)) {
+        return
+      }
 
       let namedColor = false
       transform({
@@ -61,11 +64,15 @@ for (const file of globSync(
         errorRecovery: true,
         visitor: {
           Color(color) {
-            if (color.type !== 'currentcolor') namedColor = true
+            if (color.type !== 'currentcolor') {
+              namedColor = true
+            }
           },
         },
       })
-      if (namedColor) report(start, declaration.value)
+      if (namedColor) {
+        report(start, declaration.value)
+      }
     })
   }
 
@@ -75,13 +82,13 @@ for (const file of globSync(
   }
 
   let end = 0
-  for (const match of source.matchAll(/\bcss`([^`]*)`/g)) {
+  for (const match of source.matchAll(/\bcss`(?<content>[^`]*)`/gu)) {
     checkText(source.slice(end, match.index), end)
     // Lit interpolations supply already-defined style values, not CSS syntax.
     const start = match.index + 'css`'.length
-    const css = match[1].replace(/\$\{[^}]*\}/g, (expression, offset) => {
+    const css = match[1].replace(/\$\{[^}]*\}/gu, (expression, offset) => {
       checkText(expression, start + offset)
-      return expression.replace(/[^\n]/g, ' ')
+      return expression.replace(/[^\n]/gu, ' ')
     })
     checkStyles(css, start)
     end = match.index + match[0].length

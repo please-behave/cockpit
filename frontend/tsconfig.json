@@ -1,11 +1,25 @@
 {
   "compilerOptions": {
     "target": "ES2022",
+    "lib": ["ES2025", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "allowJs": true,
+    "paths": {
+      "vitest": ["./node_modules/vitest"],
+      "postcss": ["./node_modules/postcss"]
+    },
     "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "vite.config.ts", "../tools/**/*.ts", "../tools/**/*.mts"]
 }

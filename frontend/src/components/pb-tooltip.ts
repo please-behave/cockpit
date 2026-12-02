@@ -143,14 +143,14 @@ export class Tooltip extends LitElement {
   declare interactive: boolean
 
   private static observer?: ResizeObserver
-  private static observed = new WeakMap<Element, Tooltip>()
-  private static pending = new Set<Tooltip>()
+  private static readonly observed = new WeakMap<Element, Tooltip>()
+  static readonly #pending = new Set<Tooltip>()
   private observedTargets: HTMLElement[] = []
   private detailsAvailable = false
-  private timer?: ReturnType<typeof setTimeout>
-  private listeners?: AbortController
+  private timer: ReturnType<typeof setTimeout> | undefined
+  private listeners: AbortController | undefined
   private coordinates?: CSSStyleDeclaration
-  private pointerOverTrigger = false
+  private pointerOverTrigger: boolean = false
   private pointerOverPreview = false
   private tapped = false
 
@@ -166,7 +166,9 @@ export class Tooltip extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     void this.updateComplete.then(() => {
-      if (this.isConnected) this.observeTrigger()
+      if (this.isConnected) {
+        this.observeTrigger()
+      }
     })
   }
 
@@ -179,9 +181,14 @@ export class Tooltip extends LitElement {
   }
 
   protected override updated(changed: PropertyValues<this>) {
-    if (this.textValue) this.observeTrigger()
-    else if (changed.has('textValue')) this.unobserveTrigger()
-    if (changed.has('description') && !this.popup.hidden) this.place()
+    if (this.textValue) {
+      this.observeTrigger()
+    } else if (changed.has('textValue')) {
+      this.unobserveTrigger()
+    }
+    if (changed.has('description') && !this.popup.hidden) {
+      this.place()
+    }
   }
 
   override render() {
@@ -221,18 +228,21 @@ export class Tooltip extends LitElement {
     )
   }
 
-  private observeTrigger = () => {
-    if (!this.isConnected || !this.textValue) return
+  private readonly observeTrigger = () => {
+    if (!(this.isConnected && this.textValue)) {
+      return
+    }
     const targets = this.shortened ? [] : this.clippingTargets
     if (
       targets.length !== this.observedTargets.length ||
       targets.some((target, index) => target !== this.observedTargets[index])
     ) {
       this.unobserveTrigger()
-      if (targets.length && typeof ResizeObserver !== 'undefined') {
+      if (targets.length > 0 && typeof ResizeObserver !== 'undefined') {
         Tooltip.observer ??= new ResizeObserver((entries) => {
-          for (const { target } of entries)
+          for (const { target } of entries) {
             Tooltip.observed.get(target)?.queueMeasurement()
+          }
         })
         this.observedTargets = targets
         for (const target of targets) {
@@ -253,8 +263,8 @@ export class Tooltip extends LitElement {
   }
 
   private queueMeasurement() {
-    const pending = Tooltip.pending
-    if (!pending.size) {
+    const pending = Tooltip.#pending
+    if (pending.size === 0) {
       queueMicrotask(() => {
         // Read every label's layout before changing focusability in a large table.
         const measurements = Array.from(
@@ -265,7 +275,9 @@ export class Tooltip extends LitElement {
         for (const [tooltip, available] of measurements) {
           const revealed = available && !tooltip.detailsAvailable
           tooltip.updateAvailability(available)
-          if (revealed && tooltip.isConnected) tooltip.showWhenActive()
+          if (revealed && tooltip.isConnected) {
+            tooltip.showWhenActive()
+          }
         }
       })
     }
@@ -284,55 +296,75 @@ export class Tooltip extends LitElement {
   }
 
   private measure() {
-    if (!this.textValue) return true
+    if (!this.textValue) {
+      return true
+    }
     const available = this.hasHiddenText()
     this.updateAvailability(available)
     return available
   }
 
   private updateAvailability(available: boolean) {
-    if (!this.isConnected || !this.textValue) return
+    if (!(this.isConnected && this.textValue)) {
+      return
+    }
     const changed = available !== this.detailsAvailable
     this.detailsAvailable = available
 
-    const trigger = this.trigger
+    const { trigger } = this
     if (trigger && !this.externalTrigger) {
-      if (available && trigger.tabIndex !== 0) trigger.tabIndex = 0
-      if (!available && trigger.hasAttribute('tabindex'))
+      if (available && trigger.tabIndex !== 0) {
+        trigger.tabIndex = 0
+      }
+      if (!available && trigger.hasAttribute('tabindex')) {
         trigger.removeAttribute('tabindex')
+      }
       const descriptionId = available && this.shortened ? 'description' : null
       if (trigger.getAttribute('aria-describedby') !== descriptionId) {
-        if (descriptionId)
+        if (descriptionId) {
           trigger.setAttribute('aria-describedby', descriptionId)
-        else trigger.removeAttribute('aria-describedby')
+        } else {
+          trigger.removeAttribute('aria-describedby')
+        }
       }
     }
-    if (changed && !available) this.dismiss()
+    if (changed && !available) {
+      this.dismiss()
+    }
   }
 
   private showWhenActive() {
-    if (this.trigger.matches(':focus-visible')) this.open()
-    else if (this.pointerOverTrigger) this.scheduleHover()
+    if (this.trigger.matches(':focus-visible')) {
+      this.open()
+    } else if (this.pointerOverTrigger) {
+      this.scheduleHover()
+    }
   }
 
   private enter(event: PointerEvent) {
-    if (event.pointerType === 'touch') return
-    if (this.externalTrigger) this.move(event)
-    else {
+    if (event.pointerType === 'touch') {
+      return
+    }
+    if (this.externalTrigger) {
+      this.move(event)
+    } else {
       this.pointerOverTrigger = true
       this.scheduleHover()
     }
   }
 
   private scheduleHover() {
-    if (!this.measure() || !this.popup.hidden || this.timer !== undefined)
+    if (!(this.measure() && this.popup.hidden) || this.timer !== undefined) {
       return
+    }
     this.listenForDismissal()
     this.timer = setTimeout(() => this.open(), hoverDelay)
   }
 
   private move(event: PointerEvent) {
-    if (!this.externalTrigger || event.pointerType === 'touch') return
+    if (!this.externalTrigger || event.pointerType === 'touch') {
+      return
+    }
     if (event.composedPath().includes(this.popup)) {
       this.pointerOverPreview = true
       return
@@ -341,7 +373,9 @@ export class Tooltip extends LitElement {
     this.pointerOverPreview = false
     // A stretched link can receive pointer events outside the visible label.
     const over = this.overTrigger(event)
-    if (over === this.pointerOverTrigger && !wasOverPreview) return
+    if (over === this.pointerOverTrigger && !wasOverPreview) {
+      return
+    }
     if (over) {
       this.pointerOverTrigger = true
       this.scheduleHover()
@@ -361,21 +395,31 @@ export class Tooltip extends LitElement {
   }
 
   private leave(event: PointerEvent) {
-    if (event.pointerType === 'touch') return
+    if (event.pointerType === 'touch') {
+      return
+    }
     this.pointerOverTrigger = false
     this.pointerOverPreview = false
     if (
-      !this.trigger.matches(':focus-visible') &&
-      !(this.interactive && this.focusInPreview)
-    )
+      !(
+        this.trigger.matches(':focus-visible') ||
+        (this.interactive && this.focusInPreview)
+      )
+    ) {
       this.dismiss()
+    }
   }
 
   private focusTrigger(event: FocusEvent) {
-    if (!event.composedPath().includes(this.trigger) || !this.measure()) return
-    if (!this.trigger.matches(':focus-visible')) return
-    if (this.externalTrigger)
+    if (!(event.composedPath().includes(this.trigger) && this.measure())) {
+      return
+    }
+    if (!this.trigger.matches(':focus-visible')) {
+      return
+    }
+    if (this.externalTrigger) {
       this.trigger.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    }
     this.open()
   }
 
@@ -386,8 +430,9 @@ export class Tooltip extends LitElement {
       this.pointerOverPreview ||
       (next instanceof Node &&
         (this.contains(next) || this.renderRoot.contains(next)))
-    )
+    ) {
       return
+    }
     this.dismiss()
   }
 
@@ -399,13 +444,17 @@ export class Tooltip extends LitElement {
   }
 
   private activate(event: PointerEvent) {
-    if (!event.composedPath().includes(this.trigger) || !this.measure()) return
+    if (!(event.composedPath().includes(this.trigger) && this.measure())) {
+      return
+    }
     if (this.externalTrigger) {
       if (this.interactive && this.trigger instanceof HTMLButtonElement) {
         this.open()
         return
       }
-      if (event.pointerType !== 'touch' || !this.overTrigger(event)) return
+      if (event.pointerType !== 'touch' || !this.overTrigger(event)) {
+        return
+      }
       if (
         this.trigger instanceof HTMLAnchorElement &&
         (this.interactive ? !this.tapped : this.popup.hidden)
@@ -423,23 +472,31 @@ export class Tooltip extends LitElement {
       return
     }
     if (event.pointerType === 'touch' || event.detail === 0) {
-      if (this.popup.hidden) this.open()
-      else this.dismiss()
+      if (this.popup.hidden) {
+        this.open()
+      } else {
+        this.dismiss()
+      }
     } else if (this.hasAttribute('value-chip')) {
       this.open()
     }
   }
 
   private listenForDismissal() {
-    if (this.listeners) return this.listeners.signal
+    if (this.listeners) {
+      return this.listeners.signal
+    }
     this.listeners = new AbortController()
     const { signal } = this.listeners
     this.ownerDocument.addEventListener(
       'keydown',
       (event) => {
-        if (event.key !== 'Escape') return
-        if (this.interactive && this.focusInPreview)
+        if (event.key !== 'Escape') {
+          return
+        }
+        if (this.interactive && this.focusInPreview) {
           this.trigger.focus({ preventScroll: true })
+        }
         this.dismiss()
       },
       { signal },
@@ -447,7 +504,9 @@ export class Tooltip extends LitElement {
     this.ownerDocument.addEventListener(
       'pointerdown',
       (event) => {
-        if (!event.composedPath().includes(this)) this.dismiss()
+        if (!event.composedPath().includes(this)) {
+          this.dismiss()
+        }
       },
       { signal, capture: true },
     )
@@ -457,8 +516,10 @@ export class Tooltip extends LitElement {
   private open() {
     clearTimeout(this.timer)
     this.timer = undefined
-    const popup = this.popup
-    if (!this.measure() || !popup.hidden) return
+    const { popup } = this
+    if (!(this.measure() && popup.hidden)) {
+      return
+    }
     const signal = this.listenForDismissal()
     popup.hidden = false
     popup.showPopover?.()
@@ -502,9 +563,11 @@ export class Tooltip extends LitElement {
         )!
   }
 
-  private place = () => {
+  private readonly place = () => {
     const root = this.shadowRoot!
-    if (!root.adoptedStyleSheets) return
+    if (!root.adoptedStyleSheets) {
+      return
+    }
     if (!this.coordinates) {
       // A private adopted rule keeps measured coordinates out of inline styles.
       const sheet = new CSSStyleSheet()
@@ -514,7 +577,7 @@ export class Tooltip extends LitElement {
     }
 
     const anchor = this.trigger.getBoundingClientRect()
-    const popup = this.popup
+    const { popup } = this
     const { width, height } = popup.getBoundingClientRect()
     const { clientWidth, clientHeight } = this.ownerDocument.documentElement
     const bottomLimit = clientHeight - viewportGutter

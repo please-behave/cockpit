@@ -1,14 +1,18 @@
 export const viewportHeight = 900
 export const widths = [1440, 1024, 640, 320]
 export const themes = ['light', 'dark']
+const visibleText = /\S/u
 
 /** Query each open root once, without mixing selectors across shadow boundaries. */
 export function queryDeep(root, selector) {
   const matches = [...root.querySelectorAll(selector)]
-  if (root.shadowRoot) matches.push(...queryDeep(root.shadowRoot, selector))
+  if (root.shadowRoot) {
+    matches.push(...queryDeep(root.shadowRoot, selector))
+  }
   for (const element of root.querySelectorAll('*')) {
-    if (element.shadowRoot)
+    if (element.shadowRoot) {
       matches.push(...queryDeep(element.shadowRoot, selector))
+    }
   }
   return matches
 }
@@ -22,7 +26,9 @@ export function composedParent(element) {
 export function children(node) {
   if (node.localName === 'slot') {
     const assigned = node.assignedNodes()
-    if (assigned.length) return assigned
+    if (assigned.length > 0) {
+      return assigned
+    }
   }
   return (node.shadowRoot ?? node).childNodes
 }
@@ -44,8 +50,12 @@ function visibleInViewport(entry, height, styleFor) {
     parent;
     parent = composedParent(parent)
   ) {
-    if (parent.localName === 'html' || parent.localName === 'body') break
-    if (styleFor(parent).overflowY === 'visible') continue
+    if (parent.localName === 'html' || parent.localName === 'body') {
+      break
+    }
+    if (styleFor(parent).overflowY === 'visible') {
+      continue
+    }
     const innerTop = parent.getBoundingClientRect().top + parent.clientTop
     top = Math.max(top, innerTop)
     bottom = Math.min(bottom, innerTop + parent.clientHeight)
@@ -54,10 +64,12 @@ function visibleInViewport(entry, height, styleFor) {
 }
 
 export function spansLines(rects) {
-  let latestTop = -Infinity
-  let earliestBottom = Infinity
+  let latestTop = Number.NEGATIVE_INFINITY
+  let earliestBottom = Number.POSITIVE_INFINITY
   for (const { top, bottom, width } of rects) {
-    if (width <= 0 || bottom <= top) continue
+    if (width <= 0 || bottom <= top) {
+      continue
+    }
     latestTop = Math.max(latestTop, top)
     earliestBottom = Math.min(earliestBottom, bottom)
   }
@@ -70,25 +82,33 @@ function wraps(entry, styleFor) {
   const range = entry.ownerDocument.createRange()
   function visit(node, flow) {
     if (node.nodeType === 3) {
-      if (!/\S/.test(node.data)) return
+      if (!visibleText.test(node.data)) {
+        return
+      }
       range.selectNodeContents(node)
       lines.get(flow).push(...range.getClientRects())
       return
     }
-    if (node.nodeType !== 1 || node.namespaceURI !== entry.namespaceURI) return
+    if (node.nodeType !== 1 || node.namespaceURI !== entry.namespaceURI) {
+      return
+    }
     const { display, visibility, position } = styleFor(node)
     if (
       display === 'none' ||
       visibility !== 'visible' ||
       position === 'absolute' ||
       position === 'fixed'
-    )
+    ) {
       return
-    if (node === entry || !['inline', 'contents'].includes(display)) {
-      flow = node
-      lines.set(flow, [])
     }
-    for (const child of children(node)) visit(child, flow)
+    const startsFlow =
+      node === entry || !['inline', 'contents'].includes(display)
+    if (startsFlow) {
+      lines.set(node, [])
+    }
+    for (const child of children(node)) {
+      visit(child, startsFlow ? node : flow)
+    }
   }
   visit(entry, entry)
   return [...lines.values()].some(spansLines)
@@ -99,13 +119,16 @@ function horizontalOverflow(document, styleFor) {
   const page = document.documentElement
   let overflow = Math.max(0, page.scrollWidth - page.clientWidth)
   for (const element of queryDeep(document.body, '*')) {
-    if (!element.clientWidth) continue
+    if (!element.clientWidth) {
+      continue
+    }
     const excess = element.scrollWidth - element.clientWidth
     if (
       excess > overflow &&
       ['auto', 'scroll'].includes(styleFor(element).overflowX)
-    )
+    ) {
       overflow = excess
+    }
   }
   return overflow
 }
@@ -119,8 +142,9 @@ export function measure(document, entries) {
   }
   const styles = new WeakMap()
   function styleFor(element) {
-    if (!styles.has(element))
+    if (!styles.has(element)) {
       styles.set(element, document.defaultView.getComputedStyle(element))
+    }
     return styles.get(element)
   }
   const rendered = entries.filter(

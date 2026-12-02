@@ -1,5 +1,5 @@
 // @verifies REQ-0016, REQ-0030, REQ-0034.
-import { html, render } from 'lit'
+import { type html, render } from 'lit'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Deployment, ReleaseSummary } from '../api/client'
 import type { DataTable } from '../components/pb-data-table'
@@ -47,7 +47,7 @@ async function valueIn(template: ReturnType<typeof html>, column: number) {
   await table.updateComplete
   const row =
     table.shadowRoot!.querySelector<HTMLTableRowElement>('tbody tr:has(td)')!
-  const tooltip = row.cells[column].querySelector<Tooltip>('pb-tooltip')!
+  const tooltip = row.cells[column]!.querySelector<Tooltip>('pb-tooltip')!
   await tooltip.updateComplete
   const root = tooltip.shadowRoot!
   const trigger =
@@ -100,7 +100,7 @@ test.each([
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        constructor(private callback: ResizeObserverCallback) {}
+        constructor(private readonly callback: ResizeObserverCallback) {}
         observe(target: Element) {
           resized.set(target, this.callback)
         }

@@ -20,8 +20,12 @@ import './pb-widget'
 
 function attentionReason(entry: RepositoryOverviewEntry) {
   const { state, latest_check: check } = entry
-  if (state === 'unknown') return 'Evidence status unknown'
-  if (state === 'never_integrated') return stateLabels[state]
+  if (state === 'unknown') {
+    return 'Evidence status unknown'
+  }
+  if (state === 'never_integrated') {
+    return stateLabels[state]
+  }
   if (check?.overall === 'FAIL' || check?.overall === 'ERROR') {
     return html`<pb-commit-link .repository=${entry.repository} .commit=${check.commit}></pb-commit-link> · Reported <pb-relative-time
       .value=${check.received_at}></pb-relative-time>`
@@ -79,7 +83,7 @@ export class NeedsAttention extends LitElement {
     return html`
       <pb-widget heading="Needs attention">
         ${
-          attention.length
+          attention.length > 0
             ? html`
           <ul role="list">
             ${repeat(
