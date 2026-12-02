@@ -23,12 +23,14 @@ jobs:
           install_args: rust python node aqua:boyter/scc aqua:taiki-e/cargo-llvm-cov
           experimental: true
           version: 2026.11.14
-      - name: Build frontend assets
+      - name: Fetch ledger schemas and build frontend assets
         run: |
+          node tools/ledger-schemas/fetch.mjs
           npm --prefix frontend ci --no-audit
           mise run frontend-build
       - name: Run tests and calculate coverage
         run: |
+          set -o pipefail
           mkdir -p target/statistics
           cargo llvm-cov --locked --json --summary-only --output-path target/llvm-cov-summary.json 2>&1 | tee target/test-output.txt
       - name: Write coverage metrics
