@@ -39,6 +39,10 @@ mise exec -- npm --prefix frontend run typecheck
 mise exec -- npm --prefix frontend test
 ```
 
+The catalog's Python ruleset lints, formats and type-checks the workflow scripts
+in `.github/scripts` with Ruff and basedpyright, configured in `.ruff.toml` and
+`pyrightconfig.json`.
+
 Preview the frontend with fixture data, without a ledger, database, network
 or sign-in:
 
