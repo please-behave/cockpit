@@ -43,6 +43,10 @@ The catalog's Python ruleset lints, formats and type-checks the workflow scripts
 in `.github/scripts` with Ruff and basedpyright, configured in `.ruff.toml` and
 `pyrightconfig.json`.
 
+The catalog's Rust ruleset checks the crate with Clippy, rustfmt and
+cargo-machete. The lint levels are in `[lints]` of `Cargo.toml`, the thresholds
+in `clippy.toml`; inline `allow` and `expect` attributes are not accepted.
+
 Preview the frontend with fixture data, without a ledger, database, network
 or sign-in:
 

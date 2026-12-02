@@ -32,6 +32,7 @@ const SESSION_AGE: Duration = Duration::from_hours(8);
 type OAuthClient =
     BasicClient<EndpointSet, EndpointNotSet, EndpointNotSet, EndpointNotSet, EndpointSet>;
 
+#[derive(Clone, Copy)]
 pub struct GitHubEndpoints<'a> {
     pub authorize: &'a str,
     pub token: &'a str,
@@ -337,9 +338,9 @@ fn cookie(name: &'static str, value: impl Into<String>) -> Cookie<'static> {
 }
 
 fn expiring_cookie(name: &'static str, value: &str, age: Duration) -> Cookie<'static> {
-    let expiry = unix_time() + age.as_secs();
+    let expiry = unix_time().saturating_add(age.as_secs());
     Cookie::build(cookie(name, format!("{expiry}:{value}")))
-        .max_age(age.try_into().expect("cookie lifetime fits"))
+        .max_age(age.try_into().unwrap_or_default())
         .build()
 }
 
@@ -352,8 +353,7 @@ fn live_value<'a>(cookie: &'a Cookie<'_>) -> Option<&'a str> {
 fn unix_time() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .expect("system time after Unix epoch")
-        .as_secs()
+        .map_or(u64::MAX, |elapsed| elapsed.as_secs())
 }
 
 async fn sign_in() -> Html<&'static str> {

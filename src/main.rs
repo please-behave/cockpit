@@ -40,7 +40,7 @@ async fn run() -> Result<()> {
         .await
         .context("Cannot bind COCKPIT_BIND_ADDR")?;
     tracing::info!(address = %listener.local_addr()?, "Cockpit listening");
-    axum::serve(listener, web::router(ledger, auth))
+    axum::serve(listener, web::router(ledger, &auth))
         .await
         .context("HTTP server failed")
 }

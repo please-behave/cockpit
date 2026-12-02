@@ -66,7 +66,7 @@ fn startup_rejects_invalid_configuration_with_json_diagnostics() {
         }
         let output = command.output().expect("run cockpit");
         assert!(!output.status.success());
-        assert!(output.stdout.is_empty());
+        assert_eq!(output.stdout, [] as [u8; 0]);
         let stderr = String::from_utf8(output.stderr).expect("UTF-8 logs");
         let log: Value = serde_json::from_str(&stderr).expect("JSON log");
         assert_eq!(log["level"], "ERROR");

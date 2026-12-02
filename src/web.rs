@@ -13,9 +13,9 @@ use crate::{auth::Auth, ledger::LedgerClient};
 
 const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-pub fn router(ledger: LedgerClient, auth: Auth) -> Router {
+pub fn router(ledger: LedgerClient, auth: &Auth) -> Router {
     auth.protect(Router::new().fallback(shell))
-        .merge(api::router(ledger, &auth))
+        .merge(api::router(ledger, auth))
         .merge(auth.sign_in_routes())
         .route("/healthz", get(health))
         .route("/readyz", get(health))

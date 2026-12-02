@@ -107,7 +107,7 @@ impl TestSite {
         )
         .unwrap();
         let ledger = LedgerClient::new(ledger_origin).unwrap();
-        Server::start(web::router(ledger, auth)).await
+        Server::start(web::router(ledger, &auth)).await
     }
 
     fn get(&self, path: &str) -> reqwest::RequestBuilder {
@@ -458,7 +458,7 @@ async fn same_origin_sign_out_clears_the_browser_session() {
     assert_eq!(location(&response), "/sign-in");
     let removed = cookie(&response, SESSION).unwrap();
     check_attributes(&removed, 0);
-    assert!(removed.value().is_empty());
+    assert_eq!(removed.value(), "");
     let response = site
         .get("/")
         .header(header::COOKIE, cookie_header(&removed))
@@ -649,7 +649,7 @@ async fn browser_rule_set_reads_require_sessions_and_preserve_ledger_responses()
     let sets = json!([{
         "source": "github.com/team/rules+more", "path": "sets/shell&tools", "id": "shell",
         "version": "1.10", "name": "<b>Shell rules</b>", "member_count": 2,
-        "scan": {"through": 1795334400123456_i64, "registrations": 2}
+        "scan": {"through": 1_795_334_400_123_456_i64, "registrations": 2}
     }])
     .to_string();
     let compliance = json!([{
@@ -819,7 +819,7 @@ async fn browser_registry_reads_preserve_ledger_texts_order_and_encoded_queries(
         "source": "github.com/team/rules+more", "path": "sets/shell", "id": "shell",
         "version": "1.0", "name": MARKUP
     }]);
-    listed["scan"] = json!({"through": 1795334400123456_i64, "registrations": 254});
+    listed["scan"] = json!({"through": 1_795_334_400_123_456_i64, "registrations": 254});
     let mut second = listed.clone();
     second["id"] = json!("second");
     second["name"] = json!("Zebra");
@@ -1077,6 +1077,7 @@ async fn browser_api_hides_ledger_failures() {
 
 #[tokio::test]
 async fn browser_api_forwards_the_list_and_its_query() {
+    const FILTER: &str = "limit=2&repository=a%2Ffirst%2Bextra";
     let page = json!([
         reported_summary(
             "00000000-0000-0000-0000-000000000003",
@@ -1087,7 +1088,6 @@ async fn browser_api_forwards_the_list_and_its_query() {
         reported_summary(ATTESTATION, "a/first", "release", "FAIL")
     ])
     .to_string();
-    const FILTER: &str = "limit=2&repository=a%2Ffirst%2Bextra";
     let filtered_page = json!([reported_summary(
         ATTESTATION,
         "a/first+extra",
@@ -1211,7 +1211,7 @@ async fn browser_release_reads_preserve_paged_ledger_responses_and_require_sessi
                     match query.as_deref() {
                         Some("limit=100") => (StatusCode::OK, upstream_latest),
                         Some("before=malformed-response") => (StatusCode::OK, malformed),
-                        _ => (StatusCode::BAD_REQUEST, "".to_owned()),
+                        _ => (StatusCode::BAD_REQUEST, String::new()),
                     }
                 }),
             )
@@ -1221,7 +1221,7 @@ async fn browser_release_reads_preserve_paged_ledger_responses_and_require_sessi
                     match query.as_deref() {
                         Some(HISTORY) => (StatusCode::OK, upstream_older),
                         Some("repository=missing") => (StatusCode::OK, "[]".to_owned()),
-                        _ => (StatusCode::BAD_REQUEST, "".to_owned()),
+                        _ => (StatusCode::BAD_REQUEST, String::new()),
                     }
                 }),
             ),
@@ -1306,9 +1306,9 @@ async fn browser_release_detail_preserves_the_ledger_response_and_maps_errors() 
         get(move |RawQuery(query): RawQuery| async move {
             match query.as_deref() {
                 Some(QUERY) => (StatusCode::OK, upstream),
-                Some("repository=gone&version=v1") => (StatusCode::NOT_FOUND, "".to_owned()),
+                Some("repository=gone&version=v1") => (StatusCode::NOT_FOUND, String::new()),
                 Some("repository=broken&version=v1") => (StatusCode::OK, malformed),
-                _ => (StatusCode::BAD_REQUEST, "".to_owned()),
+                _ => (StatusCode::BAD_REQUEST, String::new()),
             }
         }),
     ))

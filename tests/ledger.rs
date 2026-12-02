@@ -164,7 +164,10 @@ fn rejects_missing_or_invalid_verification() {
 async fn accepts_an_empty_latest_list() {
     let (ledger, _mock) =
         mock_ledger(Router::new().route("/v1/attestations/latest", get(|| async { "[]" }))).await;
-    assert!(ledger.latest().await.unwrap().is_empty());
+    assert_eq!(
+        ledger.latest().await.unwrap(),
+        [] as [cockpit::ledger::Summary; 0]
+    );
 }
 
 #[tokio::test]
@@ -216,12 +219,9 @@ async fn reads_a_page_of_the_list_with_the_given_query() {
     );
     let (ledger, _mock) = mock_ledger(router).await;
     assert_eq!(ledger.list(None).await.unwrap()[0].id, OTHER_ID);
-    assert!(
-        ledger
-            .list(Some("limit=1&before=x"))
-            .await
-            .unwrap()
-            .is_empty()
+    assert_eq!(
+        ledger.list(Some("limit=1&before=x")).await.unwrap(),
+        [] as [cockpit::ledger::Summary; 0]
     );
     assert_eq!(
         ledger.list(Some("limit=0")).await,

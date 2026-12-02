@@ -121,10 +121,6 @@ pub enum ReportedStatus {
 }
 
 // ledger:CON-0024. Validate the response before forwarding the original bytes.
-#[allow(
-    dead_code,
-    reason = "overview fields are used only for response validation"
-)]
 mod repository_overview {
     use serde::{Deserialize, Deserializer};
 
@@ -152,7 +148,8 @@ mod repository_overview {
 
     #[derive(Deserialize)]
     struct Repository {
-        repository: String,
+        #[serde(rename = "repository")]
+        name: String,
         #[serde(deserialize_with = "nullable")]
         platform: Option<String>,
         managed: bool,
@@ -238,10 +235,6 @@ mod repository_overview {
 }
 
 // Deserialize to validate the compliance response before forwarding the original bytes.
-#[allow(
-    dead_code,
-    reason = "compliance fields are used only for response validation"
-)]
 #[derive(Deserialize)]
 struct CompletedRuleSets {
     repository: String,
@@ -249,10 +242,6 @@ struct CompletedRuleSets {
 }
 
 // Release and deployment reads follow ledger:CON-0017 through ledger:CON-0019 and ledger:CON-0022.
-#[allow(
-    dead_code,
-    reason = "release and deployment fields are used only for response validation"
-)]
 mod releases {
     use serde::{Deserialize, Deserializer};
 
@@ -388,10 +377,6 @@ mod releases {
     }
 }
 
-#[allow(
-    dead_code,
-    reason = "registration fields are used only for response validation"
-)]
 #[derive(Deserialize)]
 struct RuleSetRegistration {
     source: String,
@@ -402,10 +387,6 @@ struct RuleSetRegistration {
 }
 
 // Deserialize to validate the registry response before forwarding the original bytes.
-#[allow(
-    dead_code,
-    reason = "registry fields are used only for response validation"
-)]
 mod registry {
     use serde::Deserialize;
 
@@ -731,7 +712,13 @@ impl LedgerClient {
         });
         if let Endpoint::Attestation(id) = endpoint {
             url.path_segments_mut()
-                .expect("a validated ledger URL has path segments")
+                .map_err(|()| {
+                    tracing::warn!(
+                        reason = "ledger URL cannot have path segments",
+                        "Ledger read failed"
+                    );
+                    ReadError::Unavailable
+                })?
                 .push(id);
         }
         url.set_query(query);
