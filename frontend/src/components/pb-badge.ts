@@ -1,15 +1,15 @@
-import { css, html, LitElement } from 'lit';
+import { css, html, LitElement } from 'lit'
 
-export type BadgeTone = 'check' | 'review' | 'blocking' | 'neutral';
+export type BadgeTone = 'check' | 'review' | 'blocking' | 'neutral'
 
 /** The tone of a rule kind; other kinds keep the plain look. */
 export function kindTone(kind: string): BadgeTone | undefined {
-  return kind === 'check' || kind === 'review' ? kind : undefined;
+  return kind === 'check' || kind === 'review' ? kind : undefined
 }
 
 /** Color only reinforces the label, which always names what the badge says. */
 export class Badge extends LitElement {
-  static override properties = { tone: { reflect: true } };
+  static override properties = { tone: { reflect: true } }
 
   static override styles = css`
     @layer components {
@@ -41,13 +41,13 @@ export class Badge extends LitElement {
       :host([tone='blocking']) { --chip-surface: var(--chip-blocking-surface); --chip-text: var(--chip-blocking-text); --chip-border: var(--chip-blocking-border); }
       :host([tone='neutral']) { --chip-surface: var(--chip-neutral-surface); --chip-text: var(--chip-neutral-text); --chip-border: var(--chip-neutral-border); }
     }
-  `;
+  `
 
-  declare tone?: BadgeTone;
+  declare tone?: BadgeTone
 
   override render() {
-    return html`<slot></slot>`;
+    return html`<slot></slot>`
   }
 }
 
-customElements.define('pb-badge', Badge);
+customElements.define('pb-badge', Badge)

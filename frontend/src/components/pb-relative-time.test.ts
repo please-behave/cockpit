@@ -1,15 +1,15 @@
-import { afterEach, expect, test, vi } from 'vitest';
-import { relativeTime, RelativeTime } from './pb-relative-time';
-import { describeTime } from './pb-time';
-import type { Tooltip } from './pb-tooltip';
+import { afterEach, expect, test, vi } from 'vitest'
+import { relativeTime, RelativeTime } from './pb-relative-time'
+import { describeTime } from './pb-time'
+import type { Tooltip } from './pb-tooltip'
 
 afterEach(() => {
-  document.body.replaceChildren();
-  vi.useRealTimers();
-});
+  document.body.replaceChildren()
+  vi.useRealTimers()
+})
 
-const now = new Date('2026-11-22T12:00:00Z');
-const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000);
+const now = new Date('2026-11-22T12:00:00Z')
+const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000)
 
 // @verifies REQ-0019.
 test.each([
@@ -24,36 +24,38 @@ test.each([
   [86_400, '1 day ago'],
   [2 * 86_400, '2 days ago'],
 ])('describes %i seconds as %s', (seconds, expected) => {
-  expect(relativeTime(ago(seconds), now)).toBe(expected);
-});
+  expect(relativeTime(ago(seconds), now)).toBe(expected)
+})
 
 test('keeps the text current without new data and stops when removed', async () => {
-  vi.useFakeTimers({ now: new Date('2026-11-22T12:00:30Z') });
-  const element = new RelativeTime();
-  element.value = '2026-11-22T12:00:00Z';
-  document.body.append(element);
-  await element.updateComplete;
-  const read = () => element.shadowRoot!.querySelector('time')!;
-  expect(read().textContent).toBe('just now');
-  expect(read().dateTime).toBe('2026-11-22T12:00:00Z');
-  expect(read().hasAttribute('title')).toBe(false);
-  const tooltip = element.shadowRoot!.querySelector<Tooltip>('pb-tooltip')!;
-  expect(tooltip.description).toBe(describeTime(new Date(element.value), element.value));
-  expect(tooltip.description).toContain('2026-11-22T12:00:00.000Z (UTC)');
-  expect(tooltip.hint).toBe(false);
+  vi.useFakeTimers({ now: new Date('2026-11-22T12:00:30Z') })
+  const element = new RelativeTime()
+  element.value = '2026-11-22T12:00:00Z'
+  document.body.append(element)
+  await element.updateComplete
+  const read = () => element.shadowRoot!.querySelector('time')!
+  expect(read().textContent).toBe('just now')
+  expect(read().dateTime).toBe('2026-11-22T12:00:00Z')
+  expect(read().hasAttribute('title')).toBe(false)
+  const tooltip = element.shadowRoot!.querySelector<Tooltip>('pb-tooltip')!
+  expect(tooltip.description).toBe(
+    describeTime(new Date(element.value), element.value),
+  )
+  expect(tooltip.description).toContain('2026-11-22T12:00:00.000Z (UTC)')
+  expect(tooltip.hint).toBe(false)
 
-  await vi.advanceTimersByTimeAsync(60_000);
-  expect(read().textContent).toBe('1 minute ago');
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(read().textContent).toBe('1 minute ago')
 
-  element.remove();
-  expect(vi.getTimerCount()).toBe(0);
-});
+  element.remove()
+  expect(vi.getTimerCount()).toBe(0)
+})
 
 test('shows an unparseable value as plain text', async () => {
-  const element = new RelativeTime();
-  element.value = 'later';
-  document.body.append(element);
-  await element.updateComplete;
-  expect(element.shadowRoot!.querySelector('time')).toBeNull();
-  expect(element.shadowRoot!.textContent).toBe('later');
-});
+  const element = new RelativeTime()
+  element.value = 'later'
+  document.body.append(element)
+  await element.updateComplete
+  expect(element.shadowRoot!.querySelector('time')).toBeNull()
+  expect(element.shadowRoot!.textContent).toBe('later')
+})

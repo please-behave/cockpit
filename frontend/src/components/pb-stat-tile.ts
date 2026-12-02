@@ -1,12 +1,16 @@
-import { css, html, LitElement, nothing } from 'lit';
-import type { RepositoryOverviewEntry } from '../api/client';
-import { healthStatuses, repositoryHealth, type RepositoryHealth } from '../repository-health';
-import { linkStyles } from '../styles/links';
-import './pb-icon';
-import { outcomeLabel } from './pb-status-pill';
-import './pb-tooltip';
+import { css, html, LitElement, nothing } from 'lit'
+import type { RepositoryOverviewEntry } from '../api/client'
+import {
+  healthStatuses,
+  repositoryHealth,
+  type RepositoryHealth,
+} from '../repository-health'
+import { linkStyles } from '../styles/links'
+import './pb-icon'
+import { outcomeLabel } from './pb-status-pill'
+import './pb-tooltip'
 
-const previewLimit = 3;
+const previewLimit = 3
 
 export class StatTile extends LitElement {
   static override properties = {
@@ -14,9 +18,11 @@ export class StatTile extends LitElement {
     href: { type: String },
     repositories: { attribute: false },
     active: { type: Boolean },
-  };
+  }
 
-  static override styles = [linkStyles, css`
+  static override styles = [
+    linkStyles,
+    css`
     @layer components {
       :host, pb-tooltip {
         display: block;
@@ -56,52 +62,58 @@ export class StatTile extends LitElement {
       .muted { color: var(--text-muted); }
       .muted .count { font-weight: inherit; }
     }
-  `];
+  `,
+  ]
 
-  declare status: RepositoryHealth;
-  declare href?: string;
-  declare repositories: readonly RepositoryOverviewEntry[];
-  declare active: boolean;
+  declare status: RepositoryHealth
+  declare href?: string
+  declare repositories: readonly RepositoryOverviewEntry[]
+  declare active: boolean
 
   constructor() {
-    super();
-    this.status = 'failed';
-    this.repositories = [];
-    this.active = false;
+    super()
+    this.status = 'failed'
+    this.repositories = []
+    this.active = false
   }
 
   override render() {
-    const status = healthStatuses[this.status];
-    const matching = this.repositories.filter(entry => repositoryHealth(entry) === this.status);
-    const count = matching.length;
-    const label = outcomeLabel(status.outcome);
-    const muted = count === 0 || this.status === 'passed';
+    const status = healthStatuses[this.status]
+    const matching = this.repositories.filter(
+      (entry) => repositoryHealth(entry) === this.status,
+    )
+    const count = matching.length
+    const label = outcomeLabel(status.outcome)
+    const muted = count === 0 || this.status === 'passed'
     const content = html`
       <span class="outcome ${muted ? 'muted' : this.status}">
         <pb-icon name=${status.icon}></pb-icon>
         <span class="outcome-label"><span class="count">${count}</span> ${label}</span>
       </span>
       ${this.active ? html`<span class="active-label">Current filter</span>` : nothing}
-    `;
-    const name = `${count} ${label}`;
+    `
+    const name = `${count} ${label}`
     const link = html`
       <a class="tile"
         data-route href=${this.href ?? `/?status=${this.status}`}
         aria-label=${name} aria-current=${this.active ? 'true' : nothing}
         aria-describedby=${count ? 'preview' : nothing}>${content}</a>
-    `;
-    if (count === 0) return link;
+    `
+    if (count === 0) return link
 
-    const names = matching.slice(0, previewLimit).map(entry => entry.repository).join(', ');
-    const remaining = count - previewLimit;
-    const preview = remaining > 0 ? `${names} and ${remaining} more` : names;
+    const names = matching
+      .slice(0, previewLimit)
+      .map((entry) => entry.repository)
+      .join(', ')
+    const remaining = count - previewLimit
+    const preview = remaining > 0 ? `${names} and ${remaining} more` : names
     return html`
       <pb-tooltip external-trigger .description=${preview}>
         ${link}
       </pb-tooltip>
       <span id="preview" hidden>${preview}</span>
-    `;
+    `
   }
 }
 
-customElements.define('pb-stat-tile', StatTile);
+customElements.define('pb-stat-tile', StatTile)

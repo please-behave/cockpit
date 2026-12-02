@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css } from 'lit'
 
 export const linkStyles = css`
   @layer tokens, base, components, utilities;
@@ -21,4 +21,4 @@ export const linkStyles = css`
       outline-offset: var(--focus-offset);
     }
   }
-`;
+`

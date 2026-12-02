@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from 'vitest/config'
 
 export default defineConfig(({ mode }) => ({
   publicDir: false,
@@ -7,10 +7,16 @@ export default defineConfig(({ mode }) => ({
     outDir: mode === 'preview' ? '../dist/preview' : 'dist',
     emptyOutDir: true,
     rolldownOptions: {
-      input: mode === 'preview'
-        ? ['index.html', 'sign-in.html', 'repository-map-preview.html', 'needs-attention-preview.html',
-          'status-pill-preview.html']
-        : ['index.html', 'sign-in.html'],
+      input:
+        mode === 'preview'
+          ? [
+              'index.html',
+              'sign-in.html',
+              'repository-map-preview.html',
+              'needs-attention-preview.html',
+              'status-pill-preview.html',
+            ]
+          : ['index.html', 'sign-in.html'],
     },
   },
   server: { fs: { allow: ['..'] } },
@@ -22,4 +28,4 @@ export default defineConfig(({ mode }) => ({
       include: ['src/**/*.ts'],
     },
   },
-}));
+}))

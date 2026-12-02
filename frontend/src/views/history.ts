@@ -1,30 +1,33 @@
-import { css, html, nothing, type CSSResult } from 'lit';
-import { attestationPage, type Summary } from '../api/client';
-import type { DataTableColumn } from '../components/pb-data-table';
-import '../components/pb-commit-link';
-import '../components/pb-data-table';
-import '../components/pb-empty-state';
-import '../components/pb-error-state';
-import '../components/pb-relative-time';
-import { repositoryReference } from '../components/repository-reference';
-import '../components/pb-status-pill';
-import { CockpitView } from './cockpit-view';
+import { css, html, nothing, type CSSResult } from 'lit'
+import { attestationPage, type Summary } from '../api/client'
+import type { DataTableColumn } from '../components/pb-data-table'
+import '../components/pb-commit-link'
+import '../components/pb-data-table'
+import '../components/pb-empty-state'
+import '../components/pb-error-state'
+import '../components/pb-relative-time'
+import { repositoryReference } from '../components/repository-reference'
+import '../components/pb-status-pill'
+import { CockpitView } from './cockpit-view'
 
-const pageSize = 100;
+const pageSize = 100
 
 const columns: DataTableColumn[] = [
   { label: 'Repository', mode: 'fill', part: 'identity' },
   { label: 'Overall', mode: 'content' },
   { label: 'Reported', mode: 'content', sorted: 'descending' },
   { label: 'Commit', mode: 'content' },
-];
+]
 
-function withoutDuplicates(summaries: readonly Summary[], known = new Set<string>()): Summary[] {
-  return summaries.filter(summary => {
-    if (known.has(summary.id)) return false;
-    known.add(summary.id);
-    return true;
-  });
+function withoutDuplicates(
+  summaries: readonly Summary[],
+  known = new Set<string>(),
+): Summary[] {
+  return summaries.filter((summary) => {
+    if (known.has(summary.id)) return false
+    known.add(summary.id)
+    return true
+  })
 }
 
 export class HistoryView extends CockpitView<Summary[]> {
@@ -33,9 +36,11 @@ export class HistoryView extends CockpitView<Summary[]> {
     ended: { state: true },
     loadingMore: { state: true },
     moreFailed: { state: true },
-  };
+  }
 
-  static override styles = [CockpitView.styles as CSSResult, css`
+  static override styles = [
+    CockpitView.styles as CSSResult,
+    css`
     @layer components {
       /* Prepending refreshed rows keeps the page at the same scroll offset. */
       :host { overflow-anchor: none; }
@@ -48,136 +53,149 @@ export class HistoryView extends CockpitView<Summary[]> {
         margin-block-start: var(--space-4);
       }
     }
-  `];
+  `,
+  ]
 
-  declare loaded: Summary[];
-  declare ended: boolean;
-  declare loadingMore: boolean;
-  declare moreFailed: boolean;
-  private observer?: IntersectionObserver;
-  private more?: AbortController;
-  private watching?: Element;
+  declare loaded: Summary[]
+  declare ended: boolean
+  declare loadingMore: boolean
+  declare moreFailed: boolean
+  private observer?: IntersectionObserver
+  private more?: AbortController
+  private watching?: Element
 
   constructor() {
-    super();
-    this.loaded = [];
-    this.ended = false;
-    this.loadingMore = false;
-    this.moreFailed = false;
+    super()
+    this.loaded = []
+    this.ended = false
+    this.loadingMore = false
+    this.moreFailed = false
   }
 
   override connectedCallback() {
-    super.connectedCallback();
-    window.addEventListener('resize', this.resize);
-    this.watchSentinel();
+    super.connectedCallback()
+    window.addEventListener('resize', this.resize)
+    this.watchSentinel()
   }
 
   private readonly resize = () => {
-    this.observer?.disconnect();
-    this.observer = undefined;
-    this.watchSentinel();
-  };
+    this.observer?.disconnect()
+    this.observer = undefined
+    this.watchSentinel()
+  }
 
   override disconnectedCallback() {
-    window.removeEventListener('resize', this.resize);
-    this.more?.abort();
-    this.more = undefined;
-    this.loadingMore = false;
-    this.observer?.disconnect();
-    this.observer = undefined;
-    this.watching = undefined;
-    super.disconnectedCallback();
+    window.removeEventListener('resize', this.resize)
+    this.more?.abort()
+    this.more = undefined
+    this.loadingMore = false
+    this.observer?.disconnect()
+    this.observer = undefined
+    this.watching = undefined
+    super.disconnectedCallback()
   }
 
   protected override async read(signal: AbortSignal, refresh: boolean) {
-    const page = await attestationPage({ limit: pageSize }, signal);
-    const known = new Set(this.loaded.map(summary => summary.id));
-    if (refresh && page.some(summary => known.has(summary.id))) {
+    const page = await attestationPage({ limit: pageSize }, signal)
+    const known = new Set(this.loaded.map((summary) => summary.id))
+    if (refresh && page.some((summary) => known.has(summary.id))) {
       // Pages already loaded below stay; only entries not yet loaded move to the top.
-      this.loaded = [...withoutDuplicates(page, known), ...this.loaded];
-      return page;
+      this.loaded = [...withoutDuplicates(page, known), ...this.loaded]
+      return page
     }
-    this.more?.abort();
-    this.more = undefined;
-    this.loadingMore = false;
-    this.moreFailed = false;
-    this.loaded = withoutDuplicates(page);
-    this.ended = page.length < pageSize;
-    return page;
+    this.more?.abort()
+    this.more = undefined
+    this.loadingMore = false
+    this.moreFailed = false
+    this.loaded = withoutDuplicates(page)
+    this.ended = page.length < pageSize
+    return page
   }
 
   protected override heading() {
-    return 'Attestations';
+    return 'Attestations'
   }
 
-  protected override get headingVisible() { return false; }
-  protected override readonly refreshable = true;
+  protected override get headingVisible() {
+    return false
+  }
+  protected override readonly refreshable = true
 
   protected override content(page?: Summary[]) {
     return html`
       ${page === undefined ? nothing : this.history()}
-    `;
+    `
   }
 
   protected override updated() {
-    super.updated();
-    this.watchSentinel();
+    super.updated()
+    this.watchSentinel()
   }
 
   private watchSentinel() {
-    if (!this.isConnected) return;
-    const sentinel = this.renderRoot.querySelector('.sentinel');
+    if (!this.isConnected) return
+    const sentinel = this.renderRoot.querySelector('.sentinel')
     if (!sentinel) {
-      this.observer?.disconnect();
-      this.observer = undefined;
-      this.watching = undefined;
-      return;
+      this.observer?.disconnect()
+      this.observer = undefined
+      this.watching = undefined
+      return
     }
     this.observer ??= new IntersectionObserver(
       (entries, observer) => {
-        if (this.observer === observer && entries.some(entry => entry.isIntersecting)) void this.loadMore();
+        if (
+          this.observer === observer &&
+          entries.some((entry) => entry.isIntersecting)
+        )
+          void this.loadMore()
       },
       { root: null, rootMargin: `0px 0px ${window.innerHeight}px` },
-    );
+    )
 
     // Observe again after a page in case the sentinel is still in range.
-    if (this.watching) this.observer.unobserve(this.watching);
-    this.watching = sentinel;
-    this.observer.observe(sentinel);
+    if (this.watching) this.observer.unobserve(this.watching)
+    this.watching = sentinel
+    this.observer.observe(sentinel)
   }
 
   private async loadMore() {
-    const last = this.loaded.at(-1);
-    if (!last || this.ended || this.loadingMore || this.moreFailed) return;
+    const last = this.loaded.at(-1)
+    if (!last || this.ended || this.loadingMore || this.moreFailed) return
 
-    const request = new AbortController();
-    this.more = request;
-    this.loadingMore = true;
+    const request = new AbortController()
+    this.more = request
+    this.loadingMore = true
     try {
-      const page = await attestationPage({ before: last.id, limit: pageSize }, request.signal);
-      const fresh = withoutDuplicates(page, new Set(this.loaded.map(summary => summary.id)));
-      this.loaded = [...this.loaded, ...fresh];
+      const page = await attestationPage(
+        { before: last.id, limit: pageSize },
+        request.signal,
+      )
+      const fresh = withoutDuplicates(
+        page,
+        new Set(this.loaded.map((summary) => summary.id)),
+      )
+      this.loaded = [...this.loaded, ...fresh]
       // A full page without a new row would ask for the same page again.
-      this.ended = page.length < pageSize || fresh.length === 0;
+      this.ended = page.length < pageSize || fresh.length === 0
     } catch {
-      if (request.signal.aborted) return;
-      this.moreFailed = true;
+      if (request.signal.aborted) return
+      this.moreFailed = true
     }
-    this.loadingMore = false;
+    this.loadingMore = false
   }
 
   private retryMore() {
-    this.moreFailed = false;
-    void this.loadMore();
+    this.moreFailed = false
+    void this.loadMore()
   }
 
   private history() {
     if (this.loaded.length === 0) {
       return html`<pb-empty-state heading="No attestations"
-        message="No attestations have been reported yet."></pb-empty-state>`;
+        message="No attestations have been reported yet."></pb-empty-state>`
     }
 
-    const rows = this.loaded.map(summary => ({
+    const rows = this.loaded.map((summary) => ({
       key: summary.id,
       cells: [
         repositoryReference(summary.repository),
@@ -186,22 +204,29 @@ export class HistoryView extends CockpitView<Summary[]> {
           .value=${summary.received_at}></pb-relative-time>`,
         html`<pb-commit-link .repository=${summary.repository} .commit=${summary.commit}></pb-commit-link>`,
       ],
-    }));
-    const count = `${this.loaded.length} ${this.loaded.length === 1 ? 'attestation' : 'attestations'}`;
+    }))
+    const count = `${this.loaded.length} ${this.loaded.length === 1 ? 'attestation' : 'attestations'}`
 
     return html`
       <pb-data-table label="Attestations" hide-caption .columns=${columns} .rows=${rows}></pb-data-table>
       <div class="sentinel"></div>
       ${this.loadingMore ? html`<p role="status">Loading older attestations…</p>` : nothing}
-      ${this.moreFailed
-        ? html`<pb-error-state heading="Older attestations unavailable"
+      ${
+        this.moreFailed
+          ? html`<pb-error-state heading="Older attestations unavailable"
           message="Cockpit could not load older attestations." retryable
           @retry=${this.retryMore}></pb-error-state>`
-        : nothing}
-      <p class="assistive" role="status">${this.loadingMore || this.moreFailed ? nothing
-        : this.ended ? `All ${count} loaded.` : `${count} loaded.`}</p>
-    `;
+          : nothing
+      }
+      <p class="assistive" role="status">${
+        this.loadingMore || this.moreFailed
+          ? nothing
+          : this.ended
+            ? `All ${count} loaded.`
+            : `${count} loaded.`
+      }</p>
+    `
   }
 }
 
-customElements.define('pb-history', HistoryView);
+customElements.define('pb-history', HistoryView)

@@ -1,12 +1,12 @@
-import { css, html, LitElement, nothing } from 'lit';
-import { statePanelStyles } from './state-panel';
+import { css, html, LitElement, nothing } from 'lit'
+import { statePanelStyles } from './state-panel'
 
 export class ErrorState extends LitElement {
   static override properties = {
     heading: { type: String },
     message: { type: String },
     retryable: { type: Boolean },
-  };
+  }
 
   static override styles = [
     statePanelStyles,
@@ -29,22 +29,22 @@ export class ErrorState extends LitElement {
         }
       }
     `,
-  ];
+  ]
 
-  declare heading: string;
+  declare heading: string
   /** User-facing copy for the failure. */
-  declare message: string;
-  declare retryable: boolean;
+  declare message: string
+  declare retryable: boolean
 
   constructor() {
-    super();
-    this.heading = 'Unable to load results';
-    this.message = 'The results could not be loaded.';
-    this.retryable = false;
+    super()
+    this.heading = 'Unable to load results'
+    this.message = 'The results could not be loaded.'
+    this.retryable = false
   }
 
   private retry() {
-    this.dispatchEvent(new Event('retry', { bubbles: true, composed: true }));
+    this.dispatchEvent(new Event('retry', { bubbles: true, composed: true }))
   }
 
   override render() {
@@ -54,8 +54,8 @@ export class ErrorState extends LitElement {
         <p>${this.message}</p>
         ${this.retryable ? html`<button type="button" @click=${this.retry}>Retry</button>` : nothing}
       </div>
-    `;
+    `
   }
 }
 
-customElements.define('pb-error-state', ErrorState);
+customElements.define('pb-error-state', ErrorState)

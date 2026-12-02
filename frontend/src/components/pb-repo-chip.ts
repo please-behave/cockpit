@@ -1,19 +1,31 @@
-import { css, html, LitElement, nothing } from 'lit';
-import type { CompletedRuleSet, RepositoryOverviewEntry } from '../api/client';
-import { healthStatuses, repositoryHealth } from '../repository-health';
-import { linkStyles } from '../styles/links';
-import { completedRuleSetChips, ruleSetListStyles } from './pb-rule-set-summary';
-import { repositoryEvidence, repositorySummaryStyles, repositoryVerdict } from './repository-summary';
-import { repositoryReference, repositoryReferenceStyles } from './repository-reference';
-import './pb-status-pill';
+import { css, html, LitElement, nothing } from 'lit'
+import type { CompletedRuleSet, RepositoryOverviewEntry } from '../api/client'
+import { healthStatuses, repositoryHealth } from '../repository-health'
+import { linkStyles } from '../styles/links'
+import { completedRuleSetChips, ruleSetListStyles } from './pb-rule-set-summary'
+import {
+  repositoryEvidence,
+  repositorySummaryStyles,
+  repositoryVerdict,
+} from './repository-summary'
+import {
+  repositoryReference,
+  repositoryReferenceStyles,
+} from './repository-reference'
+import './pb-status-pill'
 
 export class RepoChip extends LitElement {
   static override properties = {
     entry: { attribute: false },
     completedSets: { attribute: false },
-  };
+  }
 
-  static override styles = [repositoryReferenceStyles, linkStyles, repositorySummaryStyles, ruleSetListStyles, css`
+  static override styles = [
+    repositoryReferenceStyles,
+    linkStyles,
+    repositorySummaryStyles,
+    ruleSetListStyles,
+    css`
     @layer components {
       :host {
         display: block;
@@ -50,33 +62,37 @@ export class RepoChip extends LitElement {
         gap: var(--space-2);
       }
     }
-  `];
+  `,
+  ]
 
-  declare entry?: RepositoryOverviewEntry;
-  declare completedSets?: readonly CompletedRuleSet[];
+  declare entry?: RepositoryOverviewEntry
+  declare completedSets?: readonly CompletedRuleSet[]
 
   override render() {
-    const { entry, completedSets } = this;
-    if (!entry) return nothing;
+    const { entry, completedSets } = this
+    if (!entry) return nothing
 
-    const { repository } = entry;
-    const health = repositoryHealth(entry);
-    const { outcome } = healthStatuses[health];
+    const { repository } = entry
+    const health = repositoryHealth(entry)
+    const { outcome } = healthStatuses[health]
 
     return html`
       <span class="chip">
         <pb-status-pill .status=${outcome}></pb-status-pill>
-        ${repositoryReference(repository, { showOwner: false, preview: html`
+        ${repositoryReference(repository, {
+          showOwner: false,
+          preview: html`
           <div class="preview" slot="preview">
             <span class="preview-name">${repository}</span>
             ${completedRuleSetChips(completedSets ?? [])}
             ${entry.latest_check?.overall === outcome ? nothing : html`<div>${repositoryVerdict(entry)}</div>`}
             ${repositoryEvidence(entry)}
           </div>
-        ` })}
+        `,
+        })}
       </span>
-    `;
+    `
   }
 }
 
-customElements.define('pb-repo-chip', RepoChip);
+customElements.define('pb-repo-chip', RepoChip)

@@ -1,35 +1,55 @@
-import { css, html, nothing, type CSSResult, type LitElement, type PropertyValues } from 'lit';
 import {
-  activityKinds, activityLimit, attestationActivity, deploymentActivity, mergeActivity, releaseActivity,
-  type ActivityEntry, type ActivityKind,
-} from '../activity';
+  css,
+  html,
+  nothing,
+  type CSSResult,
+  type LitElement,
+  type PropertyValues,
+} from 'lit'
 import {
-  attestationPage, completedRuleSets, newestDeployments, newestReleases, repositoryOverview,
-  type CompletedRuleSet, type RepositoryOverview,
-} from '../api/client';
-import '../components/pb-activity-feed';
-import '../components/pb-empty-state';
-import '../components/pb-icon';
-import '../components/pb-needs-attention';
-import '../components/pb-repository-map';
-import '../components/pb-stat-tile';
-import '../components/pb-relative-time';
-import '../components/pb-widget';
-import { healthStatuses, type RepositoryHealth } from '../repository-health';
-import { CockpitView } from './cockpit-view';
+  activityKinds,
+  activityLimit,
+  attestationActivity,
+  deploymentActivity,
+  mergeActivity,
+  releaseActivity,
+  type ActivityEntry,
+  type ActivityKind,
+} from '../activity'
+import {
+  attestationPage,
+  completedRuleSets,
+  newestDeployments,
+  newestReleases,
+  repositoryOverview,
+  type CompletedRuleSet,
+  type RepositoryOverview,
+} from '../api/client'
+import '../components/pb-activity-feed'
+import '../components/pb-empty-state'
+import '../components/pb-icon'
+import '../components/pb-needs-attention'
+import '../components/pb-repository-map'
+import '../components/pb-stat-tile'
+import '../components/pb-relative-time'
+import '../components/pb-widget'
+import { healthStatuses, type RepositoryHealth } from '../repository-health'
+import { CockpitView } from './cockpit-view'
 
 interface DashboardData extends RepositoryOverview {
-  setsByRepository: ReadonlyMap<string, CompletedRuleSet[]>;
-  activity: ActivityEntry[];
-  activityFailed: ActivityKind[];
+  setsByRepository: ReadonlyMap<string, CompletedRuleSet[]>
+  activity: ActivityEntry[]
+  activityFailed: ActivityKind[]
 }
 
-const statuses = Object.keys(healthStatuses) as RepositoryHealth[];
+const statuses = Object.keys(healthStatuses) as RepositoryHealth[]
 
 export class DashboardView extends CockpitView<DashboardData> {
-  static override properties = { search: { attribute: false } };
+  static override properties = { search: { attribute: false } }
 
-  static override styles = [CockpitView.styles as CSSResult, css`
+  static override styles = [
+    CockpitView.styles as CSSResult,
+    css`
     @layer components {
       :host { overflow-anchor: none; }
 
@@ -74,61 +94,76 @@ export class DashboardView extends CockpitView<DashboardData> {
         .widgets > pb-repository-map { grid-area: map; }
       }
     }
-  `];
+  `,
+  ]
 
-  declare search: string;
+  declare search: string
 
   constructor() {
-    super();
-    this.search = '';
+    super()
+    this.search = ''
   }
 
-  private readonly recent = new Map<ActivityKind, ActivityEntry[]>();
+  private readonly recent = new Map<ActivityKind, ActivityEntry[]>()
 
   protected override async read(signal: AbortSignal): Promise<DashboardData> {
     const [overview, completed, activity] = await Promise.all([
       repositoryOverview(signal),
       completedRuleSets(signal),
       this.readActivity(signal),
-    ]);
-    const setsByRepository = new Map(completed.map(({ repository, sets }) => [repository, sets]));
-    return { ...overview, setsByRepository, ...activity };
+    ])
+    const setsByRepository = new Map(
+      completed.map(({ repository, sets }) => [repository, sets]),
+    )
+    return { ...overview, setsByRepository, ...activity }
   }
 
   /** A failed read keeps the entries of its kind from the last successful read. */
   private async readActivity(signal: AbortSignal) {
     const reads: Record<ActivityKind, () => Promise<ActivityEntry[]>> = {
-      attestation: async () => (await attestationPage({ limit: activityLimit }, signal)).map(attestationActivity),
-      release: async () => (await newestReleases(activityLimit, signal)).map(releaseActivity),
-      deployment: async () => (await newestDeployments(activityLimit, signal)).map(deploymentActivity),
-    };
-    const failed = new Set<ActivityKind>();
-    await Promise.all(activityKinds.map(async kind => {
-      try {
-        const entries = await reads[kind]();
-        if (!signal.aborted) this.recent.set(kind, entries);
-      } catch {
-        failed.add(kind);
-      }
-    }));
+      attestation: async () =>
+        (await attestationPage({ limit: activityLimit }, signal)).map(
+          attestationActivity,
+        ),
+      release: async () =>
+        (await newestReleases(activityLimit, signal)).map(releaseActivity),
+      deployment: async () =>
+        (await newestDeployments(activityLimit, signal)).map(
+          deploymentActivity,
+        ),
+    }
+    const failed = new Set<ActivityKind>()
+    await Promise.all(
+      activityKinds.map(async (kind) => {
+        try {
+          const entries = await reads[kind]()
+          if (!signal.aborted) this.recent.set(kind, entries)
+        } catch {
+          failed.add(kind)
+        }
+      }),
+    )
     return {
       activity: mergeActivity([...this.recent.values()].flat()),
-      activityFailed: activityKinds.filter(kind => failed.has(kind)),
-    };
+      activityFailed: activityKinds.filter((kind) => failed.has(kind)),
+    }
   }
 
   protected override heading() {
-    return 'Dashboard';
+    return 'Dashboard'
   }
 
-  protected override get headingVisible() { return false; }
-  protected override readonly refreshable = true;
+  protected override get headingVisible() {
+    return false
+  }
+  protected override readonly refreshable = true
 
   private syncStatus({ completed_at, stale }: RepositoryOverview['heartbeat']) {
-    if (!completed_at) return html`<div class="meta sync">The repository list has not been synced yet.</div>`;
+    if (!completed_at)
+      return html`<div class="meta sync">The repository list has not been synced yet.</div>`
 
-    const age = html`Repository list synced <pb-relative-time .value=${completed_at}></pb-relative-time>`;
-    if (!stale) return html`<div class="meta sync">${age}</div>`;
+    const age = html`Repository list synced <pb-relative-time .value=${completed_at}></pb-relative-time>`
+    if (!stale) return html`<div class="meta sync">${age}</div>`
 
     return html`<div class="sync sync-stale">
       <pb-icon name="warning"></pb-icon>
@@ -136,33 +171,42 @@ export class DashboardView extends CockpitView<DashboardData> {
         <strong>Statuses may be outdated</strong>
         <div class="meta">${age} · stale</div>
       </div>
-    </div>`;
+    </div>`
   }
 
   protected override content(data?: DashboardData) {
-    if (!data) return html``;
-    const { repositories, setsByRepository, activity, activityFailed } = data;
-    const requested = new URLSearchParams(this.search).get('status');
-    const filter = statuses.find(status => status === requested);
-    const clearFilter = filter ? { href: this.filterPath(), label: 'Clear status filter' } : undefined;
-    const sync = this.syncStatus(data.heartbeat);
-    const hasStaleSync = data.heartbeat.stale && Boolean(data.heartbeat.completed_at);
+    if (!data) return html``
+    const { repositories, setsByRepository, activity, activityFailed } = data
+    const requested = new URLSearchParams(this.search).get('status')
+    const filter = statuses.find((status) => status === requested)
+    const clearFilter = filter
+      ? { href: this.filterPath(), label: 'Clear status filter' }
+      : undefined
+    const sync = this.syncStatus(data.heartbeat)
+    const hasStaleSync =
+      data.heartbeat.stale && Boolean(data.heartbeat.completed_at)
     const health = html`<pb-widget heading="Repository health" prominent>
       ${hasStaleSync ? sync : nothing}
-      ${repositories.length ? html`<ul class="status-counts" role="list">
-        ${statuses.map(status => html`<li><pb-stat-tile .status=${status}
+      ${
+        repositories.length
+          ? html`<ul class="status-counts" role="list">
+        ${statuses.map(
+          (status) => html`<li><pb-stat-tile .status=${status}
           .repositories=${repositories} .active=${status === filter}
-          .href=${this.filterPath(status)}></pb-stat-tile></li>`)}
-      </ul>` : nothing}
+          .href=${this.filterPath(status)}></pb-stat-tile></li>`,
+        )}
+      </ul>`
+          : nothing
+      }
       ${hasStaleSync ? nothing : sync}
-    </pb-widget>`;
+    </pb-widget>`
 
     if (repositories.length === 0) {
       return html`<div class="widget-column">
         ${health}
         <pb-empty-state heading="No repositories"
           message="The ledger has no repositories to show."></pb-empty-state>
-      </div>`;
+      </div>`
     }
 
     return html`
@@ -173,31 +217,36 @@ export class DashboardView extends CockpitView<DashboardData> {
         <pb-repository-map .repositories=${repositories} .filter=${filter} .setsByRepository=${setsByRepository}
           .link=${clearFilter}></pb-repository-map>
       </div>
-    `;
+    `
   }
 
   private filterPath(status?: RepositoryHealth) {
-    const params = new URLSearchParams(this.search);
-    if (status) params.set('status', status);
-    else params.delete('status');
-    return params.size ? `/?${params}` : '/';
+    const params = new URLSearchParams(this.search)
+    if (status) params.set('status', status)
+    else params.delete('status')
+    return params.size ? `/?${params}` : '/'
   }
 
   protected override update(changed: PropertyValues) {
-    let focused = this.shadowRoot?.activeElement;
-    while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
-    super.update(changed);
-    if (focused instanceof HTMLElement) void this.restoreFocus(focused);
+    let focused = this.shadowRoot?.activeElement
+    while (focused?.shadowRoot?.activeElement)
+      focused = focused.shadowRoot.activeElement
+    super.update(changed)
+    if (focused instanceof HTMLElement) void this.restoreFocus(focused)
   }
 
   private async restoreFocus(focused: HTMLElement) {
     // The keyed lists update after the dashboard and may move a focused repository.
-    const widgets = this.renderRoot.querySelectorAll<LitElement>('pb-stat-tile, pb-needs-attention, pb-activity-feed, pb-repository-map');
-    await Promise.all(Array.from(widgets, widget => widget.updateComplete));
-    if (!this.isConnected || document.activeElement !== document.body) return;
-    const target = focused.isConnected ? focused : this.renderRoot.querySelector('h1');
-    target?.focus({ preventScroll: true });
+    const widgets = this.renderRoot.querySelectorAll<LitElement>(
+      'pb-stat-tile, pb-needs-attention, pb-activity-feed, pb-repository-map',
+    )
+    await Promise.all(Array.from(widgets, (widget) => widget.updateComplete))
+    if (!this.isConnected || document.activeElement !== document.body) return
+    const target = focused.isConnected
+      ? focused
+      : this.renderRoot.querySelector('h1')
+    target?.focus({ preventScroll: true })
   }
 }
 
-customElements.define('pb-dashboard', DashboardView);
+customElements.define('pb-dashboard', DashboardView)

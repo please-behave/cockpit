@@ -1,89 +1,155 @@
-import { readFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
-import { extname, join, normalize } from 'node:path';
-import { setTimeout } from 'node:timers/promises';
-import { respond } from './fixtures.mjs';
-import { viewManifest } from './review-cases.mjs';
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { extname, join, normalize } from 'node:path'
+import { setTimeout } from 'node:timers/promises'
+import { respond } from './fixtures.mjs'
+import { viewManifest } from './review-cases.mjs'
 
-const dist = join(import.meta.dirname, '../../dist/preview');
-const types = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const dist = join(import.meta.dirname, '../../dist/preview')
+const types = {
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+}
 const pages = new Map([
   ['/sign-in', 'sign-in.html'],
   ['/preview/repository-map', 'repository-map-preview.html'],
   ['/preview/needs-attention', 'needs-attention-preview.html'],
   ['/preview/status-pill', 'status-pill-preview.html'],
-]);
+])
 const reviewFiles = new Map([
   ['/preview/review', ['review.html', 'text/html; charset=utf-8']],
   ['/preview/review.css', ['review.css', 'text/css']],
   ['/preview/review.mjs', ['review.mjs', 'text/javascript']],
   ['/preview/review-metrics.mjs', ['review-metrics.mjs', 'text/javascript']],
-  ['/preview/review-diagnostics.mjs', ['review-diagnostics.mjs', 'text/javascript']],
-  ['/preview/review-inventory.mjs', ['review-inventory.mjs', 'text/javascript']],
-]);
-const host = '127.0.0.1';
-const port = Number(process.env.PREVIEW_PORT ?? 8090);
+  [
+    '/preview/review-diagnostics.mjs',
+    ['review-diagnostics.mjs', 'text/javascript'],
+  ],
+  [
+    '/preview/review-inventory.mjs',
+    ['review-inventory.mjs', 'text/javascript'],
+  ],
+])
+const host = '127.0.0.1'
+const port = Number(process.env.PREVIEW_PORT ?? 8090)
 
 async function send(response, status, type, body) {
-  response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-  response.end(body);
+  response.writeHead(status, {
+    'Content-Type': type,
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  })
+  response.end(body)
 }
 
-const volumeParameters = ['preview', 'seed', 'repositories', 'attestations', 'delay'];
-const dashboardReads = new Set(['/v1/repositories/overview', '/v1/attestations', '/v1/releases/latest', '/v1/deployments']);
+const volumeParameters = [
+  'preview',
+  'seed',
+  'repositories',
+  'attestations',
+  'delay',
+]
+const dashboardReads = new Set([
+  '/v1/repositories/overview',
+  '/v1/attestations',
+  '/v1/releases/latest',
+  '/v1/deployments',
+])
 
 async function serve(request, response) {
-  const url = new URL(request.url, `http://${host}`);
-  const { pathname } = url;
+  const url = new URL(request.url, `http://${host}`)
+  const { pathname } = url
   if (pathname === '/preview/review-cases.json') {
-    return send(response, 200, 'application/json', JSON.stringify(viewManifest));
+    return send(response, 200, 'application/json', JSON.stringify(viewManifest))
   }
-  const reviewFile = reviewFiles.get(pathname);
+  const reviewFile = reviewFiles.get(pathname)
   if (reviewFile) {
-    const [file, type] = reviewFile;
-    return send(response, 200, type, await readFile(join(import.meta.dirname, file)));
+    const [file, type] = reviewFile
+    return send(
+      response,
+      200,
+      type,
+      await readFile(join(import.meta.dirname, file)),
+    )
   }
 
   // The dashboard uses the real API address. Its preview page chooses the fixture.
-  if (dashboardReads.has(pathname) && request.headers.referer && !url.searchParams.has('preview')) {
-    const referrer = new URL(request.headers.referer);
-    const preview = referrer.searchParams.get('preview');
-    if (referrer.pathname === '/' && preview) url.searchParams.set('preview', preview);
+  if (
+    dashboardReads.has(pathname) &&
+    request.headers.referer &&
+    !url.searchParams.has('preview')
+  ) {
+    const referrer = new URL(request.headers.referer)
+    const preview = referrer.searchParams.get('preview')
+    if (referrer.pathname === '/' && preview)
+      url.searchParams.set('preview', preview)
   }
-  if (pathname.startsWith('/v1') && request.headers.referer && !url.searchParams.has('preview')) {
-    const referrer = new URL(request.headers.referer);
-    const preview = referrer.searchParams.get('preview');
+  if (
+    pathname.startsWith('/v1') &&
+    request.headers.referer &&
+    !url.searchParams.has('preview')
+  ) {
+    const referrer = new URL(request.headers.referer)
+    const preview = referrer.searchParams.get('preview')
     if (['volume', 'empty', 'error', 'slow-refresh'].includes(preview)) {
-      for (const name of preview === 'volume' ? volumeParameters : ['preview']) {
-        if (referrer.searchParams.has(name)) url.searchParams.set(name, referrer.searchParams.get(name));
+      for (const name of preview === 'volume'
+        ? volumeParameters
+        : ['preview']) {
+        if (referrer.searchParams.has(name))
+          url.searchParams.set(name, referrer.searchParams.get(name))
       }
     }
   }
-  const fixture = respond(url);
+  const fixture = respond(url)
   if (fixture) {
-    if (fixture.delay) await setTimeout(fixture.delay);
-    if (fixture.expectedError) response.setHeader('X-Preview-Expected-Error', fixture.expectedError);
-    return send(response, fixture.status, 'application/json', JSON.stringify(fixture.body));
+    if (fixture.delay) await setTimeout(fixture.delay)
+    if (fixture.expectedError)
+      response.setHeader('X-Preview-Expected-Error', fixture.expectedError)
+    return send(
+      response,
+      fixture.status,
+      'application/json',
+      JSON.stringify(fixture.body),
+    )
   }
 
   if (pathname.startsWith('/assets/')) {
-    const file = normalize(join(dist, pathname));
-    if (!file.startsWith(join(dist, 'assets'))) return send(response, 404, 'text/plain', 'not found');
-    return send(response, 200, types[extname(file)] ?? 'application/octet-stream', await readFile(file));
+    const file = normalize(join(dist, pathname))
+    if (!file.startsWith(join(dist, 'assets')))
+      return send(response, 404, 'text/plain', 'not found')
+    return send(
+      response,
+      200,
+      types[extname(file)] ?? 'application/octet-stream',
+      await readFile(file),
+    )
   }
-  const page = pages.get(pathname) ?? 'index.html';
-  const html = await readFile(join(dist, page), 'utf8');
-  const referrer = request.headers.referer && new URL(request.headers.referer);
-  const reviewFrame = request.headers['sec-fetch-dest'] === 'iframe' && referrer?.pathname === '/preview/review';
+  const page = pages.get(pathname) ?? 'index.html'
+  const html = await readFile(join(dist, page), 'utf8')
+  const referrer = request.headers.referer && new URL(request.headers.referer)
+  const reviewFrame =
+    request.headers['sec-fetch-dest'] === 'iframe' &&
+    referrer?.pathname === '/preview/review'
   const body = reviewFrame
-    ? html.replace('<head>', '<head><script type="module" src="/preview/review-diagnostics.mjs?frame"></script>')
-    : html;
-  return send(response, 200, 'text/html; charset=utf-8', body);
+    ? html.replace(
+        '<head>',
+        '<head><script type="module" src="/preview/review-diagnostics.mjs?frame"></script>',
+      )
+    : html
+  return send(response, 200, 'text/html; charset=utf-8', body)
 }
 
 createServer((request, response) => {
-  serve(request, response).catch(error => {
-    const missing = error?.code === 'ENOENT';
-    send(response, missing ? 404 : 500, 'text/plain', missing ? 'not found; run "mise run preview"' : 'error');
-  });
-}).listen(port, host, () => console.log(`Preview with fixture data at http://${host}:${port}/`));
+  serve(request, response).catch((error) => {
+    const missing = error?.code === 'ENOENT'
+    send(
+      response,
+      missing ? 404 : 500,
+      'text/plain',
+      missing ? 'not found; run "mise run preview"' : 'error',
+    )
+  })
+}).listen(port, host, () =>
+  console.log(`Preview with fixture data at http://${host}:${port}/`),
+)

@@ -1,12 +1,16 @@
-import { css, LitElement } from 'lit';
-import { html, literal } from 'lit/static-html.js';
-import type { SectionLink } from './pb-section';
-import './pb-section';
+import { css, LitElement } from 'lit'
+import { html, literal } from 'lit/static-html.js'
+import type { SectionLink } from './pb-section'
+import './pb-section'
 
 const headingTags = {
-  1: literal`h1`, 2: literal`h2`, 3: literal`h3`,
-  4: literal`h4`, 5: literal`h5`, 6: literal`h6`,
-} as const;
+  1: literal`h1`,
+  2: literal`h2`,
+  3: literal`h3`,
+  4: literal`h4`,
+  5: literal`h5`,
+  6: literal`h6`,
+} as const
 
 export class Widget extends LitElement {
   static override properties = {
@@ -15,7 +19,7 @@ export class Widget extends LitElement {
     count: { type: Number },
     link: { attribute: false },
     accent: { type: Boolean, reflect: true },
-  };
+  }
 
   static override styles = css`
     @layer components {
@@ -53,31 +57,31 @@ export class Widget extends LitElement {
         outline-offset: var(--focus-offset);
       }
     }
-  `;
+  `
 
-  declare heading: string;
-  declare headingLevel: keyof typeof headingTags;
-  declare count?: number;
-  declare link?: SectionLink;
-  declare accent: boolean;
+  declare heading: string
+  declare headingLevel: keyof typeof headingTags
+  declare count?: number
+  declare link?: SectionLink
+  declare accent: boolean
 
   constructor() {
-    super();
-    this.heading = '';
-    this.headingLevel = 2;
-    this.accent = false;
+    super()
+    this.heading = ''
+    this.headingLevel = 2
+    this.accent = false
   }
 
   async focusHeading() {
-    await this.updateComplete;
-    if (!this.isConnected) return;
-    const heading = this.renderRoot.querySelector<HTMLElement>('.heading')!;
-    heading.focus({ preventScroll: true });
-    heading.scrollIntoView();
+    await this.updateComplete
+    if (!this.isConnected) return
+    const heading = this.renderRoot.querySelector<HTMLElement>('.heading')!
+    heading.focus({ preventScroll: true })
+    heading.scrollIntoView()
   }
 
   override render() {
-    const tag = headingTags[this.headingLevel] ?? headingTags[2];
+    const tag = headingTags[this.headingLevel] ?? headingTags[2]
     return html`
       <section aria-labelledby="widget-heading">
         <pb-section .count=${this.count} .link=${this.link}>
@@ -86,8 +90,8 @@ export class Widget extends LitElement {
         </pb-section>
         <slot></slot>
       </section>
-    `;
+    `
   }
 }
 
-customElements.define('pb-widget', Widget);
+customElements.define('pb-widget', Widget)

@@ -1,8 +1,8 @@
-import { css, html, LitElement } from 'lit';
-import './pb-tooltip';
+import { css, html, LitElement } from 'lit'
+import './pb-tooltip'
 
 export function versionedName(name: string, version?: string) {
-  return version ? `${name} · ${version}` : name;
+  return version ? `${name} · ${version}` : name
 }
 
 export const ruleSetChipStyles = css`
@@ -38,16 +38,18 @@ export const ruleSetChipStyles = css`
       outline-offset: var(--focus-offset);
     }
   }
-`;
+`
 
 export class RuleSetChip extends LitElement {
   static override properties = {
     label: { type: String },
     href: { type: String },
     wrap: { type: Boolean, reflect: true },
-  };
+  }
 
-  static override styles = [ruleSetChipStyles, css`
+  static override styles = [
+    ruleSetChipStyles,
+    css`
     @layer components {
       :host {
         display: block;
@@ -61,24 +63,25 @@ export class RuleSetChip extends LitElement {
         overflow-wrap: anywhere;
       }
     }
-  `];
+  `,
+  ]
 
-  declare label: string;
-  declare href: string;
-  declare wrap: boolean;
+  declare label: string
+  declare href: string
+  declare wrap: boolean
 
   constructor() {
-    super();
-    this.label = '';
-    this.href = '';
-    this.wrap = false;
+    super()
+    this.label = ''
+    this.href = ''
+    this.wrap = false
   }
 
   override render() {
     return html`<pb-tooltip external-trigger text-value .description=${this.label}>
       <a class="chip" data-route href=${this.href}>${this.label}</a>
-    </pb-tooltip>`;
+    </pb-tooltip>`
   }
 }
 
-customElements.define('pb-rule-set-chip', RuleSetChip);
+customElements.define('pb-rule-set-chip', RuleSetChip)

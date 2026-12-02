@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css } from 'lit'
 
 export const statePanelStyles = css`
   @layer components {
@@ -29,4 +29,4 @@ export const statePanelStyles = css`
       color: var(--text-muted);
     }
   }
-`;
+`

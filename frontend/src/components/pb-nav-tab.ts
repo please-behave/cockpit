@@ -1,10 +1,10 @@
-import { css, html, LitElement, nothing } from 'lit';
+import { css, html, LitElement, nothing } from 'lit'
 
 export class NavTab extends LitElement {
   static override properties = {
     href: { type: String },
     active: { type: Boolean, reflect: true },
-  };
+  }
 
   static override styles = css`
     @layer tokens, base, components, utilities;
@@ -46,16 +46,16 @@ export class NavTab extends LitElement {
         outline-offset: calc(-2 * var(--focus-offset));
       }
     }
-  `;
+  `
 
-  declare href: string;
-  declare active: boolean;
+  declare href: string
+  declare active: boolean
 
   override render() {
     return html`
       <a data-route href=${this.href} aria-current=${this.active ? 'page' : nothing}><slot></slot></a>
-    `;
+    `
   }
 }
 
-customElements.define('pb-nav-tab', NavTab);
+customElements.define('pb-nav-tab', NavTab)

@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css } from 'lit'
 
 export const controlStyles = css`
   @layer components {
@@ -25,7 +25,7 @@ export const controlStyles = css`
       background: var(--surface-raised);
     }
   }
-`;
+`
 
 export const iconControlStyles = css`
   @layer components {
@@ -52,4 +52,4 @@ export const iconControlStyles = css`
       outline-offset: calc(-2 * var(--focus-offset));
     }
   }
-`;
+`

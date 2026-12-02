@@ -1,13 +1,13 @@
-import { css, html, LitElement, type TemplateResult } from 'lit';
-import { linkStyles } from '../styles/links';
+import { css, html, LitElement, type TemplateResult } from 'lit'
+import { linkStyles } from '../styles/links'
 
 export interface Fact {
-  term: string;
-  description: string | TemplateResult;
+  term: string
+  description: string | TemplateResult
 }
 
 export class FactStrip extends LitElement {
-  static override properties = { items: { attribute: false } };
+  static override properties = { items: { attribute: false } }
 
   static override styles = css`
     ${linkStyles}
@@ -41,22 +41,24 @@ export class FactStrip extends LitElement {
         margin-inline-start: 0;
       }
     }
-  `;
+  `
 
-  declare items: readonly Fact[];
+  declare items: readonly Fact[]
 
   constructor() {
-    super();
-    this.items = [];
+    super()
+    this.items = []
   }
 
   override render() {
     return html`
-      <dl>${this.items.map(({ term, description }) => html`
+      <dl>${this.items.map(
+        ({ term, description }) => html`
         <div><dt>${term}</dt><dd>${description}</dd></div>
-      `)}</dl>
-    `;
+      `,
+      )}</dl>
+    `
   }
 }
 
-customElements.define('pb-fact-strip', FactStrip);
+customElements.define('pb-fact-strip', FactStrip)

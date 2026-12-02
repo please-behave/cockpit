@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css } from 'lit'
 
 export const textStyles = css`
   @layer components {
@@ -9,4 +9,4 @@ export const textStyles = css`
     .definitions dt { font-weight: var(--weight-semibold); }
     .definitions.meta-terms dt { color: var(--text-muted); font-size: var(--type-meta); line-height: var(--line-meta); }
   }
-`;
+`

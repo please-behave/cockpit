@@ -1,13 +1,19 @@
-import { css, html, LitElement } from 'lit';
-import type { IconName } from './icons';
-import './pb-icon';
+import { css, html, LitElement } from 'lit'
+import type { IconName } from './icons'
+import './pb-icon'
 
-const statuses = new Map<string, { style: string; icon: IconName; label?: string }>([
+const statuses = new Map<
+  string,
+  { style: string; icon: IconName; label?: string }
+>([
   ['PASS', { style: 'passed', icon: 'check', label: 'Pass' }],
   ['FAIL', { style: 'failed', icon: 'cross', label: 'Fail' }],
   ['ERROR', { style: 'error', icon: 'error', label: 'Error' }],
   ['WARN', { style: 'warning', icon: 'warning', label: 'Warn' }],
-  ['release not recorded', { style: 'not-run', icon: 'circle', label: 'Release not recorded' }],
+  [
+    'release not recorded',
+    { style: 'not-run', icon: 'circle', label: 'Release not recorded' },
+  ],
   ['No evidence', { style: 'not-run', icon: 'dash' }],
   ['NOT_RUN', { style: 'not-run', icon: 'circle', label: 'Not run' }],
   ['Verified', { style: 'passed', icon: 'check' }],
@@ -16,16 +22,16 @@ const statuses = new Map<string, { style: string; icon: IconName; label?: string
   ['Incomplete', { style: 'warning', icon: 'warning' }],
   ['Repository not compliant', { style: 'warning', icon: 'warning' }],
   ['API key', { style: 'warning', icon: 'warning' }],
-]);
+])
 
 export function outcomeLabel(status: string) {
-  return statuses.get(status)?.label ?? status;
+  return statuses.get(status)?.label ?? status
 }
 
 export class StatusPill extends LitElement {
   static override properties = {
     status: { type: String },
-  };
+  }
 
   static override styles = css`
     @layer components {
@@ -52,24 +58,24 @@ export class StatusPill extends LitElement {
       .warning { color: var(--status-warning); }
       .not-run { color: var(--status-not-run); }
     }
-  `;
+  `
 
-  declare status: string;
+  declare status: string
 
   constructor() {
-    super();
-    this.status = '';
+    super()
+    this.status = ''
   }
 
   override render() {
-    const status = statuses.get(this.status);
+    const status = statuses.get(this.status)
     return html`
       <span class="pill ${status?.style ?? 'unknown'}">
         <pb-icon name=${status?.icon ?? 'question'}></pb-icon>
         <span>${outcomeLabel(this.status)}</span>
       </span>
-    `;
+    `
   }
 }
 
-customElements.define('pb-status-pill', StatusPill);
+customElements.define('pb-status-pill', StatusPill)

@@ -1,20 +1,24 @@
-import { css, html, LitElement, svg, type PropertyValues } from 'lit';
-import { keyed } from 'lit/directives/keyed.js';
-import { defaultRefreshInterval, refreshIntervalLabel, refreshIntervals } from '../refresh-interval';
-import { iconControlStyles } from '../styles/controls';
-import { describeTime } from './pb-time';
-import { relativeTime } from './pb-relative-time';
-import './pb-tooltip';
+import { css, html, LitElement, svg, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
+import {
+  defaultRefreshInterval,
+  refreshIntervalLabel,
+  refreshIntervals,
+} from '../refresh-interval'
+import { iconControlStyles } from '../styles/controls'
+import { describeTime } from './pb-time'
+import { relativeTime } from './pb-relative-time'
+import './pb-tooltip'
 
-const tick = 10_000;
+const tick = 10_000
 
 export function updatedText(then: Date, now: Date): string {
-  const seconds = (now.getTime() - then.getTime()) / 1000;
-  return `Updated ${seconds < 60 ? 'a few seconds ago' : relativeTime(then, now)}`;
+  const seconds = (now.getTime() - then.getTime()) / 1000
+  return `Updated ${seconds < 60 ? 'a few seconds ago' : relativeTime(then, now)}`
 }
 
-const refreshArc = 'M20 12a8 8 0 1 1-0.5-2.78';
-const progressSteps = 10;
+const refreshArc = 'M20 12a8 8 0 1 1-0.5-2.78'
+const progressSteps = 10
 
 /** Data age, manual refresh with interval progress, and interval selection. */
 export class RefreshStatus extends LitElement {
@@ -23,7 +27,7 @@ export class RefreshStatus extends LitElement {
     busy: { type: Boolean },
     interval: { type: Number },
     cycleStart: { type: Number },
-  };
+  }
 
   static override styles = css`
     ${iconControlStyles}
@@ -135,58 +139,67 @@ export class RefreshStatus extends LitElement {
         white-space: nowrap;
       }
     }
-  `;
+  `
 
-  declare updatedAt: Date;
-  declare busy: boolean;
+  declare updatedAt: Date
+  declare busy: boolean
   /** Milliseconds between two refreshes. */
-  declare interval: number;
+  declare interval: number
   /** Time in milliseconds since the epoch at which the current interval started. */
-  declare cycleStart: number;
-  private timer?: number;
-  private arcTiming?: CSSStyleDeclaration;
+  declare cycleStart: number
+  private timer?: number
+  private arcTiming?: CSSStyleDeclaration
 
   constructor() {
-    super();
-    this.updatedAt = new Date(NaN);
-    this.busy = false;
-    this.interval = defaultRefreshInterval;
-    this.cycleStart = Date.now();
+    super()
+    this.updatedAt = new Date(NaN)
+    this.busy = false
+    this.interval = defaultRefreshInterval
+    this.cycleStart = Date.now()
   }
 
   override connectedCallback() {
-    super.connectedCallback();
-    this.timer = window.setInterval(() => this.requestUpdate(), tick);
+    super.connectedCallback()
+    this.timer = window.setInterval(() => this.requestUpdate(), tick)
   }
 
   override disconnectedCallback() {
-    window.clearInterval(this.timer);
-    super.disconnectedCallback();
+    window.clearInterval(this.timer)
+    super.disconnectedCallback()
   }
 
   protected override updated(changed: PropertyValues<this>) {
-    const root = this.shadowRoot!;
-    if (!(changed.has('cycleStart') || changed.has('interval')) || !root.adoptedStyleSheets) return;
+    const root = this.shadowRoot!
+    if (
+      !(changed.has('cycleStart') || changed.has('interval')) ||
+      !root.adoptedStyleSheets
+    )
+      return
 
     if (!this.arcTiming) {
-      const sheet = new CSSStyleSheet();
-      sheet.insertRule('.arc-progress {}');
-      this.arcTiming = (sheet.cssRules[0] as CSSStyleRule).style;
-      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      const sheet = new CSSStyleSheet()
+      sheet.insertRule('.arc-progress {}')
+      this.arcTiming = (sheet.cssRules[0] as CSSStyleRule).style
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
     }
 
-    const elapsed = Math.min(Math.max(Date.now() - this.cycleStart, 0), this.interval);
-    this.arcTiming.setProperty('--arc-duration', `${this.interval}ms`);
-    this.arcTiming.setProperty('--arc-delay', `${-elapsed}ms`);
+    const elapsed = Math.min(
+      Math.max(Date.now() - this.cycleStart, 0),
+      this.interval,
+    )
+    this.arcTiming.setProperty('--arc-duration', `${this.interval}ms`)
+    this.arcTiming.setProperty('--arc-delay', `${-elapsed}ms`)
   }
 
   private chooseInterval(event: Event) {
-    const interval = Number((event.target as HTMLSelectElement).value);
-    this.dispatchEvent(new CustomEvent<number>('interval-change', { detail: interval }));
+    const interval = Number((event.target as HTMLSelectElement).value)
+    this.dispatchEvent(
+      new CustomEvent<number>('interval-change', { detail: interval }),
+    )
   }
 
   private refresh() {
-    if (!this.busy) this.dispatchEvent(new CustomEvent('refresh'));
+    if (!this.busy) this.dispatchEvent(new CustomEvent('refresh'))
   }
 
   override render() {
@@ -200,9 +213,12 @@ export class RefreshStatus extends LitElement {
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path class="arc-track" d=${refreshArc}/>
-              ${keyed(`${this.cycleStart}:${this.interval}`, svg`
+              ${keyed(
+                `${this.cycleStart}:${this.interval}`,
+                svg`
                 <path class="arc-progress" d=${refreshArc} pathLength="100"/>
-              `)}
+              `,
+              )}
               <path d="M20 4v5h-5"/>
             </svg>
           </button>
@@ -210,15 +226,17 @@ export class RefreshStatus extends LitElement {
         <pb-tooltip external-trigger .description=${`Refresh every ${refreshIntervalLabel(this.interval)}`}>
           <span class="interval">
             <select class="icon-control" aria-label="Refresh interval" @change=${this.chooseInterval}>
-              ${refreshIntervals.map(value => html`
-                <option value=${value} ?selected=${value === this.interval}>${refreshIntervalLabel(value)}</option>`)}
+              ${refreshIntervals.map(
+                (value) => html`
+                <option value=${value} ?selected=${value === this.interval}>${refreshIntervalLabel(value)}</option>`,
+              )}
             </select>
             <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2 4h8L6 9z"/></svg>
           </span>
         </pb-tooltip>
       </span>
-    `;
+    `
   }
 }
 
-customElements.define('pb-refresh-status', RefreshStatus);
+customElements.define('pb-refresh-status', RefreshStatus)

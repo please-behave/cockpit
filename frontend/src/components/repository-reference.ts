@@ -1,7 +1,7 @@
-import { css, html, nothing, type TemplateResult } from 'lit';
-import { repositoryPath } from '../views/router';
-import { ownerName, shortName } from './pb-short-name';
-import './pb-tooltip';
+import { css, html, nothing, type TemplateResult } from 'lit'
+import { repositoryPath } from '../views/router'
+import { ownerName, shortName } from './pb-short-name'
+import './pb-tooltip'
 
 export const repositoryReferenceStyles = css`
   @layer components {
@@ -44,21 +44,26 @@ export const repositoryReferenceStyles = css`
       outline-offset: calc(-1 * var(--focus-offset));
     }
   }
-`;
+`
 
 export function repositoryReference(
   repository: string,
-  { preview, showOwner = true }: { preview?: TemplateResult; showOwner?: boolean } = {},
+  {
+    preview,
+    showOwner = true,
+  }: { preview?: TemplateResult; showOwner?: boolean } = {},
 ) {
-  const name = shortName(repository);
-  const owner = showOwner ? ownerName(repository) : '';
-  const prefix = owner ? `${owner}/` : '';
-  return html`<span class="repository-reference">${owner
-    ? html`<span class="repository-prefix" aria-hidden="true"><span class="repository-owner">${owner}</span>/</span>`
-    : nothing}<pb-tooltip
+  const name = shortName(repository)
+  const owner = showOwner ? ownerName(repository) : ''
+  const prefix = owner ? `${owner}/` : ''
+  return html`<span class="repository-reference">${
+    owner
+      ? html`<span class="repository-prefix" aria-hidden="true"><span class="repository-owner">${owner}</span>/</span>`
+      : nothing
+  }<pb-tooltip
     external-trigger clipping-selector=".repository-owner" ?text-value=${!preview} ?interactive=${Boolean(preview)} .description=${repository}
     .visibleText=${prefix + name}>
     <a class="repository-name" data-route href=${repositoryPath(repository)} aria-label=${repository}>${name}</a>
     ${preview ?? nothing}
-  </pb-tooltip></span>`;
+  </pb-tooltip></span>`
 }

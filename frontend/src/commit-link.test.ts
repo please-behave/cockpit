@@ -1,13 +1,21 @@
-import { expect, test } from 'vitest';
-import { commitUrl } from './commit-link';
+import { expect, test } from 'vitest'
+import { commitUrl } from './commit-link'
 
 // @verifies REQ-0020.
 test.each([
-  ['github.com/acme/widget', 'abc1234', 'https://github.com/acme/widget/commit/abc1234'],
-  ['github.com/a-b/c_d.e', '0123456789ABCDEF', 'https://github.com/a-b/c_d.e/commit/0123456789ABCDEF'],
+  [
+    'github.com/acme/widget',
+    'abc1234',
+    'https://github.com/acme/widget/commit/abc1234',
+  ],
+  [
+    'github.com/a-b/c_d.e',
+    '0123456789ABCDEF',
+    'https://github.com/a-b/c_d.e/commit/0123456789ABCDEF',
+  ],
 ])('builds a commit link for %s', (repository, commit, expected) => {
-  expect(commitUrl(repository, commit)).toBe(expected);
-});
+  expect(commitUrl(repository, commit)).toBe(expected)
+})
 
 test.each([
   'gitlab.com/acme/widget',
@@ -24,11 +32,11 @@ test.each([
   'github.com/acme/widget\n',
   'acme/widget',
   '',
-])('builds no link for the repository value %j', repository => {
-  expect(commitUrl(repository, 'abc1234')).toBeUndefined();
-});
+])('builds no link for the repository value %j', (repository) => {
+  expect(commitUrl(repository, 'abc1234')).toBeUndefined()
+})
 
 test('builds no link for a commit that is not a hexadecimal id', () => {
-  expect(commitUrl('github.com/acme/widget', '../../x')).toBeUndefined();
-  expect(commitUrl('github.com/acme/widget', '')).toBeUndefined();
-});
+  expect(commitUrl('github.com/acme/widget', '../../x')).toBeUndefined()
+  expect(commitUrl('github.com/acme/widget', '')).toBeUndefined()
+})

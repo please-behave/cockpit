@@ -1,273 +1,419 @@
-import { expect, test, vi } from 'vitest';
-import { routeFor, routePatterns } from '../../frontend/src/views/router';
-import { respond } from './fixtures.mjs';
-import { viewManifest } from './review-cases.mjs';
-import { inventory, omittedVolumeEntries, volumeSampleSize } from './review-inventory.mjs';
-import { monitor } from './review-diagnostics.mjs';
-import { runMeasurements, showConsole, withMeasurementFrame } from './review.mjs';
-import { fullyVisible, measure, queryDeep, spansLines } from './review-metrics.mjs';
+import { expect, test, vi } from 'vitest'
+import { routeFor, routePatterns } from '../../frontend/src/views/router'
+import { respond } from './fixtures.mjs'
+import { viewManifest } from './review-cases.mjs'
+import {
+  inventory,
+  omittedVolumeEntries,
+  volumeSampleSize,
+} from './review-inventory.mjs'
+import { monitor } from './review-diagnostics.mjs'
+import {
+  runMeasurements,
+  showConsole,
+  withMeasurementFrame,
+} from './review.mjs'
+import {
+  fullyVisible,
+  measure,
+  queryDeep,
+  spansLines,
+} from './review-metrics.mjs'
 
-const rect = (top: number, bottom: number, width = 100) => new DOMRect(0, top, width, bottom - top);
+const rect = (top: number, bottom: number, width = 100) =>
+  new DOMRect(0, top, width, bottom - top)
 
 test('the manifest covers every router pattern with a working fixture address', () => {
-  const routes: string[] = viewManifest.map(({ path }: { path: string }) => path);
-  expect(new Set(routes).size).toBe(routes.length);
+  const routes: string[] = viewManifest.map(
+    ({ path }: { path: string }) => path,
+  )
+  expect(new Set(routes).size).toBe(routes.length)
   for (const [name, pattern] of Object.entries(routePatterns)) {
-    expect(viewManifest.some(({ path, selector }: { path: string; selector: string }) => {
-      const pathname = path.split('?')[0];
-      return (typeof pattern === 'string' ? pathname === pattern : pattern.test(pathname))
-        && selector !== 'pb-error-state' && routeFor(path).view !== 'not-found';
-    }), name).toBe(true);
+    expect(
+      viewManifest.some(
+        ({ path, selector }: { path: string; selector: string }) => {
+          const pathname = path.split('?')[0]
+          return (
+            (typeof pattern === 'string'
+              ? pathname === pattern
+              : pattern.test(pathname)) &&
+            selector !== 'pb-error-state' &&
+            routeFor(path).view !== 'not-found'
+          )
+        },
+      ),
+      name,
+    ).toBe(true)
   }
-  expect(viewManifest.some(({ path, root }: { path: string; root: string }) =>
-    root === 'pb-not-found' && routeFor(path).view === 'not-found')).toBe(true);
+  expect(
+    viewManifest.some(
+      ({ path, root }: { path: string; root: string }) =>
+        root === 'pb-not-found' && routeFor(path).view === 'not-found',
+    ),
+  ).toBe(true)
   for (const { path, selector } of viewManifest) {
-    const route = routeFor(path);
-    if (route.view === 'detail' || route.view === 'release' || route.view === 'rule' || route.view === 'rule-set') {
-      expect(respond('/v1' + path)?.status, path).toBe(selector === 'pb-error-state' ? 404 : 200);
+    const route = routeFor(path)
+    if (
+      route.view === 'detail' ||
+      route.view === 'release' ||
+      route.view === 'rule' ||
+      route.view === 'rule-set'
+    ) {
+      expect(respond('/v1' + path)?.status, path).toBe(
+        selector === 'pb-error-state' ? 404 : 200,
+      )
     }
     if (route.view === 'repository') {
-      const query = new URLSearchParams({ repository: route.repository });
-      expect(respond('/v1/releases?' + query)?.body, path).not.toEqual([]);
-      expect(respond('/v1/deployments?' + query)?.body, path).not.toEqual([]);
-      expect(respond('/v1/attestations?' + query)?.body, path).not.toEqual([]);
+      const query = new URLSearchParams({ repository: route.repository })
+      expect(respond('/v1/releases?' + query)?.body, path).not.toEqual([])
+      expect(respond('/v1/deployments?' + query)?.body, path).not.toEqual([])
+      expect(respond('/v1/attestations?' + query)?.body, path).not.toEqual([])
     }
   }
-});
+})
 
 test('inventories two forms of the same classification and finds a repeated popup by hovering', async () => {
-  const fixture = document.createElement('div');
+  const fixture = document.createElement('div')
   fixture.innerHTML = `
     <pb-badge tone="check" style="border-radius: 3px; font-weight: 600">check</pb-badge>
     <pb-badge tone="check" style="border-radius: 12px; font-weight: 600">check</pb-badge>
-    <pb-tooltip external-trigger><button>Same label</button></pb-tooltip>`;
-  document.body.append(fixture);
-  const tooltip = fixture.querySelector('pb-tooltip')!;
-  const shadow = tooltip.attachShadow({ mode: 'open' });
-  shadow.innerHTML = '<div><slot></slot><span popover="manual" aria-hidden="true" hidden>Same label</span></div>';
-  const popup = shadow.querySelector<HTMLElement>('[popover]')!;
-  const focus = vi.spyOn(tooltip.querySelector('button')!, 'focus');
-  const hover = vi.fn(() => { window.setTimeout(() => { popup.hidden = false; }, 100); });
-  shadow.firstElementChild!.addEventListener('pointerenter', hover);
-  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([rect(0, 25)] as unknown as DOMRectList);
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    <pb-tooltip external-trigger><button>Same label</button></pb-tooltip>`
+  document.body.append(fixture)
+  const tooltip = fixture.querySelector('pb-tooltip')!
+  const shadow = tooltip.attachShadow({ mode: 'open' })
+  shadow.innerHTML =
+    '<div><slot></slot><span popover="manual" aria-hidden="true" hidden>Same label</span></div>'
+  const popup = shadow.querySelector<HTMLElement>('[popover]')!
+  const focus = vi.spyOn(tooltip.querySelector('button')!, 'focus')
+  const hover = vi.fn(() => {
+    window.setTimeout(() => {
+      popup.hidden = false
+    }, 100)
+  })
+  shadow.firstElementChild!.addEventListener('pointerenter', hover)
+  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([
+    rect(0, 25),
+  ] as unknown as DOMRectList)
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   try {
-    const { groups, probed } = await inventory(document);
-    expect(probed).toBe(1);
-    expect(focus).toHaveBeenCalledOnce();
-    expect(hover).toHaveBeenCalledOnce();
-    expect(groups.filter(group => group.category === 'Classifications').map(group => group.name))
-      .toEqual([expect.stringContaining('check · radius 3px'), expect.stringContaining('check · radius 12px')]);
-    expect(groups).toContainEqual({ category: 'Repeated popups', name: 'Cockpit popup', example: 'Same label', count: 1 });
+    const { groups, probed } = await inventory(document)
+    expect(probed).toBe(1)
+    expect(focus).toHaveBeenCalledOnce()
+    expect(hover).toHaveBeenCalledOnce()
+    expect(
+      groups
+        .filter((group) => group.category === 'Classifications')
+        .map((group) => group.name),
+    ).toEqual([
+      expect.stringContaining('check · radius 3px'),
+      expect.stringContaining('check · radius 12px'),
+    ])
+    expect(groups).toContainEqual({
+      category: 'Repeated popups',
+      name: 'Cockpit popup',
+      example: 'Same label',
+      count: 1,
+    })
   } finally {
-    vi.restoreAllMocks();
-    fixture.remove();
+    vi.restoreAllMocks()
+    fixture.remove()
   }
-});
+})
 
 test('counts only entries that fit completely between the viewport edges', () => {
-  expect(fullyVisible(rect(0, 900), 0, 900)).toBe(true);
-  expect(fullyVisible(rect(890, 910), 0, 900)).toBe(false);
-  expect(fullyVisible(rect(-5, 11), 0, 900)).toBe(false);
-  expect(fullyVisible(rect(0, 0), 0, 900)).toBe(false);
-  expect(fullyVisible(rect(21, 100.001), 20, 100)).toBe(true);
-});
+  expect(fullyVisible(rect(0, 900), 0, 900)).toBe(true)
+  expect(fullyVisible(rect(890, 910), 0, 900)).toBe(false)
+  expect(fullyVisible(rect(-5, 11), 0, 900)).toBe(false)
+  expect(fullyVisible(rect(0, 0), 0, 900)).toBe(false)
+  expect(fullyVisible(rect(21, 100.001), 20, 100)).toBe(true)
+})
 
 test('inventories repository links with and without an organization prefix', async () => {
-  const fixture = document.createElement('div');
+  const fixture = document.createElement('div')
   fixture.innerHTML = `
     <span class="repository-reference"><span class="repository-prefix">acme/</span><a href="/repositories/detail" style="border-radius: 3px">one</a></span>
-    <span class="repository-reference"><a href="/repositories/detail" style="border-radius: 12px">two</a></span>`;
-  document.body.append(fixture);
-  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([rect(0, 25)] as unknown as DOMRectList);
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    <span class="repository-reference"><a href="/repositories/detail" style="border-radius: 12px">two</a></span>`
+  document.body.append(fixture)
+  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([
+    rect(0, 25),
+  ] as unknown as DOMRectList)
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   try {
-    const { groups } = await inventory(document);
-    expect(groups.filter(group => group.category === 'Object references').map(group => group.example))
-      .toEqual(['acme/one', 'two']);
+    const { groups } = await inventory(document)
+    expect(
+      groups
+        .filter((group) => group.category === 'Object references')
+        .map((group) => group.example),
+    ).toEqual(['acme/one', 'two'])
   } finally {
-    vi.restoreAllMocks();
-    fixture.remove();
+    vi.restoreAllMocks()
+    fixture.remove()
   }
-});
+})
 
 test('distinguishes a second line from mixed font sizes and zero-width fragments', () => {
-  expect(spansLines([rect(3, 15), rect(1, 17), rect(20, 30, 0)])).toBe(false);
-  expect(spansLines([rect(3, 15), rect(16, 26)])).toBe(true);
-  expect(spansLines([])).toBe(false);
-});
+  expect(spansLines([rect(3, 15), rect(1, 17), rect(20, 30, 0)])).toBe(false)
+  expect(spansLines([rect(3, 15), rect(16, 26)])).toBe(true)
+  expect(spansLines([])).toBe(false)
+})
 
 test('measures nested scroll overflow through shadow roots and accounts for vertical clipping', () => {
-  const page = document.implementation.createHTMLDocument();
-  const root = page.createElement('div');
-  const shadow = root.attachShadow({ mode: 'open' });
-  const scroll = page.createElement('div');
-  const first = page.createElement('div');
-  const second = page.createElement('div');
-  page.body.append(root);
-  shadow.append(scroll);
-  scroll.append(first, second);
-  first.textContent = 'Wrapped text';
-  second.textContent = 'Clipped text';
-  const truncated = page.createElement('div');
-  shadow.append(truncated);
-  Object.defineProperties(truncated, { clientWidth: { value: 20 }, scrollWidth: { value: 1000 } });
+  const page = document.implementation.createHTMLDocument()
+  const root = page.createElement('div')
+  const shadow = root.attachShadow({ mode: 'open' })
+  const scroll = page.createElement('div')
+  const first = page.createElement('div')
+  const second = page.createElement('div')
+  page.body.append(root)
+  shadow.append(scroll)
+  scroll.append(first, second)
+  first.textContent = 'Wrapped text'
+  second.textContent = 'Clipped text'
+  const truncated = page.createElement('div')
+  shadow.append(truncated)
+  Object.defineProperties(truncated, {
+    clientWidth: { value: 20 },
+    scrollWidth: { value: 1000 },
+  })
   Object.defineProperties(page.documentElement, {
     clientHeight: { value: 900 },
     clientWidth: { value: 320 },
     scrollWidth: { value: 324 },
-  });
+  })
   Object.defineProperties(scroll, {
     clientTop: { value: 2 },
     clientHeight: { value: 50 },
     clientWidth: { value: 320 },
     scrollWidth: { value: 610 },
-  });
-  Object.defineProperty(page, 'defaultView', { value: window });
-  vi.spyOn(scroll, 'getBoundingClientRect').mockReturnValue(rect(20, 75));
-  vi.spyOn(first, 'getBoundingClientRect').mockReturnValue(rect(22, 63));
-  vi.spyOn(second, 'getBoundingClientRect').mockReturnValue(rect(63, 90));
-  vi.spyOn(window, 'getComputedStyle').mockImplementation(element => ({
-    display: 'block', visibility: 'visible', position: 'static',
-    overflowY: element === scroll ? 'auto' : 'visible',
-    overflowX: element === scroll ? 'auto' : element === truncated ? 'hidden' : 'visible',
-  }) as CSSStyleDeclaration);
+  })
+  Object.defineProperty(page, 'defaultView', { value: window })
+  vi.spyOn(scroll, 'getBoundingClientRect').mockReturnValue(rect(20, 75))
+  vi.spyOn(first, 'getBoundingClientRect').mockReturnValue(rect(22, 63))
+  vi.spyOn(second, 'getBoundingClientRect').mockReturnValue(rect(63, 90))
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(
+    (element) =>
+      ({
+        display: 'block',
+        visibility: 'visible',
+        position: 'static',
+        overflowY: element === scroll ? 'auto' : 'visible',
+        overflowX:
+          element === scroll
+            ? 'auto'
+            : element === truncated
+              ? 'hidden'
+              : 'visible',
+      }) as CSSStyleDeclaration,
+  )
   vi.spyOn(page, 'createRange').mockImplementation(() => {
-    let text: Node;
+    let text: Node
     return {
-      selectNodeContents(node: Node) { text = node; },
-      getClientRects() { return text === first.firstChild ? [rect(24, 39), rect(43, 58)] : [rect(64, 79)]; },
-    } as Range;
-  });
+      selectNodeContents(node: Node) {
+        text = node
+      },
+      getClientRects() {
+        return text === first.firstChild
+          ? [rect(24, 39), rect(43, 58)]
+          : [rect(64, 79)]
+      },
+    } as Range
+  })
 
   try {
-    const entries = queryDeep(root, 'div > div');
-    expect(entries).toEqual([first, second]);
+    const entries = queryDeep(root, 'div > div')
+    expect(entries).toEqual([first, second])
     expect(measure(page, entries)).toEqual({
-      visible: 1, header: 0, toolbar: 0, wrapped: 1, overflow: 290,
-    });
-    scroll.remove();
-    expect(measure(page, []).overflow).toBe(4);
+      visible: 1,
+      header: 0,
+      toolbar: 0,
+      wrapped: 1,
+      overflow: 290,
+    })
+    scroll.remove()
+    expect(measure(page, []).overflow).toBe(4)
   } finally {
-    vi.restoreAllMocks();
+    vi.restoreAllMocks()
   }
-});
+})
 
 // Verifies REQ-0035.
 test('updates progress as each frame settles and while the remaining frame runs', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] });
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] })
   try {
-    const remaining = Promise.withResolvers<boolean>();
-    const update = vi.fn();
-    const result = runMeasurements([
-      { title: 'Slow frame', run: () => remaining.promise },
-      { title: 'Fast frame', run: async () => true },
-    ], update);
-    expect(update).toHaveBeenLastCalledWith(0, 2, ['Slow frame', 'Fast frame'], 0);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(update.mock.calls).toContainEqual([1, 2, ['Slow frame'], 0]);
-    expect(update).toHaveBeenLastCalledWith(1, 2, ['Slow frame'], 1);
-    remaining.resolve(false);
-    await expect(result).resolves.toBe(1);
-    expect(update).toHaveBeenLastCalledWith(2, 2, [], 1);
-    expect(vi.getTimerCount()).toBe(0);
+    const remaining = Promise.withResolvers<boolean>()
+    const update = vi.fn()
+    const result = runMeasurements(
+      [
+        { title: 'Slow frame', run: () => remaining.promise },
+        { title: 'Fast frame', run: async () => true },
+      ],
+      update,
+    )
+    expect(update).toHaveBeenLastCalledWith(
+      0,
+      2,
+      ['Slow frame', 'Fast frame'],
+      0,
+    )
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(update.mock.calls).toContainEqual([1, 2, ['Slow frame'], 0])
+    expect(update).toHaveBeenLastCalledWith(1, 2, ['Slow frame'], 1)
+    remaining.resolve(false)
+    await expect(result).resolves.toBe(1)
+    expect(update).toHaveBeenLastCalledWith(2, 2, [], 1)
+    expect(vi.getTimerCount()).toBe(0)
   } finally {
-    vi.useRealTimers();
+    vi.useRealTimers()
   }
-});
+})
 
 // Verifies REQ-0035.
-test.each([true, false])('releases the measurement frame after work (success %s)', async success => {
-  const parent = document.createElement('div');
-  const frame = document.createElement('iframe');
-  const result = withMeasurementFrame(parent, frame, async () => {
-    expect(frame.parentElement).toBe(parent);
-    if (!success) throw new Error('Measurement failed');
-    return 42;
-  });
-  frame.dispatchEvent(new Event('load'));
-  if (success) await expect(result).resolves.toBe(42);
-  else await expect(result).rejects.toThrow('Measurement failed');
-  expect(parent.childElementCount).toBe(0);
-});
+test.each([true, false])(
+  'releases the measurement frame after work (success %s)',
+  async (success) => {
+    const parent = document.createElement('div')
+    const frame = document.createElement('iframe')
+    const result = withMeasurementFrame(parent, frame, async () => {
+      expect(frame.parentElement).toBe(parent)
+      if (!success) throw new Error('Measurement failed')
+      return 42
+    })
+    frame.dispatchEvent(new Event('load'))
+    if (success) await expect(result).resolves.toBe(42)
+    else await expect(result).rejects.toThrow('Measurement failed')
+    expect(parent.childElementCount).toBe(0)
+  },
+)
 
 // Verifies REQ-0035.
 test('volume inventory skips styles and controls in omitted rows and samples across the list', async () => {
-  const fixture = document.createElement('div');
-  document.body.append(fixture);
+  const fixture = document.createElement('div')
+  document.body.append(fixture)
   const rows = Array.from({ length: 75 }, (_, index) => {
-    const row = fixture.appendChild(document.createElement('div'));
-    row.appendChild(document.createElement('button')).textContent = 'Row ' + index;
-    return row;
-  });
-  fixture.prepend(document.createElement('button'));
-  expect(omittedVolumeEntries(rows.slice(0, 3)).size).toBe(0);
-  const omitted: Set<Element> = omittedVolumeEntries(rows);
-  expect(omitted.size).toBe(rows.length - volumeSampleSize);
-  expect(omitted.has(rows[0])).toBe(false);
-  expect(omitted.has(rows.at(-1)!)).toBe(false);
+    const row = fixture.appendChild(document.createElement('div'))
+    row.appendChild(document.createElement('button')).textContent =
+      'Row ' + index
+    return row
+  })
+  fixture.prepend(document.createElement('button'))
+  expect(omittedVolumeEntries(rows.slice(0, 3)).size).toBe(0)
+  const omitted: Set<Element> = omittedVolumeEntries(rows)
+  expect(omitted.size).toBe(rows.length - volumeSampleSize)
+  expect(omitted.has(rows[0])).toBe(false)
+  expect(omitted.has(rows.at(-1)!)).toBe(false)
 
-  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([rect(0, 25)] as unknown as DOMRectList);
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-  const originalStyle = window.getComputedStyle.bind(window);
-  const style = vi.spyOn(window, 'getComputedStyle').mockImplementation(originalStyle);
+  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([
+    rect(0, 25),
+  ] as unknown as DOMRectList)
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  const originalStyle = window.getComputedStyle.bind(window)
+  const style = vi
+    .spyOn(window, 'getComputedStyle')
+    .mockImplementation(originalStyle)
   try {
-    expect((await inventory(document, omitted)).probed).toBe(volumeSampleSize + 1);
+    expect((await inventory(document, omitted)).probed).toBe(
+      volumeSampleSize + 1,
+    )
     for (const row of omitted) {
-      expect(style).not.toHaveBeenCalledWith(row);
-      expect(style).not.toHaveBeenCalledWith(row.firstElementChild);
+      expect(style).not.toHaveBeenCalledWith(row)
+      expect(style).not.toHaveBeenCalledWith(row.firstElementChild)
     }
   } finally {
-    vi.restoreAllMocks();
-    fixture.remove();
+    vi.restoreAllMocks()
+    fixture.remove()
   }
-});
+})
 
 // Verifies REQ-0035.
 test('only labels the deliberate fixture responses as expected', () => {
-  const identity = '?source=github.com%2Fplease-behave%2Frules&path=';
+  const identity = '?source=github.com%2Fplease-behave%2Frules&path='
   const expected = [
-    ['/v1/releases/latest?limit=10&preview=dashboard-activity-failed', 'Failed dashboard activity read'],
+    [
+      '/v1/releases/latest?limit=10&preview=dashboard-activity-failed',
+      'Failed dashboard activity read',
+    ],
     ['/v1/attestations?preview=error', 'Attestation list error'],
-    ['/v1/rules/detail' + identity + 'checks%2Fmissing&id=missing', 'Missing rule'],
-    ['/v1/rule-sets/detail' + identity + 'sets%2Fmissing&id=unregistered-set', 'Unregistered Rule Set'],
-  ];
-  for (const [url, reason] of expected) expect(respond(url)?.expectedError).toBe(reason);
-  expect(respond('/v1/rules/detail' + identity + 'checks%2Ftypo&id=missing')?.expectedError).toBeUndefined();
-  expect(respond('/v1/releases?preview=error')?.expectedError).toBeUndefined();
-});
+    [
+      '/v1/rules/detail' + identity + 'checks%2Fmissing&id=missing',
+      'Missing rule',
+    ],
+    [
+      '/v1/rule-sets/detail' + identity + 'sets%2Fmissing&id=unregistered-set',
+      'Unregistered Rule Set',
+    ],
+  ]
+  for (const [url, reason] of expected)
+    expect(respond(url)?.expectedError).toBe(reason)
+  expect(
+    respond('/v1/rules/detail' + identity + 'checks%2Ftypo&id=missing')
+      ?.expectedError,
+  ).toBeUndefined()
+  expect(respond('/v1/releases?preview=error')?.expectedError).toBeUndefined()
+})
 
 // Verifies REQ-0035.
 test('distinguishes a marked HTTP failure from other console messages', async () => {
-  const view = new EventTarget();
-  const summary = document.createElement('p');
-  const messages = document.createElement('ul');
-  const record = showConsole(summary, messages);
-  const report = vi.fn((message, expected) => record('Fixture', { message, expected }));
-  const warn = vi.fn();
-  const origin = 'http://preview.test';
-  const expectedHeaders = new Headers({ 'X-Preview-Expected-Error': 'Missing rule' });
-  const fetch = vi.fn()
-    .mockResolvedValueOnce({ ok: false, status: 404, url: origin + '/v1/rules/detail', headers: expectedHeaders })
-    .mockResolvedValueOnce({ ok: false, status: 404, url: origin + '/v1/unknown', headers: new Headers() })
-    .mockResolvedValueOnce({ ok: false, status: 404, url: 'http://elsewhere.test/object', headers: expectedHeaders });
-  const fixture = Object.assign(view, { fetch, location: { origin }, console: { warn } });
-  monitor(fixture, report);
+  const view = new EventTarget()
+  const summary = document.createElement('p')
+  const messages = document.createElement('ul')
+  const record = showConsole(summary, messages)
+  const report = vi.fn((message, expected) =>
+    record('Fixture', { message, expected }),
+  )
+  const warn = vi.fn()
+  const origin = 'http://preview.test'
+  const expectedHeaders = new Headers({
+    'X-Preview-Expected-Error': 'Missing rule',
+  })
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      url: origin + '/v1/rules/detail',
+      headers: expectedHeaders,
+    })
+    .mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      url: origin + '/v1/unknown',
+      headers: new Headers(),
+    })
+    .mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      url: 'http://elsewhere.test/object',
+      headers: expectedHeaders,
+    })
+  const fixture = Object.assign(view, {
+    fetch,
+    location: { origin },
+    console: { warn },
+  })
+  monitor(fixture, report)
 
-  await fixture.fetch('/v1/rules/detail');
-  await fixture.fetch('/v1/unknown');
-  await fixture.fetch('http://elsewhere.test/object');
-  fixture.console.warn('Unexpected warning');
-  fixture.dispatchEvent(new ErrorEvent('error', { message: 'Unexpected runtime error' }));
-  expect(warn).toHaveBeenCalledWith('Unexpected warning');
+  await fixture.fetch('/v1/rules/detail')
+  await fixture.fetch('/v1/unknown')
+  await fixture.fetch('http://elsewhere.test/object')
+  fixture.console.warn('Unexpected warning')
+  fixture.dispatchEvent(
+    new ErrorEvent('error', { message: 'Unexpected runtime error' }),
+  )
+  expect(warn).toHaveBeenCalledWith('Unexpected warning')
   expect(report.mock.calls).toEqual([
     ['HTTP 404 /v1/rules/detail', 'Missing rule'],
     ['HTTP 404 /v1/unknown', undefined],
     ['HTTP 404 /object', undefined],
     ['warn Unexpected warning'],
     ['Unexpected runtime error'],
-  ]);
-  expect(summary.textContent).toBe('Unexpected console messages (4) · Expected fixture errors (1)');
-  expect(messages.firstElementChild?.textContent).toContain('Expected fixture error (Missing rule)');
-  expect(messages.lastElementChild?.textContent).toContain('Unexpected runtime error');
-});
+  ])
+  expect(summary.textContent).toBe(
+    'Unexpected console messages (4) · Expected fixture errors (1)',
+  )
+  expect(messages.firstElementChild?.textContent).toContain(
+    'Expected fixture error (Missing rule)',
+  )
+  expect(messages.lastElementChild?.textContent).toContain(
+    'Unexpected runtime error',
+  )
+})

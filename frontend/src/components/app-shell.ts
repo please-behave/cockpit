@@ -1,14 +1,14 @@
-import { css, html, LitElement, nothing } from 'lit';
-import logo from '../../brand/logo.svg';
-import logoDark from '../../brand/logo-dark.svg';
-import { controlStyles } from '../styles/controls';
-import { linkStyles } from '../styles/links';
-import type { RefreshState } from '../views/cockpit-view';
-import type { Route } from '../views/router';
-import './pb-icon';
-import './pb-nav-tab';
-import './pb-refresh-status';
-import './pb-theme-toggle';
+import { css, html, LitElement, nothing } from 'lit'
+import logo from '../../brand/logo.svg'
+import logoDark from '../../brand/logo-dark.svg'
+import { controlStyles } from '../styles/controls'
+import { linkStyles } from '../styles/links'
+import type { RefreshState } from '../views/cockpit-view'
+import type { Route } from '../views/router'
+import './pb-icon'
+import './pb-nav-tab'
+import './pb-refresh-status'
+import './pb-theme-toggle'
 
 export class CockpitAppShell extends LitElement {
   static override styles = css`
@@ -234,73 +234,89 @@ export class CockpitAppShell extends LitElement {
         clip-path: inset(50%);
       }
     }
-  `;
+  `
 
   static override properties = {
     currentView: { attribute: false },
     refreshState: { state: true },
     showBackToTop: { state: true },
-  };
-  declare currentView: Route['view'];
-  declare private refreshState?: RefreshState;
-  declare private showBackToTop?: boolean;
+  }
+  declare currentView: Route['view']
+  declare private refreshState?: RefreshState
+  declare private showBackToTop?: boolean
 
   private readonly updateBackToTop = () => {
-    const viewport = this.ownerDocument.defaultView;
-    this.showBackToTop = viewport !== null && viewport.scrollY >= viewport.innerHeight;
-  };
+    const viewport = this.ownerDocument.defaultView
+    this.showBackToTop =
+      viewport !== null && viewport.scrollY >= viewport.innerHeight
+  }
 
   private backToTop() {
-    const viewport = this.ownerDocument.defaultView;
-    const reducedMotion = viewport?.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.renderRoot.querySelector('header')?.focus({ preventScroll: true });
-    viewport?.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' });
+    const viewport = this.ownerDocument.defaultView
+    const reducedMotion = viewport?.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    ).matches
+    this.renderRoot.querySelector('header')?.focus({ preventScroll: true })
+    viewport?.scrollTo({
+      top: 0,
+      behavior: reducedMotion ? 'instant' : 'smooth',
+    })
   }
 
   private skipToMain(event: MouseEvent) {
-    event.preventDefault();
-    this.renderRoot.querySelector('main')?.focus();
+    event.preventDefault()
+    this.renderRoot.querySelector('main')?.focus()
   }
 
   private readonly refreshStateChanged = (event: Event) => {
-    this.refreshState = (event as CustomEvent<RefreshState>).detail;
-  };
+    this.refreshState = (event as CustomEvent<RefreshState>).detail
+  }
 
   override connectedCallback() {
-    super.connectedCallback();
-    this.addEventListener('refresh-state', this.refreshStateChanged);
-    const viewport = this.ownerDocument.defaultView;
-    viewport?.addEventListener('scroll', this.updateBackToTop, { passive: true });
-    viewport?.addEventListener('resize', this.updateBackToTop);
-    this.updateBackToTop();
+    super.connectedCallback()
+    this.addEventListener('refresh-state', this.refreshStateChanged)
+    const viewport = this.ownerDocument.defaultView
+    viewport?.addEventListener('scroll', this.updateBackToTop, {
+      passive: true,
+    })
+    viewport?.addEventListener('resize', this.updateBackToTop)
+    this.updateBackToTop()
   }
 
   override disconnectedCallback() {
-    this.removeEventListener('refresh-state', this.refreshStateChanged);
-    const viewport = this.ownerDocument.defaultView;
-    viewport?.removeEventListener('scroll', this.updateBackToTop);
-    viewport?.removeEventListener('resize', this.updateBackToTop);
-    super.disconnectedCallback();
+    this.removeEventListener('refresh-state', this.refreshStateChanged)
+    const viewport = this.ownerDocument.defaultView
+    viewport?.removeEventListener('scroll', this.updateBackToTop)
+    viewport?.removeEventListener('resize', this.updateBackToTop)
+    super.disconnectedCallback()
   }
 
   private navLabel(label: string) {
-    return html`<span class="tab-label" data-label=${label}><span>${label}</span></span>`;
+    return html`<span class="tab-label" data-label=${label}><span>${label}</span></span>`
   }
 
   private refreshStatus(state: RefreshState | undefined) {
-    if (!state) return nothing;
+    if (!state) return nothing
     return html`
       <pb-refresh-status .updatedAt=${state.updatedAt} .busy=${state.busy}
         .interval=${state.interval} .cycleStart=${state.cycleStart}
         @refresh=${() => state.view.refresh()}
         @interval-change=${(event: CustomEvent<number>) => state.view.setRefreshInterval(event.detail)}>
       </pb-refresh-status>
-    `;
+    `
   }
 
   override render() {
-    const refresh = this.refreshState?.view.isConnected ? this.refreshState : undefined;
-    const wide = ['dashboard', 'history', 'releases', 'deployments', 'rules'].includes(this.currentView);
+    const refresh = this.refreshState?.view.isConnected
+      ? this.refreshState
+      : undefined
+    const wide = [
+      'dashboard',
+      'history',
+      'releases',
+      'deployments',
+      'rules',
+    ].includes(this.currentView)
     return html`
       <a class="skip-link" href="#main-content" @click=${this.skipToMain}>Skip to content</a>
       <header tabindex="-1">
@@ -342,11 +358,15 @@ export class CockpitAppShell extends LitElement {
         <a href="https://github.com/please-behave" target="_blank" rel="noopener noreferrer">Please Behave</a>
         <span>© 2026 Christian Pflugradt</span>
       </footer>
-      ${this.showBackToTop ? html`
+      ${
+        this.showBackToTop
+          ? html`
         <button class="back-to-top" type="button" @click=${this.backToTop}>Back to top</button>
-      ` : nothing}
-    `;
+      `
+          : nothing
+      }
+    `
   }
 }
 
-customElements.define('pb-app-shell', CockpitAppShell);
+customElements.define('pb-app-shell', CockpitAppShell)

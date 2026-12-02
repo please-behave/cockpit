@@ -1,18 +1,20 @@
-import { css, html, LitElement, nothing } from 'lit';
-import { linkStyles } from '../styles/links';
+import { css, html, LitElement, nothing } from 'lit'
+import { linkStyles } from '../styles/links'
 
 export interface SectionLink {
-  href: string;
-  label: string;
+  href: string
+  label: string
 }
 
 export class Section extends LitElement {
   static override properties = {
     count: { type: Number },
     link: { attribute: false },
-  };
+  }
 
-  static override styles = [linkStyles, css`
+  static override styles = [
+    linkStyles,
+    css`
     @layer components {
       :host { display: block; min-inline-size: 0; overflow-wrap: anywhere; }
 
@@ -43,10 +45,11 @@ export class Section extends LitElement {
 
       a { margin-inline-start: auto; }
     }
-  `];
+  `,
+  ]
 
-  declare count?: number;
-  declare link?: SectionLink;
+  declare count?: number
+  declare link?: SectionLink
 
   override render() {
     return html`<div>
@@ -55,8 +58,8 @@ export class Section extends LitElement {
       <slot name="metadata"></slot>
       <slot name="count"></slot>
       ${this.link ? html`<a data-route href=${this.link.href}>${this.link.label}</a>` : nothing}
-    </div>`;
+    </div>`
   }
 }
 
-customElements.define('pb-section', Section);
+customElements.define('pb-section', Section)

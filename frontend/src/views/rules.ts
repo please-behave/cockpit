@@ -1,62 +1,80 @@
-import { css, html, nothing, type CSSResult } from 'lit';
-import { keyed } from 'lit/directives/keyed.js';
-import { repeat } from 'lit/directives/repeat.js';
+import { css, html, nothing, type CSSResult } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
+import { repeat } from 'lit/directives/repeat.js'
 import {
-  ApiError, registeredRules, registeredRuleSets, rulePageSize, ruleSetCompliance,
-  type RegisteredRule, type RegisteredRuleSet, type RegistryCursor,
-} from '../api/client';
-import '../components/pb-data-table';
-import type { DataTableColumn } from '../components/pb-data-table';
-import '../components/pb-empty-state';
-import { versionedName } from '../components/pb-rule-set-chip';
-import '../components/pb-status-pill';
-import { CockpitView } from './cockpit-view';
-import { rulePath, ruleSetPath } from './router';
+  ApiError,
+  registeredRules,
+  registeredRuleSets,
+  rulePageSize,
+  ruleSetCompliance,
+  type RegisteredRule,
+  type RegisteredRuleSet,
+  type RegistryCursor,
+} from '../api/client'
+import '../components/pb-data-table'
+import type { DataTableColumn } from '../components/pb-data-table'
+import '../components/pb-empty-state'
+import { versionedName } from '../components/pb-rule-set-chip'
+import '../components/pb-status-pill'
+import { CockpitView } from './cockpit-view'
+import { rulePath, ruleSetPath } from './router'
 
 const columns: readonly DataTableColumn[] = [
   { label: 'Rule', part: 'rule-name' },
   { label: 'Owner', part: 'rule-owner' },
   { label: 'Description', part: 'rule-description' },
-];
+]
 
-const visibleBatch = 20;
-const complianceConcurrency = 6;
+const visibleBatch = 20
+const complianceConcurrency = 6
 
-type RuleGroup = { key: string; label: string; rules: RegisteredRule[] };
+type RuleGroup = { key: string; label: string; rules: RegisteredRule[] }
 type SetGroup = RuleGroup & {
-  set: RegisteredRuleSet;
-  repositories: string[];
-  incomplete: boolean;
-};
-type Registry = { sets: SetGroup[]; local: RuleGroup[] };
+  set: RegisteredRuleSet
+  repositories: string[]
+  incomplete: boolean
+}
+type Registry = { sets: SetGroup[]; local: RuleGroup[] }
 
 function cursorFor({ source, path, id, version, scan }: RegistryCursor) {
-  return JSON.stringify({ source, path, id, version, scan });
+  return JSON.stringify({ source, path, id, version, scan })
 }
 
-function setKey({ source, path, id, version }: { source: string; path: string; id: string; version: string }) {
-  return JSON.stringify([source, path, id, version]);
+function setKey({
+  source,
+  path,
+  id,
+  version,
+}: {
+  source: string
+  path: string
+  id: string
+  version: string
+}) {
+  return JSON.stringify([source, path, id, version])
 }
 
 async function readPages<T extends RegistryCursor>(
   page: (before: string | null, signal: AbortSignal) => Promise<T[]>,
   signal: AbortSignal,
 ) {
-  const entries: T[] = [];
-  const cursors = new Set<string>();
-  let before = null;
+  const entries: T[] = []
+  const cursors = new Set<string>()
+  let before = null
   for (;;) {
-    const items: T[] = await page(before, signal);
-    entries.push(...items);
-    if (items.length < rulePageSize) return entries;
-    before = cursorFor(items[items.length - 1]);
-    if (cursors.has(before)) throw new ApiError('ledger_unavailable');
-    cursors.add(before);
+    const items: T[] = await page(before, signal)
+    entries.push(...items)
+    if (items.length < rulePageSize) return entries
+    before = cursorFor(items[items.length - 1])
+    if (cursors.has(before)) throw new ApiError('ledger_unavailable')
+    cursors.add(before)
   }
 }
 
 export class RulesView extends CockpitView<Registry> {
-  static override styles = [CockpitView.styles as CSSResult, css`
+  static override styles = [
+    CockpitView.styles as CSSResult,
+    css`
     @layer components {
       :host { overflow-anchor: none; }
 
@@ -113,97 +131,133 @@ export class RulesView extends CockpitView<Registry> {
         .filters { grid-template-columns: minmax(0, 1fr); }
       }
     }
-  `];
+  `,
+  ]
 
-  protected override readonly refreshable = true;
-  protected override get headingVisible() { return false; }
-  private query = '';
-  private kind = '';
-  private scope = '';
-  private setLimit = visibleBatch;
-  private localLimit = visibleBatch;
-  private readonly ruleLimits = new Map<string, number>();
+  protected override readonly refreshable = true
+  protected override get headingVisible() {
+    return false
+  }
+  private query = ''
+  private kind = ''
+  private scope = ''
+  private setLimit = visibleBatch
+  private localLimit = visibleBatch
+  private readonly ruleLimits = new Map<string, number>()
 
   protected override heading() {
-    return 'Registered rules';
+    return 'Registered rules'
   }
 
   protected override async read(signal: AbortSignal): Promise<Registry> {
-    const controller = new AbortController();
-    const request = AbortSignal.any([signal, controller.signal]);
+    const controller = new AbortController()
+    const request = AbortSignal.any([signal, controller.signal])
     try {
       const [sets, rules] = await Promise.all([
         readPages(registeredRuleSets, request),
         readPages(registeredRules, request),
-      ]);
-      const groups = new Map<string, SetGroup>();
+      ])
+      const groups = new Map<string, SetGroup>()
       for (const set of sets) {
-        const key = setKey(set);
-        groups.set(key, { key, label: set.name, set, rules: [], repositories: [], incomplete: false });
+        const key = setKey(set)
+        groups.set(key, {
+          key,
+          label: set.name,
+          set,
+          rules: [],
+          repositories: [],
+          incomplete: false,
+        })
       }
-      const local = new Map<string, RuleGroup>();
+      const local = new Map<string, RuleGroup>()
       for (const rule of rules) {
-        if (sets.length && rule.rule_sets === undefined) throw new ApiError('ledger_unavailable');
+        if (sets.length && rule.rule_sets === undefined)
+          throw new ApiError('ledger_unavailable')
         if (rule.rule_sets?.length) {
           for (const membership of rule.rule_sets) {
-            const group = groups.get(setKey(membership));
+            const group = groups.get(setKey(membership))
             // A registration can change between the two scans. Retry from fresh cursors.
-            if (!group) throw new ApiError('ledger_unavailable');
-            group.rules.push(rule);
+            if (!group) throw new ApiError('ledger_unavailable')
+            group.rules.push(rule)
           }
         } else {
-          const key = rule.source;
-          const group = local.get(key) ?? { key, label: key, rules: [] };
-          group.rules.push(rule);
-          local.set(key, group);
+          const key = rule.source
+          const group = local.get(key) ?? { key, label: key, rules: [] }
+          group.rules.push(rule)
+          local.set(key, group)
         }
       }
-      const setGroups = [...groups.values()];
-      for (let start = 0; start < setGroups.length; start += complianceConcurrency) {
-        await Promise.all(setGroups.slice(start, start + complianceConcurrency).map(async group => {
-          const bindings = await ruleSetCompliance(group.set, request);
-          group.repositories = [...new Set(bindings.map(binding => binding.repository))];
-          group.incomplete = bindings.some(binding => !binding.complete);
-        }));
+      const setGroups = [...groups.values()]
+      for (
+        let start = 0;
+        start < setGroups.length;
+        start += complianceConcurrency
+      ) {
+        await Promise.all(
+          setGroups
+            .slice(start, start + complianceConcurrency)
+            .map(async (group) => {
+              const bindings = await ruleSetCompliance(group.set, request)
+              group.repositories = [
+                ...new Set(bindings.map((binding) => binding.repository)),
+              ]
+              group.incomplete = bindings.some((binding) => !binding.complete)
+            }),
+        )
       }
-      return { sets: setGroups, local: [...local.values()].sort((a, b) => a.label.localeCompare(b.label)) };
+      return {
+        sets: setGroups,
+        local: [...local.values()].sort((a, b) =>
+          a.label.localeCompare(b.label),
+        ),
+      }
     } catch (error) {
       // The ledger can reject a cursor when an earlier registration becomes visible mid-scan.
-      if (error instanceof ApiError && error.code === 'invalid_query') throw new ApiError('ledger_unavailable');
-      throw error;
+      if (error instanceof ApiError && error.code === 'invalid_query')
+        throw new ApiError('ledger_unavailable')
+      throw error
     } finally {
-      controller.abort();
+      controller.abort()
     }
   }
 
   private filterChanged(event: Event, field: 'query' | 'kind' | 'scope') {
-    this[field] = (event.currentTarget as HTMLInputElement | HTMLSelectElement).value;
-    this.setLimit = this.localLimit = visibleBatch;
-    this.ruleLimits.clear();
-    this.requestUpdate();
+    this[field] = (
+      event.currentTarget as HTMLInputElement | HTMLSelectElement
+    ).value
+    this.setLimit = this.localLimit = visibleBatch
+    this.ruleLimits.clear()
+    this.requestUpdate()
   }
 
   private matching(groups: (RuleGroup | SetGroup)[], terms: string[]) {
-    return groups.flatMap(group => {
-      const fields = 'set' in group
-        ? [group.label, group.set.id, group.set.source, ...group.repositories]
-        : [group.label];
-      const groupFields = fields.map(field => field.toLowerCase());
-      const unmatched = terms.filter(term => !groupFields.some(field => field.includes(term)));
-      const rules = group.rules.filter(rule => {
-        if (this.kind && this.kind !== rule.kind) return false;
-        const ruleFields = [rule.name, rule.id, rule.source];
-        return unmatched.every(term => ruleFields.some(field => field?.toLowerCase().includes(term)));
-      });
-      return rules.length || (!this.kind && unmatched.length === 0) ? [{ ...group, rules }] : [];
-    });
+    return groups.flatMap((group) => {
+      const fields =
+        'set' in group
+          ? [group.label, group.set.id, group.set.source, ...group.repositories]
+          : [group.label]
+      const groupFields = fields.map((field) => field.toLowerCase())
+      const unmatched = terms.filter(
+        (term) => !groupFields.some((field) => field.includes(term)),
+      )
+      const rules = group.rules.filter((rule) => {
+        if (this.kind && this.kind !== rule.kind) return false
+        const ruleFields = [rule.name, rule.id, rule.source]
+        return unmatched.every((term) =>
+          ruleFields.some((field) => field?.toLowerCase().includes(term)),
+        )
+      })
+      return rules.length || (!this.kind && unmatched.length === 0)
+        ? [{ ...group, rules }]
+        : []
+    })
   }
 
   private renderGroup(group: RuleGroup | SetGroup, open: boolean) {
-    const setGroup = 'set' in group ? group : undefined;
-    const ruleLimit = this.ruleLimits.get(group.key) ?? visibleBatch;
-    const rows = group.rules.slice(0, ruleLimit).map(rule => {
-      const href = rulePath(rule);
+    const setGroup = 'set' in group ? group : undefined
+    const ruleLimit = this.ruleLimits.get(group.key) ?? visibleBatch
+    const rows = group.rules.slice(0, ruleLimit).map((rule) => {
+      const href = rulePath(rule)
       return {
         key: href,
         cells: [
@@ -211,46 +265,60 @@ export class RulesView extends CockpitView<Registry> {
           rule.owner ?? '—',
           rule.description ?? '',
         ],
-      };
-    });
+      }
+    })
     return html`
       <details class=${setGroup ? 'disclosure set' : 'disclosure local'} ?open=${open}>
         <summary>
-          <span class="strong">${setGroup
-            ? html`<a data-route href=${ruleSetPath(setGroup.set)}>${versionedName(group.label, setGroup.set.version)}</a>`
-            : group.label}</span>
-          ${setGroup ? html`
+          <span class="strong">${
+            setGroup
+              ? html`<a data-route href=${ruleSetPath(setGroup.set)}>${versionedName(group.label, setGroup.set.version)}</a>`
+              : group.label
+          }</span>
+          ${
+            setGroup
+              ? html`
             <span class="facts">
               <span>${countLabel(setGroup.set.member_count, 'rule', 'rules')}</span>
               <span>${countLabel(setGroup.repositories.length, 'repository', 'repositories')}</span>
               ${setGroup.incomplete ? html`<pb-status-pill status="Repository not compliant"></pb-status-pill>` : nothing}
             </span>
-          ` : nothing}
+          `
+              : nothing
+          }
         </summary>
         <div class="group-content">
           ${setGroup?.set.description ? html`<p>${setGroup.set.description}</p>` : nothing}
-          ${rows.length ? html`
+          ${
+            rows.length
+              ? html`
             <pb-data-table .label=${`Rules in ${group.label}`} .columns=${columns} .rows=${rows}
               row-header-column="0"></pb-data-table>
-          ` : html`<p>No matching latest rule registrations.</p>`}
-          ${ruleLimit < group.rules.length ? html`
+          `
+              : html`<p>No matching latest rule registrations.</p>`
+          }
+          ${
+            ruleLimit < group.rules.length
+              ? html`
             <button class="more" type="button" aria-label=${`Show more rules in ${group.label}`}
               @click=${() => {
-                this.ruleLimits.set(group.key, ruleLimit + visibleBatch);
-                this.requestUpdate();
+                this.ruleLimits.set(group.key, ruleLimit + visibleBatch)
+                this.requestUpdate()
               }}>Show more rules</button>
-          ` : nothing}
+          `
+              : nothing
+          }
         </div>
       </details>
-    `;
+    `
   }
 
   protected override content(data?: Registry) {
-    if (!data) return html``;
-    const query = this.query.trim().toLowerCase();
-    const terms = query ? query.split(/\s+/) : [];
-    const sets = this.scope === 'local' ? [] : this.matching(data.sets, terms);
-    const local = this.scope === 'set' ? [] : this.matching(data.local, terms);
+    if (!data) return html``
+    const query = this.query.trim().toLowerCase()
+    const terms = query ? query.split(/\s+/) : []
+    const sets = this.scope === 'local' ? [] : this.matching(data.sets, terms)
+    const local = this.scope === 'set' ? [] : this.matching(data.local, terms)
     return html`
       <div class="filters panel" role="group" aria-label="Filter registered rules">
         <label>Search rules
@@ -272,38 +340,72 @@ export class RulesView extends CockpitView<Registry> {
         </label>
       </div>
       <p class="assistive" role="status">${countLabel(sets.length + local.length, 'matching group', 'matching groups')}</p>
-      ${sets.length || local.length ? nothing : html`
+      ${
+        sets.length || local.length
+          ? nothing
+          : html`
         <pb-empty-state
           heading=${data.sets.length || data.local.length ? 'No matching rules' : 'No rules'}
           message=${data.sets.length || data.local.length ? 'Try changing the search or filters.' : 'No rules or Rule Sets have been registered yet.'}>
         </pb-empty-state>
-      `}
-      ${sets.length ? html`
+      `
+      }
+      ${
+        sets.length
+          ? html`
         <section aria-labelledby="set-heading">
           <h2 id="set-heading">Rule Sets</h2>
-          ${keyed(query, repeat(sets.slice(0, this.setLimit), group => group.key, group => this.renderGroup(group, !!query)))}
-          ${this.setLimit < sets.length ? html`<button class="more" type="button" @click=${() => {
-            this.setLimit += visibleBatch;
-            this.requestUpdate();
-          }}>Show more Rule Sets</button>` : nothing}
+          ${keyed(
+            query,
+            repeat(
+              sets.slice(0, this.setLimit),
+              (group) => group.key,
+              (group) => this.renderGroup(group, !!query),
+            ),
+          )}
+          ${
+            this.setLimit < sets.length
+              ? html`<button class="more" type="button" @click=${() => {
+                  this.setLimit += visibleBatch
+                  this.requestUpdate()
+                }}>Show more Rule Sets</button>`
+              : nothing
+          }
         </section>
-      ` : nothing}
-      ${local.length ? html`
+      `
+          : nothing
+      }
+      ${
+        local.length
+          ? html`
         <section aria-labelledby="local-heading">
           <h2 id="local-heading">Local rules</h2>
-          ${keyed(query, repeat(local.slice(0, this.localLimit), group => group.key, group => this.renderGroup(group, !!query)))}
-          ${this.localLimit < local.length ? html`<button class="more" type="button" @click=${() => {
-            this.localLimit += visibleBatch;
-            this.requestUpdate();
-          }}>Show more repositories</button>` : nothing}
+          ${keyed(
+            query,
+            repeat(
+              local.slice(0, this.localLimit),
+              (group) => group.key,
+              (group) => this.renderGroup(group, !!query),
+            ),
+          )}
+          ${
+            this.localLimit < local.length
+              ? html`<button class="more" type="button" @click=${() => {
+                  this.localLimit += visibleBatch
+                  this.requestUpdate()
+                }}>Show more repositories</button>`
+              : nothing
+          }
         </section>
-      ` : nothing}
-    `;
+      `
+          : nothing
+      }
+    `
   }
 }
 
 function countLabel(count: number, singular: string, plural: string) {
-  return `${count} ${count === 1 ? singular : plural}`;
+  return `${count} ${count === 1 ? singular : plural}`
 }
 
-customElements.define('pb-rules', RulesView);
+customElements.define('pb-rules', RulesView)

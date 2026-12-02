@@ -1,3 +1,3 @@
-import { applyStoredTheme } from './theme';
+import { applyStoredTheme } from './theme'
 
-applyStoredTheme();
+applyStoredTheme()

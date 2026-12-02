@@ -1,16 +1,18 @@
-import { css, html, LitElement, type TemplateResult } from 'lit';
-import { linkStyles } from '../styles/links';
+import { css, html, LitElement, type TemplateResult } from 'lit'
+import { linkStyles } from '../styles/links'
 
 export interface KeyValueItem {
-  term: string;
-  description: string | TemplateResult;
-  fullWidth?: boolean;
+  term: string
+  description: string | TemplateResult
+  fullWidth?: boolean
 }
 
 export class KeyValue extends LitElement {
-  static override properties = { items: { attribute: false } };
+  static override properties = { items: { attribute: false } }
 
-  static override styles = [linkStyles, css`
+  static override styles = [
+    linkStyles,
+    css`
     @layer components {
       :host { display: block; min-inline-size: 0; overflow-wrap: anywhere; }
 
@@ -51,20 +53,23 @@ export class KeyValue extends LitElement {
         }
       }
     }
-  `];
+  `,
+  ]
 
-  declare items: readonly KeyValueItem[];
+  declare items: readonly KeyValueItem[]
 
   constructor() {
-    super();
-    this.items = [];
+    super()
+    this.items = []
   }
 
   override render() {
-    return html`<dl>${this.items.map(({ term, description, fullWidth }) => html`
+    return html`<dl>${this.items.map(
+      ({ term, description, fullWidth }) => html`
       <div class=${fullWidth ? 'full-width' : ''}><dt>${term}</dt><dd>${description}</dd></div>
-    `)}</dl>`;
+    `,
+    )}</dl>`
   }
 }
 
-customElements.define('pb-key-value', KeyValue);
+customElements.define('pb-key-value', KeyValue)

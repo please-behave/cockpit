@@ -1,435 +1,594 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
-  ApiError, attestationPage, completedRuleSets, newestDeployments, newestReleases, repositoryOverview,
-  type Deployment, type ReleaseSummary, type RepositoryOverview, type RepositoryOverviewEntry, type Summary,
-} from '../api/client';
-import type { ActivityFeed } from '../components/pb-activity-feed';
-import type { ErrorState } from '../components/pb-error-state';
-import type { NeedsAttention } from '../components/pb-needs-attention';
-import type { RepoChip } from '../components/pb-repo-chip';
-import type { RepositoryMap } from '../components/pb-repository-map';
-import type { RuleSetChip } from '../components/pb-rule-set-chip';
-import type { StatTile } from '../components/pb-stat-tile';
-import type { RelativeTime } from '../components/pb-relative-time';
-import { describeTime } from '../components/pb-time';
-import type { Tooltip } from '../components/pb-tooltip';
-import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs';
-import type { RefreshState } from './cockpit-view';
-import { DashboardView } from './dashboard';
-import { ruleSetPath } from './router';
+  ApiError,
+  attestationPage,
+  completedRuleSets,
+  newestDeployments,
+  newestReleases,
+  repositoryOverview,
+  type Deployment,
+  type ReleaseSummary,
+  type RepositoryOverview,
+  type RepositoryOverviewEntry,
+  type Summary,
+} from '../api/client'
+import type { ActivityFeed } from '../components/pb-activity-feed'
+import type { ErrorState } from '../components/pb-error-state'
+import type { NeedsAttention } from '../components/pb-needs-attention'
+import type { RepoChip } from '../components/pb-repo-chip'
+import type { RepositoryMap } from '../components/pb-repository-map'
+import type { RuleSetChip } from '../components/pb-rule-set-chip'
+import type { StatTile } from '../components/pb-stat-tile'
+import type { RelativeTime } from '../components/pb-relative-time'
+import { describeTime } from '../components/pb-time'
+import type { Tooltip } from '../components/pb-tooltip'
+import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
+import type { RefreshState } from './cockpit-view'
+import { DashboardView } from './dashboard'
+import { ruleSetPath } from './router'
 
-vi.mock(import('../api/client'), async original => ({
-  ...await original(),
+vi.mock(import('../api/client'), async (original) => ({
+  ...(await original()),
   repositoryOverview: vi.fn(),
   completedRuleSets: vi.fn(),
   attestationPage: vi.fn(),
   newestReleases: vi.fn(),
   newestDeployments: vi.fn(),
-}));
+}))
 
-const overview = vi.mocked(repositoryOverview);
-const completed = vi.mocked(completedRuleSets);
-const attestations = vi.mocked(attestationPage);
-const releases = vi.mocked(newestReleases);
-const deployments = vi.mocked(newestDeployments);
-const fixtures = respond(fixtureTargets.repositoryOverview)!.body as RepositoryOverview;
+const overview = vi.mocked(repositoryOverview)
+const completed = vi.mocked(completedRuleSets)
+const attestations = vi.mocked(attestationPage)
+const releases = vi.mocked(newestReleases)
+const deployments = vi.mocked(newestDeployments)
+const fixtures = respond(fixtureTargets.repositoryOverview)!
+  .body as RepositoryOverview
 
-function entry(repository: string, received_at = '2026-11-22T11:18:19Z'): RepositoryOverviewEntry {
-  const current = fixtures.repositories.find(item => item.state === 'current' && item.latest_check?.overall === 'PASS')!;
-  return { ...current, repository, latest_check: { ...current.latest_check!, received_at } };
+function entry(
+  repository: string,
+  received_at = '2026-11-22T11:18:19Z',
+): RepositoryOverviewEntry {
+  const current = fixtures.repositories.find(
+    (item) => item.state === 'current' && item.latest_check?.overall === 'PASS',
+  )!
+  return {
+    ...current,
+    repository,
+    latest_check: { ...current.latest_check!, received_at },
+  }
 }
 
-function repositories(...entries: RepositoryOverviewEntry[]): RepositoryOverview {
-  return { heartbeat: { completed_at: null, stale: true }, repositories: entries };
+function repositories(
+  ...entries: RepositoryOverviewEntry[]
+): RepositoryOverview {
+  return {
+    heartbeat: { completed_at: null, stale: true },
+    repositories: entries,
+  }
 }
 
 beforeEach(() => {
-  window.history.replaceState(null, '', '/');
-  completed.mockResolvedValue([]);
-  attestations.mockResolvedValue([]);
-  releases.mockResolvedValue([]);
-  deployments.mockResolvedValue([]);
-});
+  window.history.replaceState(null, '', '/')
+  completed.mockResolvedValue([])
+  attestations.mockResolvedValue([])
+  releases.mockResolvedValue([])
+  deployments.mockResolvedValue([])
+})
 
 afterEach(() => {
-  document.body.replaceChildren();
-  vi.useRealTimers();
-  vi.resetAllMocks();
-  vi.restoreAllMocks();
-});
+  document.body.replaceChildren()
+  vi.useRealTimers()
+  vi.resetAllMocks()
+  vi.restoreAllMocks()
+})
 
 async function mount(search = '') {
-  const view = new DashboardView();
-  view.search = search;
-  document.body.append(view);
-  await vi.waitFor(() => expect(view.shadowRoot!.querySelector('.widgets, pb-empty-state, pb-error-state')).not.toBeNull());
-  await view.updateComplete;
-  return view;
+  const view = new DashboardView()
+  view.search = search
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(
+      view.shadowRoot!.querySelector(
+        '.widgets, pb-empty-state, pb-error-state',
+      ),
+    ).not.toBeNull(),
+  )
+  await view.updateComplete
+  return view
 }
 
-const map = (view: DashboardView) => view.shadowRoot!.querySelector<RepositoryMap>('pb-repository-map')!;
-const chips = (view: DashboardView) => [...map(view).shadowRoot!.querySelectorAll<RepoChip>('pb-repo-chip')];
-const names = (view: DashboardView) => chips(view).map(chip => chip.entry!.repository);
-const tiles = (view: DashboardView) => [...view.shadowRoot!.querySelectorAll<StatTile>('pb-stat-tile')];
+const map = (view: DashboardView) =>
+  view.shadowRoot!.querySelector<RepositoryMap>('pb-repository-map')!
+const chips = (view: DashboardView) => [
+  ...map(view).shadowRoot!.querySelectorAll<RepoChip>('pb-repo-chip'),
+]
+const names = (view: DashboardView) =>
+  chips(view).map((chip) => chip.entry!.repository)
+const tiles = (view: DashboardView) => [
+  ...view.shadowRoot!.querySelectorAll<StatTile>('pb-stat-tile'),
+]
 
 // @verifies REQ-0028.
 test('passes completed sets to the matching map preview and clears them on refresh', async () => {
-  const set = { source: 'github.com/acme/rules', path: 'sets/security', id: 'security', version: '1.0', name: 'Security' };
-  overview.mockResolvedValue(repositories(entry('a/one'), entry('a/two')));
-  completed.mockResolvedValue([{ repository: 'a/one', sets: [set] }]);
+  const set = {
+    source: 'github.com/acme/rules',
+    path: 'sets/security',
+    id: 'security',
+    version: '1.0',
+    name: 'Security',
+  }
+  overview.mockResolvedValue(repositories(entry('a/one'), entry('a/two')))
+  completed.mockResolvedValue([{ repository: 'a/one', sets: [set] }])
 
-  const view = await mount();
-  const [one, two] = chips(view);
-  const link = one.shadowRoot!.querySelector<RuleSetChip>('pb-rule-set-chip')!;
-  expect(link.href).toBe(ruleSetPath(set, set.version));
-  expect(two.shadowRoot!.querySelector('pb-rule-set-chip')).toBeNull();
+  const view = await mount()
+  const [one, two] = chips(view)
+  const link = one.shadowRoot!.querySelector<RuleSetChip>('pb-rule-set-chip')!
+  expect(link.href).toBe(ruleSetPath(set, set.version))
+  expect(two.shadowRoot!.querySelector('pb-rule-set-chip')).toBeNull()
 
-  completed.mockResolvedValue([]);
-  view.refresh();
+  completed.mockResolvedValue([])
+  view.refresh()
   await vi.waitFor(() => {
-    expect(completed).toHaveBeenCalledTimes(2);
-    expect(one.shadowRoot!.querySelector('pb-rule-set-chip')).toBeNull();
-  });
-});
+    expect(completed).toHaveBeenCalledTimes(2)
+    expect(one.shadowRoot!.querySelector('pb-rule-set-chip')).toBeNull()
+  })
+})
 
 // @verifies REQ-0019.
 test('shows loading and then the empty state and missing sync status', async () => {
-  let complete!: (data: RepositoryOverview) => void;
-  overview.mockReturnValue(new Promise<RepositoryOverview>(resolve => { complete = resolve; }));
-  const view = new DashboardView();
-  document.body.append(view);
-  await view.updateComplete;
-  const root = view.shadowRoot!;
-  expect(root.querySelector('[role=status]')?.textContent).toBe('Loading…');
-  expect(root.activeElement).toBe(root.querySelector('h1'));
-  expect(document.title).toBe('Dashboard | Please Behave');
+  let complete!: (data: RepositoryOverview) => void
+  overview.mockReturnValue(
+    new Promise<RepositoryOverview>((resolve) => {
+      complete = resolve
+    }),
+  )
+  const view = new DashboardView()
+  document.body.append(view)
+  await view.updateComplete
+  const root = view.shadowRoot!
+  expect(root.querySelector('[role=status]')?.textContent).toBe('Loading…')
+  expect(root.activeElement).toBe(root.querySelector('h1'))
+  expect(document.title).toBe('Dashboard | Please Behave')
 
-  complete(repositories());
-  await vi.waitFor(() => expect(root.querySelector('pb-empty-state')).not.toBeNull());
-  expect(root.querySelector('pb-empty-state')!.getAttribute('message'))
-    .toBe('The ledger has no repositories to show.');
-  expect(root.querySelector('[role=status], .widgets')).toBeNull();
-  expect(root.querySelector('pb-widget[heading="Repository health"] .sync')?.textContent)
-    .toBe('The repository list has not been synced yet.');
-});
+  complete(repositories())
+  await vi.waitFor(() =>
+    expect(root.querySelector('pb-empty-state')).not.toBeNull(),
+  )
+  expect(root.querySelector('pb-empty-state')!.getAttribute('message')).toBe(
+    'The ledger has no repositories to show.',
+  )
+  expect(root.querySelector('[role=status], .widgets')).toBeNull()
+  expect(
+    root.querySelector('pb-widget[heading="Repository health"] .sync')
+      ?.textContent,
+  ).toBe('The repository list has not been synced yet.')
+})
 
 test('counts the overview and composes the widgets in reading order', async () => {
-  overview.mockResolvedValue(fixtures);
-  const view = await mount();
-  const root = view.shadowRoot!;
-  const widgets = root.querySelector('.widgets')!.children;
-  expect(Array.from(widgets, widget => widget.localName)).toEqual([
-    'pb-widget', 'pb-needs-attention', 'pb-activity-feed', 'pb-repository-map',
-  ]);
-  const health = widgets[0];
-  expect(health.getAttribute('heading')).toBe('Repository health');
-  expect(health.hasAttribute('prominent')).toBe(true);
-  const row = health.querySelector('ul.status-counts[role="list"]')!;
-  expect(row.querySelectorAll(':scope > li > pb-stat-tile')).toHaveLength(4);
-  expect(DashboardView.styles.at(-1)!.cssText).toMatch(/\.status-counts\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
-  const counts = tiles(view).map(tile => tile.shadowRoot!.querySelector('a')!.getAttribute('aria-label'));
-  expect(counts).toEqual(['4 Fail', '1 Warn', '3 Not run', '3 Pass']);
-  expect(names(view)).toHaveLength(fixtures.repositories.length);
-  expect(names(view)).toHaveLength(new Set(names(view)).size);
-  expect(names(view)).not.toContain('github.com/acme/archived');
-});
+  overview.mockResolvedValue(fixtures)
+  const view = await mount()
+  const root = view.shadowRoot!
+  const widgets = root.querySelector('.widgets')!.children
+  expect(Array.from(widgets, (widget) => widget.localName)).toEqual([
+    'pb-widget',
+    'pb-needs-attention',
+    'pb-activity-feed',
+    'pb-repository-map',
+  ])
+  const health = widgets[0]
+  expect(health.getAttribute('heading')).toBe('Repository health')
+  expect(health.hasAttribute('prominent')).toBe(true)
+  const row = health.querySelector('ul.status-counts[role="list"]')!
+  expect(row.querySelectorAll(':scope > li > pb-stat-tile')).toHaveLength(4)
+  expect(DashboardView.styles.at(-1)!.cssText).toMatch(
+    /\.status-counts\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/,
+  )
+  const counts = tiles(view).map((tile) =>
+    tile.shadowRoot!.querySelector('a')!.getAttribute('aria-label'),
+  )
+  expect(counts).toEqual(['4 Fail', '1 Warn', '3 Not run', '3 Pass'])
+  expect(names(view)).toHaveLength(fixtures.repositories.length)
+  expect(names(view)).toHaveLength(new Set(names(view)).size)
+  expect(names(view)).not.toContain('github.com/acme/archived')
+})
 
 // @verifies REQ-0019. JSDOM does not lay out grids, so check the desktop CSS.
 test('assigns the dashboard widgets to desktop columns', () => {
-  const styles = DashboardView.styles.at(-1)!.cssText;
-  const desktop = styles.slice(styles.indexOf('@media (min-width: 56rem)'));
-  expect(desktop).toMatch(/grid-template-areas:\s*"health activity"\s*"attention activity"\s*"map activity";/);
-  expect(desktop).toMatch(/\.widgets > pb-widget\s*\{ grid-area: health; \}/);
-  expect(desktop).toMatch(/\.widgets > pb-needs-attention\s*\{ grid-area: attention; \}/);
-  expect(desktop).toMatch(/\.widgets > pb-activity-feed\s*\{ grid-area: activity; \}/);
-  expect(desktop).toMatch(/\.widgets > pb-repository-map\s*\{ grid-area: map; \}/);
-});
+  const styles = DashboardView.styles.at(-1)!.cssText
+  const desktop = styles.slice(styles.indexOf('@media (min-width: 56rem)'))
+  expect(desktop).toMatch(
+    /grid-template-areas:\s*"health activity"\s*"attention activity"\s*"map activity";/,
+  )
+  expect(desktop).toMatch(/\.widgets > pb-widget\s*\{ grid-area: health; \}/)
+  expect(desktop).toMatch(
+    /\.widgets > pb-needs-attention\s*\{ grid-area: attention; \}/,
+  )
+  expect(desktop).toMatch(
+    /\.widgets > pb-activity-feed\s*\{ grid-area: activity; \}/,
+  )
+  expect(desktop).toMatch(
+    /\.widgets > pb-repository-map\s*\{ grid-area: map; \}/,
+  )
+})
 
 const activityFixtures = {
   attestations: respond('/v1/attestations?limit=10')!.body as Summary[],
   releases: respond('/v1/releases/latest?limit=10')!.body as ReleaseSummary[],
   deployments: respond('/v1/deployments?limit=10')!.body as Deployment[],
-};
+}
 
-const feed = (view: DashboardView) => view.shadowRoot!.querySelector<ActivityFeed>('pb-activity-feed')!;
-const feedRows = (view: DashboardView) => [...feed(view).shadowRoot!.querySelectorAll('li')]
-  .map(row => row.textContent!.replace(/\s+/g, ' ').trim());
+const feed = (view: DashboardView) =>
+  view.shadowRoot!.querySelector<ActivityFeed>('pb-activity-feed')!
+const feedRows = (view: DashboardView) =>
+  [...feed(view).shadowRoot!.querySelectorAll('li')].map((row) =>
+    row.textContent!.replace(/\s+/g, ' ').trim(),
+  )
 
 // @verifies REQ-0019, REQ-0020.
 test('reads the three kinds with a small limit together with the overview and merges them', async () => {
-  overview.mockResolvedValue(fixtures);
-  attestations.mockResolvedValue(activityFixtures.attestations.slice(0, 10));
-  releases.mockResolvedValue(activityFixtures.releases.slice(0, 10));
-  deployments.mockResolvedValue(activityFixtures.deployments.slice(0, 10));
-  const view = await mount();
-  await feed(view).updateComplete;
+  overview.mockResolvedValue(fixtures)
+  attestations.mockResolvedValue(activityFixtures.attestations.slice(0, 10))
+  releases.mockResolvedValue(activityFixtures.releases.slice(0, 10))
+  deployments.mockResolvedValue(activityFixtures.deployments.slice(0, 10))
+  const view = await mount()
+  await feed(view).updateComplete
 
-  expect(attestations).toHaveBeenCalledWith({ limit: 10 }, expect.any(AbortSignal));
-  expect(releases).toHaveBeenCalledWith(10, expect.any(AbortSignal));
-  expect(deployments).toHaveBeenCalledWith(10, expect.any(AbortSignal));
-  expect(feed(view).entries).toHaveLength(10);
-  expect(feed(view).failed).toEqual([]);
-  const times = feed(view).entries.map(entry => Date.parse(entry.receivedAt));
-  expect(times).toEqual([...times].sort((left, right) => right - left));
-});
+  expect(attestations).toHaveBeenCalledWith(
+    { limit: 10 },
+    expect.any(AbortSignal),
+  )
+  expect(releases).toHaveBeenCalledWith(10, expect.any(AbortSignal))
+  expect(deployments).toHaveBeenCalledWith(10, expect.any(AbortSignal))
+  expect(feed(view).entries).toHaveLength(10)
+  expect(feed(view).failed).toEqual([])
+  const times = feed(view).entries.map((entry) => Date.parse(entry.receivedAt))
+  expect(times).toEqual([...times].sort((left, right) => right - left))
+})
 
 test('shows the other kinds and a notice when one read fails, and keeps the entries of a failing refresh', async () => {
-  overview.mockResolvedValue(fixtures);
-  attestations.mockResolvedValue(activityFixtures.attestations.slice(0, 3));
-  releases.mockRejectedValue(new ApiError('ledger_unavailable'));
-  deployments.mockResolvedValue(activityFixtures.deployments.slice(0, 3));
-  const view = await mount();
-  await feed(view).updateComplete;
-  expect(feed(view).entries).toHaveLength(6);
-  expect(feed(view).entries.some(entry => entry.kind === 'release')).toBe(false);
-  expect(feed(view).failed).toEqual(['release']);
-  expect(feed(view).shadowRoot!.querySelector('[role=status]')?.textContent)
-    .toBe('Could not read the latest releases. The feed may be incomplete or outdated.');
+  overview.mockResolvedValue(fixtures)
+  attestations.mockResolvedValue(activityFixtures.attestations.slice(0, 3))
+  releases.mockRejectedValue(new ApiError('ledger_unavailable'))
+  deployments.mockResolvedValue(activityFixtures.deployments.slice(0, 3))
+  const view = await mount()
+  await feed(view).updateComplete
+  expect(feed(view).entries).toHaveLength(6)
+  expect(feed(view).entries.some((entry) => entry.kind === 'release')).toBe(
+    false,
+  )
+  expect(feed(view).failed).toEqual(['release'])
+  expect(
+    feed(view).shadowRoot!.querySelector('[role=status]')?.textContent,
+  ).toBe(
+    'Could not read the latest releases. The feed may be incomplete or outdated.',
+  )
 
-  releases.mockResolvedValue(activityFixtures.releases.slice(0, 2));
-  view.refresh();
-  await vi.waitFor(() => expect(feed(view).entries.filter(entry => entry.kind === 'release')).toHaveLength(2));
-  expect(feed(view).failed).toEqual([]);
+  releases.mockResolvedValue(activityFixtures.releases.slice(0, 2))
+  view.refresh()
+  await vi.waitFor(() =>
+    expect(
+      feed(view).entries.filter((entry) => entry.kind === 'release'),
+    ).toHaveLength(2),
+  )
+  expect(feed(view).failed).toEqual([])
 
-  releases.mockRejectedValue(new ApiError('timeout'));
-  deployments.mockRejectedValue(new ApiError('timeout'));
-  view.refresh();
-  await vi.waitFor(() => expect(feed(view).failed).toEqual(['release', 'deployment']));
-  expect(feed(view).entries).toHaveLength(8);
-  expect(feedRows(view)).toHaveLength(8);
-});
+  releases.mockRejectedValue(new ApiError('timeout'))
+  deployments.mockRejectedValue(new ApiError('timeout'))
+  view.refresh()
+  await vi.waitFor(() =>
+    expect(feed(view).failed).toEqual(['release', 'deployment']),
+  )
+  expect(feed(view).entries).toHaveLength(8)
+  expect(feedRows(view)).toHaveLength(8)
+})
 
 test('shows an empty feed as a message without a notice', async () => {
-  overview.mockResolvedValue(fixtures);
-  const view = await mount();
-  await feed(view).updateComplete;
-  expect(feed(view).shadowRoot!.querySelector('p')?.textContent).toBe('No attestations, releases or deployments have been received.');
-  expect(feed(view).shadowRoot!.querySelector('[role=status]')).toBeNull();
-});
+  overview.mockResolvedValue(fixtures)
+  const view = await mount()
+  await feed(view).updateComplete
+  expect(feed(view).shadowRoot!.querySelector('p')?.textContent).toBe(
+    'No attestations, releases or deployments have been received.',
+  )
+  expect(feed(view).shadowRoot!.querySelector('[role=status]')).toBeNull()
+})
 
 test.each([
-  ['failed', 4], ['warning', 1], ['not-run', 3], ['passed', 3], ['bogus', 11],
+  ['failed', 4],
+  ['warning', 1],
+  ['not-run', 3],
+  ['passed', 3],
+  ['bogus', 11],
 ])('filters only the map for status=%s', async (status, count) => {
-  overview.mockResolvedValue(fixtures);
-  const view = await mount(`?status=${status}`);
-  expect(chips(view)).toHaveLength(count);
-  const attention = view.shadowRoot!.querySelector<NeedsAttention>('pb-needs-attention')!;
-  expect(attention.repositories).toBe(fixtures.repositories);
-  expect(tiles(view).every(tile => tile.repositories === fixtures.repositories)).toBe(true);
-  expect(tiles(view).find(tile => tile.active)?.status).toBe(status === 'bogus' ? undefined : status);
-});
+  overview.mockResolvedValue(fixtures)
+  const view = await mount(`?status=${status}`)
+  expect(chips(view)).toHaveLength(count)
+  const attention =
+    view.shadowRoot!.querySelector<NeedsAttention>('pb-needs-attention')!
+  expect(attention.repositories).toBe(fixtures.repositories)
+  expect(
+    tiles(view).every((tile) => tile.repositories === fixtures.repositories),
+  ).toBe(true)
+  expect(tiles(view).find((tile) => tile.active)?.status).toBe(
+    status === 'bogus' ? undefined : status,
+  )
+})
 
 test('keeps the organization heading and full counts when the filter hides every other section', async () => {
-  overview.mockResolvedValue(fixtures);
-  const view = await mount('?status=warning');
-  expect(names(view)).toEqual(['github.com/acme/widget']);
-  const root = map(view).shadowRoot!;
-  expect([...root.querySelectorAll('h3')].map(heading => heading.textContent)).toEqual(['acme']);
-  expect([...root.querySelectorAll('.counts span')].map(span => span.textContent)).toEqual([
-    '3 Fail', '1 Warn', '3 Not run', '2 Pass',
-  ]);
-  expect(map(view).link).toEqual({ href: '/', label: 'Clear status filter' });
-});
+  overview.mockResolvedValue(fixtures)
+  const view = await mount('?status=warning')
+  expect(names(view)).toEqual(['github.com/acme/widget'])
+  const root = map(view).shadowRoot!
+  expect(
+    [...root.querySelectorAll('h3')].map((heading) => heading.textContent),
+  ).toEqual(['acme'])
+  expect(
+    [...root.querySelectorAll('.counts span')].map((span) => span.textContent),
+  ).toEqual(['3 Fail', '1 Warn', '3 Not run', '2 Pass'])
+  expect(map(view).link).toEqual({ href: '/', label: 'Clear status filter' })
+})
 
 test.each([
   ['failed', 'dashboard-clear'],
   ['warning', 'dashboard-clear'],
   ['not-run', 'dashboard-clear'],
   ['passed', 'dashboard-unsynced'],
-])('explains an empty %s filter and offers a clear link', async (status, fixture) => {
-  const data = respond(`${fixtureTargets.repositoryOverview}?preview=${fixture}`)!.body as RepositoryOverview;
-  overview.mockResolvedValue(data);
-  const view = await mount(`?preview=${fixture}&status=${status}`);
-  expect(chips(view)).toHaveLength(0);
-  expect(map(view).shadowRoot!.querySelector('p')?.textContent).toBe('No repositories match this status.');
-  expect(map(view).link).toEqual({ href: `/?preview=${fixture}`, label: 'Clear status filter' });
-  const active = tiles(view).find(tile => tile.active)!;
-  expect(active.status).toBe(status);
-  expect(active.shadowRoot!.querySelector('a[aria-current="true"]')?.getAttribute('href'))
-    .toBe(`/?preview=${fixture}&status=${status}`);
-});
+])(
+  'explains an empty %s filter and offers a clear link',
+  async (status, fixture) => {
+    const data = respond(
+      `${fixtureTargets.repositoryOverview}?preview=${fixture}`,
+    )!.body as RepositoryOverview
+    overview.mockResolvedValue(data)
+    const view = await mount(`?preview=${fixture}&status=${status}`)
+    expect(chips(view)).toHaveLength(0)
+    expect(map(view).shadowRoot!.querySelector('p')?.textContent).toBe(
+      'No repositories match this status.',
+    )
+    expect(map(view).link).toEqual({
+      href: `/?preview=${fixture}`,
+      label: 'Clear status filter',
+    })
+    const active = tiles(view).find((tile) => tile.active)!
+    expect(active.status).toBe(status)
+    expect(
+      active
+        .shadowRoot!.querySelector('a[aria-current="true"]')
+        ?.getAttribute('href'),
+    ).toBe(`/?preview=${fixture}&status=${status}`)
+  },
+)
 
 // @verifies REQ-0019.
 test.each([
   ['', true, '2 days ago'],
   ['?preview=dashboard-clear', false, '25 minutes ago'],
-] as const)('shows the completed sync time for fixture %j', async (query, stale, relative) => {
-  const fixture = respond(fixtureTargets.repositoryOverview + query)!.body as RepositoryOverview;
-  const completedAt = new Date(fixture.heartbeat.completed_at!);
-  vi.setSystemTime(new Date(completedAt.getTime() + (stale ? 2 * 86_400_000 : 25 * 60_000)));
-  overview.mockResolvedValue(fixture);
+] as const)(
+  'shows the completed sync time for fixture %j',
+  async (query, stale, relative) => {
+    const fixture = respond(fixtureTargets.repositoryOverview + query)!
+      .body as RepositoryOverview
+    const completedAt = new Date(fixture.heartbeat.completed_at!)
+    vi.setSystemTime(
+      new Date(completedAt.getTime() + (stale ? 2 * 86_400_000 : 25 * 60_000)),
+    )
+    overview.mockResolvedValue(fixture)
 
-  const view = await mount();
-  const sync = view.shadowRoot!.querySelector('pb-widget[heading="Repository health"] .sync')!;
-  expect(sync.textContent).toContain('Repository list synced');
-  expect(sync.classList.contains('sync-stale')).toBe(stale);
-  expect(sync.querySelector('strong')?.textContent).toBe(stale ? 'Statuses may be outdated' : undefined);
-  expect(sync.textContent?.includes('· stale')).toBe(stale);
-  expect(sync.querySelector('pb-icon[name="warning"]') !== null).toBe(stale);
-  expect((stale ? sync.nextElementSibling : sync.previousElementSibling)?.matches('ul.status-counts')).toBe(true);
+    const view = await mount()
+    const sync = view.shadowRoot!.querySelector(
+      'pb-widget[heading="Repository health"] .sync',
+    )!
+    expect(sync.textContent).toContain('Repository list synced')
+    expect(sync.classList.contains('sync-stale')).toBe(stale)
+    expect(sync.querySelector('strong')?.textContent).toBe(
+      stale ? 'Statuses may be outdated' : undefined,
+    )
+    expect(sync.textContent?.includes('· stale')).toBe(stale)
+    expect(sync.querySelector('pb-icon[name="warning"]') !== null).toBe(stale)
+    expect(
+      (stale ? sync.nextElementSibling : sync.previousElementSibling)?.matches(
+        'ul.status-counts',
+      ),
+    ).toBe(true)
 
-  const time = sync.querySelector<RelativeTime>('pb-relative-time')!;
-  await time.updateComplete;
-  expect(time.shadowRoot!.querySelector('time')?.textContent).toBe(relative);
-  expect(time.shadowRoot!.querySelector('time')?.dateTime).toBe(fixture.heartbeat.completed_at);
-  const tooltip = time.shadowRoot!.querySelector<Tooltip>('pb-tooltip')!;
-  await tooltip.updateComplete;
-  expect(tooltip.shadowRoot!.querySelector('button')?.getAttribute('aria-describedby')).toBe('description');
-  expect(tooltip.shadowRoot!.querySelector('[role="tooltip"]')?.textContent?.trim())
-    .toBe(describeTime(completedAt, fixture.heartbeat.completed_at!));
-});
+    const time = sync.querySelector<RelativeTime>('pb-relative-time')!
+    await time.updateComplete
+    expect(time.shadowRoot!.querySelector('time')?.textContent).toBe(relative)
+    expect(time.shadowRoot!.querySelector('time')?.dateTime).toBe(
+      fixture.heartbeat.completed_at,
+    )
+    const tooltip = time.shadowRoot!.querySelector<Tooltip>('pb-tooltip')!
+    await tooltip.updateComplete
+    expect(
+      tooltip
+        .shadowRoot!.querySelector('button')
+        ?.getAttribute('aria-describedby'),
+    ).toBe('description')
+    expect(
+      tooltip
+        .shadowRoot!.querySelector('[role="tooltip"]')
+        ?.textContent?.trim(),
+    ).toBe(describeTime(completedAt, fixture.heartbeat.completed_at!))
+  },
+)
 
 // @verifies REQ-0019.
 test('shows when the listed repositories have no completed sync', async () => {
-  overview.mockResolvedValue(respond(fixtureTargets.repositoryOverview + '?preview=dashboard-unsynced')!.body as RepositoryOverview);
+  overview.mockResolvedValue(
+    respond(fixtureTargets.repositoryOverview + '?preview=dashboard-unsynced')!
+      .body as RepositoryOverview,
+  )
 
-  const view = await mount();
-  const sync = view.shadowRoot!.querySelector('pb-widget[heading="Repository health"] .sync')!;
-  expect(tiles(view)).toHaveLength(4);
-  expect(sync.textContent).toBe('The repository list has not been synced yet.');
-  expect(sync.querySelector('pb-relative-time, pb-icon')).toBeNull();
-});
+  const view = await mount()
+  const sync = view.shadowRoot!.querySelector(
+    'pb-widget[heading="Repository health"] .sync',
+  )!
+  expect(tiles(view)).toHaveLength(4)
+  expect(sync.textContent).toBe('The repository list has not been synced yet.')
+  expect(sync.querySelector('pb-relative-time, pb-icon')).toBeNull()
+})
 
 // @verifies REQ-0003.
 test('shows a ledger error without upstream details and retries', async () => {
-  overview.mockRejectedValueOnce(new ApiError('ledger_unavailable')).mockResolvedValueOnce(repositories());
-  const view = await mount();
-  const error = view.shadowRoot!.querySelector<ErrorState>('pb-error-state')!;
-  await error.updateComplete;
-  expect(error.heading).toBe('Ledger unavailable');
-  expect(error.message).toBe('Cockpit could not load data from the ledger.');
+  overview
+    .mockRejectedValueOnce(new ApiError('ledger_unavailable'))
+    .mockResolvedValueOnce(repositories())
+  const view = await mount()
+  const error = view.shadowRoot!.querySelector<ErrorState>('pb-error-state')!
+  await error.updateComplete
+  expect(error.heading).toBe('Ledger unavailable')
+  expect(error.message).toBe('Cockpit could not load data from the ledger.')
 
-  error.shadowRoot!.querySelector('button')!.click();
-  await vi.waitFor(() => expect(view.shadowRoot!.querySelector('pb-empty-state')).not.toBeNull());
-  expect(overview).toHaveBeenCalledTimes(2);
-  expect(view.shadowRoot!.activeElement).toBe(view.shadowRoot!.querySelector('h1'));
-});
+  error.shadowRoot!.querySelector('button')!.click()
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector('pb-empty-state')).not.toBeNull(),
+  )
+  expect(overview).toHaveBeenCalledTimes(2)
+  expect(view.shadowRoot!.activeElement).toBe(
+    view.shadowRoot!.querySelector('h1'),
+  )
+})
 
 function setVisibility(state: 'visible' | 'hidden') {
-  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
-  document.dispatchEvent(new Event('visibilitychange'));
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+  document.dispatchEvent(new Event('visibilitychange'))
 }
 
 // @verifies REQ-0020.
 test('refreshes every 5 minutes while visible, keeps focus and the active filter on a keyed map chip', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
-  const reports = [entry('a/one'), entry('a/two')];
-  overview.mockResolvedValue(repositories(...reports));
-  const view = await mount('?status=passed');
-  const [firstChip] = chips(view);
-  const link = firstChip.shadowRoot!.querySelector<HTMLAnchorElement>('a.repository-name')!;
-  link.focus();
-  expect(overview).toHaveBeenCalledTimes(1);
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  const reports = [entry('a/one'), entry('a/two')]
+  overview.mockResolvedValue(repositories(...reports))
+  const view = await mount('?status=passed')
+  const [firstChip] = chips(view)
+  const link =
+    firstChip.shadowRoot!.querySelector<HTMLAnchorElement>('a.repository-name')!
+  link.focus()
+  expect(overview).toHaveBeenCalledTimes(1)
 
-  overview.mockResolvedValue(repositories(reports[0], {
-    ...reports[1], latest_check: { ...reports[1].latest_check!, id: 'new', overall: 'FAIL' },
-  }));
-  await vi.advanceTimersByTimeAsync(300_000);
-  await vi.waitFor(() => expect(names(view)).toEqual(['a/one']));
-  expect(overview).toHaveBeenCalledTimes(2);
-  expect(chips(view)[0]).toBe(firstChip);
-  expect(map(view).shadowRoot!.activeElement).toBe(firstChip);
-  expect(firstChip.shadowRoot!.activeElement).toBe(link);
-  expect(view.search).toBe('?status=passed');
-  expect(view.shadowRoot!.querySelector('[role=status]')).toBeNull();
+  overview.mockResolvedValue(
+    repositories(reports[0], {
+      ...reports[1],
+      latest_check: { ...reports[1].latest_check!, id: 'new', overall: 'FAIL' },
+    }),
+  )
+  await vi.advanceTimersByTimeAsync(300_000)
+  await vi.waitFor(() => expect(names(view)).toEqual(['a/one']))
+  expect(overview).toHaveBeenCalledTimes(2)
+  expect(chips(view)[0]).toBe(firstChip)
+  expect(map(view).shadowRoot!.activeElement).toBe(firstChip)
+  expect(firstChip.shadowRoot!.activeElement).toBe(link)
+  expect(view.search).toBe('?status=passed')
+  expect(view.shadowRoot!.querySelector('[role=status]')).toBeNull()
 
-  overview.mockRejectedValue(new ApiError('ledger_unavailable'));
-  await vi.advanceTimersByTimeAsync(300_000);
-  await vi.waitFor(() => expect(view.shadowRoot!.querySelector('[role=status]')?.textContent).toContain('could not be refreshed'));
-  expect(chips(view)).toHaveLength(1);
-  expect(view.shadowRoot!.querySelector('pb-error-state')).toBeNull();
-  expect(map(view).shadowRoot!.activeElement).toBe(firstChip);
-  expect(firstChip.shadowRoot!.activeElement).toBe(link);
+  overview.mockRejectedValue(new ApiError('ledger_unavailable'))
+  await vi.advanceTimersByTimeAsync(300_000)
+  await vi.waitFor(() =>
+    expect(
+      view.shadowRoot!.querySelector('[role=status]')?.textContent,
+    ).toContain('could not be refreshed'),
+  )
+  expect(chips(view)).toHaveLength(1)
+  expect(view.shadowRoot!.querySelector('pb-error-state')).toBeNull()
+  expect(map(view).shadowRoot!.activeElement).toBe(firstChip)
+  expect(firstChip.shadowRoot!.activeElement).toBe(link)
 
-  overview.mockResolvedValue(repositories(...reports));
-  await vi.advanceTimersByTimeAsync(300_000);
-  await vi.waitFor(() => expect(view.shadowRoot!.querySelector('[role=status]')).toBeNull());
+  overview.mockResolvedValue(repositories(...reports))
+  await vi.advanceTimersByTimeAsync(300_000)
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector('[role=status]')).toBeNull(),
+  )
 
-  view.remove();
-  const calls = overview.mock.calls.length;
-  await vi.advanceTimersByTimeAsync(600_000);
-  expect(overview).toHaveBeenCalledTimes(calls);
-});
+  view.remove()
+  const calls = overview.mock.calls.length
+  await vi.advanceTimersByTimeAsync(600_000)
+  expect(overview).toHaveBeenCalledTimes(calls)
+})
 
 // @verifies REQ-0035.
 test('review previews read initially and on demand with automatic refresh suspended', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
-  vi.stubEnv('MODE', 'preview');
-  document.documentElement.setAttribute('data-review-frame', '');
-  overview.mockResolvedValue(repositories(entry('a/one')));
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  vi.stubEnv('MODE', 'preview')
+  document.documentElement.setAttribute('data-review-frame', '')
+  overview.mockResolvedValue(repositories(entry('a/one')))
   try {
-    const view = await mount();
-    await vi.advanceTimersByTimeAsync(600_000);
-    setVisibility('hidden');
-    await vi.advanceTimersByTimeAsync(600_000);
-    setVisibility('visible');
-    expect(overview).toHaveBeenCalledTimes(1);
+    const view = await mount()
+    await vi.advanceTimersByTimeAsync(600_000)
+    setVisibility('hidden')
+    await vi.advanceTimersByTimeAsync(600_000)
+    setVisibility('visible')
+    expect(overview).toHaveBeenCalledTimes(1)
 
-    view.refresh();
-    await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2));
-    await vi.advanceTimersByTimeAsync(600_000);
-    expect(overview).toHaveBeenCalledTimes(2);
+    view.refresh()
+    await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2))
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(overview).toHaveBeenCalledTimes(2)
   } finally {
-    document.documentElement.removeAttribute('data-review-frame');
-    vi.unstubAllEnvs();
+    document.documentElement.removeAttribute('data-review-frame')
+    vi.unstubAllEnvs()
   }
-});
+})
 
 test('does nothing while hidden and refreshes when shown after more than 5 minutes', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
-  overview.mockResolvedValue(repositories(entry('a/one')));
-  await mount();
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  overview.mockResolvedValue(repositories(entry('a/one')))
+  await mount()
 
-  setVisibility('hidden');
-  await vi.advanceTimersByTimeAsync(600_000);
-  expect(overview).toHaveBeenCalledTimes(1);
+  setVisibility('hidden')
+  await vi.advanceTimersByTimeAsync(600_000)
+  expect(overview).toHaveBeenCalledTimes(1)
 
-  setVisibility('visible');
-  await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2));
+  setVisibility('visible')
+  await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2))
 
-  setVisibility('hidden');
-  await vi.advanceTimersByTimeAsync(60_000);
-  setVisibility('visible');
-  expect(overview).toHaveBeenCalledTimes(2);
-});
+  setVisibility('hidden')
+  await vi.advanceTimersByTimeAsync(60_000)
+  setVisibility('visible')
+  expect(overview).toHaveBeenCalledTimes(2)
+})
 
 // @verifies REQ-0020.
 test('refreshes at the stored interval and applies a changed interval from then on', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
-  localStorage.setItem('cockpit-refresh-interval', '30000');
-  overview.mockResolvedValue(repositories(entry('a/one')));
-  const view = await mount();
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  localStorage.setItem('cockpit-refresh-interval', '30000')
+  overview.mockResolvedValue(repositories(entry('a/one')))
+  const view = await mount()
 
-  const states: RefreshState[] = [];
-  view.addEventListener('refresh-state', event => states.push((event as CustomEvent<RefreshState>).detail));
+  const states: RefreshState[] = []
+  view.addEventListener('refresh-state', (event) =>
+    states.push((event as CustomEvent<RefreshState>).detail),
+  )
 
-  await vi.advanceTimersByTimeAsync(29_000);
-  expect(overview).toHaveBeenCalledTimes(1);
-  await vi.advanceTimersByTimeAsync(2_000);
-  await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2));
-  await vi.waitFor(() => expect(states.at(-1)?.interval).toBe(30_000));
+  await vi.advanceTimersByTimeAsync(29_000)
+  expect(overview).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(2_000)
+  await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2))
+  await vi.waitFor(() => expect(states.at(-1)?.interval).toBe(30_000))
 
-  view.setRefreshInterval(10_000);
-  expect(localStorage.getItem('cockpit-refresh-interval')).toBe('10000');
-  await vi.advanceTimersByTimeAsync(11_000);
-  await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(3));
-  await vi.waitFor(() => expect(states.at(-1)?.interval).toBe(10_000));
+  view.setRefreshInterval(10_000)
+  expect(localStorage.getItem('cockpit-refresh-interval')).toBe('10000')
+  await vi.advanceTimersByTimeAsync(11_000)
+  await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(3))
+  await vi.waitFor(() => expect(states.at(-1)?.interval).toBe(10_000))
 
-  view.setRefreshInterval(1234);
-  expect(localStorage.getItem('cockpit-refresh-interval')).toBe('10000');
-  localStorage.clear();
-});
+  view.setRefreshInterval(1234)
+  expect(localStorage.getItem('cockpit-refresh-interval')).toBe('10000')
+  localStorage.clear()
+})
 
 // @verifies REQ-0020.
 test('refreshes at the default interval without usable storage', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
-  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
-  overview.mockResolvedValue(repositories(entry('a/one')));
-  const view = await mount();
-  await vi.advanceTimersByTimeAsync(299_000);
-  expect(overview).toHaveBeenCalledTimes(1);
-  await vi.advanceTimersByTimeAsync(2_000);
-  await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2));
-  expect(() => view.setRefreshInterval(30_000)).not.toThrow();
-});
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('denied')
+  })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('denied')
+  })
+  overview.mockResolvedValue(repositories(entry('a/one')))
+  const view = await mount()
+  await vi.advanceTimersByTimeAsync(299_000)
+  expect(overview).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(2_000)
+  await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2))
+  expect(() => view.setRefreshInterval(30_000)).not.toThrow()
+})

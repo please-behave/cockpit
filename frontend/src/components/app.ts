@@ -1,105 +1,141 @@
-import { html, LitElement } from 'lit';
-import { keyed } from 'lit/directives/keyed.js';
-import { routeFor, Router, type Origin, type Route } from '../views/router';
-import '../views/dashboard';
-import '../views/detail';
-import '../views/deployments';
-import '../views/history';
-import '../views/not-found';
-import '../views/release';
-import '../views/releases';
-import '../views/repository';
-import '../views/rule';
-import '../views/rule-set';
-import '../views/rules';
-import './app-shell';
+import { html, LitElement } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
+import { routeFor, Router, type Origin, type Route } from '../views/router'
+import '../views/dashboard'
+import '../views/detail'
+import '../views/deployments'
+import '../views/history'
+import '../views/not-found'
+import '../views/release'
+import '../views/releases'
+import '../views/repository'
+import '../views/rule'
+import '../views/rule-set'
+import '../views/rules'
+import './app-shell'
 
 export class CockpitApp extends LitElement {
-  static override properties = { path: { state: true }, origin: { state: true } };
-  declare private path: string;
-  declare private origin?: Origin;
-  private kept?: { path: string; view: Element; scroll: number };
-  private restored?: Element;
-  private restoredScroll?: number;
+  static override properties = {
+    path: { state: true },
+    origin: { state: true },
+  }
+  declare private path: string
+  declare private origin?: Origin
+  private kept?: { path: string; view: Element; scroll: number }
+  private restored?: Element
+  private restoredScroll?: number
 
   private readonly router = new Router(this, (path, origin, traversal) => {
-    this.keep(path, origin, traversal);
-    this.path = path;
-    this.origin = origin;
-  });
+    this.keep(path, origin, traversal)
+    this.path = path
+    this.origin = origin
+  })
 
   /** Keep the view for the immediate return from its detail page. */
   private keep(path: string, origin?: Origin, traversal = false) {
-    const target = routeFor(path);
-    const current = this.path === undefined ? undefined : routeFor(this.path);
-    if (target.view === 'rule' && current?.view === 'rule' && target.search === current.search) return;
-    this.restored = undefined;
+    const target = routeFor(path)
+    const current = this.path === undefined ? undefined : routeFor(this.path)
+    if (
+      target.view === 'rule' &&
+      current?.view === 'rule' &&
+      target.search === current.search
+    )
+      return
+    this.restored = undefined
     if (traversal && this.kept?.path === path) {
-      this.restored = this.kept.view;
-      this.restoredScroll = this.kept.scroll;
-      this.kept = undefined;
-      return;
+      this.restored = this.kept.view
+      this.restoredScroll = this.kept.scroll
+      this.kept = undefined
+      return
     }
 
-    let view: Element | null = null;
-    if (target.view === 'detail' && origin === 'history' && current?.view === 'history') {
-      view = this.renderRoot.querySelector('pb-history');
-    } else if (target.view === 'rule' && typeof origin === 'object' && origin.attestationPath === this.path) {
-      view = this.renderRoot.querySelector('pb-attestation');
+    let view: Element | null = null
+    if (
+      target.view === 'detail' &&
+      origin === 'history' &&
+      current?.view === 'history'
+    ) {
+      view = this.renderRoot.querySelector('pb-history')
+    } else if (
+      target.view === 'rule' &&
+      typeof origin === 'object' &&
+      origin.attestationPath === this.path
+    ) {
+      view = this.renderRoot.querySelector('pb-attestation')
     }
-    this.kept = view ? { path: this.path, view, scroll: window.scrollY } : undefined;
+    this.kept = view
+      ? { path: this.path, view, scroll: window.scrollY }
+      : undefined
   }
 
   protected override updated() {
-    if (this.restoredScroll === undefined) return;
-    window.scrollTo(0, this.restoredScroll);
-    this.restoredScroll = undefined;
+    if (this.restoredScroll === undefined) return
+    window.scrollTo(0, this.restoredScroll)
+    this.restoredScroll = undefined
   }
 
   override connectedCallback() {
-    super.connectedCallback();
-    this.router.connect();
+    super.connectedCallback()
+    this.router.connect()
   }
 
   override disconnectedCallback() {
-    this.router.disconnect();
-    super.disconnectedCallback();
+    this.router.disconnect()
+    super.disconnectedCallback()
   }
 
   private view(route: Route) {
     switch (route.view) {
-      case 'dashboard': return html`<pb-dashboard .search=${route.search}></pb-dashboard>`;
-      case 'history': return this.restored ?? html`<pb-history></pb-history>`;
-      case 'detail': return this.restored ?? html`<pb-attestation .attestationId=${route.id}
-        .origin=${typeof this.origin === 'string' ? this.origin : undefined}></pb-attestation>`;
-      case 'deployments': return html`<pb-deployments></pb-deployments>`;
-      case 'releases': return html`<pb-releases></pb-releases>`;
-      case 'repository': return html`<pb-repository .repository=${route.repository}></pb-repository>`;
-      case 'release': return html`<pb-release .repository=${route.repository} .version=${route.version}></pb-release>`;
-      case 'rules': return html`<pb-rules></pb-rules>`;
-      case 'rule': return html`<pb-rule .search=${route.search} .requestedVersion=${route.version}
+      case 'dashboard':
+        return html`<pb-dashboard .search=${route.search}></pb-dashboard>`
+      case 'history':
+        return this.restored ?? html`<pb-history></pb-history>`
+      case 'detail':
+        return (
+          this.restored ??
+          html`<pb-attestation .attestationId=${route.id}
+        .origin=${typeof this.origin === 'string' ? this.origin : undefined}></pb-attestation>`
+        )
+      case 'deployments':
+        return html`<pb-deployments></pb-deployments>`
+      case 'releases':
+        return html`<pb-releases></pb-releases>`
+      case 'repository':
+        return html`<pb-repository .repository=${route.repository}></pb-repository>`
+      case 'release':
+        return html`<pb-release .repository=${route.repository} .version=${route.version}></pb-release>`
+      case 'rules':
+        return html`<pb-rules></pb-rules>`
+      case 'rule':
+        return html`<pb-rule .search=${route.search} .requestedVersion=${route.version}
         @version-change=${this.selectVersion}
-        .origin=${typeof this.origin === 'object' ? this.origin : undefined}></pb-rule>`;
-      case 'rule-set': return html`<pb-rule-set .search=${route.search} .requestedVersion=${route.version}
-        @version-change=${this.selectVersion}></pb-rule-set>`;
-      case 'not-found': return html`<pb-not-found></pb-not-found>`;
+        .origin=${typeof this.origin === 'object' ? this.origin : undefined}></pb-rule>`
+      case 'rule-set':
+        return html`<pb-rule-set .search=${route.search} .requestedVersion=${route.version}
+        @version-change=${this.selectVersion}></pb-rule-set>`
+      case 'not-found':
+        return html`<pb-not-found></pb-not-found>`
     }
   }
 
   private selectVersion(event: CustomEvent<string>) {
-    this.router.selectVersion(event.detail);
+    this.router.selectVersion(event.detail)
   }
 
   override render() {
-    const route = routeFor(this.path);
-    const key = route.view === 'rule' || route.view === 'rule-set'
-      ? `${route.view}?${route.search}` : route.view === 'dashboard' ? '/' : this.path;
+    const route = routeFor(this.path)
+    const key =
+      route.view === 'rule' || route.view === 'rule-set'
+        ? `${route.view}?${route.search}`
+        : route.view === 'dashboard'
+          ? '/'
+          : this.path
     return html`
       <pb-app-shell .currentView=${route.view}>
         ${keyed(key, this.view(route))}
       </pb-app-shell>
-    `;
+    `
   }
 }
 
-customElements.define('pb-app', CockpitApp);
+customElements.define('pb-app', CockpitApp)

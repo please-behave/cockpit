@@ -1,4 +1,4 @@
-import { css } from 'lit';
+import { css } from 'lit'
 
 export const disclosureStyles = css`
   @layer components {
@@ -25,4 +25,4 @@ export const disclosureStyles = css`
       color: var(--rule-set-text);
     }
   }
-`;
+`

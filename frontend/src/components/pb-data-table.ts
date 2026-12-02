@@ -1,40 +1,42 @@
-import { css, html, LitElement, nothing, type TemplateResult } from 'lit';
-import { repeat } from 'lit/directives/repeat.js';
-import { linkStyles } from '../styles/links';
-import { textStyles } from '../styles/text';
-import './pb-icon';
-import { repositoryReferenceStyles } from './repository-reference';
+import { css, html, LitElement, nothing, type TemplateResult } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
+import { linkStyles } from '../styles/links'
+import { textStyles } from '../styles/text'
+import './pb-icon'
+import { repositoryReferenceStyles } from './repository-reference'
 
 export interface DataTableRow {
   /** Unique within the table and stable across updates. */
-  key: string;
-  cells: readonly (string | TemplateResult)[];
+  key: string
+  cells: readonly (string | TemplateResult)[]
 }
 
 export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
-  key: string;
-  heading: string | TemplateResult;
-  rows: readonly Row[];
+  key: string
+  heading: string | TemplateResult
+  rows: readonly Row[]
 }
 
 export interface DataTableColumn<Row extends DataTableRow = DataTableRow> {
-  label: string;
+  label: string
   /** Optional CSS part name for the column header and cells. */
-  part?: string;
+  part?: string
   /**
    * `content` keeps the column on one line at its natural width. `fill` takes the
    * remaining width and truncates with an ellipsis. Omit it to let content wrap.
    */
-  mode?: 'content' | 'fill';
+  mode?: 'content' | 'fill'
   /** Only opt in when the table contains the complete data set. */
-  compare?: (left: Row, right: Row) => number;
+  compare?: (left: Row, right: Row) => number
   /** Marks a column already sorted by the data source. */
-  sorted?: Sort['direction'];
+  sorted?: Sort['direction']
 }
 
-type Sort = { index: number; direction: 'ascending' | 'descending' };
+type Sort = { index: number; direction: 'ascending' | 'descending' }
 
-export class DataTable<Row extends DataTableRow = DataTableRow> extends LitElement {
+export class DataTable<
+  Row extends DataTableRow = DataTableRow,
+> extends LitElement {
   static override properties = {
     label: { type: String },
     hideCaption: { type: Boolean, attribute: 'hide-caption' },
@@ -43,7 +45,7 @@ export class DataTable<Row extends DataTableRow = DataTableRow> extends LitEleme
     groups: { attribute: false },
     rowHeaderColumn: { type: Number, attribute: 'row-header-column' },
     sort: { state: true },
-  };
+  }
 
   static override styles = css`
     ${linkStyles}
@@ -222,148 +224,178 @@ export class DataTable<Row extends DataTableRow = DataTableRow> extends LitEleme
         outline-offset: calc(-1 * var(--focus-offset));
       }
     }
-  `;
+  `
 
-  declare label: string;
-  declare hideCaption: boolean;
-  declare columns: readonly (string | DataTableColumn<Row>)[];
-  declare rows: readonly Row[];
-  declare groups?: readonly DataTableGroup<Row>[];
+  declare label: string
+  declare hideCaption: boolean
+  declare columns: readonly (string | DataTableColumn<Row>)[]
+  declare rows: readonly Row[]
+  declare groups?: readonly DataTableGroup<Row>[]
   /** Zero-based column index. Use -1 for a table without row headers. */
-  declare rowHeaderColumn: number;
+  declare rowHeaderColumn: number
 
-  declare private sort?: Sort;
-  private horizontalScroll = 0;
-  private headerOffset = 0;
-  private headerStyle?: CSSStyleDeclaration;
-  private resizeObserver?: ResizeObserver;
+  declare private sort?: Sort
+  private horizontalScroll = 0
+  private headerOffset = 0
+  private headerStyle?: CSSStyleDeclaration
+  private resizeObserver?: ResizeObserver
 
   constructor() {
-    super();
-    this.label = 'Results';
-    this.hideCaption = false;
-    this.columns = [];
-    this.rows = [];
-    this.rowHeaderColumn = -1;
+    super()
+    this.label = 'Results'
+    this.hideCaption = false
+    this.columns = []
+    this.rows = []
+    this.rowHeaderColumn = -1
   }
 
   override connectedCallback() {
-    super.connectedCallback();
-    const region = this.renderRoot.querySelector<HTMLDivElement>('.scroll');
+    super.connectedCallback()
+    const region = this.renderRoot.querySelector<HTMLDivElement>('.scroll')
     if (region) {
-      region.scrollLeft = this.horizontalScroll;
-      this.watchHeader();
+      region.scrollLeft = this.horizontalScroll
+      this.watchHeader()
     }
   }
 
   protected override firstUpdated() {
-    if (this.isConnected) this.watchHeader();
+    if (this.isConnected) this.watchHeader()
   }
 
   override disconnectedCallback() {
-    const viewport = this.ownerDocument.defaultView;
-    viewport?.removeEventListener('scroll', this.pinHeader);
-    viewport?.removeEventListener('resize', this.pinHeader);
-    this.resizeObserver?.disconnect();
-    super.disconnectedCallback();
+    const viewport = this.ownerDocument.defaultView
+    viewport?.removeEventListener('scroll', this.pinHeader)
+    viewport?.removeEventListener('resize', this.pinHeader)
+    this.resizeObserver?.disconnect()
+    super.disconnectedCallback()
   }
 
   private watchHeader() {
-    const root = this.shadowRoot!;
-    const viewport = this.ownerDocument.defaultView;
-    if (!viewport || !root.adoptedStyleSheets) return;
+    const root = this.shadowRoot!
+    const viewport = this.ownerDocument.defaultView
+    if (!viewport || !root.adoptedStyleSheets) return
     if (!this.headerStyle) {
       // The horizontal scroller captures native sticky positioning. Move the
       // original header with the page using an adopted rule for its offset.
-      const sheet = new CSSStyleSheet();
-      sheet.insertRule('thead {}');
-      this.headerStyle = (sheet.cssRules[0] as CSSStyleRule).style;
-      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+      const sheet = new CSSStyleSheet()
+      sheet.insertRule('thead {}')
+      this.headerStyle = (sheet.cssRules[0] as CSSStyleRule).style
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
     }
 
-    const table = root.querySelector('table')!;
+    const table = root.querySelector('table')!
     if (typeof ResizeObserver !== 'undefined') {
-      this.resizeObserver ??= new ResizeObserver(this.pinHeader);
-      this.resizeObserver.observe(table);
-      this.resizeObserver.observe(table.caption!);
-      this.resizeObserver.observe(table.tHead!);
+      this.resizeObserver ??= new ResizeObserver(this.pinHeader)
+      this.resizeObserver.observe(table)
+      this.resizeObserver.observe(table.caption!)
+      this.resizeObserver.observe(table.tHead!)
     }
-    viewport.addEventListener('scroll', this.pinHeader, { passive: true });
-    viewport.addEventListener('resize', this.pinHeader);
-    this.pinHeader();
+    viewport.addEventListener('scroll', this.pinHeader, { passive: true })
+    viewport.addEventListener('resize', this.pinHeader)
+    this.pinHeader()
   }
 
   private readonly pinHeader = () => {
-    const table = this.renderRoot.querySelector('table')!;
-    const bounds = table.getBoundingClientRect();
-    const start = this.hideCaption ? bounds.top : table.caption!.getBoundingClientRect().bottom;
-    const end = bounds.bottom - table.tHead!.getBoundingClientRect().height;
-    const offset = Math.max(0, Math.min(-start, end - start));
-    if (offset === this.headerOffset) return;
-    this.headerOffset = offset;
-    this.headerStyle!.setProperty('--header-offset', `${offset}px`);
-  };
+    const table = this.renderRoot.querySelector('table')!
+    const bounds = table.getBoundingClientRect()
+    const start = this.hideCaption
+      ? bounds.top
+      : table.caption!.getBoundingClientRect().bottom
+    const end = bounds.bottom - table.tHead!.getBoundingClientRect().height
+    const offset = Math.max(0, Math.min(-start, end - start))
+    if (offset === this.headerOffset) return
+    this.headerOffset = offset
+    this.headerStyle!.setProperty('--header-offset', `${offset}px`)
+  }
 
   private rememberScroll(event: Event) {
-    this.horizontalScroll = (event.currentTarget as HTMLDivElement).scrollLeft;
+    this.horizontalScroll = (event.currentTarget as HTMLDivElement).scrollLeft
   }
 
   private revealFocus(event: FocusEvent) {
-    const path = event.composedPath();
-    const target = path[0] as Element;
-    const table = this.renderRoot.querySelector('table')!;
-    if (!target.matches(':focus-visible') || !Array.from(table.tBodies).some(body => path.includes(body))) return;
-    const { top, bottom } = target.getBoundingClientRect();
-    const header = table.tHead!.getBoundingClientRect();
+    const path = event.composedPath()
+    const target = path[0] as Element
+    const table = this.renderRoot.querySelector('table')!
+    if (
+      !target.matches(':focus-visible') ||
+      !Array.from(table.tBodies).some((body) => path.includes(body))
+    )
+      return
+    const { top, bottom } = target.getBoundingClientRect()
+    const header = table.tHead!.getBoundingClientRect()
     if (header.top <= 0 && bottom > 0 && top < header.bottom) {
-      this.ownerDocument.defaultView?.scrollBy(0, top - header.bottom - 4);
+      this.ownerDocument.defaultView?.scrollBy(0, top - header.bottom - 4)
     }
   }
 
   private sortBy(index: number) {
-    const direction = this.sort?.index === index && this.sort.direction === 'ascending'
-      ? 'descending' : 'ascending';
-    this.sort = { index, direction };
+    const direction =
+      this.sort?.index === index && this.sort.direction === 'ascending'
+        ? 'descending'
+        : 'ascending'
+    this.sort = { index, direction }
   }
 
   override render() {
-    const columns = this.columns.map(column => typeof column === 'string' ? { label: column } : column);
-    const compare = this.sort && columns[this.sort.index]?.compare;
-    const order = this.sort?.direction === 'descending' ? -1 : 1;
-    const rows = (items: readonly Row[]) => repeat(
-      compare ? [...items].sort((left, right) => order * compare(left, right)) : items,
-      row => row.key,
-      row => html`<tr>${columns.map(({ mode, part }, index) => index === this.rowHeaderColumn
-        ? html`<th scope="row" class=${mode ?? nothing} part=${part ?? nothing}>${row.cells[index]}</th>`
-        : html`<td class=${mode ?? nothing} part=${part ?? nothing}>${row.cells[index]}</td>`)}</tr>`,
-    );
+    const columns = this.columns.map((column) =>
+      typeof column === 'string' ? { label: column } : column,
+    )
+    const compare = this.sort && columns[this.sort.index]?.compare
+    const order = this.sort?.direction === 'descending' ? -1 : 1
+    const rows = (items: readonly Row[]) =>
+      repeat(
+        compare
+          ? [...items].sort((left, right) => order * compare(left, right))
+          : items,
+        (row) => row.key,
+        (row) =>
+          html`<tr>${columns.map(({ mode, part }, index) =>
+            index === this.rowHeaderColumn
+              ? html`<th scope="row" class=${mode ?? nothing} part=${part ?? nothing}>${row.cells[index]}</th>`
+              : html`<td class=${mode ?? nothing} part=${part ?? nothing}>${row.cells[index]}</td>`,
+          )}</tr>`,
+      )
     return html`
       <div class="scroll" role="region" aria-labelledby="caption" tabindex="0"
         @scroll=${this.rememberScroll} @focusin=${this.revealFocus}>
         <table>
           <caption id="caption" class=${this.hideCaption ? 'assistive' : nothing}>${this.label}</caption>
           <thead>
-              <tr>${columns.map(({ label, mode, part, compare, sorted }, index) => {
-                const direction = compare && this.sort?.index === index ? this.sort.direction : sorted;
-                return html`
+              <tr>${columns.map(
+                ({ label, mode, part, compare, sorted }, index) => {
+                  const direction =
+                    compare && this.sort?.index === index
+                      ? this.sort.direction
+                      : sorted
+                  return html`
                   <th scope="col" class=${mode ?? nothing} part=${part ?? nothing}
-                    aria-sort=${direction ?? nothing}>${compare
-                      ? html`<button type="button" @click=${() => this.sortBy(index)}>${label}<pb-icon
+                    aria-sort=${direction ?? nothing}>${
+                      compare
+                        ? html`<button type="button" @click=${() => this.sortBy(index)}>${label}<pb-icon
                           name=${direction ? `sort-${direction}` : 'sort'}></pb-icon></button>`
-                      : html`${label}${direction ? html` <pb-icon name=${`sort-${direction}`}></pb-icon>` : nothing}`}</th>`;
-              })}</tr>
+                        : html`${label}${direction ? html` <pb-icon name=${`sort-${direction}`}></pb-icon>` : nothing}`
+                    }</th>`
+                },
+              )}</tr>
           </thead>
-          ${this.groups === undefined ? html`<tbody>${rows(this.rows)}</tbody>`
-            : repeat(this.groups, group => group.key, group => html`
+          ${
+            this.groups === undefined
+              ? html`<tbody>${rows(this.rows)}</tbody>`
+              : repeat(
+                  this.groups,
+                  (group) => group.key,
+                  (group) => html`
               <tbody>
                 <tr><th scope="rowgroup" colspan=${columns.length}><div part="group-heading">${group.heading}</div></th></tr>
                 ${rows(group.rows)}
               </tbody>
-            `)}
+            `,
+                )
+          }
         </table>
       </div>
-    `;
+    `
   }
 }
 
-customElements.define('pb-data-table', DataTable);
+customElements.define('pb-data-table', DataTable)
