@@ -55,7 +55,7 @@ ref = "b2f6c51cc335731f6a2c4a0dea9324ced06c16fc"
 [[imports]]
 git = "https://github.com/christianpflugradt/repository-catalog.git"
 path = "rulesets/python"
-ref = "e09ed026fd0842cfccdeeb62229ea8f1bd219993"
+ref = "a3f306e723bfddc0cb3b9e16cf97142c7f9d7a7e"
 
 [[imports]]
 git = "https://github.com/christianpflugradt/repository-catalog.git"
