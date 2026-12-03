@@ -23,6 +23,9 @@
       "extractVersionTemplate": "^v(?<version>.*)$"
     }
   ],
+  "lockFileMaintenance": {
+    "automerge": true
+  },
   "platformAutomerge": false,
   "minimumReleaseAge": "7 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
