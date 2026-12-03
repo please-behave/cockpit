@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { RefreshStatus, updatedText } from './pb-refresh-status'
+import { RefreshStatus } from './pb-refresh-status'
 import { describeTime } from './pb-time'
 import type { Tooltip } from './pb-tooltip'
 
@@ -19,8 +19,10 @@ test.each([
   [119, 'Updated 1 minute ago'],
   [120, 'Updated 2 minutes ago'],
   [3600, 'Updated 1 hour ago'],
-])('describes %i seconds as "%s"', (seconds, expected) => {
-  expect(updatedText(ago(seconds), now)).toBe(expected)
+])('describes %i seconds as "%s"', async (seconds, expected) => {
+  vi.useFakeTimers({ toFake: ['Date'], now })
+  const status = await mount(ago(seconds))
+  expect(status.shadowRoot!.querySelector('time')?.textContent).toBe(expected)
 })
 
 async function mount(updatedAt: Date, busy = false) {

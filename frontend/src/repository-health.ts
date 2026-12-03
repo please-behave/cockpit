@@ -64,7 +64,7 @@ export function compareText(left: string, right: string): number {
   )
 }
 
-export function compareByName(
+function compareByName(
   left: RepositoryOverviewEntry,
   right: RepositoryOverviewEntry,
 ): number {

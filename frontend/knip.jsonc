@@ -1,0 +1,14 @@
+{
+  "entry": ["src/*-preview.ts"],
+  "project": [
+    "src/**/*.ts!",
+    "!src/**/*.test.ts!",
+    "!src/*-preview.ts!",
+    "src/**/*.test.ts",
+    "src/*-preview.ts"
+  ],
+  "ignoreIssues": {
+    // tools/preview/review.test.ts lies outside this npm package and asserts that the review manifest covers every pattern.
+    "src/views/router.ts": ["exports"]
+  }
+}

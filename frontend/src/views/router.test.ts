@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { followHistoryBack, originOf, routeFor, Router } from './router'
+import { followHistoryBack, routeFor, Router } from './router'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -216,18 +216,35 @@ test.each([
   },
 )
 
-test('accepts only known origins from the navigation state', () => {
-  expect(originOf({ origin: 'history' })).toBe('history')
-  expect(originOf({ origin: 'dashboard' })).toBe('dashboard')
-  expect(originOf({ origin: { attestationPath: '/attestations/id' } })).toEqual(
+test.each([
+  ['history', 'history'],
+  ['dashboard', 'dashboard'],
+  [
     { attestationPath: '/attestations/id' },
-  )
-  expect(originOf({ origin: { attestationPath: '/rules' } })).toBeUndefined()
-  expect(
-    originOf({ origin: { attestationPath: '//example.com/attestations/id' } }),
-  ).toBeUndefined()
-  expect(originOf({ origin: 'elsewhere' })).toBeUndefined()
-  expect(originOf(null)).toBeUndefined()
+    { attestationPath: '/attestations/id' },
+  ],
+  [{ attestationPath: '/rules' }, undefined],
+  [{ attestationPath: '//example.com/attestations/id' }, undefined],
+  ['elsewhere', undefined],
+])(
+  'accepts only known origins from the navigation state: %j',
+  (origin, expected) => {
+    window.history.replaceState({ origin }, '', '/')
+    const navigate = vi.fn()
+    const router = new Router(document.createElement('div'), navigate)
+    router.connect()
+    router.disconnect()
+    expect(navigate).toHaveBeenLastCalledWith('/', expected, false)
+  },
+)
+
+test('accepts no origin without navigation state', () => {
+  window.history.replaceState(null, '', '/')
+  const navigate = vi.fn()
+  const router = new Router(document.createElement('div'), navigate)
+  router.connect()
+  router.disconnect()
+  expect(navigate).toHaveBeenLastCalledWith('/', undefined, false)
 })
 
 // @verifies REQ-0026.

@@ -12,7 +12,7 @@ import './pb-tooltip'
 
 const tick = 10_000
 
-export function updatedText(then: Date, now: Date): string {
+function updatedText(then: Date, now: Date): string {
   const seconds = (now.getTime() - then.getTime()) / 1000
   return `Updated ${seconds < 60 ? 'a few seconds ago' : relativeTime(then, now)}`
 }

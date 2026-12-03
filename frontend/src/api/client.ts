@@ -1,5 +1,5 @@
 // Browser Read v1: why/contracts/browser/.
-export type Overall = 'PASS' | 'FAIL' | 'ERROR'
+type Overall = 'PASS' | 'FAIL' | 'ERROR'
 
 export interface RepositoryOverview {
   heartbeat: { completed_at: string | null; stale: boolean }
@@ -87,7 +87,7 @@ export interface BoundRuleSet extends RuleIdentity {
   execution_points: string[]
 }
 
-export interface RuleSetRegistration extends RuleIdentity {
+interface RuleSetRegistration extends RuleIdentity {
   version: string
   name: string
 }
@@ -144,7 +144,7 @@ export type Deployment = Pick<
 
 export type AuthMethod = ReleaseSummary['auth_method']
 
-export interface ReleaseEvidenceRuleSet extends CompletedRuleSet {
+interface ReleaseEvidenceRuleSet extends CompletedRuleSet {
   registered: boolean
   complete: boolean
   non_passing_members: RuleSetCompliance['non_passing_members']

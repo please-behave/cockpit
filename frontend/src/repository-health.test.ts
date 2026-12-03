@@ -1,10 +1,6 @@
 import { expect, test } from 'vitest'
 import { fixtureTargets, respond } from '../../tools/preview/fixtures.mjs'
-import type {
-  Overall,
-  RepositoryOverview,
-  RepositoryOverviewEntry,
-} from './api/client'
+import type { RepositoryOverview, RepositoryOverviewEntry } from './api/client'
 import {
   repositoryHealth,
   stateLabels,
@@ -16,12 +12,10 @@ const overview = respond(fixtureTargets.repositoryOverview)!
 const entry = overview.repositories.find((repository) =>
   repository.repository.endsWith('/widget'),
 )!
-const verdicts = [
-  'PASS',
-  'FAIL',
-  'ERROR',
-  null,
-] as const satisfies readonly (Overall | null)[]
+const verdicts = ['PASS', 'FAIL', 'ERROR', null] as const satisfies readonly (
+  | NonNullable<RepositoryOverviewEntry['latest_check']>['overall']
+  | null
+)[]
 
 // @verifies REQ-0019. The expected health columns follow the verdict order above.
 const healthCases = [

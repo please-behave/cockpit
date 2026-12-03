@@ -7,7 +7,7 @@ function isTheme(value: unknown): value is Theme {
   return value === 'light' || value === 'dark'
 }
 
-export function storedTheme(): Theme | undefined {
+function storedTheme(): Theme | undefined {
   try {
     const value = window.localStorage.getItem(storageKey)
     return isTheme(value) ? value : undefined
@@ -16,7 +16,7 @@ export function storedTheme(): Theme | undefined {
   }
 }
 
-export function systemTheme(): Theme {
+function systemTheme(): Theme {
   return window.matchMedia?.(darkQuery).matches ? 'dark' : 'light'
 }
 

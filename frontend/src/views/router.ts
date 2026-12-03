@@ -17,7 +17,7 @@ export interface AttestationOrigin {
 }
 export type Origin = 'dashboard' | 'history' | AttestationOrigin
 
-export function originOf(state: unknown): Origin | undefined {
+function originOf(state: unknown): Origin | undefined {
   const origin = (state as { origin?: unknown } | null)?.origin
   if (origin === 'dashboard' || origin === 'history') {
     return origin
