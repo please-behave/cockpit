@@ -94,7 +94,7 @@ export class ActivityFeed extends LitElement {
             ${repeat(
               entries,
               ({ kind, key }) => `${kind}:${key}`,
-              ({ kind, repository, receivedAt, fact }) => {
+              ({ kind, repository, receivedAt, fact, reported }) => {
                 const { icon, label } = activityKindLabels[kind]
                 return html`
                 <li>
@@ -103,7 +103,7 @@ export class ActivityFeed extends LitElement {
                     ${repositoryReference(repository)}
                   </div>
                   <p class="fact">${kind === 'attestation' ? html`<pb-status-pill .status=${fact}></pb-status-pill>` : fact}
-                    · Reported <pb-relative-time .value=${receivedAt}></pb-relative-time></p>
+                    ${reported ? html`· ${reported} ` : nothing}· Reported <pb-relative-time .value=${receivedAt}></pb-relative-time></p>
                 </li>
               `
               },

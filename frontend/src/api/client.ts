@@ -50,7 +50,8 @@ export interface Summary {
   received_at: string
   sender: string
   repository: string
-  commit: string
+  commit?: string
+  agent?: string
   execution_points: string[]
   overall: Overall
   warn_count: number
@@ -303,7 +304,11 @@ async function read<T>(
   }
 }
 
-export function latestAttestations(signal: AbortSignal): Promise<Summary[]> {
+export type LatestSummary = Summary & { commit: string }
+
+export function latestAttestations(
+  signal: AbortSignal,
+): Promise<LatestSummary[]> {
   return read('/v1/attestations/latest', signal)
 }
 

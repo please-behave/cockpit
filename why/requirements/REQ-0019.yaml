@@ -30,7 +30,8 @@ description: >-
   failed (status-failed). For the remaining repositories, current and pending
   are passed (status-passed) and overdue is warning (status-warning) before
   the last configured step and failed at the last step. The verdict is the
-  overall result of the newest attestation containing check. The overview
+  overall result of the newest attestation containing check. Attestations of other
+  execution points change no count, verdict, health or Needs attention row. The overview
   includes repositories without attestations and the ledger excludes archived
   repositories.
 
@@ -103,7 +104,10 @@ description: >-
   identifier. Each entry shows the kind as symbol and text, a middle dot, the repository
   reference under REQ-0017, and a key fact. The key fact is the shared outcome
   indicator for an attestation, the version of a release or the target name of
-  a deployment. A middle dot separates the fact from the relative receipt
+  a deployment. For an attestation, the execution points, the sender and the agent
+  labeled "Agent (as reported)" when reported follow the outcome, each
+  separated by a middle dot and rendered as escaped plain text. A middle dot
+  separates the fact from the relative receipt
   time labeled "Reported", with the exact localized time in the popup. An empty feed says so. When a read
   fails, the widget keeps the entries last received for that kind and names
   the kinds it could not read.
@@ -120,3 +124,4 @@ decisions:
   - why:DEC-0009
   - why:DEC-0024
   - why:DEC-0025
+  - why:DEC-0029

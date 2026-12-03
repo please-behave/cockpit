@@ -11,6 +11,7 @@ export const reviewTargets: {
   attestation: string
   attestationPassed: string
   attestationError: string
+  attestationHook: string
   attestationLong: string
   advisoryReview: string
   rule: string

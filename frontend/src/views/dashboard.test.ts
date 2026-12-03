@@ -192,6 +192,44 @@ test('counts the overview and composes the widgets in reading order', async () =
   expect(names(view)).not.toContain('github.com/acme/archived')
 })
 
+// @verifies REQ-0019.
+test('lists hook-point attestations in Recent activity without changing tiles or Needs attention', async () => {
+  overview.mockResolvedValue(fixtures)
+  const view = await mount()
+  const before = {
+    counts: tiles(view).map((tile) => tile.shadowRoot!.textContent),
+    attention:
+      view.shadowRoot!.querySelector('pb-needs-attention')!.shadowRoot!
+        .textContent,
+  }
+
+  const hooks = activityFixtures.attestations.filter(
+    (summary) => !summary.execution_points.includes('check'),
+  )
+  expect(hooks.some((summary) => summary.overall === 'FAIL')).toBe(true)
+  attestations.mockResolvedValue(hooks.slice(0, 10))
+  view.refresh()
+  await vi.waitFor(() =>
+    expect(feed(view).entries.some((entry) => entry.reported)).toBe(true),
+  )
+  await feed(view).updateComplete
+
+  const facts = [...feed(view).shadowRoot!.querySelectorAll('li .fact')].map(
+    (fact) => fact.textContent!.replace(/\s+/gu, ' '),
+  )
+  expect(facts.some((fact) => fact.includes('pre-commit · Sender'))).toBe(true)
+  expect(
+    facts.some((fact) => fact.includes('Agent (as reported) claude-code')),
+  ).toBe(true)
+  expect(tiles(view).map((tile) => tile.shadowRoot!.textContent)).toEqual(
+    before.counts,
+  )
+  expect(
+    view.shadowRoot!.querySelector('pb-needs-attention')!.shadowRoot!
+      .textContent,
+  ).toBe(before.attention)
+})
+
 // @verifies REQ-0019. JSDOM does not lay out grids, so check the desktop CSS.
 test('assigns the dashboard widgets to desktop columns', () => {
   const styles = DashboardView.styles.at(-1)!.cssText

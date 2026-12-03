@@ -113,7 +113,10 @@ test.each([
       '[aria-labelledby="attestations"] pb-data-table',
     )
     expect(latest!.label).toBe('Latest by execution-point combination')
-    expect(latest!.rows.map((row) => row.cells[0])).toEqual(['check'])
+    expect(latest!.rows.map((row) => row.cells[0])).toEqual([
+      'pre-push, commit-msg',
+      'check',
+    ])
     expect(history!.label).toBe('Recent attestations')
     expect(
       history!.shadowRoot?.querySelector('thead button, [aria-sort]'),
@@ -269,6 +272,7 @@ test('shows every overlapping execution-point combination separately', async () 
     ['deploy', '/attestations/00000000-0000-4000-8000-000000000082'],
     ['build', '/attestations/00000000-0000-4000-8000-000000000081'],
     ['release, deploy', '/attestations/00000000-0000-4000-8000-000000000080'],
+    ['pre-push', '/attestations/00000000-0000-4000-8000-00000000007d'],
   ])
   const executionPoints =
     latest.shadowRoot!.querySelector<HTMLButtonElement>('thead button')!
@@ -281,11 +285,38 @@ test('shows every overlapping execution-point combination separately', async () 
     [...latest.shadowRoot!.querySelectorAll('tbody th')].map(
       (cell) => cell.textContent,
     ),
-  ).toEqual(['build', 'deploy', 'release, deploy'])
+  ).toEqual(['build', 'deploy', 'pre-push', 'release, deploy'])
   expect(root.querySelector('pb-empty-state')).toHaveProperty(
     'heading',
     'No releases',
   )
+})
+
+// @verifies REQ-0033.
+test('shows hook-point attestations with sender and agent beside the passing check', async () => {
+  const { root } = await open(repositoryPath('github.com/acme/widget'))
+  const [latest, recent] = root.querySelectorAll<DataTable>(
+    '[aria-labelledby="attestations"] pb-data-table',
+  )
+  const headings = [...recent!.shadowRoot!.querySelectorAll('thead th')].map(
+    (cell) => cell.textContent?.trim(),
+  )
+  expect(headings).toEqual([
+    'Execution points',
+    'Sender',
+    'Agent (as reported)',
+    'Reported',
+    'Commit',
+    'Overall',
+  ])
+  const rows = recent!.rows.map((row) => row.cells.slice(0, 3))
+  expect(rows).toContainEqual(['pre-commit', 'workstation-anna', 'claude-code'])
+  expect(rows).toContainEqual(['pre-push', 'workstation-anna', ''])
+  const withoutCommit = recent!.rows.find(
+    (row) => row.cells[0] === 'pre-commit',
+  )!
+  expect(withoutCommit.cells[4]).toBe('')
+  expect(latest!.rows.map((row) => row.cells[0])).not.toContain('pre-commit')
 })
 
 test('shows the latest attestation without execution points', async () => {

@@ -124,6 +124,13 @@ const cases = [
     'Rule result rows',
   ],
   [
+    'Attestation detail (hook point without commit)',
+    reviewTargets.attestationHook.slice(3),
+    'pb-attestation',
+    tableRows,
+    'Rule result rows without a commit block',
+  ],
+  [
     'Attestation detail (long values)',
     reviewTargets.attestationLong.slice(3),
     'pb-attestation',

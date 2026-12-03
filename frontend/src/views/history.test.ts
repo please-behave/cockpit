@@ -164,10 +164,26 @@ test('shows one row per attestation with its columns, links and tooltips', async
     [...root.querySelectorAll('thead th')].map((cell) =>
       cell.textContent?.trim(),
     ),
-  ).toEqual(['Repository', 'Overall', 'Reported', 'Commit'])
+  ).toEqual([
+    'Repository',
+    'Overall',
+    'Execution points',
+    'Sender',
+    'Agent (as reported)',
+    'Reported',
+    'Commit',
+  ])
   expect(
     [...root.querySelectorAll('thead th')].map((cell) => cell.className),
-  ).toEqual(['fill', 'content', 'content', 'content'])
+  ).toEqual([
+    'fill',
+    'content',
+    'content',
+    'content',
+    'content',
+    'content',
+    'content',
+  ])
 
   const [first, second] = [...root.querySelectorAll('tbody tr')]
   const time = first!.querySelector<RelativeTime>('pb-relative-time')!
@@ -222,6 +238,36 @@ test('shows one row per attestation with its columns, links and tooltips', async
       (pill) => pill.status,
     ),
   ).toEqual(['FAIL', 'PASS'])
+})
+
+// @verifies REQ-0021.
+test('shows hook-point attestations without a commit and with an agent', async () => {
+  const markup = '<img src=x onerror=alert(1)>'
+  const { commit, ...withoutCommit } = summary(1)
+  expect(commit).toBeDefined()
+  page.mockResolvedValue([
+    {
+      ...withoutCommit,
+      agent: markup,
+      sender: 'workstation',
+      execution_points: ['pre-commit', 'commit-msg'],
+    },
+    summary(2),
+  ])
+  const view = await mount()
+  const root = await tableRoot(view)
+  const [hook, check] = [...root.querySelectorAll('tbody tr')]
+  const cells = (row: Element | undefined) =>
+    [...row!.querySelectorAll('td')].map((cell) => cell.textContent?.trim())
+  expect(cells(hook).slice(2, 5)).toEqual([
+    'pre-commit, commit-msg',
+    'workstation',
+    markup,
+  ])
+  expect(cells(hook).at(-1)).toBe('')
+  expect(hook!.querySelector('pb-commit-link, img')).toBeNull()
+  expect(cells(check).slice(2, 5)).toEqual(['check', 'sender', ''])
+  expect(check!.querySelector('pb-commit-link')).not.toBeNull()
 })
 
 // @verifies REQ-0021.

@@ -7,7 +7,8 @@ version is recorded in [api.yaml](api.yaml) and appears in the path.
 the ledger under `ledger:CON-0002`. [latest.schema.json](latest.schema.json)
 defines the summary array. There is one summary per repository and
 execution-point combination, in ledger order. An empty ledger returns an empty
-array. Fields and values are preserved as reported.
+array. Fields and values are preserved as reported. Every summary has a
+`commit`, because the ledger considers only attestations with a commit.
 
 ## Session, headers and errors
 

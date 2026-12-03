@@ -4,6 +4,9 @@
 ledger under `ledger:CON-0004`. [list.schema.json](list.schema.json) defines the
 summary array. The summaries are ordered from newest to oldest and the array is
 empty when nothing matches. Fields, values and order are preserved as reported.
+The array includes attestations from every execution point. A summary omits
+`commit` when the run reported none and carries the sender's `agent` when
+reported. The `sender` and `agent` are untrusted text.
 
 | Query parameter | Meaning |
 | --- | --- |

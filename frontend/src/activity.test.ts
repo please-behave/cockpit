@@ -27,6 +27,8 @@ test('maps each kind to its key fact', () => {
     repository: 'github.com/acme/a',
     received_at: '2026-11-23T11:00:00Z',
     overall: 'FAIL',
+    execution_points: ['check'],
+    sender: 'ci',
   } as Summary
   const release = {
     repository: 'github.com/acme/r',
@@ -45,7 +47,18 @@ test('maps each kind to its key fact', () => {
     repository: 'github.com/acme/a',
     receivedAt: '2026-11-23T11:00:00Z',
     fact: 'FAIL',
+    reported: 'check · Sender ci',
   })
+  expect(
+    attestationActivity({
+      ...attestation,
+      execution_points: ['pre-commit', 'commit-msg'],
+      agent: 'claude-code',
+    }).reported,
+  ).toBe('pre-commit, commit-msg · Sender ci · Agent (as reported) claude-code')
+  expect(
+    attestationActivity({ ...attestation, execution_points: [] }).reported,
+  ).toBe('No execution points · Sender ci')
   expect(releaseActivity(release)).toMatchObject({
     kind: 'release',
     repository: 'github.com/acme/r',

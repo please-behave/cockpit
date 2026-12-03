@@ -160,8 +160,16 @@ test.each(['light', 'dark'])(
     const facts = strip.shadowRoot!
     expect(
       [...facts.querySelectorAll('dt')].map((term) => term.textContent),
-    ).toEqual(['Overall', 'Commit', 'Reported', 'Attestation ID', 'Repository'])
-    const [overall, commitValue, reported, id, canonicalName] =
+    ).toEqual([
+      'Overall',
+      'Execution points',
+      'Sender',
+      'Commit',
+      'Reported',
+      'Attestation ID',
+      'Repository',
+    ])
+    const [overall, , , commitValue, reported, id, canonicalName] =
       facts.querySelectorAll('dd')
     expect(id!.textContent).toBe(value.id)
     expect(
@@ -435,7 +443,7 @@ test('groups results by the exact bound versions, preserving both binding and re
       enabled: true,
     })),
     digest: 'digest',
-    commit: value.commit,
+    commit: value.commit!,
     registered_at: receipt,
   })
   detail.mockResolvedValue({
@@ -582,6 +590,58 @@ test('an empty binding list places even repository rules under Unassigned', asyn
   )
   expect(table.querySelector('th[scope="row"]')?.textContent).toBe('local')
   expect(setVersions).not.toHaveBeenCalled()
+})
+
+// @verifies REQ-0010.
+test('detail shows a hook-point attestation without a commit block and with its agent', async () => {
+  const { commit, ...bare } = summary(
+    'hook',
+    'FAIL',
+    'github.com/acme/widget',
+    ['pre-commit', 'commit-msg'],
+  )
+  expect(commit).toBeDefined()
+  detail.mockResolvedValue({
+    ...bare,
+    sender: 'workstation',
+    agent: '<b>claude-code</b>',
+    results: [
+      {
+        id: 'run-1',
+        kind: 'check',
+        status: 'FAIL',
+        verification: { status: 'unverified', reason: 'unregistered' },
+      },
+    ],
+  })
+  const view = mountDetail('hook')
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector('pb-fact-strip')).not.toBeNull(),
+  )
+  const strip = view.shadowRoot!.querySelector<FactStrip>('pb-fact-strip')!
+  await strip.updateComplete
+  const facts = Object.fromEntries(
+    [...strip.shadowRoot!.querySelectorAll('dl > div')].map((fact) => [
+      fact.querySelector('dt')!.textContent,
+      fact.querySelector('dd')!.textContent!.trim(),
+    ]),
+  )
+  expect(Object.keys(facts)).toEqual([
+    'Overall',
+    'Execution points',
+    'Sender',
+    'Agent (as reported)',
+    'Reported',
+    'Attestation ID',
+    'Repository',
+  ])
+  expect(facts['Execution points']).toBe('pre-commit, commit-msg')
+  expect(facts.Sender).toBe('workstation')
+  expect(facts['Agent (as reported)']).toBe('<b>claude-code</b>')
+  expect(strip.shadowRoot!.querySelector('pb-commit-link, b')).toBeNull()
+  expect(
+    (await tableRoot(view)).querySelectorAll('th[scope="row"]'),
+  ).toHaveLength(1)
 })
 
 test('detail links the full commit using the shared GitHub target', async () => {

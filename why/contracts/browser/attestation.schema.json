@@ -19,7 +19,6 @@
         "received_at",
         "sender",
         "repository",
-        "commit",
         "execution_points",
         "overall",
         "warn_count",
@@ -43,6 +42,10 @@
         },
         "commit": {
           "type": "string"
+        },
+        "agent": {
+          "type": "string",
+          "description": "Untrusted text reported by the sender."
         },
         "execution_points": {
           "type": "array",

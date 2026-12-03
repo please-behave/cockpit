@@ -30,7 +30,12 @@ function expectSummary(summary: Summary) {
   expect(summary.id).toMatch(/^[0-9a-f-]{36}$/u)
   expect(Number.isNaN(Date.parse(summary.received_at))).toBe(false)
   expect(
-    [summary.sender, summary.repository, summary.commit].every(isString),
+    [
+      summary.sender,
+      summary.repository,
+      summary.commit ?? '',
+      summary.agent ?? '',
+    ].every(isString),
   ).toBe(true)
   expect(summary.execution_points.every(isString)).toBe(true)
   expect(['PASS', 'FAIL', 'ERROR']).toContain(summary.overall)
@@ -61,6 +66,52 @@ test('serves latest summaries in the client shape', () => {
   )
   const points = Map.groupBy(latest, (summary) => summary.repository)
   expect([...points.values()].some((tiles) => tiles.length > 1)).toBe(true)
+})
+
+test('serves hook-point attestations with and without a commit and an agent', () => {
+  const history = body<Summary[]>(`${fixtureTargets.history}?limit=20`)
+  const hooks = history.filter(
+    (summary) => !summary.execution_points.includes('check'),
+  )
+  const hookPoints = ['pre-commit', 'commit-msg', 'pre-push']
+  const reported = hooks.filter((summary) =>
+    summary.execution_points.some((point) => hookPoints.includes(point)),
+  )
+  expect(reported.some((summary) => !summary.commit)).toBe(true)
+  expect(reported.some((summary) => summary.commit)).toBe(true)
+  expect(reported.some((summary) => summary.agent)).toBe(true)
+  expect(reported.some((summary) => !summary.agent)).toBe(true)
+  expect(reported.some((summary) => summary.overall === 'FAIL')).toBe(true)
+  expect(
+    reported.every((summary) => !('commit' in summary) || summary.commit),
+  ).toBe(true)
+  const latest = body<Summary[]>(fixtureTargets.latest)
+  expect(latest.every((summary) => summary.commit)).toBe(true)
+  for (const summary of reported.filter((entry) => !entry.commit)) {
+    expect(body<Attestation>(`/v1/attestations/${summary.id}`).commit).toBe(
+      undefined,
+    )
+  }
+})
+
+test('keeps the repository overview on check attestations', () => {
+  const { repositories } = body<RepositoryOverview>(
+    fixtureTargets.repositoryOverview,
+  )
+  const history = body<Summary[]>(`${fixtureTargets.history}?limit=200`)
+  const failingHooks = history.filter(
+    (summary) =>
+      summary.overall === 'FAIL' &&
+      !summary.execution_points.includes('check') &&
+      summary.execution_points.some((point) => point.startsWith('pre-')),
+  )
+  expect(failingHooks.length).toBeGreaterThan(0)
+  for (const hook of failingHooks) {
+    const entry = repositories.find(
+      ({ repository }) => repository === hook.repository,
+    )
+    expect(entry?.latest_check?.id).not.toBe(hook.id)
+  }
 })
 
 test.each([
@@ -211,7 +262,9 @@ test('serves every attestation in the client shape with matching counts', () => 
   expect(mixed.find((item) => item.id === 'run-6')).not.toHaveProperty('name')
   expect(mixed.find((item) => item.id === 'run-9')?.name).toContain('<img')
   const scrollable = body<Summary[]>(fixtureTargets.latest).find(
-    (summary) => summary.repository === 'github.com/acme/return-navigation',
+    (summary) =>
+      summary.repository === 'github.com/acme/return-navigation' &&
+      summary.execution_points.includes('check'),
   )!
   const { results } = body<Attestation>(`/v1/attestations/${scrollable.id}`)
   expect(new Set(results.map((item) => item.id)).size).toBe(36)

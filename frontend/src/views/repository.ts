@@ -4,6 +4,7 @@ import {
   completedRuleSets,
   deployments,
   latestAttestations,
+  type LatestSummary,
   releases,
   type CompletedRuleSet,
   type Deployment,
@@ -29,10 +30,13 @@ import {
   targetLabel,
 } from './deployment-table'
 import { releaseTable } from './releases'
+import { agentLabel, executionPointsLabel } from '../reported-attestation'
 
 const historyLimit = 100
 const attestationColumns = [
   { label: 'Execution points', part: 'execution-points' },
+  { label: 'Sender', mode: 'content' },
+  { label: agentLabel, mode: 'content' },
   { label: 'Reported', mode: 'content' },
   { label: 'Commit', mode: 'content' },
   { label: 'Overall', mode: 'content' },
@@ -46,15 +50,25 @@ const latestColumns: DataTableColumn<AttestationRow>[] = [
   },
   {
     ...attestationColumns[1],
+    compare: (a, b) => a.summary.sender.localeCompare(b.summary.sender),
+  },
+  {
+    ...attestationColumns[2],
+    compare: (a, b) =>
+      (a.summary.agent ?? '').localeCompare(b.summary.agent ?? ''),
+  },
+  {
+    ...attestationColumns[3],
     compare: (a, b) =>
       Date.parse(a.summary.received_at) - Date.parse(b.summary.received_at),
   },
   {
-    ...attestationColumns[2],
-    compare: (a, b) => a.summary.commit.localeCompare(b.summary.commit),
+    ...attestationColumns[4],
+    compare: (a, b) =>
+      (a.summary.commit ?? '').localeCompare(b.summary.commit ?? ''),
   },
   {
-    ...attestationColumns[3],
+    ...attestationColumns[5],
     compare: (a, b) => a.summary.overall.localeCompare(b.summary.overall),
   },
 ]
@@ -63,7 +77,7 @@ interface RepositoryData {
   releases: ReleaseSummary[]
   deployments: Deployment[]
   completedSets: CompletedRuleSet[]
-  heads: Summary[]
+  heads: LatestSummary[]
   recent: Summary[]
 }
 
@@ -72,10 +86,14 @@ function attestationRow(summary: Summary) {
     key: summary.id,
     summary,
     cells: [
-      summary.execution_points.join(', ') || 'No execution points',
+      executionPointsLabel(summary),
+      summary.sender,
+      summary.agent ?? '',
       html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
         .value=${summary.received_at}></pb-relative-time>`,
-      html`<pb-commit-link .repository=${summary.repository} .commit=${summary.commit}></pb-commit-link>`,
+      summary.commit
+        ? html`<pb-commit-link .repository=${summary.repository} .commit=${summary.commit}></pb-commit-link>`
+        : '',
       html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
     ] as const,
   }

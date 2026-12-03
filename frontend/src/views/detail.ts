@@ -34,6 +34,7 @@ import {
   statusExplanations,
   verificationExplanations,
 } from '../components/value-explanations'
+import { agentLabel, executionPointsLabel } from '../reported-attestation'
 import { CockpitView } from './cockpit-view'
 import { followHistoryBack, rulePath, ruleSetPath } from './router'
 
@@ -313,10 +314,25 @@ export class DetailView extends CockpitView<Detail> {
         ),
       },
       {
-        term: 'Commit',
-        description: html`<pb-commit-link full .repository=${attestation.repository}
-        .commit=${attestation.commit}></pb-commit-link>`,
+        term: 'Execution points',
+        description: executionPointsLabel(attestation),
       },
+      {
+        term: 'Sender',
+        description: attestation.sender,
+      },
+      ...(attestation.agent
+        ? [{ term: agentLabel, description: attestation.agent }]
+        : []),
+      ...(attestation.commit
+        ? [
+            {
+              term: 'Commit',
+              description: html`<pb-commit-link full .repository=${attestation.repository}
+        .commit=${attestation.commit}></pb-commit-link>`,
+            },
+          ]
+        : []),
       {
         term: 'Reported',
         description: html`<pb-relative-time .value=${attestation.received_at}></pb-relative-time>`,

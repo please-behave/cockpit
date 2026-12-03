@@ -339,6 +339,41 @@ const newest = [
   ['acme/widget', ['build'], 'PASS', verifiedResults, '8'],
   ['acme/widget', ['release', 'deploy'], 'PASS', verifiedResults, '7'],
   ['acme/gadget', [], 'ERROR', errorResults, '6'],
+  [
+    'acme/widget',
+    ['pre-commit'],
+    'FAIL',
+    mixedResults,
+    undefined,
+    { sender: 'workstation-anna', agent: 'claude-code' },
+  ],
+  [
+    'acme/widget',
+    ['pre-push'],
+    'PASS',
+    verifiedResults,
+    'd',
+    { sender: 'workstation-anna' },
+  ],
+  [
+    'acme/return-navigation',
+    ['pre-push', 'commit-msg'],
+    'FAIL',
+    mixedResults,
+    'e',
+    {
+      sender: 'workstation-ben',
+      agent: 'agent-reported-with-a-long-name-that-has-to-wrap-in-narrow-cells',
+    },
+  ],
+  [
+    'acme/widget',
+    ['commit-msg'],
+    'PASS',
+    [],
+    undefined,
+    { sender: markup, agent: markup },
+  ],
   ['acme/single', ['deploy'], 'PASS', verifiedResults.slice(0, 1), '5'],
   ['acme/empty', ['deploy'], 'PASS', [], '4'],
   [
@@ -352,7 +387,7 @@ const newest = [
   ['gitlab.com/acme/elsewhere', ['deploy'], 'PASS', verifiedResults, '1'],
   ['acme/return-navigation', ['check'], 'PASS', scrollableResults, 'b'],
   [`${longOwner}/fact-strip`, ['check'], 'PASS', verifiedResults, 'c'],
-].map(([repository, points, overall, results, digit], index) => ({
+].map(([repository, points, overall, results, digit, reported], index) => ({
   repository:
     repository.includes('/') && repository.split('/').length === 2
       ? `github.com/${repository}`
@@ -360,7 +395,8 @@ const newest = [
   points,
   overall,
   results,
-  commit: sha(digit).replace(firstCharacter, 'a'),
+  commit: digit && sha(digit).replace(firstCharacter, 'a'),
+  ...reported,
   minutesAgo: 5 + index,
 }))
 
@@ -374,9 +410,10 @@ function summarize(entry, id, receivedAt) {
   return {
     id,
     received_at: new Date(receivedAt).toISOString(),
-    sender: 'ci@example.com',
+    sender: entry.sender ?? 'ci@example.com',
     repository: entry.repository,
-    commit: entry.commit,
+    ...(entry.commit && { commit: entry.commit }),
+    ...(entry.agent && { agent: entry.agent }),
     execution_points: entry.points,
     overall: entry.overall,
     warn_count: count('WARN'),
@@ -407,7 +444,9 @@ for (let number = total; number >= 1; number -= 1) {
   details.set(summary.id, { ...summary, results: entry.results })
 }
 
-const latest = history.slice(0, newest.length)
+const latest = history
+  .slice(0, newest.length)
+  .filter((summary) => summary.commit)
 
 const baselineSet = {
   source: ruleSource,
@@ -1505,7 +1544,8 @@ export const reviewTargets = {
   attestation: `/v1/attestations/${uuid(130)}`,
   attestationPassed: fixtureTargets.details[1],
   attestationError: fixtureTargets.details[3],
-  attestationLong: `/v1/attestations/${uuid(124)}`,
+  attestationHook: `/v1/attestations/${history.find((summary) => !summary.commit && summary.agent === 'claude-code')?.id}`,
+  attestationLong: `/v1/attestations/${history.find((summary) => summary.repository.includes(longName))?.id}`,
   advisoryReview: `/v1/rules/detail?${new URLSearchParams(identity('reviews/docs', 'docs-review'))}`,
   rule: `/v1/rules/detail?${new URLSearchParams(identity('reviews/design', 'design-review'))}`,
   ruleLong: `/v1/rules/detail?${new URLSearchParams(

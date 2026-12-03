@@ -23,6 +23,7 @@ files:
   - frontend/src/components/repository-summary.ts
   - frontend/src/needs-attention-preview.ts
   - frontend/src/refresh-interval.ts
+  - frontend/src/reported-attestation.ts
   - frontend/src/repository-health.ts
   - frontend/src/repository-map-preview.ts
   - frontend/src/views/cockpit-view.ts
