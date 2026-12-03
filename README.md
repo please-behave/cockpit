@@ -43,6 +43,9 @@ mise exec -- npm --prefix frontend run typecheck
 mise exec -- npm --prefix frontend test
 ```
 
+Vitest allows 15 seconds per test in CI, where jsdom and coverage run alongside
+other checks. Local runs use Vitest's five-second timeout.
+
 The catalog's Python ruleset lints, formats and type-checks the workflow scripts
 in `.github/scripts` with Ruff and basedpyright, configured in `.ruff.toml` and
 `pyrightconfig.json`.
