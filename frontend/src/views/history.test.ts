@@ -144,7 +144,6 @@ test('loads the first page of 100, shows the loading state and the heading', asy
     expect(root.querySelector('pb-data-table')).not.toBeNull(),
   )
   expect(root.querySelector('[role=status]:not(.assistive)')).toBeNull()
-  expect(root.textContent).not.toContain('shown as reported')
 })
 
 // @verifies REQ-0021.
@@ -168,7 +167,7 @@ test('shows one row per attestation with its columns, links and tooltips', async
     'Repository',
     'Overall',
     'Execution points',
-    'Sender (as reported)',
+    'Sender',
     'Reported',
     'Commit',
   ])

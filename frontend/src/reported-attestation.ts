@@ -1,6 +1,6 @@
 import type { Summary } from './api/client'
 
-export const senderLabel = 'Sender (as reported)'
+export const senderLabel = 'Sender'
 
 export function reportedSender({ sender, agent }: Summary): string {
   return agent ? `${sender}/${agent}` : sender

@@ -219,10 +219,8 @@ test('lists hook-point attestations in Recent activity without changing tiles or
   )
   expect(facts).toEqual(
     expect.arrayContaining([
-      expect.stringContaining(
-        'pre-commit · Sender (as reported) MacBook/Claude',
-      ),
-      expect.stringContaining('pre-push · Sender (as reported) MacBook ·'),
+      expect.stringContaining('pre-commit · MacBook/Claude'),
+      expect.stringContaining('pre-push · MacBook ·'),
     ]),
   )
   expect(tiles(view).map((tile) => tile.shadowRoot!.textContent)).toEqual(

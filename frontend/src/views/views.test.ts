@@ -151,7 +151,6 @@ test.each(['light', 'dark'])(
     expect(detail).toHaveBeenCalledWith(value.id, expect.any(AbortSignal))
     expect(document.title).toBe(`${name} | Please Behave`)
     expect(root.querySelector('a')?.getAttribute('href')).toBe('/')
-    expect(root.textContent).not.toContain('shown as reported')
     expect(root.textContent).not.toContain('Verification shows whether')
     expect(root.querySelector('img, script')).toBeNull()
 
@@ -163,7 +162,7 @@ test.each(['light', 'dark'])(
     ).toEqual([
       'Overall',
       'Execution points',
-      'Sender (as reported)',
+      'Sender',
       'Commit',
       'Reported',
       'Attestation ID',
@@ -631,14 +630,19 @@ test('detail shows a hook-point attestation without a commit block and with its 
   expect(Object.keys(facts)).toEqual([
     'Overall',
     'Execution points',
-    'Sender (as reported)',
+    'Sender',
     'Reported',
     'Attestation ID',
     'Repository',
   ])
   expect(facts['Execution points']).toBe('pre-commit, commit-msg')
-  expect(facts['Sender (as reported)']).toBe('workstation/<b>claude-code</b>')
+  expect(facts.Sender).toBe('workstation/<b>claude-code</b>')
   expect(strip.shadowRoot!.querySelector('pb-commit-link, b')).toBeNull()
+  expect(
+    [...view.shadowRoot!.querySelectorAll('p')]
+      .map((paragraph) => paragraph.textContent)
+      .filter((text) => text?.includes('self-reported')),
+  ).toEqual(['The sender and agent are self-reported.'])
   expect(
     (await tableRoot(view)).querySelectorAll('th[scope="row"]'),
   ).toHaveLength(1)

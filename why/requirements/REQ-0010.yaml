@@ -7,8 +7,9 @@ description: >-
   Below it, a fact strip shows the overall status, execution points, reported
   sender under REQ-0021, full commit when reported, ledger receipt time,
   attestation ID and repository reference, in that order. Their labels are
-  "Overall", "Execution points", "Sender (as reported)", "Commit", "Reported",
-  "Attestation ID" and "Repository". An attestation without a commit, such as
+  "Overall", "Execution points", "Sender", "Commit", "Reported",
+  "Attestation ID" and "Repository". A single note beneath the facts states that
+  the sender and agent are self-reported. An attestation without a commit, such as
   a run of a Git-hook execution point before the commit exists, shows no
   Commit fact and still shows its rule results. Reported shows the relative time
   with the exact local time in a popup. Each label sits above its value.

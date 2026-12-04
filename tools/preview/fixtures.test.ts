@@ -947,11 +947,15 @@ test('serves the activity feed reads in the client shape with ties across kinds 
       body: [],
     })
   }
-  expect(
-    body<Summary[]>(`${reads[0]}&preview=dashboard-hook-activity`).some(
-      (summary) => summary.sender === 'MacBook' && summary.agent === 'Claude',
-    ),
-  ).toBe(true)
+  const hookSenders = body<Summary[]>(
+    `${reads[0]}&preview=dashboard-hook-activity`,
+  )
+    .filter(({ sender }) => sender === 'MacBook')
+    .map(({ execution_points, agent }) => [execution_points, agent])
+  expect(hookSenders).toEqual([
+    [['pre-commit'], 'Claude'],
+    [['pre-push'], undefined],
+  ])
   for (const target of reads.slice(1)) {
     expect(
       body<unknown[]>(`${target}&preview=dashboard-hook-activity`),

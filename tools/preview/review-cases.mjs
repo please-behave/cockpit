@@ -71,7 +71,7 @@ const cases = [
     '/?preview=dashboard-hook-activity',
     'pb-dashboard',
     dashboardEntries,
-    'Status tiles, attention rows, attestation activity entries and repository chips',
+    'Status tiles, attention rows, hook activity with execution points and sender values, and repository chips',
   ],
   [
     'Dashboard (no activity)',
@@ -99,7 +99,7 @@ const cases = [
     '/attestations',
     'pb-history',
     tableRows,
-    'Attestation rows',
+    'Attestation rows with Sender values with and without an agent',
   ],
   [
     'Attestations (empty)',
@@ -135,7 +135,7 @@ const cases = [
     reviewTargets.attestationHook.slice(3),
     'pb-attestation',
     tableRows,
-    'Rule result rows for an attestation reported by MacBook/Claude without a commit',
+    'Rule result rows for an attestation without a commit, with MacBook/Claude and a sender and agent note above the table',
   ],
   [
     'Attestation detail (long values)',
@@ -165,14 +165,14 @@ const cases = [
     `/repositories/detail${reviewTargets.repository}`,
     'pb-repository',
     repositoryEntries,
-    'Rule Set chips, deployment, release and attestation rows with reported senders',
+    'Rule Set chips and deployment, release and attestation rows, including Sender values',
   ],
   [
     'Repository (release history address)',
     `/releases/repository${reviewTargets.repository}`,
     'pb-repository',
     repositoryEntries,
-    'Rule Set chips, deployment, release and attestation rows with reported senders',
+    'Rule Set chips and deployment, release and attestation rows, including Sender values',
   ],
   [
     'Release detail',

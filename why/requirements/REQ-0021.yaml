@@ -12,7 +12,7 @@ description: >-
   overall outcome (REQ-0016) are the first two columns and fit without
   horizontal scrolling at 320 and 640 CSS pixels. The row also shows the
   execution points, the reported sender and the first seven characters of the
-  commit. The "Sender (as reported)" column displays one escaped plain-text
+  commit. The "Sender" column displays one escaped plain-text
   value, "<sender>/<agent>" when an agent was reported and the sender alone
   otherwise. The list includes attestations of every execution point, such as
   the Git-hook points. An attestation without a commit has an empty commit

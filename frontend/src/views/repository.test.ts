@@ -303,7 +303,7 @@ test('shows hook-point attestations with sender and agent beside the passing che
   )
   expect(headings).toEqual([
     'Execution points',
-    'Sender (as reported)',
+    'Sender',
     'Reported',
     'Commit',
     'Overall',

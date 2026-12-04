@@ -104,9 +104,9 @@ description: >-
   identifier. Each entry shows the kind as symbol and text, a middle dot, the repository
   reference under REQ-0017, and a key fact. The key fact is the shared outcome
   indicator for an attestation, the version of a release or the target name of
-  a deployment. For an attestation, the execution points and the "Sender (as
-  reported)" value under REQ-0021 follow the outcome, each separated by a
-  middle dot. A middle dot separates the fact from the relative receipt time
+  a deployment. For an attestation, the execution points and the plain sender
+  value under REQ-0021 follow the outcome, each separated by a middle dot.
+  A middle dot separates the fact from the relative receipt time
   labeled "Reported", with the exact localized time in the popup. An empty feed says so. When a read
   fails, the widget keeps the entries last received for that kind and names
   the kinds it could not read.

@@ -222,8 +222,8 @@ export class DetailView extends CockpitView<Detail> {
     CockpitView.styles as CSSResult,
     css`
     @layer components {
-      pb-fact-strip {
-        margin-block-end: var(--space-6);
+      pb-fact-strip + p {
+        margin-block: var(--space-2) var(--space-6);
       }
 
       pb-data-table {
@@ -349,6 +349,7 @@ export class DetailView extends CockpitView<Detail> {
     ]
     return html`
       <pb-fact-strip .items=${items}></pb-fact-strip>
+      <p class="meta">The sender and agent are self-reported.</p>
       <pb-data-table label="Rules" .columns=${columns} row-header-column="0" .groups=${resultGroups(detail)}></pb-data-table>
     `
   }
