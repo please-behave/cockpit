@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import cast
 
 RESULT = re.compile(r"^test result: \w+\. (?P<passed>\d+) passed; (?P<failed>\d+) failed;", re.MULTILINE)
-ARGUMENT_COUNT = 4
+ARGUMENT_COUNT = 5
 
 
 def lines_of_code(scc_report: list[dict[str, int]]) -> int:
@@ -25,11 +25,13 @@ def test_count(output: str) -> int:
     return sum(passed for passed, _ in results)
 
 
-def write_metrics(scc_path: Path, test_output_path: Path, output_dir: Path) -> None:
+def write_metrics(scc_path: Path, rust_output_path: Path, vitest_results_path: Path, output_dir: Path) -> None:
     scc_report = cast("list[dict[str, int]]", json.loads(scc_path.read_text(encoding="utf-8")))
+    vitest_results = cast("dict[str, int]", json.loads(vitest_results_path.read_text(encoding="utf-8")))
+    passed_tests = test_count(rust_output_path.read_text(encoding="utf-8")) + vitest_results["numPassedTests"]
     metrics = {
         "loc": ("LOC", "loc", lines_of_code(scc_report)),
-        "tests": ("tests", "tests", test_count(test_output_path.read_text(encoding="utf-8"))),
+        "tests": ("tests", "tests", passed_tests),
     }
     output_dir.mkdir(parents=True, exist_ok=True)
     for metric_id, (label, kind, value) in metrics.items():
@@ -39,9 +41,9 @@ def write_metrics(scc_path: Path, test_output_path: Path, output_dir: Path) -> N
 
 def main(argv: list[str]) -> int:
     if len(argv) != ARGUMENT_COUNT:
-        print("Usage: write-count-metrics.py <scc.json> <test-output.txt> <output-dir>", file=sys.stderr)
+        print("Usage: write-count-metrics.py <scc.json> <test-output.txt> <vitest-results.json> <output-dir>", file=sys.stderr)
         return 2
-    write_metrics(Path(argv[1]), Path(argv[2]), Path(argv[3]))
+    write_metrics(Path(argv[1]), Path(argv[2]), Path(argv[3]), Path(argv[4]))
     return 0
 
 

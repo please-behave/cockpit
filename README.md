@@ -46,6 +46,12 @@ mise exec -- npm --prefix frontend test
 Vitest allows 15 seconds per test in CI, where jsdom and coverage run alongside
 other checks. Local runs use Vitest's five-second timeout.
 
+The Statistics workflow counts passing Cargo and Vitest tests. The coverage
+badge divides the covered lines by the measurable lines across the Rust backend
+and TypeScript frontend. The LOC badge counts Rust, TypeScript, CSS and HTML
+code in the shipped application. Test files, preview code and generated assets
+are outside the LOC scope.
+
 The catalog's Python ruleset lints, formats and type-checks the workflow scripts
 in `.github/scripts` with Ruff and basedpyright, configured in `.ruff.toml` and
 `pyrightconfig.json`.

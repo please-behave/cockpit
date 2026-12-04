@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => ({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
+      exclude: ['src/**/*.test.ts', 'src/**/*-preview.ts'],
     },
   },
 }))
