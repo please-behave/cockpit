@@ -193,7 +193,7 @@ test('counts the overview and composes the widgets in reading order', async () =
 })
 
 // @verifies REQ-0019.
-test('lists hook-point attestations in Recent activity without changing tiles or Needs attention', async () => {
+test('lists linked and unlinked hook runs in Recent activity without changing tiles or Needs attention', async () => {
   overview.mockResolvedValue(fixtures)
   const view = await mount()
   const before = {
@@ -223,6 +223,18 @@ test('lists hook-point attestations in Recent activity without changing tiles or
       expect.stringContaining('pre-push · MacBook ·'),
     ]),
   )
+  const entries = [...feed(view).shadowRoot!.querySelectorAll('li .fact')]
+  const linked = entries.find((fact) =>
+    fact.textContent?.includes('pre-commit · MacBook/Claude'),
+  )
+  const unlinked = entries.find((fact) =>
+    fact.textContent?.includes('commit-msg · <'),
+  )
+  expect(linked?.querySelector('pb-commit-link')).toHaveProperty(
+    'commit',
+    'e'.repeat(40),
+  )
+  expect(unlinked?.querySelector('pb-commit-link')).toBeNull()
   expect(tiles(view).map((tile) => tile.shadowRoot!.textContent)).toEqual(
     before.counts,
   )

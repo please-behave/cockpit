@@ -334,6 +334,15 @@ export class DetailView extends CockpitView<Detail> {
             },
           ]
         : []),
+      ...(attestation.linked_commit
+        ? [
+            {
+              term: "Commit linked by the sender's local hook",
+              description: html`<pb-commit-link full .repository=${attestation.repository}
+        .commit=${attestation.linked_commit}></pb-commit-link>`,
+            },
+          ]
+        : []),
       {
         term: 'Reported',
         description: html`<pb-relative-time .value=${attestation.received_at}></pb-relative-time>`,

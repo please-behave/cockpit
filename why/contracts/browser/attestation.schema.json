@@ -12,6 +12,11 @@
     }
   ],
   "$defs": {
+    "linkedCommit": {
+      "type": "string",
+      "pattern": "^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})(?![\\s\\S])",
+      "description": "The commit resolved by the ledger from the sender's local post-commit link."
+    },
     "summary": {
       "type": "object",
       "required": [
@@ -79,6 +84,7 @@
     }
   },
   "properties": {
+    "linked_commit": { "$ref": "#/$defs/linkedCommit" },
     "rule_sets": {
       "type": "array",
       "description": "Stored Rule Set bindings in reported order, or an empty array when none were stored.",

@@ -3,5 +3,10 @@
   "title": "Attestation list",
   "description": "One page of all attestations, newest first, as summaries.",
   "type": "array",
-  "items": { "$ref": "attestation.schema.json#/$defs/summary" }
+  "items": {
+    "$ref": "attestation.schema.json#/$defs/summary",
+    "properties": {
+      "linked_commit": { "$ref": "attestation.schema.json#/$defs/linkedCommit" }
+    }
+  }
 }

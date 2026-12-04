@@ -106,6 +106,7 @@ description: >-
   indicator for an attestation, the version of a release or the target name of
   a deployment. For an attestation, the execution points and the plain sender
   value under REQ-0021 follow the outcome, each separated by a middle dot.
+  The shortened commit under REQ-0021 follows the sender when available.
   A middle dot separates the fact from the relative receipt time
   labeled "Reported", with the exact localized time in the popup. An empty feed says so. When a read
   fails, the widget keeps the entries last received for that kind and names
@@ -124,3 +125,4 @@ decisions:
   - why:DEC-0024
   - why:DEC-0025
   - why:DEC-0029
+  - why:DEC-0031

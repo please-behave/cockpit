@@ -594,59 +594,75 @@ test('an empty binding list places even repository rules under Unassigned', asyn
 })
 
 // @verifies REQ-0010.
-test('detail shows a hook-point attestation without a commit block and with its agent', async () => {
-  const { commit, ...bare } = summary(
-    'hook',
-    'FAIL',
-    'github.com/acme/widget',
-    ['pre-commit', 'commit-msg'],
-  )
-  expect(commit).toBeDefined()
-  detail.mockResolvedValue({
-    ...bare,
-    sender: 'workstation',
-    agent: '<b>claude-code</b>',
-    results: [
-      {
-        id: 'run-1',
-        kind: 'check',
-        status: 'FAIL',
-        verification: { status: 'unverified', reason: 'unregistered' },
-      },
-    ],
-  })
-  const view = mountDetail('hook')
-  await vi.waitFor(() =>
-    expect(view.shadowRoot!.querySelector('pb-fact-strip')).not.toBeNull(),
-  )
-  const strip = view.shadowRoot!.querySelector<FactStrip>('pb-fact-strip')!
-  await strip.updateComplete
-  const facts = Object.fromEntries(
-    [...strip.shadowRoot!.querySelectorAll('dl > div')].map((fact) => [
-      fact.querySelector('dt')!.textContent,
-      fact.querySelector('dd')!.textContent!.trim(),
-    ]),
-  )
-  expect(Object.keys(facts)).toEqual([
-    'Overall',
-    'Execution points',
-    'Sender',
-    'Reported',
-    'Attestation ID',
-    'Repository',
-  ])
-  expect(facts['Execution points']).toBe('pre-commit, commit-msg')
-  expect(facts.Sender).toBe('workstation/<b>claude-code</b>')
-  expect(strip.shadowRoot!.querySelector('pb-commit-link, b')).toBeNull()
-  expect(
-    [...view.shadowRoot!.querySelectorAll('p')]
-      .map((paragraph) => paragraph.textContent)
-      .filter((text) => text?.includes('self-reported')),
-  ).toEqual(['The sender and agent are self-reported.'])
-  expect(
-    (await tableRoot(view)).querySelectorAll('th[scope="row"]'),
-  ).toHaveLength(1)
-})
+test.each([undefined, 'e'.repeat(40)])(
+  'detail shows the hook run with linked commit %s',
+  async (linkedCommit) => {
+    const { commit, ...bare } = summary(
+      'hook',
+      'FAIL',
+      'github.com/acme/widget',
+      ['pre-commit', 'commit-msg'],
+    )
+    expect(commit).toBeDefined()
+    detail.mockResolvedValue({
+      ...bare,
+      ...(linkedCommit && { linked_commit: linkedCommit }),
+      sender: 'workstation',
+      agent: '<b>claude-code</b>',
+      results: [
+        {
+          id: 'run-1',
+          kind: 'check',
+          status: 'FAIL',
+          verification: { status: 'unverified', reason: 'unregistered' },
+        },
+      ],
+    })
+    const view = mountDetail('hook')
+    await vi.waitFor(() =>
+      expect(view.shadowRoot!.querySelector('pb-fact-strip')).not.toBeNull(),
+    )
+    const strip = view.shadowRoot!.querySelector<FactStrip>('pb-fact-strip')!
+    await strip.updateComplete
+    const facts = Object.fromEntries(
+      [...strip.shadowRoot!.querySelectorAll('dl > div')].map((fact) => [
+        fact.querySelector('dt')!.textContent,
+        fact.querySelector('dd')!.textContent!.trim(),
+      ]),
+    )
+    expect(Object.keys(facts)).toEqual([
+      'Overall',
+      'Execution points',
+      'Sender',
+      ...(linkedCommit ? ["Commit linked by the sender's local hook"] : []),
+      'Reported',
+      'Attestation ID',
+      'Repository',
+    ])
+    expect(facts['Execution points']).toBe('pre-commit, commit-msg')
+    expect(facts.Sender).toBe('workstation/<b>claude-code</b>')
+    expect(strip.shadowRoot!.querySelector('b')).toBeNull()
+    const linked = strip.shadowRoot!.querySelector<CommitLink>('pb-commit-link')
+    if (linkedCommit) {
+      await linked!.updateComplete
+      const link = linked!.shadowRoot!.querySelector('a')!
+      expect(link.querySelector('code')?.textContent).toBe(linkedCommit)
+      expect(link.href).toBe(
+        `https://github.com/acme/widget/commit/${linkedCommit}`,
+      )
+    } else {
+      expect(linked).toBeNull()
+    }
+    expect(
+      [...view.shadowRoot!.querySelectorAll('p')]
+        .map((paragraph) => paragraph.textContent)
+        .filter((text) => text?.includes('self-reported')),
+    ).toEqual(['The sender and agent are self-reported.'])
+    expect(
+      (await tableRoot(view)).querySelectorAll('th[scope="row"]'),
+    ).toHaveLength(1)
+  },
+)
 
 test('detail links the full commit using the shared GitHub target', async () => {
   const value = summary('id', 'PASS', 'github.com/acme/widget')

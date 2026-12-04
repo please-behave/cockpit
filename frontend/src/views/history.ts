@@ -8,6 +8,7 @@ import '../components/pb-error-state'
 import '../components/pb-relative-time'
 import { repositoryReference } from '../components/repository-reference'
 import {
+  attestationCommit,
   executionPointsLabel,
   reportedSender,
   senderLabel,
@@ -213,20 +214,23 @@ export class HistoryView extends CockpitView<Summary[]> {
         message="No attestations have been reported yet."></pb-empty-state>`
     }
 
-    const rows = this.loaded.map((summary) => ({
-      key: summary.id,
-      cells: [
-        repositoryReference(summary.repository),
-        html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
-        executionPointsLabel(summary),
-        reportedSender(summary),
-        html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
+    const rows = this.loaded.map((summary) => {
+      const commit = attestationCommit(summary)
+      return {
+        key: summary.id,
+        cells: [
+          repositoryReference(summary.repository),
+          html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
+          executionPointsLabel(summary),
+          reportedSender(summary),
+          html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
           .value=${summary.received_at}></pb-relative-time>`,
-        summary.commit
-          ? html`<pb-commit-link .repository=${summary.repository} .commit=${summary.commit}></pb-commit-link>`
-          : '',
-      ],
-    }))
+          commit
+            ? html`<pb-commit-link .repository=${summary.repository} .commit=${commit}></pb-commit-link>`
+            : '',
+        ],
+      }
+    })
     const count = `${this.loaded.length} ${this.loaded.length === 1 ? 'attestation' : 'attestations'}`
 
     return html`

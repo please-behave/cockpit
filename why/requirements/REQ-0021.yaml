@@ -15,8 +15,9 @@ description: >-
   commit. The "Sender" column displays one escaped plain-text
   value, "<sender>/<agent>" when an agent was reported and the sender alone
   otherwise. The list includes attestations of every execution point, such as
-  the Git-hook points. An attestation without a commit has an empty commit
-  cell. Cells in each row share a baseline.
+  the Git-hook points. The commit cell uses the reported commit when present
+  and falls back to the ledger's linked commit from CON-0003. The cell is
+  empty when neither is available. Cells in each row share a baseline.
   Column headers and outcome labels use semibold weight. Other cell text
   and links use regular weight.
   The repository link exposes the canonical value when shortened or clipped.
@@ -41,3 +42,4 @@ decisions:
   - DEC-0011
   - DEC-0022
   - why:DEC-0029
+  - why:DEC-0031

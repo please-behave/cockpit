@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { routeFor, routePatterns } from '../../frontend/src/views/router'
-import { respond } from './fixtures.mjs'
+import { respond, reviewTargets } from './fixtures.mjs'
 import { viewManifest } from './review-cases.mjs'
 import {
   inventory,
@@ -65,8 +65,14 @@ test('the manifest covers every router pattern with a working fixture address', 
     }
     if (route.view === 'repository') {
       const query = new URLSearchParams({ repository: route.repository })
-      expect(respond(`/v1/releases?${query}`)?.body, path).not.toEqual([])
-      expect(respond(`/v1/deployments?${query}`)?.body, path).not.toEqual([])
+      const releases = respond(`/v1/releases?${query}`)
+      const deployments = respond(`/v1/deployments?${query}`)
+      expect(releases?.status, path).toBe(200)
+      expect(deployments?.status, path).toBe(200)
+      if (path === `/repositories/detail${reviewTargets.repository}`) {
+        expect(releases?.body, path).not.toEqual([])
+        expect(deployments?.body, path).not.toEqual([])
+      }
       expect(respond(`/v1/attestations?${query}`)?.body, path).not.toEqual([])
     }
   }

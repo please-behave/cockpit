@@ -1,6 +1,10 @@
 import type { Deployment, ReleaseSummary, Summary } from './api/client'
 import type { IconName } from './components/icons'
-import { executionPointsLabel, reportedSender } from './reported-attestation'
+import {
+  attestationCommit,
+  executionPointsLabel,
+  reportedSender,
+} from './reported-attestation'
 
 export type ActivityKind = 'attestation' | 'release' | 'deployment'
 
@@ -11,6 +15,7 @@ export interface ActivityEntry {
   receivedAt: string
   fact: string
   reported?: string
+  commit?: string
 }
 
 export const activityLimit = 10
@@ -32,6 +37,7 @@ export const activityKindLabels: Record<
 }
 
 export function attestationActivity(summary: Summary): ActivityEntry {
+  const commit = attestationCommit(summary)
   return {
     kind: 'attestation',
     key: summary.id,
@@ -39,6 +45,7 @@ export function attestationActivity(summary: Summary): ActivityEntry {
     receivedAt: summary.received_at,
     fact: summary.overall,
     reported: `${executionPointsLabel(summary)} · ${reportedSender(summary)}`,
+    ...(commit && { commit }),
   }
 }
 

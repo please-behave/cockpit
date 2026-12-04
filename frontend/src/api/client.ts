@@ -51,6 +51,7 @@ export interface Summary {
   sender: string
   repository: string
   commit?: string
+  linked_commit?: string
   agent?: string
   execution_points: string[]
   overall: Overall

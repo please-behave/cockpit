@@ -131,11 +131,18 @@ const cases = [
     'Rule result rows',
   ],
   [
-    'Attestation detail (hook point without commit)',
+    'Attestation detail (linked hook run)',
     reviewTargets.attestationHook.slice(3),
     'pb-attestation',
     tableRows,
-    'Rule result rows for an attestation without a commit, with MacBook/Claude and a sender and agent note above the table',
+    'Rule result rows for a pre-commit run with a local commit link',
+  ],
+  [
+    'Attestation detail (unlinked hook run)',
+    reviewTargets.attestationUnlinkedHook.slice(3),
+    'pb-attestation',
+    tableRows,
+    'Rule result rows for a commit-msg run without a commit link',
   ],
   [
     'Attestation detail (long values)',
@@ -166,6 +173,13 @@ const cases = [
     'pb-repository',
     repositoryEntries,
     'Rule Set chips and deployment, release and attestation rows, including Sender values',
+  ],
+  [
+    'Repository (hook runs)',
+    `/repositories/detail${reviewTargets.repositoryHooks}`,
+    'pb-repository',
+    repositoryEntries,
+    'Repository rows including linked and unlinked hook runs in Recent attestations',
   ],
   [
     'Repository (release history address)',

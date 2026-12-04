@@ -166,14 +166,21 @@ async fn rejects_responses_that_violate_the_schema_of_their_contract() {
 }
 
 #[tokio::test]
-async fn reads_a_hook_point_attestation_without_a_commit_and_with_an_agent() {
-    let mut hook_point = summary(OTHER_ID, "org/second");
+async fn forwards_hook_run_links_in_history_and_detail() {
+    let mut hook_point = summary(ID, "org/second");
     hook_point.as_object_mut().unwrap().remove("commit");
     hook_point["execution_points"] = json!(["pre-commit"]);
     hook_point["agent"] = json!("claude");
-    let body = json!([hook_point]).to_string();
+    hook_point["linked_commit"] = json!("e".repeat(40));
+    hook_point["warn_count"] = json!(0);
+    hook_point["not_run_count"] = json!(0);
+    hook_point["result_count"] = json!(0);
+    let body = json!([&hook_point]).to_string();
+    hook_point["rule_sets"] = json!([]);
+    hook_point["results"] = json!([]);
+    let detail = hook_point.to_string();
     let served = body.clone();
-    let router = Router::new().route(
+    let router = attestation_ledger(detail.clone()).route(
         "/v1/attestations",
         get(move || {
             let served = served.clone();
@@ -182,6 +189,10 @@ async fn reads_a_hook_point_attestation_without_a_commit_and_with_an_agent() {
     );
     let (ledger, _mock) = mock_ledger(router).await;
     assert_eq!(ledger.list_response(None).await.unwrap(), body.as_bytes());
+    assert_eq!(
+        ledger.attestation_response(ID).await.unwrap(),
+        detail.as_bytes()
+    );
 }
 
 #[tokio::test]

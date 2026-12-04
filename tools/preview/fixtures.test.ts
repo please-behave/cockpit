@@ -28,6 +28,9 @@ function body<T>(target: string): T {
 
 function expectSummary(summary: Summary) {
   expect(summary.id).toMatch(/^[0-9a-f-]{36}$/u)
+  if (summary.linked_commit !== undefined) {
+    expect(summary.linked_commit).toMatch(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu)
+  }
   expect(Number.isNaN(Date.parse(summary.received_at))).toBe(false)
   expect(
     [
@@ -86,11 +89,20 @@ test('serves hook-point attestations with and without a commit and an agent', ()
     reported.every((summary) => !('commit' in summary) || summary.commit),
   ).toBe(true)
   const latest = body<Summary[]>(fixtureTargets.latest)
-  expect(latest.every((summary) => summary.commit)).toBe(true)
-  for (const summary of reported.filter((entry) => !entry.commit)) {
-    expect(body<Attestation>(`/v1/attestations/${summary.id}`).commit).toBe(
-      undefined,
-    )
+  expect(
+    latest.every((summary) => summary.commit && !('linked_commit' in summary)),
+  ).toBe(true)
+  const withoutReportedCommit = reported.filter((entry) => !entry.commit)
+  expect(withoutReportedCommit.some((summary) => summary.linked_commit)).toBe(
+    true,
+  )
+  expect(
+    withoutReportedCommit.some((summary) => !('linked_commit' in summary)),
+  ).toBe(true)
+  for (const summary of withoutReportedCommit) {
+    const detail = body<Attestation>(`/v1/attestations/${summary.id}`)
+    expect(detail.commit).toBeUndefined()
+    expect(detail.linked_commit).toBe(summary.linked_commit)
   }
 })
 

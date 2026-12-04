@@ -31,6 +31,7 @@ import {
 } from './deployment-table'
 import { releaseTable } from './releases'
 import {
+  attestationCommit,
   executionPointsLabel,
   reportedSender,
   senderLabel,
@@ -80,6 +81,7 @@ interface RepositoryData {
 }
 
 function attestationRow(summary: Summary) {
+  const commit = attestationCommit(summary)
   return {
     key: summary.id,
     summary,
@@ -88,8 +90,8 @@ function attestationRow(summary: Summary) {
       reportedSender(summary),
       html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
         .value=${summary.received_at}></pb-relative-time>`,
-      summary.commit
-        ? html`<pb-commit-link .repository=${summary.repository} .commit=${summary.commit}></pb-commit-link>`
+      commit
+        ? html`<pb-commit-link .repository=${summary.repository} .commit=${commit}></pb-commit-link>`
         : '',
       html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
     ] as const,

@@ -6,6 +6,7 @@ import {
   type ActivityEntry,
   type ActivityKind,
 } from '../activity'
+import './pb-commit-link'
 import './pb-icon'
 import './pb-relative-time'
 import {
@@ -94,7 +95,7 @@ export class ActivityFeed extends LitElement {
             ${repeat(
               entries,
               ({ kind, key }) => `${kind}:${key}`,
-              ({ kind, repository, receivedAt, fact, reported }) => {
+              ({ kind, repository, receivedAt, fact, reported, commit }) => {
                 const { icon, label } = activityKindLabels[kind]
                 return html`
                 <li>
@@ -103,7 +104,9 @@ export class ActivityFeed extends LitElement {
                     ${repositoryReference(repository)}
                   </div>
                   <p class="fact">${kind === 'attestation' ? html`<pb-status-pill .status=${fact}></pb-status-pill>` : fact}
-                    ${reported ? html`· ${reported} ` : nothing}· Reported <pb-relative-time .value=${receivedAt}></pb-relative-time></p>
+                    ${reported ? html`· ${reported} ` : nothing}
+                    ${commit ? html`· <pb-commit-link .repository=${repository} .commit=${commit}></pb-commit-link> ` : nothing}
+                    · Reported <pb-relative-time .value=${receivedAt}></pb-relative-time></p>
                 </li>
               `
               },

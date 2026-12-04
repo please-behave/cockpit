@@ -2,6 +2,10 @@ import type { Summary } from './api/client'
 
 export const senderLabel = 'Sender'
 
+export function attestationCommit({ commit, linked_commit }: Summary) {
+  return commit ?? linked_commit
+}
+
 export function reportedSender({ sender, agent }: Summary): string {
   return agent ? `${sender}/${agent}` : sender
 }

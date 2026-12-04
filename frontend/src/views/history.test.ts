@@ -231,32 +231,46 @@ test('shows one row per attestation with its columns, links and tooltips', async
 })
 
 // @verifies REQ-0021.
-test('shows hook-point attestations without a commit and with an agent', async () => {
+test('shows linked and unlinked hook runs separately and prefers a reported commit', async () => {
   const markup = '<img src=x onerror=alert(1)>'
   const { commit, ...withoutCommit } = summary(1)
-  expect(commit).toBeDefined()
+  const linkedCommit = 'e'.repeat(40)
   page.mockResolvedValue([
     {
       ...withoutCommit,
       agent: markup,
       sender: 'workstation',
-      execution_points: ['pre-commit', 'commit-msg'],
+      execution_points: ['pre-commit'],
+      linked_commit: linkedCommit,
     },
-    summary(2),
+    {
+      ...withoutCommit,
+      id: summary(2).id,
+      execution_points: ['commit-msg'],
+    },
+    { ...summary(3), linked_commit: linkedCommit },
   ])
   const view = await mount()
   const root = await tableRoot(view)
-  const [hook, check] = [...root.querySelectorAll('tbody tr')]
+  const [linked, unlinked, check] = [...root.querySelectorAll('tbody tr')]
   const cells = (row: Element | undefined) =>
     [...row!.querySelectorAll('td')].map((cell) => cell.textContent?.trim())
-  expect(cells(hook).slice(2, 4)).toEqual([
-    'pre-commit, commit-msg',
+  expect(cells(linked).slice(2, 4)).toEqual([
+    'pre-commit',
     `workstation/${markup}`,
   ])
-  expect(cells(hook).at(-1)).toBe('')
-  expect(hook!.querySelector('pb-commit-link, img')).toBeNull()
+  expect(linked!.querySelector('img')).toBeNull()
+  expect(linked!.querySelector('pb-commit-link')).toHaveProperty(
+    'commit',
+    linkedCommit,
+  )
+  expect(cells(unlinked).at(-1)).toBe('')
+  expect(unlinked!.querySelector('pb-commit-link')).toBeNull()
   expect(cells(check).slice(2, 4)).toEqual(['check', 'sender'])
-  expect(check!.querySelector('pb-commit-link')).not.toBeNull()
+  expect(check!.querySelector('pb-commit-link')).toHaveProperty(
+    'commit',
+    commit,
+  )
 })
 
 // @verifies REQ-0021.
