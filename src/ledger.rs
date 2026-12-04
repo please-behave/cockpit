@@ -219,17 +219,17 @@ impl LedgerClient {
     }
 
     fn validate(&self, endpoint: Endpoint<'_>, body: &[u8]) -> Result<(), ReadError> {
-        let valid = self
-            .schemas
-            .get(endpoint.contract())
-            .zip(serde_json::from_slice::<Value>(body).ok())
-            .is_some_and(|(schema, response)| schema.is_valid(&response));
-        if valid {
-            Ok(())
-        } else {
-            tracing::warn!(reason = "response body", "Ledger read failed");
-            Err(ReadError::Unavailable)
-        }
+        let reason = match (
+            self.schemas.get(endpoint.contract()),
+            serde_json::from_slice::<Value>(body),
+        ) {
+            (Some(schema), Ok(response)) if schema.is_valid(&response) => return Ok(()),
+            (Some(_), Ok(_)) => "schema mismatch",
+            (Some(_), Err(_)) => "invalid json",
+            (None, _) => "missing schema",
+        };
+        tracing::warn!(reason, contract = endpoint.contract(), "Ledger read failed");
+        Err(ReadError::Unavailable)
     }
 
     async fn read(&self, endpoint: Endpoint<'_>, query: Option<&str>) -> Result<Bytes, ReadError> {
