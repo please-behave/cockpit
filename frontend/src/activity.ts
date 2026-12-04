@@ -1,6 +1,10 @@
 import type { Deployment, ReleaseSummary, Summary } from './api/client'
 import type { IconName } from './components/icons'
-import { executionPointsLabel, reportedBy } from './reported-attestation'
+import {
+  executionPointsLabel,
+  reportedSender,
+  senderLabel,
+} from './reported-attestation'
 
 export type ActivityKind = 'attestation' | 'release' | 'deployment'
 
@@ -38,7 +42,7 @@ export function attestationActivity(summary: Summary): ActivityEntry {
     repository: summary.repository,
     receivedAt: summary.received_at,
     fact: summary.overall,
-    reported: `${executionPointsLabel(summary)} · ${reportedBy(summary)}`,
+    reported: `${executionPointsLabel(summary)} · ${senderLabel} ${reportedSender(summary)}`,
   }
 }
 

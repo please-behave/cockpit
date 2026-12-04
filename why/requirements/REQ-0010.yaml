@@ -4,16 +4,15 @@ area: attestations
 description: >-
   The detail view loads the selected attestation through CON-0002 and shows
   the shortened repository name as defined in REQ-0017 as its headline.
-  Below it, a fact strip shows the overall status, execution points, sender,
-  the agent when reported, the full reported commit when reported,
-  ledger receipt time, attestation ID and repository reference, in that order.
-  Their labels are "Overall", "Execution points", "Sender", "Agent (as
-  reported)", "Commit", "Reported", "Attestation ID" and
-  "Repository". An attestation without a commit, such as a run of a Git-hook
-  execution point before the commit exists, shows no Commit fact and still
-  shows its rule results. Sender and agent render as escaped plain text. Reported shows the relative time with the exact local
-  time in a popup. Each label sits above its value. The facts sit side by
-  side and wrap on narrow screens, and long values wrap within the available
+  Below it, a fact strip shows the overall status, execution points, reported
+  sender under REQ-0021, full commit when reported, ledger receipt time,
+  attestation ID and repository reference, in that order. Their labels are
+  "Overall", "Execution points", "Sender (as reported)", "Commit", "Reported",
+  "Attestation ID" and "Repository". An attestation without a commit, such as
+  a run of a Git-hook execution point before the commit exists, shows no
+  Commit fact and still shows its rule results. Reported shows the relative time
+  with the exact local time in a popup. Each label sits above its value.
+  The facts sit side by side and wrap on narrow screens. Long values wrap within the available
   width. The commit uses the same link target rules as the dashboard and
   attestation history. The repository reference follows REQ-0017.
   It follows REQ-0015 and shows a table of results with their kinds, statuses

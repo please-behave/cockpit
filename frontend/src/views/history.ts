@@ -7,7 +7,11 @@ import '../components/pb-empty-state'
 import '../components/pb-error-state'
 import '../components/pb-relative-time'
 import { repositoryReference } from '../components/repository-reference'
-import { agentLabel, executionPointsLabel } from '../reported-attestation'
+import {
+  executionPointsLabel,
+  reportedSender,
+  senderLabel,
+} from '../reported-attestation'
 import '../components/pb-status-pill'
 import { CockpitView } from './cockpit-view'
 
@@ -17,8 +21,7 @@ const columns: DataTableColumn[] = [
   { label: 'Repository', mode: 'fill', part: 'identity' },
   { label: 'Overall', mode: 'content' },
   { label: 'Execution points', mode: 'content' },
-  { label: 'Sender', mode: 'content' },
-  { label: agentLabel, mode: 'content' },
+  { label: senderLabel, mode: 'content' },
   { label: 'Reported', mode: 'content', sorted: 'descending' },
   { label: 'Commit', mode: 'content' },
 ]
@@ -216,8 +219,7 @@ export class HistoryView extends CockpitView<Summary[]> {
         repositoryReference(summary.repository),
         html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
         executionPointsLabel(summary),
-        summary.sender,
-        summary.agent ?? '',
+        reportedSender(summary),
         html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
           .value=${summary.received_at}></pb-relative-time>`,
         summary.commit

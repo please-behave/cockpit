@@ -30,13 +30,16 @@ import {
   targetLabel,
 } from './deployment-table'
 import { releaseTable } from './releases'
-import { agentLabel, executionPointsLabel } from '../reported-attestation'
+import {
+  executionPointsLabel,
+  reportedSender,
+  senderLabel,
+} from '../reported-attestation'
 
 const historyLimit = 100
 const attestationColumns = [
   { label: 'Execution points', part: 'execution-points' },
-  { label: 'Sender', mode: 'content' },
-  { label: agentLabel, mode: 'content' },
+  { label: senderLabel, mode: 'content' },
   { label: 'Reported', mode: 'content' },
   { label: 'Commit', mode: 'content' },
   { label: 'Overall', mode: 'content' },
@@ -50,25 +53,20 @@ const latestColumns: DataTableColumn<AttestationRow>[] = [
   },
   {
     ...attestationColumns[1],
-    compare: (a, b) => a.summary.sender.localeCompare(b.summary.sender),
+    compare: (a, b) => a.cells[1].localeCompare(b.cells[1]),
   },
   {
     ...attestationColumns[2],
     compare: (a, b) =>
-      (a.summary.agent ?? '').localeCompare(b.summary.agent ?? ''),
+      Date.parse(a.summary.received_at) - Date.parse(b.summary.received_at),
   },
   {
     ...attestationColumns[3],
     compare: (a, b) =>
-      Date.parse(a.summary.received_at) - Date.parse(b.summary.received_at),
-  },
-  {
-    ...attestationColumns[4],
-    compare: (a, b) =>
       (a.summary.commit ?? '').localeCompare(b.summary.commit ?? ''),
   },
   {
-    ...attestationColumns[5],
+    ...attestationColumns[4],
     compare: (a, b) => a.summary.overall.localeCompare(b.summary.overall),
   },
 ]
@@ -87,8 +85,7 @@ function attestationRow(summary: Summary) {
     summary,
     cells: [
       executionPointsLabel(summary),
-      summary.sender,
-      summary.agent ?? '',
+      reportedSender(summary),
       html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
         .value=${summary.received_at}></pb-relative-time>`,
       summary.commit

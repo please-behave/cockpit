@@ -79,8 +79,8 @@ test('serves hook-point attestations with and without a commit and an agent', ()
   )
   expect(reported.some((summary) => !summary.commit)).toBe(true)
   expect(reported.some((summary) => summary.commit)).toBe(true)
-  expect(reported.some((summary) => summary.agent)).toBe(true)
-  expect(reported.some((summary) => !summary.agent)).toBe(true)
+  const macBook = reported.filter((summary) => summary.sender === 'MacBook')
+  expect(macBook.map((summary) => summary.agent)).toEqual(['Claude', undefined])
   expect(reported.some((summary) => summary.overall === 'FAIL')).toBe(true)
   expect(
     reported.every((summary) => !('commit' in summary) || summary.commit),
@@ -946,6 +946,16 @@ test('serves the activity feed reads in the client shape with ties across kinds 
       status: 200,
       body: [],
     })
+  }
+  expect(
+    body<Summary[]>(`${reads[0]}&preview=dashboard-hook-activity`).some(
+      (summary) => summary.sender === 'MacBook' && summary.agent === 'Claude',
+    ),
+  ).toBe(true)
+  for (const target of reads.slice(1)) {
+    expect(
+      body<unknown[]>(`${target}&preview=dashboard-hook-activity`),
+    ).toEqual([])
   }
   expect(respond(`${reads[1]}&preview=dashboard-activity-failed`)!.status).toBe(
     503,

@@ -163,14 +163,16 @@ test.each(['light', 'dark'])(
     ).toEqual([
       'Overall',
       'Execution points',
-      'Sender',
+      'Sender (as reported)',
       'Commit',
       'Reported',
       'Attestation ID',
       'Repository',
     ])
-    const [overall, , , commitValue, reported, id, canonicalName] =
+    const [overall, , sender, commitValue, reported, id, canonicalName] =
       facts.querySelectorAll('dd')
+    expect(sender!.textContent).toBe(value.sender)
+    expect(sender!.querySelector('img')).toBeNull()
     expect(id!.textContent).toBe(value.id)
     expect(
       canonicalName!
@@ -629,15 +631,13 @@ test('detail shows a hook-point attestation without a commit block and with its 
   expect(Object.keys(facts)).toEqual([
     'Overall',
     'Execution points',
-    'Sender',
-    'Agent (as reported)',
+    'Sender (as reported)',
     'Reported',
     'Attestation ID',
     'Repository',
   ])
   expect(facts['Execution points']).toBe('pre-commit, commit-msg')
-  expect(facts.Sender).toBe('workstation')
-  expect(facts['Agent (as reported)']).toBe('<b>claude-code</b>')
+  expect(facts['Sender (as reported)']).toBe('workstation/<b>claude-code</b>')
   expect(strip.shadowRoot!.querySelector('pb-commit-link, b')).toBeNull()
   expect(
     (await tableRoot(view)).querySelectorAll('th[scope="row"]'),

@@ -1,12 +1,9 @@
 import type { Summary } from './api/client'
 
-export const agentLabel = 'Agent (as reported)'
+export const senderLabel = 'Sender (as reported)'
 
-/** Sender and agent are claims of the reporter: show them as plain text, labeled as reported. */
-export function reportedBy({ sender, agent }: Summary): string {
-  return agent
-    ? `Sender ${sender} · ${agentLabel} ${agent}`
-    : `Sender ${sender}`
+export function reportedSender({ sender, agent }: Summary): string {
+  return agent ? `${sender}/${agent}` : sender
 }
 
 export function executionPointsLabel({ execution_points }: Summary): string {

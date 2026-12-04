@@ -345,7 +345,7 @@ const newest = [
     'FAIL',
     mixedResults,
     undefined,
-    { sender: 'workstation-anna', agent: 'claude-code' },
+    { sender: 'MacBook', agent: 'Claude' },
   ],
   [
     'acme/widget',
@@ -353,7 +353,7 @@ const newest = [
     'PASS',
     verifiedResults,
     'd',
-    { sender: 'workstation-anna' },
+    { sender: 'MacBook' },
   ],
   [
     'acme/return-navigation',
@@ -1296,6 +1296,12 @@ function activityPreview(pathname, searchParams) {
     return json(200, [])
   }
   if (
+    preview === 'dashboard-hook-activity' &&
+    pathname !== '/v1/attestations'
+  ) {
+    return json(200, [])
+  }
+  if (
     preview === 'dashboard-activity-failed' &&
     pathname === '/v1/releases/latest'
   ) {
@@ -1544,7 +1550,7 @@ export const reviewTargets = {
   attestation: `/v1/attestations/${uuid(130)}`,
   attestationPassed: fixtureTargets.details[1],
   attestationError: fixtureTargets.details[3],
-  attestationHook: `/v1/attestations/${history.find((summary) => !summary.commit && summary.agent === 'claude-code')?.id}`,
+  attestationHook: `/v1/attestations/${history.find((summary) => summary.execution_points.includes('pre-commit'))?.id}`,
   attestationLong: `/v1/attestations/${history.find((summary) => summary.repository.includes(longName))?.id}`,
   advisoryReview: `/v1/rules/detail?${new URLSearchParams(identity('reviews/docs', 'docs-review'))}`,
   rule: `/v1/rules/detail?${new URLSearchParams(identity('reviews/design', 'design-review'))}`,

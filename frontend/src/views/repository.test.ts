@@ -303,19 +303,18 @@ test('shows hook-point attestations with sender and agent beside the passing che
   )
   expect(headings).toEqual([
     'Execution points',
-    'Sender',
-    'Agent (as reported)',
+    'Sender (as reported)',
     'Reported',
     'Commit',
     'Overall',
   ])
-  const rows = recent!.rows.map((row) => row.cells.slice(0, 3))
-  expect(rows).toContainEqual(['pre-commit', 'workstation-anna', 'claude-code'])
-  expect(rows).toContainEqual(['pre-push', 'workstation-anna', ''])
+  const rows = recent!.rows.map((row) => row.cells.slice(0, 2))
+  expect(rows).toContainEqual(['pre-commit', 'MacBook/Claude'])
+  expect(rows).toContainEqual(['pre-push', 'MacBook'])
   const withoutCommit = recent!.rows.find(
     (row) => row.cells[0] === 'pre-commit',
   )!
-  expect(withoutCommit.cells[4]).toBe('')
+  expect(withoutCommit.cells[3]).toBe('')
   expect(latest!.rows.map((row) => row.cells[0])).not.toContain('pre-commit')
 })
 

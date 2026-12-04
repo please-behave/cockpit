@@ -34,7 +34,11 @@ import {
   statusExplanations,
   verificationExplanations,
 } from '../components/value-explanations'
-import { agentLabel, executionPointsLabel } from '../reported-attestation'
+import {
+  executionPointsLabel,
+  reportedSender,
+  senderLabel,
+} from '../reported-attestation'
 import { CockpitView } from './cockpit-view'
 import { followHistoryBack, rulePath, ruleSetPath } from './router'
 
@@ -318,12 +322,9 @@ export class DetailView extends CockpitView<Detail> {
         description: executionPointsLabel(attestation),
       },
       {
-        term: 'Sender',
-        description: attestation.sender,
+        term: senderLabel,
+        description: reportedSender(attestation),
       },
-      ...(attestation.agent
-        ? [{ term: agentLabel, description: attestation.agent }]
-        : []),
       ...(attestation.commit
         ? [
             {

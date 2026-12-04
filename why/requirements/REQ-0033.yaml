@@ -22,20 +22,18 @@ description: >-
   execution points when present. It shows up to 100 recent attestations through
   CON-0003, filtered by the exact canonical name and in ledger order, including
   attestations of the Git-hook execution points. The rows
-  show execution points, the sender, the agent in a column labeled "Agent (as
-  reported)", the relative time labeled "Reported" with exact local
-  time in a popup, commit and overall status, and the
-  reported time links to the attestation detail. The commit cell is empty for
-  an attestation without a commit, and the agent cell for one without an
-  agent. Sender and agent render as escaped plain text. A failing hook-point
-  combination sits beside a passing check combination and changes neither the
-  health nor the verdict of the repository. Each section explains when
+  show execution points, the "Sender (as reported)" value under REQ-0021,
+  the relative time labeled "Reported" with exact local time in a popup,
+  commit and overall status. The reported time links to the attestation detail.
+  The commit cell is empty for an attestation without a commit. A failing
+  hook-point combination sits beside a passing check combination and changes
+  neither the health nor the verdict of the repository. Each section explains when
   no records exist. Long names wrap within the available width or show their
   full value in a tooltip. All sections follow REQ-0004, REQ-0015 and REQ-0016. The attestation tables
   keep the time, commit and status on one line and follow REQ-0018 for scrolling.
-  The latest combinations table can be sorted by execution points, reported
-  time, commit or overall status under REQ-0018. The recent attestations table
-  keeps ledger order.
+  The latest combinations table can be sorted by execution points, the
+  displayed sender value, reported time, commit or overall status under
+  REQ-0018. The recent attestations table keeps ledger order.
 rationale: Viewers can see a repository's reported runs, releases and deployment targets from a single address.
 decisions:
   - DEC-0001

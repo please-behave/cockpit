@@ -217,10 +217,14 @@ test('lists hook-point attestations in Recent activity without changing tiles or
   const facts = [...feed(view).shadowRoot!.querySelectorAll('li .fact')].map(
     (fact) => fact.textContent!.replace(/\s+/gu, ' '),
   )
-  expect(facts.some((fact) => fact.includes('pre-commit · Sender'))).toBe(true)
-  expect(
-    facts.some((fact) => fact.includes('Agent (as reported) claude-code')),
-  ).toBe(true)
+  expect(facts).toEqual(
+    expect.arrayContaining([
+      expect.stringContaining(
+        'pre-commit · Sender (as reported) MacBook/Claude',
+      ),
+      expect.stringContaining('pre-push · Sender (as reported) MacBook ·'),
+    ]),
+  )
   expect(tiles(view).map((tile) => tile.shadowRoot!.textContent)).toEqual(
     before.counts,
   )
