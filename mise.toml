@@ -48,6 +48,19 @@ run = [
   "git ls-files -z '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' | xargs -0 -r biome format --write",
 ]
 
+[tasks.lint]
+description = "Format, then lint and type-check Rust, TypeScript and Python sources"
+run = [
+  "mise run format",
+  "cargo clippy --workspace --all-targets --locked -- -D warnings",
+  "git ls-files -z '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' | xargs -0 -r biome lint --config-path=biome.jsonc --vcs-enabled=false --",
+  "cd frontend && node_modules/.bin/tsc --project tsconfig.json --noEmit --checkJs false",
+  "cd frontend && knip --config knip.jsonc --no-progress",
+  "cd frontend && knip --config knip.jsonc --no-progress --production",
+  "git ls-files -z '*.py' | xargs -0 -r ruff check --config .ruff.toml --no-fix --no-cache --",
+  "basedpyright --warnings",
+]
+
 [tasks.verify]
 description = "Run the deterministic Please Behave checks and stop at the first blocker"
 run = "please run --at pre-push --checks-only --fail-fast"
