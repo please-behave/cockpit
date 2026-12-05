@@ -4,7 +4,7 @@ export const controlStyles = css`
   @layer components {
     label { font-weight: normal; }
 
-    input, select, button {
+    input, select, button, textarea {
       box-sizing: border-box;
       min-block-size: var(--target-min-size);
       padding: var(--control-padding-block) var(--control-padding-inline);
@@ -14,6 +14,9 @@ export const controlStyles = css`
       color: var(--text);
       font: inherit;
     }
+
+    fieldset { border: 0; }
+    legend { padding: 0; font-weight: var(--weight-semibold); }
 
     button { cursor: pointer; }
     button:hover { background: var(--surface-hover); }

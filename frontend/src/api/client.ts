@@ -243,6 +243,9 @@ type ApiErrorCode =
   | 'invalid_rule_set_identity'
   | 'invalid_identifier'
   | 'invalid_query'
+  | 'invalid_monitoring'
+  | 'repository_not_found'
+  | 'forbidden'
   | 'invalid_rule_identity'
   | 'timeout'
   | 'request_failed'
@@ -260,20 +263,23 @@ export class ApiError extends Error {
 // Leave time for the cockpit's five-second ledger request to report its own outcome.
 const requestTimeout = 10_000
 
-async function read<T>(
+interface Exchange {
+  badRequest: Extract<ApiErrorCode, `invalid_${string}`>
+  notFound: Extract<ApiErrorCode, `${string}_not_found`>
+  init?: RequestInit
+}
+
+async function send(
   path: string,
   signal: AbortSignal,
-  badRequest: Extract<ApiErrorCode, `invalid_${string}`> = 'invalid_identifier',
-  notFound: Extract<
-    ApiErrorCode,
-    `${string}_not_found`
-  > = 'attestation_not_found',
-): Promise<T> {
+  { badRequest, notFound, init }: Exchange,
+): Promise<Response> {
   const deadline = new AbortController()
   const timeout = window.setTimeout(() => deadline.abort(), requestTimeout)
   try {
     signal.throwIfAborted()
     const response = await fetch(path, {
+      ...init,
       credentials: 'same-origin',
       mode: 'same-origin',
       redirect: 'error',
@@ -288,13 +294,16 @@ async function read<T>(
       if (response.status === 400) {
         throw new ApiError(badRequest)
       }
+      if (response.status === 403) {
+        throw new ApiError('forbidden')
+      }
       if (response.status === 404) {
         throw new ApiError(notFound)
       }
       const code = errorCodes[response.status as keyof typeof errorCodes]
       throw new ApiError(code ?? 'request_failed')
     }
-    return (await response.json()) as T
+    return response
   } catch (error) {
     signal.throwIfAborted()
     if (deadline.signal.aborted) {
@@ -307,6 +316,43 @@ async function read<T>(
   } finally {
     window.clearTimeout(timeout)
   }
+}
+
+async function read<T>(
+  path: string,
+  signal: AbortSignal,
+  badRequest: Extract<ApiErrorCode, `invalid_${string}`> = 'invalid_identifier',
+  notFound: Extract<
+    ApiErrorCode,
+    `${string}_not_found`
+  > = 'attestation_not_found',
+): Promise<T> {
+  const response = await send(path, signal, { badRequest, notFound })
+  return (await response.json()) as T
+}
+
+export type MonitoringWrite =
+  | { repository: string; mode: 'lenient' | 'ignored'; note: string }
+  | { repository: string }
+
+/** Sets the monitoring mode and note, or clears the setting when only the repository is given. */
+export async function writeMonitoring(
+  body: MonitoringWrite,
+  signal: AbortSignal,
+): Promise<void> {
+  await send(
+    `/v1/repositories/monitoring${'mode' in body ? '' : '/clear'}`,
+    signal,
+    {
+      badRequest: 'invalid_monitoring',
+      notFound: 'repository_not_found',
+      init: {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+    },
+  )
 }
 
 export type LatestSummary = Summary & { commit: string }

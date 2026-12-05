@@ -16,6 +16,7 @@ description: >-
   It explains when there are no completed sets. Its Releases
   section lists that repository's releases under REQ-0030 through CON-0011.
   Existing /releases/repository addresses open the same repository page.
+  Its Monitoring section and the Archived chip follow REQ-0042.
   The Deployments section reads all pages of current deployments through
   CON-0013 filtered by the exact canonical name. Its table shows one row per
   target owner and name, using the reference, release link when recorded, receipt

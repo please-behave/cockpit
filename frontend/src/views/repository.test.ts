@@ -1,4 +1,4 @@
-// @verifies REQ-0030, REQ-0033.
+// @verifies REQ-0030, REQ-0033, REQ-0042.
 import { afterEach, expect, test, vi } from 'vitest'
 import { respond, reviewTargets } from '../../../tools/preview/fixtures.mjs'
 import type { Deployment, RepositoryRuleSets, Summary } from '../api/client'
@@ -14,6 +14,7 @@ import { ruleSetListStyles } from '../components/pb-rule-set-summary'
 import type { RuleSetSummary } from '../components/pb-rule-set-summary'
 import type { StatusPill } from '../components/pb-status-pill'
 import { releasePath, repositoryPath, routeFor, ruleSetPath } from './router'
+import type { RepositoryView } from './repository'
 
 const repository = 'github.com/acme/return-navigation'
 
@@ -24,9 +25,16 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function open(path: string) {
+async function open(
+  path: string,
+  write: (target: string, init: RequestInit) => Response = () =>
+    new Response(null, { status: 204 }),
+) {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-  const fetch = vi.fn(async (target: string) => {
+  const fetch = vi.fn(async (target: string, init: RequestInit = {}) => {
+    if (init.method === 'POST') {
+      return write(target, init)
+    }
     const fixture = respond(target)!
     return Response.json(fixture.body, { status: fixture.status })
   })
@@ -69,6 +77,7 @@ test.each([
         (heading) => heading.textContent,
       ),
     ).toEqual([
+      'Monitoring',
       'Completed Rule Sets',
       'Releases',
       'Deployments',
@@ -142,6 +151,7 @@ test.each([
       filteredHistory,
       '/v1/deployments?limit=100&repository=github.com%2Facme%2Freturn-navigation',
       '/v1/repositories/completed-rule-sets',
+      '/v1/repositories/overview?include_archived=true',
       '/v1/deployments?limit=100&repository=github.com%2Facme%2Freturn-navigation&before=9',
     ])
   },
@@ -401,3 +411,172 @@ test('round-trips the canonical name and rejects ambiguous addresses', () => {
   )
   expect(routeFor('/repositories/detail?repository=').view).toBe('not-found')
 })
+
+const monitoringPath = (name: string) =>
+  repositoryPath(`github.com/acme/${name}`)
+
+function monitoringSection(root: ShadowRoot) {
+  return root.querySelector('section[aria-labelledby="monitoring"]')!
+}
+
+function facts(root: ShadowRoot) {
+  return monitoringSection(root).querySelector('pb-key-value')!.shadowRoot!
+}
+
+function terms(root: ShadowRoot) {
+  return Object.fromEntries(
+    [...facts(root).querySelectorAll('dl > div')].map((row) => [
+      row.querySelector('dt')!.textContent,
+      row.querySelector('dd')!.textContent!.trim().replace(/\s+/gu, ' '),
+    ]),
+  )
+}
+
+test('shows an Archived chip next to the heading only for archived repositories', async () => {
+  const archived = await open(monitoringPath('archived'))
+  const chip = archived.root.querySelector('.headline pb-badge')!
+  expect(chip.textContent).toBe('Archived')
+  expect(chip.previousElementSibling?.tagName).toBe('H1')
+  archived.app.remove()
+  const current = await open(repositoryPath(repository))
+  expect(current.root.querySelector('pb-badge')).toBeNull()
+  expect(
+    [...current.fetch.mock.calls.map(([target]) => target)].some(
+      (target) => target === '/v1/repositories/overview?include_archived=true',
+    ),
+  ).toBe(true)
+})
+
+test('shows the unchanged derived status for every mode and the setting when not full', async () => {
+  const full = await open(repositoryPath(repository))
+  expect(terms(full.root)).toEqual({ Status: 'Current', Mode: 'Full' })
+  expect(
+    facts(full.root).querySelector<StatusPill>('pb-status-pill')!.status,
+  ).toBe('PASS')
+  full.app.remove()
+
+  const lenient = await open(monitoringPath('stale-sync'))
+  expect(terms(lenient.root)).toMatchObject({
+    Status: 'Unknown',
+    Mode: 'Lenient',
+    Note: 'Not part of the release process',
+  })
+  expect(terms(lenient.root)['Set by']).toMatch(/^Ada Lovelace ·/u)
+  expect(
+    facts(lenient.root)
+      .querySelector('pb-time')
+      ?.shadowRoot?.querySelector('time')
+      ?.getAttribute('datetime'),
+  ).toMatch(/^\d{4}-/u)
+  lenient.app.remove()
+
+  const ignored = await open(monitoringPath('never-synced'))
+  expect(terms(ignored.root)).toMatchObject({
+    Status: 'Unknown',
+    Mode: 'Ignored',
+  })
+})
+
+function fill(root: ShadowRoot, mode: string, note?: string) {
+  const radio = root.querySelector<HTMLInputElement>(`#mode-${mode}`)!
+  radio.checked = true
+  radio.dispatchEvent(new Event('change'))
+  const field = root.querySelector<HTMLTextAreaElement>('#monitoring-note')!
+  if (note !== undefined) {
+    field.value = note
+    field.dispatchEvent(new InputEvent('input'))
+  }
+  return field
+}
+
+async function submit(
+  view: ShadowRoot,
+  host: { updateComplete: Promise<unknown> },
+) {
+  view
+    .querySelector('form')!
+    .dispatchEvent(new SubmitEvent('submit', { cancelable: true }))
+  await host.updateComplete
+}
+
+test('requires a note for Lenient and Ignored before writing', async () => {
+  const { app, root, fetch } = await open(repositoryPath(repository))
+  const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
+  const field = fill(root, 'lenient', '   ')
+  await view.updateComplete
+  await submit(root, view)
+  await vi.waitFor(() =>
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+      'Enter a note that says why this mode applies.',
+    ),
+  )
+  expect(field.getAttribute('aria-invalid')).toBe('true')
+  expect(field.getAttribute('aria-describedby')).toBe('monitoring-outcome')
+  expect(root.activeElement).toBe(field)
+  expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(
+    false,
+  )
+})
+
+test('sets a mode with its note through the write route and announces success', async () => {
+  const write = vi.fn(() => new Response(null, { status: 204 }))
+  const { app, root } = await open(repositoryPath(repository), write)
+  const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
+  fill(root, 'ignored', ' Mirror only ')
+  await view.updateComplete
+  await submit(root, view)
+  await vi.waitFor(() =>
+    expect(
+      root.querySelector('[role="status"]#monitoring-outcome')?.textContent,
+    ).toBe('Monitoring saved.'),
+  )
+  const [target, init] = write.mock.calls[0] as unknown as [string, RequestInit]
+  expect(target).toBe('/v1/repositories/monitoring')
+  expect(JSON.parse(init.body as string)).toEqual({
+    repository,
+    mode: 'ignored',
+    note: ' Mirror only ',
+  })
+})
+
+test('choosing Full clears the setting without a note', async () => {
+  const write = vi.fn(() => new Response(null, { status: 204 }))
+  const { app, root } = await open(monitoringPath('stale-sync'), write)
+  const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
+  const field = fill(root, 'full')
+  await view.updateComplete
+  expect(field.disabled).toBe(true)
+  await submit(root, view)
+  await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+  const [target, init] = write.mock.calls[0] as unknown as [string, RequestInit]
+  expect(target).toBe('/v1/repositories/monitoring/clear')
+  expect(JSON.parse(init.body as string)).toEqual({
+    repository: 'github.com/acme/stale-sync',
+  })
+})
+
+test.each([
+  [
+    400,
+    'alert',
+    'The ledger rejected this setting. Check the note and try again.',
+  ],
+  [404, 'alert', 'The ledger knows no such repository.'],
+  [403, 'alert', 'Cockpit refused the change. Reload the page and try again.'],
+  [503, 'alert', 'The change could not be saved. Try again.'],
+])(
+  'reports a write answered with HTTP %i accessibly',
+  async (status, role, message) => {
+    const { app, root } = await open(
+      repositoryPath(repository),
+      () => new Response(null, { status }),
+    )
+    const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
+    fill(root, 'lenient', 'Reason')
+    await view.updateComplete
+    await submit(root, view)
+    await vi.waitFor(() =>
+      expect(root.querySelector(`[role="${role}"]`)?.textContent).toBe(message),
+    )
+  },
+)

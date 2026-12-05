@@ -105,6 +105,17 @@ async function serve(request, response) {
     )
   }
 
+  if (
+    request.method === 'POST' &&
+    [
+      '/v1/repositories/monitoring',
+      '/v1/repositories/monitoring/clear',
+    ].includes(pathname)
+  ) {
+    response.writeHead(204, { 'Cache-Control': 'no-store' })
+    return response.end()
+  }
+
   // The views use real API addresses. Their preview pages choose the fixtures.
   selectPreviewFixture(url, request.headers.referer)
   const fixture = respond(url)

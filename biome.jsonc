@@ -75,9 +75,18 @@
           "options": {
             "ignoreOverrideMethods": true,
             "ignoreMethods": [
-              "headingVisible", "reviewPreview", "navLabel", "refreshStatus",
-              "syncStatus", "results", "currentDeployments", "attestations",
-              "ruleSets", "stateFor", "memberships", "blockingBadge"
+              "headingVisible",
+              "reviewPreview",
+              "navLabel",
+              "refreshStatus",
+              "syncStatus",
+              "results",
+              "currentDeployments",
+              "attestations",
+              "ruleSets",
+              "stateFor",
+              "memberships",
+              "blockingBadge"
             ]
           }
         }
@@ -152,7 +161,10 @@
       }
     },
     {
-      "includes": [".please/checks/frontend-colors/check.mjs", ".please/checks/frontend-safe-dom/check.mjs"],
+      "includes": [
+        ".please/checks/frontend-colors/check.mjs",
+        ".please/checks/frontend-safe-dom/check.mjs"
+      ],
       "linter": {
         "rules": {
           "style": {
@@ -207,7 +219,11 @@
       }
     },
     {
-      "includes": ["frontend/src/api/client.ts", "frontend/src/views/rules.ts", "tools/preview/review*.mjs"],
+      "includes": [
+        "frontend/src/api/client.ts",
+        "frontend/src/views/rules.ts",
+        "tools/preview/review*.mjs"
+      ],
       "linter": {
         "rules": {
           "performance": {
@@ -218,7 +234,12 @@
       }
     },
     {
-      "includes": ["frontend/src/api/client.ts", "frontend/src/views/rules.ts", "tools/preview/fixtures.mjs", "tools/preview/review-inventory.mjs"],
+      "includes": [
+        "frontend/src/api/client.ts",
+        "frontend/src/views/rules.ts",
+        "tools/preview/fixtures.mjs",
+        "tools/preview/review-inventory.mjs"
+      ],
       "linter": {
         "rules": {
           "suspicious": {
@@ -230,8 +251,11 @@
     },
     {
       "includes": [
-        "frontend/src/components/pb-tooltip.ts", "frontend/src/views/cockpit-view.ts",
-        "frontend/src/views/deployments.ts", "frontend/src/views/rule.ts", "frontend/src/views/rules.ts"
+        "frontend/src/components/pb-tooltip.ts",
+        "frontend/src/views/cockpit-view.ts",
+        "frontend/src/views/deployments.ts",
+        "frontend/src/views/rule.ts",
+        "frontend/src/views/rules.ts"
       ],
       "linter": {
         "rules": {
@@ -244,11 +268,16 @@
     },
     {
       "includes": [
-        "frontend/src/components/pb-activity-feed.ts", "frontend/src/components/pb-tooltip.ts",
-        "frontend/src/views/detail.ts", "frontend/src/views/history.ts",
-        "frontend/src/views/rule.test.ts", "frontend/src/views/rules.test.ts",
-        "tools/preview/fixtures.mjs", "tools/preview/review-inventory.mjs",
-        "tools/preview/review.test.ts", "tools/preview/volume.mjs"
+        "frontend/src/components/pb-activity-feed.ts",
+        "frontend/src/components/pb-tooltip.ts",
+        "frontend/src/views/detail.ts",
+        "frontend/src/views/history.ts",
+        "frontend/src/views/rule.test.ts",
+        "frontend/src/views/rules.test.ts",
+        "tools/preview/fixtures.mjs",
+        "tools/preview/review-inventory.mjs",
+        "tools/preview/review.test.ts",
+        "tools/preview/volume.mjs"
       ],
       "linter": {
         "rules": {
@@ -261,7 +290,8 @@
     },
     {
       "includes": [
-        "frontend/src/components/pb-tooltip.ts", "tools/preview/review-cases.mjs",
+        "frontend/src/components/pb-tooltip.ts",
+        "tools/preview/review-cases.mjs",
         "tools/preview/review-inventory.mjs"
       ],
       "linter": {
@@ -274,7 +304,11 @@
       }
     },
     {
-      "includes": ["tools/preview/fixtures.mjs", "tools/preview/review.mjs", "tools/preview/volume.mjs"],
+      "includes": [
+        "tools/preview/fixtures.mjs",
+        "tools/preview/review.mjs",
+        "tools/preview/volume.mjs"
+      ],
       "linter": {
         "rules": {
           "complexity": {
@@ -300,7 +334,10 @@
       }
     },
     {
-      "includes": ["tools/preview/fixtures.mjs", "tools/preview/review-inventory.mjs"],
+      "includes": [
+        "tools/preview/fixtures.mjs",
+        "tools/preview/review-inventory.mjs"
+      ],
       "linter": {
         "rules": {
           "complexity": {
@@ -311,18 +348,23 @@
       }
     },
     {
-      "includes": ["tools/preview/fixtures.mjs"],
+      "includes": ["frontend/src/api/client.ts", "tools/preview/fixtures.mjs"],
       "linter": {
         "rules": {
           "style": {
-            // All fixture scenarios share one dispatch and can be compared in one module.
+            // The Browser API client keeps every read and write of API-0001 in one module, and all fixture scenarios share one dispatch.
             "noExcessiveLinesPerFile": "off"
           }
         }
       }
     },
     {
-      "includes": ["frontend/src/views/router.ts", "tools/preview/fixtures.mjs", "tools/preview/server.mjs", "tools/preview/volume.mjs"],
+      "includes": [
+        "frontend/src/views/router.ts",
+        "tools/preview/fixtures.mjs",
+        "tools/preview/server.mjs",
+        "tools/preview/volume.mjs"
+      ],
       "linter": {
         "rules": {
           "complexity": {
@@ -333,7 +375,10 @@
       }
     },
     {
-      "includes": ["frontend/src/views/deployments.ts", "frontend/src/views/rules.ts"],
+      "includes": [
+        "frontend/src/views/deployments.ts",
+        "frontend/src/views/rules.ts"
+      ],
       "linter": {
         "rules": {
           "style": {

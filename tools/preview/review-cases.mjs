@@ -3,6 +3,7 @@ import { reviewTargets } from './fixtures.mjs'
 const tableRows = 'tbody > tr:has(td)'
 const dashboardEntries =
   'pb-stat-tile, li:has(> .reason, > .fact), li:has(> pb-repo-chip)'
+const monitoringEntries = '[aria-labelledby="monitoring"] pb-key-value'
 const repositoryEntries = `.rule-sets > li, ${tableRows}`
 
 // A heavy case renders thousands of entries, so the review sheet measures its frames one at a time.
@@ -292,6 +293,27 @@ const cases = [
     'pb-repository',
     repositoryEntries,
     'Attestation rows and a canonical repository path for another host',
+  ],
+  [
+    'Repository (lenient)',
+    `/repositories/detail${reviewTargets.repositoryLenient}`,
+    'pb-repository',
+    monitoringEntries,
+    'Monitoring section with the lenient mode, its note, who set it and when',
+  ],
+  [
+    'Repository (ignored)',
+    `/repositories/detail${reviewTargets.repositoryIgnored}`,
+    'pb-repository',
+    monitoringEntries,
+    'Monitoring section with the ignored mode, its note, who set it and when',
+  ],
+  [
+    'Repository (archived)',
+    `/repositories/detail${reviewTargets.repositoryArchived}`,
+    'pb-repository',
+    monitoringEntries,
+    'Archived chip next to the heading and the monitoring setting',
   ],
   [
     'Release detail',

@@ -5,6 +5,7 @@ scope:
   - "Lists releases by repository and shows one release."
   - "Lists current deployments grouped by target or repository."
   - "Lists repositories and shows one repository with its completed rule sets and releases."
+  - "Shows and edits a repository's monitoring and archived state."
 out_of_scope:
   - description: "Dashboard overview of repositories."
     owner: COMP-0009
@@ -32,3 +33,4 @@ requirements:
   - REQ-0033
   - REQ-0034
   - REQ-0039
+  - REQ-0042

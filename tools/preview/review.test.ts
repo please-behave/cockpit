@@ -95,7 +95,14 @@ test('the manifest covers every router pattern with a working fixture address', 
         expect(releases?.body, path).not.toEqual([])
         expect(deployments?.body, path).not.toEqual([])
       }
-      expect(respond(`/v1/attestations?${query}`)?.body, path).not.toEqual([])
+      const monitoringOnly = [
+        reviewTargets.repositoryLenient,
+        reviewTargets.repositoryIgnored,
+        reviewTargets.repositoryArchived,
+      ].some((target) => path.endsWith(target))
+      if (!monitoringOnly) {
+        expect(respond(`/v1/attestations?${query}`)?.body, path).not.toEqual([])
+      }
     }
   }
 })

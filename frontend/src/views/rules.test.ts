@@ -22,7 +22,7 @@ afterEach(() => {
 test('keeps control labels regular and inherits that weight for native control values', () => {
   expect(controlStyles.cssText).toMatch(/label\s*\{\s*font-weight: normal/u)
   expect(controlStyles.cssText).toMatch(
-    /input, select, button\s*\{[^}]*font: inherit/u,
+    /input, select, button, textarea\s*\{[^}]*font: inherit/u,
   )
 })
 

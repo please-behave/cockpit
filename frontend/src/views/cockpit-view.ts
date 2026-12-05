@@ -80,6 +80,13 @@ export abstract class CockpitView<T = never> extends LitElement {
       :host {
         display: block;
       }
+
+      .headline {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
+      }
     }
   `
 
@@ -106,6 +113,8 @@ export abstract class CockpitView<T = never> extends LitElement {
   /** A refreshable view reads again periodically and on demand, and reports its state to the shell. */
   protected readonly refreshable: boolean = false
   protected abstract heading(data?: T): string
+  /** A view that defines this keeps its headline and the returned content in one row. */
+  protected headingExtra?(data?: T): TemplateResult | typeof nothing
   protected abstract content(data?: T): TemplateResult
   protected read?(signal: AbortSignal, refresh: boolean): Promise<T>
 
@@ -361,8 +370,13 @@ export abstract class CockpitView<T = never> extends LitElement {
   }
 
   override render() {
+    const headline = html`<h1 tabindex="-1" class=${this.headingVisible ? nothing : 'assistive'}>${this.heading(this.data)}</h1>`
     return html`
-      <h1 tabindex="-1" class=${this.headingVisible ? nothing : 'assistive'}>${this.heading(this.data)}</h1>
+      ${
+        this.headingExtra
+          ? html`<div class="headline">${headline}${this.headingExtra(this.data)}</div>`
+          : headline
+      }
       ${this.content(this.data)}
       ${this.error ? this.renderError(this.error) : nothing}
       ${this.stale ? html`<p role="status">The data could not be refreshed. Showing the last data received.</p>` : nothing}
