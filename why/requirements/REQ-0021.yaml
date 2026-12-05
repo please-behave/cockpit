@@ -31,6 +31,17 @@ description: >-
   shows the ledger-unavailable error with a retry action.
   The page has an entry in the navigation and refreshes by the rule of
   REQ-0020.
+  The page uses REQ-0036 with the keys `overall` (the statuses ERROR, FAIL
+  and PASS), `point` (execution point), `sender` and `repository`. The
+  `sender` key matches the reported sender without the agent, and
+  `repository` takes one value, which a further one replaces. Suggestions for
+  `point` and `sender` come from the loaded pages. The search matches the
+  repository and sender. Filtering happens in the ledger, so every
+  attestation counts, not only the loaded ones: the page sends the filters
+  with each read of CON-0003, and a changed filter reads again from the first
+  page. The execution points, sender, overall and repository cells offer the
+  filter button, with one button per execution point. A filter without
+  matches shows an empty state of its own.
 rationale: >-
   Viewers can find any attestation that was ever reported, not only the latest
   one of each repository.

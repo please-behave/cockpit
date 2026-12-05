@@ -373,6 +373,36 @@ describe('history kept across detail navigation', () => {
     )
   })
 
+  // @verifies REQ-0021.
+  test('reads the first page again for a changed filter and restores the filtered history', async () => {
+    const { app, history } = await openHistory()
+    const options = (filters: object) => [
+      { ...filters, limit: 100 },
+      expect.any(AbortSignal),
+    ]
+    await open(app, '/attestations?sender=ci&overall=PASS&overall=FAIL')
+    expect(app.shadowRoot!.querySelector('pb-history')).toBe(history)
+    await vi.waitFor(() =>
+      expect(attestationPage).toHaveBeenLastCalledWith(
+        ...options({ sender: ['ci'], overall: ['PASS', 'FAIL'] }),
+      ),
+    )
+    await vi.waitFor(() =>
+      expect(history.shadowRoot!.querySelector('pb-data-table')).not.toBeNull(),
+    )
+
+    vi.mocked(attestationPage).mockClear()
+    await open(app, '/attestations/id-3', 'history')
+    await goBack(app)
+    expect(app.shadowRoot!.querySelector('pb-history')).toBe(history)
+    expect(attestationPage).not.toHaveBeenCalled()
+
+    await goBack(app)
+    await vi.waitFor(() =>
+      expect(attestationPage).toHaveBeenLastCalledWith(...options({})),
+    )
+  })
+
   test('discards the kept history after a second detail page', async () => {
     const { app, history } = await openHistory()
     await open(app, '/attestations/id-3', 'history')

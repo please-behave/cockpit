@@ -10,6 +10,8 @@ export interface FilterField {
   fixed?: readonly string[]
   values?: readonly string[]
   preset?: readonly string[]
+  /** The greatest number of values; a further one replaces the oldest. */
+  max?: number
   label?: (value: string) => string
 }
 
@@ -44,14 +46,23 @@ export function readFilters(
       chips.push({ key, value })
     }
   }
-  return { query: params.get('q') ?? '', chips }
+  return { query: params.get('q') ?? '', chips: capped(chips, fields) }
+}
+
+function capped(chips: FilterChip[], fields: readonly FilterField[]) {
+  return fields.reduce((kept, { key, max = Number.POSITIVE_INFINITY }) => {
+    const values = kept.filter((chip) => chip.key === key)
+    const dropped = new Set(values.slice(0, Math.max(0, values.length - max)))
+    return kept.filter((chip) => !dropped.has(chip))
+  }, chips)
 }
 
 export function writeFilters(
   search: string,
   fields: readonly FilterField[],
-  { query, chips }: FilterState,
+  { query, chips: unbounded }: FilterState,
 ) {
+  const chips = capped(unbounded, fields)
   const params = new URLSearchParams(search)
   params.delete('q')
   if (query) {
@@ -93,7 +104,7 @@ export function searchTerms(query: string) {
   return query.toLowerCase().trim().split(termSeparator).filter(Boolean)
 }
 
-export function addFilter(
+function addFilter(
   search: string,
   fields: readonly FilterField[],
   chip: FilterChip,
@@ -107,4 +118,13 @@ export function addFilter(
     state.chips.push(chip)
   }
   return writeFilters(search, fields, state)
+}
+
+export function filterAdded(
+  search: string,
+  fields: readonly FilterField[],
+  chip: FilterChip,
+): FilterChange | undefined {
+  const next = addFilter(search, fields, chip)
+  return next === search ? undefined : { search: next, history: 'push' }
 }

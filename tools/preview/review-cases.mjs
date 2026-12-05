@@ -116,6 +116,20 @@ const cases = [
     'Empty state',
   ],
   [
+    'Attestations (filtered)',
+    '/attestations?overall=FAIL&sender=MacBook&point=pre-commit',
+    'pb-history',
+    tableRows,
+    'Attestation rows matching three filter chips',
+  ],
+  [
+    'Attestations (no match)',
+    '/attestations?q=no-such-sender',
+    'pb-history',
+    'pb-empty-state',
+    'Empty state for a search without matches',
+  ],
+  [
     'Attestations (error)',
     '/attestations?preview=error',
     'pb-history',

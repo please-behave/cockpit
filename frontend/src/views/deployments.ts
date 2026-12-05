@@ -1,10 +1,10 @@
 import { type CSSResult, css, html } from 'lit'
 import { type Deployment, deployments } from '../api/client'
 import {
-  addFilter,
   type FilterChange,
   type FilterChip,
   type FilterField,
+  filterAdded,
   filterValues,
   matchesFilter,
   readFilters,
@@ -163,13 +163,11 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
   }
 
   private addFilter(event: CustomEvent<FilterChip>) {
-    const { fields } = this
-    const search = this.search ?? ''
-    const next = addFilter(search, fields, event.detail)
-    if (next !== search) {
+    const change = filterAdded(this.search ?? '', this.fields, event.detail)
+    if (change) {
       this.dispatchEvent(
         new CustomEvent<FilterChange>('filter-change', {
-          detail: { search: next, history: 'push' },
+          detail: change,
           bubbles: true,
           composed: true,
         }),

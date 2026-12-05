@@ -132,7 +132,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     const [recorded, latest, recent, current, completed] = await Promise.all([
       releases(repository, signal),
       latestAttestations(signal),
-      attestationPage({ repository, limit: historyLimit }, signal),
+      attestationPage({ limit: historyLimit, repository }, signal),
       deployments(signal, repository),
       completedRuleSets(signal),
     ])

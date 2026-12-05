@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ApiError, attestationPage, type Summary } from '../api/client'
 import type { CommitLink } from '../components/pb-commit-link'
 import type { DataTable } from '../components/pb-data-table'
+import type { FilterBar } from '../components/pb-filter-bar'
 import type { ErrorState } from '../components/pb-error-state'
 import type { StatusPill } from '../components/pb-status-pill'
 import type { RelativeTime } from '../components/pb-relative-time'
@@ -557,4 +558,171 @@ test('a failed refresh keeps the loaded entries and shows the notice', async () 
   )
   expect(await rowCount(view)).toBe(100)
   expect(view.shadowRoot!.querySelector('pb-error-state')).toBeNull()
+})
+
+function filterBar(view: HistoryView) {
+  return view.shadowRoot!.querySelector<FilterBar>('pb-filter-bar')!
+}
+
+function listen(view: HistoryView) {
+  const changes: { search: string; history: string }[] = []
+  view.addEventListener('filter-change', (event) =>
+    changes.push((event as CustomEvent).detail),
+  )
+  return changes
+}
+
+// @verifies REQ-0021.
+test('sends the filters of the address to the ledger and keeps them for later pages', async () => {
+  page.mockResolvedValueOnce(range(101, 100)).mockResolvedValue([])
+  const view = new HistoryView()
+  view.search =
+    '?q=widget&sender=ci&sender=bot&point=deploy&overall=FAIL&repository=github.com%2Facme%2Fwidget'
+  document.body.append(view)
+  await vi.waitFor(() => expect(observers.length).toBeGreaterThan(0))
+  const filters = {
+    q: 'widget',
+    sender: ['ci', 'bot'],
+    execution_point: ['deploy'],
+    overall: ['FAIL'],
+    repository: 'github.com/acme/widget',
+  }
+  expect(page).toHaveBeenLastCalledWith(
+    { ...filters, limit: 100 },
+    expect.any(AbortSignal),
+  )
+  await view.updateComplete
+  await reach(view)
+  expect(page).toHaveBeenLastCalledWith(
+    { ...filters, before: 'id-0200', limit: 100 },
+    expect.any(AbortSignal),
+  )
+})
+
+// @verifies REQ-0021.
+test('ignores a search without terms and keeps one repository', async () => {
+  page.mockResolvedValue([])
+  const view = new HistoryView()
+  view.search = '?q=%20&repository=a&repository=b'
+  document.body.append(view)
+  await vi.waitFor(() => expect(page).toHaveBeenCalled())
+  expect(page).toHaveBeenLastCalledWith(
+    { repository: 'b', limit: 100 },
+    expect.any(AbortSignal),
+  )
+})
+
+// @verifies REQ-0021.
+test('reads again from the first page when the filter changes and drops stale pages', async () => {
+  page.mockResolvedValueOnce(range(1, 100))
+  const view = await mount()
+  expect(await rowCount(view)).toBe(100)
+
+  let stale!: AbortSignal
+  page.mockImplementationOnce((_, signal) => {
+    stale = signal!
+    return new Promise(() => {})
+  })
+  const more = observers.at(-1)!
+  more.reach()
+  await vi.waitFor(() => expect(stale).toBeDefined())
+
+  page.mockResolvedValueOnce([summary(500)])
+  view.search = '?overall=PASS'
+  await vi.waitFor(() => expect(rowCount(view)).resolves.toBe(1))
+  expect(stale.aborted).toBe(true)
+  expect(page).toHaveBeenLastCalledWith(
+    { overall: ['PASS'], limit: 100 },
+    expect.any(AbortSignal),
+  )
+  expect(announcement(view)).toBe('All 1 attestation loaded.')
+})
+
+// @verifies REQ-0021.
+test('shows an empty state for a filter without matches and keeps the filter bar', async () => {
+  page.mockResolvedValue([])
+  const view = new HistoryView()
+  view.search = '?sender=nobody'
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(
+      view.shadowRoot!.querySelector('pb-empty-state')?.getAttribute('heading'),
+    ).toBe('No matching attestations'),
+  )
+  expect(filterBar(view)).not.toBeNull()
+})
+
+// @verifies REQ-0021.
+test('declares the filter keys and suggests senders and execution points of the loaded pages', async () => {
+  page.mockResolvedValue([
+    { ...summary(1), sender: 'ci', execution_points: ['deploy', 'build'] },
+    { ...summary(2), sender: 'bot', execution_points: ['build'] },
+  ])
+  const view = await mount()
+  const { fields } = filterBar(view)
+  expect(fields.map(({ key }) => key)).toEqual([
+    'overall',
+    'point',
+    'sender',
+    'repository',
+  ])
+  expect(fields.find(({ key }) => key === 'overall')?.fixed).toEqual([
+    'ERROR',
+    'FAIL',
+    'PASS',
+  ])
+  expect(fields.find(({ key }) => key === 'point')?.values).toEqual([
+    'build',
+    'deploy',
+  ])
+  expect(fields.find(({ key }) => key === 'sender')?.values).toEqual([
+    'bot',
+    'ci',
+  ])
+})
+
+// @verifies REQ-0021.
+test('adds a filter from a cell and replaces the single repository', async () => {
+  page.mockResolvedValue([
+    { ...summary(1), sender: 'ci', execution_points: ['deploy', 'build'] },
+  ])
+  const view = await mount()
+  const changes = listen(view)
+  const buttons = [
+    ...(await tableRoot(view)).querySelectorAll<HTMLButtonElement>(
+      'button.filter-cell',
+    ),
+  ]
+  expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+    'Filter by repository: github.com/acme/widget',
+    'Filter by overall: Fail',
+    'Filter by point: deploy',
+    'Filter by point: build',
+    'Filter by sender: ci',
+  ])
+  view.search = '?repository=github.com%2Fother%2Frepository'
+  await view.updateComplete
+  buttons[0]!.click()
+  buttons[4]!.click()
+  expect(changes).toEqual([
+    {
+      search: '?repository=github.com%2Facme%2Fwidget',
+      history: 'push',
+    },
+    {
+      search: '?repository=github.com%2Fother%2Frepository&sender=ci',
+      history: 'push',
+    },
+  ])
+})
+
+// @verifies REQ-0021.
+test('bounds each repeatable filter to the ledger limit of ten values', async () => {
+  page.mockResolvedValue([])
+  const view = new HistoryView()
+  view.search = `?${Array.from({ length: 12 }, (_, index) => `sender=s${index}`).join('&')}`
+  document.body.append(view)
+  await vi.waitFor(() => expect(page).toHaveBeenCalled())
+  const [{ sender }] = page.mock.lastCall!
+  expect(sender).toEqual(Array.from({ length: 10 }, (_, i) => `s${i + 2}`))
 })

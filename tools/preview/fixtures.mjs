@@ -786,26 +786,73 @@ function limitFrom(params) {
     : undefined
 }
 
+const attestationFilters = ['sender', 'overall', 'execution_point', 'q']
+const overallValues = ['PASS', 'FAIL', 'ERROR']
+const whitespace = /[\s\u0085]+/u
+
+function validFilterValues(params, key) {
+  const values = params.getAll(key)
+  return (
+    values.length <= 10 &&
+    values.every(
+      (value) =>
+        value.length > 0 &&
+        [...value].length <= 256 &&
+        !value.includes('\0') &&
+        (key !== 'overall' || overallValues.includes(value)) &&
+        (key !== 'q' || value.split(whitespace).some(Boolean)),
+    )
+  )
+}
+
+function matchesFilters(summary, params) {
+  const any = (key, test) => {
+    const values = params.getAll(key)
+    return values.length === 0 || values.some(test)
+  }
+  return (
+    any('sender', (value) => summary.sender === value) &&
+    any('overall', (value) => summary.overall === value) &&
+    any('execution_point', (value) =>
+      summary.execution_points.includes(value),
+    ) &&
+    any('q', (value) =>
+      value
+        .split(whitespace)
+        .filter(Boolean)
+        .every((term) =>
+          `${summary.repository}\n${summary.sender}`
+            .toLowerCase()
+            .includes(term.toLowerCase()),
+        ),
+    )
+  )
+}
+
 function attestations(params, entries = history) {
   const limit = limitFrom(params)
   const before = params.get('before')
   const repository = params.get('repository')
-  const allowed = ['limit', 'before', 'repository', 'preview']
+  const single = ['limit', 'before', 'repository', 'preview']
   if (
     limit === undefined ||
     repository === '' ||
     repository?.includes('\0') ||
     (before !== null && !uuidPattern.test(before)) ||
     [...params.keys()].some(
-      (key) => !allowed.includes(key) || params.getAll(key).length !== 1,
-    )
+      (key) =>
+        !(single.includes(key) || attestationFilters.includes(key)) ||
+        (single.includes(key) && params.getAll(key).length !== 1),
+    ) ||
+    !attestationFilters.every((key) => validFilterValues(params, key))
   ) {
     return code(400, 'invalid_query')
   }
   const page = entries.filter(
     (summary) =>
       (before === null || summary.id < before) &&
-      (repository === null || summary.repository === repository),
+      (repository === null || summary.repository === repository) &&
+      matchesFilters(summary, params),
   )
   return json(200, page.slice(0, limit))
 }

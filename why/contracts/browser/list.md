@@ -14,10 +14,18 @@ in [Attestation](attestation.md). The `sender` and `agent` are untrusted text.
 | `limit` | The greatest number of summaries to return, an integer from 1 to 200. The ledger defaults it to 100. |
 | `before` | A UUID. Only attestations with a smaller identifier are returned. Without it the page starts at the newest attestation. |
 | `repository` | A URL-encoded normalized repository identity. Only attestations with the exact stored identity match. Omit it to include all repositories. |
+| `sender` | The exact stored sender. Repeatable. |
+| `overall` | `PASS`, `FAIL` or `ERROR`. Repeatable. |
+| `execution_point` | Matches attestations whose execution points include the value. Repeatable. |
+| `q` | Text whose whitespace-separated terms must all occur, ignoring case, in the repository or sender. Repeatable. |
+
+A repeatable parameter given more than once matches any of its values, and
+different parameters must all match. The ledger applies the filters before
+the page limit.
 
 Cockpit forwards the query to the ledger unchanged and does not validate it. A
 reader pages by passing the identifier of the last summary it received as
-`before` and retaining the same `repository` filter when present. A page
+`before` and retaining the same filters when present. A page
 with fewer summaries than `limit` is the last one.
 
 The [session, headers and errors](latest.md#session-headers-and-errors) apply

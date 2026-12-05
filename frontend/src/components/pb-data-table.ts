@@ -15,8 +15,10 @@ export interface DataTableRow {
   /** Unique within the table and stable across updates. */
   key: string
   cells: readonly (string | TemplateResult)[]
-  /** Filter values by key. A cell offers one when its column declares the key. */
-  filters?: Readonly<Record<string, DataTableFilter>>
+  /** Filter values by key. A cell offers a button per value when its column declares the key. */
+  filters?: Readonly<
+    Record<string, DataTableFilter | readonly DataTableFilter[]>
+  >
 }
 
 export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
@@ -390,15 +392,19 @@ export class DataTable<
 
   private cell(row: Row, column: DataTableColumn<Row>, index: number) {
     const content = row.cells[index]
-    const filter = column.filterKey && row.filters?.[column.filterKey]
-    if (!(column.filterKey && filter)) {
+    const declared = column.filterKey && row.filters?.[column.filterKey]
+    const filters = declared ? [declared].flat() : []
+    if (!(column.filterKey && filters.length > 0)) {
       return content
     }
     const { filterKey } = column
-    const text = `Filter by ${filterKey}: ${filter.label ?? filter.value}`
-    return html`<span class="filterable"><span class="value">${content}</span><button
-      type="button" class="filter-cell" aria-label=${text} title=${text}
-      @click=${() => this.addFilter(filterKey, filter.value)}><pb-icon name="filter"></pb-icon></button></span>`
+    return html`<span class="filterable"><span class="value">${content}</span>${filters.map(
+      (filter) => {
+        const text = `Filter by ${filterKey}: ${filter.label ?? filter.value}`
+        return html`<button type="button" class="filter-cell" aria-label=${text} title=${text}
+          @click=${() => this.addFilter(filterKey, filter.value)}><pb-icon name="filter"></pb-icon></button>`
+      },
+    )}</span>`
   }
 
   private sortDirection(column: DataTableColumn<Row>, index: number) {

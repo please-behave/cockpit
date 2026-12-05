@@ -327,21 +327,21 @@ export interface PageOptions {
   before?: string
   limit?: number
   repository?: string
+  q?: string
+  sender?: readonly string[]
+  overall?: readonly string[]
+  execution_point?: readonly string[]
 }
 
 export function attestationPage(
-  { before, limit, repository }: PageOptions,
+  options: PageOptions,
   signal: AbortSignal,
 ): Promise<Summary[]> {
   const query = new URLSearchParams()
-  if (limit !== undefined) {
-    query.set('limit', String(limit))
-  }
-  if (before !== undefined) {
-    query.set('before', before)
-  }
-  if (repository !== undefined) {
-    query.set('repository', repository)
+  for (const [key, value] of Object.entries(options)) {
+    for (const item of [value ?? []].flat()) {
+      query.append(key, String(item))
+    }
   }
   const suffix = query.size > 0 ? `?${query}` : ''
   return read(`/v1/attestations${suffix}`, signal, 'invalid_query')

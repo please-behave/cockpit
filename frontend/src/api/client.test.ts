@@ -144,11 +144,23 @@ test('reads one page of the list with the given query', async () => {
 
   await expect(attestationPage({}, signal)).resolves.toEqual([])
   await attestationPage({ limit: 5 }, signal)
-  await attestationPage({ before: 'a b', limit: 200 }, signal)
+  await attestationPage({ limit: 200, before: 'a b' }, signal)
+  await attestationPage(
+    {
+      limit: 100,
+      repository: 'github.com/a/b',
+      q: 'two terms',
+      sender: ['ci', 'bot'],
+      overall: ['PASS'],
+      execution_point: ['pre-push', 'deploy'],
+    },
+    signal,
+  )
   expect(fetch.mock.calls.map((call) => call[0])).toEqual([
     '/v1/attestations',
     '/v1/attestations?limit=5',
     '/v1/attestations?limit=200&before=a+b',
+    '/v1/attestations?limit=100&repository=github.com%2Fa%2Fb&q=two+terms&sender=ci&sender=bot&overall=PASS&execution_point=pre-push&execution_point=deploy',
   ])
 })
 

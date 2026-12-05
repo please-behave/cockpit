@@ -109,7 +109,10 @@ export class CockpitApp extends LitElement {
       case 'dashboard':
         return html`<pb-dashboard .search=${route.search}></pb-dashboard>`
       case 'history':
-        return this.restored ?? html`<pb-history></pb-history>`
+        return (
+          this.restored ??
+          html`<pb-history .search=${route.search}></pb-history>`
+        )
       case 'detail':
         return (
           this.restored ??
@@ -164,6 +167,7 @@ export class CockpitApp extends LitElement {
       key = `${route.view}?${route.search}`
     } else if (
       route.view === 'dashboard' ||
+      route.view === 'history' ||
       route.view === 'rules' ||
       route.view === 'deployments'
     ) {

@@ -112,6 +112,63 @@ test('serves hook-point attestations with and without a commit and an agent', ()
   }
 })
 
+test('filters the attestation history like the ledger read', () => {
+  const page = (query: string) =>
+    body<Summary[]>(`${fixtureTargets.history}?${query}`)
+  const read = (query: string) => page(`limit=200&${query}`)
+  const all = read('')
+  const senders = read('sender=MacBook&sender=workstation-ben')
+  expect(senders.length).toBeGreaterThan(0)
+  expect(
+    senders.every((summary) =>
+      ['MacBook', 'workstation-ben'].includes(summary.sender),
+    ),
+  ).toBe(true)
+  const failing = read('sender=MacBook&sender=workstation-ben&overall=FAIL')
+  expect(failing.length).toBeLessThan(senders.length)
+  expect(failing.every((summary) => summary.overall === 'FAIL')).toBe(true)
+  const points = read('execution_point=release')
+  expect(
+    points.every((summary) => summary.execution_points.includes('release')),
+  ).toBe(true)
+  expect(points.length).toBeGreaterThan(0)
+  const text = read('q=MACBOOK+widget')
+  expect(text.length).toBeGreaterThan(0)
+  expect(
+    text.every(
+      (summary) =>
+        summary.sender === 'MacBook' && summary.repository.includes('widget'),
+    ),
+  ).toBe(true)
+  expect(read('q=no-such-sender')).toEqual([])
+  expect(all.length).toBeGreaterThan(senders.length)
+
+  const paged: Summary[] = []
+  let next = page('overall=PASS&limit=7')
+  paged.push(...next)
+  while (next.length === 7) {
+    next = page(`overall=PASS&limit=7&before=${next.at(-1)!.id}`)
+    paged.push(...next)
+  }
+  expect(paged.map((summary) => summary.id)).toEqual(
+    read('overall=PASS').map((summary) => summary.id),
+  )
+})
+
+test('rejects invalid attestation filters', () => {
+  const status = (query: string) =>
+    respond(`${fixtureTargets.history}?${query}`)!.status
+  expect(status('overall=WARN')).toBe(400)
+  expect(status('sender=')).toBe(400)
+  expect(status('q=+')).toBe(400)
+  expect(status('sender=%00')).toBe(400)
+  const eleven = Array.from({ length: 11 }, (_, index) => `sender=s${index}`)
+  expect(status(eleven.join('&'))).toBe(400)
+  expect(status('limit=1&limit=2')).toBe(400)
+  expect(status('unknown=1')).toBe(400)
+  expect(status('sender=a&sender=b&sender=a')).toBe(200)
+})
+
 test('keeps the repository overview on check attestations', () => {
   const { repositories } = body<RepositoryOverview>(
     fixtureTargets.repositoryOverview,

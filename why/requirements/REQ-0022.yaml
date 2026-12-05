@@ -5,7 +5,7 @@ description: >-
   The history loads 100 attestations first and a further page of 100 whenever
   the end of the loaded rows comes within one viewport height of the visible
   area, measured against the page viewport. Each page asks for the attestations
-  before the last loaded one. A page with fewer than 100 attestations ends
+  before the last loaded one and passes the filters of REQ-0021 unchanged. A page with fewer than 100 attestations ends
   the list. The loading message is visible while a further page loads. The
   end of the list has no visible message. An attestation that arrives twice
   is shown once. A failed page keeps the loaded rows and shows an inline error
@@ -16,7 +16,8 @@ description: >-
   bounds of the resulting page. A visually hidden status announces the loaded
   and end states to assistive technology. While the detail page opened from
   the history is shown, the router keeps the history with its loaded pages in
-  memory. Going back through the browser history attaches it
+  memory under the filters that were active. Going back to that address
+  restores the filtered list; another filter selection reads again. Going back through the browser history attaches it
   again at the same page scroll position without a request. The menu entry
   `Attestations`, another view or a second detail page discards it, and a kept
   history makes no requests while detached.

@@ -3,7 +3,7 @@ import type { FilterChange } from '../components/filter-state'
 
 export type Route =
   | { view: 'dashboard'; search: string }
-  | { view: 'history' }
+  | { view: 'history'; search: string }
   | { view: 'repositories' }
   | { view: 'releases' }
   | { view: 'deployments'; search: string }
@@ -102,7 +102,7 @@ export function routeFor(location: string): Route {
     return { view: 'dashboard', search }
   }
   if (path === routePatterns.history) {
-    return { view: 'history' }
+    return { view: 'history', search }
   }
   if (path === routePatterns.repositories) {
     return { view: 'repositories' }

@@ -248,6 +248,9 @@ async fn reads_a_page_of_the_list_with_the_given_query() {
                     json!([summary(OTHER_ID, "org/second")]).to_string(),
                 ),
                 Some("limit=1&before=x") => (StatusCode::OK, "[]".to_owned()),
+                Some("sender=ci&sender=bot&overall=FAIL&execution_point=pre-push&q=a+b") => {
+                    (StatusCode::OK, "[]".to_owned())
+                }
                 Some(_) => (StatusCode::BAD_REQUEST, String::new()),
             }
         }),
@@ -262,6 +265,15 @@ async fn reads_a_page_of_the_list_with_the_given_query() {
     assert_eq!(
         ledger
             .list_response(Some("limit=1&before=x"))
+            .await
+            .unwrap(),
+        "[]".as_bytes()
+    );
+    assert_eq!(
+        ledger
+            .list_response(Some(
+                "sender=ci&sender=bot&overall=FAIL&execution_point=pre-push&q=a+b"
+            ))
             .await
             .unwrap(),
         "[]".as_bytes()
