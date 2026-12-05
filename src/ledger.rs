@@ -94,6 +94,7 @@ enum Endpoint<'a> {
     LatestReleases,
     ReleaseHistory,
     ReleaseDetail,
+    CommitDetail,
     Deployments,
 }
 
@@ -115,6 +116,7 @@ impl Endpoint<'_> {
             Self::ReleaseDetail => "CON-0019",
             Self::Deployments => "CON-0022",
             Self::RepositoryOverview => "CON-0024",
+            Self::CommitDetail => "CON-0026",
         }
     }
 }
@@ -214,6 +216,10 @@ impl LedgerClient {
         self.read(Endpoint::ReleaseDetail, query).await
     }
 
+    pub async fn commit_detail_response(&self, query: Option<&str>) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::CommitDetail, query).await
+    }
+
     pub async fn deployments_response(&self, query: Option<&str>) -> Result<Bytes, ReadError> {
         self.read(Endpoint::Deployments, query).await
     }
@@ -247,6 +253,7 @@ impl LedgerClient {
             Endpoint::LatestReleases => "/v1/releases/latest",
             Endpoint::ReleaseHistory => "/v1/releases",
             Endpoint::ReleaseDetail => "/v1/releases/detail",
+            Endpoint::CommitDetail => "/v1/commits/detail",
             Endpoint::Deployments => "/v1/deployments",
         });
         if let Endpoint::Attestation(id) = endpoint {
@@ -289,6 +296,7 @@ impl LedgerClient {
                 | Endpoint::LatestReleases
                 | Endpoint::ReleaseHistory
                 | Endpoint::ReleaseDetail
+                | Endpoint::CommitDetail
                 | Endpoint::Deployments,
             ) => Err(ReadError::InvalidQuery),
             (StatusCode::NOT_FOUND, Endpoint::ReleaseDetail) => Err(ReadError::ReleaseNotFound),

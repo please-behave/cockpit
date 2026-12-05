@@ -502,6 +502,7 @@ async fn authenticated_page_requests_return_the_embedded_shell() {
         "/releases/repository?repository=github.com%2Fteam%2Fapp",
         "/repositories/detail?repository=github.com%2Fteam%2Fapp",
         "/releases/detail?repository=github.com%2Fteam%2Fapp&version=v1",
+        "/commits/detail?repository=github.com%2Fteam%2Fapp&commit=abc",
         "/rules/detail?source=github.com%2Forg%2Frules&path=checks%2Fexample&id=example",
         "/future/view?query=1",
     ] {
@@ -1360,6 +1361,105 @@ async fn browser_release_detail_preserves_the_ledger_response_and_maps_errors() 
     ] {
         let response = site
             .get(path)
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap();
+        assert_api_error(response, status, code).await;
+    }
+}
+
+// @verifies REQ-0012, REQ-0013, REQ-0038.
+#[tokio::test]
+async fn browser_commit_detail_requires_session_and_validates_released_schema() {
+    let commit = "a".repeat(40);
+    let query = format!("repository=github.com%2Fteam%2Fapp&commit={commit}");
+    let mut direct = reported_summary(
+        "5f7ff5b5-1c85-4c80-bd0d-f9b0a38fdc6a",
+        "github.com/team/app",
+        "check",
+        "PASS",
+    );
+    direct["commit"] = json!(commit);
+    direct["results"] = json!([{
+        "id": "run-1", "kind": "review", "status": "PASS",
+        "verification": {"status": "unverified", "reason": "unregistered"}
+    }]);
+    let mut linked = direct.clone();
+    linked["id"] = json!("2f7ff5b5-1c85-4c80-bd0d-f9b0a38fdc6a");
+    linked["execution_points"] = json!(["pre-commit"]);
+    linked.as_object_mut().unwrap().remove("commit");
+    linked["linked_commit"] = json!(commit);
+    let body = format!("[ {direct}, {linked} ]");
+    let upstream = body.clone();
+    let malformed = json!([reported_summary(
+        "5f7ff5b5-1c85-4c80-bd0d-f9b0a38fdc6a",
+        "github.com/team/app",
+        "check",
+        "PASS",
+    )])
+    .to_string();
+    let path = format!("/v1/commits/detail?{query}");
+    let site = TestSite::start_with_ledger(Router::new().route(
+        "/v1/commits/detail",
+        get(move |RawQuery(actual): RawQuery| async move {
+            match actual.as_deref() {
+                Some(actual) if actual == query => (StatusCode::OK, upstream),
+                Some(actual) if actual.starts_with("repository=unknown&commit=") => {
+                    (StatusCode::OK, "[]".into())
+                }
+                Some(actual) if actual.starts_with("repository=broken&commit=") => {
+                    (StatusCode::OK, malformed)
+                }
+                _ => (StatusCode::BAD_REQUEST, String::new()),
+            }
+        }),
+    ))
+    .await;
+    assert_api_error(
+        site.get(&path).send().await.unwrap(),
+        StatusCode::UNAUTHORIZED,
+        "unauthorized",
+    )
+    .await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+
+    for (path, expected) in [
+        (path, body.as_str()),
+        (
+            format!("/v1/commits/detail?repository=unknown&commit={commit}"),
+            "[]",
+        ),
+    ] {
+        let response = site
+            .get(&path)
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_api_headers(&response);
+        assert_eq!(response.text().await.unwrap(), expected);
+    }
+    for (path, status, code) in [
+        (
+            format!("/v1/commits/detail?repository=broken&commit={commit}"),
+            StatusCode::SERVICE_UNAVAILABLE,
+            "ledger_unavailable",
+        ),
+        (
+            "/v1/commits/detail?repository=unknown".into(),
+            StatusCode::BAD_REQUEST,
+            "invalid_query",
+        ),
+        (
+            format!("/v1/commits/detail?repository=x&commit={commit}&commit={commit}"),
+            StatusCode::BAD_REQUEST,
+            "invalid_query",
+        ),
+    ] {
+        let response = site
+            .get(&path)
             .header(header::COOKIE, &session)
             .send()
             .await

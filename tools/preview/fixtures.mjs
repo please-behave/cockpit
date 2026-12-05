@@ -445,6 +445,51 @@ for (let number = total; number >= 1; number -= 1) {
   details.set(summary.id, { ...summary, results: entry.results })
 }
 
+const commitRepository = 'github.com/acme/widget'
+const commitId = sha('e')
+const fullCommitId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu
+const directCommitEntry = {
+  repository: commitRepository,
+  commit: commitId,
+  points: ['check'],
+  overall: 'PASS',
+  results: verifiedResults,
+}
+const directCommitAttestation = summarize(
+  directCommitEntry,
+  uuid(total + 1),
+  now,
+)
+details.set(directCommitAttestation.id, {
+  ...directCommitAttestation,
+  results: directCommitEntry.results,
+})
+
+function commitDetail(params) {
+  const repository = params.get('repository')
+  const commit = params.get('commit')
+  if (
+    params.size !== 2 ||
+    !repository ||
+    repository.includes('\0') ||
+    !commit ||
+    !fullCommitId.test(commit)
+  ) {
+    return code(400, 'invalid_query')
+  }
+  const matches = [directCommitAttestation, ...history].filter(
+    (entry) =>
+      entry.repository === repository &&
+      (entry.commit === commit || entry.linked_commit === commit),
+  )
+  return json(
+    200,
+    matches
+      .slice(0, 100)
+      .map((entry) => ({ ...entry, results: details.get(entry.id).results })),
+  )
+}
+
 const latest = history
   .slice(0, newest.length)
   .filter((summary) => summary.commit)
@@ -1470,6 +1515,9 @@ function fixtureResponse({ pathname, searchParams }) {
   if (pathname === '/v1/releases/latest' || pathname === '/v1/releases') {
     return releasePage(searchParams, pathname.endsWith('/latest'))
   }
+  if (pathname === '/v1/commits/detail') {
+    return commitDetail(searchParams)
+  }
   if (pathname === '/v1/releases/detail') {
     return releaseDetail(searchParams)
   }
@@ -1561,6 +1609,8 @@ export const reviewTargets = {
   repositoryHooks: `?${new URLSearchParams({ repository: 'github.com/acme/widget' })}`,
   repositoryLong: `?${new URLSearchParams({ repository: `github.com/${longOwner}/${longName}` })}`,
   repositoryOtherHost: `?${new URLSearchParams({ repository: 'gitlab.com/acme/elsewhere' })}`,
+  commit: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: commitId })}`,
+  commitUnknown: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: sha('f') })}`,
   release: `/v1/releases/detail?${new URLSearchParams({ repository: releaseRepository, version: '2.0' })}`,
   attestation: `/v1/attestations/${uuid(130)}`,
   attestationPassed: fixtureTargets.details[1],

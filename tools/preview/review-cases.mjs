@@ -158,6 +158,20 @@ const cases = [
     tableRows,
     'Rule result rows with long identifiers',
   ],
+  [
+    'Commit detail',
+    reviewTargets.commit.slice(3),
+    'pb-commit',
+    `.execution-points li, ${tableRows}`,
+    'Direct and linked attestation entries and their rule result rows',
+  ],
+  [
+    'Commit detail (unknown)',
+    reviewTargets.commitUnknown.slice(3),
+    'pb-commit',
+    'pb-empty-state',
+    'Empty state',
+  ],
   ['Releases', '/releases', 'pb-releases', tableRows, 'Release rows'],
   [
     'Releases (empty)',

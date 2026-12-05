@@ -60,8 +60,7 @@ export interface Summary {
   result_count: number
 }
 
-export interface Attestation extends Summary {
-  rule_sets?: BoundRuleSet[]
+export interface CommitAttestation extends Summary {
   results: {
     id: string
     name?: string
@@ -71,6 +70,10 @@ export interface Attestation extends Summary {
     verification: Verification
     rule?: RuleIdentity & { version?: string }
   }[]
+}
+
+export interface Attestation extends CommitAttestation {
+  rule_sets?: BoundRuleSet[]
 }
 
 type Verification =
@@ -229,6 +232,7 @@ type ApiErrorCode =
   | 'rule_not_found'
   | 'rule_set_not_found'
   | 'release_not_found'
+  | 'invalid_commit'
   | 'invalid_release'
   | 'invalid_rule_set_identity'
   | 'invalid_identifier'
@@ -253,17 +257,11 @@ const requestTimeout = 10_000
 async function read<T>(
   path: string,
   signal: AbortSignal,
-  badRequest:
-    | 'invalid_identifier'
-    | 'invalid_query'
-    | 'invalid_release'
-    | 'invalid_rule_identity'
-    | 'invalid_rule_set_identity' = 'invalid_identifier',
-  notFound:
-    | 'attestation_not_found'
-    | 'release_not_found'
-    | 'rule_not_found'
-    | 'rule_set_not_found' = 'attestation_not_found',
+  badRequest: Extract<ApiErrorCode, `invalid_${string}`> = 'invalid_identifier',
+  notFound: Extract<
+    ApiErrorCode,
+    `${string}_not_found`
+  > = 'attestation_not_found',
 ): Promise<T> {
   const deadline = new AbortController()
   const timeout = window.setTimeout(() => deadline.abort(), requestTimeout)
@@ -461,6 +459,15 @@ export async function deployments(
     cursors.add(cursor)
     query.set('before', cursor)
   }
+}
+
+export function getCommitDetail(
+  repository: string,
+  commit: string,
+  signal: AbortSignal,
+): Promise<CommitAttestation[]> {
+  const query = new URLSearchParams({ repository, commit })
+  return read(`/v1/commits/detail?${query}`, signal, 'invalid_commit')
 }
 
 export function getRelease(

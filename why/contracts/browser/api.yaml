@@ -72,3 +72,8 @@ contracts:
     document: repository-overview.md
     schema: repository-overview.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0019, REQ-0020]
+  - id: CON-0015
+    name: Commit Detail
+    document: commit-detail.md
+    schema: commit-detail.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0037, REQ-0038]

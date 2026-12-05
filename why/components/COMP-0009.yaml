@@ -1,10 +1,11 @@
 id: COMP-0009
 name: Attestation and Dashboard Views
-purpose: "Shows reported attestations: the repository dashboard, the history and the detail of one attestation."
+purpose: "Shows reported attestations: the repository dashboard, the history and the details of attestations and commits."
 scope:
   - "Lists the latest attestations and the repository dashboard with its refresh."
   - "Loads attestation history incrementally."
   - "Shows one attestation with its rules, verification and linked registered versions."
+  - "Shows the attestations and results associated with a commit."
   - "Provides the base class that all views share for loading and error states."
 out_of_scope:
   - description: "Rule and rule set pages."
@@ -27,6 +28,8 @@ files:
   - frontend/src/repository-health.ts
   - frontend/src/repository-map-preview.ts
   - frontend/src/views/cockpit-view.ts
+  - frontend/src/views/attestation-results.ts
+  - frontend/src/views/commit.ts
   - frontend/src/views/dashboard.ts
   - frontend/src/views/detail.ts
   - frontend/src/views/history.ts
@@ -51,3 +54,4 @@ requirements:
   - REQ-0024
   - REQ-0027
   - REQ-0028
+  - REQ-0037

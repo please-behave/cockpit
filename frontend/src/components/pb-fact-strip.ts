@@ -2,7 +2,7 @@ import { css, html, LitElement, type TemplateResult } from 'lit'
 import { linkStyles } from '../styles/links'
 
 export interface Fact {
-  term: string
+  term: string | TemplateResult
   description: string | TemplateResult
 }
 

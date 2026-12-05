@@ -1,20 +1,18 @@
-import { css, html, nothing, type CSSResult } from 'lit'
+import { type CSSResult, css, html, nothing } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import {
   ApiError,
-  getAttestation,
-  registeredRuleSetVersions,
   type Attestation,
   type BoundRuleSet,
+  getAttestation,
   type RegisteredRuleSetVersion,
   type RuleIdentity,
+  registeredRuleSetVersions,
 } from '../api/client'
-import { kindTone } from '../components/pb-badge'
 import '../components/pb-commit-link'
 import type {
   DataTableColumn,
   DataTableGroup,
-  DataTableRow,
 } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-fact-strip'
@@ -25,13 +23,10 @@ import {
   repositoryReference,
   repositoryReferenceStyles,
 } from '../components/repository-reference'
-import { versionedName } from '../components/pb-rule-set-chip'
 import '../components/pb-tooltip'
 import {
   explainValue,
-  kindExplanations,
   overallExplanations,
-  statusExplanations,
   verificationExplanations,
 } from '../components/value-explanations'
 import {
@@ -39,28 +34,18 @@ import {
   reportedSender,
   senderLabel,
 } from '../reported-attestation'
+import {
+  type Result,
+  type ResultRow,
+  resultColumns,
+  resultRow,
+  teaser,
+} from './attestation-results'
 import { CockpitView } from './cockpit-view'
-import { followHistoryBack, rulePath, ruleSetPath } from './router'
-
-type Result = Attestation['results'][number]
-type ResultRow = DataTableRow & { result: Result }
+import { followHistoryBack, ruleSetPath } from './router'
 
 const columns: DataTableColumn<ResultRow>[] = [
-  {
-    label: 'Rule',
-    part: 'rule-name',
-    compare: (a, b) => ruleLabel(a.result).localeCompare(ruleLabel(b.result)),
-  },
-  {
-    label: 'Kind',
-    mode: 'content',
-    compare: (a, b) => a.result.kind.localeCompare(b.result.kind),
-  },
-  {
-    label: 'Status',
-    mode: 'content',
-    compare: (a, b) => a.result.status.localeCompare(b.result.status),
-  },
+  ...resultColumns,
   {
     label: 'Verification',
     mode: 'content',
@@ -77,57 +62,6 @@ function verificationCell(verification: Result['verification']) {
     verificationExplanations,
     verified ? 'verified' : verification.reason,
   )
-}
-
-function hasRegisteredVersion(result: Result) {
-  return (
-    Boolean(result.rule?.version) &&
-    !(
-      result.verification.status === 'unverified' &&
-      result.verification.reason === 'unregistered'
-    )
-  )
-}
-
-function ruleLabel(result: Result) {
-  const name =
-    hasRegisteredVersion(result) && result.name
-      ? result.name
-      : (result.rule?.id ?? result.id)
-  return versionedName(name, result.rule?.version)
-}
-
-const teaserLimit = 160
-
-function teaser(description?: string) {
-  const text = description?.trim().replace(/\s+/gu, ' ')
-  if (!text) {
-    return
-  }
-  const characters = Array.from(text)
-  return characters.length > teaserLimit
-    ? `${characters
-        .slice(0, teaserLimit - 1)
-        .join('')
-        .trimEnd()}…`
-    : text
-}
-
-function ruleCell(result: Result) {
-  const label = ruleLabel(result)
-  const { rule } = result
-  if (!rule?.version) {
-    return label
-  }
-  const description = teaser(result.description)
-  const value = hasRegisteredVersion(result)
-    ? html`<a data-route href=${rulePath(rule, rule.version)} aria-description=${ifDefined(description)}>${label}</a>`
-    : description
-      ? html`<span tabindex="0" aria-description=${description}>${label}</span>`
-      : label
-  return description
-    ? html`<pb-tooltip external-trigger .description=${description}>${value}</pb-tooltip>`
-    : value
 }
 
 type ResultGroup = DataTableGroup<ResultRow> & { rows: ResultRow[] }
@@ -183,24 +117,8 @@ function resultGroups({ attestation, sets }: Detail): ResultGroup[] {
       sets.length > 0 && result.rule?.source === attestation.repository
         ? local
         : unassigned
-    const row: ResultRow = {
-      result,
-      key: String(index),
-      cells: [
-        ruleCell(result),
-        explainValue(
-          html`<pb-badge tone=${ifDefined(kindTone(result.kind))}>${result.kind}</pb-badge>`,
-          kindExplanations,
-          result.kind,
-        ),
-        explainValue(
-          html`<pb-status-pill .status=${result.status}></pb-status-pill>`,
-          statusExplanations,
-          result.status,
-        ),
-        verificationCell(result.verification),
-      ],
-    }
+    const row = resultRow(result, index)
+    row.cells = [...row.cells, verificationCell(result.verification)]
     for (const group of memberships ?? [fallback]) {
       group.rows.push(row)
     }

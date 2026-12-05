@@ -9,6 +9,7 @@ export type Route =
   | { view: 'repository'; repository: string }
   | { view: 'release'; repository: string; version: string }
   | { view: 'detail'; id: string }
+  | { view: 'commit'; repository: string; commit: string }
   | { view: 'rules'; search: string }
   | { view: 'rule' | 'rule-set'; search: string; version: string | null }
   | { view: 'not-found' }
@@ -16,12 +17,27 @@ export type Route =
 export interface AttestationOrigin {
   attestationPath: string
 }
-export type Origin = 'dashboard' | 'history' | AttestationOrigin
+export interface CommitOrigin {
+  commitFrom: string
+}
+
+export type Origin = 'dashboard' | 'history' | AttestationOrigin | CommitOrigin
+
+function commitOriginView(path: string) {
+  const { view } = routeFor(path)
+  return view === 'detail' || view === 'history' || view === 'repository'
+    ? view
+    : undefined
+}
 
 function originOf(state: unknown): Origin | undefined {
   const origin = (state as { origin?: unknown } | null)?.origin
   if (origin === 'dashboard' || origin === 'history') {
     return origin
+  }
+  const commitFrom = (origin as Partial<CommitOrigin> | null)?.commitFrom
+  if (typeof commitFrom === 'string' && commitOriginView(commitFrom)) {
+    return { commitFrom }
   }
   const path = (origin as Partial<AttestationOrigin> | null)?.attestationPath
   if (typeof path === 'string' && routeFor(path).view === 'detail') {
@@ -65,6 +81,7 @@ export const routePatterns = {
   repository: '/repositories/detail',
   repositoryReleaseHistory: '/releases/repository',
   release: '/releases/detail',
+  commit: '/commits/detail',
   rules: '/rules',
   rule: '/rules/detail',
   ruleSet: '/rule-sets/detail',
@@ -95,6 +112,14 @@ export function routeFor(location: string): Route {
     const repository = params.get('repository')
     if (repository && params.size === 1) {
       return { view: 'repository', repository }
+    }
+  }
+  if (path === routePatterns.commit) {
+    const params = new URLSearchParams(search)
+    const repository = params.get('repository')
+    const commit = params.get('commit')
+    if (repository && commit && params.size === 2) {
+      return { view: 'commit', repository, commit }
     }
   }
   if (path === routePatterns.release) {
@@ -232,7 +257,7 @@ export class Router {
     ) {
       return
     }
-    window.history.pushState(this.stateFor(url.pathname), '', url)
+    window.history.pushState(this.stateFor(url.pathname + url.search), '', url)
     this.pop(false)
     window.scrollTo(0, 0)
   }
@@ -246,6 +271,9 @@ export class Router {
       (current === 'dashboard' || current === 'history')
     ) {
       return { origin: current }
+    }
+    if (next === 'commit' && commitOriginView(from)) {
+      return { origin: { commitFrom: from } }
     }
     if (next === 'rule' && current === 'detail') {
       return { origin: { attestationPath: from } }

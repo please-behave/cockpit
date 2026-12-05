@@ -1,20 +1,26 @@
 import { expect, test } from 'vitest'
 import type {
   Attestation,
+  CommitAttestation,
   Deployment,
   RegisteredRule,
   RegisteredRuleSet,
   RegisteredRuleSetVersion,
   RegisteredVersion,
+  ReleaseDetail,
+  ReleaseSummary,
   RepositoryOverview,
   RepositoryRuleSets,
   RuleSetCompliance,
-  ReleaseDetail,
-  ReleaseSummary,
   Summary,
 } from '../../frontend/src/api/client'
 import { repositoryHealth } from '../../frontend/src/repository-health'
-import { fixtureTargets, respond, statusPillLabels } from './fixtures.mjs'
+import {
+  fixtureTargets,
+  respond,
+  reviewTargets,
+  statusPillLabels,
+} from './fixtures.mjs'
 
 const isString = (value: unknown): value is string => typeof value === 'string'
 const isCount = (value: unknown) =>
@@ -590,6 +596,32 @@ test('serves paged release summaries and repository history in the client shape'
   )
   expect(body<ReleaseSummary[]>('/v1/releases?repository=unknown')).toEqual([])
   expect(respond('/v1/releases/latest?before=invalid')?.status).toBe(400)
+})
+
+test('serves commit detail with direct and linked attestation results', () => {
+  const entries = body<CommitAttestation[]>(reviewTargets.commit)
+  const { searchParams } = new URL(
+    reviewTargets.commit,
+    'https://preview.example',
+  )
+  const commit = searchParams.get('commit')
+  expect(entries.some((entry) => entry.commit === commit)).toBe(true)
+  expect(
+    entries.some((entry) => !entry.commit && entry.linked_commit === commit),
+  ).toBe(true)
+  for (const entry of entries) {
+    expectSummary(entry)
+    expect(entry.repository).toBe(searchParams.get('repository'))
+    expect([entry.commit, entry.linked_commit]).toContain(commit)
+    expect(entry.results).toHaveLength(entry.result_count)
+    expect(entry.results).toEqual(
+      body<Attestation>(`/v1/attestations/${entry.id}`).results,
+    )
+  }
+  expect(body<CommitAttestation[]>(reviewTargets.commitUnknown)).toEqual([])
+  expect(
+    respond('/v1/commits/detail?repository=x&commit=malformed')?.status,
+  ).toBe(400)
 })
 
 test('serves release details with the complete evidence in the client shape', () => {

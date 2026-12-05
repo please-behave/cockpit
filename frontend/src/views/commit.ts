@@ -1,0 +1,162 @@
+import { type CSSResult, css, html, nothing } from 'lit'
+import { type CommitAttestation, getCommitDetail } from '../api/client'
+import { commitUrl } from '../commit-link'
+import '../components/pb-commit-link'
+import '../components/pb-data-table'
+import '../components/pb-empty-state'
+import '../components/pb-fact-strip'
+import '../components/pb-icon'
+import '../components/pb-time'
+import {
+  repositoryReference,
+  repositoryReferenceStyles,
+} from '../components/repository-reference'
+import { executionPointsLabel } from '../reported-attestation'
+import { resultColumns, resultRow } from './attestation-results'
+import { CockpitView } from './cockpit-view'
+import { type CommitOrigin, followHistoryBack, routeFor } from './router'
+
+function link({ id, received_at }: CommitAttestation) {
+  return html`<pb-time .href=${`/attestations/${encodeURIComponent(id)}`} .value=${received_at}></pb-time>`
+}
+
+function attestationsByPoint(attestations: CommitAttestation[]) {
+  const groups = new Map<
+    string,
+    { label: string; entries: CommitAttestation[] }
+  >()
+  for (const attestation of attestations) {
+    const points = [...new Set(attestation.execution_points)].sort((a, b) =>
+      a < b ? -1 : Number(a > b),
+    )
+    const key = JSON.stringify(points)
+    const group = groups.get(key)
+    if (group) {
+      group.entries.push(attestation)
+    } else {
+      groups.set(key, {
+        label: executionPointsLabel(attestation),
+        entries: [attestation],
+      })
+    }
+  }
+  return groups.values()
+}
+
+export class CommitView extends CockpitView<CommitAttestation[]> {
+  static override properties = {
+    repository: { attribute: false },
+    commit: { attribute: false },
+    origin: { attribute: false },
+  }
+
+  static override styles = [
+    CockpitView.styles as CSSResult,
+    repositoryReferenceStyles,
+    css`
+      @layer components {
+        :host { overflow-wrap: anywhere; }
+        .execution-points h3 { margin-block-end: 0; }
+        .execution-points ul { margin-block-start: var(--space-1); }
+      }
+    `,
+  ]
+
+  declare repository: string
+  declare commit: string
+  declare origin?: CommitOrigin
+
+  protected override read(signal: AbortSignal) {
+    return getCommitDetail(this.repository, this.commit, signal)
+  }
+
+  protected override heading() {
+    return 'Commit'
+  }
+
+  protected override content(attestations?: CommitAttestation[]) {
+    return html`
+      ${this.backLink()}
+      ${attestations ? this.evidence(attestations) : nothing}
+    `
+  }
+
+  private backLink() {
+    const from = this.origin?.commitFrom
+    if (!from) {
+      return html`<p><a data-route href="/attestations">Back to attestations</a></p>`
+    }
+    const { view } = routeFor(from)
+    const labels = {
+      repository: 'repository',
+      detail: 'attestation',
+      history: 'attestations',
+    }
+    const label =
+      view === 'repository' || view === 'detail' ? labels[view] : labels.history
+    return html`<p><a href=${from} @click=${followHistoryBack}>Back to ${label}</a></p>`
+  }
+
+  private evidence(attestations: CommitAttestation[]) {
+    const verified =
+      commitUrl(this.repository, this.commit) &&
+      attestations.some(
+        (attestation) =>
+          attestation.repository === this.repository &&
+          (attestation.commit === this.commit ||
+            attestation.linked_commit === this.commit),
+      )
+    const facts = [
+      {
+        term: html`<pb-icon name="commit"></pb-icon> Commit`,
+        description: verified
+          ? html`<pb-commit-link full .repository=${this.repository} .commit=${this.commit}></pb-commit-link>`
+          : html`<code>${this.commit}</code>`,
+      },
+      {
+        term: 'Repository',
+        description: verified
+          ? repositoryReference(this.repository)
+          : this.repository,
+      },
+    ]
+    return html`
+      <pb-fact-strip .items=${facts}></pb-fact-strip>
+      ${
+        attestations.length === 0
+          ? html`<pb-empty-state heading="Commit not found"
+            message="No attestations match this repository and commit."></pb-empty-state>`
+          : this.attestations(attestations)
+      }
+    `
+  }
+
+  private attestations(attestations: CommitAttestation[]) {
+    const groups = attestations
+      .filter(({ results }) => results.length > 0)
+      .map((attestation) => ({
+        key: attestation.id,
+        heading: html`${executionPointsLabel(attestation)} · ${link(attestation)}`,
+        rows: attestation.results.map(resultRow),
+      }))
+    return html`
+      <section class="execution-points" aria-labelledby="attestations">
+        <h2 id="attestations">Attestations</h2>
+        ${Array.from(
+          attestationsByPoint(attestations),
+          ({ label, entries }) => html`
+          <h3>${label}</h3>
+          <ul>${entries.map((attestation) => html`<li>${link(attestation)}</li>`)}</ul>
+        `,
+        )}
+      </section>
+      ${
+        groups.length > 0
+          ? html`<h2>Results</h2><pb-data-table label="Results" hide-caption .columns=${resultColumns} row-header-column="0" .groups=${groups}></pb-data-table>`
+          : html`<pb-empty-state heading="No results" message="These attestations contain no rule results."></pb-empty-state>`
+      }
+    `
+  }
+}
+
+customElements.define('pb-commit', CommitView)

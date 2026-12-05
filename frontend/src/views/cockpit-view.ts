@@ -1,23 +1,23 @@
 import {
+  type CSSResultGroup,
   css,
   html,
   LitElement,
   nothing,
-  type CSSResultGroup,
   type TemplateResult,
 } from 'lit'
 import { ApiError } from '../api/client'
 import '../components/pb-error-state'
-import { controlStyles } from '../styles/controls'
-import { disclosureStyles } from '../styles/disclosure'
-import { linkStyles } from '../styles/links'
-import { textStyles } from '../styles/text'
 import {
   defaultRefreshInterval,
   isRefreshInterval,
   storedRefreshInterval,
   storeRefreshInterval,
 } from '../refresh-interval'
+import { controlStyles } from '../styles/controls'
+import { disclosureStyles } from '../styles/disclosure'
+import { linkStyles } from '../styles/links'
+import { textStyles } from '../styles/text'
 
 export interface RefreshState {
   view: Element & {
@@ -324,6 +324,9 @@ export abstract class CockpitView<T = never> extends LitElement {
       case 'attestation_not_found':
         return html`<pb-error-state heading="Attestation not found"
           message="There is no attestation with that identifier."></pb-error-state>`
+      case 'invalid_commit':
+        return html`<pb-error-state heading="Invalid commit address"
+          message="The address needs a repository and a full hexadecimal commit ID."></pb-error-state>`
       case 'invalid_release':
         return html`<pb-error-state heading="Invalid release address"
           message="The release address is malformed."></pb-error-state>`

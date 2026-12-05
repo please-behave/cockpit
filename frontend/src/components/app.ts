@@ -1,6 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { type Origin, type Route, Router, routeFor } from '../views/router'
+import '../views/commit'
 import '../views/dashboard'
 import '../views/detail'
 import '../views/deployments'
@@ -63,9 +64,20 @@ export class CockpitApp extends LitElement {
     } else if (
       target.view === 'rule' &&
       typeof origin === 'object' &&
+      'attestationPath' in origin &&
       origin.attestationPath === this.path
     ) {
       view = this.renderRoot.querySelector('pb-attestation')
+    }
+    if (
+      target.view === 'commit' &&
+      typeof origin === 'object' &&
+      'commitFrom' in origin &&
+      origin.commitFrom === previousPath
+    ) {
+      view = this.renderRoot.querySelector(
+        'pb-history, pb-attestation, pb-repository',
+      )
     }
     this.kept =
       view && previousPath !== undefined
@@ -108,7 +120,13 @@ export class CockpitApp extends LitElement {
       case 'releases':
         return html`<pb-releases></pb-releases>`
       case 'repository':
-        return html`<pb-repository .repository=${route.repository}></pb-repository>`
+        return (
+          this.restored ??
+          html`<pb-repository .repository=${route.repository}></pb-repository>`
+        )
+      case 'commit':
+        return html`<pb-commit .repository=${route.repository} .commit=${route.commit}
+          .origin=${typeof this.origin === 'object' && 'commitFrom' in this.origin ? this.origin : undefined}></pb-commit>`
       case 'release':
         return html`<pb-release .repository=${route.repository} .version=${route.version}></pb-release>`
       case 'rules':
@@ -116,7 +134,7 @@ export class CockpitApp extends LitElement {
       case 'rule':
         return html`<pb-rule .search=${route.search} .requestedVersion=${route.version}
         @version-change=${this.selectVersion}
-        .origin=${typeof this.origin === 'object' ? this.origin : undefined}></pb-rule>`
+        .origin=${typeof this.origin === 'object' && 'attestationPath' in this.origin ? this.origin : undefined}></pb-rule>`
       case 'rule-set':
         return html`<pb-rule-set .search=${route.search} .requestedVersion=${route.version}
         @version-change=${this.selectVersion}></pb-rule-set>`
@@ -148,8 +166,14 @@ export class CockpitApp extends LitElement {
     ) {
       key = route.view
     }
+    const repositoryOrigin =
+      typeof this.origin === 'object' &&
+      'commitFrom' in this.origin &&
+      routeFor(this.origin.commitFrom).view === 'repository'
+    const commitTab = repositoryOrigin ? 'repository' : 'detail'
+    const currentView = route.view === 'commit' ? commitTab : route.view
     return html`
-      <pb-app-shell .currentView=${route.view} @filter-change=${this.changeFilters}>
+      <pb-app-shell .currentView=${currentView} @filter-change=${this.changeFilters}>
         ${keyed(key, this.view(route))}
       </pb-app-shell>
     `

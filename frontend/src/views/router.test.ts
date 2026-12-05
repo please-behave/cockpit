@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { followHistoryBack, routeFor, Router } from './router'
+import { followHistoryBack, Router, routeFor } from './router'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -106,9 +106,30 @@ test('preserves native behavior for modified clicks, new tabs and regular links'
 const rule =
   '/rules/detail?source=example&path=checks%2Fexample&id=example&version=1.0'
 
-// @verifies REQ-0010, REQ-0026.
+const commit = '/commits/detail?repository=github.com%2Fteam%2Fapp&commit=abc'
+const repository = '/repositories/detail?repository=github.com%2Fteam%2Fapp'
+
+test('requires a single repository and commit in the commit route', () => {
+  expect(routeFor(commit)).toEqual({
+    view: 'commit',
+    repository: 'github.com/team/app',
+    commit: 'abc',
+  })
+  for (const path of [
+    `${commit}&commit=def`,
+    '/commits/detail?repository=example',
+    '/commits/detail?commit=abc&repository=',
+  ]) {
+    expect(routeFor(path)).toEqual({ view: 'not-found' })
+  }
+})
+
+// @verifies REQ-0010, REQ-0026, REQ-0037.
 test.each([
   ['/', '/attestations/id', 'dashboard'],
+  ['/attestations', commit, { commitFrom: '/attestations' }],
+  ['/attestations/id', commit, { commitFrom: '/attestations/id' }],
+  [repository, commit, { commitFrom: repository }],
   ['/attestations', '/attestations/id', 'history'],
   [
     '/attestations/%7Bid%7D?ref=example',

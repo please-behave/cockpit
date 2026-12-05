@@ -33,6 +33,7 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
         .route("/v1/releases/latest", get(latest_releases))
         .route("/v1/releases", get(release_history))
         .route("/v1/releases/detail", get(release_detail))
+        .route("/v1/commits/detail", get(commit_detail))
         .route("/v1/deployments", get(deployments))
         .method_not_allowed_fallback(|| async { ApiError::MethodNotAllowed })
         .with_state(ledger)
@@ -160,6 +161,14 @@ async fn release_detail(
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
     let body = ledger.release_response(query.as_deref()).await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn commit_detail(
+    State(ledger): State<LedgerClient>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger.commit_detail_response(query.as_deref()).await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
