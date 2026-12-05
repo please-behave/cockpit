@@ -124,7 +124,7 @@ export class CockpitApp extends LitElement {
       case 'releases':
         return html`<pb-releases .search=${route.search}></pb-releases>`
       case 'repositories':
-        return html`<pb-repositories></pb-repositories>`
+        return html`<pb-repositories .search=${route.search}></pb-repositories>`
       case 'repository':
         return (
           this.restored ??
@@ -169,6 +169,7 @@ export class CockpitApp extends LitElement {
       route.view === 'dashboard' ||
       route.view === 'history' ||
       route.view === 'releases' ||
+      route.view === 'repositories' ||
       route.view === 'rules' ||
       route.view === 'deployments'
     ) {

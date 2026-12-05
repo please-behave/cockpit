@@ -363,6 +363,7 @@ function overviewEntry(
     repository,
     managed,
     platform: managed ? 'github' : null,
+    archived: false,
     state,
     heartbeat_completed_at: heartbeat === null ? null : iso(heartbeat),
     status_token: statusTokens[state],
@@ -397,6 +398,11 @@ function overviewEntry(
           received_at: latestDeployment.received_at,
         }
       : null,
+    monitoring: 'full',
+    monitoring_note: null,
+    monitoring_set_by: null,
+    monitoring_set_by_name: null,
+    monitoring_set_at: null,
   }
 }
 

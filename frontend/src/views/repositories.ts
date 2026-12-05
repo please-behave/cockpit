@@ -1,8 +1,17 @@
 import { css, html, nothing, type CSSResult } from 'lit'
 import { repositoryOverview, type RepositoryOverviewEntry } from '../api/client'
+import {
+  dispatchAddedFilter,
+  filterValues,
+  matchesFilter,
+  readFilters,
+  searchTerms,
+  type FilterField,
+} from '../components/filter-state'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
+import '../components/pb-filter-bar'
 import '../components/pb-relative-time'
 import { shortName } from '../components/pb-short-name'
 import '../components/pb-status-pill'
@@ -11,12 +20,16 @@ import {
   compareText,
   healthStatuses,
   repositoryHealth,
+  stateLabels,
 } from '../repository-health'
 import { CockpitView } from './cockpit-view'
 import { releasePath } from './router'
 
 interface RepositoryRow extends DataTableRow {
   name: string
+  state: RepositoryOverviewEntry['state']
+  monitoring: RepositoryOverviewEntry['monitoring']
+  archived: boolean
   statusRank: number
   releasedAt: number
   deployedAt: number
@@ -38,6 +51,7 @@ const columns: DataTableColumn<RepositoryRow>[] = [
     label: 'Status',
     mode: 'content',
     compare: (a, b) => a.statusRank - b.statusRank,
+    filterKey: 'status',
   },
   {
     label: 'Latest release',
@@ -52,6 +66,27 @@ const columns: DataTableColumn<RepositoryRow>[] = [
     compare: (a, b) => a.deployedAt - b.deployedAt,
   },
 ]
+
+const filterFields: FilterField[] = [
+  {
+    key: 'status',
+    fixed: Object.keys(stateLabels),
+    label: (value) => stateLabels[value as keyof typeof stateLabels] ?? value,
+  },
+  { key: 'monitoring', fixed: ['full', 'lenient', 'ignored'] },
+  { key: 'archived', fixed: ['true', 'false'], preset: ['false'], max: 1 },
+]
+
+function matchesFilters(row: RepositoryRow, search: string) {
+  const { chips, query } = readFilters(search, filterFields)
+  const name = row.key.toLowerCase()
+  return (
+    matchesFilter(filterValues(chips, 'status'), row.state) &&
+    matchesFilter(filterValues(chips, 'monitoring'), row.monitoring) &&
+    matchesFilter(filterValues(chips, 'archived'), String(row.archived)) &&
+    searchTerms(query).every((term) => name.includes(term))
+  )
+}
 
 function receiptTime(fact: { received_at: string } | null) {
   return fact ? Date.parse(fact.received_at) : Number.MIN_SAFE_INTEGER
@@ -78,6 +113,12 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
   return {
     key: repository,
     name: shortName(repository),
+    state: entry.state,
+    monitoring: entry.monitoring,
+    archived: entry.archived,
+    filters: {
+      status: { value: entry.state, label: stateLabels[entry.state] },
+    },
     statusRank: status.rank,
     releasedAt: receiptTime(release),
     deployedAt: receiptTime(deployment),
@@ -95,10 +136,16 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
 }
 
 export class RepositoriesView extends CockpitView<RepositoryRow[]> {
+  static override properties = { search: { attribute: false } }
+
+  declare search: string | undefined
+
   static override styles = [
     CockpitView.styles as CSSResult,
     css`
       @layer components {
+        pb-filter-bar { margin-block-end: var(--space-4); }
+
         pb-data-table::part(deployment) {
           inline-size: 30%;
           min-inline-size: 16ch;
@@ -109,6 +156,13 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
 
   protected override readonly refreshable = true
 
+  constructor() {
+    super()
+    this.addEventListener('filter-add', (event) =>
+      dispatchAddedFilter(this, this.search ?? '', filterFields, event),
+    )
+  }
+
   protected override get headingVisible() {
     return false
   }
@@ -118,7 +172,9 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
   }
 
   protected override async read(signal: AbortSignal) {
-    const { repositories } = await repositoryOverview(signal)
+    const { repositories } = await repositoryOverview(signal, {
+      includeArchived: true,
+    })
     return repositories.map(repositoryRow).sort(compareNames)
   }
 
@@ -130,8 +186,19 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
       return html`<pb-empty-state heading="No repositories"
         message="The repository overview is empty."></pb-empty-state>`
     }
-    return html`<pb-data-table label="Repositories" hide-caption
-      .columns=${columns} .rows=${rows} row-header-column="0"></pb-data-table>`
+    const search = this.search ?? ''
+    const matching = rows.filter((row) => matchesFilters(row, search))
+    const table =
+      matching.length === 0
+        ? html`<pb-empty-state heading="No matching repositories"
+            message="Try changing the filters."></pb-empty-state>`
+        : html`<pb-data-table label="Repositories" hide-caption
+            .columns=${columns} .rows=${matching} row-header-column="0"></pb-data-table>`
+    return html`
+      <pb-filter-bar label="Search and filter repositories" .fields=${filterFields}
+        .search=${search}></pb-filter-bar>
+      ${table}
+    `
   }
 }
 

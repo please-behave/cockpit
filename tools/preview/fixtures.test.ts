@@ -189,6 +189,33 @@ test('keeps the repository overview on check attestations', () => {
   }
 })
 
+test('serves archived and monitored repositories only as the overview requests them', () => {
+  const read = (query: string) =>
+    body<RepositoryOverview>(`${fixtureTargets.repositoryOverview}${query}`)
+      .repositories
+  const all = read('?include_archived=true')
+  expect(read('')).toEqual(all.filter((entry) => !entry.archived))
+  expect(read('?include_archived=false')).toEqual(read(''))
+  expect(all.filter((entry) => entry.archived)).toMatchObject([
+    { repository: 'github.com/acme/archived', monitoring: 'ignored' },
+  ])
+  expect(new Set(all.map((entry) => entry.monitoring))).toEqual(
+    new Set(['full', 'lenient', 'ignored']),
+  )
+  for (const entry of all) {
+    expect(entry.monitoring_note === null).toBe(entry.monitoring === 'full')
+  }
+  expect(
+    respond(`${fixtureTargets.repositoryOverview}?include_archived=maybe`),
+  ).toMatchObject({ status: 400, body: { code: 'invalid_query' } })
+  for (const target of [
+    reviewTargets.repositoryFilters,
+    reviewTargets.repositoriesNoMatch,
+  ]) {
+    expect(target).toMatch(/^\/repositories\?/u)
+  }
+})
+
 test.each([
   fixtureTargets.repositoryOverview,
   fixtureTargets.latest,

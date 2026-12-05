@@ -154,8 +154,11 @@ impl LedgerClient {
         self.read(Endpoint::Latest, None).await
     }
 
-    pub async fn repository_overview_response(&self) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::RepositoryOverview, None).await
+    pub async fn repository_overview_response(
+        &self,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::RepositoryOverview, query).await
     }
 
     pub async fn completed_rule_sets_response(&self) -> Result<Bytes, ReadError> {
@@ -290,6 +293,7 @@ impl LedgerClient {
             (
                 StatusCode::BAD_REQUEST,
                 Endpoint::List
+                | Endpoint::RepositoryOverview
                 | Endpoint::Rules
                 | Endpoint::RuleSets
                 | Endpoint::RuleSetCompliance

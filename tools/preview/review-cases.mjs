@@ -224,6 +224,20 @@ const cases = [
     'One row per repository with status, latest release and latest deployment',
   ],
   [
+    'Repositories (filtered)',
+    reviewTargets.repositoryFilters,
+    'pb-repositories',
+    tableRows,
+    'Matching repository rows including archived repositories',
+  ],
+  [
+    'Repositories (no match)',
+    reviewTargets.repositoriesNoMatch,
+    'pb-repositories',
+    'pb-empty-state',
+    'Empty state',
+  ],
+  [
     'Repositories (empty)',
     '/repositories?preview=dashboard-empty',
     'pb-repositories',

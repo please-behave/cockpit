@@ -1,7 +1,7 @@
-// @verifies REQ-0039.
+// @verifies REQ-0039 and REQ-0036.
 import { afterEach, expect, test, vi } from 'vitest'
 import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
-import type { RepositoryOverview } from '../api/client'
+import type { RepositoryOverview, RepositoryOverviewEntry } from '../api/client'
 import type { DataTable } from '../components/pb-data-table'
 import type { StatusPill } from '../components/pb-status-pill'
 import { RepositoriesView } from './repositories'
@@ -13,8 +13,10 @@ afterEach(() => {
 })
 
 test('lists all overview entries in name order and sorts within the same data', async () => {
-  const overview = respond(fixtureTargets.repositoryOverview)!
-    .body as RepositoryOverview
+  const overview = respond(
+    `${fixtureTargets.repositoryOverview}?include_archived=true`,
+  )!.body as RepositoryOverview
+  const listed = overview.repositories.filter((entry) => !entry.archived)
   const fetch = vi.fn(async () => Response.json(overview))
   vi.stubGlobal('fetch', fetch)
   const view = new RepositoriesView()
@@ -25,7 +27,7 @@ test('lists all overview entries in name order and sorts within the same data', 
     expect(table()?.shadowRoot?.querySelector('tbody tr')).toBeTruthy(),
   )
   expect(fetch).toHaveBeenCalledExactlyOnceWith(
-    '/v1/repositories/overview',
+    '/v1/repositories/overview?include_archived=true',
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   )
 
@@ -39,8 +41,8 @@ test('lists all overview entries in name order and sorts within the same data', 
   expect(initialNames).toEqual(
     initialNames.toSorted((a, b) => a.localeCompare(b)),
   )
-  expect(rows()).toHaveLength(overview.repositories.length)
-  for (const entry of overview.repositories) {
+  expect(rows()).toHaveLength(listed.length)
+  for (const entry of listed) {
     const row = rows().find(
       (row) =>
         row.querySelector('th a')?.getAttribute('aria-label') ===
@@ -118,4 +120,113 @@ test.each([
       view.shadowRoot?.querySelector(selector)?.getAttribute('heading'),
     ).toBe(heading),
   )
+})
+
+async function listed(search: string) {
+  const overview = respond(
+    `${fixtureTargets.repositoryOverview}?include_archived=true`,
+  )!.body as RepositoryOverview
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(overview)),
+  )
+  const view = new RepositoriesView()
+  view.search = search
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(view.shadowRoot?.querySelector('pb-filter-bar')).toBeTruthy(),
+  )
+  const names = () =>
+    [
+      ...(view.shadowRoot
+        ?.querySelector('pb-data-table')
+        ?.shadowRoot?.querySelectorAll('tbody th a') ?? []),
+    ].map((link) => link.getAttribute('aria-label')!)
+  return { view, names, overview }
+}
+
+test('hides archived repositories by default and shows them without the preset', async () => {
+  const { view, names, overview } = await listed('')
+  const archived = overview.repositories
+    .filter((entry) => entry.archived)
+    .map((entry) => entry.repository)
+  expect(archived).not.toHaveLength(0)
+  expect(names()).toHaveLength(overview.repositories.length - archived.length)
+  expect(names()).not.toContain(archived[0])
+  expect(
+    view.shadowRoot?.querySelector('pb-filter-bar')?.getAttribute('label'),
+  ).toBe('Search and filter repositories')
+
+  view.search = '?archived='
+  await view.updateComplete
+  expect(names()).toHaveLength(overview.repositories.length)
+  expect(names()).toContain(archived[0])
+
+  view.search = '?archived=true'
+  await view.updateComplete
+  expect(names()).toEqual(archived)
+})
+
+test.each([
+  [
+    '?status=overdue',
+    (entry: RepositoryOverviewEntry) => entry.state === 'overdue',
+  ],
+  [
+    '?status=overdue&status=pending',
+    (entry: RepositoryOverviewEntry) =>
+      ['overdue', 'pending'].includes(entry.state),
+  ],
+  [
+    '?monitoring=ignored',
+    (entry: RepositoryOverviewEntry) =>
+      entry.monitoring === 'ignored' && !entry.archived,
+  ],
+  [
+    '?monitoring=lenient',
+    (entry: RepositoryOverviewEntry) => entry.monitoring === 'lenient',
+  ],
+  [
+    '?monitoring=ignored&archived=',
+    (entry: RepositoryOverviewEntry) => entry.monitoring === 'ignored',
+  ],
+  [
+    '?q=WIDGET',
+    (entry: RepositoryOverviewEntry) =>
+      entry.repository.includes('widget') && !entry.archived,
+  ],
+])('filters the loaded overview by %s', async (search, predicate) => {
+  const { names, overview } = await listed(search)
+  const expected = overview.repositories
+    .filter(predicate)
+    .map((entry) => entry.repository)
+  expect(expected).not.toHaveLength(0)
+  expect(names().toSorted()).toEqual(expected.toSorted())
+})
+
+test('explains an empty filtered result and offers status filters from cells', async () => {
+  const { view, names } = await listed('?q=no-such-repository')
+  expect(names()).toEqual([])
+  expect(
+    view.shadowRoot?.querySelector('pb-empty-state')?.getAttribute('heading'),
+  ).toBe('No matching repositories')
+
+  view.search = ''
+  await view.updateComplete
+  const table = view.shadowRoot!.querySelector<DataTable>('pb-data-table')!
+  const button = table.shadowRoot!.querySelector<HTMLButtonElement>(
+    'tbody tr:first-child button[aria-label^="Filter by status"]',
+  )
+  expect(button).toBeTruthy()
+  const changes: unknown[] = []
+  view.addEventListener('filter-change', (event) =>
+    changes.push((event as CustomEvent).detail),
+  )
+  button!.click()
+  expect(changes).toHaveLength(1)
+  expect(
+    new URLSearchParams((changes[0] as { search: string }).search).get(
+      'status',
+    ),
+  ).toBeTruthy()
 })

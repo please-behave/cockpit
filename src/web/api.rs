@@ -70,8 +70,13 @@ async fn latest(State(ledger): State<LedgerClient>) -> Result<Response, ApiError
     Ok(json_response(StatusCode::OK, body))
 }
 
-async fn repository_overview(State(ledger): State<LedgerClient>) -> Result<Response, ApiError> {
-    let body = ledger.repository_overview_response().await?;
+async fn repository_overview(
+    State(ledger): State<LedgerClient>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger
+        .repository_overview_response(query.as_deref())
+        .await?;
     Ok(json_response(StatusCode::OK, body))
 }
 

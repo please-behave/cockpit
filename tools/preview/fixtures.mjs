@@ -1223,6 +1223,11 @@ const overviewNow = Date.now()
 const syncTime = new Date(overviewNow - 5 * 60_000).toISOString()
 const oldestSync = new Date(overviewNow - 25 * 60_000).toISOString()
 const archivedRepository = 'github.com/acme/archived'
+const monitoringModes = {
+  'github.com/acme/never-synced': 'ignored',
+  'github.com/acme/stale-sync': 'lenient',
+  [archivedRepository]: 'ignored',
+}
 const repositoryFixtures = [
   ['github.com/acme/return-navigation', 'current', 'PASS'],
   ['github.com/acme/widget', 'overdue', 'PASS', 1],
@@ -1278,10 +1283,13 @@ function repositoryEntry([repository, state, overall, step], index) {
   const deployment = currentDeployments.find(
     (fact) => fact.repository === repository,
   )
+  const monitoring = monitoringModes[repository] ?? 'full'
+  const monitored = monitoring !== 'full'
   return {
     repository,
     managed,
     platform: managed ? 'github' : null,
+    archived: repository === archivedRepository,
     state,
     heartbeat_completed_at: heartbeatCompletedAt,
     status_token: {
@@ -1318,6 +1326,13 @@ function repositoryEntry([repository, state, overall, step], index) {
     latest_deployment: deployment
       ? { ...deployment.target, received_at: deployment.received_at }
       : null,
+    monitoring,
+    monitoring_note: monitored ? 'Not part of the release process' : null,
+    monitoring_set_by: monitored ? '1001' : null,
+    monitoring_set_by_name: monitored ? 'Ada Lovelace' : null,
+    monitoring_set_at: monitored
+      ? new Date(overviewNow - 3 * 86_400_000).toISOString()
+      : null,
   }
 }
 
@@ -1328,7 +1343,6 @@ const repositoryOverview = {
   },
   repositories: repositoryFixtures
     .map(repositoryEntry)
-    .filter((entry) => entry.repository !== archivedRepository)
     .sort((a, b) => (a.repository < b.repository ? -1 : 1)),
 }
 
@@ -1380,6 +1394,27 @@ const dashboardOverviews = {
     heartbeat: { completed_at: null, stale: true },
     repositories: [],
   },
+}
+
+function overviewResponse(searchParams, overview) {
+  const includeArchived = searchParams.get('include_archived')
+  if (
+    includeArchived !== null &&
+    !['true', 'false'].includes(includeArchived)
+  ) {
+    return code(400, 'invalid_query')
+  }
+  return json(
+    200,
+    includeArchived === 'true'
+      ? overview
+      : {
+          ...overview,
+          repositories: overview.repositories.filter(
+            (entry) => !entry.archived,
+          ),
+        },
+  )
 }
 
 function ruleDetail(params) {
@@ -1535,7 +1570,7 @@ function fixtureResponse({ pathname, searchParams }) {
       )
     }
     if (Object.hasOwn(dashboardOverviews, preview)) {
-      return json(200, dashboardOverviews[preview])
+      return overviewResponse(searchParams, dashboardOverviews[preview])
     }
     if (searchParams.get('preview') === 'repository-map') {
       const longName = repositoryEntry(
@@ -1550,7 +1585,7 @@ function fixtureResponse({ pathname, searchParams }) {
         [`github.com/${markup}/gadget`, 'unknown'],
         repositoryFixtures.length + 1,
       )
-      return json(200, {
+      return overviewResponse(searchParams, {
         ...repositoryOverview,
         repositories: [
           ...repositoryOverview.repositories,
@@ -1567,13 +1602,13 @@ function fixtureResponse({ pathname, searchParams }) {
         ],
         repositoryFixtures.length,
       )
-      return json(200, {
+      return overviewResponse(searchParams, {
         ...repositoryOverview,
         repositories: [...repositoryOverview.repositories, longName],
       })
     }
     if (searchParams.get('preview') === 'needs-attention-clear') {
-      return json(200, {
+      return overviewResponse(searchParams, {
         ...repositoryOverview,
         repositories: repositoryOverview.repositories.filter(
           (entry) =>
@@ -1583,14 +1618,14 @@ function fixtureResponse({ pathname, searchParams }) {
       })
     }
     if (searchParams.get('preview') === 'stat-tiles') {
-      return json(200, {
+      return overviewResponse(searchParams, {
         ...repositoryOverview,
         repositories: repositoryOverview.repositories.filter(
           (entry) => entry.repository !== 'github.com/acme/widget',
         ),
       })
     }
-    return json(200, repositoryOverview)
+    return overviewResponse(searchParams, repositoryOverview)
   }
   if (
     pathname === '/v1/attestations/latest' ||
@@ -1691,6 +1726,13 @@ export const reviewTargets = {
     ['q', 'acme 1.0'],
   ])}`,
   releasesNoMatch: '/releases?sender=unrecorded-sender',
+  repositoryFilters: `/repositories?${new URLSearchParams([
+    ['status', 'current'],
+    ['status', 'unknown'],
+    ['monitoring', 'ignored'],
+    ['archived', ''],
+  ])}`,
+  repositoriesNoMatch: '/repositories?monitoring=lenient&status=pending',
   deploymentFilters: `/deployments?${new URLSearchParams([
     ['target', JSON.stringify([deployOwner, 'staging'])],
     [

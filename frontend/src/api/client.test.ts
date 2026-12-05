@@ -20,12 +20,16 @@ test('reads the same-origin contracts and encodes the detail segment', async () 
   const fetch = vi
     .fn()
     .mockResolvedValueOnce(Response.json(overview))
+    .mockResolvedValueOnce(Response.json(overview))
     .mockResolvedValueOnce(Response.json([body]))
     .mockResolvedValueOnce(Response.json(body))
   vi.stubGlobal('fetch', fetch)
   const { signal } = new AbortController()
 
   await expect(repositoryOverview(signal)).resolves.toEqual(overview)
+  await expect(
+    repositoryOverview(signal, { includeArchived: true }),
+  ).resolves.toEqual(overview)
   await expect(latestAttestations(signal)).resolves.toEqual([body])
   await expect(getAttestation('a/b?#', signal)).resolves.toEqual(body)
   const options = expect.objectContaining({
@@ -35,9 +39,14 @@ test('reads the same-origin contracts and encodes the detail segment', async () 
     signal: expect.any(AbortSignal),
   })
   expect(fetch).toHaveBeenNthCalledWith(1, '/v1/repositories/overview', options)
-  expect(fetch).toHaveBeenNthCalledWith(2, '/v1/attestations/latest', options)
   expect(fetch).toHaveBeenNthCalledWith(
-    3,
+    2,
+    '/v1/repositories/overview?include_archived=true',
+    options,
+  )
+  expect(fetch).toHaveBeenNthCalledWith(3, '/v1/attestations/latest', options)
+  expect(fetch).toHaveBeenNthCalledWith(
+    4,
     '/v1/attestations/a%2Fb%3F%23',
     options,
   )

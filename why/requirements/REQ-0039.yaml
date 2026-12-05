@@ -14,9 +14,20 @@ description: >-
   a dash. The table follows REQ-0018 and is initially sorted alphabetically
   by the displayed name with the canonical name breaking ties. Viewers can
   sort by repository name, status severity, release receipt time or deployment
-  receipt time. The view explains an empty overview.
+  receipt time. The view requests the overview with archived repositories
+  included. The shared filter bar of REQ-0036 searches the repository name as
+  the viewer types in the browser over the loaded overview and offers the
+  filters status, monitoring and archived. Status matches the derived state
+  of the ledger's status ladder, monitoring matches the mode full, lenient or
+  ignored, and archived matches true or false. Archived is preset to false, so
+  archived repositories are hidden until the viewer removes that chip, which
+  the URL restores on reload. Repositories with monitoring ignored stay in
+  the list. The table has no column for the archive flag or the monitoring
+  mode, and the status cells offer the status filter. The view explains an
+  empty overview and an empty filtered result.
 rationale: Viewers can find a repository and its latest activity directly from the main navigation.
 decisions:
   - DEC-0008
   - DEC-0009
   - DEC-0017
+  - DEC-0024

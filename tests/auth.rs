@@ -1597,9 +1597,16 @@ async fn browser_repository_overview_requires_session_and_preserves_the_ledger_r
     add_fields_required_by_pinned_overview_schema(&mut body["repositories"][0]);
     let response_body = serde_json::to_string_pretty(&body).unwrap();
     let upstream = response_body.clone();
-    let site =
-        TestSite::start_with_ledger(Router::new().route(PATH, get(move || async { upstream })))
-            .await;
+    let site = TestSite::start_with_ledger(Router::new().route(
+        PATH,
+        get(move |RawQuery(query): RawQuery| async move {
+            match query.as_deref() {
+                None | Some("include_archived=true") => (StatusCode::OK, upstream),
+                Some(_) => (StatusCode::BAD_REQUEST, "synthetic upstream message".into()),
+            }
+        }),
+    ))
+    .await;
     assert_api_error(
         site.get(PATH).send().await.unwrap(),
         StatusCode::UNAUTHORIZED,
@@ -1607,15 +1614,27 @@ async fn browser_repository_overview_requires_session_and_preserves_the_ledger_r
     )
     .await;
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
-    let response = site
-        .get(PATH)
-        .header(header::COOKIE, &session)
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    assert_api_headers(&response);
-    assert_eq!(response.text().await.unwrap(), response_body);
+    for path in [PATH, &format!("{PATH}?include_archived=true")] {
+        let response = site
+            .get(path)
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_api_headers(&response);
+        assert_eq!(response.text().await.unwrap(), response_body);
+    }
+    assert_api_error(
+        site.get(&format!("{PATH}?include_archived=maybe"))
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap(),
+        StatusCode::BAD_REQUEST,
+        "invalid_query",
+    )
+    .await;
 
     let mut malformed = body;
     malformed["repositories"][0]

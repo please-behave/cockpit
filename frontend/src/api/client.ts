@@ -10,6 +10,7 @@ export interface RepositoryOverviewEntry {
   repository: string
   platform: string | null
   managed: boolean
+  archived: boolean
   state: 'unknown' | 'never_integrated' | 'current' | 'pending' | 'overdue'
   status_token:
     | 'status-not-run'
@@ -43,6 +44,11 @@ export interface RepositoryOverviewEntry {
     received_at: string
   } | null
   latest_deployment: { owner: string; name: string; received_at: string } | null
+  monitoring: 'full' | 'lenient' | 'ignored'
+  monitoring_note: string | null
+  monitoring_set_by: string | null
+  monitoring_set_by_name: string | null
+  monitoring_set_at: string | null
 }
 
 export interface Summary {
@@ -313,8 +319,12 @@ export function latestAttestations(
 
 export function repositoryOverview(
   signal: AbortSignal,
+  { includeArchived = false } = {},
 ): Promise<RepositoryOverview> {
-  return read('/v1/repositories/overview', signal)
+  return read(
+    `/v1/repositories/overview${includeArchived ? '?include_archived=true' : ''}`,
+    signal,
+  )
 }
 
 export function completedRuleSets(
