@@ -12,7 +12,6 @@ import { releaseTable } from './releases'
 
 const repository = 'acme/project'
 const fullCommit = 'a'.repeat(40)
-const shortCommit = fullCommit.slice(0, 7)
 const release = {
   repository,
   version: '2.0',
@@ -147,39 +146,6 @@ test.each([
     await resize()
     expect(popup.hidden).toBe(true)
     expect(trigger.tabIndex).toBe(link ? 0 : -1)
-  },
-)
-
-test.each([
-  [
-    'release history',
-    1,
-    (commit: string) =>
-      releaseTable([{ ...release, commit }], 'Release history'),
-  ],
-  [
-    'deployment',
-    2,
-    (commit: string) =>
-      repositoryDeploymentTable([
-        { ...deployment, version: null, reported_commit: commit, commit },
-      ]),
-  ],
-] as const)(
-  '%s shows a commit popup only if characters are omitted',
-  async (_name, column, table) => {
-    const shortened = await valueIn(table(fullCommit), column)
-    expect(shortened.trigger.getAttribute('aria-describedby')).toBe(
-      shortened.popup.id,
-    )
-    shortened.trigger.focus()
-    expect(shortened.popup.hidden).toBe(false)
-    expect(shortened.popup.textContent?.trim()).toBe(fullCommit)
-
-    const complete = await valueIn(table(shortCommit), column)
-    expect(complete.trigger.tabIndex).toBe(-1)
-    expect(complete.trigger.getAttribute('aria-describedby')).toBeNull()
-    expect(complete.popup.hidden).toBe(true)
   },
 )
 

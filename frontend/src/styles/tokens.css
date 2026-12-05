@@ -2,54 +2,54 @@
   :root {
     color-scheme: light dark;
 
-    --surface: light-dark(#FFFFFF, #15131C);
-    --surface-raised: light-dark(#F4F7FB, #202734);
+    --surface: light-dark(#ffffff, #15131c);
+    --surface-raised: light-dark(#f4f7fb, #202734);
     --surface-transparent: transparent;
-    --border: light-dark(#77717F, #888291);
-    --border-subtle: light-dark(#BCC8D8, #46556A);
-    --text-muted: light-dark(#605B69, #B1AAB9);
-    --text: light-dark(#201D27, #FFFFFF);
+    --border: light-dark(#77717f, #888291);
+    --border-subtle: light-dark(#bcc8d8, #46556a);
+    --text-muted: light-dark(#605b69, #b1aab9);
+    --text: light-dark(#201d27, #ffffff);
 
-    --accent-link: light-dark(#1459C7, #8AB8FF);
-    --accent-link-hover: light-dark(#103F98, #B7D4FF);
-    --accent-focus: light-dark(#2563EB, #7BAAFF);
-    --accent-fill: light-dark(#1C56BD, var(--accent-link));
+    --accent-link: light-dark(#1459c7, #8ab8ff);
+    --accent-link-hover: light-dark(#103f98, #b7d4ff);
+    --accent-focus: light-dark(#2563eb, #7baaff);
+    --accent-fill: light-dark(#1c56bd, var(--accent-link));
     --accent-text: var(--surface);
     --refresh-arc-track: var(--border);
     --refresh-arc-progress: var(--accent-fill);
-    --accent-surface: light-dark(#EAF2FF, #243653);
+    --accent-surface: light-dark(#eaf2ff, #243653);
 
     --surface-hover: var(--accent-surface);
-    --nav-hover-surface: light-dark(var(--accent-surface), #10121B);
+    --nav-hover-surface: light-dark(var(--accent-surface), #10121b);
     --badge-surface: var(--accent-surface);
     --badge-border: var(--border);
     --panel-surface: var(--surface-raised);
     --panel-surface-prominent: var(--accent-surface);
     --panel-border: var(--border-subtle);
 
-    --chip-check-surface: light-dark(#DCF3F0, #12312F);
-    --chip-check-text: light-dark(#0A4A45, #A4E6DD);
-    --chip-check-border: light-dark(#2A7F78, #4DA89E);
-    --chip-review-surface: light-dark(#E3EDFC, var(--accent-surface));
-    --chip-review-text: light-dark(#173F80, var(--accent-link-hover));
-    --chip-review-border: light-dark(#3565AD, var(--accent-focus));
-    --chip-blocking-surface: light-dark(#C5CDD8, #475268);
-    --chip-blocking-text: light-dark(#0F1623, #F4F7FB);
-    --chip-blocking-border: light-dark(#3A485C, #B4C0D4);
-    --chip-neutral-surface: light-dark(#EEEEF0, #2C2B32);
-    --chip-neutral-text: light-dark(#3A3A42, #D0CED8);
-    --chip-neutral-border: light-dark(#7A7A85, #8F8C99);
+    --chip-check-surface: light-dark(#dcf3f0, #12312f);
+    --chip-check-text: light-dark(#0a4a45, #a4e6dd);
+    --chip-check-border: light-dark(#2a7f78, #4da89e);
+    --chip-review-surface: light-dark(#e3edfc, var(--accent-surface));
+    --chip-review-text: light-dark(#173f80, var(--accent-link-hover));
+    --chip-review-border: light-dark(#3565ad, var(--accent-focus));
+    --chip-blocking-surface: light-dark(#c5cdd8, #475268);
+    --chip-blocking-text: light-dark(#0f1623, #f4f7fb);
+    --chip-blocking-border: light-dark(#3a485c, #b4c0d4);
+    --chip-neutral-surface: light-dark(#eeeef0, #2c2b32);
+    --chip-neutral-text: light-dark(#3a3a42, #d0ced8);
+    --chip-neutral-border: light-dark(#7a7a85, #8f8c99);
 
-    --rule-set: light-dark(#637A92, #91A6BD);
-    --rule-set-surface: light-dark(#E7EDF4, #2B3949);
-    --rule-set-text: light-dark(#344A61, #C8D8E7);
+    --rule-set: light-dark(#637a92, #91a6bd);
+    --rule-set-surface: light-dark(#e7edf4, #2b3949);
+    --rule-set-text: light-dark(#344a61, #c8d8e7);
 
-    --status-passed: light-dark(#176639, #78D69A);
-    --status-failed: light-dark(#A41C2C, #FF929C);
-    --status-error: light-dark(#753396, #DAB0F3);
-    --status-warning: light-dark(#884000, #F5B97C);
+    --status-passed: light-dark(#176639, #78d69a);
+    --status-failed: light-dark(#a41c2c, #ff929c);
+    --status-error: light-dark(#753396, #dab0f3);
+    --status-warning: light-dark(#884000, #f5b97c);
     --status-not-run: var(--text-muted);
-    --status-allowed: light-dark(#725800, #F3D16B);
+    --status-allowed: light-dark(#725800, #f3d16b);
 
     --space-1: 0.25rem;
     --space-2: 0.5rem;
@@ -61,7 +61,8 @@
     --space-8: 2rem;
     --space-12: 3rem;
 
-    --font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-family:
+      system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --type-data: 0.875rem;
     --type-meta: 0.75rem;
     --type-brand: 1.125rem;
@@ -76,7 +77,8 @@
     --radius-control: 0.25rem;
     --radius-panel: 0.5rem;
     --radius-pill: 999px;
-    --elevation-panel: 0 0.5rem 1.5rem color-mix(in srgb, var(--text) 8%, transparent);
+    --elevation-panel: 0 0.5rem 1.5rem
+      color-mix(in srgb, var(--text) 8%, transparent);
 
     --logo-light-display: block;
     --logo-dark-display: none;

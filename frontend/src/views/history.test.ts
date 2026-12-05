@@ -209,14 +209,16 @@ test('shows one row per attestation with its columns, links and tooltips', async
 
   const commit = first!.querySelector<CommitLink>('pb-commit-link')!
   await commit.updateComplete
-  const external = commit.shadowRoot!.querySelector<HTMLAnchorElement>('a')!
-  expect(external.getAttribute('href')).toBe(
+  const [commitPage, external] =
+    commit.shadowRoot!.querySelectorAll<HTMLAnchorElement>('a')
+  expect(commitPage!.getAttribute('href')).toContain('/commits/detail?')
+  expect(commitPage!.querySelector('code')!.textContent).toBe('0123456')
+  expect(external!.getAttribute('href')).toBe(
     'https://github.com/acme/widget/commit/0123456789abcdef',
   )
-  expect(external.target).toBe('_blank')
-  expect(external.rel).toBe('noopener noreferrer')
-  expect(external.querySelector('code')!.textContent).toBe('0123456')
-  expect(external.textContent).toContain('(opens in a new tab)')
+  expect(external!.target).toBe('_blank')
+  expect(external!.rel).toBe('noopener noreferrer')
+  expect(external!.getAttribute('aria-label')).toContain('on GitHub')
 
   const plain = second!.querySelector<CommitLink>('pb-commit-link')!
   await plain.updateComplete

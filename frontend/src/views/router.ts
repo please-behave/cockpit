@@ -74,6 +74,10 @@ export function releasePath(repository: string, version: string) {
   return `/releases/detail?${new URLSearchParams({ repository, version })}`
 }
 
+export function commitPath(repository: string, commit: string) {
+  return `${routePatterns.commit}?${new URLSearchParams({ repository, commit })}`
+}
+
 export const routePatterns = {
   dashboard: '/',
   history: '/attestations',

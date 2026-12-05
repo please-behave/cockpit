@@ -110,7 +110,7 @@ export class CommitView extends CockpitView<CommitAttestation[]> {
       {
         term: html`<pb-icon name="commit"></pb-icon> Commit`,
         description: verified
-          ? html`<pb-commit-link full .repository=${this.repository} .commit=${this.commit}></pb-commit-link>`
+          ? html`<pb-commit-link full github-only .repository=${this.repository} .commit=${this.commit}></pb-commit-link>`
           : html`<code>${this.commit}</code>`,
       },
       {

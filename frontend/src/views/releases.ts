@@ -1,6 +1,7 @@
 import { css, html, nothing, type CSSResult } from 'lit'
 import { releases, type ReleaseSummary } from '../api/client'
 import type { DataTableColumn } from '../components/pb-data-table'
+import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-relative-time'
@@ -43,7 +44,6 @@ function releaseRow(entry: ReleaseSummary, overview: boolean) {
   const version = html`<pb-tooltip text-value external-trigger .description=${entry.version}>
     <a data-route href=${releasePath(entry.repository, entry.version)}>${entry.version}</a>
   </pb-tooltip>`
-  const commit = entry.commit.slice(0, 7)
   const reported = html`<pb-relative-time .value=${entry.received_at}></pb-relative-time>`
   const evidence = html`<pb-status-pill .status=${entry.evidence?.overall ?? 'No evidence'}></pb-status-pill>`
   const sets = html`<pb-rule-set-summary .sets=${entry.evidence?.completed_rule_sets ?? []}></pb-rule-set-summary>`
@@ -59,7 +59,7 @@ function releaseRow(entry: ReleaseSummary, overview: boolean) {
         ]
       : [
           version,
-          html`<pb-tooltip text-value .description=${entry.commit} .visibleText=${commit}><code>${commit}</code></pb-tooltip>`,
+          html`<pb-commit-link .repository=${entry.repository} .commit=${entry.commit}></pb-commit-link>`,
           reported,
           evidence,
           sets,

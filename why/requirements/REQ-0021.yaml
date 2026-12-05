@@ -22,8 +22,8 @@ description: >-
   and links use regular weight.
   The repository link exposes the canonical value when shortened or clipped.
   A tooltip and assistive technology
-  expose the full value of a shortened commit. The commit links to github.com
-  by the rule of DEC-0011. The columns never wrap and long values are
+  expose the full value of a shortened commit. The commit follows the
+  commit link form of DEC-0011. The columns never wrap and long values are
   truncated. The table scrolls with the page and keeps its column headers
   visible according to REQ-0018. The visually hidden Attestations caption
   names both the table and its scroll region for assistive technology. A ledger

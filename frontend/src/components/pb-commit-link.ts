@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { commitUrl } from '../commit-link'
+import { commitPath } from '../views/router'
 import { linkStyles } from '../styles/links'
 import './pb-icon'
 import './pb-tooltip'
@@ -9,6 +10,7 @@ export class CommitLink extends LitElement {
     repository: { type: String },
     commit: { type: String },
     full: { type: Boolean, reflect: true },
+    githubOnly: { type: Boolean, attribute: 'github-only' },
   }
 
   static override styles = css`
@@ -33,12 +35,14 @@ export class CommitLink extends LitElement {
   declare repository: string
   declare commit: string
   declare full: boolean
+  declare githubOnly: boolean
 
   constructor() {
     super()
     this.repository = ''
     this.commit = ''
     this.full = false
+    this.githubOnly = false
   }
 
   override render() {
@@ -54,12 +58,22 @@ export class CommitLink extends LitElement {
         : code
     }
 
+    if (!this.githubOnly) {
+      return this.pageAndGithub(label, shortened, url)
+    }
     const link = html`<a href=${url} target="_blank" rel="noopener noreferrer"><code
       aria-hidden=${shortened ? 'true' : nothing}>${label}</code>
       <pb-icon name="external-link"></pb-icon><span class="assistive">${shortened ? `${this.commit} ` : nothing}(opens in a new tab)</span></a>`
     return shortened
       ? html`<pb-tooltip external-trigger .description=${this.commit}>${link}</pb-tooltip>`
       : link
+  }
+
+  private pageAndGithub(label: string, shortened: boolean, url: string) {
+    const page = html`<a data-route href=${commitPath(this.repository, this.commit)}><code
+      aria-hidden=${shortened ? 'true' : nothing}>${label}</code>${shortened ? html`<span class="assistive">${this.commit}</span>` : nothing}</a>`
+    return html`${shortened ? html`<pb-tooltip external-trigger .description=${this.commit}>${page}</pb-tooltip>` : page}<a class="github" href=${url} target="_blank" rel="noopener noreferrer"
+      aria-label="Commit ${this.commit} on GitHub (opens in a new tab)"><pb-icon name="external-link"></pb-icon></a>`
   }
 }
 

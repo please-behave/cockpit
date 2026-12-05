@@ -3,13 +3,13 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { respond } from '../../../tools/preview/fixtures.mjs'
 import type { Deployment } from '../api/client'
 import { CockpitApp } from '../components/app'
+import type { CommitLink } from '../components/pb-commit-link'
 import type { DataTable } from '../components/pb-data-table'
 import type { FilterBar } from '../components/pb-filter-bar'
 import type { RelativeTime } from '../components/pb-relative-time'
 import type { RuleSetChip } from '../components/pb-rule-set-chip'
 import type { RuleSetSummary } from '../components/pb-rule-set-summary'
 import type { StatusPill } from '../components/pb-status-pill'
-import type { Tooltip } from '../components/pb-tooltip'
 import type { DeploymentsView } from './deployments'
 import { releasePath, repositoryPath, ruleSetPath } from './router'
 
@@ -149,9 +149,10 @@ test('shows all pages grouped by target with the worst evidence first', async ()
   await time.updateComplete
   expect(time.shadowRoot?.querySelector('time')?.dateTime).toBe(time.value)
 
-  const commit = grid.querySelector<Tooltip>('pb-tooltip:has(code)')!
-  expect(commit.querySelector('code')?.textContent).toBe(
-    commit.description.slice(0, 7),
+  const commit = grid.querySelector<CommitLink>('pb-commit-link')!
+  await commit.updateComplete
+  expect(commit.shadowRoot?.querySelector('code')?.textContent).toBe(
+    commit.commit.slice(0, 7),
   )
   const missing = rows(root).find(
     (row) => row.cells[2]!.textContent?.trim() === 'v3.0',

@@ -3,7 +3,9 @@ name: Commit Detail
 area: attestations
 description: >-
   The commit detail at /commits/detail takes one repository and one commit.
-  It shows the full commit and the repository. Links to the repository page
+  It shows the full commit and the repository. Every table and detail that
+  shows a commit with its repository links its hash to this page by DEC-0011.
+  Links to the repository page
   and to the GitHub commit require the validated GitHub repository identifier
   and hexadecimal commit under DEC-0011. Group the returned attestations by
   their reported execution points, link each to its detail and show every result

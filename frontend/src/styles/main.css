@@ -2,7 +2,9 @@
 @import "./tokens.css";
 
 @layer base {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     box-sizing: border-box;
   }
 
@@ -25,7 +27,9 @@
     text-underline-offset: 0.15em;
   }
 
-  a:any-link:hover { color: var(--accent-link-hover); }
+  a:any-link:hover {
+    color: var(--accent-link-hover);
+  }
 
   :focus-visible {
     outline: var(--focus-ring);
@@ -37,7 +41,9 @@
       scroll-behavior: auto;
     }
 
-    *, *::before, *::after {
+    *,
+    *::before,
+    *::after {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }

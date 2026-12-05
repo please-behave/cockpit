@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { respond, reviewTargets } from '../../../tools/preview/fixtures.mjs'
 import type { Deployment, RepositoryRuleSets, Summary } from '../api/client'
 import { CockpitApp } from '../components/app'
+import type { CommitLink } from '../components/pb-commit-link'
 import type { DataTable } from '../components/pb-data-table'
 import type { RelativeTime } from '../components/pb-relative-time'
 import {
@@ -12,7 +13,6 @@ import {
 import { ruleSetListStyles } from '../components/pb-rule-set-summary'
 import type { RuleSetSummary } from '../components/pb-rule-set-summary'
 import type { StatusPill } from '../components/pb-status-pill'
-import type { Tooltip } from '../components/pb-tooltip'
 import { releasePath, repositoryPath, routeFor, ruleSetPath } from './router'
 
 const repository = 'github.com/acme/return-navigation'
@@ -104,18 +104,12 @@ test.each([
           row.querySelector<RuleSetSummary>('pb-rule-set-summary')!.sets.length,
       ),
     ).toEqual([2, 0, 0, 0])
-    const commit = rows[0]!.querySelector<Tooltip>('td pb-tooltip')!
+    const commit = rows[0]!.querySelector<CommitLink>('td pb-commit-link')!
     await commit.updateComplete
-    expect(commit.description).toMatch(/^[0-9a-f]{40}$/u)
-    expect(commit.querySelector('code')?.textContent).toBe(
-      commit.description.slice(0, 7),
+    expect(commit.commit).toMatch(/^[0-9a-f]{40}$/u)
+    expect(commit.shadowRoot?.querySelector('code')?.textContent).toBe(
+      commit.commit.slice(0, 7),
     )
-    const descriptionId = commit.shadowRoot
-      ?.querySelector('[aria-describedby]')
-      ?.getAttribute('aria-describedby')
-    expect(
-      commit.shadowRoot?.getElementById(descriptionId!)?.textContent?.trim(),
-    ).toBe(commit.description)
     expect(root.querySelector('a[href="/releases"]')).not.toBeNull()
 
     const [latest, history] = root.querySelectorAll<DataTable>(
@@ -227,9 +221,10 @@ test('shows each current target with its release or commit and reported evidence
   )
   const [, , missingEvidence] = rows
   const commit =
-    missingEvidence!.cells[2]!.querySelector<Tooltip>('pb-tooltip')!
-  expect(commit.description).toBe('9'.repeat(40))
-  expect(commit.querySelector('code')?.textContent).toBe('9999999')
+    missingEvidence!.cells[2]!.querySelector<CommitLink>('pb-commit-link')!
+  await commit.updateComplete
+  expect(commit.commit).toBe('9'.repeat(40))
+  expect(commit.shadowRoot?.querySelector('code')?.textContent).toBe('9999999')
   expect(missingEvidence!.querySelector('pb-rule-set-summary')).toHaveProperty(
     'sets',
     [],

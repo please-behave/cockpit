@@ -5,6 +5,7 @@ import type {
   DataTableGroup,
   DataTableRow,
 } from '../components/pb-data-table'
+import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-relative-time'
 import { repositoryReference } from '../components/repository-reference'
@@ -83,10 +84,7 @@ function deploymentReference(entry: Deployment) {
       <a data-route href=${releasePath(entry.repository, entry.version)}>${entry.version}</a>
     </pb-tooltip>`
   }
-  const commit = entry.reported_commit.slice(0, 7)
-  return html`<pb-tooltip text-value .description=${entry.reported_commit} .visibleText=${commit}>
-    <code>${commit}</code>
-  </pb-tooltip>`
+  return html`<pb-commit-link .repository=${entry.repository} .commit=${entry.reported_commit}></pb-commit-link>`
 }
 
 function deploymentRow(

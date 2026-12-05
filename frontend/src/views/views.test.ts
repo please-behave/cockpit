@@ -645,9 +645,10 @@ test.each([undefined, 'e'.repeat(40)])(
     const linked = strip.shadowRoot!.querySelector<CommitLink>('pb-commit-link')
     if (linkedCommit) {
       await linked!.updateComplete
-      const link = linked!.shadowRoot!.querySelector('a')!
-      expect(link.querySelector('code')?.textContent).toBe(linkedCommit)
-      expect(link.href).toBe(
+      const [page, github] = linked!.shadowRoot!.querySelectorAll('a')
+      expect(page!.querySelector('code')?.textContent).toBe(linkedCommit)
+      expect(page!.pathname).toBe('/commits/detail')
+      expect(github!.href).toBe(
         `https://github.com/acme/widget/commit/${linkedCommit}`,
       )
     } else {
@@ -675,12 +676,13 @@ test('detail links the full commit using the shared GitHub target', async () => 
   await strip.updateComplete
   const commit = strip.shadowRoot!.querySelector<CommitLink>('pb-commit-link')!
   await commit.updateComplete
-  const link = commit.shadowRoot!.querySelector('a')!
-  expect(link.querySelector('code')?.textContent).toBe(value.commit)
-  expect(link.href).toBe(
+  const [page, github] = commit.shadowRoot!.querySelectorAll('a')
+  expect(page!.querySelector('code')?.textContent).toBe(value.commit)
+  expect(page!.pathname).toBe('/commits/detail')
+  expect(github!.href).toBe(
     `https://github.com/acme/widget/commit/${value.commit}`,
   )
-  expect(link.target).toBe('_blank')
+  expect(github!.target).toBe('_blank')
 })
 
 test.each([
