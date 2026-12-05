@@ -188,6 +188,20 @@ const cases = [
   ],
   ['Releases', '/releases', 'pb-releases', tableRows, 'Release rows'],
   [
+    'Releases (filtered)',
+    reviewTargets.releaseFilters,
+    'pb-releases',
+    tableRows,
+    'Matching release rows',
+  ],
+  [
+    'Releases (no match)',
+    reviewTargets.releasesNoMatch,
+    'pb-releases',
+    'pb-empty-state',
+    'Empty state',
+  ],
+  [
     'Releases (empty)',
     '/releases?preview=empty',
     'pb-releases',

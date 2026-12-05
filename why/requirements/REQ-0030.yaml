@@ -6,13 +6,19 @@ description: >-
   release. The visually hidden Releases caption names both the table and its
   scroll region for assistive technology. Each row shows the repository, its
   newest recorded version, the ledger receipt time labeled "Reported", the evidence
-  status and the completed Rule Set summary. Repository and evidence are
+  status, the completed Rule Set summary and the release sender. Repository and evidence are
   the first two columns and fit without horizontal scrolling at 320 and
   640 CSS pixels. Cells in each row share a baseline. Column headers and
   outcome labels use semibold weight. Other cell text and links, including
   repository references, use regular weight. Repositories with no
   evidence or a FAIL or ERROR outcome appear first. Within each group, the
-  initial order is by repository name. The
+  initial order is by repository name. The shared filter bar of REQ-0036
+  searches the ledger by repository, version and sender text and offers
+  repository, sender and evidence filters. Evidence matches the selected
+  attestation's overall status or missing evidence. The corresponding cells
+  offer filter buttons. The URL restores the filters, a change reloads from
+  the first page, and subsequent pages retain the same filters. An empty
+  filtered result invites the viewer to change the filters. The
   repository name opens the repository page of REQ-0033, which shows a release
   history table in descending ledger receipt order. Each version opens the
   release detail page of REQ-0032. History rows show the version, the first

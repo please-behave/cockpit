@@ -16,6 +16,8 @@ export const reviewTargets: {
   commit: string
   commitUnknown: string
   release: string
+  releaseFilters: string
+  releasesNoMatch: string
   attestation: string
   attestationPassed: string
   attestationError: string

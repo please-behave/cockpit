@@ -1,10 +1,8 @@
 import { css, html, nothing, type CSSResult, type PropertyValues } from 'lit'
 import { attestationPage, type PageOptions, type Summary } from '../api/client'
 import {
-  type FilterChange,
-  type FilterChip,
   type FilterField,
-  filterAdded,
+  dispatchAddedFilter,
   filterValues,
   readFilters,
   searchTerms,
@@ -167,22 +165,9 @@ export class HistoryView extends CockpitView<Summary[]> {
     this.ended = false
     this.loadingMore = false
     this.moreFailed = false
-    this.addEventListener('filter-add', (event) => {
-      const change = filterAdded(
-        this.search ?? '',
-        this.fields,
-        (event as CustomEvent<FilterChip>).detail,
-      )
-      if (change) {
-        this.dispatchEvent(
-          new CustomEvent<FilterChange>('filter-change', {
-            detail: change,
-            bubbles: true,
-            composed: true,
-          }),
-        )
-      }
-    })
+    this.addEventListener('filter-add', (event) =>
+      dispatchAddedFilter(this, this.search ?? '', this.fields, event),
+    )
   }
 
   protected override willUpdate(changed: PropertyValues<this>) {

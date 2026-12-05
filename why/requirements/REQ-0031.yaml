@@ -7,7 +7,9 @@ description: >-
   for one release with its commit evidence. It forwards queries to
   ledger:CON-0017, ledger:CON-0018 and ledger:CON-0019, validates
   successful responses, and preserves the ledger's JSON fields, values,
-  and order. The reads follow REQ-0012 and REQ-0013.
+  and order. Both list reads forward search, sender and evidence filters
+  unchanged. The latest read also forwards repeatable repository filters.
+  The reads follow REQ-0012 and REQ-0013.
 rationale: >-
   Viewers can load release facts and their reported evidence through the
   Cockpit origin.

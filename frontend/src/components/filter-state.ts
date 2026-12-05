@@ -128,3 +128,25 @@ export function filterAdded(
   const next = addFilter(search, fields, chip)
   return next === search ? undefined : { search: next, history: 'push' }
 }
+
+export function dispatchAddedFilter(
+  target: EventTarget,
+  search: string,
+  fields: readonly FilterField[],
+  event: Event,
+) {
+  const change = filterAdded(
+    search,
+    fields,
+    (event as CustomEvent<FilterChip>).detail,
+  )
+  if (change) {
+    target.dispatchEvent(
+      new CustomEvent<FilterChange>('filter-change', {
+        detail: change,
+        bubbles: true,
+        composed: true,
+      }),
+    )
+  }
+}

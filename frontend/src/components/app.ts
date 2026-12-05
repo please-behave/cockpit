@@ -122,7 +122,7 @@ export class CockpitApp extends LitElement {
       case 'deployments':
         return html`<pb-deployments .search=${route.search}></pb-deployments>`
       case 'releases':
-        return html`<pb-releases></pb-releases>`
+        return html`<pb-releases .search=${route.search}></pb-releases>`
       case 'repositories':
         return html`<pb-repositories></pb-repositories>`
       case 'repository':
@@ -168,6 +168,7 @@ export class CockpitApp extends LitElement {
     } else if (
       route.view === 'dashboard' ||
       route.view === 'history' ||
+      route.view === 'releases' ||
       route.view === 'rules' ||
       route.view === 'deployments'
     ) {

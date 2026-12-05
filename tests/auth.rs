@@ -1193,7 +1193,8 @@ async fn browser_api_list_hides_an_unreachable_ledger() {
 
 #[tokio::test]
 async fn browser_release_reads_preserve_paged_ledger_responses_and_require_sessions() {
-    const HISTORY: &str = "repository=github.com%2Fteam%2Fapp%2Bmore&limit=1&before=%7B%22repository%22%3A%22github.com%2Fteam%2Fapp%2Bmore%22%2C%22version%22%3A%22v2%22%7D";
+    const LATEST: &str = "limit=100&repository=github.com%2Fteam%2Fapp%2Bmore&repository=other&sender=ci&sender=release+bot&evidence=PASS&q=app+v2";
+    const HISTORY: &str = "repository=github.com%2Fteam%2Fapp%2Bmore&limit=1&before=%7B%22repository%22%3A%22github.com%2Fteam%2Fapp%2Bmore%22%2C%22version%22%3A%22v2%22%7D&sender=ci&evidence=none&q=app+v1";
     let release = json!({
         "repository": "github.com/team/app+more", "version": "v1 <b>text</b>",
         "commit": "a".repeat(40), "sender": "ci", "auth_method": "github_oidc",
@@ -1220,8 +1221,8 @@ async fn browser_release_reads_preserve_paged_ledger_responses_and_require_sessi
                 "/v1/releases/latest",
                 get(move |RawQuery(query): RawQuery| async move {
                     match query.as_deref() {
-                        Some("limit=100") => (StatusCode::OK, upstream_latest),
-                        Some("before=malformed-response") => (StatusCode::OK, malformed),
+                        Some(LATEST) => (StatusCode::OK, upstream_latest),
+                        Some("evidence=none") => (StatusCode::OK, malformed),
                         _ => (StatusCode::BAD_REQUEST, String::new()),
                     }
                 }),
@@ -1241,7 +1242,7 @@ async fn browser_release_reads_preserve_paged_ledger_responses_and_require_sessi
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
 
     for (path, body) in [
-        ("/v1/releases/latest?limit=100".to_owned(), latest),
+        (format!("/v1/releases/latest?{LATEST}"), latest),
         (format!("/v1/releases?{HISTORY}"), older),
         (
             "/v1/releases?repository=missing".to_owned(),
@@ -1268,12 +1269,12 @@ async fn browser_release_reads_preserve_paged_ledger_responses_and_require_sessi
     for (path, status, code) in [
         ("/v1/releases", StatusCode::BAD_REQUEST, "invalid_query"),
         (
-            "/v1/releases/latest?before=invalid",
+            "/v1/releases/latest?evidence=invalid",
             StatusCode::BAD_REQUEST,
             "invalid_query",
         ),
         (
-            "/v1/releases/latest?before=malformed-response",
+            "/v1/releases/latest?evidence=none",
             StatusCode::SERVICE_UNAVAILABLE,
             "ledger_unavailable",
         ),

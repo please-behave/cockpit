@@ -5,7 +5,7 @@ export type Route =
   | { view: 'dashboard'; search: string }
   | { view: 'history'; search: string }
   | { view: 'repositories' }
-  | { view: 'releases' }
+  | { view: 'releases'; search: string }
   | { view: 'deployments'; search: string }
   | { view: 'repository'; repository: string }
   | { view: 'release'; repository: string; version: string }
@@ -108,7 +108,7 @@ export function routeFor(location: string): Route {
     return { view: 'repositories' }
   }
   if (path === routePatterns.releases) {
-    return { view: 'releases' }
+    return { view: 'releases', search }
   }
   if (path === routePatterns.deployments) {
     return { view: 'deployments', search }

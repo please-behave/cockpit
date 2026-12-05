@@ -1,13 +1,20 @@
-import { css, html, nothing, type CSSResult } from 'lit'
+import { css, html, type CSSResult, type PropertyValues } from 'lit'
 import { releases, type ReleaseSummary } from '../api/client'
+import {
+  dispatchAddedFilter,
+  filterValues,
+  readFilters,
+  type FilterField,
+} from '../components/filter-state'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
+import '../components/pb-filter-bar'
 import '../components/pb-relative-time'
 import { repositoryReference } from '../components/repository-reference'
 import '../components/pb-rule-set-summary'
-import '../components/pb-status-pill'
+import { outcomeLabel } from '../components/pb-status-pill'
 import '../components/pb-tooltip'
 import { CockpitView } from './cockpit-view'
 import { releasePath } from './router'
@@ -19,11 +26,17 @@ const evidenceColumns: DataTableColumn[] = [
 ]
 
 const overviewColumns: DataTableColumn[] = [
-  { label: 'Repository', mode: 'fill', part: 'identity' },
-  { label: 'Evidence', mode: 'content' },
+  {
+    label: 'Repository',
+    mode: 'fill',
+    part: 'identity',
+    filterKey: 'repository',
+  },
+  { label: 'Evidence', mode: 'content', filterKey: 'evidence' },
   { label: 'Newest version', mode: 'fill', part: 'version' },
   { label: 'Reported', mode: 'content' },
   { label: 'Completed Rule Sets', mode: 'content', part: 'completed-sets' },
+  { label: 'Sender', mode: 'fill', filterKey: 'sender' },
 ]
 
 const historyColumns: DataTableColumn[] = [
@@ -31,6 +44,31 @@ const historyColumns: DataTableColumn[] = [
   { label: 'Commit', mode: 'content' },
   ...evidenceColumns,
 ]
+
+// The ledger bounds each repeatable filter and each text value.
+const repeatLimit = 10
+const textLimit = 256
+const searchTerm = /[^\p{White_Space}]/u
+const filterFields: FilterField[] = [
+  { key: 'repository', max: repeatLimit },
+  { key: 'sender', max: repeatLimit },
+  {
+    key: 'evidence',
+    fixed: ['ERROR', 'FAIL', 'PASS', 'none'],
+    label: evidenceLabel,
+    max: repeatLimit,
+  },
+]
+
+function evidenceLabel(value: string) {
+  return value === 'none' ? 'No evidence' : outcomeLabel(value)
+}
+
+function suggestions(entries: ReleaseSummary[], key: 'repository' | 'sender') {
+  return [...new Set(entries.map((entry) => entry[key]))].sort((a, b) =>
+    a.localeCompare(b),
+  )
+}
 
 function needsAttention({ evidence }: ReleaseSummary) {
   return (
@@ -45,10 +83,18 @@ function releaseRow(entry: ReleaseSummary, overview: boolean) {
     <a data-route href=${releasePath(entry.repository, entry.version)}>${entry.version}</a>
   </pb-tooltip>`
   const reported = html`<pb-relative-time .value=${entry.received_at}></pb-relative-time>`
+  const status = entry.evidence?.overall ?? 'none'
   const evidence = html`<pb-status-pill .status=${entry.evidence?.overall ?? 'No evidence'}></pb-status-pill>`
   const sets = html`<pb-rule-set-summary .sets=${entry.evidence?.completed_rule_sets ?? []}></pb-rule-set-summary>`
   return {
     key: overview ? entry.repository : entry.version,
+    filters: overview
+      ? {
+          repository: { value: entry.repository },
+          evidence: { value: status, label: evidenceLabel(status) },
+          sender: { value: entry.sender },
+        }
+      : undefined,
     cells: overview
       ? [
           repositoryReference(entry.repository),
@@ -56,6 +102,7 @@ function releaseRow(entry: ReleaseSummary, overview: boolean) {
           version,
           reported,
           sets,
+          html`<pb-tooltip text-value .description=${entry.sender}>${entry.sender}</pb-tooltip>`,
         ]
       : [
           version,
@@ -83,17 +130,42 @@ export function releaseTable(
     .rows=${entries.map((entry) => releaseRow(entry, overview))} row-header-column="0"></pb-data-table>`
 }
 
-export class ReleasesView extends CockpitView<ReleaseSummary[]> {
+interface ReleaseResults {
+  search: string
+  entries: ReleaseSummary[]
+}
+
+export class ReleasesView extends CockpitView<ReleaseResults> {
+  static override properties = { search: { attribute: false } }
+
+  declare search: string | undefined
+
   static override styles = [
     CockpitView.styles as CSSResult,
     css`
     @layer components {
       :host { overflow-anchor: none; }
+
+      pb-filter-bar { margin-block-end: var(--space-4); }
     }
   `,
   ]
 
   protected override readonly refreshable = true
+
+  constructor() {
+    super()
+    this.addEventListener('filter-add', (event) =>
+      dispatchAddedFilter(this, this.search ?? '', filterFields, event),
+    )
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (this.hasUpdated && changed.has('search')) {
+      void this.load()
+    }
+  }
+
   protected override get headingVisible() {
     return false
   }
@@ -103,16 +175,41 @@ export class ReleasesView extends CockpitView<ReleaseSummary[]> {
   }
 
   protected override async read(signal: AbortSignal) {
-    const entries = await releases(null, signal)
-    return entries.sort(
+    const search = this.search ?? ''
+    const { chips, query } = readFilters(search, filterFields)
+    const q = [...query].slice(0, textLimit).join('')
+    const entries = await releases(null, signal, {
+      repository: filterValues(chips, 'repository'),
+      sender: filterValues(chips, 'sender'),
+      evidence: filterValues(chips, 'evidence'),
+      ...(searchTerm.test(q) ? { q } : {}),
+    })
+    entries.sort(
       (a, b) =>
         Number(needsAttention(b)) - Number(needsAttention(a)) ||
         a.repository.localeCompare(b.repository),
     )
+    return { search, entries }
   }
 
-  protected override content(entries?: ReleaseSummary[]) {
-    return html`${entries === undefined ? nothing : releaseTable(entries, 'Releases')}`
+  protected override content(results?: ReleaseResults) {
+    const search = this.search ?? ''
+    const { chips, query } = readFilters(search, filterFields)
+    const fields = filterFields.map((field) =>
+      field.key === 'repository' || field.key === 'sender'
+        ? { ...field, values: suggestions(results?.entries ?? [], field.key) }
+        : field,
+    )
+    const entries = results?.search === search ? results.entries : undefined
+    const noMatches =
+      entries?.length === 0 && (chips.length > 0 || searchTerm.test(query))
+    const table = noMatches
+      ? html`<pb-empty-state heading="No matching releases" message="Try changing the filters."></pb-empty-state>`
+      : entries && releaseTable(entries, 'Releases')
+    return html`
+      <pb-filter-bar label="Search and filter releases" .fields=${fields} .search=${search}></pb-filter-bar>
+      ${table}
+    `
   }
 }
 

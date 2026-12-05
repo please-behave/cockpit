@@ -369,96 +369,84 @@ export function newestDeployments(
   )
 }
 
-const releasePageSize = 100
+const pageSize = 100
 
-export async function releases(
-  repository: string | null,
+async function readPages<T>(
+  path: string,
+  query: URLSearchParams,
   signal: AbortSignal,
-): Promise<ReleaseSummary[]> {
-  const path = repository === null ? '/v1/releases/latest' : '/v1/releases'
-  const query = new URLSearchParams({ limit: String(releasePageSize) })
-  if (repository !== null) {
-    query.set('repository', repository)
-  }
-
-  const entries = new Map<string, ReleaseSummary>()
+  { key, cursor }: { key: (entry: T) => string; cursor: (entry: T) => string },
+): Promise<T[]> {
+  const entries = new Map<string, T>()
   const cursors = new Set<string>()
   while (true) {
-    const page = await read<ReleaseSummary[]>(
-      `${path}?${query}`,
-      signal,
-      'invalid_query',
-    )
+    const page = await read<T[]>(`${path}?${query}`, signal, 'invalid_query')
     for (const entry of page) {
-      // A release can become the newest for a repository while pages are in flight.
-      const key = repository === null ? entry.repository : entry.version
-      if (!entries.has(key)) {
-        entries.set(key, entry)
-      }
-    }
-    if (page.length < releasePageSize) {
-      return [...entries.values()]
-    }
-
-    const last = page.at(-1)
-    if (!last) {
-      throw new ApiError('ledger_unavailable')
-    }
-    const cursor = JSON.stringify({
-      repository: last.repository,
-      version: last.version,
-    })
-    if (cursors.has(cursor)) {
-      throw new ApiError('ledger_unavailable')
-    }
-    cursors.add(cursor)
-    query.set('before', cursor)
-  }
-}
-
-export async function deployments(
-  signal: AbortSignal,
-  repository?: string,
-): Promise<Deployment[]> {
-  const pageSize = 100
-  const query = new URLSearchParams({ limit: String(pageSize) })
-  if (repository !== undefined) {
-    query.set('repository', repository)
-  }
-  const entries = new Map<string, Deployment>()
-  const cursors = new Set<string>()
-  while (true) {
-    const page = await read<Deployment[]>(
-      `/v1/deployments?${query}`,
-      signal,
-      'invalid_query',
-    )
-    for (const entry of page) {
-      // Each page reflects the ledger's current events at the time it is read.
-      const key = JSON.stringify([
-        entry.target.owner,
-        entry.target.name,
-        entry.repository,
-      ])
-      if (!entries.has(key)) {
-        entries.set(key, entry)
+      // The newest entry for a key can change while pages are in flight.
+      const identity = key(entry)
+      if (!entries.has(identity)) {
+        entries.set(identity, entry)
       }
     }
     if (page.length < pageSize) {
       return [...entries.values()]
     }
-
     const last = page.at(-1)
     if (!last) {
       throw new ApiError('ledger_unavailable')
     }
-    const cursor = last.id
-    if (cursors.has(cursor)) {
+    const before = cursor(last)
+    if (cursors.has(before)) {
       throw new ApiError('ledger_unavailable')
     }
-    cursors.add(cursor)
-    query.set('before', cursor)
+    cursors.add(before)
+    query.set('before', before)
   }
+}
+
+export interface ReleaseFilters {
+  repository?: readonly string[]
+  sender?: readonly string[]
+  evidence?: readonly string[]
+  q?: string
+}
+
+export function releases(
+  repository: string | null,
+  signal: AbortSignal,
+  filters: ReleaseFilters = {},
+): Promise<ReleaseSummary[]> {
+  const path = repository === null ? '/v1/releases/latest' : '/v1/releases'
+  const query = new URLSearchParams({ limit: String(pageSize) })
+  for (const [key, values] of Object.entries(filters)) {
+    for (const value of [values ?? []].flat()) {
+      query.append(key, value)
+    }
+  }
+  if (repository !== null) {
+    query.set('repository', repository)
+  }
+
+  return readPages<ReleaseSummary>(path, query, signal, {
+    key: (entry) => (repository === null ? entry.repository : entry.version),
+    cursor: (entry) =>
+      JSON.stringify({ repository: entry.repository, version: entry.version }),
+  })
+}
+
+export function deployments(
+  signal: AbortSignal,
+  repository?: string,
+): Promise<Deployment[]> {
+  const query = new URLSearchParams({ limit: String(pageSize) })
+  if (repository !== undefined) {
+    query.set('repository', repository)
+  }
+  return readPages<Deployment>('/v1/deployments', query, signal, {
+    key: ({ target, repository: name }) =>
+      JSON.stringify([target.owner, target.name, name]),
+    cursor: ({ id }) => id,
+  })
 }
 
 export function getCommitDetail(

@@ -1,4 +1,4 @@
-// @verifies REQ-0004, REQ-0015, REQ-0016, REQ-0030, REQ-0031.
+// @verifies REQ-0004, REQ-0015, REQ-0016, REQ-0030, REQ-0031, REQ-0036.
 import { afterEach, expect, test, vi } from 'vitest'
 import { CockpitApp } from '../components/app'
 import type { ReleaseSummary } from '../api/client'
@@ -67,6 +67,7 @@ test('lists the latest releases across pages with attention first and escapes st
     'Newest version',
     'Reported',
     'Completed Rule Sets',
+    'Sender',
   ])
   const rows = [...table.shadowRoot!.querySelectorAll('tbody tr')]
   expect(rows).toHaveLength(110)
@@ -258,3 +259,95 @@ test('explains an empty release overview', async () => {
   )
   expect(root.querySelector('pb-data-table')).toBeNull()
 })
+
+test('restores URL filters, keeps them across pages, and starts search at the first page', async () => {
+  const fetch = mockPreview()
+  const query =
+    'q=PROJECT+1.0&sender=ci%40example.com&sender=release+bot&evidence=PASS'
+  const app = await open(`/releases?${query}`)
+  const root = (await loaded(app)).shadowRoot!
+  const table = root.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
+  expect(table.rows).toHaveLength(103)
+
+  const requests = () =>
+    fetch.mock.calls.map(
+      ([path]) => new URL(path, window.location.origin).searchParams,
+    )
+  expect(requests()).toHaveLength(2)
+  for (const params of requests()) {
+    expect(params.get('q')).toBe('PROJECT 1.0')
+    expect(params.getAll('sender')).toEqual(['ci@example.com', 'release bot'])
+    expect(params.getAll('evidence')).toEqual(['PASS'])
+  }
+  expect(requests()[0]!.has('before')).toBe(false)
+  expect(JSON.parse(requests()[1]!.get('before')!)).toEqual({
+    repository: 'github.com/acme/project-100',
+    version: '1.0',
+  })
+
+  const bar = root.querySelector('pb-filter-bar')!
+  const input = bar.shadowRoot!.querySelector('input')!
+  expect(input.value).toBe('PROJECT 1.0')
+  input.value = 'unrecorded'
+  input.dispatchEvent(new Event('input'))
+  await vi.waitFor(() =>
+    expect(root.querySelector('pb-empty-state')).toHaveProperty(
+      'heading',
+      'No matching releases',
+    ),
+  )
+  expect(root.querySelector('pb-filter-bar')).toBe(bar)
+  expect(requests()).toHaveLength(3)
+  expect(requests()[2]!.has('before')).toBe(false)
+  expect(requests()[2]!.get('q')).toBe('unrecorded')
+  expect(requests()[2]!.getAll('sender')).toEqual([
+    'ci@example.com',
+    'release bot',
+  ])
+  expect(new URLSearchParams(location.search).get('q')).toBe('unrecorded')
+})
+
+test.each([
+  [
+    'repository',
+    'github.com/acme/missing-evidence',
+    'github.com/acme/missing-evidence',
+  ],
+  ['sender', 'ci@example.com', 'ci@example.com'],
+  ['evidence', 'none', 'No evidence'],
+])(
+  'sets the %s filter from both the bar and a cell',
+  async (key, value, label) => {
+    const fetch = mockPreview()
+    const app = await open('/releases')
+    const root = (await loaded(app)).shadowRoot!
+    const bar = root.querySelector('pb-filter-bar')!
+    const input = bar.shadowRoot!.querySelector('input')!
+    const cell = root
+      .querySelector('pb-data-table')!
+      .shadowRoot!.querySelector<HTMLButtonElement>(
+        `button[aria-label="Filter by ${key}: ${label}"]`,
+      )!
+    cell.click()
+    await vi.waitFor(() => {
+      expect(
+        fetch.mock.calls.slice(2).some(([path]) => {
+          const params = new URL(path, location.origin).searchParams
+          return params.get(key) === value && !params.has('before')
+        }),
+      ).toBe(true)
+    })
+    expect(new URLSearchParams(location.search).get(key)).toBe(value)
+
+    input.value = ''
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace' }))
+    await vi.waitFor(() => expect(bar).toHaveProperty('search', ''))
+    input.value = `${key}:${value}`
+    input.dispatchEvent(new Event('input'))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    await vi.waitFor(() =>
+      expect(new URLSearchParams(location.search).get(key)).toBe(value),
+    )
+  },
+)

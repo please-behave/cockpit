@@ -788,7 +788,7 @@ function limitFrom(params) {
 
 const attestationFilters = ['sender', 'overall', 'execution_point', 'q']
 const overallValues = ['PASS', 'FAIL', 'ERROR']
-const whitespace = /[\s\u0085]+/u
+const whitespace = /\p{White_Space}+/u
 
 function validFilterValues(params, key) {
   const values = params.getAll(key)
@@ -800,32 +800,39 @@ function validFilterValues(params, key) {
         [...value].length <= 256 &&
         !value.includes('\0') &&
         (key !== 'overall' || overallValues.includes(value)) &&
+        (key !== 'evidence' ||
+          value === 'none' ||
+          overallValues.includes(value)) &&
         (key !== 'q' || value.split(whitespace).some(Boolean)),
     )
   )
 }
 
+function matchesParameter(params, key, test) {
+  const values = params.getAll(key)
+  return values.length === 0 || values.some(test)
+}
+
+function matchesSearch(params, fields) {
+  const text = fields.map((field) => field.toLowerCase())
+  return matchesParameter(params, 'q', (value) =>
+    value
+      .split(whitespace)
+      .filter(Boolean)
+      .every((term) =>
+        text.some((field) => field.includes(term.toLowerCase())),
+      ),
+  )
+}
+
 function matchesFilters(summary, params) {
-  const any = (key, test) => {
-    const values = params.getAll(key)
-    return values.length === 0 || values.some(test)
-  }
   return (
-    any('sender', (value) => summary.sender === value) &&
-    any('overall', (value) => summary.overall === value) &&
-    any('execution_point', (value) =>
+    matchesParameter(params, 'sender', (value) => summary.sender === value) &&
+    matchesParameter(params, 'overall', (value) => summary.overall === value) &&
+    matchesParameter(params, 'execution_point', (value) =>
       summary.execution_points.includes(value),
     ) &&
-    any('q', (value) =>
-      value
-        .split(whitespace)
-        .filter(Boolean)
-        .every((term) =>
-          `${summary.repository}\n${summary.sender}`
-            .toLowerCase()
-            .includes(term.toLowerCase()),
-        ),
-    )
+    matchesSearch(params, [summary.repository, summary.sender])
   )
 }
 
@@ -972,6 +979,23 @@ function releaseDetail(params) {
   })
 }
 
+function matchesRelease(fact, params) {
+  return (
+    matchesParameter(
+      params,
+      'repository',
+      (value) => fact.repository === value,
+    ) &&
+    matchesParameter(params, 'sender', (value) => fact.sender === value) &&
+    matchesParameter(
+      params,
+      'evidence',
+      (value) => (fact.evidence?.overall ?? 'none') === value,
+    ) &&
+    matchesSearch(params, [fact.repository, fact.version, fact.sender])
+  )
+}
+
 function releasePage(
   params,
   latestOnly,
@@ -979,23 +1003,33 @@ function releasePage(
   latestFacts = latestReleases,
 ) {
   const limit = limitFrom(params)
-  const repository = params.get('repository')
-  const allowed = latestOnly
+  const repositories = params.getAll('repository')
+  const single = latestOnly
     ? ['limit', 'before']
     : ['limit', 'before', 'repository']
+  const repeatable = ['repository', 'sender', 'evidence', 'q']
   if (
     limit === undefined ||
-    !(latestOnly || repository) ||
+    (!latestOnly && repositories.length !== 1) ||
     [...params.keys()].some(
-      (key) => !allowed.includes(key) || params.getAll(key).length !== 1,
-    )
+      (key) =>
+        !(single.includes(key) || repeatable.includes(key)) ||
+        (single.includes(key) && params.getAll(key).length !== 1),
+    ) ||
+    !repeatable.every((key) => validFilterValues(params, key))
   ) {
     return code(400, 'invalid_query')
   }
-  const history = latestOnly
-    ? facts
-    : facts.filter((fact) => fact.repository === repository)
-  const page = latestOnly ? latestFacts : history
+  const history = facts.filter((fact) =>
+    matchesParameter(
+      params,
+      'repository',
+      (value) => fact.repository === value,
+    ),
+  )
+  const page = (latestOnly ? latestFacts : history).filter((fact) =>
+    matchesRelease(fact, params),
+  )
   const before = params.get('before')
   if (before === null) {
     return json(200, page.slice(0, limit))
@@ -1648,6 +1682,15 @@ export const fixtureTargets = {
 
 // Use populated detail cases, including the repository with evidence in every section.
 export const reviewTargets = {
+  releaseFilters: `/releases?${new URLSearchParams([
+    ['repository', 'github.com/acme/missing-evidence'],
+    ['repository', 'github.com/acme/failing-evidence'],
+    ['sender', 'ci@example.com'],
+    ['evidence', 'none'],
+    ['evidence', 'FAIL'],
+    ['q', 'acme 1.0'],
+  ])}`,
+  releasesNoMatch: '/releases?sender=unrecorded-sender',
   deploymentFilters: `/deployments?${new URLSearchParams([
     ['target', JSON.stringify([deployOwner, 'staging'])],
     [

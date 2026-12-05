@@ -600,6 +600,54 @@ test('serves Rule Set histories with valid member links, including a historical 
   expect(baseline[1]!.knowledge?.admission).toHaveLength(2)
 })
 
+test('filters latest releases before the page limit and keeps latest selection', () => {
+  const params = new URLSearchParams(
+    new URL(reviewTargets.releaseFilters, 'http://preview.invalid').search,
+  )
+  params.set('limit', '1')
+  const readPage = () =>
+    body<ReleaseSummary[]>(`${fixtureTargets.releases}?${params}`)
+  const first = readPage()
+  expect(first).toHaveLength(1)
+  expect(first[0]).toMatchObject({
+    repository: 'github.com/acme/missing-evidence',
+    evidence: null,
+  })
+  const { repository, version } = first[0]!
+  params.set('before', JSON.stringify({ repository, version }))
+  expect(readPage()).toMatchObject([
+    {
+      repository: 'github.com/acme/failing-evidence',
+      evidence: { overall: 'FAIL' },
+    },
+  ])
+  const noMatch = new URL(
+    reviewTargets.releasesNoMatch,
+    'http://preview.invalid',
+  )
+  expect(
+    body<ReleaseSummary[]>(`${fixtureTargets.releases}${noMatch.search}`),
+  ).toEqual([])
+
+  const olderEvidence = new URLSearchParams({
+    repository: 'github.com/acme/return-navigation',
+    evidence: 'ERROR',
+    q: 'NAVIGATION 1.11 ci@',
+  })
+  expect(
+    body<ReleaseSummary[]>(`${fixtureTargets.releases}?${olderEvidence}`),
+  ).toEqual([])
+  expect(
+    body<ReleaseSummary[]>(`/v1/releases?${olderEvidence}`).map(
+      (entry) => entry.version,
+    ),
+  ).toEqual(['1.11'])
+  expect(respond(`${fixtureTargets.releases}?evidence=WARN`)?.status).toBe(400)
+  expect(respond('/v1/releases?repository=one&repository=two')?.status).toBe(
+    400,
+  )
+})
+
 test('serves paged release summaries and repository history in the client shape', () => {
   const first = body<ReleaseSummary[]>(fixtureTargets.releases)
   const { repository, version } = first.at(-1)!
