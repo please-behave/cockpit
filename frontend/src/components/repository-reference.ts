@@ -37,14 +37,31 @@ export const repositoryReferenceStyles = css`
 
     .repository-reference a.repository-name {
       box-sizing: border-box;
+      display: flex;
       max-inline-size: 100%;
     }
+
+    .repository-name-head {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .repository-name-tail { flex: none; }
 
     .repository-reference a:focus-visible {
       outline-offset: calc(-1 * var(--focus-offset));
     }
   }
 `
+
+const tailLength = 10
+
+/** Cuts a long name in the middle so that its distinguishing end stays visible. */
+function splitName(name: string) {
+  const cut = Math.max(name.length - tailLength, tailLength)
+  return [name.slice(0, cut), name.slice(cut)] as const
+}
 
 export function repositoryReference(
   repository: string,
@@ -54,6 +71,7 @@ export function repositoryReference(
   }: { preview?: TemplateResult; showOwner?: boolean } = {},
 ) {
   const name = shortName(repository)
+  const [head, tail] = splitName(name)
   const owner = showOwner ? ownerName(repository) : ''
   const prefix = owner ? `${owner}/` : ''
   return html`<span class="repository-reference">${
@@ -63,7 +81,7 @@ export function repositoryReference(
   }<pb-tooltip
     external-trigger clipping-selector=".repository-owner" ?text-value=${!preview} ?interactive=${Boolean(preview)} .description=${repository}
     .visibleText=${prefix + name}>
-    <a class="repository-name" data-route href=${repositoryPath(repository)} aria-label=${repository}>${name}</a>
+    <a class="repository-name" data-route href=${repositoryPath(repository)} aria-label=${repository}><span class="repository-name-head">${head}</span><span class="repository-name-tail">${tail}</span></a>
     ${preview ?? nothing}
   </pb-tooltip></span>`
 }

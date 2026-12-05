@@ -99,6 +99,17 @@ export class DataTable<
         white-space: nowrap;
       }
 
+      .stamp {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-1);
+        min-inline-size: 0;
+        white-space: nowrap;
+      }
+
+      .stamp > .stamp-value { min-inline-size: 0; }
+      .stamp > .muted { flex: none; }
+
       .filterable {
         display: flex;
         align-items: baseline;

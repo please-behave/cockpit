@@ -1,4 +1,4 @@
-import { css, html, nothing, type CSSResult } from 'lit'
+import { css, html, nothing, type CSSResult, type TemplateResult } from 'lit'
 import { repositoryOverview, type RepositoryOverviewEntry } from '../api/client'
 import {
   dispatchAddedFilter,
@@ -92,6 +92,10 @@ function receiptTime(fact: { received_at: string } | null) {
   return fact ? Date.parse(fact.received_at) : Number.MIN_SAFE_INTEGER
 }
 
+function stamp(value: TemplateResult, receivedAt: string) {
+  return html`<span class="stamp"><span class="stamp-value">${value}</span><span class="muted">· <pb-relative-time .value=${receivedAt}></pb-relative-time></span></span>`
+}
+
 function deploymentCell(
   deployment: RepositoryOverviewEntry['latest_deployment'],
 ) {
@@ -99,8 +103,10 @@ function deploymentCell(
     return '—'
   }
   const target = `${deployment.owner}/${deployment.name}`
-  return html`<pb-tooltip text-value .description=${target}><span>${deployment.name}</span></pb-tooltip>
-    <br><pb-relative-time .value=${deployment.received_at}></pb-relative-time>`
+  return stamp(
+    html`<pb-tooltip text-value .description=${target}><span>${deployment.name}</span></pb-tooltip>`,
+    deployment.received_at,
+  )
 }
 
 function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
@@ -126,9 +132,12 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
       repositoryReference(repository, { showOwner: false }),
       html`<pb-status-pill .status=${status.outcome}></pb-status-pill>`,
       release
-        ? html`<pb-tooltip text-value external-trigger .description=${release.version}>
-            <a data-route href=${releasePath(repository, release.version)}>${release.version}</a>
-          </pb-tooltip><br><pb-relative-time .value=${release.received_at}></pb-relative-time>`
+        ? stamp(
+            html`<pb-tooltip text-value external-trigger .description=${release.version}>
+              <a data-route href=${releasePath(repository, release.version)}>${release.version}</a>
+            </pb-tooltip>`,
+            release.received_at,
+          )
         : '—',
       deploymentCell(deployment),
     ],
@@ -146,9 +155,12 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
       @layer components {
         pb-filter-bar { margin-block-end: var(--space-4); }
 
+        pb-data-table::part(identity) { inline-size: 40%; }
+
+        pb-data-table::part(version),
         pb-data-table::part(deployment) {
           inline-size: 30%;
-          min-inline-size: 16ch;
+          min-inline-size: 22ch;
         }
       }
     `,

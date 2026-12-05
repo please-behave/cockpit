@@ -59,9 +59,14 @@ test('lists all overview entries in name order and sorts within the same data', 
     } else {
       expect(row.cells[2]!.textContent).toBe('—')
     }
-    expect(row.cells[3]!.textContent?.trim()).toBe(
-      entry.latest_deployment?.name ?? '—',
-    )
+    expect(
+      (
+        row.cells[3]!.querySelector('.stamp-value') ?? row.cells[3]!
+      ).textContent?.trim(),
+    ).toBe(entry.latest_deployment?.name ?? '—')
+    if (entry.latest_deployment) {
+      expect(row.cells[3]!.querySelector('br')).toBeNull()
+    }
   }
 
   const buttons = [...root.querySelectorAll<HTMLButtonElement>('thead button')]

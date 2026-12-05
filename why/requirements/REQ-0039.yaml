@@ -10,7 +10,9 @@ description: >-
   derivation of REQ-0019. The latest release shows the reported version and
   links to that release. The latest deployment shows its target name with
   the owner and full name available in a tooltip.
-  Both show relative receipt time. Missing releases or deployments are marked with
+  Both show the relative receipt time after the value on the same line, so
+  every row has the same height. A long repository name is cut in the middle
+  so that its end stays visible. Missing releases or deployments are marked with
   a dash. The table follows REQ-0018 and is initially sorted alphabetically
   by the displayed name with the canonical name breaking ties. Viewers can
   sort by repository name, status severity, release receipt time or deployment
