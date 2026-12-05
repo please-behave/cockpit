@@ -1,19 +1,27 @@
-import { css, html, nothing, type CSSResult } from 'lit'
+import { type CSSResult, css, html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
 import {
   ApiError,
-  registeredRules,
-  registeredRuleSets,
-  rulePageSize,
-  ruleSetCompliance,
   type RegisteredRule,
   type RegisteredRuleSet,
   type RegistryCursor,
+  registeredRuleSets,
+  registeredRules,
+  rulePageSize,
+  ruleSetCompliance,
 } from '../api/client'
+import {
+  type FilterField,
+  filterValues,
+  matchesFilter,
+  readFilters,
+  searchTerms,
+} from '../components/filter-state'
 import '../components/pb-data-table'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-empty-state'
+import '../components/pb-filter-bar'
 import { versionedName } from '../components/pb-rule-set-chip'
 import '../components/pb-status-pill'
 import { CockpitView } from './cockpit-view'
@@ -27,7 +35,10 @@ const columns: readonly DataTableColumn[] = [
 
 const visibleBatch = 20
 const complianceConcurrency = 6
-const termSeparator = /\s+/u
+const ruleFilters: readonly FilterField[] = [
+  { key: 'kind', fixed: ['check', 'review'] },
+  { key: 'scope', fixed: ['set', 'local'] },
+]
 
 interface RuleGroup {
   key: string
@@ -87,29 +98,47 @@ async function readPages<T extends RegistryCursor>(
   }
 }
 
+function matchingGroups(
+  groups: (RuleGroup | SetGroup)[],
+  terms: string[],
+  kinds: string[],
+) {
+  return groups.flatMap((group) => {
+    const fields =
+      'set' in group
+        ? [group.label, group.set.id, group.set.source, ...group.repositories]
+        : [group.label]
+    const groupFields = fields.map((field) => field.toLowerCase())
+    const unmatched = terms.filter(
+      (term) => !groupFields.some((field) => field.includes(term)),
+    )
+    const rules = group.rules.filter((rule) => {
+      if (!matchesFilter(kinds, rule.kind)) {
+        return false
+      }
+      const ruleFields = [rule.name, rule.id, rule.source]
+      return unmatched.every((term) =>
+        ruleFields.some((field) => field?.toLowerCase().includes(term)),
+      )
+    })
+    return rules.length > 0 || (kinds.length === 0 && unmatched.length === 0)
+      ? [{ ...group, rules }]
+      : []
+  })
+}
+
 export class RulesView extends CockpitView<Registry> {
+  static override properties = { search: { attribute: false } }
+
+  declare search: string | undefined
+
   static override styles = [
     CockpitView.styles as CSSResult,
     css`
     @layer components {
       :host { overflow-anchor: none; }
 
-      .filters {
-        display: grid;
-        grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
-        gap: var(--space-3);
-      }
-
-      label {
-        display: grid;
-        align-content: start;
-        gap: var(--space-1);
-      }
-
-      input, select, button {
-        min-inline-size: 0;
-        max-inline-size: 100%;
-      }
+      button { max-inline-size: 100%; }
 
       section { margin-block: var(--space-6); }
       h2 { margin-block: 0 var(--space-3); }
@@ -143,9 +172,6 @@ export class RulesView extends CockpitView<Registry> {
         min-inline-size: 24ch;
       }
 
-      @media (max-width: 40rem) {
-        .filters { grid-template-columns: minmax(0, 1fr); }
-      }
     }
   `,
   ]
@@ -154,9 +180,6 @@ export class RulesView extends CockpitView<Registry> {
   protected override get headingVisible() {
     return false
   }
-  private query: string = ''
-  private kind: string = ''
-  private scope: string = ''
   private setLimit = visibleBatch
   private localLimit = visibleBatch
   private readonly ruleLimits = new Map<string, number>()
@@ -241,39 +264,12 @@ export class RulesView extends CockpitView<Registry> {
     }
   }
 
-  private filterChanged(event: Event, field: 'query' | 'kind' | 'scope') {
-    this[field] = (
-      event.currentTarget as HTMLInputElement | HTMLSelectElement
-    ).value
-    this.setLimit = visibleBatch
-    this.localLimit = visibleBatch
-    this.ruleLimits.clear()
-    this.requestUpdate()
-  }
-
-  private matching(groups: (RuleGroup | SetGroup)[], terms: string[]) {
-    return groups.flatMap((group) => {
-      const fields =
-        'set' in group
-          ? [group.label, group.set.id, group.set.source, ...group.repositories]
-          : [group.label]
-      const groupFields = fields.map((field) => field.toLowerCase())
-      const unmatched = terms.filter(
-        (term) => !groupFields.some((field) => field.includes(term)),
-      )
-      const rules = group.rules.filter((rule) => {
-        if (this.kind && this.kind !== rule.kind) {
-          return false
-        }
-        const ruleFields = [rule.name, rule.id, rule.source]
-        return unmatched.every((term) =>
-          ruleFields.some((field) => field?.toLowerCase().includes(term)),
-        )
-      })
-      return rules.length > 0 || (!this.kind && unmatched.length === 0)
-        ? [{ ...group, rules }]
-        : []
-    })
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('search')) {
+      this.setLimit = visibleBatch
+      this.localLimit = visibleBatch
+      this.ruleLimits.clear()
+    }
   }
 
   private renderGroup(group: RuleGroup | SetGroup, open: boolean) {
@@ -340,30 +336,19 @@ export class RulesView extends CockpitView<Registry> {
     if (!data) {
       return html``
     }
-    const query = this.query.trim().toLowerCase()
-    const terms = query ? query.split(termSeparator) : []
-    const sets = this.scope === 'local' ? [] : this.matching(data.sets, terms)
-    const local = this.scope === 'set' ? [] : this.matching(data.local, terms)
+    const search = this.search ?? ''
+    const { query, chips } = readFilters(search, ruleFilters)
+    const terms = searchTerms(query)
+    const kinds = filterValues(chips, 'kind')
+    const scopes = filterValues(chips, 'scope')
+    const sets = matchesFilter(scopes, 'set')
+      ? matchingGroups(data.sets, terms, kinds)
+      : []
+    const local = matchesFilter(scopes, 'local')
+      ? matchingGroups(data.local, terms, kinds)
+      : []
     return html`
-      <div class="filters panel" role="group" aria-label="Filter registered rules">
-        <label>Search rules
-          <input type="search" @input=${(event: Event) => this.filterChanged(event, 'query')}>
-        </label>
-        <label>Kind
-          <select @change=${(event: Event) => this.filterChanged(event, 'kind')}>
-            <option value="">All kinds</option>
-            <option value="check">Check</option>
-            <option value="review">Review</option>
-          </select>
-        </label>
-        <label>Scope
-          <select @change=${(event: Event) => this.filterChanged(event, 'scope')}>
-            <option value="">All scopes</option>
-            <option value="set">Rule Sets</option>
-            <option value="local">Local rules</option>
-          </select>
-        </label>
-      </div>
+      <pb-filter-bar label="Search and filter rules" .fields=${ruleFilters} .search=${search}></pb-filter-bar>
       <p class="assistive" role="status">${countLabel(sets.length + local.length, 'matching group', 'matching groups')}</p>
       ${
         sets.length > 0 || local.length > 0
@@ -381,11 +366,11 @@ export class RulesView extends CockpitView<Registry> {
         <section aria-labelledby="set-heading">
           <h2 id="set-heading">Rule Sets</h2>
           ${keyed(
-            query,
+            terms.join(' '),
             repeat(
               sets.slice(0, this.setLimit),
               (group) => group.key,
-              (group) => this.renderGroup(group, Boolean(query)),
+              (group) => this.renderGroup(group, terms.length > 0),
             ),
           )}
           ${
@@ -406,11 +391,11 @@ export class RulesView extends CockpitView<Registry> {
         <section aria-labelledby="local-heading">
           <h2 id="local-heading">Local rules</h2>
           ${keyed(
-            query,
+            terms.join(' '),
             repeat(
               local.slice(0, this.localLimit),
               (group) => group.key,
-              (group) => this.renderGroup(group, Boolean(query)),
+              (group) => this.renderGroup(group, terms.length > 0),
             ),
           )}
           ${

@@ -224,6 +224,13 @@ const cases = [
     'Deployment rows',
   ],
   [
+    'Deployments with filters',
+    reviewTargets.deploymentFilters,
+    'pb-deployments',
+    tableRows,
+    'Deployment rows and filter chips with multiple, long and spaced values',
+  ],
+  [
     'Deployments (empty)',
     '/deployments?preview=empty',
     'pb-deployments',
@@ -244,6 +251,13 @@ const cases = [
     'pb-rules',
     'details > summary',
     'Rule and Rule Set group summaries',
+  ],
+  [
+    'Rules with filters',
+    reviewTargets.ruleFilters,
+    'pb-rules',
+    'details > summary',
+    'Matching Rule Set group summaries with search and filter chips',
   ],
   [
     'Rules (empty)',

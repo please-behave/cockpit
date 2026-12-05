@@ -15,8 +15,9 @@ description: >-
   Case-insensitive search matches rule names, rule IDs, set names and IDs,
   and source or bound repositories. It opens matching groups and shows only
   those groups. Viewers can combine search with a rule-kind filter and a
-  Rule Set or local filter using labeled native controls. Control labels and
-  values and table cell text, including rule links, use regular weight.
+  Rule Set or local filter through REQ-0036 with kind values check and review
+  and scope values set and local. The live status reports the matching group
+  count. Table cell text, including rule links, uses regular weight.
   Section and group headings, column headers and outcomes use semibold weight.
   Search covers all
   registry pages, and the view reveals groups and their rules in batches.

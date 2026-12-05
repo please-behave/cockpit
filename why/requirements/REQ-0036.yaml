@@ -1,0 +1,19 @@
+id: REQ-0036
+name: Shared Filter Bar
+area: cockpit
+description: >-
+  Filterable lists declare one-word keys, reusing the same key for the same
+  concept, and may declare preset values. One labeled input searches as the
+  viewer types and offers key suggestions followed by value suggestions.
+  Value suggestions come from the key's fixed list or the loaded entries.
+  Enter or space confirms a complete key:value token. Values with spaces use
+  double quotes. Choosing a value suggestion also confirms a chip. Each chip
+  shows a muted key, an emphasized value and a labeled remove button.
+  Backspace in an empty input removes the last chip. Keyboard and screen
+  reader users can discover, select and remove filters, including at 320 CSS
+  pixels and 200 percent zoom. The interaction follows DEC-0024 for matching,
+  sharing, reload and browser history.
+rationale: >-
+  Viewers can narrow lists using one interaction and return to the same results.
+decisions:
+  - DEC-0024

@@ -1,0 +1,19 @@
+id: DEC-0024
+name: Keep Shared Filter Bar State in the URL
+context: >-
+  Cockpit lists combine free-text search with named filters and can supply initial
+  filter values. The same address must reproduce what a viewer saw, including
+  the decision to remove an initial value.
+decision: >-
+  The query parameter q contains free text. Each declared filter key is a query
+  parameter, repeated for multiple values. An absent key inherits its preset
+  values. A present key replaces the entire preset for that key. A single empty
+  value means no selection, so removing the last value of a preset is explicit.
+  Updates preserve unrelated parameters. Chip changes add history entries and
+  live search edits replace the current entry. The browser restores both on
+  traversal. Repeated values for one key match any of those values, and
+  different keys and case-insensitive search terms must all match.
+rationale: >-
+  Repeated parameters preserve filter values with spaces and punctuation
+  without an extra delimiter. Separate history entries for chips allow undo
+  through Back without producing an entry for each search keystroke.

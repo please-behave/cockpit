@@ -1,12 +1,14 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
-  rulePageSize,
   type RegisteredRule,
   type RegisteredRuleSet,
   type RuleSetCompliance,
+  rulePageSize,
 } from '../api/client'
 import { CockpitApp } from '../components/app'
+import type { FilterChange } from '../components/filter-state'
 import type { DataTable } from '../components/pb-data-table'
+import type { FilterBar } from '../components/pb-filter-bar'
 import { controlStyles } from '../styles/controls'
 import { RulesView } from './rules'
 
@@ -121,13 +123,16 @@ function mount(
   })
   vi.stubGlobal('fetch', fetch)
   const view = new RulesView()
+  view.addEventListener('filter-change', (event) => {
+    view.search = (event as CustomEvent<FilterChange>).detail.search
+  })
   document.body.append(view)
   return { view, fetch }
 }
 
 async function loaded(view: RulesView) {
   await vi.waitFor(() =>
-    expect(view.shadowRoot?.querySelector('input')).not.toBeNull(),
+    expect(filterRoot(view.shadowRoot!)?.querySelector('input')).toBeTruthy(),
   )
   return view.shadowRoot!
 }
@@ -150,14 +155,15 @@ function ruleNames(group: HTMLDetailsElement) {
   )
 }
 
-async function filter(
-  view: RulesView,
-  control: HTMLInputElement | HTMLSelectElement,
-  value: string,
-) {
-  control.value = value
-  control.dispatchEvent(
-    new Event(control instanceof HTMLInputElement ? 'input' : 'change'),
+function filterRoot(root: ShadowRoot) {
+  return root.querySelector<FilterBar>('pb-filter-bar')?.shadowRoot
+}
+
+async function edit(view: RulesView, input: HTMLInputElement, value: string) {
+  input.value = value
+  input.dispatchEvent(new Event('input'))
+  await vi.waitFor(() =>
+    expect(new URLSearchParams(view.search).get('q') ?? '').toBe(value.trim()),
   )
   await view.updateComplete
 }
@@ -193,8 +199,8 @@ test('refreshes the registry and compliance together while preserving order and 
   await app.updateComplete
   const view = app.shadowRoot!.querySelector<RulesView>('pb-rules')!
   const root = await loaded(view)
-  const search = root.querySelector('input')!
-  await filter(view, search, 'Check')
+  const search = filterRoot(root)!.querySelector('input')!
+  await edit(view, search, 'Check')
   const group = groups(root)[0]!
   expect(group.open).toBe(true)
   expect(ruleNames(group)).toHaveLength(20)
@@ -296,39 +302,36 @@ test('shows set facts and keeps same-name local rules in distinct collapsed grou
   ).toBe(true)
 })
 
-// @verifies REQ-0015, REQ-0026.
-test('matches names, local IDs and repositories and combines the labeled native filters', async () => {
+// @verifies REQ-0026, REQ-0036.
+test('ANDs search terms and different filter keys, and ORs values for one key', async () => {
   const { view, fetch } = mount()
   const root = await loaded(view)
-  const search = root.querySelector('input')!
-  const [kind, scope] = [...root.querySelectorAll('select')]
-  expect(
-    [search, kind, scope].map((control) =>
-      control!.labels?.[0]?.firstChild?.textContent?.trim(),
-    ),
-  ).toEqual(['Search rules', 'Kind', 'Scope'])
+  const bar = filterRoot(root)!
+  const search = bar.querySelector('input')!
+  expect(search.labels?.[0]?.textContent).toBe('Search and filter rules')
+  expect(root.querySelector('select')).toBeNull()
   search.focus()
-  await filter(view, search, ' bAsELine SHARED-ID ')
+  await edit(view, search, ' bAsELine SHARED-ID ')
   expect(labels(root)).toEqual([baselineLabel])
   expect(groups(root)[0]!.open).toBe(true)
   expect(ruleNames(groups(root)[0]!)).toEqual(['shared-id'])
-  expect(root.activeElement).toBe(search)
-  await filter(view, search, 'needs-work')
+  expect(bar.activeElement).toBe(search)
+
+  view.search = '?q=needs-work&kind=review&scope=set'
+  await view.updateComplete
   expect(labels(root)).toEqual([baselineLabel])
-  await filter(view, kind!, 'review')
   expect(ruleNames(groups(root)[0]!)).toEqual(['shared-id'])
-  await filter(view, scope!, 'local')
+
+  view.search = '?q=needs-work&kind=review&scope=local'
+  await view.updateComplete
   expect(root.querySelector('[role=status]')?.textContent).toBe(
     '0 matching groups',
   )
-  await filter(view, kind!, 'check')
-  await filter(view, search, 'SYNTAX gateway')
+
+  view.search = '?q=SYNTAX+gateway&kind=review&kind=check&scope=local&scope=set'
+  await view.updateComplete
   expect(labels(root)).toEqual([local[1]!.source])
   expect(groups(root)[0]!.open).toBe(true)
-  await filter(view, scope!, 'set')
-  expect(labels(root)).toEqual([])
-  await filter(view, search, '')
-  expect(labels(root)).toEqual([baselineLabel])
   expect(fetch).toHaveBeenCalledTimes(4)
 })
 
@@ -369,7 +372,7 @@ test('continues both registries independently and searches across page and rende
   root.querySelector<HTMLButtonElement>('#local-heading ~ button')!.click()
   await view.updateComplete
   expect(root.querySelectorAll('.local')).toHaveLength(40)
-  await filter(view, root.querySelector('input')!, 'zebra')
+  await edit(view, filterRoot(root)!.querySelector('input')!, 'zebra')
   expect(labels(root)).toEqual([
     `Zebra set · ${laterSet.version}`,
     laterRule.source,

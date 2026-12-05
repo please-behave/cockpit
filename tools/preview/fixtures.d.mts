@@ -6,6 +6,8 @@ export function respond(
 export const statusPillLabels: readonly string[]
 
 export const reviewTargets: {
+  deploymentFilters: string
+  ruleFilters: string
   navigation: string
   repository: string
   repositoryHooks: string

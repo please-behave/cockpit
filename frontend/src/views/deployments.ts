@@ -1,18 +1,25 @@
-import { css, html, type CSSResult } from 'lit'
-import { repeat } from 'lit/directives/repeat.js'
-import { deployments, type Deployment } from '../api/client'
+import { type CSSResult, css, html } from 'lit'
+import { type Deployment, deployments } from '../api/client'
+import {
+  type FilterField,
+  filterValues,
+  matchesFilter,
+  readFilters,
+  searchTerms,
+} from '../components/filter-state'
 import '../components/pb-empty-state'
+import '../components/pb-filter-bar'
 import { outcomeLabel } from '../components/pb-status-pill'
 import { CockpitView } from './cockpit-view'
 import {
   compareEvidence,
+  type DeploymentGroup,
   deploymentTableStyles,
   evidenceStatus,
   groupedDeploymentTable,
   statuses,
   targetKey,
   targetLabel,
-  type DeploymentGroup,
 } from './deployment-table'
 
 type GroupBy = 'target' | 'repository'
@@ -39,7 +46,60 @@ function groupDeployments(entries: Deployment[], groupBy: GroupBy) {
   )
 }
 
+function deploymentFilters(entries: Deployment[]): FilterField[] {
+  const targets = new Set(entries.map(({ target }) => targetKey(target)))
+  return [
+    {
+      key: 'target',
+      values: [...targets].sort((a, b) => a.localeCompare(b)),
+      label: targetFilterLabel,
+    },
+    {
+      key: 'repository',
+      values: [...new Set(entries.map(({ repository }) => repository))].sort(
+        (a, b) => a.localeCompare(b),
+      ),
+    },
+    { key: 'evidence', fixed: statuses, label: outcomeLabel },
+  ]
+}
+
+function targetFilterLabel(value: string) {
+  try {
+    const identity: unknown = JSON.parse(value)
+    if (
+      Array.isArray(identity) &&
+      identity.length === 2 &&
+      typeof identity[0] === 'string' &&
+      typeof identity[1] === 'string'
+    ) {
+      return targetLabel({ owner: identity[0], name: identity[1] })
+    }
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) {
+      throw error
+    }
+  }
+  return value
+}
+
+function matchesDeployment(terms: string[], entry: Deployment) {
+  const fields = [
+    targetLabel(entry.target),
+    entry.repository,
+    entry.version,
+    entry.commit,
+    entry.reported_commit,
+    outcomeLabel(evidenceStatus(entry)),
+  ].map((field) => field?.toLowerCase())
+  return terms.every((term) => fields.some((field) => field?.includes(term)))
+}
+
 export class DeploymentsView extends CockpitView<Deployment[]> {
+  static override properties = { search: { attribute: false } }
+
+  declare search: string | undefined
+
   static override styles = [
     CockpitView.styles as CSSResult,
     deploymentTableStyles,
@@ -49,7 +109,8 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
 
       .controls {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+        align-items: start;
         gap: var(--space-3) var(--space-4);
       }
 
@@ -64,11 +125,7 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
 
       p { margin: 0; }
 
-      @media (max-width: 52rem) {
-        .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      }
-
-      @media (max-width: 28rem) {
+      @media (max-width: 36rem) {
         .controls { grid-template-columns: minmax(0, 1fr); }
       }
     }
@@ -76,11 +133,6 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
   ]
 
   private groupBy: GroupBy = 'target'
-  private target: string = ''
-  private selectedTargetLabel = ''
-  private repository: string = ''
-  private evidence: string = ''
-
   protected override readonly refreshable = true
   protected override get headingVisible() {
     return false
@@ -92,68 +144,20 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
     return deployments(signal)
   }
 
-  private change(
-    event: Event,
-    field: 'groupBy' | 'target' | 'repository' | 'evidence',
-  ) {
-    const select = event.currentTarget as HTMLSelectElement
-    const { value } = select
-    if (field === 'target') {
-      this.selectedTargetLabel = select.selectedOptions[0]?.textContent ?? ''
-    }
-    if (field === 'groupBy') {
-      this.groupBy = value === 'repository' ? 'repository' : 'target'
-    } else {
-      this[field] = value
-    }
+  private changeGrouping(event: Event) {
+    const { value } = event.currentTarget as HTMLSelectElement
+    this.groupBy = value === 'repository' ? 'repository' : 'target'
     this.requestUpdate()
   }
 
-  private controls(entries: Deployment[]) {
-    const targets = new Map(
-      entries.map(({ target }) => [targetKey(target), targetLabel(target)]),
-    )
-    const repositories = new Set(entries.map((entry) => entry.repository))
-    // An active filter can outlive the matching deployment.
-    if (this.target && !targets.has(this.target)) {
-      targets.set(this.target, this.selectedTargetLabel)
-    }
-    if (this.repository) {
-      repositories.add(this.repository)
-    }
+  private controls(fields: FilterField[], search: string) {
     return html`
-      <div class="controls panel" role="group" aria-label="Group and filter deployments">
+      <div class="controls">
+        <pb-filter-bar label="Search and filter deployments" .fields=${fields} .search=${search}></pb-filter-bar>
         <label>Group by
-          <select @change=${(event: Event) => this.change(event, 'groupBy')}>
+          <select @change=${this.changeGrouping}>
             <option value="target">Target</option>
             <option value="repository">Repository</option>
-          </select>
-        </label>
-        <label>Target
-          <select @change=${(event: Event) => this.change(event, 'target')}>
-            <option value="">All targets</option>
-            ${repeat(
-              [...targets].sort((a, b) => a[1].localeCompare(b[1])),
-              ([key]) => key,
-              ([key, label]) => html`<option value=${key}>${label}</option>`,
-            )}
-          </select>
-        </label>
-        <label>Repository
-          <select @change=${(event: Event) => this.change(event, 'repository')}>
-            <option value="">All repositories</option>
-            ${repeat(
-              [...repositories].sort((a, b) => a.localeCompare(b)),
-              (repository) => repository,
-              (repository) =>
-                html`<option value=${repository}>${repository}</option>`,
-            )}
-          </select>
-        </label>
-        <label>Evidence status
-          <select @change=${(event: Event) => this.change(event, 'evidence')}>
-            <option value="">All evidence statuses</option>
-            ${statuses.map((status) => html`<option value=${status}>${outcomeLabel(status)}</option>`)}
           </select>
         </label>
       </div>`
@@ -163,17 +167,22 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
     if (!entries) {
       return html``
     }
+    const search = this.search ?? ''
+    const fields = deploymentFilters(entries)
+    const { chips, query } = readFilters(search, fields)
+    const targets = filterValues(chips, 'target')
+    const repositories = filterValues(chips, 'repository')
+    const evidence = filterValues(chips, 'evidence')
+    const terms = searchTerms(query)
     const hasSelection =
-      this.groupBy !== 'target' ||
-      this.target ||
-      this.repository ||
-      this.evidence
+      this.groupBy !== 'target' || chips.length > 0 || terms.length > 0
     const matching = entries
       .filter(
         (entry) =>
-          (!this.target || targetKey(entry.target) === this.target) &&
-          (!this.repository || entry.repository === this.repository) &&
-          (!this.evidence || evidenceStatus(entry) === this.evidence),
+          matchesFilter(targets, targetKey(entry.target)) &&
+          matchesFilter(repositories, entry.repository) &&
+          matchesFilter(evidence, evidenceStatus(entry)) &&
+          (terms.length === 0 || matchesDeployment(terms, entry)),
       )
       .sort(
         (a, b) =>
@@ -183,7 +192,7 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
       )
     const groups = groupDeployments(matching, this.groupBy)
     return html`
-      ${entries.length > 0 || hasSelection ? this.controls(entries) : ''}
+      ${entries.length > 0 || hasSelection ? this.controls(fields, search) : ''}
       <p class="assistive" role="status">${matching.length} matching ${matching.length === 1 ? 'deployment' : 'deployments'}</p>
       ${
         groups.length > 0

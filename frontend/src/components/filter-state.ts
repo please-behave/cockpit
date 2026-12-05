@@ -1,0 +1,94 @@
+const termSeparator = /\s+/u
+
+export interface FilterChip {
+  key: string
+  value: string
+}
+
+export interface FilterField {
+  key: string
+  fixed?: readonly string[]
+  values?: readonly string[]
+  preset?: readonly string[]
+  label?: (value: string) => string
+}
+
+export interface FilterState {
+  query: string
+  chips: FilterChip[]
+}
+
+export interface FilterChange {
+  search: string
+  history: 'push' | 'replace'
+}
+
+export function readFilters(
+  search: string,
+  fields: readonly FilterField[],
+): FilterState {
+  const params = new URLSearchParams(search)
+  const declared = new Set(fields.map(({ key }) => key))
+  const chips: FilterChip[] = []
+  for (const { key, preset } of fields) {
+    if (!params.has(key)) {
+      chips.push(...(preset ?? []).map((value) => ({ key, value })))
+    }
+  }
+  for (const [key, value] of params) {
+    if (
+      value &&
+      declared.has(key) &&
+      !chips.some((chip) => chip.key === key && chip.value === value)
+    ) {
+      chips.push({ key, value })
+    }
+  }
+  return { query: params.get('q') ?? '', chips }
+}
+
+export function writeFilters(
+  search: string,
+  fields: readonly FilterField[],
+  { query, chips }: FilterState,
+) {
+  const params = new URLSearchParams(search)
+  params.delete('q')
+  if (query) {
+    params.set('q', query)
+  }
+
+  const explicit = new Set<string>()
+  for (const { key, preset = [] } of fields) {
+    params.delete(key)
+    const values = filterValues(chips, key)
+    if (
+      values.length !== preset.length ||
+      values.some((value, index) => value !== preset[index])
+    ) {
+      explicit.add(key)
+      if (values.length === 0) {
+        params.set(key, '')
+      }
+    }
+  }
+  for (const { key, value } of chips) {
+    if (explicit.has(key)) {
+      params.append(key, value)
+    }
+  }
+  const encoded = params.toString()
+  return encoded ? `?${encoded}` : ''
+}
+
+export function filterValues(chips: readonly FilterChip[], key: string) {
+  return chips.filter((chip) => chip.key === key).map((chip) => chip.value)
+}
+
+export function matchesFilter(values: readonly string[], value: string) {
+  return values.length === 0 || values.includes(value)
+}
+
+export function searchTerms(query: string) {
+  return query.toLowerCase().trim().split(termSeparator).filter(Boolean)
+}

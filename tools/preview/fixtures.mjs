@@ -1546,6 +1546,16 @@ export const fixtureTargets = {
 
 // Use populated detail cases, including the repository with evidence in every section.
 export const reviewTargets = {
+  deploymentFilters: `/deployments?${new URLSearchParams([
+    ['target', JSON.stringify([deployOwner, 'staging'])],
+    [
+      'target',
+      JSON.stringify([deploymentFixtures[8].owner, deploymentFixtures[8].name]),
+    ],
+    ['evidence', 'No evidence'],
+    ['evidence', 'release not recorded'],
+  ])}`,
+  ruleFilters: `/rules?${new URLSearchParams({ q: 'review', kind: 'review', scope: 'set' })}`,
   navigation: `/deployments?${new URLSearchParams({ preview: 'navigation' })}`,
   repository: `?${new URLSearchParams({ repository: releaseRepository })}`,
   repositoryHooks: `?${new URLSearchParams({ repository: 'github.com/acme/widget' })}`,

@@ -1,10 +1,11 @@
 import type { RuleIdentity } from '../api/client'
+import type { FilterChange } from '../components/filter-state'
 
 export type Route =
   | { view: 'dashboard'; search: string }
   | { view: 'history' }
   | { view: 'releases' }
-  | { view: 'deployments' }
+  | { view: 'deployments'; search: string }
   | { view: 'repository'; repository: string }
   | { view: 'release'; repository: string; version: string }
   | { view: 'detail'; id: string }
@@ -84,7 +85,7 @@ export function routeFor(location: string): Route {
     return { view: 'releases' }
   }
   if (path === routePatterns.deployments) {
-    return { view: 'deployments' }
+    return { view: 'deployments', search }
   }
   if (
     path === routePatterns.repository ||
@@ -176,6 +177,20 @@ export class Router {
     const url = new URL(window.location.href)
     url.searchParams.set('version', version)
     window.history.replaceState(window.history.state, '', url)
+    this.pop(false)
+  }
+
+  changeFilters({ search, history }: FilterChange) {
+    const url = new URL(window.location.href)
+    url.search = search
+    if (url.href === window.location.href) {
+      return
+    }
+    if (history === 'push') {
+      window.history.pushState(window.history.state, '', url)
+    } else {
+      window.history.replaceState(window.history.state, '', url)
+    }
     this.pop(false)
   }
 

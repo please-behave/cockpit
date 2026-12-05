@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { routeFor, Router, type Origin, type Route } from '../views/router'
+import { type Origin, type Route, Router, routeFor } from '../views/router'
 import '../views/dashboard'
 import '../views/detail'
 import '../views/deployments'
@@ -13,6 +13,7 @@ import '../views/rule'
 import '../views/rule-set'
 import '../views/rules'
 import './app-shell'
+import type { FilterChange } from './filter-state'
 
 export class CockpitApp extends LitElement {
   static override properties = {
@@ -103,7 +104,7 @@ export class CockpitApp extends LitElement {
         .origin=${typeof this.origin === 'string' ? this.origin : undefined}></pb-attestation>`
         )
       case 'deployments':
-        return html`<pb-deployments></pb-deployments>`
+        return html`<pb-deployments .search=${route.search}></pb-deployments>`
       case 'releases':
         return html`<pb-releases></pb-releases>`
       case 'repository':
@@ -111,7 +112,7 @@ export class CockpitApp extends LitElement {
       case 'release':
         return html`<pb-release .repository=${route.repository} .version=${route.version}></pb-release>`
       case 'rules':
-        return html`<pb-rules></pb-rules>`
+        return html`<pb-rules .search=${route.search}></pb-rules>`
       case 'rule':
         return html`<pb-rule .search=${route.search} .requestedVersion=${route.version}
         @version-change=${this.selectVersion}
@@ -128,6 +129,10 @@ export class CockpitApp extends LitElement {
     this.router.selectVersion(event.detail)
   }
 
+  private changeFilters(event: CustomEvent<FilterChange>) {
+    this.router.changeFilters(event.detail)
+  }
+
   override render() {
     if (this.path === undefined) {
       return nothing
@@ -136,11 +141,15 @@ export class CockpitApp extends LitElement {
     let key = this.path
     if (route.view === 'rule' || route.view === 'rule-set') {
       key = `${route.view}?${route.search}`
-    } else if (route.view === 'dashboard') {
-      key = '/'
+    } else if (
+      route.view === 'dashboard' ||
+      route.view === 'rules' ||
+      route.view === 'deployments'
+    ) {
+      key = route.view
     }
     return html`
-      <pb-app-shell .currentView=${route.view}>
+      <pb-app-shell .currentView=${route.view} @filter-change=${this.changeFilters}>
         ${keyed(key, this.view(route))}
       </pb-app-shell>
     `

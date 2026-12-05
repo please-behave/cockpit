@@ -24,8 +24,10 @@ description: >-
   baseline. A Rule Set summary shows the number of completed Rule Sets
   and opens a preview with a linked "Name · major.minor" chip for each set's
   bound version.
-  Viewers can group by target (the default) or repository and combine filters
-  for target, repository and evidence status. The control labels and values,
+  Viewers can group by target (the default) or repository and use REQ-0036 to
+  search target, repository, version, commit and evidence text and combine
+  target, repository and evidence filters. A target filter identifies both
+  owner and name. The grouping label and values,
   row identities and other cell text use regular weight. Column headers,
   group headings and outcome labels use semibold weight. A status line reports the number
   of matching deployments. Group header
