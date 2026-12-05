@@ -19,6 +19,8 @@ export interface DataTableRow {
   filters?: Readonly<
     Record<string, DataTableFilter | readonly DataTableFilter[]>
   >
+  /** Shows a healthy row in muted text. */
+  muted?: boolean
 }
 
 export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
@@ -225,6 +227,7 @@ export class DataTable<
       caption { overflow-wrap: anywhere; }
 
       tbody th[scope='row'] { font-weight: normal; }
+      tr.muted { color: var(--text-muted); }
 
       .assistive {
         position: absolute;
@@ -444,12 +447,14 @@ export class DataTable<
           : items,
         (row) => row.key,
         (row) =>
-          html`<tr>${columns.map((column, index) => {
-            const { mode, part } = column
-            return index === this.rowHeaderColumn
-              ? html`<th scope="row" class=${mode ?? nothing} part=${part ?? nothing}>${this.cell(row, column, index)}</th>`
-              : html`<td class=${mode ?? nothing} part=${part ?? nothing}>${this.cell(row, column, index)}</td>`
-          })}</tr>`,
+          html`<tr class=${row.muted ? 'muted' : nothing}>${columns.map(
+            (column, index) => {
+              const { mode, part } = column
+              return index === this.rowHeaderColumn
+                ? html`<th scope="row" class=${mode ?? nothing} part=${part ?? nothing}>${this.cell(row, column, index)}</th>`
+                : html`<td class=${mode ?? nothing} part=${part ?? nothing}>${this.cell(row, column, index)}</td>`
+            },
+          )}</tr>`,
       )
     return html`
       <div class="scroll" role="region" aria-labelledby="caption" tabindex="0"

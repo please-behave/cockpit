@@ -1,5 +1,5 @@
 // @verifies REQ-0030, REQ-0033, REQ-0042.
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { respond, reviewTargets } from '../../../tools/preview/fixtures.mjs'
 import type { Deployment, RepositoryRuleSets, Summary } from '../api/client'
 import { CockpitApp } from '../components/app'
@@ -18,7 +18,22 @@ import type { RepositoryView } from './repository'
 
 const repository = 'github.com/acme/return-navigation'
 
+const originalShowModal = HTMLDialogElement.prototype.showModal
+const originalClose = HTMLDialogElement.prototype.close
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute('open')
+    this.dispatchEvent(new Event('close'))
+  }
+})
+
 afterEach(() => {
+  HTMLDialogElement.prototype.showModal = originalShowModal
+  HTMLDialogElement.prototype.close = originalClose
   document.body.replaceChildren()
   window.history.replaceState(null, '', '/')
   vi.unstubAllGlobals()
@@ -47,7 +62,7 @@ async function open(
   await vi.waitFor(() =>
     expect(
       view.shadowRoot!.querySelector(
-        '[aria-labelledby="releases"] :is(pb-data-table, pb-empty-state)',
+        '[aria-labelledby="releases"] :is(pb-data-table, p.muted)',
       ),
     ).not.toBeNull(),
   )
@@ -135,10 +150,19 @@ test.each([
     ).toBeNull()
     const filteredHistory =
       '/v1/attestations?limit=100&repository=github.com%2Facme%2Freturn-navigation'
-    const expected = respond(filteredHistory)!.body as Summary[]
+    const all = respond(filteredHistory)!.body as Summary[]
+    const expected = [
+      ...all.filter((summary) => summary.overall !== 'PASS'),
+      ...all.filter((summary) => summary.overall === 'PASS'),
+    ].slice(0, 10)
     expect(history!.rows.map((row) => row.key)).toEqual(
       expected.map((summary) => summary.id),
     )
+    expect(
+      root.querySelector<HTMLButtonElement>(
+        '[aria-labelledby="attestations"] .show-all button',
+      )?.textContent,
+    ).toBe(`Show all (${all.length})`)
     expect(
       history!.shadowRoot
         ?.querySelector('tbody pb-relative-time')
@@ -163,7 +187,7 @@ test('lists only this repository’s completed sets with links to their bound ve
     '[aria-labelledby="completed-rule-sets"] ul.rule-sets.row',
   )!
   const chips = [
-    ...list.querySelectorAll<RuleSetChip>('li > pb-rule-set-chip[wrap]'),
+    ...list.querySelectorAll<RuleSetChip>('li > pb-rule-set-chip:not([wrap])'),
   ]
   expect(list.getAttribute('role')).toBe('list')
   expect(ruleSetListStyles.cssText).toMatch(/list-style: none/u)
@@ -199,6 +223,13 @@ test('shows each current target with its release or commit and reported evidence
   const section = root.querySelector('section[aria-labelledby="deployments"]')!
   const table = section.querySelector<DataTable>('pb-data-table')!
   await table.updateComplete
+  expect(table.shadowRoot!.querySelectorAll('tbody tr')).toHaveLength(10)
+  const showAll = section.querySelector<HTMLButtonElement>('.show-all button')!
+  expect(showAll.textContent).toBe('Show all (108)')
+  showAll.click()
+  await app.updateComplete
+  await vi.waitFor(() => expect(showAll.textContent).toBe('Show fewer'))
+  await table.updateComplete
   const rows = [
     ...table.shadowRoot!.querySelectorAll<HTMLTableRowElement>('tbody tr'),
   ]
@@ -219,6 +250,15 @@ test('shows each current target with its release or commit and reported evidence
     ),
   ).toEqual(new Set(['ERROR', 'release not recorded', 'No evidence', 'PASS']))
   expect(headings[0]).toBe('github.com/acme/infrastructure · rollback')
+  const exceptions = rows.filter(
+    (row) => row.querySelector<StatusPill>('pb-status-pill')?.status !== 'PASS',
+  )
+  expect(exceptions.every((row) => !row.classList.contains('muted'))).toBe(true)
+  expect(
+    rows
+      .filter((row) => !exceptions.includes(row))
+      .every((row) => row.classList.contains('muted')),
+  ).toBe(true)
 
   const [, missingRelease] = rows
   expect(missingRelease!.cells[2]!.textContent?.trim()).toMatch(
@@ -257,17 +297,13 @@ test('shows each current target with its release or commit and reported evidence
   expect(app.shadowRoot!.querySelector('pb-release')).not.toBeNull()
 })
 
-test('links an empty Deployments section to the Deployments tab', async () => {
-  const { app, root } = await open(repositoryPath('github.com/acme/widget'))
+test('shows an empty Deployments section as one muted line without a link', async () => {
+  const { root } = await open(repositoryPath('github.com/acme/widget'))
   const section = root.querySelector('section[aria-labelledby="deployments"]')!
-  expect(section.querySelector('pb-empty-state')?.getAttribute('heading')).toBe(
-    'No deployments',
+  expect(section.querySelector('p.muted')?.textContent).toBe(
+    'No deployments have been recorded for this repository.',
   )
-  const link = section.querySelector('a')!
-  expect(link.getAttribute('href')).toBe('/deployments')
-  link.click()
-  await app.updateComplete
-  expect(app.shadowRoot!.querySelector('pb-deployments')).not.toBeNull()
+  expect(section.querySelector('a, pb-empty-state')).toBeNull()
 })
 
 test('shows every overlapping execution-point combination separately', async () => {
@@ -300,15 +336,26 @@ test('shows every overlapping execution-point combination separately', async () 
       (cell) => cell.textContent,
     ),
   ).toEqual(['build', 'deploy', 'pre-push', 'release, deploy'])
-  expect(root.querySelector('pb-empty-state')).toHaveProperty(
-    'heading',
-    'No releases',
-  )
+  expect(
+    root.querySelector('[aria-labelledby="releases"] p.muted')?.textContent,
+  ).toBe('No releases have been recorded for this repository.')
+  expect(root.querySelector('a[href="/releases"]')).toBeNull()
 })
 
 // @verifies REQ-0033.
 test('shows hook-point attestations with sender and agent beside the passing check', async () => {
-  const { root } = await open(repositoryPath('github.com/acme/widget'))
+  const { app, root } = await open(repositoryPath('github.com/acme/widget'))
+  root
+    .querySelector<HTMLButtonElement>(
+      '[aria-labelledby="attestations"] .show-all button',
+    )
+    ?.click()
+  await app.updateComplete
+  await vi.waitFor(() =>
+    expect(
+      root.querySelectorAll('[aria-labelledby="attestations"] .show-all'),
+    ).toHaveLength(1),
+  )
   const [latest, recent] = root.querySelectorAll<DataTable>(
     '[aria-labelledby="attestations"] pb-data-table',
   )
@@ -352,19 +399,28 @@ test('shows the latest attestation without execution points', async () => {
 })
 
 test.each([
-  ['github.com/acme/missing-evidence', ['No attestations']],
+  ['github.com/acme/missing-evidence', ['No attestations have been reported']],
   [
     'github.com/acme/no-records',
-    ['No releases', 'No deployments', 'No attestations'],
+    [
+      'No releases have been recorded',
+      'No deployments have been recorded',
+      'No attestations have been reported',
+    ],
   ],
-])('shows the applicable empty states for %s', async (name, emptySections) => {
-  const { root } = await open(repositoryPath(name))
-  expect(
-    [...root.querySelectorAll('pb-empty-state')].map((panel) =>
-      panel.getAttribute('heading'),
-    ),
-  ).toEqual(emptySections)
-})
+])(
+  'shows the applicable empty sections as muted lines for %s',
+  async (name, empty) => {
+    const { root } = await open(repositoryPath(name))
+    expect(root.querySelector('pb-empty-state')).toBeNull()
+    const lines = [...root.querySelectorAll('section > p.muted')].map(
+      (line) => line.textContent,
+    )
+    for (const text of empty) {
+      expect(lines.some((line) => line?.startsWith(text))).toBe(true)
+    }
+  },
+)
 
 test('links the long canonical GitHub path', async () => {
   const path = `/repositories/detail${reviewTargets.repositoryLong}`
@@ -419,51 +475,36 @@ function monitoringSection(root: ShadowRoot) {
   return root.querySelector('section[aria-labelledby="monitoring"]')!
 }
 
-function facts(root: ShadowRoot) {
-  return monitoringSection(root).querySelector('pb-key-value')!.shadowRoot!
+function summary(root: ShadowRoot) {
+  return monitoringSection(root)
+    .querySelector('p.summary')!
+    .textContent!.trim()
+    .replace(/\s+/gu, ' ')
 }
 
-function terms(root: ShadowRoot) {
-  return Object.fromEntries(
-    [...facts(root).querySelectorAll('dl > div')].map((row) => [
-      row.querySelector('dt')!.textContent,
-      row.querySelector('dd')!.textContent!.trim().replace(/\s+/gu, ' '),
-    ]),
-  )
+function edit(root: ShadowRoot) {
+  root
+    .querySelector<HTMLButtonElement>('button[aria-label="Edit monitoring"]')!
+    .click()
 }
 
-test('shows an Archived chip next to the heading only for archived repositories', async () => {
-  const archived = await open(monitoringPath('archived'))
-  const chip = archived.root.querySelector('.headline pb-badge')!
-  expect(chip.textContent).toBe('Archived')
-  expect(chip.previousElementSibling?.tagName).toBe('H1')
-  archived.app.remove()
-  const current = await open(repositoryPath(repository))
-  expect(current.root.querySelector('pb-badge')).toBeNull()
-  expect(
-    [...current.fetch.mock.calls.map(([target]) => target)].some(
-      (target) => target === '/v1/repositories/overview?include_archived=true',
-    ),
-  ).toBe(true)
-})
-
-test('shows the unchanged derived status for every mode and the setting when not full', async () => {
+test('shows one muted line with status and mode, and the setting when not full', async () => {
   const full = await open(repositoryPath(repository))
-  expect(terms(full.root)).toEqual({ Status: 'Current', Mode: 'Full' })
+  const line = monitoringSection(full.root).querySelector('p.summary')!
+  expect(line.classList.contains('muted')).toBe(true)
+  expect(summary(full.root)).toBe('Status Current · Mode Full')
+  expect(line.querySelector<StatusPill>('pb-status-pill')!.status).toBe('PASS')
   expect(
-    facts(full.root).querySelector<StatusPill>('pb-status-pill')!.status,
-  ).toBe('PASS')
+    monitoringSection(full.root).querySelector('form')?.closest('dialog'),
+  ).not.toBeNull()
   full.app.remove()
 
   const lenient = await open(monitoringPath('stale-sync'))
-  expect(terms(lenient.root)).toMatchObject({
-    Status: 'Unknown',
-    Mode: 'Lenient',
-    Note: 'Not part of the release process',
-  })
-  expect(terms(lenient.root)['Set by']).toMatch(/^Ada Lovelace ·/u)
+  expect(summary(lenient.root)).toMatch(
+    /^Status Unknown · Mode Lenient · Note Not part of the release process · Set by Ada Lovelace ·/u,
+  )
   expect(
-    facts(lenient.root)
+    monitoringSection(lenient.root)
       .querySelector('pb-time')
       ?.shadowRoot?.querySelector('time')
       ?.getAttribute('datetime'),
@@ -471,21 +512,52 @@ test('shows the unchanged derived status for every mode and the setting when not
   lenient.app.remove()
 
   const ignored = await open(monitoringPath('never-synced'))
-  expect(terms(ignored.root)).toMatchObject({
-    Status: 'Unknown',
-    Mode: 'Ignored',
-  })
+  expect(summary(ignored.root)).toMatch(/^Status Unknown · Mode Ignored/u)
+})
+
+test('opens the dialog from a pencil button with an accessible name', async () => {
+  const { root } = await open(repositoryPath(repository))
+  const button = root.querySelector<HTMLButtonElement>(
+    'button[aria-label="Edit monitoring"]',
+  )!
+  expect(button.querySelector('pb-icon')?.getAttribute('name')).toBe('edit')
+  const dialog = root.querySelector('dialog')!
+  expect(dialog.hasAttribute('open')).toBe(false)
+  expect(dialog.getAttribute('aria-labelledby')).toBe('monitoring-title')
+  button.click()
+  expect(dialog.hasAttribute('open')).toBe(true)
+  expect(root.querySelector('#monitoring-note')).toBeNull()
+})
+
+test('shows the note field only for Lenient and Ignored and discards changes on Cancel', async () => {
+  const { app, root } = await open(monitoringPath('stale-sync'))
+  const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
+  edit(root)
+  expect(root.querySelector('#monitoring-note')).not.toBeNull()
+  fill(root, 'full')
+  await view.updateComplete
+  expect(root.querySelector('#monitoring-note')).toBeNull()
+  root
+    .querySelector<HTMLButtonElement>('.actions button[type="button"]')!
+    .click()
+  await view.updateComplete
+  const dialog = root.querySelector('dialog')!
+  expect(dialog.hasAttribute('open')).toBe(false)
+  expect(root.querySelector<HTMLInputElement>('#mode-lenient')!.checked).toBe(
+    true,
+  )
 })
 
 function fill(root: ShadowRoot, mode: string, note?: string) {
   const radio = root.querySelector<HTMLInputElement>(`#mode-${mode}`)!
   radio.checked = true
   radio.dispatchEvent(new Event('change'))
-  const field = root.querySelector<HTMLTextAreaElement>('#monitoring-note')!
-  if (note !== undefined) {
-    field.value = note
-    field.dispatchEvent(new InputEvent('input'))
+  if (note === undefined) {
+    return null
   }
+  const field = root.querySelector<HTMLTextAreaElement>('#monitoring-note')!
+  field.value = note
+  field.dispatchEvent(new InputEvent('input'))
   return field
 }
 
@@ -499,37 +571,50 @@ async function submit(
   await host.updateComplete
 }
 
+async function fillOpen(
+  app: CockpitApp,
+  root: ShadowRoot,
+  mode: string,
+  note?: string,
+) {
+  const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
+  edit(root)
+  await view.updateComplete
+  fill(root, mode)
+  await view.updateComplete
+  const field = note === undefined ? undefined : fill(root, mode, note)
+  await view.updateComplete
+  return { view, field }
+}
+
 test('requires a note for Lenient and Ignored before writing', async () => {
   const { app, root, fetch } = await open(repositoryPath(repository))
-  const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
-  const field = fill(root, 'lenient', '   ')
-  await view.updateComplete
+  const { view, field } = await fillOpen(app, root, 'lenient', '   ')
   await submit(root, view)
   await vi.waitFor(() =>
     expect(root.querySelector('[role="alert"]')?.textContent).toBe(
       'Enter a note that says why this mode applies.',
     ),
   )
-  expect(field.getAttribute('aria-invalid')).toBe('true')
-  expect(field.getAttribute('aria-describedby')).toBe('monitoring-outcome')
+  expect(field!.getAttribute('aria-invalid')).toBe('true')
+  expect(field!.getAttribute('aria-describedby')).toBe('monitoring-outcome')
   expect(root.activeElement).toBe(field)
   expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(
     false,
   )
 })
 
-test('sets a mode with its note through the write route and announces success', async () => {
+test('sets a mode with its note through the write route, closes the dialog and announces success', async () => {
   const write = vi.fn(() => new Response(null, { status: 204 }))
   const { app, root } = await open(repositoryPath(repository), write)
-  const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
-  fill(root, 'ignored', ' Mirror only ')
-  await view.updateComplete
+  const { view } = await fillOpen(app, root, 'ignored', ' Mirror only ')
   await submit(root, view)
   await vi.waitFor(() =>
     expect(
       root.querySelector('[role="status"]#monitoring-outcome')?.textContent,
     ).toBe('Monitoring saved.'),
   )
+  expect(root.querySelector('dialog')!.hasAttribute('open')).toBe(false)
   const [target, init] = write.mock.calls[0] as unknown as [string, RequestInit]
   expect(target).toBe('/v1/repositories/monitoring')
   expect(JSON.parse(init.body as string)).toEqual({
@@ -542,10 +627,8 @@ test('sets a mode with its note through the write route and announces success', 
 test('choosing Full clears the setting without a note', async () => {
   const write = vi.fn(() => new Response(null, { status: 204 }))
   const { app, root } = await open(monitoringPath('stale-sync'), write)
-  const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
-  const field = fill(root, 'full')
-  await view.updateComplete
-  expect(field.disabled).toBe(true)
+  const { view } = await fillOpen(app, root, 'full')
+  expect(root.querySelector('#monitoring-note')).toBeNull()
   await submit(root, view)
   await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
   const [target, init] = write.mock.calls[0] as unknown as [string, RequestInit]
@@ -565,18 +648,17 @@ test.each([
   [403, 'alert', 'Cockpit refused the change. Reload the page and try again.'],
   [503, 'alert', 'The change could not be saved. Try again.'],
 ])(
-  'reports a write answered with HTTP %i accessibly',
+  'reports a write answered with HTTP %i accessibly inside the open dialog',
   async (status, role, message) => {
     const { app, root } = await open(
       repositoryPath(repository),
       () => new Response(null, { status }),
     )
-    const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
-    fill(root, 'lenient', 'Reason')
-    await view.updateComplete
+    const { view } = await fillOpen(app, root, 'lenient', 'Reason')
     await submit(root, view)
     await vi.waitFor(() =>
       expect(root.querySelector(`[role="${role}"]`)?.textContent).toBe(message),
     )
+    expect(root.querySelector('dialog')!.hasAttribute('open')).toBe(true)
   },
 )

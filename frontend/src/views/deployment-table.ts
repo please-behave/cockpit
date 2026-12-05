@@ -160,9 +160,12 @@ export function groupedDeploymentTable(
     row-header-column="0"></pb-data-table>`
 }
 
-export function repositoryDeploymentTable(entries: Deployment[]) {
+export function repositoryDeploymentTable(
+  entries: readonly Deployment[],
+  muted: (entry: Deployment) => boolean = () => false,
+) {
   return html`<pb-data-table label="Current deployments" .columns=${columns.target}
-    .rows=${entries.map((entry) => deploymentRow(entry, 'target'))} row-header-column="0"></pb-data-table>`
+    .rows=${entries.map((entry) => ({ ...deploymentRow(entry, 'target'), muted: muted(entry) }))} row-header-column="0"></pb-data-table>`
 }
 
 export const deploymentTableStyles = css`

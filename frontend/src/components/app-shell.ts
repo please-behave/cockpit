@@ -277,6 +277,7 @@ export class CockpitAppShell extends LitElement {
       'releases',
       'deployments',
       'rules',
+      'repository',
     ].includes(this.currentView)
     return html`
       <a class="skip-link" href="#main-content" @click=${this.skipToMain}>Skip to content</a>

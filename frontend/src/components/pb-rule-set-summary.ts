@@ -37,7 +37,7 @@ export function completedRuleSetChips(
     ${sets.map(
       (
         set,
-      ) => html`<li><pb-rule-set-chip wrap .label=${versionedName(set.name, set.version)}
+      ) => html`<li><pb-rule-set-chip ?wrap=${layout === 'stack'} .label=${versionedName(set.name, set.version)}
       .href=${ruleSetPath(set, set.version)}></pb-rule-set-chip></li>`,
     )}
   </ul>`

@@ -8,7 +8,8 @@ description: >-
   serve the frontend shell with HTTP 200, including deep links and unknown
   page addresses. The frontend reports unknown pages and uses browser history
   for navigation. Each view sets the document title and focuses its main
-  heading on navigation. A session carries the user ID, the display name and expiry in an
+  heading on navigation and shows a focus ring on it only after keyboard
+  input. A session carries the user ID, the display name and expiry in an
   authenticated and encrypted cookie with Secure, HttpOnly, SameSite=Lax and
   Path=/ attributes. Sessions expire after eight hours and require no shared
   session storage. Same-origin sign-out clears the session cookie from the

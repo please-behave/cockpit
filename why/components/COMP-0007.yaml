@@ -16,6 +16,7 @@ files:
   - frontend/src/components/pb-icon.ts
   - frontend/src/components/pb-theme-toggle.ts
   - frontend/src/styles/controls.ts
+  - frontend/src/styles/dialog.ts
   - frontend/src/styles/disclosure.ts
   - frontend/src/styles/links.ts
   - frontend/src/styles/main.css

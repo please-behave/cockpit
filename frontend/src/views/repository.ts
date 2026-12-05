@@ -20,15 +20,14 @@ import '../components/pb-badge'
 import '../components/pb-commit-link'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
-import '../components/pb-empty-state'
 import '../components/pb-icon'
-import '../components/pb-key-value'
-import type { KeyValueItem } from '../components/pb-key-value'
 import {
   completedRuleSetChips,
   ruleSetListStyles,
 } from '../components/pb-rule-set-summary'
 import { shortName } from '../components/pb-short-name'
+import { iconControlStyles } from '../styles/controls'
+import { dialogStyles } from '../styles/dialog'
 import '../components/pb-status-pill'
 import '../components/pb-relative-time'
 import '../components/pb-time'
@@ -41,6 +40,7 @@ import { CockpitView } from './cockpit-view'
 import {
   compareEvidence,
   deploymentTableStyles,
+  evidenceStatus,
   repositoryDeploymentTable,
   targetLabel,
 } from './deployment-table'
@@ -53,6 +53,7 @@ import {
 } from '../reported-attestation'
 
 const historyLimit = 100
+const visibleRows = 10
 const attestationColumns = [
   { label: 'Execution points', part: 'execution-points' },
   { label: senderLabel, mode: 'content' },
@@ -121,10 +122,17 @@ interface RepositoryData {
   recent: Summary[]
 }
 
+function exceptionsFirst(summaries: readonly Summary[]) {
+  return [...summaries].sort(
+    (a, b) => Number(a.overall === 'PASS') - Number(b.overall === 'PASS'),
+  )
+}
+
 function attestationRow(summary: Summary) {
   const commit = attestationCommit(summary)
   return {
     key: summary.id,
+    muted: summary.overall === 'PASS',
     summary,
     cells: [
       executionPointsLabel(summary),
@@ -139,18 +147,28 @@ function attestationRow(summary: Summary) {
   }
 }
 
+function releaseHistory(entries: ReleaseSummary[]) {
+  return entries.length > 0
+    ? html`<p><a data-route href="/releases">All releases</a></p>
+      ${releaseTable(entries, 'Release history')}`
+    : html`<p class="muted">No releases have been recorded for this repository.</p>`
+}
+
 export class RepositoryView extends CockpitView<RepositoryData> {
   static override properties = {
     repository: { attribute: false },
     draft: { state: true },
     saving: { state: true },
     outcome: { state: true },
+    expanded: { state: true },
   }
 
   static override styles = [
     CockpitView.styles as CSSResult,
     deploymentTableStyles,
     ruleSetListStyles,
+    iconControlStyles,
+    dialogStyles,
     css`
     @layer components {
       .canonical {
@@ -161,13 +179,18 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       h2 { margin-block: 0 var(--space-2); }
       pb-data-table::part(execution-points) { min-inline-size: 10ch; }
       pb-data-table + pb-data-table { margin-block-start: var(--space-4); }
-      form { display: grid; gap: var(--space-3); max-inline-size: var(--measure-prose); margin-block-start: var(--space-4); }
+      .monitoring { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-start: var(--space-4); }
+      .monitoring p { margin: 0; }
+      .monitoring .summary { flex: 0 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
+      .monitoring [role='status'] { flex-basis: 100%; }
+      .show-all { margin-block-start: var(--space-2); }
+      form { display: grid; gap: var(--space-3); max-inline-size: var(--measure-prose); }
+      .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
       fieldset { display: grid; gap: var(--space-2); margin: 0; padding: 0; min-inline-size: 0; }
       .mode { display: flex; gap: var(--space-2); align-items: baseline; }
       .mode small { display: block; }
       .field { display: grid; gap: var(--space-1); }
       textarea { inline-size: 100%; min-block-size: calc(3 * var(--target-min-size)); }
-      button[type='submit'] { justify-self: start; }
     }
   `,
   ]
@@ -175,6 +198,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   declare repository: string
   declare draft: MonitoringDraft | undefined
   declare saving: boolean
+  declare expanded: ReadonlySet<string>
   declare outcome:
     | { kind: 'saved' | 'invalid' | 'failed'; message: string }
     | undefined
@@ -182,6 +206,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   constructor() {
     super()
     this.saving = false
+    this.expanded = new Set()
   }
 
   protected override heading() {
@@ -239,12 +264,10 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       </section>
       <section aria-labelledby="releases">
         <h2 id="releases">Releases</h2>
-        <p><a data-route href="/releases">All releases</a></p>
-        ${data ? releaseTable(data.releases, 'Release history') : nothing}
+        ${data ? releaseHistory(data.releases) : nothing}
       </section>
       <section aria-labelledby="deployments">
         <h2 id="deployments">Deployments</h2>
-        <p><a data-route href="/deployments">All deployments</a></p>
         ${data ? this.currentDeployments(data.deployments) : nothing}
       </section>
       <section aria-labelledby="attestations">
@@ -256,33 +279,29 @@ export class RepositoryView extends CockpitView<RepositoryData> {
 
   private monitoring(entry: RepositoryOverviewEntry) {
     const status = healthStatuses[repositoryHealth(entry)]
-    const monitored = entry.monitoring !== 'full'
     const setBy = entry.monitoring_set_by_name ?? entry.monitoring_set_by
-    const items: KeyValueItem[] = [
-      {
-        term: 'Status',
-        description: html`<pb-status-pill .status=${status.outcome}></pb-status-pill> ${stateLabels[entry.state]}`,
-      },
-      { term: 'Mode', description: monitoringLabels[entry.monitoring] },
-    ]
-    if (monitored) {
-      items.push({ term: 'Note', description: entry.monitoring_note ?? '' })
-      if (setBy) {
-        items.push({
-          term: 'Set by',
-          description: html`${setBy}${
-            entry.monitoring_set_at
-              ? html` · <pb-time .value=${entry.monitoring_set_at}></pb-time>`
-              : nothing
-          }`,
-        })
-      }
-    }
+    const saved = this.outcome?.kind === 'saved'
     return html`
-      <section aria-labelledby="monitoring">
-        <h2 id="monitoring">Monitoring</h2>
-        <pb-key-value .items=${items}></pb-key-value>
-        ${this.monitoringForm(entry)}
+      <section class="monitoring" aria-labelledby="monitoring">
+        <h2 id="monitoring" class="assistive">Monitoring</h2>
+        <p class="summary muted">Status <pb-status-pill .status=${status.outcome}></pb-status-pill> ${stateLabels[entry.state]}
+          · Mode ${monitoringLabels[entry.monitoring]}${
+            entry.monitoring === 'full'
+              ? nothing
+              : html` · Note ${entry.monitoring_note ?? ''}${
+                  setBy
+                    ? html` · Set by ${setBy}${
+                        entry.monitoring_set_at
+                          ? html` · <pb-time .value=${entry.monitoring_set_at}></pb-time>`
+                          : nothing
+                      }`
+                    : nothing
+                }`
+          }</p>
+        <button type="button" class="icon-control" aria-label="Edit monitoring"
+          aria-haspopup="dialog" @click=${this.openDialog}><pb-icon name="edit"></pb-icon></button>
+        ${saved ? html`<p id="monitoring-outcome" role="status">${this.outcome?.message}</p>` : nothing}
+        ${this.monitoringDialog(entry)}
       </section>
     `
   }
@@ -296,47 +315,73 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     )
   }
 
-  private monitoringForm(entry: RepositoryOverviewEntry) {
+  private get dialog() {
+    return this.renderRoot.querySelector('dialog')
+  }
+
+  private readonly openDialog = () => {
+    this.draft = undefined
+    this.outcome = undefined
+    this.dialog?.showModal()
+  }
+
+  private readonly dialogClosed = () => {
+    this.draft = undefined
+    if (this.outcome?.kind !== 'saved') {
+      this.outcome = undefined
+    }
+  }
+
+  private monitoringDialog(entry: RepositoryOverviewEntry) {
     const { mode, note } = this.values(entry)
     const invalid = this.outcome?.kind === 'invalid'
+    const failed = this.outcome && this.outcome.kind !== 'saved'
     return html`
-      <form novalidate @submit=${(event: SubmitEvent) => this.submit(event, entry)}>
-        <fieldset>
-          <legend>Monitoring mode</legend>
-          ${monitoringModes.map(
-            ([value, label, hint]) => html`
-            <div class="mode">
-              <input type="radio" name="mode" id=${`mode-${value}`} .value=${value}
-                .checked=${mode === value}
-                @change=${() => {
-                  this.draft = { ...this.values(entry), mode: value }
-                }}>
-              <label for=${`mode-${value}`}>${label}<small class="muted">${hint}</small></label>
-            </div>`,
-          )}
-        </fieldset>
-        <div class="field">
-          <label for="monitoring-note">Note${
-            mode === 'full' ? ' (cleared when Full is saved)' : ' (required)'
-          }</label>
-          <textarea id="monitoring-note" name="note" maxlength="1000"
-            .value=${note} ?required=${mode !== 'full'} ?disabled=${mode === 'full'}
-            aria-invalid=${invalid ? 'true' : 'false'}
-            aria-describedby=${invalid ? 'monitoring-outcome' : nothing}
-            @input=${(event: InputEvent) => {
-              this.draft = {
-                ...this.values(entry),
-                note: (event.target as HTMLTextAreaElement).value,
-              }
-            }}></textarea>
-        </div>
-        <button type="submit" ?disabled=${this.saving}>Save monitoring</button>
-        ${
-          this.outcome
-            ? html`<p id="monitoring-outcome" role=${this.outcome.kind === 'saved' ? 'status' : 'alert'}>${this.outcome.message}</p>`
-            : nothing
-        }
-      </form>
+      <dialog aria-labelledby="monitoring-title" @close=${this.dialogClosed}>
+        <form novalidate @submit=${(event: SubmitEvent) => this.submit(event, entry)}>
+          <h2 id="monitoring-title">Edit monitoring</h2>
+          <fieldset>
+            <legend>Monitoring mode</legend>
+            ${monitoringModes.map(
+              ([value, label, hint]) => html`
+              <div class="mode">
+                <input type="radio" name="mode" id=${`mode-${value}`} .value=${value}
+                  .checked=${mode === value} ?autofocus=${entry.monitoring === value}
+                  @change=${() => {
+                    this.draft = { ...this.values(entry), mode: value }
+                  }}>
+                <label for=${`mode-${value}`}>${label}<small class="muted">${hint}</small></label>
+              </div>`,
+            )}
+          </fieldset>
+          ${
+            mode === 'full'
+              ? nothing
+              : html`<div class="field">
+            <label for="monitoring-note">Note (required)</label>
+            <textarea id="monitoring-note" name="note" maxlength="1000"
+              .value=${note} required
+              aria-invalid=${invalid ? 'true' : 'false'}
+              aria-describedby=${invalid ? 'monitoring-outcome' : nothing}
+              @input=${(event: InputEvent) => {
+                this.draft = {
+                  ...this.values(entry),
+                  note: (event.target as HTMLTextAreaElement).value,
+                }
+              }}></textarea>
+          </div>`
+          }
+          ${
+            failed
+              ? html`<p id="monitoring-outcome" role="alert">${this.outcome?.message}</p>`
+              : nothing
+          }
+          <div class="actions">
+            <button type="submit" ?disabled=${this.saving}>Save monitoring</button>
+            <button type="button" @click=${() => this.dialog?.close()}>Cancel</button>
+          </div>
+        </form>
+      </dialog>
     `
   }
 
@@ -357,8 +402,8 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         mode === 'full' ? { repository } : { repository, mode, note },
         new AbortController().signal,
       )
-      this.draft = undefined
       this.outcome = { kind: 'saved', message: 'Monitoring saved.' }
+      this.dialog?.close()
       await this.load(true)
     } catch (error) {
       const code = error instanceof ApiError ? error.code : undefined
@@ -376,38 +421,64 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   private ruleSets(sets: CompletedRuleSet[]) {
     return sets.length > 0
       ? completedRuleSetChips(sets, 'row')
-      : html`<p>No completed Rule Sets.</p>`
+      : html`<p class="muted">No completed Rule Sets.</p>`
   }
 
   private currentDeployments(entries: Deployment[]) {
-    return entries.length > 0
-      ? repositoryDeploymentTable(entries)
-      : html`
-      <pb-empty-state heading="No deployments"
-        message="No deployments have been recorded for this repository."></pb-empty-state>`
+    if (entries.length === 0) {
+      return html`<p class="muted">No deployments have been recorded for this repository.</p>`
+    }
+    const rows = this.visible('deployments', entries)
+    return html`<p><a data-route href="/deployments">All deployments</a></p>
+      ${repositoryDeploymentTable(rows, (entry) => evidenceStatus(entry) === 'PASS')}
+      ${this.showAll('deployments', entries.length)}`
   }
 
   private attestations({ heads, recent }: RepositoryData) {
     if (heads.length === 0 && recent.length === 0) {
-      return html`<pb-empty-state heading="No attestations"
-        message="No attestations have been reported for this repository."></pb-empty-state>`
+      return html`<p class="muted">No attestations have been reported for this repository.</p>`
     }
-    const latestRows = heads.map(attestationRow)
-    const recentRows = recent.map(attestationRow)
+    const latestRows = this.visible('latest', exceptionsFirst(heads)).map(
+      attestationRow,
+    )
+    const recentRows = this.visible('recent', exceptionsFirst(recent)).map(
+      attestationRow,
+    )
     return html`
       ${
         latestRows.length > 0
           ? html`<pb-data-table label="Latest by execution-point combination"
-        .columns=${latestColumns} .rows=${latestRows} row-header-column="0"></pb-data-table>`
+        .columns=${latestColumns} .rows=${latestRows} row-header-column="0"></pb-data-table>
+        ${this.showAll('latest', heads.length)}`
           : nothing
       }
       ${
         recentRows.length > 0
           ? html`<pb-data-table label="Recent attestations"
-        .columns=${attestationColumns} .rows=${recentRows}></pb-data-table>`
+        .columns=${attestationColumns} .rows=${recentRows}></pb-data-table>
+        ${this.showAll('recent', recent.length)}`
           : nothing
       }
     `
+  }
+
+  private visible<T>(list: string, entries: readonly T[]) {
+    return this.expanded.has(list) ? entries : entries.slice(0, visibleRows)
+  }
+
+  private showAll(list: string, total: number) {
+    if (total <= visibleRows) {
+      return nothing
+    }
+    const expanded = this.expanded.has(list)
+    return html`<p class="show-all"><button type="button" aria-expanded=${expanded}
+      @click=${() => {
+        const next = new Set(this.expanded)
+        if (!next.delete(list)) {
+          next.add(list)
+        }
+        this.expanded = next
+      }}>${expanded ? 'Show fewer' : `Show all (${total})`}</button></p>`
   }
 }
 

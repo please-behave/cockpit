@@ -19,6 +19,22 @@ import { disclosureStyles } from '../styles/disclosure'
 import { linkStyles } from '../styles/links'
 import { textStyles } from '../styles/text'
 
+let keyboardNavigation = false
+document.addEventListener(
+  'keydown',
+  () => {
+    keyboardNavigation = true
+  },
+  true,
+)
+document.addEventListener(
+  'pointerdown',
+  () => {
+    keyboardNavigation = false
+  },
+  true,
+)
+
 export interface RefreshState {
   view: Element & {
     refresh: () => void
@@ -63,6 +79,8 @@ export abstract class CockpitView<T = never> extends LitElement {
         outline: var(--focus-ring);
         outline-offset: var(--focus-offset);
       }
+
+      h1:focus:not([data-keyboard]) { outline: none; }
     }
 
     @layer utilities {
@@ -317,7 +335,9 @@ export abstract class CockpitView<T = never> extends LitElement {
   }
 
   private focusHeading() {
-    this.renderRoot.querySelector('h1')?.focus({ preventScroll: true })
+    const heading = this.renderRoot.querySelector('h1')
+    heading?.toggleAttribute('data-keyboard', keyboardNavigation)
+    heading?.focus({ preventScroll: true })
   }
 
   private retry() {

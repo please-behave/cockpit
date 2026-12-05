@@ -26,6 +26,7 @@
     --panel-surface: var(--surface-raised);
     --panel-surface-prominent: var(--accent-surface);
     --panel-border: var(--border-subtle);
+    --dialog-backdrop: light-dark(rgb(0 0 0 / 40%), rgb(0 0 0 / 60%));
 
     --chip-check-surface: light-dark(#dcf3f0, #12312f);
     --chip-check-text: light-dark(#0a4a45, #a4e6dd);

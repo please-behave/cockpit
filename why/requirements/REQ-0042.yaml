@@ -5,17 +5,22 @@ description: >-
   The repository page of REQ-0033 reads the repository's entry from the
   overview of CON-0014 with archived repositories included. An archived
   repository shows an "Archived" chip next to the heading; other repositories
-  show none. A Monitoring section shows the derived status of REQ-0019 and its
-  state label, unchanged for every monitoring mode, and the monitoring mode.
-  When the mode is not full it also shows the note and who set it, with the
-  time in the viewer's local time and the exact time on demand under DEC-0022.
-  A form sets the mode to Full, Lenient or Ignored. Lenient and Ignored need a
-  note that is not blank and has at most 1000 characters; the form reports a
-  missing note next to the field before contacting the cockpit and moves focus
-  to it. Choosing Full clears the setting together with its note. The form
-  submits through the write route of REQ-0040, announces success as a status
-  and any failure as an alert, and shows the stored setting after the page
-  reads the overview again. It uses no inline script or style.
+  show none. A Monitoring section shows one muted line with the derived status of
+  REQ-0019 and its state label, unchanged for every monitoring mode, and the
+  monitoring mode. When the mode is not full the line also shows the note and
+  who set it, with the time in the viewer's local time and the exact time on
+  demand under DEC-0022. Nothing is edited inline: an icon button with the
+  accessible name "Edit monitoring" opens a modal dialog. It closes with
+  Escape or Cancel, discards unsaved changes and returns focus to the button.
+  The dialog sets the mode to Full, Lenient or Ignored. Lenient and Ignored
+  show a note field and need a note that is not blank and has at most 1000
+  characters; the dialog reports a missing note next to the field before
+  contacting the cockpit and moves focus to it. Choosing Full clears the
+  setting together with its note. The dialog submits through the write route
+  of REQ-0040 and reports any failure as an alert inside the open dialog. On
+  success it closes, the page announces the result as a status and shows the
+  stored setting after it reads the overview again. It uses no inline script
+  or style.
 rationale: >-
   Operators see why a repository is not fully monitored and change it where
   they look at the repository, while the status the ledger derives stays

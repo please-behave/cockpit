@@ -12,7 +12,8 @@ description: >-
   completed sets from CON-0006,
   as a wrapping row of capsules without bullets. Each capsule is a link to
   its bound version in REQ-0029 and shows the display name as
-  "Name · major.minor" without an underline.
+  "Name · major.minor" without an underline. A capsule stays on one line and
+  shortens a long name with an ellipsis; the full name is in its popup.
   It explains when there are no completed sets. Its Releases
   section lists that repository's releases under REQ-0030 through CON-0011.
   Existing /releases/repository addresses open the same repository page.
@@ -21,24 +22,30 @@ description: >-
   CON-0013 filtered by the exact canonical name. Its table shows one row per
   target owner and name, using the reference, release link when recorded, receipt
   time, reported evidence status and Rule Set summary of REQ-0034.
-  Rows needing attention appear first. The section links to the Deployments tab.
+  Rows needing attention appear first and healthy rows are muted. The section
+  shows the first ten rows and offers "Show all (N)" for the rest. It links to
+  the Deployments tab unless it is empty.
   The Attestations section uses CON-0001 for the newest attestation of each
   execution-point combination in that repository, including a row for attestations without
   execution points when present. It shows up to 100 recent attestations through
   CON-0003, filtered by the exact canonical name and in ledger order, including
-  attestations of the Git-hook execution points. The rows
+  attestations of the Git-hook execution points. Both tables list rows needing
+  attention first, mute passing rows and show the first ten rows with
+  "Show all (N)" for the rest. The rows
   show execution points, the "Sender" value under REQ-0021,
   the relative time labeled "Reported" with exact local time in a popup,
   commit and overall status. The reported time links to the attestation detail.
   Recent attestation commit cells follow REQ-0021. A failing
   hook-point combination sits beside a passing check combination and changes
-  neither the health nor the verdict of the repository. Each section explains when
-  no records exist. Long names wrap within the available width or show their
+  neither the health nor the verdict of the repository. A section without
+  records shows one muted line that says so, without a panel, and no link to
+  the list of all records. The page uses the wide measure of the lists. Long names wrap within the available width or show their
   full value in a tooltip. All sections follow REQ-0004, REQ-0015 and REQ-0016. The attestation tables
   keep the time, commit and status on one line and follow REQ-0018 for scrolling.
   The latest combinations table can be sorted by execution points, the
   displayed sender value, reported time, commit or overall status under
-  REQ-0018. The recent attestations table keeps ledger order.
+  REQ-0018. Apart from the attention order, the recent attestations table keeps
+  ledger order.
 rationale: Viewers can see a repository's reported runs, releases and deployment targets from a single address.
 decisions:
   - DEC-0001
