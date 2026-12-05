@@ -6,6 +6,7 @@ export function respond(
 export const statusPillLabels: readonly string[]
 
 export const reviewTargets: {
+  navigation: string
   repository: string
   repositoryHooks: string
   release: string

@@ -50,22 +50,6 @@ export class CockpitAppShell extends LitElement {
 
       pb-nav-tab { flex: 1 0 auto; }
 
-      .tab-label {
-        display: grid;
-        grid-template-areas: "label";
-      }
-
-      .tab-label > span, .tab-label::after {
-        grid-area: label;
-      }
-
-      /* Reserve the active label width on every route while keeping its weight distinct. */
-      .tab-label::after {
-        content: attr(data-label);
-        visibility: hidden;
-        font-weight: var(--weight-semibold);
-      }
-
       .brand {
         font-size: var(--type-brand);
         line-height: var(--line-heading);
@@ -98,29 +82,7 @@ export class CockpitAppShell extends LitElement {
         padding: var(--space-1) var(--control-padding-inline);
       }
 
-      .sign-out pb-icon, .compact-nav-icon { display: none; }
-
-      @media (max-width: 52rem) {
-        .brand .tab-label {
-          position: absolute;
-          inline-size: 1px;
-          block-size: 1px;
-          overflow: hidden;
-          clip-path: inset(50%);
-        }
-      }
-
-      @media (pointer: coarse) and (max-width: 23rem) {
-        .compact-nav-icon { display: inline-block; }
-
-        .compact-nav-icon + .tab-label {
-          position: absolute;
-          inline-size: 1px;
-          block-size: 1px;
-          overflow: hidden;
-          clip-path: inset(50%);
-        }
-      }
+      .sign-out pb-icon { display: none; }
 
       @media (max-width: 34rem) {
         .bar {
@@ -291,10 +253,6 @@ export class CockpitAppShell extends LitElement {
     super.disconnectedCallback()
   }
 
-  private navLabel(label: string) {
-    return html`<span class="tab-label" data-label=${label}><span>${label}</span></span>`
-  }
-
   private refreshStatus(state: RefreshState | undefined) {
     if (!state) {
       return nothing
@@ -324,24 +282,22 @@ export class CockpitAppShell extends LitElement {
       <header tabindex="-1">
         <div class="bar">
           <nav aria-label="Main">
-            <pb-nav-tab class="brand" href="/" .active=${this.currentView === 'dashboard'}>
+            <pb-nav-tab class="brand" href="/" label="Please Behave Dashboard" .active=${this.currentView === 'dashboard'}>
               <img class="logo-light" src=${logo} alt="">
               <img class="logo-dark" src=${logoDark} alt="">
-              ${this.navLabel('Please Behave Dashboard')}
             </pb-nav-tab>
             <div class="sections">
-              <pb-nav-tab href="/attestations" .active=${this.currentView === 'history' || this.currentView === 'detail'}>
-                <pb-icon class="compact-nav-icon" name="attestation"></pb-icon>
-                ${this.navLabel('Attestations')}
+              <pb-nav-tab href="/attestations" label="Attestations" .active=${this.currentView === 'history' || this.currentView === 'detail'}>
+                <pb-icon name="attestation"></pb-icon>
               </pb-nav-tab>
-              <pb-nav-tab href="/releases" .active=${['releases', 'repository', 'release'].includes(this.currentView)}>
-                ${this.navLabel('Releases')}
+              <pb-nav-tab href="/releases" label="Releases" .active=${['releases', 'repository', 'release'].includes(this.currentView)}>
+                <pb-icon name="release"></pb-icon>
               </pb-nav-tab>
-              <pb-nav-tab href="/deployments" .active=${this.currentView === 'deployments'}>
-                ${this.navLabel('Deployments')}
+              <pb-nav-tab href="/deployments" label="Deployments" .active=${this.currentView === 'deployments'}>
+                <pb-icon name="deployment"></pb-icon>
               </pb-nav-tab>
-              <pb-nav-tab href="/rules" .active=${['rules', 'rule', 'rule-set'].includes(this.currentView)}>
-                ${this.navLabel('Rules')}
+              <pb-nav-tab href="/rules" label="Rules" .active=${['rules', 'rule', 'rule-set'].includes(this.currentView)}>
+                <pb-icon name="rules"></pb-icon>
               </pb-nav-tab>
             </div>
           </nav>

@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { routeFor, routePatterns } from '../../frontend/src/views/router'
-import { respond, reviewTargets } from './fixtures.mjs'
+import { fixtureTargets, respond, reviewTargets } from './fixtures.mjs'
 import { viewManifest } from './review-cases.mjs'
 import {
   inventory,
@@ -22,6 +22,22 @@ import {
 
 const rect = (top: number, bottom: number, width = 100) =>
   new DOMRect(0, top, width, bottom - top)
+
+test('the navigation review uses a populated view with Deployments current', () => {
+  const route = routeFor(reviewTargets.navigation)
+  expect(route.view).toBe('deployments')
+  const deployments = respond(fixtureTargets.deployments)
+  expect(deployments?.status).toBe(200)
+  expect(deployments?.body).toEqual(
+    expect.arrayContaining([expect.any(Object)]),
+  )
+  expect(viewManifest).toContainEqual(
+    expect.objectContaining({
+      path: reviewTargets.navigation,
+      selector: 'nav pb-nav-tab',
+    }),
+  )
+})
 
 test('the manifest covers every router pattern with a working fixture address', () => {
   const routes: string[] = viewManifest.map(

@@ -193,7 +193,7 @@ export class Tooltip extends LitElement {
 
   override render() {
     return html`
-      <span @pointerenter=${this.enter} @pointermove=${this.move} @pointerleave=${this.leave}
+      <span part="trigger" @pointerenter=${this.enter} @pointermove=${this.move} @pointerleave=${this.leave}
         @focusin=${this.focusTrigger} @focusout=${this.focusLeft} @click=${this.activate}>
         ${
           this.externalTrigger
@@ -219,9 +219,11 @@ export class Tooltip extends LitElement {
     )
   }
 
-  private get clippingTargets() {
+  private get clippingTargets(): HTMLElement[] {
     const adjacent = this.clippingSelector
-      ? this.parentElement?.querySelector<HTMLElement>(this.clippingSelector)
+      ? (this.parentElement ?? this).querySelector<HTMLElement>(
+          this.clippingSelector,
+        )
       : null
     return [this.trigger, adjacent].filter((target): target is HTMLElement =>
       Boolean(target),
@@ -444,6 +446,10 @@ export class Tooltip extends LitElement {
   }
 
   private activate(event: PointerEvent) {
+    if (this.hasAttribute('hover-focus-only')) {
+      this.dismiss()
+      return
+    }
     if (!(event.composedPath().includes(this.trigger) && this.measure())) {
       return
     }

@@ -68,13 +68,17 @@ test('pb-app renders its content in the application shell', async () => {
   const nav = root.querySelector('header nav[aria-label="Main"]')!
   const tabs = [...nav.querySelectorAll<NavTab>('pb-nav-tab')]
   expect(
-    tabs.map((tab) => [tab.textContent?.trim(), tab.getAttribute('href')]),
+    tabs.map((tab) => [
+      tab.shadowRoot?.querySelector('a')?.getAttribute('aria-label'),
+      tab.getAttribute('href'),
+      tab.querySelector('pb-icon')?.getAttribute('name'),
+    ]),
   ).toEqual([
-    ['Please Behave Dashboard', '/'],
-    ['Attestations', '/attestations'],
-    ['Releases', '/releases'],
-    ['Deployments', '/deployments'],
-    ['Rules', '/rules'],
+    ['Please Behave Dashboard', '/', undefined],
+    ['Attestations', '/attestations', 'attestation'],
+    ['Releases', '/releases', 'release'],
+    ['Deployments', '/deployments', 'deployment'],
+    ['Rules', '/rules', 'rules'],
   ])
   expect(
     root

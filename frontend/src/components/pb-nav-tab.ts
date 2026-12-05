@@ -1,8 +1,10 @@
 import { css, html, LitElement, nothing } from 'lit'
+import './pb-tooltip'
 
 export class NavTab extends LitElement {
   static override properties = {
     href: { type: String },
+    label: { type: String },
     active: { type: Boolean, reflect: true },
   }
 
@@ -14,7 +16,13 @@ export class NavTab extends LitElement {
         display: flex;
       }
 
+      pb-tooltip, pb-tooltip::part(trigger) {
+        display: flex;
+        flex: 1;
+      }
+
       a {
+        position: relative;
         display: flex;
         flex: 1;
         align-items: center;
@@ -27,6 +35,50 @@ export class NavTab extends LitElement {
         background: var(--surface-raised);
         color: var(--accent-link);
         text-decoration: none;
+      }
+
+      :host(:not(.brand)) slot {
+        display: none;
+      }
+
+      .label {
+        display: grid;
+        grid-template-areas: "label";
+      }
+
+      .label > span, .label::after {
+        grid-area: label;
+      }
+
+      /* Keep the width of a visible label stable when its link becomes current. */
+      .label::after {
+        content: attr(data-label);
+        visibility: hidden;
+        font-weight: var(--weight-semibold);
+      }
+
+      @media (max-width: 52rem) {
+        :host(.brand) .label {
+          position: absolute;
+          inline-size: 1px;
+          block-size: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+      }
+
+      @media (max-width: 40rem) {
+        :host(:not(.brand)) slot {
+          display: contents;
+        }
+
+        :host(:not(.brand, [active])) .label {
+          position: absolute;
+          inline-size: 1px;
+          block-size: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
       }
 
       a[aria-current="page"] {
@@ -49,11 +101,17 @@ export class NavTab extends LitElement {
   `
 
   declare href: string
+  declare label: string
   declare active: boolean
 
   override render() {
     return html`
-      <a data-route href=${this.href} aria-current=${this.active ? 'page' : nothing}><slot></slot></a>
+      <pb-tooltip external-trigger text-value hover-focus-only clipping-selector=".label" .description=${this.label}>
+        <a data-route href=${this.href} aria-label=${this.label} aria-current=${this.active ? 'page' : nothing}>
+          <slot></slot>
+          <span class="label" data-label=${this.label}><span>${this.label}</span></span>
+        </a>
+      </pb-tooltip>
     `
   }
 }

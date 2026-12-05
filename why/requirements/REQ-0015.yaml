@@ -26,9 +26,13 @@ description: >-
   The segments and header actions stay on one row at 320 CSS pixels and above.
   At narrow widths the dashboard segment shows only the logo symbol with its
   full accessible name. At the narrowest widths the sign-out link uses a
-  symbol with the accessible name "Sign out". At the narrowest widths with
-  coarse pointers the Attestations segment uses its symbol and keeps its
-  accessible name. Navigation segments stay free of underlines in every state.
+  symbol with the accessible name "Sign out". Where there is room for all
+  section names, the four section segments show their names. At narrower widths
+  they each show a distinct symbol and only the active section also shows its
+  name. Every navigation segment retains its accessible name. A visually hidden
+  name is available as a tooltip on hover and keyboard focus. Touch activation
+  follows the link on the first tap. Navigation segments stay free of underlines
+  in every state.
   A compact toolbar directly below the header reserves a row on every view and
   provides space for view-specific controls and the refresh status of REQ-0020.
   At narrow widths the header uses tighter spacing and the reserved toolbar

@@ -10,6 +10,13 @@ const repositoryEntries = `.rule-sets > li, ${tableRows}`
 /** @type {[string, string, string, string, string, boolean?][]} */
 const cases = [
   [
+    'Main navigation',
+    reviewTargets.navigation,
+    'pb-app-shell',
+    'nav pb-nav-tab',
+    'Main navigation segments with Deployments current',
+  ],
+  [
     'Dashboard',
     '/',
     'pb-dashboard',

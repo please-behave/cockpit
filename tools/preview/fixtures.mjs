@@ -1546,6 +1546,7 @@ export const fixtureTargets = {
 
 // Use populated detail cases, including the repository with evidence in every section.
 export const reviewTargets = {
+  navigation: `/deployments?${new URLSearchParams({ preview: 'navigation' })}`,
   repository: `?${new URLSearchParams({ repository: releaseRepository })}`,
   repositoryHooks: `?${new URLSearchParams({ repository: 'github.com/acme/widget' })}`,
   release: `/v1/releases/detail?${new URLSearchParams({ repository: releaseRepository, version: '2.0' })}`,
