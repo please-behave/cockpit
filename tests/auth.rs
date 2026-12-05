@@ -1455,11 +1455,32 @@ async fn browser_deployment_reads_require_session_and_preserve_ledger_pages() {
     }
 }
 
+// The ledger release pinned in mise.toml decides which fields an overview entry must carry.
+fn add_fields_required_by_pinned_overview_schema(entry: &mut Value) {
+    let schema: Value = serde_json::from_slice(
+        &std::fs::read("vendor/ledger-schemas/read/repository-overview.schema.json").unwrap(),
+    )
+    .unwrap();
+    let required = &schema["$defs"]["repository"]["required"];
+    for (field, value) in [
+        ("archived", json!(false)),
+        ("monitoring", json!("full")),
+        ("monitoring_note", Value::Null),
+        ("monitoring_set_by", Value::Null),
+        ("monitoring_set_by_name", Value::Null),
+        ("monitoring_set_at", Value::Null),
+    ] {
+        if required.as_array().unwrap().contains(&json!(field)) {
+            entry[field] = value;
+        }
+    }
+}
+
 // @verifies REQ-0012, REQ-0013 and CON-0014.
 #[tokio::test]
 async fn browser_repository_overview_requires_session_and_preserves_the_ledger_response() {
     const PATH: &str = "/v1/repositories/overview";
-    let body = json!({
+    let mut body = json!({
         "heartbeat": { "completed_at": "2026-11-23T09:00:00Z", "stale": false },
         "repositories": [{
             "repository": "github.com/acme/widget",
@@ -1471,6 +1492,7 @@ async fn browser_repository_overview_requires_session_and_preserves_the_ledger_r
             "latest_release": null, "latest_deployment": null
         }]
     });
+    add_fields_required_by_pinned_overview_schema(&mut body["repositories"][0]);
     let response_body = serde_json::to_string_pretty(&body).unwrap();
     let upstream = response_body.clone();
     let site =
