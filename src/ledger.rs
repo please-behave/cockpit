@@ -79,6 +79,19 @@ pub enum ReadError {
     Unavailable,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WriteError {
+    Invalid,
+    RepositoryNotFound,
+    Unavailable,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub enum Monitoring<'a> {
+    Set { mode: &'a str, note: &'a str },
+    Clear,
+}
+
 #[derive(Clone, Copy)]
 enum Endpoint<'a> {
     Latest,
@@ -225,6 +238,57 @@ impl LedgerClient {
 
     pub async fn deployments_response(&self, query: Option<&str>) -> Result<Bytes, ReadError> {
         self.read(Endpoint::Deployments, query).await
+    }
+
+    /// Writes a repository's monitoring setting to the ledger's internal route.
+    /// The actor is the viewer of the session, never a value of the request.
+    pub async fn write_monitoring(
+        &self,
+        repository: &str,
+        actor: (&str, &str),
+        monitoring: Monitoring<'_>,
+    ) -> Result<(), WriteError> {
+        let mut body = serde_json::json!({
+            "sender": "cockpit",
+            "repository": repository,
+            "actor": actor.0,
+            "actor_name": actor.1,
+        });
+        let path = match monitoring {
+            Monitoring::Set { mode, note } => {
+                body["mode"] = mode.into();
+                body["note"] = note.into();
+                "/v1/repositories/monitoring"
+            }
+            Monitoring::Clear => "/v1/repositories/monitoring/clear",
+        };
+        let mut url = self.base_url.clone();
+        url.set_path(path);
+
+        let response = self
+            .client
+            .post(url)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|error| {
+                let reason = if error.is_timeout() {
+                    "timeout"
+                } else {
+                    "request"
+                };
+                tracing::warn!(reason, "Ledger write failed");
+                WriteError::Unavailable
+            })?;
+        match response.status() {
+            StatusCode::NO_CONTENT => Ok(()),
+            StatusCode::BAD_REQUEST => Err(WriteError::Invalid),
+            StatusCode::NOT_FOUND => Err(WriteError::RepositoryNotFound),
+            status => {
+                tracing::warn!(status = status.as_u16(), "Unexpected ledger status");
+                Err(WriteError::Unavailable)
+            }
+        }
     }
 
     fn validate(&self, endpoint: Endpoint<'_>, body: &[u8]) -> Result<(), ReadError> {

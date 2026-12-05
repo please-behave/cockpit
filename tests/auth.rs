@@ -1,14 +1,20 @@
-// @verifies REQ-0004, REQ-0006, REQ-0007, REQ-0011, REQ-0012, REQ-0013,
+// @verifies REQ-0040, REQ-0041, REQ-0004, REQ-0006, REQ-0007, REQ-0011, REQ-0012, REQ-0013,
 // @verifies REQ-0014, REQ-0015, REQ-0024, REQ-0025, REQ-0028, REQ-0031, REQ-0032.
 
 #[path = "support/auth_settings.rs"]
 mod support;
 
-use std::{collections::HashMap, future::pending, time::Duration};
+use std::{
+    collections::HashMap,
+    future::pending,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use axum::{
     Router,
-    extract::{Path, RawQuery},
+    body::Bytes,
+    extract::{Path, RawQuery, State},
     http::{HeaderMap, StatusCode, header},
     response::IntoResponse,
     routing::{get, post},
@@ -193,7 +199,7 @@ async fn user(headers: HeaderMap) -> impl IntoResponse {
     };
     (
         [(header::CONTENT_TYPE, "application/json")],
-        serde_json::json!({"id": id, "login": "same-login"}).to_string(),
+        serde_json::json!({"id": id, "login": "same-login", "name": "Allowed Viewer"}).to_string(),
     )
 }
 
@@ -370,7 +376,7 @@ async fn only_live_untampered_sessions_grant_access() {
     let cookie = jar.get(SESSION).expect("session decrypts");
     let (expiry, id) = cookie.value().split_once(':').unwrap();
     assert!(expiry.parse::<u64>().is_ok());
-    assert_eq!(id, "42");
+    assert_eq!(id, "42:Allowed Viewer");
 
     let second_instance =
         TestSite::start_cockpit(&site.github, &site.ledger.origin, "42, 123").await;
@@ -1654,6 +1660,302 @@ async fn browser_repository_overview_requires_session_and_preserves_the_ledger_r
             .unwrap(),
         StatusCode::SERVICE_UNAVAILABLE,
         "ledger_unavailable",
+    )
+    .await;
+}
+
+const API_MONITORING: &str = "/v1/repositories/monitoring";
+const API_MONITORING_CLEAR: &str = "/v1/repositories/monitoring/clear";
+const REPOSITORY: &str = "github.com/please-behave/cockpit";
+
+type Writes = Arc<Mutex<Vec<(&'static str, Value)>>>;
+
+fn recording_ledger(status: StatusCode) -> (Router, Writes) {
+    async fn record(
+        State((writes, status, path)): State<(Writes, StatusCode, &'static str)>,
+        body: Bytes,
+    ) -> StatusCode {
+        let body = serde_json::from_slice(&body).unwrap();
+        writes.lock().unwrap().push((path, body));
+        status
+    }
+    let writes = Writes::default();
+    let router = Router::new()
+        .route(
+            API_MONITORING,
+            post(record).with_state((writes.clone(), status, API_MONITORING)),
+        )
+        .route(
+            API_MONITORING_CLEAR,
+            post(record).with_state((writes.clone(), status, API_MONITORING_CLEAR)),
+        );
+    (router, writes)
+}
+
+async fn write(
+    site: &TestSite,
+    path: &str,
+    session: Option<&str>,
+    fetch_site: Option<&str>,
+    body: &Value,
+) -> Response {
+    let mut request = site
+        .client
+        .post(format!("{}{path}", site.cockpit.origin))
+        .json(body);
+    if let Some(session) = session {
+        request = request.header(header::COOKIE, session);
+    }
+    if let Some(fetch_site) = fetch_site {
+        request = request.header("sec-fetch-site", fetch_site);
+    }
+    request.send().await.unwrap()
+}
+
+fn set_body() -> Value {
+    json!({"repository": REPOSITORY, "mode": "lenient", "note": "Built by another pipeline."})
+}
+
+#[tokio::test]
+async fn monitoring_writes_require_a_session_and_the_same_origin() {
+    let (ledger, writes) = recording_ledger(StatusCode::NO_CONTENT);
+    let site = TestSite::start_with_ledger(ledger).await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+    let clear = json!({"repository": REPOSITORY});
+
+    for (path, body) in [
+        (API_MONITORING, set_body()),
+        (API_MONITORING_CLEAR, clear.clone()),
+    ] {
+        for fetch_site in [None, Some("same-origin")] {
+            assert_api_error(
+                write(&site, path, None, fetch_site, &body).await,
+                StatusCode::UNAUTHORIZED,
+                "unauthorized",
+            )
+            .await;
+        }
+        for fetch_site in [None, Some("cross-site"), Some("same-site"), Some("none")] {
+            assert_api_error(
+                write(&site, path, Some(&session), fetch_site, &body).await,
+                StatusCode::FORBIDDEN,
+                "forbidden",
+            )
+            .await;
+        }
+    }
+    assert!(writes.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn monitoring_writes_take_the_actor_from_the_session() {
+    let (ledger, writes) = recording_ledger(StatusCode::NO_CONTENT);
+    let site = TestSite::start_with_ledger(ledger).await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+
+    let response = write(
+        &site,
+        API_MONITORING,
+        Some(&session),
+        Some("same-origin"),
+        &set_body(),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_browser_headers(&response);
+    let response = write(
+        &site,
+        API_MONITORING_CLEAR,
+        Some(&session),
+        Some("same-origin"),
+        &json!({"repository": REPOSITORY}),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+
+    let mut forged = set_body();
+    forged["actor"] = json!("1");
+    forged["actor_name"] = json!("Someone Else");
+    assert_api_error(
+        write(
+            &site,
+            API_MONITORING,
+            Some(&session),
+            Some("same-origin"),
+            &forged,
+        )
+        .await,
+        StatusCode::BAD_REQUEST,
+        "invalid_monitoring",
+    )
+    .await;
+
+    assert_eq!(
+        *writes.lock().unwrap(),
+        [
+            (
+                API_MONITORING,
+                json!({"sender": "cockpit", "repository": REPOSITORY, "actor": "42",
+                    "actor_name": "Allowed Viewer", "mode": "lenient",
+                    "note": "Built by another pipeline."})
+            ),
+            (
+                API_MONITORING_CLEAR,
+                json!({"sender": "cockpit", "repository": REPOSITORY, "actor": "42",
+                    "actor_name": "Allowed Viewer"})
+            ),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn monitoring_writes_reject_invalid_input_before_the_ledger() {
+    let (ledger, writes) = recording_ledger(StatusCode::NO_CONTENT);
+    let site = TestSite::start_with_ledger(ledger).await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+    let long_note = "x".repeat(1001);
+
+    let sets = [
+        json!({"repository": REPOSITORY, "mode": "full", "note": "n"}),
+        json!({"repository": REPOSITORY, "mode": "other", "note": "n"}),
+        json!({"repository": REPOSITORY, "mode": "ignored", "note": "  \n"}),
+        json!({"repository": REPOSITORY, "mode": "ignored", "note": long_note}),
+        json!({"repository": REPOSITORY, "mode": "ignored", "note": "a\u{0}b"}),
+        json!({"repository": REPOSITORY, "mode": "ignored"}),
+        json!({"repository": REPOSITORY, "note": "n"}),
+        json!({"repository": "cockpit", "mode": "ignored", "note": "n"}),
+        json!({"repository": "github.com//cockpit", "mode": "ignored", "note": "n"}),
+        json!({"repository": "a/b/c/d", "mode": "ignored", "note": "n"}),
+        json!({"repository": 7, "mode": "ignored", "note": "n"}),
+        json!([]),
+    ];
+    for body in sets {
+        assert_api_error(
+            write(
+                &site,
+                API_MONITORING,
+                Some(&session),
+                Some("same-origin"),
+                &body,
+            )
+            .await,
+            StatusCode::BAD_REQUEST,
+            "invalid_monitoring",
+        )
+        .await;
+    }
+    for body in [
+        json!({}),
+        json!({"repository": "cockpit"}),
+        json!({"repository": REPOSITORY, "mode": "lenient"}),
+    ] {
+        assert_api_error(
+            write(
+                &site,
+                API_MONITORING_CLEAR,
+                Some(&session),
+                Some("same-origin"),
+                &body,
+            )
+            .await,
+            StatusCode::BAD_REQUEST,
+            "invalid_monitoring",
+        )
+        .await;
+    }
+    let not_json = site
+        .client
+        .post(format!("{}{API_MONITORING}", site.cockpit.origin))
+        .header(header::COOKIE, &session)
+        .header("sec-fetch-site", "same-origin")
+        .body("not json")
+        .send()
+        .await
+        .unwrap();
+    assert_api_error(not_json, StatusCode::BAD_REQUEST, "invalid_monitoring").await;
+
+    let accepted = json!({"repository": REPOSITORY, "mode": "ignored", "note": "x".repeat(1000)});
+    assert_eq!(
+        write(
+            &site,
+            API_MONITORING,
+            Some(&session),
+            Some("same-origin"),
+            &accepted
+        )
+        .await
+        .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(writes.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn monitoring_writes_map_ledger_outcomes_to_browser_errors() {
+    for (status, expected, code) in [
+        (
+            StatusCode::BAD_REQUEST,
+            StatusCode::BAD_REQUEST,
+            "invalid_monitoring",
+        ),
+        (
+            StatusCode::NOT_FOUND,
+            StatusCode::NOT_FOUND,
+            "repository_not_found",
+        ),
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "ledger_unavailable",
+        ),
+        (
+            StatusCode::OK,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "ledger_unavailable",
+        ),
+    ] {
+        let (ledger, _) = recording_ledger(status);
+        let site = TestSite::start_with_ledger(ledger).await;
+        let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+        for (path, body) in [
+            (API_MONITORING, set_body()),
+            (API_MONITORING_CLEAR, json!({"repository": REPOSITORY})),
+        ] {
+            assert_api_error(
+                write(&site, path, Some(&session), Some("same-origin"), &body).await,
+                expected,
+                code,
+            )
+            .await;
+        }
+    }
+
+    let site = TestSite::start().await;
+    let unreachable = TestSite::start_cockpit(&site.github, "http://127.0.0.1:0", "42").await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+    let response = site
+        .client
+        .post(format!("{}{API_MONITORING}", unreachable.origin))
+        .header(header::COOKIE, &session)
+        .header("sec-fetch-site", "same-origin")
+        .json(&set_body())
+        .send()
+        .await
+        .unwrap();
+    assert_api_error(
+        response,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "ledger_unavailable",
+    )
+    .await;
+    assert_api_error(
+        site.get(API_MONITORING)
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap(),
+        StatusCode::METHOD_NOT_ALLOWED,
+        "method_not_allowed",
     )
     .await;
 }

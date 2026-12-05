@@ -1,22 +1,28 @@
 use axum::{
     Router,
     body::Bytes,
-    extract::{Path, RawQuery, Request, State, rejection::PathRejection},
-    http::{Method, StatusCode, header},
+    extract::{Extension, Path, RawQuery, Request, State, rejection::PathRejection},
+    http::{HeaderMap, Method, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use axum_extra::extract::cookie::PrivateCookieJar;
 use uuid::Uuid;
 
+use serde::Deserialize;
+
 use crate::{
-    auth::Auth,
-    ledger::{LedgerClient, ReadError},
+    auth::{Auth, Viewer},
+    ledger::{LedgerClient, Monitoring, ReadError, WriteError},
 };
+
+const MAX_NOTE_CHARS: usize = 1000;
 
 pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
     Router::new()
+        .route("/v1/repositories/monitoring", post(set_monitoring))
+        .route("/v1/repositories/monitoring/clear", post(clear_monitoring))
         .route("/v1/attestations", get(list))
         .route("/v1/attestations/latest", get(latest))
         .route("/v1/repositories/overview", get(repository_overview))
@@ -58,11 +64,94 @@ async fn require_session(
     request: Request,
     next: Next,
 ) -> Response {
-    if auth.has_live_session(&jar) {
-        next.run(request).await
-    } else {
-        ApiError::Unauthorized.into_response()
+    match auth.viewer(&jar) {
+        Some(viewer) => {
+            let mut request = request;
+            request.extensions_mut().insert(viewer);
+            next.run(request).await
+        }
+        None => ApiError::Unauthorized.into_response(),
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SetMonitoring {
+    repository: String,
+    mode: String,
+    note: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClearMonitoring {
+    repository: String,
+}
+
+// Only the cockpit's own pages may write. Browsers state the initiating site in
+// Sec-Fetch-Site, which a page of another site cannot forge.
+fn require_same_origin(headers: &HeaderMap) -> Result<(), ApiError> {
+    match headers.get("sec-fetch-site") {
+        Some(site) if site == "same-origin" => Ok(()),
+        _ => Err(ApiError::Forbidden),
+    }
+}
+
+fn valid_repository(repository: &str) -> bool {
+    !repository.contains('\0')
+        && repository.split('/').count() == 3
+        && repository.split('/').all(|part| !part.is_empty())
+}
+
+async fn set_monitoring(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, ApiError> {
+    require_same_origin(&headers)?;
+    let request: SetMonitoring = serde_json::from_slice(&body).map_err(|_| WriteError::Invalid)?;
+    let valid = valid_repository(&request.repository)
+        && matches!(request.mode.as_str(), "lenient" | "ignored")
+        && !request.note.trim().is_empty()
+        && !request.note.contains('\0')
+        && request.note.chars().count() <= MAX_NOTE_CHARS;
+    if !valid {
+        return Err(WriteError::Invalid.into());
+    }
+    ledger
+        .write_monitoring(
+            &request.repository,
+            (&viewer.id, &viewer.name),
+            Monitoring::Set {
+                mode: &request.mode,
+                note: &request.note,
+            },
+        )
+        .await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+async fn clear_monitoring(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Response, ApiError> {
+    require_same_origin(&headers)?;
+    let request: ClearMonitoring =
+        serde_json::from_slice(&body).map_err(|_| WriteError::Invalid)?;
+    if !valid_repository(&request.repository) {
+        return Err(WriteError::Invalid.into());
+    }
+    ledger
+        .write_monitoring(
+            &request.repository,
+            (&viewer.id, &viewer.name),
+            Monitoring::Clear,
+        )
+        .await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 async fn latest(State(ledger): State<LedgerClient>) -> Result<Response, ApiError> {
@@ -187,8 +276,16 @@ async fn deployments(
 
 enum ApiError {
     Unauthorized,
+    Forbidden,
     MethodNotAllowed,
     Ledger(ReadError),
+    LedgerWrite(WriteError),
+}
+
+impl From<WriteError> for ApiError {
+    fn from(error: WriteError) -> Self {
+        Self::LedgerWrite(error)
+    }
 }
 
 impl From<ReadError> for ApiError {
@@ -201,6 +298,13 @@ impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let (status, body) = match self {
             Self::Unauthorized => (StatusCode::UNAUTHORIZED, r#"{"code":"unauthorized"}"#),
+            Self::Forbidden => (StatusCode::FORBIDDEN, r#"{"code":"forbidden"}"#),
+            Self::LedgerWrite(WriteError::Invalid) => {
+                (StatusCode::BAD_REQUEST, r#"{"code":"invalid_monitoring"}"#)
+            }
+            Self::LedgerWrite(WriteError::RepositoryNotFound) => {
+                (StatusCode::NOT_FOUND, r#"{"code":"repository_not_found"}"#)
+            }
             Self::MethodNotAllowed => (
                 StatusCode::METHOD_NOT_ALLOWED,
                 r#"{"code":"method_not_allowed"}"#,
@@ -231,7 +335,7 @@ impl IntoResponse for ApiError {
             Self::Ledger(ReadError::ReleaseNotFound) => {
                 (StatusCode::NOT_FOUND, r#"{"code":"release_not_found"}"#)
             }
-            Self::Ledger(ReadError::Unavailable) => (
+            Self::Ledger(ReadError::Unavailable) | Self::LedgerWrite(WriteError::Unavailable) => (
                 StatusCode::SERVICE_UNAVAILABLE,
                 r#"{"code":"ledger_unavailable"}"#,
             ),

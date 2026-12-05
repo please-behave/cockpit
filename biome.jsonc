@@ -45,7 +45,7 @@
         "useConsistentTestIt": "off",
         // Explicit window access identifies the browser APIs used by the UI and its tests.
         "useGlobalThis": "off",
-        // Exports stay with their declarations in components and Browser Read API types.
+        // Exports stay with their declarations in components and Browser API types.
         "useExportsLast": "off",
         // Parameter properties keep typed constructor parameters next to the fields they initialize.
         "noParameterProperties": "off",
@@ -60,7 +60,7 @@
           "options": {
             "conventions": [
               {
-                // Browser Read API fields and their local bindings use snake_case.
+                // Browser API fields and their local bindings use snake_case.
                 "match": "[a-z][a-z0-9]*(?:_[a-z0-9]+)+|(.*)"
               },
               {

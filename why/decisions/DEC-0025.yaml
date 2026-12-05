@@ -1,0 +1,17 @@
+id: DEC-0025
+name: Any Admitted Viewer Writes Repository Monitoring
+context: >-
+  Repository monitoring modes (why:DEC-0032) are the first state the cockpit
+  changes. DEC-0001 keeps all governance data with the ledger, and the cockpit
+  has so far only read from it.
+decision: >-
+  The cockpit writes a repository's monitoring setting only through the
+  ledger's internal write route, as the single exception to read-only access.
+  Any viewer admitted by the allow list of DEC-0004 may write. The actor sent
+  to the ledger is the provider's immutable user ID and the display name of
+  the viewer's session, never a value of the request. A permission model is a
+  separate later decision.
+rationale: >-
+  The ledger stays the owner of the data and its audit fields, and the cockpit
+  adds no second source of identity. The allow list already bounds who may
+  use the cockpit, and finer permissions need their own decision.

@@ -161,12 +161,24 @@ impl Auth {
     }
 
     pub(crate) fn has_live_session(&self, jar: &PrivateCookieJar) -> bool {
-        jar.get(SESSION_COOKIE)
-            .and_then(|cookie| live_value(&cookie)?.parse::<u64>().ok())
-            .is_some_and(|id| self.allowed_ids.contains(&id))
+        self.viewer(jar).is_some()
     }
 
-    async fn github_id(&self, code: String, verifier: PkceCodeVerifier) -> Result<u64, ()> {
+    pub(crate) fn viewer(&self, jar: &PrivateCookieJar) -> Option<Viewer> {
+        let cookie = jar.get(SESSION_COOKIE)?;
+        let (id, name) = live_value(&cookie)?.split_once(':')?;
+        let id = id.parse::<u64>().ok()?;
+        self.allowed_ids.contains(&id).then(|| Viewer {
+            id: id.to_string(),
+            name: name.to_owned(),
+        })
+    }
+
+    async fn github_viewer(
+        &self,
+        code: String,
+        verifier: PkceCodeVerifier,
+    ) -> Result<(u64, String), ()> {
         let oauth_http = |request| exchange(self.http.clone(), request);
         let token = self
             .oauth
@@ -187,7 +199,11 @@ impl Auth {
             .json::<GitHubUser>()
             .await
             .map_err(|_| ())?;
-        Ok(user.id)
+        let name = user
+            .name
+            .filter(|name| !name.trim().is_empty())
+            .unwrap_or(user.login);
+        Ok((user.id, name))
     }
 }
 
@@ -229,9 +245,18 @@ fn parse_key(value: &str) -> Option<Key> {
     Key::try_from(bytes.as_slice()).ok()
 }
 
+/// The signed-in viewer: the provider's immutable user ID and a display name.
+#[derive(Clone)]
+pub(crate) struct Viewer {
+    pub(crate) id: String,
+    pub(crate) name: String,
+}
+
 #[derive(Deserialize)]
 struct GitHubUser {
     id: u64,
+    login: String,
+    name: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -268,7 +293,7 @@ async fn callback(
             (StatusCode::BAD_REQUEST, "Invalid sign-in request.").into_response(),
         );
     };
-    let Ok(id) = auth.github_id(query.code, verifier).await else {
+    let Ok((id, name)) = auth.github_viewer(query.code, verifier).await else {
         tracing::warn!("GitHub sign-in failed");
         return (
             jar,
@@ -287,7 +312,7 @@ async fn callback(
     }
     let jar = jar.add(expiring_cookie(
         SESSION_COOKIE,
-        &id.to_string(),
+        &format!("{id}:{name}"),
         SESSION_AGE,
     ));
     (jar, Redirect::to("/").into_response())

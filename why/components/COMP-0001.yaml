@@ -4,6 +4,7 @@ purpose: "Establishes who the viewer is and keeps that identity in a sealed sess
 scope:
   - "Runs the GitHub sign-in flow and resolves the provider's immutable user ID."
   - "Decides whether a user ID is authorized to view the cockpit."
+  - "Provides the viewer's immutable user ID and display name from the session."
   - "Issues, validates and ends sealed session cookies with an expiry."
   - "Serves the sign-in page and the sign-out action."
 out_of_scope:

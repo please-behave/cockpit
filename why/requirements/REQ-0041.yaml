@@ -1,0 +1,15 @@
+id: REQ-0041
+name: Same-Origin Browser Writes
+area: authentication
+description: >-
+  A browser API write that changes state requires a live session under
+  REQ-0012 and a request that the browser marks as initiated by the cockpit's
+  own origin with Sec-Fetch-Site same-origin. A write without that mark,
+  including from another site, another origin of the same site or a client
+  that sends no mark, returns HTTP 403 with the code forbidden before the
+  body is read and before the ledger is contacted.
+rationale: >-
+  A page of another site must not change data with the cookie of a signed-in
+  viewer, and the browser sets the mark where the page cannot forge it.
+decisions:
+  - DEC-0004

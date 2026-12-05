@@ -1,5 +1,5 @@
 id: API-0001
-name: Browser Read
+name: Browser
 version: 2
 contracts:
   - id: CON-0001
@@ -77,3 +77,8 @@ contracts:
     document: commit-detail.md
     schema: commit-detail.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0037, REQ-0038]
+  - id: CON-0016
+    name: Repository Monitoring Write
+    document: repository-monitoring.md
+    schema: repository-monitoring.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0040, REQ-0041]

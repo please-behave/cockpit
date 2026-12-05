@@ -4,6 +4,7 @@ purpose: "Serves the frontend and the browser read API over HTTP with protective
 scope:
   - "Serves the embedded frontend shell and the content-hashed assets."
   - "Exposes the browser read API behind the viewer session and maps ledger outcomes to its documented errors."
+  - "Exposes the repository monitoring write behind the viewer session and the same-origin check."
   - "Sets the Content-Security-Policy, protective and cache headers on every response."
   - "Answers the health and readiness probes."
 out_of_scope:
@@ -36,3 +37,5 @@ requirements:
   - REQ-0025
   - REQ-0031
   - REQ-0038
+  - REQ-0040
+  - REQ-0041

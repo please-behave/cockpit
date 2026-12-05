@@ -1,9 +1,10 @@
 id: COMP-0002
 name: Ledger Client
-purpose: "Reads reported evidence, registry data, releases and deployments from the ledger API."
+purpose: "Reads reported evidence, registry data, releases and deployments from the ledger API and writes repository monitoring settings."
 scope:
   - "Sends authenticated read requests to the ledger and validates each response against the released schema of its contract."
   - "Pages through ledger collections where the browser API needs complete results."
+  - "Forwards a repository monitoring write to the ledger's internal route as the signed-in viewer."
   - "Classifies a failed connection, timeout or unexpected response as an unavailable ledger."
 out_of_scope:
   - description: "Deciding which viewer may read."
@@ -11,7 +12,7 @@ out_of_scope:
   - description: "Shaping responses for the browser."
     owner: COMP-0003
 must_not:
-  - "Write to the ledger."
+  - "Write to the ledger anything but the monitoring setting of DEC-0025."
   - "Pass upstream error details on to callers."
   - "Contact any service other than the ledger."
 files:
@@ -24,3 +25,4 @@ requirements:
   - REQ-0025
   - REQ-0031
   - REQ-0038
+  - REQ-0040

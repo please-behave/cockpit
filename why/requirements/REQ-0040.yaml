@@ -1,0 +1,23 @@
+id: REQ-0040
+name: Browser Repository Monitoring Write
+area: operations
+description: >-
+  Cockpit serves the same-origin authenticated writes under CON-0016 that set
+  a repository's monitoring mode and note and that clear the setting. Before
+  contacting the ledger it validates that the repository key has three
+  nonempty segments, that the mode is lenient or ignored, that the note is
+  not blank, has at most 1000 characters and contains no NUL character, and
+  that the body has no other field. It forwards the write to the internal
+  ledger route with the sender label cockpit. The actor is the immutable
+  user ID and the display name of the viewer's session; a request cannot
+  supply one. A rejected write answers HTTP 400 with invalid_monitoring, an
+  unknown repository HTTP 404 with repository_not_found, and a failed
+  connection, timeout or unexpected ledger response HTTP 503. Success answers
+  HTTP 204. No session or token value reaches the logs. The writes follow
+  REQ-0012, REQ-0013 and REQ-0041.
+rationale: >-
+  Viewers can record why a repository is treated differently, and the ledger
+  attributes the change to the viewer who made it.
+decisions:
+  - DEC-0025
+  - why:DEC-0032

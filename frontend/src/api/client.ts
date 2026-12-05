@@ -1,4 +1,4 @@
-// Browser Read v1: why/contracts/browser/.
+// Browser API v1: why/contracts/browser/.
 type Overall = 'PASS' | 'FAIL' | 'ERROR'
 
 export interface RepositoryOverview {

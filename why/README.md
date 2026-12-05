@@ -15,4 +15,4 @@ Components and contracts cite the requirements they implement or specify. Requir
 
 The `why` ruleset of the repository catalog validates artifact structure, ID uniqueness, local references and the aliases of qualified references at `pre-commit`, `pre-push` and `check`.
 
-[API-0001](contracts/browser/api.yaml) defines the Cockpit browser read API.
+[API-0001](contracts/browser/api.yaml) defines the Cockpit browser API.
