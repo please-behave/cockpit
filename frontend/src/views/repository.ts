@@ -47,7 +47,9 @@ import {
 import { releaseTable } from './releases'
 import {
   attestationCommit,
-  executionPointsLabel,
+  contextLabel,
+  executionPointLabel,
+  reportedExecutionPoint,
   reportedSender,
   senderLabel,
 } from '../reported-attestation'
@@ -55,36 +57,43 @@ import {
 const historyLimit = 100
 const visibleRows = 10
 const attestationColumns = [
-  { label: 'Execution points', part: 'execution-points' },
-  { label: senderLabel, mode: 'content' },
   { label: 'Reported', mode: 'content' },
   { label: 'Commit', mode: 'content' },
   { label: 'Overall', mode: 'content' },
+  { label: executionPointLabel, part: 'execution-point' },
+  { label: senderLabel, mode: 'content' },
+  { label: contextLabel, mode: 'content' },
 ] as const satisfies readonly DataTableColumn[]
+
+const executionPointColumn = 3
 
 type AttestationRow = ReturnType<typeof attestationRow>
 const latestColumns: DataTableColumn<AttestationRow>[] = [
   {
     ...attestationColumns[0],
-    compare: (a, b) => a.cells[0].localeCompare(b.cells[0]),
-  },
-  {
-    ...attestationColumns[1],
-    compare: (a, b) => a.cells[1].localeCompare(b.cells[1]),
-  },
-  {
-    ...attestationColumns[2],
     compare: (a, b) =>
       Date.parse(a.summary.received_at) - Date.parse(b.summary.received_at),
   },
   {
-    ...attestationColumns[3],
+    ...attestationColumns[1],
     compare: (a, b) =>
       (a.summary.commit ?? '').localeCompare(b.summary.commit ?? ''),
   },
   {
-    ...attestationColumns[4],
+    ...attestationColumns[2],
     compare: (a, b) => a.summary.overall.localeCompare(b.summary.overall),
+  },
+  {
+    ...attestationColumns[3],
+    compare: (a, b) => a.cells[3].localeCompare(b.cells[3]),
+  },
+  {
+    ...attestationColumns[4],
+    compare: (a, b) => a.cells[4].localeCompare(b.cells[4]),
+  },
+  {
+    ...attestationColumns[5],
+    compare: (a, b) => a.cells[5].localeCompare(b.cells[5]),
   },
 ]
 
@@ -135,14 +144,15 @@ function attestationRow(summary: Summary) {
     muted: summary.overall === 'PASS',
     summary,
     cells: [
-      executionPointsLabel(summary),
-      reportedSender(summary),
       html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
         .value=${summary.received_at}></pb-relative-time>`,
       commit
         ? html`<pb-commit-link .repository=${summary.repository} .commit=${commit}></pb-commit-link>`
         : '',
       html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
+      reportedExecutionPoint(summary),
+      reportedSender(summary),
+      summary.context ?? '',
     ] as const,
   }
 }
@@ -177,7 +187,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       }
       section { margin-block-start: var(--space-6); }
       h2 { margin-block: 0 var(--space-2); }
-      pb-data-table::part(execution-points) { min-inline-size: 10ch; }
+      pb-data-table::part(execution-point) { min-inline-size: 10ch; }
       pb-data-table + pb-data-table { margin-block-start: var(--space-4); }
       .monitoring { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-start: var(--space-4); }
       .monitoring p { margin: 0; }
@@ -448,7 +458,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       ${
         latestRows.length > 0
           ? html`<pb-data-table label="Latest by execution-point combination"
-        .columns=${latestColumns} .rows=${latestRows} row-header-column="0"></pb-data-table>
+        .columns=${latestColumns} .rows=${latestRows} row-header-column=${executionPointColumn}></pb-data-table>
         ${this.showAll('latest', heads.length)}`
           : nothing
       }

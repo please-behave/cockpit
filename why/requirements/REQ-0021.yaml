@@ -4,17 +4,21 @@ area: attestations
 description: >-
   The attestations page lists every attestation the ledger holds, one row per
   attestation, loaded through CON-0003 and shown newest first as the ledger
-  returns them. The Reported column shows a descending sort indicator and
-  exposes that direction through aria-sort. A row links the relative receipt
-  time to the attestation in that column and offers the exact local time in
-  a popup. It shows the repository as organization/repository, with the
-  repository segment opening the page of REQ-0033. The repository and
-  overall outcome (REQ-0016) are the first two columns and fit without
-  horizontal scrolling at 320 and 640 CSS pixels. The row also shows the
-  execution points, the reported sender and the first seven characters of the
-  commit. The "Sender" column displays one escaped plain-text
-  value, "<sender>/<agent>" when an agent was reported and the sender alone
-  otherwise. The list includes attestations of every execution point, such as
+  returns them. The columns are Reported, Commit, Repository, Overall,
+  "Execution point", Sender and Context, in that order (why:DEC-0034). Reported
+  comes first because it opens the attestation. The Reported column shows a
+  descending sort indicator and exposes that direction through aria-sort. A
+  row links the relative receipt time to the attestation in that column and
+  offers the exact local time in a popup. The commit cell shows the first
+  seven characters of the commit. The repository is shown as
+  organization/repository, with the repository segment opening the page of
+  REQ-0033. The repository and overall outcome (REQ-0016) fit without
+  horizontal scrolling at 320 and 640 CSS pixels. The Execution point column
+  shows the one reported execution point. The "Sender" column displays one
+  escaped plain-text value, "<sender>/<agent>" when an agent was reported and
+  the sender alone otherwise. The "Context" column displays the reported
+  context as one escaped plain-text value and stays empty when none was
+  reported. The list includes attestations of every execution point, such as
   the Git-hook points. The commit cell uses the reported commit when present
   and falls back to the ledger's linked commit from CON-0003. The cell is
   empty when neither is available. Cells in each row share a baseline.
@@ -32,15 +36,16 @@ description: >-
   The page has an entry in the navigation and refreshes by the rule of
   REQ-0020.
   The page uses REQ-0036 with the keys `overall` (the statuses ERROR, FAIL
-  and PASS), `point` (execution point), `sender` and `repository`. The
+  and PASS), `point` (execution point), `sender`, `context` and `repository`. The
   `sender` key matches the reported sender without the agent, and
-  `repository` takes one value, which a further one replaces. Suggestions for
-  `point` and `sender` come from the loaded pages. The search matches the
+  `repository` takes one value, which a further one replaces. The `context`
+  key matches the exact reported context. Suggestions for `point`, `sender`
+  and `context` come from the loaded pages. The search matches the
   repository and sender. Filtering happens in the ledger, so every
   attestation counts, not only the loaded ones: the page sends the filters
   with each read of CON-0003, and a changed filter reads again from the first
-  page. The execution points, sender, overall and repository cells offer the
-  filter button, with one button per execution point. A filter without
+  page. The execution point, sender, context, overall and repository cells offer the
+  filter button. A cell without a context offers none. A filter without
   matches shows an empty state of its own.
 rationale: >-
   Viewers can find any attestation that was ever reported, not only the latest
@@ -54,3 +59,4 @@ decisions:
   - DEC-0022
   - why:DEC-0029
   - why:DEC-0031
+  - why:DEC-0034

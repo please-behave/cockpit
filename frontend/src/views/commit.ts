@@ -11,13 +11,19 @@ import {
   repositoryReference,
   repositoryReferenceStyles,
 } from '../components/repository-reference'
-import { executionPointsLabel } from '../reported-attestation'
+import { reportedExecutionPoint } from '../reported-attestation'
 import { resultColumns, resultRow } from './attestation-results'
 import { CockpitView } from './cockpit-view'
 import { type CommitOrigin, followHistoryBack, routeFor } from './router'
 
 function link({ id, received_at }: CommitAttestation) {
   return html`<pb-time .href=${`/attestations/${encodeURIComponent(id)}`} .value=${received_at}></pb-time>`
+}
+
+function withContext(attestation: CommitAttestation) {
+  return html`${link(attestation)}${
+    attestation.context ? html` · ${attestation.context}` : nothing
+  }`
 }
 
 function attestationsByPoint(attestations: CommitAttestation[]) {
@@ -35,7 +41,7 @@ function attestationsByPoint(attestations: CommitAttestation[]) {
       group.entries.push(attestation)
     } else {
       groups.set(key, {
-        label: executionPointsLabel(attestation),
+        label: reportedExecutionPoint(attestation),
         entries: [attestation],
       })
     }
@@ -136,7 +142,7 @@ export class CommitView extends CockpitView<CommitAttestation[]> {
       .filter(({ results }) => results.length > 0)
       .map((attestation) => ({
         key: attestation.id,
-        heading: html`${executionPointsLabel(attestation)} · ${link(attestation)}`,
+        heading: html`${reportedExecutionPoint(attestation)} · ${withContext(attestation)}`,
         rows: attestation.results.map(resultRow),
       }))
     return html`
@@ -146,7 +152,7 @@ export class CommitView extends CockpitView<CommitAttestation[]> {
           attestationsByPoint(attestations),
           ({ label, entries }) => html`
           <h3>${label}</h3>
-          <ul>${entries.map((attestation) => html`<li>${link(attestation)}</li>`)}</ul>
+          <ul>${entries.map((attestation) => html`<li>${withContext(attestation)}</li>`)}</ul>
         `,
         )}
       </section>

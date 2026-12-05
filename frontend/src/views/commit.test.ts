@@ -147,3 +147,22 @@ test.each([
     }
   },
 )
+
+test('tells attestations of one execution point apart by their escaped context', async () => {
+  const markup = '<img src=x onerror=alert(1)>'
+  const [first, ...rest] = attestations
+  const data = [
+    { ...first!, context: 'JDK 21' },
+    { ...first!, id: 'second', context: markup },
+    ...rest,
+  ]
+  const { root } = await open(path, undefined, data)
+  const [group] = root.querySelectorAll('.execution-points ul')
+  const items = [...group!.querySelectorAll('li')].map(
+    (item) => item.textContent ?? '',
+  )
+  expect(items).toHaveLength(2)
+  expect(items[0]).toContain('· JDK 21')
+  expect(items[1]).toContain(`· ${markup}`)
+  expect(root.querySelector('img')).toBeNull()
+})

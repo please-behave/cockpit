@@ -17,7 +17,9 @@ import '../components/pb-relative-time'
 import { repositoryReference } from '../components/repository-reference'
 import {
   attestationCommit,
-  executionPointsLabel,
+  contextLabel,
+  executionPointLabel,
+  reportedExecutionPoint,
   reportedSender,
   senderLabel,
 } from '../reported-attestation'
@@ -28,6 +30,8 @@ import { CockpitView } from './cockpit-view'
 const pageSize = 100
 
 const columns: DataTableColumn[] = [
+  { label: 'Reported', mode: 'content', sorted: 'descending' },
+  { label: 'Commit', mode: 'content' },
   {
     label: 'Repository',
     mode: 'fill',
@@ -35,10 +39,9 @@ const columns: DataTableColumn[] = [
     filterKey: 'repository',
   },
   { label: 'Overall', mode: 'content', filterKey: 'overall' },
-  { label: 'Execution points', mode: 'content', filterKey: 'point' },
+  { label: executionPointLabel, mode: 'content', filterKey: 'point' },
   { label: senderLabel, mode: 'content', filterKey: 'sender' },
-  { label: 'Reported', mode: 'content', sorted: 'descending' },
-  { label: 'Commit', mode: 'content' },
+  { label: contextLabel, mode: 'content', filterKey: 'context' },
 ]
 
 const overallStatuses = ['ERROR', 'FAIL', 'PASS']
@@ -70,6 +73,11 @@ function historyFilters(loaded: readonly Summary[]): FilterField[] {
       values: sorted(loaded.map(({ sender }) => sender)),
       max: repeatLimit,
     },
+    {
+      key: 'context',
+      values: sorted(loaded.flatMap(({ context }) => context ?? [])),
+      max: repeatLimit,
+    },
     { key: 'repository', max: 1 },
   ]
 }
@@ -84,6 +92,7 @@ function requestFilters(search: string) {
     ['overall', 'overall'],
     ['execution_point', 'point'],
     ['sender', 'sender'],
+    ['context', 'context'],
   ] as const) {
     const values = filterValues(chips, chip)
     if (values.length > 0) {
@@ -346,17 +355,19 @@ export class HistoryView extends CockpitView<Summary[]> {
           },
           point: summary.execution_points.map((value) => ({ value })),
           sender: { value: summary.sender },
+          context: summary.context ? { value: summary.context } : [],
         },
         cells: [
-          repositoryReference(summary.repository),
-          html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
-          executionPointsLabel(summary),
-          reportedSender(summary),
           html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
           .value=${summary.received_at}></pb-relative-time>`,
           commit
             ? html`<pb-commit-link .repository=${summary.repository} .commit=${commit}></pb-commit-link>`
             : '',
+          repositoryReference(summary.repository),
+          html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
+          reportedExecutionPoint(summary),
+          reportedSender(summary),
+          summary.context ?? '',
         ],
       }
     })

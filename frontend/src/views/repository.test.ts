@@ -140,7 +140,7 @@ test.each([
       '[aria-labelledby="attestations"] pb-data-table',
     )
     expect(latest!.label).toBe('Latest by execution-point combination')
-    expect(latest!.rows.map((row) => row.cells[0])).toEqual([
+    expect(latest!.rows.map((row) => row.cells[3])).toEqual([
       'pre-push, commit-msg',
       'check',
     ])
@@ -323,9 +323,11 @@ test('shows every overlapping execution-point combination separately', async () 
     ['build', '/attestations/00000000-0000-4000-8000-000000000081'],
     ['release, deploy', '/attestations/00000000-0000-4000-8000-000000000080'],
     ['pre-push', '/attestations/00000000-0000-4000-8000-00000000007d'],
+    ['release', '/attestations/00000000-0000-4000-8000-00000000007a'],
   ])
-  const executionPoints =
-    latest.shadowRoot!.querySelector<HTMLButtonElement>('thead button')!
+  const executionPoints = [
+    ...latest.shadowRoot!.querySelectorAll<HTMLButtonElement>('thead button'),
+  ].find((button) => button.textContent?.trim() === 'Execution point')!
   executionPoints.click()
   await latest.updateComplete
   expect(executionPoints.closest('th')?.getAttribute('aria-sort')).toBe(
@@ -335,7 +337,7 @@ test('shows every overlapping execution-point combination separately', async () 
     [...latest.shadowRoot!.querySelectorAll('tbody th')].map(
       (cell) => cell.textContent,
     ),
-  ).toEqual(['build', 'deploy', 'pre-push', 'release, deploy'])
+  ).toEqual(['build', 'deploy', 'pre-push', 'release', 'release, deploy'])
   expect(
     root.querySelector('[aria-labelledby="releases"] p.muted')?.textContent,
   ).toBe('No releases have been recorded for this repository.')
@@ -363,30 +365,37 @@ test('shows hook-point attestations with sender and agent beside the passing che
     (cell) => cell.textContent?.trim(),
   )
   expect(headings).toEqual([
-    'Execution points',
-    'Sender',
     'Reported',
     'Commit',
     'Overall',
+    'Execution point',
+    'Sender',
+    'Context',
   ])
-  const rows = recent!.rows.map((row) => row.cells.slice(0, 2))
+  const rows = recent!.rows.map((row) => row.cells.slice(3, 5))
   expect(rows).toContainEqual(['pre-commit', 'MacBook/Claude'])
   expect(rows).toContainEqual(['pre-push', 'MacBook'])
+  expect(
+    recent!.rows
+      .filter((row) => row.cells[3] === 'release')
+      .map((row) => row.cells[5])
+      .slice(0, 3),
+  ).toEqual(['JDK 17', 'JDK 21', 'JDK 25'])
   const hookRows = [
     ...recent!.shadowRoot!.querySelectorAll<HTMLTableRowElement>('tbody tr'),
   ]
   const linked = hookRows.find(
-    (row) => row.cells[0]?.textContent?.trim() === 'pre-commit',
+    (row) => row.cells[3]?.textContent?.trim() === 'pre-commit',
   )
   const unlinked = hookRows.find(
-    (row) => row.cells[0]?.textContent?.trim() === 'commit-msg',
+    (row) => row.cells[3]?.textContent?.trim() === 'commit-msg',
   )
-  expect(linked?.cells[3]?.querySelector('pb-commit-link')).toHaveProperty(
+  expect(linked?.cells[1]?.querySelector('pb-commit-link')).toHaveProperty(
     'commit',
     'e'.repeat(40),
   )
-  expect(unlinked?.cells[3]?.textContent?.trim()).toBe('')
-  expect(latest!.rows.map((row) => row.cells[0])).not.toContain('pre-commit')
+  expect(unlinked?.cells[1]?.textContent?.trim()).toBe('')
+  expect(latest!.rows.map((row) => row.cells[3])).not.toContain('pre-commit')
 })
 
 test('shows the latest attestation without execution points', async () => {
@@ -394,8 +403,8 @@ test('shows the latest attestation without execution points', async () => {
   expect(
     root.querySelector<DataTable>(
       '[aria-labelledby="attestations"] pb-data-table',
-    )!.rows[0]!.cells[0],
-  ).toBe('No execution points')
+    )!.rows[0]!.cells[3],
+  ).toBe('No execution point')
 })
 
 test.each([

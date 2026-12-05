@@ -89,7 +89,9 @@ test('serves hook-point attestations with and without a commit and an agent', ()
   expect(reported.some((summary) => !summary.commit)).toBe(true)
   expect(reported.some((summary) => summary.commit)).toBe(true)
   const macBook = reported.filter((summary) => summary.sender === 'MacBook')
-  expect(macBook.map((summary) => summary.agent)).toEqual(['Claude', undefined])
+  expect(new Set(macBook.map((summary) => summary.agent))).toEqual(
+    new Set(['Claude', undefined]),
+  )
   expect(reported.some((summary) => summary.overall === 'FAIL')).toBe(true)
   expect(
     reported.every((summary) => !('commit' in summary) || summary.commit),
@@ -187,6 +189,51 @@ test('keeps the repository overview on check attestations', () => {
     )
     expect(entry?.latest_check?.id).not.toBe(hook.id)
   }
+})
+
+// @verifies REQ-0021.
+test('serves one release attestation per JDK for one commit and filters them by context', () => {
+  const read = (query: string) =>
+    body<Summary[]>(`${fixtureTargets.history}?limit=200&${query}`)
+  const releases = read(
+    'execution_point=release&context=JDK+17&context=JDK+21&context=JDK+25',
+  ).slice(0, 3)
+  expect(releases.map((summary) => summary.context)).toEqual([
+    'JDK 17',
+    'JDK 21',
+    'JDK 25',
+  ])
+  expect(new Set(releases.map((summary) => summary.commit)).size).toBe(1)
+  expect(new Set(releases.map((summary) => summary.repository)).size).toBe(1)
+  expect(
+    read('context=JDK+21').every((summary) => summary.context === 'JDK 21'),
+  ).toBe(true)
+  expect(read('context=JDK+21').length).toBeGreaterThan(0)
+  expect(read('context=no-such-context')).toEqual([])
+  expect(respond(`${fixtureTargets.history}?context=`)!.status).toBe(400)
+  expect(respond(`${fixtureTargets.history}?context=%00`)!.status).toBe(400)
+})
+
+// @verifies REQ-0019.
+test('keeps the dashboard and the overview unchanged by release attestations with a context', () => {
+  const history = body<Summary[]>(`${fixtureTargets.history}?limit=200`)
+  const contexts = history.filter((summary) => summary.context)
+  expect(contexts.length).toBeGreaterThan(0)
+  const { repositories } = body<RepositoryOverview>(
+    fixtureTargets.repositoryOverview,
+  )
+  for (const summary of contexts) {
+    expect(summary.execution_points).not.toContain('check')
+    const entry = repositories.find(
+      ({ repository }) => repository === summary.repository,
+    )
+    expect(entry?.latest_check?.id).not.toBe(summary.id)
+  }
+  const latest = body<Summary[]>(fixtureTargets.latest)
+  const combinations = latest.map((summary) =>
+    JSON.stringify([summary.repository, summary.execution_points]),
+  )
+  expect(new Set(combinations).size).toBe(combinations.length)
 })
 
 test('serves archived and monitored repositories only as the overview requests them', () => {

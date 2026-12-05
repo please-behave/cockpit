@@ -5,7 +5,10 @@ returns the JSON object reported by the ledger under `ledger:CON-0003`.
 [attestation.schema.json](attestation.schema.json) defines its structure.
 The object contains the summary fields, the bound Rule Sets and the results
 in reported order. The summary omits `commit` when the run reported none and
-carries the sender's `agent`, an untrusted text, when reported. The optional
+carries the sender's `agent` and `context`, untrusted texts, when reported. The
+`context` is an opaque string of 1 to 128 characters that names what differs
+between runs of one execution point at one commit; the ledger gives it no
+meaning ([why:DEC-0034](https://github.com/please-behave/why/blob/main/why/decisions/DEC-0034.yaml)). The optional
 `linked_commit` is the full Git commit ID resolved by the ledger from the
 sender's local post-commit link. Cockpit preserves the ledger's fields and
 values, including the `received_at` timestamp, which follows

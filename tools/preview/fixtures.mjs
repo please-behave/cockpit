@@ -374,6 +374,14 @@ const newest = [
     undefined,
     { sender: markup, agent: markup },
   ],
+  ...['JDK 17', 'JDK 21', 'JDK 25'].map((context) => [
+    'acme/widget',
+    ['release'],
+    'PASS',
+    verifiedResults.slice(0, 1),
+    '7',
+    { context },
+  ]),
   ['acme/single', ['deploy'], 'PASS', verifiedResults.slice(0, 1), '5'],
   ['acme/empty', ['deploy'], 'PASS', [], '4'],
   [
@@ -415,6 +423,7 @@ function summarize(entry, id, receivedAt) {
     ...(entry.commit && { commit: entry.commit }),
     ...(entry.linkedCommit && { linked_commit: entry.linkedCommit }),
     ...(entry.agent && { agent: entry.agent }),
+    ...(entry.context && { context: entry.context }),
     execution_points: entry.points,
     overall: entry.overall,
     warn_count: count('WARN'),
@@ -490,9 +499,14 @@ function commitDetail(params) {
   )
 }
 
+const latestKeys = new Set()
 const latest = history
   .slice(0, newest.length)
   .filter((summary) => summary.commit)
+  .filter((summary) => {
+    const key = JSON.stringify([summary.repository, summary.execution_points])
+    return !latestKeys.has(key) && latestKeys.add(key)
+  })
 
 const baselineSet = {
   source: ruleSource,
@@ -786,7 +800,13 @@ function limitFrom(params) {
     : undefined
 }
 
-const attestationFilters = ['sender', 'overall', 'execution_point', 'q']
+const attestationFilters = [
+  'sender',
+  'overall',
+  'execution_point',
+  'context',
+  'q',
+]
 const overallValues = ['PASS', 'FAIL', 'ERROR']
 const whitespace = /\p{White_Space}+/u
 
@@ -832,6 +852,7 @@ function matchesFilters(summary, params) {
     matchesParameter(params, 'execution_point', (value) =>
       summary.execution_points.includes(value),
     ) &&
+    matchesParameter(params, 'context', (value) => summary.context === value) &&
     matchesSearch(params, [summary.repository, summary.sender])
   )
 }

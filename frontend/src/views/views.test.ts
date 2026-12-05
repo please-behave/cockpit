@@ -161,7 +161,7 @@ test.each(['light', 'dark'])(
       [...facts.querySelectorAll('dt')].map((term) => term.textContent),
     ).toEqual([
       'Overall',
-      'Execution points',
+      'Execution point',
       'Sender',
       'Commit',
       'Reported',
@@ -632,14 +632,14 @@ test.each([undefined, 'e'.repeat(40)])(
     )
     expect(Object.keys(facts)).toEqual([
       'Overall',
-      'Execution points',
+      'Execution point',
       'Sender',
       ...(linkedCommit ? ["Commit linked by the sender's local hook"] : []),
       'Reported',
       'Attestation ID',
       'Repository',
     ])
-    expect(facts['Execution points']).toBe('pre-commit, commit-msg')
+    expect(facts['Execution point']).toBe('pre-commit, commit-msg')
     expect(facts.Sender).toBe('workstation/<b>claude-code</b>')
     expect(strip.shadowRoot!.querySelector('b')).toBeNull()
     const linked = strip.shadowRoot!.querySelector<CommitLink>('pb-commit-link')
@@ -664,6 +664,42 @@ test.each([undefined, 'e'.repeat(40)])(
     ).toHaveLength(1)
   },
 )
+
+// @verifies REQ-0010.
+test('detail shows the escaped context after the sender and omits it when none was reported', async () => {
+  const factsOf = async (context?: string) => {
+    detail.mockResolvedValue({
+      ...summary('release', 'PASS', 'github.com/acme/widget', ['release']),
+      ...(context && { context }),
+      results: [],
+    })
+    const view = mountDetail('release')
+    await vi.waitFor(() =>
+      expect(view.shadowRoot!.querySelector('pb-fact-strip')).not.toBeNull(),
+    )
+    const strip = view.shadowRoot!.querySelector<FactStrip>('pb-fact-strip')!
+    await strip.updateComplete
+    return strip.shadowRoot!
+  }
+  const markup = '<b>JDK 25</b>'
+  const withContext = await factsOf(markup)
+  const terms = [...withContext.querySelectorAll('dt')].map(
+    (term) => term.textContent,
+  )
+  expect(terms.slice(0, 4)).toEqual([
+    'Overall',
+    'Execution point',
+    'Sender',
+    'Context',
+  ])
+  expect(withContext.querySelectorAll('dd')[3]!.textContent).toBe(markup)
+  expect(withContext.querySelector('b')).toBeNull()
+  document.body.replaceChildren()
+  const without = await factsOf()
+  expect(
+    [...without.querySelectorAll('dt')].map((term) => term.textContent),
+  ).not.toContain('Context')
+})
 
 test('detail links the full commit using the shared GitHub target', async () => {
   const value = summary('id', 'PASS', 'github.com/acme/widget')

@@ -30,7 +30,9 @@ import {
   verificationExplanations,
 } from '../components/value-explanations'
 import {
-  executionPointsLabel,
+  contextLabel,
+  executionPointLabel,
+  reportedExecutionPoint,
   reportedSender,
   senderLabel,
 } from '../reported-attestation'
@@ -236,13 +238,16 @@ export class DetailView extends CockpitView<Detail> {
         ),
       },
       {
-        term: 'Execution points',
-        description: executionPointsLabel(attestation),
+        term: executionPointLabel,
+        description: reportedExecutionPoint(attestation),
       },
       {
         term: senderLabel,
         description: reportedSender(attestation),
       },
+      ...(attestation.context
+        ? [{ term: contextLabel, description: attestation.context }]
+        : []),
       ...(attestation.commit
         ? [
             {

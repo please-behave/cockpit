@@ -59,6 +59,7 @@ export interface Summary {
   commit?: string
   linked_commit?: string
   agent?: string
+  context?: string
   execution_points: string[]
   overall: Overall
   warn_count: number
@@ -387,6 +388,7 @@ export interface PageOptions {
   sender?: readonly string[]
   overall?: readonly string[]
   execution_point?: readonly string[]
+  context?: readonly string[]
 }
 
 export function attestationPage(

@@ -58,7 +58,7 @@ test('maps each kind to its key fact', () => {
   ).toBe('pre-commit, commit-msg · ci/claude-code')
   expect(
     attestationActivity({ ...attestation, execution_points: [] }).reported,
-  ).toBe('No execution points · ci')
+  ).toBe('No execution point · ci')
   expect(releaseActivity(release)).toMatchObject({
     kind: 'release',
     repository: 'github.com/acme/r',

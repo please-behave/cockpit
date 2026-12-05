@@ -6,8 +6,10 @@ summary array. The summaries are ordered from newest to oldest and the array is
 empty when nothing matches. Fields, values and order are preserved as reported.
 The array includes attestations from every execution point. A summary omits
 `commit` when the run reported none and carries the sender's `agent` when
-reported. Each entry can also carry the optional `linked_commit` described
-in [Attestation](attestation.md). The `sender` and `agent` are untrusted text.
+reported and the optional `context` that tells apart runs of one execution
+point at one commit. Each entry can also carry the optional `linked_commit`
+described in [Attestation](attestation.md). The `sender`, `agent` and `context`
+are untrusted text.
 
 | Query parameter | Meaning |
 | --- | --- |
@@ -17,6 +19,7 @@ in [Attestation](attestation.md). The `sender` and `agent` are untrusted text.
 | `sender` | The exact stored sender. Repeatable. |
 | `overall` | `PASS`, `FAIL` or `ERROR`. Repeatable. |
 | `execution_point` | Matches attestations whose execution points include the value. Repeatable. |
+| `context` | The exact stored context. Repeatable. |
 | `q` | Text whose whitespace-separated terms must all occur, ignoring case, in the repository or sender. Repeatable. |
 
 A repeatable parameter given more than once matches any of its values, and

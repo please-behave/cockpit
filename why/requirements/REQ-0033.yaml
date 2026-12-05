@@ -31,10 +31,12 @@ description: >-
   CON-0003, filtered by the exact canonical name and in ledger order, including
   attestations of the Git-hook execution points. Both tables list rows needing
   attention first, mute passing rows and show the first ten rows with
-  "Show all (N)" for the rest. The rows
-  show execution points, the "Sender" value under REQ-0021,
-  the relative time labeled "Reported" with exact local time in a popup,
-  commit and overall status. The reported time links to the attestation detail.
+  "Show all (N)" for the rest. The columns are Reported, Commit, Overall,
+  "Execution point", Sender and Context, in that order and without a
+  Repository column (why:DEC-0034). Reported is the relative time with exact
+  local time in a popup and links to the attestation detail. The Sender value
+  follows REQ-0021 and the Context value is escaped plain text, empty when
+  none was reported.
   Recent attestation commit cells follow REQ-0021. A failing
   hook-point combination sits beside a passing check combination and changes
   neither the health nor the verdict of the repository. A section without
@@ -42,9 +44,9 @@ description: >-
   the list of all records. The page uses the wide measure of the lists. Long names wrap within the available width or show their
   full value in a tooltip. All sections follow REQ-0004, REQ-0015 and REQ-0016. The attestation tables
   keep the time, commit and status on one line and follow REQ-0018 for scrolling.
-  The latest combinations table can be sorted by execution points, the
-  displayed sender value, reported time, commit or overall status under
-  REQ-0018. Apart from the attention order, the recent attestations table keeps
+  The latest combinations table can be sorted by reported time, commit,
+  overall status, execution point, the displayed sender value or context
+  under REQ-0018. Apart from the attention order, the recent attestations table keeps
   ledger order.
 rationale: Viewers can see a repository's reported runs, releases and deployment targets from a single address.
 decisions:
@@ -55,3 +57,4 @@ decisions:
   - DEC-0011
   - why:DEC-0029
   - why:DEC-0031
+  - why:DEC-0034

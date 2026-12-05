@@ -165,16 +165,25 @@ test('shows one row per attestation with its columns, links and tooltips', async
       cell.textContent?.trim(),
     ),
   ).toEqual([
-    'Repository',
-    'Overall',
-    'Execution points',
-    'Sender',
     'Reported',
     'Commit',
+    'Repository',
+    'Overall',
+    'Execution point',
+    'Sender',
+    'Context',
   ])
   expect(
     [...root.querySelectorAll('thead th')].map((cell) => cell.className),
-  ).toEqual(['fill', 'content', 'content', 'content', 'content', 'content'])
+  ).toEqual([
+    'content',
+    'content',
+    'fill',
+    'content',
+    'content',
+    'content',
+    'content',
+  ])
 
   const [first, second] = [...root.querySelectorAll('tbody tr')]
   const time = first!.querySelector<RelativeTime>('pb-relative-time')!
@@ -258,7 +267,7 @@ test('shows linked and unlinked hook runs separately and prefers a reported comm
   const [linked, unlinked, check] = [...root.querySelectorAll('tbody tr')]
   const cells = (row: Element | undefined) =>
     [...row!.querySelectorAll('td')].map((cell) => cell.textContent?.trim())
-  expect(cells(linked).slice(2, 4)).toEqual([
+  expect(cells(linked).slice(4, 6)).toEqual([
     'pre-commit',
     `workstation/${markup}`,
   ])
@@ -267,9 +276,9 @@ test('shows linked and unlinked hook runs separately and prefers a reported comm
     'commit',
     linkedCommit,
   )
-  expect(cells(unlinked).at(-1)).toBe('')
+  expect(cells(unlinked)[1]).toBe('')
   expect(unlinked!.querySelector('pb-commit-link')).toBeNull()
-  expect(cells(check).slice(2, 4)).toEqual(['check', 'sender'])
+  expect(cells(check).slice(4, 6)).toEqual(['check', 'sender'])
   expect(check!.querySelector('pb-commit-link')).toHaveProperty(
     'commit',
     commit,
@@ -577,13 +586,14 @@ test('sends the filters of the address to the ledger and keeps them for later pa
   page.mockResolvedValueOnce(range(101, 100)).mockResolvedValue([])
   const view = new HistoryView()
   view.search =
-    '?q=widget&sender=ci&sender=bot&point=deploy&overall=FAIL&repository=github.com%2Facme%2Fwidget'
+    '?q=widget&sender=ci&sender=bot&point=deploy&context=JDK+21&overall=FAIL&repository=github.com%2Facme%2Fwidget'
   document.body.append(view)
   await vi.waitFor(() => expect(observers.length).toBeGreaterThan(0))
   const filters = {
     q: 'widget',
     sender: ['ci', 'bot'],
     execution_point: ['deploy'],
+    context: ['JDK 21'],
     overall: ['FAIL'],
     repository: 'github.com/acme/widget',
   }
@@ -664,6 +674,7 @@ test('declares the filter keys and suggests senders and execution points of the 
     'overall',
     'point',
     'sender',
+    'context',
     'repository',
   ])
   expect(fields.find(({ key }) => key === 'overall')?.fixed).toEqual([
@@ -714,6 +725,46 @@ test('adds a filter from a cell and replaces the single repository', async () =>
       history: 'push',
     },
   ])
+})
+
+// @verifies REQ-0021.
+test('shows the context as escaped text with its own filter and suggests the loaded contexts', async () => {
+  const markup = '<img src=x onerror=alert(1)>'
+  page.mockResolvedValue([
+    { ...summary(1), context: 'JDK 21' },
+    { ...summary(2), context: markup },
+    { ...summary(3), context: 'JDK 17' },
+    summary(4),
+  ])
+  const view = await mount()
+  const root = await tableRoot(view)
+  const rows = [...root.querySelectorAll('tbody tr')]
+  expect(
+    rows.map((row) => row.querySelector('td:last-child')?.textContent?.trim()),
+  ).toEqual(['JDK 21', markup, 'JDK 17', ''])
+  expect(root.querySelector('img')).toBeNull()
+  expect(
+    rows.map((row) =>
+      [...row.querySelectorAll('button.filter-cell')]
+        .map((button) => button.getAttribute('aria-label'))
+        .filter((label) => label?.startsWith('Filter by context')),
+    ),
+  ).toEqual([
+    ['Filter by context: JDK 21'],
+    [`Filter by context: ${markup}`],
+    ['Filter by context: JDK 17'],
+    [],
+  ])
+  expect(
+    filterBar(view).fields.find(({ key }) => key === 'context')?.values,
+  ).toEqual([markup, 'JDK 17', 'JDK 21'])
+  const changes = listen(view)
+  rows[0]!
+    .querySelector<HTMLButtonElement>(
+      'button[aria-label="Filter by context: JDK 21"]',
+    )!
+    .click()
+  expect(changes).toEqual([{ search: '?context=JDK+21', history: 'push' }])
 })
 
 // @verifies REQ-0021.

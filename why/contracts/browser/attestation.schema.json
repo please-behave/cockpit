@@ -52,6 +52,10 @@
           "type": "string",
           "description": "Untrusted text reported by the sender."
         },
+        "context": {
+          "type": "string",
+          "description": "Untrusted text reported by the sender that tells apart runs of one execution point at one commit."
+        },
         "execution_points": {
           "type": "array",
           "items": {

@@ -8,7 +8,8 @@ description: >-
   Links to the repository page
   and to the GitHub commit require the validated GitHub repository identifier
   and hexadecimal commit under DEC-0011. Group the returned attestations by
-  their reported execution points, link each to its detail and show every result
+  their reported execution points, link each to its detail, add the reported
+  context as escaped plain text to each link and show every result
   with the same rule, kind and status presentation as REQ-0010. A run with
   neither a reported nor a linked commit has no commit detail link. An unmatched
   pair shows an empty state. There is no separate navigation tab. An origin in
@@ -21,3 +22,4 @@ rationale: >-
 decisions:
   - DEC-0011
   - why:DEC-0031
+  - why:DEC-0034
