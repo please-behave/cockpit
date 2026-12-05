@@ -1549,6 +1549,8 @@ export const reviewTargets = {
   navigation: `/deployments?${new URLSearchParams({ preview: 'navigation' })}`,
   repository: `?${new URLSearchParams({ repository: releaseRepository })}`,
   repositoryHooks: `?${new URLSearchParams({ repository: 'github.com/acme/widget' })}`,
+  repositoryLong: `?${new URLSearchParams({ repository: `github.com/${longOwner}/${longName}` })}`,
+  repositoryOtherHost: `?${new URLSearchParams({ repository: 'gitlab.com/acme/elsewhere' })}`,
   release: `/v1/releases/detail?${new URLSearchParams({ repository: releaseRepository, version: '2.0' })}`,
   attestation: `/v1/attestations/${uuid(130)}`,
   attestationPassed: fixtureTargets.details[1],

@@ -1,6 +1,6 @@
 // @verifies REQ-0030, REQ-0033.
 import { afterEach, expect, test, vi } from 'vitest'
-import { respond } from '../../../tools/preview/fixtures.mjs'
+import { respond, reviewTargets } from '../../../tools/preview/fixtures.mjs'
 import type { Deployment, RepositoryRuleSets, Summary } from '../api/client'
 import { CockpitApp } from '../components/app'
 import type { DataTable } from '../components/pb-data-table'
@@ -54,7 +54,16 @@ test.each([
   async (path) => {
     const { root, fetch } = await open(path)
     expect(root.querySelector('h1')?.textContent).toBe('return-navigation')
-    expect(root.querySelector('.canonical')?.textContent).toBe(repository)
+    const link = root.querySelector<HTMLAnchorElement>('.canonical a')!
+    expect(link.getAttribute('href')).toBe(`https://${repository}`)
+    expect(link.target).toBe('_blank')
+    expect(link.rel).toBe('noopener noreferrer')
+    expect(link.textContent?.trim().replace(/\s+/gu, ' ')).toBe(
+      `${repository} (opens in a new tab)`,
+    )
+    expect(link.querySelector('pb-icon')?.getAttribute('name')).toBe(
+      'external-link',
+    )
     expect(
       [...root.querySelectorAll('section > h2')].map(
         (heading) => heading.textContent,
@@ -352,20 +361,35 @@ test.each([
   ).toEqual(emptySections)
 })
 
-test('shows long and markup-like repository names as text', async () => {
+test('links the long canonical GitHub path', async () => {
+  const path = `/repositories/detail${reviewTargets.repositoryLong}`
+  const { root } = await open(path)
+  const repository = new URLSearchParams(reviewTargets.repositoryLong).get(
+    'repository',
+  )
+  expect(root.querySelector('.canonical a')?.getAttribute('href')).toBe(
+    `https://${repository}`,
+  )
+})
+
+test('leaves repository names from other hosts and names with markup as plain text', async () => {
   const summaries = respond('/v1/attestations/latest')!.body as Summary[]
-  const longName = summaries.find(
-    (summary) => summary.repository.length > 120,
-  )!.repository
   const markup = summaries.find((summary) =>
     summary.repository.includes('<img'),
   )!.repository
-  for (const repository of [longName, markup]) {
-    const { root } = await open(repositoryPath(repository))
+  for (const path of [
+    `/repositories/detail${reviewTargets.repositoryOtherHost}`,
+    repositoryPath(markup),
+  ]) {
+    const repository = new URL(path, window.location.origin).searchParams.get(
+      'repository',
+    )
+    const { root } = await open(path)
     expect(root.querySelector('h1')?.textContent).toBe(
-      repository.split('/').at(-1),
+      repository?.split('/').at(-1),
     )
     expect(root.querySelector('.canonical')?.textContent).toBe(repository)
+    expect(root.querySelector('.canonical a')).toBeNull()
     expect(root.querySelector('img, b')).toBeNull()
     document.body.replaceChildren()
   }

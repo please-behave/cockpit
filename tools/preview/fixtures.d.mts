@@ -9,6 +9,8 @@ export const reviewTargets: {
   navigation: string
   repository: string
   repositoryHooks: string
+  repositoryLong: string
+  repositoryOtherHost: string
   release: string
   attestation: string
   attestationPassed: string

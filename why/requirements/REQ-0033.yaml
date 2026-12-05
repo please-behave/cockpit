@@ -4,8 +4,12 @@ area: operations
 description: >-
   A repository opens directly at /repositories/detail with its URL-encoded
   canonical name in the repository query parameter. The page shows the
-  shortened name of REQ-0017 and the full canonical name. Its Completed
-  Rule Sets section lists the repository's completed sets from CON-0006,
+  shortened name of REQ-0017 and the full canonical name below it. An exact
+  github.com/<owner>/<name> value under DEC-0011 links to that repository in
+  a new tab, with the external-link icon and an accessible name that announces
+  the new tab. Other values appear as plain text. The full name wraps within
+  the available width. Its Completed Rule Sets section lists the repository's
+  completed sets from CON-0006,
   as a wrapping row of capsules without bullets. Each capsule is a link to
   its bound version in REQ-0029 and shows the display name as
   "Name · major.minor" without an underline.
@@ -40,5 +44,6 @@ decisions:
   - DEC-0002
   - DEC-0008
   - DEC-0009
+  - DEC-0011
   - why:DEC-0029
   - why:DEC-0031

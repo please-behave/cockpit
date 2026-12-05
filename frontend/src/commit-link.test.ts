@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { commitUrl } from './commit-link'
+import { commitUrl, githubRepositoryUrl } from './commit-link'
 
 // @verifies REQ-0020.
 test.each([
@@ -14,6 +14,7 @@ test.each([
     'https://github.com/a-b/c_d.e/commit/0123456789ABCDEF',
   ],
 ])('builds a commit link for %s', (repository, commit, expected) => {
+  expect(githubRepositoryUrl(repository)).toBe(`https://${repository}`)
   expect(commitUrl(repository, commit)).toBe(expected)
 })
 
@@ -33,6 +34,7 @@ test.each([
   'acme/widget',
   '',
 ])('builds no link for the repository value %j', (repository) => {
+  expect(githubRepositoryUrl(repository)).toBeUndefined()
   expect(commitUrl(repository, 'abc1234')).toBeUndefined()
 })
 

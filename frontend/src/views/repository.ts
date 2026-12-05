@@ -11,10 +11,12 @@ import {
   type ReleaseSummary,
   type Summary,
 } from '../api/client'
+import { githubRepositoryUrl } from '../commit-link'
 import '../components/pb-commit-link'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
+import '../components/pb-icon'
 import {
   completedRuleSetChips,
   ruleSetListStyles,
@@ -107,7 +109,10 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     ruleSetListStyles,
     css`
     @layer components {
-      .canonical { margin-block: var(--space-2) 0; }
+      .canonical {
+        margin-block: var(--space-2) 0;
+        overflow-wrap: anywhere;
+      }
       section { margin-block-start: var(--space-6); }
       h2 { margin-block: 0 var(--space-2); }
       pb-data-table::part(execution-points) { min-inline-size: 10ch; }
@@ -147,8 +152,14 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   protected override content(data?: RepositoryData) {
+    const url = githubRepositoryUrl(this.repository)
     return html`
-      <p class="canonical muted">${this.repository}</p>
+      <p class="canonical muted">${
+        url
+          ? html`<a href=${url} target="_blank" rel="noopener noreferrer">${this.repository}
+              <pb-icon name="external-link"></pb-icon><span class="assistive">(opens in a new tab)</span></a>`
+          : this.repository
+      }</p>
       <section aria-labelledby="completed-rule-sets">
         <h2 id="completed-rule-sets">Completed Rule Sets</h2>
         ${data ? this.ruleSets(data.completedSets) : nothing}

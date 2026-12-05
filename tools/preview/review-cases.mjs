@@ -196,6 +196,20 @@ const cases = [
     'Rule Set chips and deployment, release and attestation rows, including Sender values',
   ],
   [
+    'Repository (long GitHub path)',
+    `/repositories/detail${reviewTargets.repositoryLong}`,
+    'pb-repository',
+    repositoryEntries,
+    'Attestation rows and a long canonical repository path',
+  ],
+  [
+    'Repository (other host)',
+    `/repositories/detail${reviewTargets.repositoryOtherHost}`,
+    'pb-repository',
+    repositoryEntries,
+    'Attestation rows and a canonical repository path for another host',
+  ],
+  [
     'Release detail',
     reviewTargets.release.slice(3),
     'pb-release',
