@@ -272,6 +272,7 @@ export class CockpitAppShell extends LitElement {
       : undefined
     const wide = [
       'dashboard',
+      'repositories',
       'history',
       'releases',
       'deployments',
@@ -287,10 +288,13 @@ export class CockpitAppShell extends LitElement {
               <img class="logo-dark" src=${logoDark} alt="">
             </pb-nav-tab>
             <div class="sections">
+              <pb-nav-tab href="/repositories" label="Repositories" .active=${this.currentView === 'repositories' || this.currentView === 'repository'}>
+                <pb-icon name="repositories"></pb-icon>
+              </pb-nav-tab>
               <pb-nav-tab href="/attestations" label="Attestations" .active=${this.currentView === 'history' || this.currentView === 'detail'}>
                 <pb-icon name="attestation"></pb-icon>
               </pb-nav-tab>
-              <pb-nav-tab href="/releases" label="Releases" .active=${['releases', 'repository', 'release'].includes(this.currentView)}>
+              <pb-nav-tab href="/releases" label="Releases" .active=${this.currentView === 'releases' || this.currentView === 'release'}>
                 <pb-icon name="release"></pb-icon>
               </pb-nav-tab>
               <pb-nav-tab href="/deployments" label="Deployments" .active=${this.currentView === 'deployments'}>

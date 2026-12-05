@@ -9,6 +9,7 @@ import '../views/history'
 import '../views/not-found'
 import '../views/release'
 import '../views/releases'
+import '../views/repositories'
 import '../views/repository'
 import '../views/rule'
 import '../views/rule-set'
@@ -119,6 +120,8 @@ export class CockpitApp extends LitElement {
         return html`<pb-deployments .search=${route.search}></pb-deployments>`
       case 'releases':
         return html`<pb-releases></pb-releases>`
+      case 'repositories':
+        return html`<pb-repositories></pb-repositories>`
       case 'repository':
         return (
           this.restored ??

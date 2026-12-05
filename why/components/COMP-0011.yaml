@@ -1,10 +1,10 @@
 id: COMP-0011
 name: Release, Deployment and Repository Views
-purpose: "Shows releases, current deployments and the page of one repository."
+purpose: "Shows repositories, releases and current deployments."
 scope:
   - "Lists releases by repository and shows one release."
   - "Lists current deployments grouped by target or repository."
-  - "Shows one repository with its completed rule sets and releases."
+  - "Lists repositories and shows one repository with its completed rule sets and releases."
 out_of_scope:
   - description: "Dashboard overview of repositories."
     owner: COMP-0009
@@ -16,6 +16,7 @@ files:
   - frontend/src/views/deployments.ts
   - frontend/src/views/release.ts
   - frontend/src/views/releases.ts
+  - frontend/src/views/repositories.ts
   - frontend/src/views/repository.ts
 depends_on:
   - COMP-0005
@@ -30,3 +31,4 @@ requirements:
   - REQ-0032
   - REQ-0033
   - REQ-0034
+  - REQ-0039

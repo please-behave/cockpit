@@ -123,7 +123,7 @@ test.each([
   [
     repositoryPath(repository),
     repositoryPath(repository),
-    'Releases',
+    'Repositories',
     'Back to repository',
   ],
 ])(

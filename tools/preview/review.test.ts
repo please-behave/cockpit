@@ -69,6 +69,12 @@ test('the manifest covers every router pattern with a working fixture address', 
   ).toBe(true)
   for (const { path, selector } of viewManifest) {
     const route = routeFor(path)
+    if (route.view === 'repositories') {
+      const { search } = new URL(path, 'http://preview.invalid')
+      expect(respond(`/v1/repositories/overview${search}`)?.status, path).toBe(
+        selector === 'pb-error-state' ? 503 : 200,
+      )
+    }
     if (
       route.view === 'detail' ||
       route.view === 'release' ||

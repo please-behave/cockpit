@@ -1446,6 +1446,13 @@ function fixtureResponse({ pathname, searchParams }) {
   }
   if (pathname === '/v1/repositories/overview') {
     const preview = searchParams.get('preview')
+    if (preview === 'repositories-error') {
+      return expectedError(
+        503,
+        'ledger_unavailable',
+        'Repository overview error',
+      )
+    }
     if (Object.hasOwn(dashboardOverviews, preview)) {
       return json(200, dashboardOverviews[preview])
     }

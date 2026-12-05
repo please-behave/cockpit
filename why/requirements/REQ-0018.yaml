@@ -12,8 +12,8 @@ description: >-
   that exceeds the available width scrolls horizontally within its own region.
   A view may supply
   comparators for columns of a complete data set. Each sortable header
-  contains a keyboard-operable button. The first activation sorts ascending
-  and repeated activation of that column switches direction. The active
+  contains a keyboard-operable button. Activating an unsorted column sorts
+  ascending. Activating the active column switches direction. The active
   header exposes its direction through aria-sort. Sorting leaves focus on
   the button, preserves the row set and group membership, and preserves the
   initial order of equal values in either direction. Tables displaying

@@ -1,0 +1,22 @@
+id: REQ-0039
+name: Repository List
+area: operations
+description: >-
+  The Repositories tab opens /repositories and answers which repositories are
+  in the overview and what their current status, latest release and latest
+  deployment are. The table shows one row per repository returned by CON-0014
+  and uses that response alone. It links the shortened name under REQ-0017 to
+  the repository page under REQ-0033. The status uses the dashboard health
+  derivation of REQ-0019. The latest release shows the reported version and
+  links to that release. The latest deployment shows its target name with
+  the owner and full name available in a tooltip.
+  Both show relative receipt time. Missing releases or deployments are marked with
+  a dash. The table follows REQ-0018 and is initially sorted alphabetically
+  by the displayed name with the canonical name breaking ties. Viewers can
+  sort by repository name, status severity, release receipt time or deployment
+  receipt time. The view explains an empty overview.
+rationale: Viewers can find a repository and its latest activity directly from the main navigation.
+decisions:
+  - DEC-0008
+  - DEC-0009
+  - DEC-0017

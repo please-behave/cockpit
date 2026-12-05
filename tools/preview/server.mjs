@@ -57,6 +57,37 @@ const dashboardReads = new Set([
   '/v1/deployments',
 ])
 
+function selectPreviewFixture(url, referer) {
+  if (
+    !(referer && url.pathname.startsWith('/v1')) ||
+    url.searchParams.has('preview')
+  ) {
+    return
+  }
+  const referrer = new URL(referer)
+  const preview = referrer.searchParams.get('preview')
+  const dashboard =
+    referrer.pathname === '/' && dashboardReads.has(url.pathname)
+  const repositoryList =
+    referrer.pathname === '/repositories' &&
+    url.pathname === '/v1/repositories/overview'
+  if (preview && (dashboard || (repositoryList && preview !== 'volume'))) {
+    url.searchParams.set('preview', preview)
+    return
+  }
+  if (preview === 'volume') {
+    for (const name of volumeParameters) {
+      if (referrer.searchParams.has(name)) {
+        url.searchParams.set(name, referrer.searchParams.get(name))
+      }
+    }
+    return
+  }
+  if (['empty', 'error', 'slow-refresh'].includes(preview)) {
+    url.searchParams.set('preview', preview)
+  }
+}
+
 async function serve(request, response) {
   const url = new URL(request.url, `http://${host}`)
   const { pathname } = url
@@ -74,35 +105,8 @@ async function serve(request, response) {
     )
   }
 
-  // The dashboard uses the real API address. Its preview page chooses the fixture.
-  if (
-    dashboardReads.has(pathname) &&
-    request.headers.referer &&
-    !url.searchParams.has('preview')
-  ) {
-    const referrer = new URL(request.headers.referer)
-    const preview = referrer.searchParams.get('preview')
-    if (referrer.pathname === '/' && preview) {
-      url.searchParams.set('preview', preview)
-    }
-  }
-  if (
-    pathname.startsWith('/v1') &&
-    request.headers.referer &&
-    !url.searchParams.has('preview')
-  ) {
-    const referrer = new URL(request.headers.referer)
-    const preview = referrer.searchParams.get('preview')
-    if (['volume', 'empty', 'error', 'slow-refresh'].includes(preview)) {
-      for (const name of preview === 'volume'
-        ? volumeParameters
-        : ['preview']) {
-        if (referrer.searchParams.has(name)) {
-          url.searchParams.set(name, referrer.searchParams.get(name))
-        }
-      }
-    }
-  }
+  // The views use real API addresses. Their preview pages choose the fixtures.
+  selectPreviewFixture(url, request.headers.referer)
   const fixture = respond(url)
   if (fixture) {
     if (fixture.delay) {

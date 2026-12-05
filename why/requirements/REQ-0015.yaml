@@ -20,14 +20,14 @@ description: >-
   themes and forced colors. It scrolls to the top and moves focus to the
   header, without animation when reduced motion is requested.
   The header presents adjoining, full-height navigation segments labeled
-  "Please Behave Dashboard", "Attestations", "Releases", "Deployments", and
-  "Rules" on the raised surface. At desktop widths and default zoom the header
-  is at most 3rem high. The logo is at least 32 CSS pixels high.
+  "Please Behave Dashboard", "Repositories", "Attestations", "Releases",
+  "Deployments", and "Rules" on the raised surface. At desktop widths and
+  default zoom the header is at most 3rem high. The logo is at least 32 CSS pixels high.
   The segments and header actions stay on one row at 320 CSS pixels and above.
   At narrow widths the dashboard segment shows only the logo symbol with its
   full accessible name. At the narrowest widths the sign-out link uses a
   symbol with the accessible name "Sign out". Where there is room for all
-  section names, the four section segments show their names. At narrower widths
+  section names, the five section segments show their names. At narrower widths
   they each show a distinct symbol and only the active section also shows its
   name. Every navigation segment retains its accessible name. A visually hidden
   name is available as a tooltip on hover and keyboard focus. Touch activation
@@ -43,11 +43,11 @@ description: >-
   and the same visible focus ring as the buttons in both themes and forced colors.
   The current segment uses the page surface and semibold text so it is
   distinguishable beyond color alone. It exposes aria-current="page",
-  including on attestation detail, repository release history, release detail
-  and rule detail routes.
+  including on attestation detail, release detail and rule detail routes.
+  Repositories is current on the list and both repository detail addresses.
   Hover slightly darkens the segment surface and adds a thin outline. Keyboard
-  focus uses a thicker inset ring. The headline of the dashboard, attestations,
-  releases, deployments and rules views is hidden visually but remains exposed
+  focus uses a thicker inset ring. The headline of the dashboard, repositories,
+  attestations, releases, deployments and rules views is hidden visually but remains exposed
   to assistive technology and receives focus after navigation; detail pages show
   their headline.
   The theme control and sign-out link appear as separate actions at the end

@@ -75,6 +75,7 @@ test('pb-app renders its content in the application shell', async () => {
     ]),
   ).toEqual([
     ['Please Behave Dashboard', '/', undefined],
+    ['Repositories', '/repositories', 'repositories'],
     ['Attestations', '/attestations', 'attestation'],
     ['Releases', '/releases', 'release'],
     ['Deployments', '/deployments', 'deployment'],
@@ -142,7 +143,7 @@ test.each([false, true])(
   },
 )
 
-// @verifies REQ-0015.
+// @verifies REQ-0015, REQ-0039.
 test('updates the header links for direct routes, link clicks, and history traversal', async () => {
   vi.stubGlobal(
     'IntersectionObserver',
@@ -163,22 +164,26 @@ test('updates the header links for direct routes, link clicks, and history trave
   const tabs = [...shell.shadowRoot!.querySelectorAll<NavTab>('pb-nav-tab')]
   const links = tabs.map((tab) => tab.shadowRoot!.querySelector('a')!)
   const current = () =>
-    links.filter((link) => link.getAttribute('aria-current') === 'page')
-  expect(current()).toEqual([links[1]])
+    links
+      .filter((link) => link.getAttribute('aria-current') === 'page')
+      .map((link) => link.getAttribute('href'))
+  expect(current()).toEqual(['/attestations'])
 
-  links[2]!.click()
+  links.find((link) => link.getAttribute('href') === '/repositories')!.click()
   await app.updateComplete
   await shell.updateComplete
-  await tabs[2]!.updateComplete
-  expect(window.location.pathname).toBe('/releases')
-  expect(current()).toEqual([links[2]])
+  await Promise.all(tabs.map((tab) => tab.updateComplete))
+  expect(window.location.pathname).toBe('/repositories')
+  expect(current()).toEqual(['/repositories'])
 
   for (const [path, expected] of [
-    ['/releases/repository?repository=org%2Frepo', [links[2]]],
-    ['/deployments', [links[3]]],
-    ['/rules/detail', [links[4]]],
-    ['/attestations', [links[1]]],
-    ['/?status=failed', [links[0]]],
+    ['/repositories/detail?repository=org%2Frepo', ['/repositories']],
+    ['/releases/repository?repository=org%2Frepo', ['/repositories']],
+    ['/releases', ['/releases']],
+    ['/deployments', ['/deployments']],
+    ['/rules/detail', ['/rules']],
+    ['/attestations', ['/attestations']],
+    ['/?status=failed', ['/']],
     ['/future/view', []],
   ] as const) {
     window.history.pushState(null, '', path)

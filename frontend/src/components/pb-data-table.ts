@@ -340,11 +340,16 @@ export class DataTable<
     }
   }
 
-  private sortBy(index: number) {
-    const direction =
-      this.sort?.index === index && this.sort.direction === 'ascending'
-        ? 'descending'
-        : 'ascending'
+  private sortDirection(column: DataTableColumn<Row>, index: number) {
+    if (column.compare && this.sort) {
+      return this.sort.index === index ? this.sort.direction : undefined
+    }
+    return column.sorted
+  }
+
+  private sortBy(column: DataTableColumn<Row>, index: number) {
+    const current = this.sortDirection(column, index)
+    const direction = current === 'ascending' ? 'descending' : 'ascending'
     this.sort = { index, direction }
   }
 
@@ -373,25 +378,18 @@ export class DataTable<
         <table>
           <caption id="caption" class=${this.hideCaption ? 'assistive' : nothing}>${this.label}</caption>
           <thead>
-              <tr>${columns.map(
-                (
-                  { label, mode, part, compare: compareColumn, sorted },
-                  index,
-                ) => {
-                  const direction =
-                    compareColumn && this.sort?.index === index
-                      ? this.sort.direction
-                      : sorted
-                  return html`
+              <tr>${columns.map((column, index) => {
+                const { label, mode, part, compare: compareColumn } = column
+                const direction = this.sortDirection(column, index)
+                return html`
                   <th scope="col" class=${mode ?? nothing} part=${part ?? nothing}
                     aria-sort=${direction ?? nothing}>${
                       compareColumn
-                        ? html`<button type="button" @click=${() => this.sortBy(index)}>${label}<pb-icon
+                        ? html`<button type="button" @click=${() => this.sortBy(column, index)}>${label}<pb-icon
                           name=${direction ? `sort-${direction}` : 'sort'}></pb-icon></button>`
                         : html`${label}${direction ? html` <pb-icon name=${`sort-${direction}`}></pb-icon>` : nothing}`
                     }</th>`
-                },
-              )}</tr>
+              })}</tr>
           </thead>
           ${
             this.groups === undefined

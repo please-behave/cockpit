@@ -4,6 +4,7 @@ import type { FilterChange } from '../components/filter-state'
 export type Route =
   | { view: 'dashboard'; search: string }
   | { view: 'history' }
+  | { view: 'repositories' }
   | { view: 'releases' }
   | { view: 'deployments'; search: string }
   | { view: 'repository'; repository: string }
@@ -76,6 +77,7 @@ export function releasePath(repository: string, version: string) {
 export const routePatterns = {
   dashboard: '/',
   history: '/attestations',
+  repositories: '/repositories',
   releases: '/releases',
   deployments: '/deployments',
   repository: '/repositories/detail',
@@ -97,6 +99,9 @@ export function routeFor(location: string): Route {
   }
   if (path === routePatterns.history) {
     return { view: 'history' }
+  }
+  if (path === routePatterns.repositories) {
+    return { view: 'repositories' }
   }
   if (path === routePatterns.releases) {
     return { view: 'releases' }

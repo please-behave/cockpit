@@ -499,6 +499,7 @@ async fn authenticated_page_requests_return_the_embedded_shell() {
         "/attestations/invalid",
         "/rules",
         "/releases",
+        "/repositories",
         "/releases/repository?repository=github.com%2Fteam%2Fapp",
         "/repositories/detail?repository=github.com%2Fteam%2Fapp",
         "/releases/detail?repository=github.com%2Fteam%2Fapp&version=v1",
