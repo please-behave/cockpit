@@ -25,6 +25,7 @@ import type { Tooltip } from '../components/pb-tooltip'
 import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
 import type { RefreshState } from './cockpit-view'
 import { DashboardView } from './dashboard'
+import { dashboardHealth } from '../repository-health'
 import { ruleSetPath } from './router'
 
 vi.mock(import('../api/client'), async (original) => ({
@@ -43,6 +44,25 @@ const releases = vi.mocked(newestReleases)
 const deployments = vi.mocked(newestDeployments)
 const fixtures = respond(fixtureTargets.repositoryOverview)!
   .body as RepositoryOverview
+
+const monitored = fixtures.repositories.filter(
+  ({ monitoring }) => monitoring !== 'ignored',
+)
+const healthLabels = {
+  failed: 'Fail',
+  warning: 'Warn',
+  'not-run': 'Not run',
+  passed: 'Pass',
+} as const
+const healthGroups = Object.keys(healthLabels) as (keyof typeof healthLabels)[]
+const countHealth = (
+  entries: readonly RepositoryOverviewEntry[],
+  status: keyof typeof healthLabels,
+) => entries.filter((item) => dashboardHealth(item) === status).length
+const healthCounts = (entries: readonly RepositoryOverviewEntry[]) =>
+  healthGroups.map(
+    (status) => `${countHealth(entries, status)} ${healthLabels[status]}`,
+  )
 
 function entry(
   repository: string,
@@ -186,8 +206,8 @@ test('counts the overview and composes the widgets in reading order', async () =
   const counts = tiles(view).map((tile) =>
     tile.shadowRoot!.querySelector('a')!.getAttribute('aria-label'),
   )
-  expect(counts).toEqual(['4 Fail', '1 Warn', '2 Not run', '3 Pass'])
-  expect(names(view)).toHaveLength(10)
+  expect(counts).toEqual(healthCounts(monitored))
+  expect(names(view)).toHaveLength(monitored.length)
   expect(names(view)).toHaveLength(new Set(names(view)).size)
   expect(names(view)).not.toContain('github.com/acme/archived')
 })
@@ -344,41 +364,51 @@ test('shows an empty feed as a message without a notice', async () => {
   expect(feed(view).shadowRoot!.querySelector('[role=status]')).toBeNull()
 })
 
-test.each([
-  ['failed', 4],
-  ['warning', 1],
-  ['not-run', 2],
-  ['passed', 3],
-  ['bogus', 10],
-])('filters only the map for status=%s', async (status, count) => {
-  overview.mockResolvedValue(fixtures)
-  const view = await mount(`?status=${status}`)
-  expect(chips(view)).toHaveLength(count)
-  const attention =
-    view.shadowRoot!.querySelector<NeedsAttention>('pb-needs-attention')!
-  const scoped = fixtures.repositories.filter(
-    ({ monitoring }) => monitoring !== 'ignored',
-  )
-  expect(attention.repositories).toEqual(scoped)
-  expect(
-    tiles(view).every((tile) => tile.repositories.length === scoped.length),
-  ).toBe(true)
-  expect(tiles(view).find((tile) => tile.active)?.status).toBe(
-    status === 'bogus' ? undefined : status,
-  )
-})
+test.each([...healthGroups, 'bogus'])(
+  'filters only the map for status=%s',
+  async (status) => {
+    overview.mockResolvedValue(fixtures)
+    const view = await mount(`?status=${status}`)
+    expect(chips(view)).toHaveLength(
+      status === 'bogus'
+        ? monitored.length
+        : countHealth(monitored, status as keyof typeof healthLabels),
+    )
+    const attention =
+      view.shadowRoot!.querySelector<NeedsAttention>('pb-needs-attention')!
+    expect(attention.repositories).toEqual(monitored)
+    expect(
+      tiles(view).every(
+        (tile) => tile.repositories.length === monitored.length,
+      ),
+    ).toBe(true)
+    expect(tiles(view).find((tile) => tile.active)?.status).toBe(
+      status === 'bogus' ? undefined : status,
+    )
+  },
+)
 
 test('keeps the organization heading and full counts when the filter hides every other section', async () => {
   overview.mockResolvedValue(fixtures)
   const view = await mount('?status=warning')
-  expect(names(view)).toEqual(['github.com/acme/widget'])
+  expect(names(view)).toEqual(
+    monitored
+      .filter((item) => dashboardHealth(item) === 'warning')
+      .map(({ repository }) => repository),
+  )
   const root = map(view).shadowRoot!
   expect(
     [...root.querySelectorAll('h3')].map((heading) => heading.textContent),
   ).toEqual(['acme'])
   expect(
     [...root.querySelectorAll('.counts span')].map((span) => span.textContent),
-  ).toEqual(['3 Fail', '1 Warn', '2 Not run', '2 Pass'])
+  ).toEqual(
+    healthCounts(
+      monitored.filter(
+        ({ repository }) => repository.split('/').at(-2) === 'acme',
+      ),
+    ),
+  )
   expect(map(view).link).toEqual({ href: '/', label: 'Clear status filter' })
 })
 

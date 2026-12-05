@@ -8,7 +8,7 @@ import type { RuleSetChip } from '../components/pb-rule-set-chip'
 import type { RuleSetSummary } from '../components/pb-rule-set-summary'
 import type { StatusPill } from '../components/pb-status-pill'
 import type { Tooltip } from '../components/pb-tooltip'
-import { respond } from '../../../tools/preview/fixtures.mjs'
+import { respond, fixtureCounts } from '../../../tools/preview/fixtures.mjs'
 import type { ReleasesView } from './releases'
 import { releasePath, repositoryPath, ruleSetPath } from './router'
 
@@ -70,7 +70,7 @@ test('lists the latest releases across pages with attention first and escapes st
     'Sender',
   ])
   const rows = [...table.shadowRoot!.querySelectorAll('tbody tr')]
-  expect(rows).toHaveLength(110)
+  expect(rows).toHaveLength(fixtureCounts.latestReleases)
   const names = rows.map(
     (row) => row.querySelector('th a')!.getAttribute('aria-label')!,
   )
@@ -212,7 +212,9 @@ test('refreshes both release pages in place and retains the sorted list if a lat
       )
       ?.querySelector('td a')?.textContent
   const shell = app.shadowRoot!.querySelector('pb-app-shell')!.shadowRoot!
-  await vi.waitFor(() => expect(rows()).toHaveLength(110))
+  await vi.waitFor(() =>
+    expect(rows()).toHaveLength(fixtureCounts.latestReleases),
+  )
   const refresh = shell
     .querySelector('pb-refresh-status')!
     .shadowRoot!.querySelector('button')!

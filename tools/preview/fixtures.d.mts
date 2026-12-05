@@ -3,6 +3,10 @@ export function respond(
 ):
   | { status: number; body: unknown; delay?: number; expectedError?: string }
   | undefined
+export const fixtureCounts: {
+  readonly latestReleases: number
+  readonly deployments: number
+}
 export const statusPillLabels: readonly string[]
 
 export const reviewTargets: {

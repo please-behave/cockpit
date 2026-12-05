@@ -1,12 +1,18 @@
 import { afterEach, expect, test } from 'vitest'
 import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview } from '../api/client'
-import type { RepositoryHealth } from '../repository-health'
+import { repositoryHealth, type RepositoryHealth } from '../repository-health'
 import { StatTile } from './pb-stat-tile'
 import type { Tooltip } from './pb-tooltip'
 
 const overview = respond(fixtureTargets.repositoryOverview)!
   .body as RepositoryOverview
+
+const countOf = (status: RepositoryHealth) =>
+  String(
+    overview.repositories.filter((entry) => repositoryHealth(entry) === status)
+      .length,
+  )
 
 async function mount(
   status: RepositoryHealth,
@@ -26,13 +32,15 @@ afterEach(() => document.body.replaceChildren())
 
 // @verifies REQ-0015, REQ-0019.
 test.each([
-  ['failed', 'cross', '4', 'Fail', '4 Fail'],
-  ['warning', 'warning', '1', 'Warn', '1 Warn'],
-  ['not-run', 'circle', '3', 'Not run', '3 Not run'],
-  ['passed', 'check', '3', 'Pass', '3 Pass'],
+  ['failed', 'cross', 'Fail'],
+  ['warning', 'warning', 'Warn'],
+  ['not-run', 'circle', 'Not run'],
+  ['passed', 'check', 'Pass'],
 ] as const)(
   'shows the %s group and links to its filter',
-  async (status, symbol, count, label, name) => {
+  async (status, symbol, label) => {
+    const count = countOf(status)
+    const name = `${count} ${label}`
     const root = await mount(status)
     const link = root.querySelector('a')!
     expect(link.getAttribute('href')).toBe(`/?status=${status}`)

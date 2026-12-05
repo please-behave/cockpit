@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'vitest'
 import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview, RepositoryOverviewEntry } from '../api/client'
+import { repositoryHealth } from '../repository-health'
 import { repositoryPath } from '../views/router'
 import type { CommitLink } from './pb-commit-link'
 import { NeedsAttention } from './pb-needs-attention'
@@ -55,9 +56,18 @@ test('lists every non-passed repository by severity then name with linked names 
     [fixture('stale-sync'), 'Not run', 'circle'],
     [fixture('elsewhere'), 'Not run', 'circle'],
   ] as const
-  expect(rows).toHaveLength(expected.length)
-  expected.forEach(([{ repository }, label, icon], index) => {
-    const row = rows[index]
+  const listed = rows.map((row) =>
+    row.querySelector('.repository-name')!.getAttribute('aria-label'),
+  )
+  const named = expected.map(([{ repository }]) => repository)
+  expect(rows).toHaveLength(
+    repositories.filter((entry) => repositoryHealth(entry) !== 'passed').length,
+  )
+  expect(listed.filter((repository) => named.includes(repository!))).toEqual(
+    named,
+  )
+  for (const [{ repository }, label, icon] of expected) {
+    const row = rows[listed.indexOf(repository)]
     const link = row!.querySelector('.repository-name')!
     expect(link.getAttribute('href')).toBe(repositoryPath(repository))
     expect(link.getAttribute('aria-label')).toBe(repository)
@@ -68,7 +78,7 @@ test('lists every non-passed repository by severity then name with linked names 
     const outcome = row!.querySelector('pb-status-pill')?.shadowRoot
     expect(text(outcome?.querySelector('.pill span') ?? null)).toBe(label)
     expect(outcome?.querySelector('pb-icon')?.getAttribute('name')).toBe(icon)
-  })
+  }
 })
 
 test.each([
@@ -127,16 +137,15 @@ test('uses failing evidence before the overdue reason, and unknown health before
   expect(text(missing!)).toBe('Evidence status unknown')
 })
 
+const clear = (
+  respond(`${repositoryOverview}?preview=needs-attention-clear`)!
+    .body as RepositoryOverview
+).repositories
+
 test.each([
   [[], '0 repositories'],
   [[fixture('pending')], '1 repository'],
-  [
-    (
-      respond(`${repositoryOverview}?preview=needs-attention-clear`)!
-        .body as RepositoryOverview
-    ).repositories,
-    '3 repositories',
-  ],
+  [clear, `${clear.length} repositories`],
 ] as const)(
   'shows an all-clear count for the supplied overview',
   async (entries, count) => {

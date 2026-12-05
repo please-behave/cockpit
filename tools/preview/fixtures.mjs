@@ -1052,12 +1052,27 @@ function releasePage(
 }
 
 const deployOwner = 'github.com/acme/infrastructure'
+const latestReleaseOf = (repository) =>
+  latestReleases.find((fact) => fact.repository === repository)
 const deploymentFixtures = [
-  { name: 'production', fact: latestReleases[0] },
-  { name: 'production', fact: latestReleases[1] },
-  { name: 'production', fact: latestReleases[2] },
-  { name: 'production', fact: latestReleases[3] },
-  { name: 'staging', fact: latestReleases[0], commitOnly: true },
+  { name: 'production', fact: latestReleaseOf(releaseRepository) },
+  {
+    name: 'production',
+    fact: latestReleaseOf('github.com/acme/missing-evidence'),
+  },
+  {
+    name: 'production',
+    fact: latestReleaseOf('github.com/acme/failing-evidence'),
+  },
+  {
+    name: 'production',
+    fact: latestReleaseOf('github.com/acme/evidence-error'),
+  },
+  {
+    name: 'staging',
+    fact: latestReleaseOf(releaseRepository),
+    commitOnly: true,
+  },
   {
     name: 'staging',
     fact: {
@@ -1070,15 +1085,23 @@ const deploymentFixtures = [
   {
     name: 'production',
     owner: 'github.com/acme/other-infrastructure',
-    fact: latestReleases[0],
+    fact: latestReleaseOf(releaseRepository),
   },
-  { name: 'staging', fact: latestReleases[2], unrecorded: 'v3.0' },
+  {
+    name: 'staging',
+    fact: latestReleaseOf('github.com/acme/failing-evidence'),
+    unrecorded: 'v3.0',
+  },
   {
     name: 'p'.repeat(64),
     owner: `github.com/${longOwner}/${longName}`,
-    fact: latestReleases[5],
+    fact: latestReleaseOf(`github.com/${longOwner}/${longName}`),
   },
-  { name: 'demo', owner: markup, fact: latestReleases[4] },
+  {
+    name: 'demo',
+    owner: markup,
+    fact: latestReleaseOf(completedRuleSets[0].repository),
+  },
   {
     name: 'rollback',
     fact: releaseFacts.find(
@@ -1088,18 +1111,22 @@ const deploymentFixtures = [
   },
   {
     name: 'canary',
-    fact: { ...latestReleases[0], commit: '9'.repeat(40), evidence: null },
+    fact: {
+      ...latestReleaseOf(releaseRepository),
+      commit: '9'.repeat(40),
+      evidence: null,
+    },
     commitOnly: true,
   },
   {
     name: 'p'.repeat(64),
     owner: `github.com/${longOwner}/${longName}`,
-    fact: latestReleases[0],
+    fact: latestReleaseOf(releaseRepository),
     unrecorded: `unrecorded-${markup}-${'v'.repeat(190)}`,
   },
   ...Array.from({ length: 102 }, (_, index) => ({
     name: `test-${String(index + 1).padStart(3, '0')}`,
-    fact: latestReleases[0],
+    fact: latestReleaseOf(releaseRepository),
   })),
 ]
 const currentDeployments = deploymentFixtures.map(
@@ -1621,7 +1648,11 @@ function fixtureResponse({ pathname, searchParams }) {
       return overviewResponse(searchParams, {
         ...repositoryOverview,
         repositories: repositoryOverview.repositories.filter(
-          (entry) => entry.repository !== 'github.com/acme/widget',
+          (entry) =>
+            !(
+              entry.state === 'overdue' &&
+              entry.overdue_step < entry.overdue_steps
+            ),
         ),
       })
     }
@@ -1770,6 +1801,11 @@ export const reviewTargets = {
   )}`,
   ruleMissing: `/v1/rules/detail?${new URLSearchParams(missingRule)}`,
   ruleSet: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/baseline', 'baseline'))}`,
+}
+
+export const fixtureCounts = {
+  latestReleases: latestReleases.length,
+  deployments: currentDeployments.length,
 }
 
 export const statusPillLabels = [

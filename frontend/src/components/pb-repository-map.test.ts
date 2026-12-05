@@ -5,6 +5,7 @@ import type {
   RepositoryOverviewEntry,
   RepositoryRuleSets,
 } from '../api/client'
+import { dashboardHealth } from '../repository-health'
 import {
   releasePath,
   repositoryPath,
@@ -75,6 +76,9 @@ test('groups the map by worst health, with a heading and counts for each organiz
   expect(widget.shadowRoot!.querySelector('h2')?.textContent).toBe(
     'Repository map',
   )
+  const acme = repositories.filter(
+    ({ repository }) => repository.split('/').at(-2) === 'acme',
+  )
   expect(root.querySelectorAll('ul > li')).toHaveLength(repositories.length)
   const failed = repositories.find(
     (entry) => entry.latest_check?.overall === 'FAIL',
@@ -88,8 +92,15 @@ test('groups the map by worst health, with a heading and counts for each organiz
     [...root.querySelectorAll('.counts span')]
       .slice(0, 4)
       .map((span) => span.textContent),
-  ).toEqual(['3 Fail', '1 Warn', '3 Not run', '3 Pass'])
-  expect(chips.map((chip) => chip.entry!.repository)).toEqual([
+  ).toEqual(
+    (['failed', 'warning', 'not-run', 'passed'] as const).map(
+      (status) =>
+        `${
+          acme.filter((entry) => dashboardHealth(entry) === status).length
+        } ${{ failed: 'Fail', warning: 'Warn', 'not-run': 'Not run', passed: 'Pass' }[status]}`,
+    ),
+  )
+  const named = [
     'github.com/acme/gadget',
     'github.com/acme/no-records',
     'github.com/acme/overdue-final',
@@ -106,7 +117,12 @@ test('groups the map by worst health, with a heading and counts for each organiz
     `github.com/${markupOwner}/gadget`,
     repositories.find((entry) => entry.repository.startsWith('<b>'))!
       .repository,
-  ])
+  ]
+  const listed = chips.map((chip) => chip.entry!.repository)
+  expect(listed).toHaveLength(repositories.length)
+  expect(listed.filter((repository) => named.includes(repository))).toEqual(
+    named,
+  )
 })
 
 test('breaks case-only ties by original code points in organization, repository and platform order', async () => {

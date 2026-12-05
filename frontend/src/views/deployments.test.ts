@@ -1,6 +1,6 @@
 // @verifies REQ-0004, REQ-0015, REQ-0016, REQ-0034.
 import { afterEach, expect, test, vi } from 'vitest'
-import { respond } from '../../../tools/preview/fixtures.mjs'
+import { respond, fixtureCounts } from '../../../tools/preview/fixtures.mjs'
 import type { Deployment } from '../api/client'
 import { CockpitApp } from '../components/app'
 import type { CommitLink } from '../components/pb-commit-link'
@@ -65,12 +65,14 @@ function statuses(root: ParentNode) {
 test('shows all pages grouped by target with the worst evidence first', async () => {
   const fetch = mockPreview()
   const { root } = await open()
-  await vi.waitFor(() => expect(rows(root)).toHaveLength(115))
+  await vi.waitFor(() =>
+    expect(rows(root)).toHaveLength(fixtureCounts.deployments),
+  )
   expect(root.activeElement).toBe(root.querySelector('h1.assistive'))
   expect(root.querySelector('h1')?.textContent).toBe('Deployments')
   expect(fetch.mock.calls.map(([path]) => path)).toEqual([
     '/v1/deployments?limit=100',
-    '/v1/deployments?limit=100&before=16',
+    `/v1/deployments?limit=100&before=${fixtureCounts.deployments - 99}`,
   ])
   const grid = table(root)!.shadowRoot!
   expect(grid.querySelector('caption.assistive')?.textContent).toBe(
@@ -270,7 +272,9 @@ test('adds a chip from a cell button and keeps the cell links', async () => {
   )
   const bar = root.querySelector<FilterBar>('pb-filter-bar')!.shadowRoot!
   await vi.waitFor(() => expect(bar.querySelectorAll('.chip')).toHaveLength(1))
-  await vi.waitFor(() => expect(statuses(root).length).toBeLessThan(115))
+  await vi.waitFor(() =>
+    expect(statuses(root).length).toBeLessThan(fixtureCounts.deployments),
+  )
 
   grid()
     .querySelector<HTMLButtonElement>(
