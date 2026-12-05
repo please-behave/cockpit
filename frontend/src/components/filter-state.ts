@@ -92,3 +92,19 @@ export function matchesFilter(values: readonly string[], value: string) {
 export function searchTerms(query: string) {
   return query.toLowerCase().trim().split(termSeparator).filter(Boolean)
 }
+
+export function addFilter(
+  search: string,
+  fields: readonly FilterField[],
+  chip: FilterChip,
+) {
+  const state = readFilters(search, fields)
+  if (
+    !state.chips.some(
+      ({ key, value }) => key === chip.key && value === chip.value,
+    )
+  ) {
+    state.chips.push(chip)
+  }
+  return writeFilters(search, fields, state)
+}

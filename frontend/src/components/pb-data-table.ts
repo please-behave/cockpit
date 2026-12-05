@@ -5,10 +5,18 @@ import { textStyles } from '../styles/text'
 import './pb-icon'
 import { repositoryReferenceStyles } from './repository-reference'
 
+interface DataTableFilter {
+  value: string
+  /** Display text of the value when it differs from the value itself. */
+  label?: string
+}
+
 export interface DataTableRow {
   /** Unique within the table and stable across updates. */
   key: string
   cells: readonly (string | TemplateResult)[]
+  /** Filter values by key. A cell offers one when its column declares the key. */
+  filters?: Readonly<Record<string, DataTableFilter>>
 }
 
 export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
@@ -28,6 +36,8 @@ export interface DataTableColumn<Row extends DataTableRow = DataTableRow> {
   mode?: 'content' | 'fill'
   /** Only opt in when the table contains the complete data set. */
   compare?: (left: Row, right: Row) => number
+  /** Filter key. Cells with a row filter of this key offer to add it to the page filter bar. */
+  filterKey?: string
   /** Marks a column already sorted by the data source. */
   sorted?: Sort['direction']
 }
@@ -85,6 +95,34 @@ export class DataTable<
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+
+      .filterable {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-1);
+        min-inline-size: 0;
+      }
+
+      .filterable > .value {
+        flex: 0 1 auto;
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .filter-cell {
+        flex: none;
+        justify-content: center;
+        padding: 0;
+        opacity: 0;
+      }
+
+      td:hover .filter-cell, th:hover .filter-cell,
+      .filter-cell:focus-visible { opacity: 1; }
+
+      @media (pointer: coarse) {
+        .filter-cell { opacity: 1; }
       }
 
       /* Clipping the label preserves its inline baseline in the table row. */
@@ -340,6 +378,29 @@ export class DataTable<
     }
   }
 
+  private addFilter(key: string, value: string) {
+    this.dispatchEvent(
+      new CustomEvent('filter-add', {
+        detail: { key, value },
+        bubbles: true,
+        composed: true,
+      }),
+    )
+  }
+
+  private cell(row: Row, column: DataTableColumn<Row>, index: number) {
+    const content = row.cells[index]
+    const filter = column.filterKey && row.filters?.[column.filterKey]
+    if (!(column.filterKey && filter)) {
+      return content
+    }
+    const { filterKey } = column
+    const text = `Filter by ${filterKey}: ${filter.label ?? filter.value}`
+    return html`<span class="filterable"><span class="value">${content}</span><button
+      type="button" class="filter-cell" aria-label=${text} title=${text}
+      @click=${() => this.addFilter(filterKey, filter.value)}><pb-icon name="filter"></pb-icon></button></span>`
+  }
+
   private sortDirection(column: DataTableColumn<Row>, index: number) {
     if (column.compare && this.sort) {
       return this.sort.index === index ? this.sort.direction : undefined
@@ -366,11 +427,12 @@ export class DataTable<
           : items,
         (row) => row.key,
         (row) =>
-          html`<tr>${columns.map(({ mode, part }, index) =>
-            index === this.rowHeaderColumn
-              ? html`<th scope="row" class=${mode ?? nothing} part=${part ?? nothing}>${row.cells[index]}</th>`
-              : html`<td class=${mode ?? nothing} part=${part ?? nothing}>${row.cells[index]}</td>`,
-          )}</tr>`,
+          html`<tr>${columns.map((column, index) => {
+            const { mode, part } = column
+            return index === this.rowHeaderColumn
+              ? html`<th scope="row" class=${mode ?? nothing} part=${part ?? nothing}>${this.cell(row, column, index)}</th>`
+              : html`<td class=${mode ?? nothing} part=${part ?? nothing}>${this.cell(row, column, index)}</td>`
+          })}</tr>`,
       )
     return html`
       <div class="scroll" role="region" aria-labelledby="caption" tabindex="0"

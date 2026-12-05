@@ -1,6 +1,9 @@
 import { type CSSResult, css, html } from 'lit'
 import { type Deployment, deployments } from '../api/client'
 import {
+  addFilter,
+  type FilterChange,
+  type FilterChip,
   type FilterField,
   filterValues,
   matchesFilter,
@@ -133,6 +136,15 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
   ]
 
   private groupBy: GroupBy = 'target'
+  private fields: FilterField[] = []
+
+  constructor() {
+    super()
+    this.addEventListener('filter-add', (event) =>
+      this.addFilter(event as CustomEvent<FilterChip>),
+    )
+  }
+
   protected override readonly refreshable = true
   protected override get headingVisible() {
     return false
@@ -148,6 +160,21 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
     const { value } = event.currentTarget as HTMLSelectElement
     this.groupBy = value === 'repository' ? 'repository' : 'target'
     this.requestUpdate()
+  }
+
+  private addFilter(event: CustomEvent<FilterChip>) {
+    const { fields } = this
+    const search = this.search ?? ''
+    const next = addFilter(search, fields, event.detail)
+    if (next !== search) {
+      this.dispatchEvent(
+        new CustomEvent<FilterChange>('filter-change', {
+          detail: { search: next, history: 'push' },
+          bubbles: true,
+          composed: true,
+        }),
+      )
+    }
   }
 
   private controls(fields: FilterField[], search: string) {
@@ -169,6 +196,7 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
     }
     const search = this.search ?? ''
     const fields = deploymentFilters(entries)
+    this.fields = fields
     const { chips, query } = readFilters(search, fields)
     const targets = filterValues(chips, 'target')
     const repositories = filterValues(chips, 'repository')

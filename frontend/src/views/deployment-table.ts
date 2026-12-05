@@ -3,12 +3,13 @@ import type { Deployment, DeploymentTarget } from '../api/client'
 import type {
   DataTableColumn,
   DataTableGroup,
+  DataTableRow,
 } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-relative-time'
 import { repositoryReference } from '../components/repository-reference'
 import '../components/pb-rule-set-summary'
-import '../components/pb-status-pill'
+import { outcomeLabel } from '../components/pb-status-pill'
 import '../components/pb-tooltip'
 import { releasePath } from './router'
 
@@ -45,7 +46,7 @@ export function compareEvidence(a: Deployment, b: Deployment) {
 type Identity = 'repository' | 'target'
 
 const facts: DataTableColumn[] = [
-  { label: 'Evidence', mode: 'content' },
+  { label: 'Evidence', mode: 'content', filterKey: 'evidence' },
   { label: 'Version or commit', mode: 'fill', part: 'version' },
   { label: 'Reported', mode: 'content' },
   { label: 'Completed Rule Sets', mode: 'content', part: 'completed-sets' },
@@ -53,10 +54,18 @@ const facts: DataTableColumn[] = [
 
 const columns: Record<Identity, DataTableColumn[]> = {
   repository: [
-    { label: 'Repository', mode: 'fill', part: 'identity' },
+    {
+      label: 'Repository',
+      mode: 'fill',
+      part: 'identity',
+      filterKey: 'repository',
+    },
     ...facts,
   ],
-  target: [{ label: 'Target', mode: 'fill', part: 'identity' }, ...facts],
+  target: [
+    { label: 'Target', mode: 'fill', part: 'identity', filterKey: 'target' },
+    ...facts,
+  ],
 }
 
 function textWithPreview(value: string) {
@@ -84,9 +93,23 @@ function deploymentRow(
   entry: Deployment,
   identity: Identity,
   key: string = entry.id,
-) {
+  filterable = false,
+): DataTableRow {
+  const status = evidenceStatus(entry)
   return {
     key,
+    ...(filterable
+      ? {
+          filters: {
+            target: {
+              value: targetKey(entry.target),
+              label: targetLabel(entry.target),
+            },
+            repository: { value: entry.repository },
+            evidence: { value: status, label: outcomeLabel(status) },
+          },
+        }
+      : {}),
     cells: [
       identity === 'target'
         ? textWithPreview(targetLabel(entry.target))
@@ -130,6 +153,7 @@ export function groupedDeploymentTable(
           entry,
           identity,
           identity === 'target' ? targetKey(entry.target) : entry.repository,
+          true,
         ),
       ),
     }
@@ -145,7 +169,7 @@ export function repositoryDeploymentTable(entries: Deployment[]) {
 
 export const deploymentTableStyles = css`
   @layer components {
-    /* Leave room for the longest outcome, “Release not recorded”. */
-    pb-data-table { --narrow-identity-width: clamp(8ch, 100cqi - 11rem, 13ch); }
+    /* Leave room for the longest outcome, “Release not recorded”, and its filter button. */
+    pb-data-table { --narrow-identity-width: clamp(8ch, 100cqi - 13.25rem, 13ch); }
   }
 `

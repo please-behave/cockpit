@@ -11,7 +11,11 @@ description: >-
   shows a muted key, an emphasized value and a labeled remove button.
   Backspace in an empty input removes the last chip. Keyboard and screen
   reader users can discover, select and remove filters, including at 320 CSS
-  pixels and 200 percent zoom. The interaction follows DEC-0024 for matching,
+  pixels and 200 percent zoom. A table column may declare a filter key. Its
+  cells then offer a small button named "Filter by key: value" that adds that
+  chip to the page's bar. The button is reachable by keyboard, appears on hover
+  and keyboard focus, is visible without hover on coarse pointers and never
+  replaces or hides the cell's content or links. The interaction follows DEC-0024 for matching,
   sharing, reload and browser history.
 rationale: >-
   Viewers can narrow lists using one interaction and return to the same results.

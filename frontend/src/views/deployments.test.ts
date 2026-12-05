@@ -251,6 +251,39 @@ test('opens shared deployment filters and keeps grouping independent', async () 
   expect(fetch).toHaveBeenCalledTimes(2)
 })
 
+test('adds a chip from a cell button and keeps the cell links', async () => {
+  mockPreview()
+  const { root } = await open()
+  await vi.waitFor(() => expect(rows(root).length).toBeGreaterThan(0))
+  const grid = () => table(root)!.shadowRoot!
+  const button = grid().querySelector<HTMLButtonElement>(
+    `button[aria-label="Filter by repository: ${repository}"]`,
+  )!
+  expect(button.closest('td, th')?.querySelector('a')).not.toBeNull()
+  expect(button.type).toBe('button')
+  button.click()
+  await vi.waitFor(() =>
+    expect(new URLSearchParams(location.search).getAll('repository')).toEqual([
+      repository,
+    ]),
+  )
+  const bar = root.querySelector<FilterBar>('pb-filter-bar')!.shadowRoot!
+  await vi.waitFor(() => expect(bar.querySelectorAll('.chip')).toHaveLength(1))
+  await vi.waitFor(() => expect(statuses(root).length).toBeLessThan(115))
+
+  grid()
+    .querySelector<HTMLButtonElement>(
+      'button[aria-label^="Filter by evidence"]',
+    )!
+    .click()
+  await vi.waitFor(() =>
+    expect(
+      new URLSearchParams(location.search).getAll('evidence'),
+    ).toHaveLength(1),
+  )
+  await vi.waitFor(() => expect(bar.querySelectorAll('.chip')).toHaveLength(2))
+})
+
 test('follows a recorded version link to its release detail', async () => {
   mockPreview()
   const { app, root } = await open()

@@ -17,6 +17,7 @@ export const icons = {
   deployment: svg`<path d="M12 15V4m-4 4 4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>`,
   rules: svg`<path d="M7 3.5h7l4 4v13H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z"/><path d="m9 12 1.5 1.5 3-3M9 17h6"/>`,
   'sign-out': svg`<path d="M10 4H5v16h5m-1-8h11m-4-4 4 4-4 4"/>`,
+  filter: svg`<path d="M4 5h16l-6 7v6l-4 2v-8Z"/>`,
   sort: svg`<path d="m8 9 4-4 4 4m-8 6 4 4 4-4"/>`,
   'sort-ascending': svg`<path d="M12 19V5m-5 5 5-5 5 5"/>`,
   'sort-descending': svg`<path d="M12 5v14m-5-5 5 5 5-5"/>`,
