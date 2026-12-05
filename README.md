@@ -77,7 +77,7 @@ Open `/preview/review` to see every fixture view in light and dark at widths of
 entries fit in the initial 900-pixel viewport, header and toolbar heights,
 how many rendered entries have wrapped text, and the largest horizontal scroll
 distance in the page or any nested scroll region. Each view lists the entries
-it counts. The sheet releases each measurement frame when it finishes. Select a width and
+it counts. The sheet releases each measurement frame when it finishes. Keep the review tab in the foreground while it measures: a browser that backgrounds the tab stalls the queue. Select a width and
 theme under a case to reopen its preview in a scrollable frame. The 640-pixel width
 represents 200% zoom in a 1280-pixel window. Compare in the same browser with
 the same settings and fixture data.
