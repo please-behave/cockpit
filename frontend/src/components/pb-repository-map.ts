@@ -4,7 +4,7 @@ import type { CompletedRuleSet, RepositoryOverviewEntry } from '../api/client'
 import {
   compareText,
   healthStatuses,
-  repositoryHealth,
+  dashboardHealth,
   type RepositoryHealth,
 } from '../repository-health'
 import './pb-repo-chip'
@@ -29,7 +29,7 @@ function groupRepositories(
   const groups = new Map<string, Organization>()
   for (const entry of repositories) {
     const name = ownerName(entry.repository)
-    const health = repositoryHealth(entry)
+    const health = dashboardHealth(entry)
     const { rank } = healthStatuses[health]
     let group = groups.get(name)
     if (!group) {
@@ -55,8 +55,8 @@ function compareChips(
   right: RepositoryOverviewEntry,
 ) {
   return (
-    healthStatuses[repositoryHealth(left)].rank -
-      healthStatuses[repositoryHealth(right)].rank ||
+    healthStatuses[dashboardHealth(left)].rank -
+      healthStatuses[dashboardHealth(right)].rank ||
     compareText(shortName(left.repository), shortName(right.repository)) ||
     compareText(left.platform ?? '', right.platform ?? '')
   )

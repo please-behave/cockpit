@@ -469,7 +469,12 @@ test('follows and clears a status filter on the same dashboard without reading a
     .shadowRoot!.querySelector('pb-section')!
   const clear = section.shadowRoot!.querySelector('a')!
   clear.click()
-  await vi.waitFor(() => expect(chipCount()).toBe(overview.repositories.length))
+  await vi.waitFor(() =>
+    expect(chipCount()).toBe(
+      overview.repositories.filter(({ monitoring }) => monitoring !== 'ignored')
+        .length,
+    ),
+  )
   expect(window.location.search).toBe('')
   expect(repositoryOverview).toHaveBeenCalledTimes(1)
 

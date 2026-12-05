@@ -2,7 +2,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import type { RepositoryOverviewEntry } from '../api/client'
 import {
   healthStatuses,
-  repositoryHealth,
+  dashboardHealth,
   type RepositoryHealth,
 } from '../repository-health'
 import { linkStyles } from '../styles/links'
@@ -80,7 +80,7 @@ export class StatTile extends LitElement {
   override render() {
     const status = healthStatuses[this.status]
     const matching = this.repositories.filter(
-      (entry) => repositoryHealth(entry) === this.status,
+      (entry) => dashboardHealth(entry) === this.status,
     )
     const count = matching.length
     const label = outcomeLabel(status.outcome)

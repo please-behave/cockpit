@@ -35,6 +35,15 @@ description: >-
   includes repositories without attestations and the ledger excludes archived
   repositories.
 
+  Repositories with monitoring mode ignored appear in no dashboard widget:
+  counts, Needs attention, the Repository map and Recent activity. A
+  repository with monitoring mode lenient stays on the dashboard, but a head
+  without direct evidence (pending or overdue) is neither counted in the
+  health groups nor listed in Needs attention. A reported FAIL or ERROR
+  verdict and never integrated state still count. Repositories with monitoring
+  mode full are unaffected. The repository list and the repository page keep
+  the derived status.
+
   Each unframed count shows an outcome symbol and the count for its health group
   across the full overview as "N Fail", "N Warn", "N Not run" or "N Pass".
   Zero counts and Pass use muted text and symbols. Every count has visible
@@ -126,3 +135,4 @@ decisions:
   - why:DEC-0025
   - why:DEC-0029
   - why:DEC-0031
+  - why:DEC-0032

@@ -183,7 +183,18 @@ export class DashboardView extends CockpitView<DashboardData> {
     if (!data) {
       return html``
     }
-    const { repositories, setsByRepository, activity, activityFailed } = data
+    const { setsByRepository, activityFailed } = data
+    const repositories = data.repositories.filter(
+      ({ monitoring }) => monitoring !== 'ignored',
+    )
+    const ignored = new Set(
+      data.repositories
+        .filter(({ monitoring }) => monitoring === 'ignored')
+        .map(({ repository }) => repository),
+    )
+    const activity = data.activity.filter(
+      ({ repository }) => !ignored.has(repository),
+    )
     const requested = new URLSearchParams(this.search).get('status')
     const filter = statuses.find((status) => status === requested)
     const clearFilter = filter

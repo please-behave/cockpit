@@ -5,7 +5,7 @@ import type { RepositoryOverviewEntry } from '../api/client'
 import {
   compareBySeverity,
   healthStatuses,
-  repositoryHealth,
+  dashboardHealth,
   stateLabels,
 } from '../repository-health'
 import { textStyles } from '../styles/text'
@@ -77,7 +77,7 @@ export class NeedsAttention extends LitElement {
 
   override render() {
     const attention = this.repositories
-      .filter((entry) => repositoryHealth(entry) !== 'passed')
+      .filter((entry) => dashboardHealth(entry) !== 'passed')
       .sort(compareBySeverity)
     const count = this.repositories.length
     return html`
@@ -91,7 +91,7 @@ export class NeedsAttention extends LitElement {
               (entry) => JSON.stringify([entry.repository, entry.platform]),
               (entry) => {
                 const { repository } = entry
-                const health = repositoryHealth(entry)
+                const health = dashboardHealth(entry)
                 const verdict = entry.latest_check?.overall
                 const outcome =
                   entry.state !== 'unknown' &&

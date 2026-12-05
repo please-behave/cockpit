@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { fixtureTargets, respond } from '../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview, RepositoryOverviewEntry } from './api/client'
 import {
+  dashboardHealth,
   repositoryHealth,
   stateLabels,
   type RepositoryHealth,
@@ -69,4 +70,40 @@ test('labels every repository state', () => {
     pending: 'Pending',
     overdue: 'Overdue',
   })
+})
+
+// @verifies REQ-0019.
+test.each([
+  ['unknown', 'not-run'],
+  ['never_integrated', 'failed'],
+  ['current', 'passed'],
+  ['pending', 'passed'],
+  ['overdue', 'passed'],
+] as const)(
+  'does not count a lenient %s repository without a verdict as a finding beyond %s',
+  (state, expected) => {
+    const lenient = {
+      ...entry,
+      monitoring: 'lenient',
+      state,
+      overdue_step: 4,
+      overdue_steps: 4,
+      latest_check: null,
+    } as RepositoryOverviewEntry
+    expect(dashboardHealth(lenient)).toBe(expected)
+    expect(dashboardHealth({ ...lenient, monitoring: 'full' })).toBe(
+      repositoryHealth(lenient),
+    )
+  },
+)
+
+test('keeps a reported failure of a lenient overdue repository a finding', () => {
+  expect(
+    dashboardHealth({
+      ...entry,
+      monitoring: 'lenient',
+      state: 'overdue',
+      latest_check: { ...entry.latest_check!, overall: 'FAIL' },
+    }),
+  ).toBe('failed')
 })

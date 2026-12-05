@@ -22,6 +22,19 @@ export function repositoryHealth(
   return 'passed'
 }
 
+/** Health as the dashboard aggregates it: a lenient repository's head without direct evidence is no finding. */
+export function dashboardHealth(
+  entry: RepositoryOverviewEntry,
+): RepositoryHealth {
+  const lacksEvidence = entry.state === 'pending' || entry.state === 'overdue'
+  const reportedFailure =
+    entry.latest_check?.overall === 'FAIL' ||
+    entry.latest_check?.overall === 'ERROR'
+  return entry.monitoring === 'lenient' && lacksEvidence && !reportedFailure
+    ? 'passed'
+    : repositoryHealth(entry)
+}
+
 export const healthStatuses = {
   failed: { outcome: 'FAIL', icon: 'cross', rank: 0 },
   warning: { outcome: 'WARN', icon: 'warning', rank: 1 },
@@ -79,7 +92,7 @@ export function compareBySeverity(
   right: RepositoryOverviewEntry,
 ): number {
   return (
-    healthStatuses[repositoryHealth(left)].rank -
-      healthStatuses[repositoryHealth(right)].rank || compareByName(left, right)
+    healthStatuses[dashboardHealth(left)].rank -
+      healthStatuses[dashboardHealth(right)].rank || compareByName(left, right)
   )
 }

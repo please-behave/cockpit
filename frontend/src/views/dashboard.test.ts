@@ -186,8 +186,8 @@ test('counts the overview and composes the widgets in reading order', async () =
   const counts = tiles(view).map((tile) =>
     tile.shadowRoot!.querySelector('a')!.getAttribute('aria-label'),
   )
-  expect(counts).toEqual(['4 Fail', '1 Warn', '3 Not run', '3 Pass'])
-  expect(names(view)).toHaveLength(fixtures.repositories.length)
+  expect(counts).toEqual(['4 Fail', '1 Warn', '2 Not run', '3 Pass'])
+  expect(names(view)).toHaveLength(10)
   expect(names(view)).toHaveLength(new Set(names(view)).size)
   expect(names(view)).not.toContain('github.com/acme/archived')
 })
@@ -347,18 +347,21 @@ test('shows an empty feed as a message without a notice', async () => {
 test.each([
   ['failed', 4],
   ['warning', 1],
-  ['not-run', 3],
+  ['not-run', 2],
   ['passed', 3],
-  ['bogus', 11],
+  ['bogus', 10],
 ])('filters only the map for status=%s', async (status, count) => {
   overview.mockResolvedValue(fixtures)
   const view = await mount(`?status=${status}`)
   expect(chips(view)).toHaveLength(count)
   const attention =
     view.shadowRoot!.querySelector<NeedsAttention>('pb-needs-attention')!
-  expect(attention.repositories).toBe(fixtures.repositories)
+  const scoped = fixtures.repositories.filter(
+    ({ monitoring }) => monitoring !== 'ignored',
+  )
+  expect(attention.repositories).toEqual(scoped)
   expect(
-    tiles(view).every((tile) => tile.repositories === fixtures.repositories),
+    tiles(view).every((tile) => tile.repositories.length === scoped.length),
   ).toBe(true)
   expect(tiles(view).find((tile) => tile.active)?.status).toBe(
     status === 'bogus' ? undefined : status,
@@ -375,7 +378,7 @@ test('keeps the organization heading and full counts when the filter hides every
   ).toEqual(['acme'])
   expect(
     [...root.querySelectorAll('.counts span')].map((span) => span.textContent),
-  ).toEqual(['3 Fail', '1 Warn', '3 Not run', '2 Pass'])
+  ).toEqual(['3 Fail', '1 Warn', '2 Not run', '2 Pass'])
   expect(map(view).link).toEqual({ href: '/', label: 'Clear status filter' })
 })
 
@@ -649,4 +652,50 @@ test('refreshes at the default interval without usable storage', async () => {
   await vi.advanceTimersByTimeAsync(2000)
   await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2))
   expect(() => view.setRefreshInterval(30_000)).not.toThrow()
+})
+
+// @verifies REQ-0019.
+test('keeps ignored repositories out of every widget and lenient heads without evidence out of the findings', async () => {
+  const base = entry('github.com/acme/base')
+  const ignored = {
+    ...entry('github.com/acme/readme'),
+    state: 'never_integrated',
+    latest_check: null,
+    monitoring: 'ignored',
+  } as RepositoryOverviewEntry
+  const lenient = {
+    ...entry('github.com/acme/elsewhere'),
+    state: 'overdue',
+    overdue_step: 4,
+    overdue_steps: 4,
+    monitoring: 'lenient',
+  } as RepositoryOverviewEntry
+  const lenientNever = {
+    ...entry('github.com/acme/never'),
+    state: 'never_integrated',
+    latest_check: null,
+    monitoring: 'lenient',
+  } as RepositoryOverviewEntry
+  overview.mockResolvedValue(repositories(base, ignored, lenient, lenientNever))
+  attestations.mockResolvedValue([
+    { ...activityFixtures.attestations[0]!, repository: ignored.repository },
+    { ...activityFixtures.attestations[1]!, repository: base.repository },
+  ])
+  const view = await mount()
+  await vi.waitFor(() => expect(feed(view).entries.length).toBeGreaterThan(0))
+  expect(names(view)).not.toContain(ignored.repository)
+  expect(names(view)).toContain(lenient.repository)
+  expect(
+    tiles(view).map((tile) =>
+      tile.shadowRoot!.querySelector('a')!.getAttribute('aria-label'),
+    ),
+  ).toEqual(['1 Fail', '0 Warn', '0 Not run', '2 Pass'])
+  expect(
+    view
+      .shadowRoot!.querySelector<NeedsAttention>('pb-needs-attention')!
+      .shadowRoot!.querySelectorAll('li'),
+  ).toHaveLength(1)
+  expect(feed(view).entries.map(({ repository }) => repository)).toEqual([
+    base.repository,
+  ])
 })

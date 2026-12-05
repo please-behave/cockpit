@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import type { CompletedRuleSet, RepositoryOverviewEntry } from '../api/client'
-import { healthStatuses, repositoryHealth } from '../repository-health'
+import { healthStatuses, dashboardHealth } from '../repository-health'
 import { linkStyles } from '../styles/links'
 import { completedRuleSetChips, ruleSetListStyles } from './pb-rule-set-summary'
 import {
@@ -75,7 +75,7 @@ export class RepoChip extends LitElement {
     }
 
     const { repository } = entry
-    const health = repositoryHealth(entry)
+    const health = dashboardHealth(entry)
     const { outcome } = healthStatuses[health]
 
     return html`
