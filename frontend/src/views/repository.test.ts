@@ -135,7 +135,9 @@ test.each([
     expect(commit.shadowRoot?.querySelector('code')?.textContent).toBe(
       commit.commit.slice(0, 7),
     )
-    expect(root.querySelector('a[href="/releases"]')).not.toBeNull()
+    expect(
+      root.querySelector('[aria-labelledby="releases"] .see-all'),
+    ).toBeNull()
 
     const [latest, history] = root.querySelectorAll<DataTable>(
       '[aria-labelledby="attestations"] pb-data-table',
@@ -170,14 +172,17 @@ test.each([
         ?.shadowRoot?.querySelector('a')
         ?.getAttribute('href'),
     ).toBe(`/attestations/${expected[0]!.id}`)
+    const filteredDeployments =
+      '/v1/deployments?limit=100&repository=github.com%2Facme%2Freturn-navigation'
+    const firstPage = respond(filteredDeployments)!.body as Deployment[]
     expect(fetch.mock.calls.map(([target]) => target)).toEqual([
-      '/v1/releases?limit=100&repository=github.com%2Facme%2Freturn-navigation',
+      '/v1/releases?limit=11&repository=github.com%2Facme%2Freturn-navigation',
       '/v1/attestations/latest',
       filteredHistory,
-      '/v1/deployments?limit=100&repository=github.com%2Facme%2Freturn-navigation',
+      filteredDeployments,
       '/v1/repositories/completed-rule-sets',
       '/v1/repositories/overview?include_archived=true',
-      '/v1/deployments?limit=100&repository=github.com%2Facme%2Freturn-navigation&before=9',
+      `${filteredDeployments}&before=${firstPage.at(-1)!.id}`,
     ])
   },
 )
@@ -225,24 +230,13 @@ test('shows each current target with its release or commit and reported evidence
   const table = section.querySelector<DataTable>('pb-data-table')!
   await table.updateComplete
   expect(table.shadowRoot!.querySelectorAll('tbody tr')).toHaveLength(10)
-  const showAll = section.querySelector<HTMLButtonElement>('.show-all button')!
-  expect(showAll.textContent).toBe('Show all (108)')
-  showAll.click()
-  await app.updateComplete
-  await vi.waitFor(() => expect(showAll.textContent).toBe('Show fewer'))
-  await table.updateComplete
+  expect(section.querySelector('button')).toBeNull()
   const rows = [
     ...table.shadowRoot!.querySelectorAll<HTMLTableRowElement>('tbody tr'),
   ]
-  expect(rows).toHaveLength(108)
   const headings = rows.map((row) => row.cells[0]!.textContent?.trim())
   expect(new Set(headings).size).toBe(rows.length)
   expect(headings).toContain('github.com/acme/infrastructure · production')
-  expect(headings).toContain(
-    'github.com/acme/other-infrastructure · production',
-  )
-  expect(headings).toContain('github.com/acme/infrastructure · test-102')
-  expect(headings.some((heading) => heading!.length > 100)).toBe(true)
   expect(
     new Set(
       rows.map(
@@ -296,6 +290,36 @@ test('shows each current target with its release or commit and reported evidence
   version.click()
   await app.updateComplete
   expect(app.shadowRoot!.querySelector('pb-release')).not.toBeNull()
+})
+
+const longHistory = 'github.com/acme/long-history'
+
+test('limits releases and deployments to ten rows with a link to each filtered list', async () => {
+  const { root } = await open(repositoryPath(longHistory))
+  const sections = ['releases', 'deployments'].map((name) => {
+    const section = root.querySelector(`section[aria-labelledby="${name}"]`)!
+    return {
+      table: section.querySelector<DataTable>('pb-data-table')!,
+      link: section.querySelector<HTMLAnchorElement>('p.see-all a')!,
+      after: section.lastElementChild,
+    }
+  })
+  const filter = `repository=${encodeURIComponent(longHistory)}`
+  for (const { table, link, after } of sections) {
+    await table.updateComplete
+    expect(table.shadowRoot!.querySelectorAll('tbody tr')).toHaveLength(10)
+    expect(after).toBe(link.parentElement)
+    expect(link.parentElement!.previousElementSibling).toBe(table)
+  }
+  expect(
+    sections.map(({ link }) => [link.textContent, link.getAttribute('href')]),
+  ).toEqual([
+    ['See all releases', `/releases?${filter}`],
+    ['See all deployments', `/deployments?${filter}`],
+  ])
+  expect(
+    root.querySelector('section[aria-labelledby="deployments"] button'),
+  ).toBeNull()
 })
 
 test('shows an empty Deployments section as one muted line without a link', async () => {

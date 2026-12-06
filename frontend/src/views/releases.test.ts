@@ -353,3 +353,23 @@ test.each([
     )
   },
 )
+
+test('shows every release of one repository when the repository filter is set', async () => {
+  const fetch = mockPreview()
+  const longHistory = 'github.com/acme/long-history'
+  const app = await open(
+    `/releases?repository=${encodeURIComponent(longHistory)}`,
+  )
+  const { shadowRoot: root } = await loaded(app)
+  const table = root!.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
+  const rows = [...table.shadowRoot!.querySelectorAll('tbody tr')]
+  expect(
+    rows.map((row) =>
+      (row as HTMLTableRowElement).cells[2]!.textContent!.trim(),
+    ),
+  ).toEqual(Array.from({ length: 12 }, (_, index) => `3.${index}`))
+  expect(fetch.mock.calls.map(([target]) => target)[0]).toBe(
+    `/v1/releases?limit=100&repository=${encodeURIComponent(longHistory)}`,
+  )
+})

@@ -492,6 +492,19 @@ export function releases(
   })
 }
 
+export function repositoryReleases(
+  repository: string,
+  count: number,
+  signal: AbortSignal,
+): Promise<ReleaseSummary[]> {
+  const query = new URLSearchParams({ limit: String(count), repository })
+  return read<ReleaseSummary[]>(
+    `/v1/releases?${query}`,
+    signal,
+    'invalid_query',
+  )
+}
+
 export function deployments(
   signal: AbortSignal,
   repository?: string,

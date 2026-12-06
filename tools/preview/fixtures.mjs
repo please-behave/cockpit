@@ -886,6 +886,8 @@ function attestations(params, entries = history) {
 }
 
 const releaseRepository = 'github.com/acme/return-navigation'
+const longHistoryRepository = 'github.com/acme/long-history'
+const longHistorySize = 12
 const releaseFacts = [
   release(releaseRepository, '2.0', 1, 'PASS', [baselineSet, securitySet]),
   release(releaseRepository, '1.11', 8, 'ERROR'),
@@ -906,6 +908,9 @@ const releaseFacts = [
     'api_key',
   ),
   release('github.com/acme/gadget', '1.0', 7, 'PASS'),
+  ...Array.from({ length: longHistorySize }, (_, index) =>
+    release(longHistoryRepository, `3.${index}`, 130 + index, 'PASS'),
+  ),
   ...Array.from({ length: 103 }, (_, index) =>
     release(
       `github.com/acme/project-${String(index + 1).padStart(3, '0')}`,
@@ -1148,6 +1153,10 @@ const deploymentFixtures = [
   ...Array.from({ length: 102 }, (_, index) => ({
     name: `test-${String(index + 1).padStart(3, '0')}`,
     fact: latestReleaseOf(releaseRepository),
+  })),
+  ...Array.from({ length: longHistorySize }, (_, index) => ({
+    name: `history-${String(index + 1).padStart(2, '0')}`,
+    fact: latestReleaseOf(longHistoryRepository),
   })),
 ]
 const currentDeployments = deploymentFixtures.map(

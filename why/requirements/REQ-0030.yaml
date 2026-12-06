@@ -17,7 +17,9 @@ description: >-
   repository, sender and evidence filters. Evidence matches the selected
   attestation's overall status or missing evidence. The corresponding cells
   offer filter buttons. The URL restores the filters, a change reloads from
-  the first page, and subsequent pages retain the same filters. An empty
+  the first page, and subsequent pages retain the same filters. With exactly
+  one repository filter the tab lists every release of that repository in
+  descending ledger receipt order instead of the newest one per repository. An empty
   filtered result invites the viewer to change the filters. The
   repository name opens the repository page of REQ-0033, which shows a release
   history table in descending ledger receipt order. Each version opens the

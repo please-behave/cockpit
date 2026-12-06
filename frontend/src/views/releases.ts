@@ -78,7 +78,11 @@ function needsAttention({ evidence }: ReleaseSummary) {
   )
 }
 
-function releaseRow(entry: ReleaseSummary, overview: boolean) {
+function releaseRow(
+  entry: ReleaseSummary,
+  overview: boolean,
+  history: boolean,
+) {
   const version = html`<pb-tooltip text-value external-trigger .description=${entry.version}>
     <a data-route href=${releasePath(entry.repository, entry.version)}>${entry.version}</a>
   </pb-tooltip>`
@@ -87,7 +91,7 @@ function releaseRow(entry: ReleaseSummary, overview: boolean) {
   const evidence = html`<pb-status-pill .status=${entry.evidence?.overall ?? 'No evidence'}></pb-status-pill>`
   const sets = html`<pb-rule-set-summary .sets=${entry.evidence?.completed_rule_sets ?? []}></pb-rule-set-summary>`
   return {
-    key: overview ? entry.repository : entry.version,
+    key: overview && !history ? entry.repository : entry.version,
     filters: overview
       ? {
           repository: { value: entry.repository },
@@ -117,6 +121,7 @@ function releaseRow(entry: ReleaseSummary, overview: boolean) {
 export function releaseTable(
   entries: ReleaseSummary[],
   label: 'Releases' | 'Release history',
+  history = false,
 ) {
   const overview = label === 'Releases'
   if (entries.length === 0) {
@@ -127,11 +132,12 @@ export function releaseTable(
     }></pb-empty-state>`
   }
   return html`<pb-data-table .label=${label} ?hide-caption=${overview} .columns=${overview ? overviewColumns : historyColumns}
-    .rows=${entries.map((entry) => releaseRow(entry, overview))} row-header-column="0"></pb-data-table>`
+    .rows=${entries.map((entry) => releaseRow(entry, overview, history))} row-header-column="0"></pb-data-table>`
 }
 
 interface ReleaseResults {
   search: string
+  history: boolean
   entries: ReleaseSummary[]
 }
 
@@ -178,18 +184,22 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
     const search = this.search ?? ''
     const { chips, query } = readFilters(search, filterFields)
     const q = [...query].slice(0, textLimit).join('')
-    const entries = await releases(null, signal, {
-      repository: filterValues(chips, 'repository'),
+    const repositories = filterValues(chips, 'repository')
+    const [history] = repositories.length === 1 ? repositories : []
+    const entries = await releases(history ?? null, signal, {
+      repository: repositories,
       sender: filterValues(chips, 'sender'),
       evidence: filterValues(chips, 'evidence'),
       ...(searchTerm.test(q) ? { q } : {}),
     })
-    entries.sort(
-      (a, b) =>
-        Number(needsAttention(b)) - Number(needsAttention(a)) ||
-        a.repository.localeCompare(b.repository),
-    )
-    return { search, entries }
+    if (history === undefined) {
+      entries.sort(
+        (a, b) =>
+          Number(needsAttention(b)) - Number(needsAttention(a)) ||
+          a.repository.localeCompare(b.repository),
+      )
+    }
+    return { search, history: history !== undefined, entries }
   }
 
   protected override content(results?: ReleaseResults) {
@@ -205,7 +215,7 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
       entries?.length === 0 && (chips.length > 0 || searchTerm.test(query))
     const table = noMatches
       ? html`<pb-empty-state heading="No matching releases" message="Try changing the filters."></pb-empty-state>`
-      : entries && releaseTable(entries, 'Releases')
+      : entries && releaseTable(entries, 'Releases', results?.history)
     return html`
       <pb-filter-bar label="Search and filter releases" .fields=${fields} .search=${search}></pb-filter-bar>
       ${table}

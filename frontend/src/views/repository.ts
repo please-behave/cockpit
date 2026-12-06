@@ -6,8 +6,8 @@ import {
   deployments,
   latestAttestations,
   type LatestSummary,
-  releases,
   repositoryOverview,
+  repositoryReleases,
   writeMonitoring,
   type CompletedRuleSet,
   type Deployment,
@@ -165,10 +165,19 @@ function attestationRow(summary: Summary) {
   }
 }
 
-function releaseHistory(entries: ReleaseSummary[]) {
+function seeAll(label: string, path: string, repository: string) {
+  const query = new URLSearchParams({ repository })
+  return html`<p class="see-all"><a data-route href=${`${path}?${query}`}>${label}</a></p>`
+}
+
+function releaseHistory(entries: ReleaseSummary[], repository: string) {
   return entries.length > 0
-    ? html`<p><a data-route href="/releases">All releases</a></p>
-      ${releaseTable(entries, 'Release history')}`
+    ? html`${releaseTable(entries.slice(0, visibleRows), 'Release history')}
+      ${
+        entries.length > visibleRows
+          ? seeAll('See all releases', '/releases', repository)
+          : nothing
+      }`
     : html`<p class="muted">No releases have been recorded for this repository.</p>`
 }
 
@@ -241,7 +250,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         .monitoring { justify-content: flex-end; max-inline-size: 56rem; }
         .monitoring .facts { flex: 0 1 auto; }
       }
-      .show-all { margin-block-start: var(--space-2); }
+      .show-all, .see-all { margin-block-start: var(--space-2); }
       form { display: grid; gap: var(--space-3); max-inline-size: var(--measure-prose); }
       .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
       fieldset { display: grid; gap: var(--space-2); margin: 0; padding: 0; min-inline-size: 0; }
@@ -275,7 +284,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     const { repository } = this
     const [recorded, latest, recent, current, completed, overview] =
       await Promise.all([
-        releases(repository, signal),
+        repositoryReleases(repository, visibleRows + 1, signal),
         latestAttestations(signal),
         attestationPage({ limit: historyLimit, repository }, signal),
         deployments(signal, repository),
@@ -324,7 +333,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       </section>
       <section aria-labelledby="releases">
         <h2 id="releases">Releases</h2>
-        ${data ? releaseHistory(data.releases) : nothing}
+        ${data ? releaseHistory(data.releases, this.repository) : nothing}
       </section>
       <section aria-labelledby="deployments">
         <h2 id="deployments">Deployments</h2>
@@ -488,10 +497,15 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     if (entries.length === 0) {
       return html`<p class="muted">No deployments have been recorded for this repository.</p>`
     }
-    const rows = this.visible('deployments', entries)
-    return html`<p><a data-route href="/deployments">All deployments</a></p>
-      ${repositoryDeploymentTable(rows, (entry) => evidenceStatus(entry) === 'PASS')}
-      ${this.showAll('deployments', entries.length)}`
+    return html`${repositoryDeploymentTable(
+      entries.slice(0, visibleRows),
+      (entry) => evidenceStatus(entry) === 'PASS',
+    )}
+      ${
+        entries.length > visibleRows
+          ? seeAll('See all deployments', '/deployments', this.repository)
+          : nothing
+      }`
   }
 
   private attestations({ heads, recent }: RepositoryData) {
