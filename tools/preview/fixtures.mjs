@@ -1802,6 +1802,8 @@ export const reviewTargets = {
   repositoryOtherHost: `?${new URLSearchParams({ repository: 'gitlab.com/acme/elsewhere' })}`,
   repositoryLenient: `?${new URLSearchParams({ repository: 'github.com/acme/stale-sync' })}`,
   repositoryIgnored: `?${new URLSearchParams({ repository: 'github.com/acme/never-synced' })}`,
+  repositoryPending: `?${new URLSearchParams({ repository: 'github.com/acme/pending' })}`,
+  repositoryNeverIntegrated: `?${new URLSearchParams({ repository: 'github.com/acme/no-records' })}`,
   repositoryArchived: `?${new URLSearchParams({ repository: archivedRepository })}`,
   commit: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: commitId })}`,
   commitUnknown: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: sha('f') })}`,

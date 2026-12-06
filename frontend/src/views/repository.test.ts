@@ -13,6 +13,7 @@ import {
 import { ruleSetListStyles } from '../components/pb-rule-set-summary'
 import type { RuleSetSummary } from '../components/pb-rule-set-summary'
 import type { StatusPill } from '../components/pb-status-pill'
+import { stateExplanations, stateLabels } from '../repository-health'
 import { releasePath, repositoryPath, routeFor, ruleSetPath } from './router'
 import type { RepositoryView } from './repository'
 
@@ -484,11 +485,19 @@ function monitoringSection(root: ShadowRoot) {
   return root.querySelector('section[aria-labelledby="monitoring"]')!
 }
 
-function summary(root: ShadowRoot) {
-  return monitoringSection(root)
-    .querySelector('p.summary')!
-    .textContent!.trim()
-    .replace(/\s+/gu, ' ')
+function pairs(root: ShadowRoot) {
+  const list = monitoringSection(root).querySelector('pb-key-value')!
+  return Object.fromEntries(
+    [...list.shadowRoot!.querySelectorAll('dl > div')].map((pair) => [
+      pair.querySelector('dt')!.textContent!.trim(),
+      pair.querySelector('dd')!.textContent!.trim().replace(/\s+/gu, ' '),
+    ]),
+  )
+}
+
+function note(root: ShadowRoot) {
+  const element = monitoringSection(root).querySelector('p.note')
+  return element ? element.textContent.trim().replace(/\s+/gu, ' ') : undefined
 }
 
 function edit(root: ShadowRoot) {
@@ -497,20 +506,30 @@ function edit(root: ShadowRoot) {
     .click()
 }
 
-test('shows one muted line with status and mode, and the setting when not full', async () => {
+test('shows Health, Evidence and Monitoring as labeled pairs, and the note only when not monitored', async () => {
   const full = await open(repositoryPath(repository))
-  const line = monitoringSection(full.root).querySelector('p.summary')!
-  expect(line.classList.contains('muted')).toBe(true)
-  expect(summary(full.root)).toBe('Status Current · Mode Full')
-  expect(line.querySelector<StatusPill>('pb-status-pill')!.status).toBe('PASS')
+  const section = monitoringSection(full.root)
+  expect(pairs(full.root)).toEqual({
+    Health: expect.any(String),
+    Evidence: `Current${stateExplanations.current}`,
+    Monitoring: 'Monitored',
+  })
   expect(
-    monitoringSection(full.root).querySelector('form')?.closest('dialog'),
-  ).not.toBeNull()
+    section
+      .querySelector('pb-key-value')!
+      .shadowRoot!.querySelector<StatusPill>('pb-status-pill')!.status,
+  ).toBe('PASS')
+  expect(note(full.root)).toBeUndefined()
+  expect(section.querySelector('form')?.closest('dialog')).not.toBeNull()
   full.app.remove()
 
   const lenient = await open(monitoringPath('stale-sync'))
-  expect(summary(lenient.root)).toMatch(
-    /^Status Unknown · Mode Lenient · Note Not part of the release process · Set by Ada Lovelace ·/u,
+  expect(pairs(lenient.root).Monitoring).toBe('Lenient')
+  expect(pairs(lenient.root).Evidence).toBe(
+    `Unknown${stateExplanations.unknown}`,
+  )
+  expect(note(lenient.root)).toMatch(
+    /^Note: Not part of the release process · Set by Ada Lovelace ·/u,
   )
   expect(
     monitoringSection(lenient.root)
@@ -521,7 +540,19 @@ test('shows one muted line with status and mode, and the setting when not full',
   lenient.app.remove()
 
   const ignored = await open(monitoringPath('never-synced'))
-  expect(summary(ignored.root)).toMatch(/^Status Unknown · Mode Ignored/u)
+  expect(pairs(ignored.root).Monitoring).toBe('Ignored')
+  expect(note(ignored.root)).toMatch(/^Note: /u)
+})
+
+test.each([
+  ['pending', 'pending'],
+  ['widget', 'overdue'],
+  ['no-records', 'never_integrated'],
+] as const)('explains the %s evidence state', async (name, state) => {
+  const { root } = await open(monitoringPath(name))
+  expect(pairs(root).Evidence).toBe(
+    `${stateLabels[state]}${stateExplanations[state]}`,
+  )
 })
 
 test('opens the dialog from a pencil button with an accessible name', async () => {
@@ -633,7 +664,7 @@ test('sets a mode with its note through the write route, closes the dialog and a
   })
 })
 
-test('choosing Full clears the setting without a note', async () => {
+test('choosing Monitored clears the setting without a note', async () => {
   const write = vi.fn(() => new Response(null, { status: 204 }))
   const { app, root } = await open(monitoringPath('stale-sync'), write)
   const { view } = await fillOpen(app, root, 'full')

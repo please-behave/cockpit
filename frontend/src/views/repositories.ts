@@ -20,6 +20,7 @@ import {
   compareText,
   healthStatuses,
   repositoryHealth,
+  monitoringLabels,
   stateLabels,
 } from '../repository-health'
 import { CockpitView } from './cockpit-view'
@@ -73,7 +74,12 @@ const filterFields: FilterField[] = [
     fixed: Object.keys(stateLabels),
     label: (value) => stateLabels[value as keyof typeof stateLabels] ?? value,
   },
-  { key: 'monitoring', fixed: ['full', 'lenient', 'ignored'] },
+  {
+    key: 'monitoring',
+    fixed: Object.keys(monitoringLabels),
+    label: (value) =>
+      monitoringLabels[value as keyof typeof monitoringLabels] ?? value,
+  },
   { key: 'archived', fixed: ['true', 'false'], preset: ['false'], max: 1 },
 ]
 

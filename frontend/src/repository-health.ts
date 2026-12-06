@@ -53,6 +53,23 @@ export const stateLabels = {
   unknown: 'Unknown',
 } satisfies Record<RepositoryOverviewEntry['state'], string>
 
+export const stateExplanations = {
+  current: 'The latest head has direct check evidence.',
+  pending:
+    'The latest head has no direct evidence yet and the grace period has not elapsed.',
+  overdue:
+    'The latest head has no direct evidence and the grace period has elapsed.',
+  never_integrated: 'No attestation contains a check.',
+  unknown:
+    'No recent sync covers this repository, or no head has been observed.',
+} satisfies Record<RepositoryOverviewEntry['state'], string>
+
+export const monitoringLabels = {
+  full: 'Monitored',
+  lenient: 'Lenient',
+  ignored: 'Ignored',
+} satisfies Record<RepositoryOverviewEntry['monitoring'], string>
+
 function compareCodePoints(left: string, right: string): number {
   const rightCharacters = right[Symbol.iterator]()
   for (const character of left) {

@@ -31,9 +31,13 @@ import { dialogStyles } from '../styles/dialog'
 import '../components/pb-status-pill'
 import '../components/pb-relative-time'
 import '../components/pb-time'
+import '../components/pb-key-value'
+import type { KeyValueItem } from '../components/pb-key-value'
 import {
   healthStatuses,
+  monitoringLabels,
   repositoryHealth,
+  stateExplanations,
   stateLabels,
 } from '../repository-health'
 import { CockpitView } from './cockpit-view'
@@ -100,14 +104,18 @@ const latestColumns: DataTableColumn<AttestationRow>[] = [
 type Monitoring = RepositoryOverviewEntry['monitoring']
 
 const monitoringModes = [
-  ['full', 'Full', 'Every check and evidence rule applies.'],
-  ['lenient', 'Lenient', 'A head without direct evidence is no finding.'],
-  ['ignored', 'Ignored', 'The repository appears in no dashboard finding.'],
+  ['full', monitoringLabels.full, 'Every check and evidence rule applies.'],
+  [
+    'lenient',
+    monitoringLabels.lenient,
+    'A head without direct evidence is no finding.',
+  ],
+  [
+    'ignored',
+    monitoringLabels.ignored,
+    'The repository appears in no dashboard finding.',
+  ],
 ] as const satisfies readonly (readonly [Monitoring, string, string])[]
-
-const monitoringLabels = Object.fromEntries(
-  monitoringModes.map(([mode, label]) => [mode, label]),
-) as Record<Monitoring, string>
 
 const noteMissing = 'Enter a note that says why this mode applies.'
 const failures: Partial<Record<ApiError['code'], string>> = {
@@ -164,6 +172,19 @@ function releaseHistory(entries: ReleaseSummary[]) {
     : html`<p class="muted">No releases have been recorded for this repository.</p>`
 }
 
+function monitoringNote(entry: RepositoryOverviewEntry) {
+  const setBy = entry.monitoring_set_by_name ?? entry.monitoring_set_by
+  return html`<p class="note muted">Note: ${entry.monitoring_note ?? ''}${
+    setBy
+      ? html` · Set by ${setBy}${
+          entry.monitoring_set_at
+            ? html` · <pb-time .value=${entry.monitoring_set_at}></pb-time>`
+            : nothing
+        }`
+      : nothing
+  }</p>`
+}
+
 export class RepositoryView extends CockpitView<RepositoryData> {
   static override properties = {
     repository: { attribute: false },
@@ -181,18 +202,45 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     dialogStyles,
     css`
     @layer components {
-      .canonical {
-        margin-block: var(--space-2) 0;
-        overflow-wrap: anywhere;
-      }
+      .canonical { margin: 0; overflow-wrap: anywhere; }
       section { margin-block-start: var(--space-6); }
       h2 { margin-block: 0 var(--space-2); }
       pb-data-table::part(execution-point) { min-inline-size: 10ch; }
       pb-data-table + pb-data-table { margin-block-start: var(--space-4); }
-      .monitoring { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-start: var(--space-4); }
-      .monitoring p { margin: 0; }
-      .monitoring .summary { flex: 0 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
-      .monitoring [role='status'] { flex-basis: 100%; }
+      .headline {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas: 'name badge' 'link link' 'monitoring monitoring';
+        align-items: center;
+        align-content: start;
+        justify-content: start;
+        gap: var(--space-2) var(--space-3);
+      }
+      .headline > h1 { grid-area: name; }
+      .headline > pb-badge { grid-area: badge; justify-self: start; }
+      .canonical { grid-area: link; }
+      .monitoring {
+        grid-area: monitoring;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: start;
+        gap: var(--space-2);
+        min-inline-size: 0;
+      }
+      .monitoring .facts { flex: 1 1 18rem; min-inline-size: 0; }
+      .monitoring .facts pb-key-value { inline-size: min(100%, 52rem); }
+      .monitoring .note { margin-block: var(--space-3) 0; overflow-wrap: anywhere; }
+      .monitoring [role='status'] { flex-basis: 100%; margin: 0; }
+      @media (min-width: 64rem) {
+        .headline {
+          grid-template-columns: auto auto minmax(0, 1fr) auto;
+          grid-template-areas: 'name badge . monitoring' 'link link . monitoring';
+          grid-template-rows: auto 1fr;
+          align-items: start;
+        }
+        .monitoring { justify-content: flex-end; max-inline-size: 56rem; }
+        .monitoring .facts { flex: 0 1 auto; }
+      }
       .show-all { margin-block-start: var(--space-2); }
       form { display: grid; gap: var(--space-3); max-inline-size: var(--measure-prose); }
       .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -253,21 +301,23 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   protected override headingExtra(data?: RepositoryData) {
-    return data?.entry?.archived
-      ? html`<pb-badge tone="neutral">Archived</pb-badge>`
-      : nothing
-  }
-
-  protected override content(data?: RepositoryData) {
     const url = githubRepositoryUrl(this.repository)
-    return html`
+    return html`${
+      data?.entry?.archived
+        ? html`<pb-badge tone="neutral">Archived</pb-badge>`
+        : nothing
+    }
       <p class="canonical muted">${
         url
           ? html`<a href=${url} target="_blank" rel="noopener noreferrer">${this.repository}
               <pb-icon name="external-link"></pb-icon><span class="assistive">(opens in a new tab)</span></a>`
           : this.repository
       }</p>
-      ${data?.entry ? this.monitoring(data.entry) : nothing}
+      ${data?.entry ? this.monitoring(data.entry) : nothing}`
+  }
+
+  protected override content(data?: RepositoryData) {
+    return html`
       <section aria-labelledby="completed-rule-sets">
         <h2 id="completed-rule-sets">Completed Rule Sets</h2>
         ${data ? this.ruleSets(data.completedSets) : nothing}
@@ -289,25 +339,25 @@ export class RepositoryView extends CockpitView<RepositoryData> {
 
   private monitoring(entry: RepositoryOverviewEntry) {
     const status = healthStatuses[repositoryHealth(entry)]
-    const setBy = entry.monitoring_set_by_name ?? entry.monitoring_set_by
     const saved = this.outcome?.kind === 'saved'
+    const items: KeyValueItem[] = [
+      {
+        term: 'Health',
+        description: html`<pb-status-pill .status=${status.outcome}></pb-status-pill>`,
+      },
+      {
+        term: 'Evidence',
+        description: html`<div>${stateLabels[entry.state]}</div><small>${stateExplanations[entry.state]}</small>`,
+      },
+      { term: 'Monitoring', description: monitoringLabels[entry.monitoring] },
+    ]
     return html`
       <section class="monitoring" aria-labelledby="monitoring">
         <h2 id="monitoring" class="assistive">Monitoring</h2>
-        <p class="summary muted">Status <pb-status-pill .status=${status.outcome}></pb-status-pill> ${stateLabels[entry.state]}
-          · Mode ${monitoringLabels[entry.monitoring]}${
-            entry.monitoring === 'full'
-              ? nothing
-              : html` · Note ${entry.monitoring_note ?? ''}${
-                  setBy
-                    ? html` · Set by ${setBy}${
-                        entry.monitoring_set_at
-                          ? html` · <pb-time .value=${entry.monitoring_set_at}></pb-time>`
-                          : nothing
-                      }`
-                    : nothing
-                }`
-          }</p>
+        <div class="facts">
+          <pb-key-value .items=${items}></pb-key-value>
+          ${entry.monitoring === 'full' ? nothing : monitoringNote(entry)}
+        </div>
         <button type="button" class="icon-control" aria-label="Edit monitoring"
           aria-haspopup="dialog" @click=${this.openDialog}><pb-icon name="edit"></pb-icon></button>
         ${saved ? html`<p id="monitoring-outcome" role="status">${this.outcome?.message}</p>` : nothing}
@@ -351,7 +401,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         <form novalidate @submit=${(event: SubmitEvent) => this.submit(event, entry)}>
           <h2 id="monitoring-title">Edit monitoring</h2>
           <fieldset>
-            <legend>Monitoring mode</legend>
+            <legend>Monitoring</legend>
             ${monitoringModes.map(
               ([value, label, hint]) => html`
               <div class="mode">

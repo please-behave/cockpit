@@ -5,17 +5,23 @@ description: >-
   The repository page of REQ-0033 reads the repository's entry from the
   overview of CON-0014 with archived repositories included. An archived
   repository shows an "Archived" chip next to the heading; other repositories
-  show none. A Monitoring section shows one muted line with the derived status of
-  REQ-0019 and its state label, unchanged for every monitoring mode, and the
-  monitoring mode. When the mode is not full the line also shows the note and
-  who set it, with the time in the viewer's local time and the exact time on
-  demand under DEC-0022. Nothing is edited inline: an icon button with the
+  show none. The page header holds the name and the repository link on one
+  side and the monitoring block beside them on wide viewports; it stacks them
+  on narrow ones, and no row holds a single short item across the full width.
+  The block shows three labeled values, each under its own key: Health with the
+  derived status of REQ-0019, Evidence with the state label of that status and a
+  visible one-sentence explanation of the state from the state table of
+  CON-0014, and Monitoring with the setting Monitored, Lenient or Ignored. The
+  three kinds stay distinct and the state label is unchanged for every setting.
+  When the setting is not Monitored, a line below the values and set apart from
+  them shows the note and who set it, with the time in the viewer's local time
+  and the exact time on demand under DEC-0022. Nothing is edited inline: an icon button with the
   accessible name "Edit monitoring" opens a modal dialog. It closes with
   Escape or Cancel, discards unsaved changes and returns focus to the button.
-  The dialog sets the mode to Full, Lenient or Ignored. Lenient and Ignored
-  show a note field and need a note that is not blank and has at most 1000
+  The dialog sets the setting to Monitored, Lenient or Ignored. Lenient and
+  Ignored show a note field and need a note that is not blank and has at most 1000
   characters; the dialog reports a missing note next to the field before
-  contacting the cockpit and moves focus to it. Choosing Full clears the
+  contacting the cockpit and moves focus to it. Choosing Monitored clears the
   setting together with its note. The dialog submits through the write route
   of REQ-0040 and reports any failure as an alert inside the open dialog. On
   success it closes, the page announces the result as a status and shows the

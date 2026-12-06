@@ -98,6 +98,8 @@ test('the manifest covers every router pattern with a working fixture address', 
       const monitoringOnly = [
         reviewTargets.repositoryLenient,
         reviewTargets.repositoryIgnored,
+        reviewTargets.repositoryPending,
+        reviewTargets.repositoryNeverIntegrated,
         reviewTargets.repositoryArchived,
       ].some((target) => path.endsWith(target))
       if (!monitoringOnly) {
