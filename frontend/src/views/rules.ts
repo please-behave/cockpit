@@ -20,10 +20,15 @@ import {
 } from '../components/filter-state'
 import '../components/pb-data-table'
 import type { DataTableColumn } from '../components/pb-data-table'
+import '../components/pb-badge'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
 import { versionedName } from '../components/pb-rule-set-chip'
 import '../components/pb-status-pill'
+import {
+  archivedExplanations,
+  explainValue,
+} from '../components/value-explanations'
 import { CockpitView } from './cockpit-view'
 import { rulePath, ruleSetPath } from './router'
 
@@ -50,7 +55,10 @@ const complianceConcurrency = 6
 const ruleFilters: readonly FilterField[] = [
   { key: 'kind', fixed: ['check', 'review'] },
   { key: 'scope', fixed: ['set', 'local'] },
+  { key: 'archived', fixed: ['true', 'false'], preset: ['false'], max: 1 },
 ]
+const searchDelay = 300
+const maxSearchTermLength = 256
 
 interface RuleGroup {
   key: string
@@ -62,9 +70,35 @@ type SetGroup = RuleGroup & {
   repositories: string[]
   incomplete: boolean
 }
+type TermMatches = Map<string, Map<string, RegisteredRule>>
 interface Registry {
   sets: SetGroup[]
   local: RuleGroup[]
+  /** Per search term, the newest matching version of each rule across all registered versions. */
+  matches: TermMatches
+}
+interface RuleHit {
+  rule: RegisteredRule
+  /** The version a search found; the rule itself unless only an older version matched. */
+  shown: RegisteredRule
+}
+interface GroupHits {
+  group: RuleGroup | SetGroup
+  hits: RuleHit[]
+}
+
+function ruleKey({ source, path, id }: RegisteredRule) {
+  return JSON.stringify([source, path, id])
+}
+
+function versionOrder(version: string) {
+  return version.split('.').map(Number)
+}
+
+function newer(left: string, right: string) {
+  const [leftMajor = 0, leftMinor = 0] = versionOrder(left)
+  const [rightMajor = 0, rightMinor = 0] = versionOrder(right)
+  return leftMajor - rightMajor || leftMinor - rightMinor
 }
 
 function cursorFor({ source, path, id, version, scan }: RegistryCursor) {
@@ -110,12 +144,49 @@ async function readPages<T extends RegistryCursor>(
   }
 }
 
+function matchRule(
+  rule: RegisteredRule,
+  terms: string[],
+  matches: TermMatches,
+): RuleHit | undefined {
+  let older: RegisteredRule | undefined
+  for (const term of terms) {
+    const newestFields = [rule.name, rule.id, rule.source]
+    if (newestFields.some((field) => field?.toLowerCase().includes(term))) {
+      continue
+    }
+    const found = matches.get(term)?.get(ruleKey(rule))
+    if (!found) {
+      return undefined
+    }
+    if (
+      found.version !== rule.version &&
+      (!older || newer(found.version, older.version) > 0)
+    ) {
+      older = found
+    }
+  }
+  return { rule, shown: older ?? rule }
+}
+
+interface GroupSearch {
+  terms: string[]
+  kinds: string[]
+  archived: string[]
+  matches: TermMatches
+}
+
 function matchingGroups(
   groups: (RuleGroup | SetGroup)[],
-  terms: string[],
-  kinds: string[],
-) {
+  { terms, kinds, archived, matches }: GroupSearch,
+): GroupHits[] {
   return groups.flatMap((group) => {
+    if (
+      'set' in group &&
+      !matchesFilter(archived, String(group.set.archived))
+    ) {
+      return []
+    }
     const fields =
       'set' in group
         ? [group.label, group.set.id, group.set.source, ...group.repositories]
@@ -124,19 +195,43 @@ function matchingGroups(
     const unmatched = terms.filter(
       (term) => !groupFields.some((field) => field.includes(term)),
     )
-    const rules = group.rules.filter((rule) => {
-      if (!matchesFilter(kinds, rule.kind)) {
-        return false
-      }
-      const ruleFields = [rule.name, rule.id, rule.source]
-      return unmatched.every((term) =>
-        ruleFields.some((field) => field?.toLowerCase().includes(term)),
-      )
-    })
-    return rules.length > 0 || (kinds.length === 0 && unmatched.length === 0)
-      ? [{ ...group, rules }]
+    const hits = group.rules.flatMap((rule) =>
+      matchesFilter(kinds, rule.kind) &&
+      ('set' in group || matchesFilter(archived, String(rule.archived)))
+        ? (matchRule(rule, unmatched, matches) ?? [])
+        : [],
+    )
+    return hits.length > 0 ||
+      (group.rules.length === 0 && kinds.length === 0 && unmatched.length === 0)
+      ? [{ group, hits }]
       : []
   })
+}
+
+async function readTermMatches(
+  terms: string[],
+  signal: AbortSignal,
+): Promise<TermMatches> {
+  const entries = await Promise.all(
+    terms.map(async (term) => {
+      const found = await readPages(
+        (before, pageSignal) => registeredRules(before, pageSignal, term),
+        signal,
+      )
+      return [
+        term,
+        new Map(found.map((rule) => [ruleKey(rule), rule])),
+      ] as const
+    }),
+  )
+  return new Map(entries)
+}
+
+function searchedTerms(search: string | undefined) {
+  const { query } = readFilters(search ?? '', ruleFilters)
+  return [...new Set(searchTerms(query))].filter(
+    (term) => term.length <= maxSearchTermLength,
+  )
 }
 
 export class RulesView extends CockpitView<Registry> {
@@ -183,6 +278,62 @@ export class RulesView extends CockpitView<Registry> {
   private setLimit = visibleBatch
   private localLimit = visibleBatch
   private readonly ruleLimits = new Map<string, number>()
+  private registry: Registry | undefined
+  private scheduledTerms = ''
+  private searchTimer: number | undefined
+  private searchRequest: AbortController | undefined
+  private searchFailed = false
+
+  override disconnectedCallback() {
+    window.clearTimeout(this.searchTimer)
+    this.searchRequest?.abort()
+    super.disconnectedCallback()
+  }
+
+  protected override updated() {
+    super.updated()
+    this.readMissingTerms()
+  }
+
+  /** A new search term reads the registered versions it matches once typing pauses. */
+  private readMissingTerms() {
+    const { registry } = this
+    const missing = registry
+      ? searchedTerms(this.search).filter((term) => !registry.matches.has(term))
+      : []
+    const scheduled = missing.join('\n')
+    if (!registry || scheduled === this.scheduledTerms) {
+      return
+    }
+    this.scheduledTerms = scheduled
+    this.searchFailed = false
+    window.clearTimeout(this.searchTimer)
+    this.searchRequest?.abort()
+    if (missing.length === 0) {
+      this.requestUpdate()
+      return
+    }
+    const request = new AbortController()
+    this.searchRequest = request
+    this.searchTimer = window.setTimeout(async () => {
+      let found: TermMatches
+      try {
+        found = await readTermMatches(missing, request.signal)
+      } catch {
+        if (request.signal.aborted) {
+          return
+        }
+        this.searchFailed = true
+        found = new Map(missing.map((term) => [term, new Map()]))
+      }
+      for (const [term, matches] of found) {
+        registry.matches.set(term, matches)
+      }
+      this.scheduledTerms = ''
+      this.requestUpdate()
+    }, searchDelay)
+    this.requestUpdate()
+  }
 
   protected override heading() {
     return 'Registered rules'
@@ -192,9 +343,10 @@ export class RulesView extends CockpitView<Registry> {
     const controller = new AbortController()
     const request = AbortSignal.any([signal, controller.signal])
     try {
-      const [sets, rules] = await Promise.all([
+      const [sets, rules, matches] = await Promise.all([
         readPages(registeredRuleSets, request),
         readPages(registeredRules, request),
+        readTermMatches(searchedTerms(this.search), request),
       ])
       const groups = new Map<string, SetGroup>()
       for (const set of sets) {
@@ -247,12 +399,14 @@ export class RulesView extends CockpitView<Registry> {
             }),
         )
       }
-      return {
+      this.registry = {
         sets: setGroups,
         local: [...local.values()].sort((a, b) =>
           a.label.localeCompare(b.label),
         ),
+        matches,
       }
+      return this.registry
     } catch (error) {
       // The ledger can reject a cursor when an earlier registration becomes visible mid-scan.
       if (error instanceof ApiError && error.code === 'invalid_query') {
@@ -272,17 +426,25 @@ export class RulesView extends CockpitView<Registry> {
     }
   }
 
-  private renderGroup(group: RuleGroup | SetGroup, open: boolean) {
+  private renderGroup({ group, hits }: GroupHits, open: boolean) {
     const setGroup = 'set' in group ? group : undefined
     const ruleLimit = this.ruleLimits.get(group.key) ?? visibleBatch
-    const rows = group.rules.slice(0, ruleLimit).map((rule) => {
-      const href = rulePath(rule)
+    const rows = hits.slice(0, ruleLimit).map(({ rule, shown }) => {
+      const href = rulePath(shown, shown === rule ? undefined : shown.version)
       return {
         key: href,
         cells: [
-          html`<a data-route href=${href}>${versionedName(rule.name || rule.id, rule.version)}</a>`,
-          rule.owner ?? '—',
-          rule.description ?? '',
+          html`<a data-route href=${href}>${versionedName(shown.name || shown.id, shown.version)}</a>${
+            shown === rule
+              ? nothing
+              : html` <span class="muted">Not the newest version; the newest is ${rule.version}.</span>`
+          }${
+            rule.archived
+              ? html` ${explainValue(html`<pb-badge>Archived</pb-badge>`, archivedExplanations, 'Rule')}`
+              : nothing
+          }`,
+          shown.owner ?? '—',
+          shown.description ?? '',
         ],
       }
     })
@@ -300,6 +462,7 @@ export class RulesView extends CockpitView<Registry> {
             <span class="facts">
               <span>${countLabel(setGroup.set.member_count, 'rule', 'rules')}</span>
               <span>${countLabel(setGroup.repositories.length, 'repository', 'repositories')}</span>
+              ${setGroup.set.archived ? html`<pb-badge>Archived</pb-badge>` : nothing}
               ${setGroup.incomplete ? html`<pb-status-pill status="Repository not compliant"></pb-status-pill>` : nothing}
             </span>
           `
@@ -307,6 +470,7 @@ export class RulesView extends CockpitView<Registry> {
           }
         </summary>
         <div class="group-content">
+          ${setGroup?.set.archived ? html`<p>${archivedExplanations['Rule Set']}</p>` : nothing}
           ${setGroup?.set.description ? html`<p>${setGroup.set.description}</p>` : nothing}
           ${
             rows.length > 0
@@ -317,7 +481,7 @@ export class RulesView extends CockpitView<Registry> {
               : html`<p>No matching latest rule registrations.</p>`
           }
           ${
-            ruleLimit < group.rules.length
+            ruleLimit < hits.length
               ? html`
             <button class="more" type="button" aria-label=${`Show more rules in ${group.label}`}
               @click=${() => {
@@ -341,15 +505,23 @@ export class RulesView extends CockpitView<Registry> {
     const terms = searchTerms(query)
     const kinds = filterValues(chips, 'kind')
     const scopes = filterValues(chips, 'scope')
+    const groupSearch = {
+      terms,
+      kinds,
+      archived: filterValues(chips, 'archived'),
+      matches: data.matches,
+    }
     const sets = matchesFilter(scopes, 'set')
-      ? matchingGroups(data.sets, terms, kinds)
+      ? matchingGroups(data.sets, groupSearch)
       : []
     const local = matchesFilter(scopes, 'local')
-      ? matchingGroups(data.local, terms, kinds)
+      ? matchingGroups(data.local, groupSearch)
       : []
     return html`
       <pb-filter-bar label="Search and filter rules" .fields=${ruleFilters} .search=${search}></pb-filter-bar>
       <p class="assistive" role="status">${countLabel(sets.length + local.length, 'matching group', 'matching groups')}</p>
+      ${this.scheduledTerms ? html`<p role="status">Searching older versions…</p>` : nothing}
+      ${this.searchFailed ? html`<p role="status">Older versions could not be searched. Showing the newest versions only.</p>` : nothing}
       ${
         sets.length > 0 || local.length > 0
           ? nothing
@@ -369,8 +541,8 @@ export class RulesView extends CockpitView<Registry> {
             terms.join(' '),
             repeat(
               sets.slice(0, this.setLimit),
-              (group) => group.key,
-              (group) => this.renderGroup(group, terms.length > 0),
+              (entry) => entry.group.key,
+              (entry) => this.renderGroup(entry, terms.length > 0),
             ),
           )}
           ${
@@ -394,8 +566,8 @@ export class RulesView extends CockpitView<Registry> {
             terms.join(' '),
             repeat(
               local.slice(0, this.localLimit),
-              (group) => group.key,
-              (group) => this.renderGroup(group, terms.length > 0),
+              (entry) => entry.group.key,
+              (entry) => this.renderGroup(entry, terms.length > 0),
             ),
           )}
           ${

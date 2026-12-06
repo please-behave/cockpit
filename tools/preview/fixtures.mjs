@@ -130,6 +130,14 @@ const rules = [
       knowledge: { purpose: 'Keep the change within its intended scope.' },
     },
   ),
+  rule('check', 'checks/style', 'indentation-style', ['1.0', '2.0'], {
+    name: 'Indentation style',
+    description: 'Checks the indentation of source files.',
+  }),
+  rule('check', 'checks/retired', 'retired-check', ['1.0'], {
+    name: 'Retired check',
+    description: 'Belongs to a Rule Set that no repository binds any more.',
+  }),
   rule('check', 'checks/sample', 'sample-b', ['1.0'], {
     name: 'Tie at page boundary',
   }),
@@ -144,7 +152,7 @@ const rules = [
       description: 'Parse the repository scripts.',
     }),
   ),
-  ...Array.from({ length: 92 }, (_, index) => {
+  ...Array.from({ length: 90 }, (_, index) => {
     const number = String(index + 1).padStart(2, '0')
     return rule('check', 'checks/sample', `sample-${number}`, ['1.0'], {
       name: `Sample rule ${number}`,
@@ -176,6 +184,10 @@ function rule(
     registered_at: `2026-0${index + 1}-1${index}T09:30:00Z`,
   }))
 }
+
+// Only the first version mentions tabulators, so a search finds it through an older version.
+rules.find(([first]) => first.id === 'indentation-style')[0].description =
+  'Rejects tabulator characters in source files.'
 
 const identity = (path, id, version) => ({
   source: ruleSource,
@@ -591,6 +603,18 @@ const sets = [
     },
     members: [],
   },
+  {
+    registration: {
+      source: ruleSource,
+      path: 'sets/retired',
+      id: 'retired',
+      version: '1.0',
+      name: 'Retired set',
+    },
+    members: ['retired-check'],
+    description: 'Replaced by the repository baseline.',
+    archived: true,
+  },
 ]
 const setScan = {
   through: Date.UTC(2026, 10, 25) * 1000,
@@ -598,6 +622,9 @@ const setScan = {
 }
 const nonPassingRule = rules
   .find(([rule]) => rule.id === 'design-review')
+  .at(-1)
+const removedFromBaseline = rules
+  .find(([rule]) => rule.id === 'indentation-style')
   .at(-1)
 const failedBaseline = {
   repository: 'github.com/acme/failed-baseline',
@@ -642,7 +669,7 @@ const setHistories = sets.map(({ registration, members, description }) => {
     return [
       setVersion(
         originalBaseline,
-        [nonPassingRule],
+        [nonPassingRule, removedFromBaseline],
         'Early baseline for shared reviews.',
         {
           purpose: 'Establish the first review checks.',
@@ -760,37 +787,115 @@ const scan = {
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 const displayName = (rule) => (rule.name ?? rule.id).toLowerCase()
 const setSummaries = sets
-  .map(({ registration, members, description }) => ({
+  .map(({ registration, members, description, archived = false }) => ({
     ...registration,
     member_count: members.length,
+    archived,
     scan: setScan,
     ...(description ? { description } : {}),
   }))
   .sort((a, b) => compare(displayName(a), displayName(b)))
-const ruleSummaries = rules
-  .map((versions) => versions.at(-1))
-  .map(({ source, path, id, version, kind, name, description, owner }) => ({
+
+const setIdentityKey = ({ source, path, id }) =>
+  JSON.stringify([source, path, id])
+const archivedSets = new Set(
+  sets
+    .filter(({ archived }) => archived)
+    .map(({ registration }) => setIdentityKey(registration)),
+)
+const sameRule = (left, right) =>
+  left.source === right.source &&
+  left.path === right.path &&
+  left.id === right.id
+
+// A rule is archived once it was in some Rule Set version but its newest version is in no live one.
+function ruleArchived(newest) {
+  const registrations = setHistories.flat()
+  const memberOf = (set) => set.members.filter((m) => sameRule(m, newest))
+  return (
+    registrations.some((set) => memberOf(set).length > 0) &&
+    !registrations.some(
+      (set) =>
+        !archivedSets.has(setIdentityKey(set)) &&
+        memberOf(set).some((m) => m.version === newest.version),
+    )
+  )
+}
+
+function ruleSummary(version, newest, archived) {
+  const { source, path, id, kind, name, description, owner } = version
+  return {
     source,
     path,
     id,
-    version,
+    version: version.version,
     kind,
     scan,
-    rule_sets: sets
-      .filter((set) => source === ruleSource && set.members.includes(id))
-      .map((set) => set.registration)
-      .sort((a, b) => compare(a.path, b.path)),
+    archived,
+    rule_sets:
+      version === newest
+        ? sets
+            .filter((set) => source === ruleSource && set.members.includes(id))
+            .map((set) => set.registration)
+            .sort((a, b) => compare(a.path, b.path))
+        : [],
+    ...(version === newest ? {} : { latest_version: newest.version }),
     ...(name ? { name } : {}),
     ...(description ? { description } : {}),
     ...(owner === undefined ? {} : { owner }),
-  }))
-  .sort(
-    (a, b) =>
-      compare(displayName(a), displayName(b)) ||
-      compare(a.source, b.source) ||
-      compare(a.path, b.path) ||
-      compare(a.id, b.id),
+  }
+}
+
+// Without a term a rule is summarized by its newest version; with one, by the newest version that contains it.
+function ruleSummaries(term) {
+  return rules
+    .flatMap((versions) => {
+      const newest = versions.at(-1)
+      const found =
+        term === null
+          ? newest
+          : versions.findLast((version) =>
+              [version.name, version.id, version.description].some((field) =>
+                field?.toLowerCase().includes(term),
+              ),
+            )
+      return found ? [ruleSummary(found, newest, ruleArchived(newest))] : []
+    })
+    .sort(
+      (a, b) =>
+        compare(displayName(a), displayName(b)) ||
+        compare(a.source, b.source) ||
+        compare(a.path, b.path) ||
+        compare(a.id, b.id),
+    )
+}
+
+function archivedFilter(params) {
+  const value = params.get('include_archived')
+  return value === null || value === 'false'
+    ? false
+    : value === 'true'
+      ? true
+      : undefined
+}
+
+function registryRead(params, summaries, bound, searchable) {
+  const includeArchived = archivedFilter(params)
+  const term = params.get('q')
+  if (
+    includeArchived === undefined ||
+    (term !== null && (!searchable || term.length === 0 || term.length > 256))
+  ) {
+    return code(400, 'invalid_query')
+  }
+  return registryList(
+    params,
+    summaries(term?.toLowerCase() ?? null).filter(
+      (summary) => includeArchived || !summary.archived,
+    ),
+    bound,
   )
+}
 
 const json = (status, body) => ({ status, body })
 const code = (status, value) => json(status, { code: value })
@@ -1720,10 +1825,10 @@ function fixtureResponse({ pathname, searchParams }) {
     return deploymentPage(searchParams)
   }
   if (pathname === '/v1/rules') {
-    return registryList(searchParams, ruleSummaries, scan)
+    return registryRead(searchParams, ruleSummaries, scan, true)
   }
   if (pathname === '/v1/rule-sets') {
-    return registryList(searchParams, setSummaries, setScan)
+    return registryRead(searchParams, () => setSummaries, setScan, false)
   }
   if (pathname === '/v1/rule-sets/detail') {
     const [source, path, id] = ['source', 'path', 'id'].map((name) =>
@@ -1815,6 +1920,8 @@ export const reviewTargets = {
     ['evidence', 'release not recorded'],
   ])}`,
   ruleFilters: `/rules?${new URLSearchParams({ q: 'review', kind: 'review', scope: 'set' })}`,
+  rulesArchived: `/rules?${new URLSearchParams({ archived: '' })}`,
+  rulesOlderVersion: `/rules?${new URLSearchParams({ q: 'tabulator' })}`,
   navigation: `/deployments?${new URLSearchParams({ preview: 'navigation' })}`,
   repository: `?${new URLSearchParams({ repository: releaseRepository })}`,
   repositoryHooks: `?${new URLSearchParams({ repository: 'github.com/acme/widget' })}`,

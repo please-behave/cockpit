@@ -6,7 +6,9 @@ defines the response. The ledger provides one summary per identity, with the
 latest version, display name and total member count, including disabled
 members. An empty page returns an empty array. Treat stored text as untrusted.
 
-Cockpit forwards `limit` and `before` as in [Registered rules](rules.md).
+Every summary carries `archived`: no repository binds any version of the set
+any more. Cockpit forwards `include_archived` with `limit` and `before` as in
+[Registered rules](rules.md); archived sets appear only when it is `true`.
 Build the next cursor from the last Rule Set summary's identity, version and
 scan. Use the Rule Set scan for Rule Set pages.
 

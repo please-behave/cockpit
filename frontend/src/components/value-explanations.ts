@@ -59,3 +59,8 @@ export function explainValue(
   }
   return html`<pb-tooltip value-chip .description=${explanations[value]}>${chip}</pb-tooltip>`
 }
+
+export const archivedExplanations = {
+  'Rule Set': 'No repository binds this Rule Set any more.',
+  Rule: 'No Rule Set that a repository binds contains this rule any more.',
+} satisfies Record<'Rule Set' | 'Rule', string>

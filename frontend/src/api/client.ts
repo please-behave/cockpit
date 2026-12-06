@@ -188,11 +188,15 @@ export interface RegistryCursor extends RuleIdentity {
 
 export interface RegisteredRule extends Registration, RegistryCursor {
   kind: 'check' | 'review'
+  archived: boolean
+  /** Present when the summary describes an older version than the newest. */
+  latest_version?: string
 }
 
 export interface RegisteredRuleSet extends RuleSetRegistration, RegistryCursor {
   description?: string
   member_count: number
+  archived: boolean
 }
 
 export interface RegisteredRuleSetVersion extends RuleIdentity {
@@ -557,11 +561,13 @@ export async function getAttestation(
 
 export const rulePageSize = 100
 
+/** Reads archived rules too; the Rules view filters them. A search term matches every registered version. */
 export function registeredRules(
   before: string | null,
   signal: AbortSignal,
+  search?: string,
 ): Promise<RegisteredRule[]> {
-  return registryPage('/v1/rules', before, signal)
+  return registryPage('/v1/rules', before, signal, search)
 }
 
 export function registeredRuleSets(
@@ -575,8 +581,15 @@ function registryPage<T>(
   path: string,
   before: string | null,
   signal: AbortSignal,
+  search?: string,
 ): Promise<T[]> {
-  const query = new URLSearchParams({ limit: String(rulePageSize) })
+  const query = new URLSearchParams({
+    limit: String(rulePageSize),
+    include_archived: 'true',
+  })
+  if (search !== undefined) {
+    query.set('q', search)
+  }
   if (before !== null) {
     query.set('before', before)
   }

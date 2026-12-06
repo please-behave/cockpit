@@ -24,6 +24,7 @@ const registration = {
 }
 const summary: RegisteredRule = {
   ...registration,
+  archived: false,
   scan: { through: 1_795_334_400_123_456, registrations: 254 },
 }
 const history: RegisteredVersion[] = [
@@ -316,8 +317,8 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(first).not.toHaveProperty('Prompt')
   expect(first).not.toHaveProperty('Blocking')
   expect(fetch.mock.calls.map(([path]) => path)).toEqual([
-    '/v1/rule-sets?limit=100',
-    '/v1/rules?limit=100',
+    '/v1/rule-sets?limit=100&include_archived=true',
+    '/v1/rules?limit=100&include_archived=true',
     '/v1/rules/detail?source=github.com%2Fteam%2Fcatalog%2Bmore&path=.please%2Fchecks%2Fshell%26tools&id=example',
   ])
 })

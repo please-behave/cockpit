@@ -14,7 +14,14 @@ rule version in the summary. An empty array indicates a local rule. Older
 ledgers can omit the field. The grouped Rules view uses membership data when
 there are registered sets.
 
-Cockpit forwards the ledger's `limit` and `before` query unchanged. The limit
+Every summary carries `archived`. The optional `latest_version` names the
+newest registered version when the summary describes an older one.
+
+Cockpit forwards the ledger's `limit`, `before`, `include_archived` and `q`
+query unchanged. Archived rules appear only when `include_archived` is `true`.
+With `q`, the ledger matches the name, local ID and description of every
+registered version and summarizes the newest matching version of each rule.
+A cursor must come from a read with the same `q`. The limit
 is an integer from 1 to 200 and defaults to 100. To continue a full page,
 copy the last summary's `source`, `path`, `id`, `version` and `scan` into
 the URL-encoded JSON object in `before`. The `scan` object contains the

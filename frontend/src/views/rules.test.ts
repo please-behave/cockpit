@@ -36,6 +36,7 @@ const setIdentity = {
   name: `Baseline ${markup}`,
   version: '2.0',
   member_count: 3,
+  archived: false,
   scan,
 }
 const baseline = { ...setIdentity, description: markup }
@@ -54,6 +55,7 @@ const review: RegisteredRule = {
   name: 'Shared review',
   version: '3.0',
   kind: 'review',
+  archived: false,
   rule_sets: [baseline, release],
   owner: markup,
   description: markup,
@@ -70,6 +72,7 @@ const local: RegisteredRule[] = ['cli', 'gateway'].map((repo) => ({
   path: check.path,
   version: check.version,
   kind: check.kind,
+  archived: false,
   scan: check.scan,
   source: `github.com/team/${repo}`,
   id: 'lint-id',
@@ -101,22 +104,22 @@ const failure: RuleSetCompliance = {
   ],
 }
 
-function mount(
-  respond: (url: URL) => unknown = (url) => {
-    switch (url.pathname) {
-      case '/v1/rules':
-        return rules
-      case '/v1/rule-sets':
-        return [baseline, release]
-      case '/v1/rule-sets/compliance':
-        return url.searchParams.get('id') === baseline.id
-          ? [success, failure, { ...failure, version: '2.0' }]
-          : []
-      default:
-        throw new Error(`Unexpected request ${url.pathname}`)
-    }
-  },
-) {
+function respondWithRegistry(url: URL): unknown {
+  switch (url.pathname) {
+    case '/v1/rules':
+      return rules
+    case '/v1/rule-sets':
+      return [baseline, release]
+    case '/v1/rule-sets/compliance':
+      return url.searchParams.get('id') === baseline.id
+        ? [success, failure, { ...failure, version: '2.0' }]
+        : []
+    default:
+      throw new Error(`Unexpected request ${url.pathname}`)
+  }
+}
+
+function mount(respond: (url: URL) => unknown = respondWithRegistry) {
   const fetch = vi.fn(async (path: string) => {
     const response = respond(new URL(path, window.location.origin))
     return response instanceof Response ? response : Response.json(response)
@@ -231,11 +234,13 @@ test('refreshes the registry and compliance together while preserving order and 
   expect(table.rows[0]!.cells[1]).toBe('Updated owner')
   expect(ruleNames(group)).toEqual(order)
   const requests = fetch.mock.calls.map(([path]) => path)
-  expect(requests).toEqual([
-    ...requests.slice(0, 3),
-    ...requests.slice(0, 3),
-    ...requests.slice(0, 3),
+  const registry = requests.filter((path) => !path.includes('&q='))
+  expect(registry).toEqual([
+    ...registry.slice(0, 3),
+    ...registry.slice(0, 3),
+    ...registry.slice(0, 3),
   ])
+  expect(requests.filter((path) => path.endsWith('&q=check'))).toHaveLength(2)
 })
 
 // @verifies REQ-0004, REQ-0015, REQ-0025, REQ-0026.
@@ -413,4 +418,111 @@ test('can retry after a ledger cursor is invalidated', async () => {
   expect(
     view.shadowRoot?.querySelector('pb-error-state')?.hasAttribute('retryable'),
   ).toBe(true)
+})
+
+const archivedRelease: RegisteredRuleSet = { ...release, archived: true }
+const archivedLocal: RegisteredRule = { ...local[0]!, archived: true }
+
+async function tableText(group: HTMLDetailsElement) {
+  const table = group.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
+  return table.shadowRoot!.textContent.replace(/\s+/gu, ' ')
+}
+
+// @verifies REQ-0026.
+test('hides archived Rule Sets and rules by default and marks them once the archived filter is off', async () => {
+  const { view, fetch } = mount((url) => {
+    switch (url.pathname) {
+      case '/v1/rules':
+        return [check, review, archivedLocal, local[1]]
+      case '/v1/rule-sets':
+        return [baseline, archivedRelease]
+      default:
+        return []
+    }
+  })
+  const root = await loaded(view)
+  expect(labels(root)).toEqual([baselineLabel, local[1]!.source])
+  expect(root.textContent).not.toContain('Archived')
+  expect(
+    fetch.mock.calls.every(
+      ([path]) =>
+        !/\/v1\/rule(?:s|-sets)\?/u.test(path) ||
+        path.includes('include_archived=true'),
+    ),
+  ).toBe(true)
+
+  view.search = '?archived='
+  await view.updateComplete
+  expect(labels(root)).toEqual([
+    baselineLabel,
+    releaseLabel,
+    local[0]!.source,
+    local[1]!.source,
+  ])
+  const [, releaseGroup, archivedGroup, currentGroup] = groups(root)
+  expect(releaseGroup!.querySelector('summary pb-badge')?.textContent).toBe(
+    'Archived',
+  )
+  expect(releaseGroup!.textContent).toContain(
+    'No repository binds this Rule Set any more.',
+  )
+  expect(await tableText(archivedGroup!)).toContain('Archived')
+  expect(await tableText(currentGroup!)).not.toContain('Archived')
+
+  view.search = '?archived=true'
+  await view.updateComplete
+  expect(labels(root)).toEqual([releaseLabel, local[0]!.source])
+})
+
+// @verifies REQ-0026.
+test('finds a rule by a term only an older version contains and links that version', async () => {
+  const found: RegisteredRule = {
+    ...check,
+    version: '1.1',
+    latest_version: check.version,
+    name: 'Safety check (older)',
+    description: 'Rejects tabulator characters.',
+  }
+  const { view, fetch } = mount((url) => {
+    if (url.pathname === '/v1/rules' && url.searchParams.has('q')) {
+      return url.searchParams.get('q') === 'tabulator' ? [found] : []
+    }
+    return respondWithRegistry(url)
+  })
+  const root = await loaded(view)
+  expect(fetch.mock.calls.some(([path]) => String(path).includes('&q='))).toBe(
+    false,
+  )
+  await edit(view, filterRoot(root)!.querySelector('input')!, 'tabulator')
+  await vi.waitFor(() => expect(labels(root)).toEqual([baselineLabel]))
+  const [group] = groups(root)
+  const href = new URL(
+    (
+      group!.querySelector<DataTable>('pb-data-table')!.rows[0] as {
+        key: string
+      }
+    ).key,
+    window.location.origin,
+  )
+  expect(href.searchParams.get('id')).toBe('safety')
+  expect(href.searchParams.get('version')).toBe('1.1')
+  expect(await tableText(group!)).toContain(
+    `Safety check (older) · 1.1 Not the newest version; the newest is ${check.version}.`,
+  )
+  const request = fetch.mock.calls
+    .map(([path]) => new URL(path, window.location.origin))
+    .find((url) => url.searchParams.has('q'))!
+  expect(request.searchParams.get('include_archived')).toBe('true')
+
+  await edit(view, filterRoot(root)!.querySelector('input')!, 'safety')
+  await vi.waitFor(() =>
+    expect(
+      new URL(
+        groups(root)[0]!.querySelector<DataTable>('pb-data-table')!.rows[0]!
+          .key!,
+        window.location.origin,
+      ).searchParams.has('version'),
+    ).toBe(false),
+  )
 })

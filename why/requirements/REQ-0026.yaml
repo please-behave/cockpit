@@ -21,6 +21,18 @@ description: >-
   Section and group headings, column headers and outcomes use semibold weight.
   Search covers all
   registry pages, and the view reveals groups and their rules in batches.
+  The view reads Rule Sets and rules with archived entries included and
+  offers the archived filter of REQ-0036 with the values true and false. It
+  is preset to false, so archived Rule Sets and archived local rules are
+  hidden until the viewer removes that chip. An archived Rule Set shows an
+  Archived badge and the explanation that no repository binds it any more.
+  An archived rule shows an Archived badge that explains that no Rule Set
+  bound by a repository contains it any more. Search covers every registered
+  version of a rule through the ledger search of CON-0004, read once per term
+  after the viewer pauses typing. A rule appears once. When a term matches only
+  an older version, its row shows that version, says that it is not the newest
+  and names the newest version, and its link opens that version through the
+  version query parameter. Without a search the row shows the newest version.
   Within a group, rule summaries retain ledger order and show a link named
   with the display name or ID and version as "Name · major.minor", the reported owner, and the description.
   The description wraps without truncation, and the table follows REQ-0018
@@ -77,3 +89,4 @@ decisions:
   - why:DEC-0015
   - why:DEC-0016
   - why:DEC-0019
+  - DEC-0026

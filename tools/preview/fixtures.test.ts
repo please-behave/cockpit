@@ -55,6 +55,10 @@ function expectSummary(summary: Summary) {
   ).toBe(true)
 }
 
+function everything(target: string, query: Record<string, string> = {}) {
+  return `${target}?${new URLSearchParams({ include_archived: 'true', ...query })}`
+}
+
 function expectRule(rule: RegisteredRule | RegisteredVersion) {
   expect([rule.source, rule.path, rule.id]).toSatisfy((values: string[]) =>
     values.every((value) => isString(value) && value),
@@ -441,7 +445,9 @@ test('serves every attestation in the client shape with matching counts', () => 
 })
 
 test('serves registered rules and their versions in the client shape', () => {
-  const rules = body<RegisteredRule[]>(`${fixtureTargets.rules}?limit=200`)
+  const rules = body<RegisteredRule[]>(
+    everything(fixtureTargets.rules, { limit: '200' }),
+  )
   for (const rule of rules) {
     expectRule(rule)
     expect(Number.isInteger(rule.scan.through)).toBe(true)
@@ -524,12 +530,12 @@ test('serves registered rules and their versions in the client shape', () => {
 })
 
 test('pages the registered rules in ledger order and rejects invalid cursors', () => {
-  const first = body<RegisteredRule[]>(fixtureTargets.rules)
+  const first = body<RegisteredRule[]>(everything(fixtureTargets.rules))
   expect(first).toHaveLength(100)
   const { source, path, id, version, scan } = first.at(-1)!
   const cursor = { source, path, id, version, scan }
   const target = (before: unknown) =>
-    `${fixtureTargets.rules}?${new URLSearchParams({ before: JSON.stringify(before) })}`
+    everything(fixtureTargets.rules, { before: JSON.stringify(before) })
   const next = body<RegisteredRule[]>(target(cursor))
   expect(id).toBe('sample-a')
   expect(next.map((rule) => rule.id)).toEqual([
@@ -540,7 +546,7 @@ test('pages the registered rules in ledger order and rejects invalid cursors', (
     'zsh',
   ])
   expect([...first, ...next]).toEqual(
-    body<RegisteredRule[]>(`${fixtureTargets.rules}?limit=200`),
+    body<RegisteredRule[]>(everything(fixtureTargets.rules, { limit: '200' })),
   )
   const names = [...first, ...next].map((rule) =>
     (rule.name ?? rule.id).toLowerCase(),
@@ -560,9 +566,52 @@ test('pages the registered rules in ledger order and rejects invalid cursors', (
   }
 })
 
+test('serves archived Rule Sets and rules and searches every registered rule version', () => {
+  const rules = body<RegisteredRule[]>(
+    everything(fixtureTargets.rules, { limit: '200' }),
+  )
+  expect(body<RegisteredRule[]>(`${fixtureTargets.rules}?limit=200`)).toEqual(
+    rules.filter((rule) => !rule.archived),
+  )
+  expect(rules.filter((rule) => rule.archived).map((rule) => rule.id)).toEqual([
+    'retired-check',
+  ])
+  const sets = body<RegisteredRuleSet[]>(everything(fixtureTargets.ruleSets))
+  expect(body<RegisteredRuleSet[]>(fixtureTargets.ruleSets)).toEqual(
+    sets.filter((set) => !set.archived),
+  )
+  expect(sets.filter((set) => set.archived).map((set) => set.id)).toEqual([
+    'retired',
+  ])
+
+  const removed = rules.find((rule) => rule.id === 'indentation-style')!
+  expect(removed).toMatchObject({
+    version: '2.0',
+    archived: false,
+    rule_sets: [],
+  })
+  const search = (term: string) =>
+    body<RegisteredRule[]>(everything(fixtureTargets.rules, { q: term }))
+  expect(search('TABULATOR')).toMatchObject([
+    { id: 'indentation-style', version: '1.0', latest_version: '2.0' },
+  ])
+  const newest = search('indentation')
+  expect(newest).toMatchObject([{ id: 'indentation-style', version: '2.0' }])
+  expect(newest[0]).not.toHaveProperty('latest_version')
+  expect(search('no such term')).toEqual([])
+  for (const invalid of ['?include_archived=maybe', '?q=']) {
+    expect(respond(`${fixtureTargets.rules}${invalid}`)).toEqual({
+      status: 400,
+      body: { code: 'invalid_query' },
+    })
+  }
+})
+
 test('serves Rule Sets, latest rule memberships and current repository compliance', () => {
-  const sets = body<RegisteredRuleSet[]>(fixtureTargets.ruleSets)
-  const rules = body<RegisteredRule[]>(`${fixtureTargets.rules}?limit=200`)
+  const sets = body<RegisteredRuleSet[]>(everything(fixtureTargets.ruleSets))
+  const rules = body<RegisteredRule[]>(
+    everything(fixtureTargets.rules, { limit: '200' }),
+  )
   expect(
     new Set(
       rules.filter((rule) => rule.id === 'zsh').map((rule) => rule.source),
@@ -604,12 +653,13 @@ test('serves Rule Sets, latest rule memberships and current repository complianc
     }
   }
   const { source, path, id, version, scan } = sets[0]!
-  const query = new URLSearchParams({
-    limit: '1',
-    before: JSON.stringify({ source, path, id, version, scan }),
-  })
   expect(
-    body<RegisteredRuleSet[]>(`${fixtureTargets.ruleSets}?${query}`),
+    body<RegisteredRuleSet[]>(
+      everything(fixtureTargets.ruleSets, {
+        limit: '1',
+        before: JSON.stringify({ source, path, id, version, scan }),
+      }),
+    ),
   ).toEqual(sets.slice(1, 2))
 })
 
@@ -622,7 +672,7 @@ test('answers unknown API routes and leaves other paths to the server', () => {
 })
 
 test('serves Rule Set histories with valid member links, including a historical version with sparse knowledge', () => {
-  const sets = body<RegisteredRuleSet[]>(fixtureTargets.ruleSets)
+  const sets = body<RegisteredRuleSet[]>(everything(fixtureTargets.ruleSets))
   const rules = fixtureTargets.ruleDetails.flatMap((target) =>
     body<RegisteredVersion[]>(target),
   )

@@ -86,6 +86,7 @@ function open(path: string) {
     version: '1.10',
     name: markup,
     member_count: 1,
+    archived: false,
     scan: { through: 10, registrations: 2 },
   }
   const fetch = vi.fn(async (url: string) => {
@@ -95,10 +96,10 @@ function open(path: string) {
     if (url === `/v1/rule-sets/compliance?${query}`) {
       return Response.json(compliance)
     }
-    if (url === '/v1/rule-sets?limit=100') {
+    if (url === '/v1/rule-sets?limit=100&include_archived=true') {
       return Response.json([summary])
     }
-    if (url === '/v1/rules?limit=100') {
+    if (url === '/v1/rules?limit=100&include_archived=true') {
       return Response.json([])
     }
     return Response.json({}, { status: 404 })

@@ -1,0 +1,21 @@
+id: DEC-0026
+name: Registry Reads Include Archived Entries and Search All Rule Versions
+context: >-
+  The ledger derives archived Rule Sets and rules and offers to search every
+  registered version of a rule (ledger:DEC-0005). The Rules view groups rules by
+  their Rule Set memberships and filters in the browser, as the repository list
+  does under REQ-0039.
+decision: >-
+  The Rules view always reads Rule Sets and rules with archived entries
+  included and applies the Archived filter itself, preset to false. Archived
+  entries are marked as archived with a short explanation. A search term is
+  matched in the browser against the newest versions and, through a ledger
+  search of the term, against every registered version. A rule appears once.
+  When only an older version matches, its row shows that version, names the
+  newest version and links to the matched version. With several terms that need
+  older versions, the row shows the newest of the matched versions.
+rationale: >-
+  Reading archived entries keeps every membership of a loaded rule resolvable
+  to a group, so toggling the filter needs no further reads. One ledger search
+  per term reuses the ledger's version search without moving the combined
+  search of names, sets and repositories out of the browser.

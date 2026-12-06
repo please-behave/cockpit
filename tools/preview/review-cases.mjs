@@ -380,6 +380,20 @@ const cases = [
     'Matching Rule Set group summaries with search and filter chips',
   ],
   [
+    'Rules with archived entries',
+    reviewTargets.rulesArchived,
+    'pb-rules',
+    'details > summary',
+    'Rule Set group summaries with the archived filter removed',
+  ],
+  [
+    'Rules found in an older version',
+    reviewTargets.rulesOlderVersion,
+    'pb-rules',
+    'details > summary',
+    'Group summaries of a search that matches only an older rule version',
+  ],
+  [
     'Rules (empty)',
     '/rules?preview=empty',
     'pb-rules',
