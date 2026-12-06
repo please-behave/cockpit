@@ -35,13 +35,34 @@ interface ColumnWidth {
   max?: string
 }
 
-function widthRule(index: number, { min, share, max }: ColumnWidth) {
-  const declarations = [
-    min && `min-inline-size: ${min}`,
-    share !== undefined && `inline-size: ${share}%`,
-    max && `max-inline-size: ${max}`,
-  ].filter(Boolean)
-  return `.column-${index} { ${declarations.join('; ')} }`
+const resizeStep = 16
+
+function headerWidth(handle: Element) {
+  return Number.parseFloat(getComputedStyle(handle.closest('th')!).inlineSize)
+}
+
+function isRightToLeft(handle: Element) {
+  return getComputedStyle(handle).direction === 'rtl'
+}
+
+function boundedWidth(chosen: number, { min, max }: ColumnWidth) {
+  const lower = min ? `max(${min}, ${chosen}px)` : `${chosen}px`
+  return max ? `min(${max}, ${lower})` : lower
+}
+
+function widthRule(index: number, width: ColumnWidth, chosen?: number) {
+  const { min, share, max } = width
+  const declarations =
+    chosen === undefined
+      ? [
+          min && `min-inline-size: ${min}`,
+          share !== undefined && `inline-size: ${share}%`,
+          max && `max-inline-size: ${max}`,
+        ]
+      : ['min-inline-size', 'inline-size', 'max-inline-size'].map(
+          (property) => `${property}: ${boundedWidth(chosen, width)}`,
+        )
+  return `.column-${index} { ${declarations.filter(Boolean).join('; ')} }`
 }
 
 export interface DataTableColumn<Row extends DataTableRow = DataTableRow> {
@@ -56,7 +77,8 @@ export interface DataTableColumn<Row extends DataTableRow = DataTableRow> {
   /**
    * Declares the width the column needs. `min` and `max` are CSS lengths and
    * `share` is the preferred percentage of the table width. Columns without a
-   * declaration keep their mode.
+   * declaration keep their mode. A column with a declaration offers a handle
+   * that lets the viewer change its width within `min` and `max`.
    */
   width?: ColumnWidth
   /** Only opt in when the table contains the complete data set. */
@@ -114,6 +136,25 @@ export class DataTable<
 
       td, th {
         overflow-wrap: anywhere;
+      }
+
+      thead th { position: relative; }
+
+      .resize-handle {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-end: 0;
+        inline-size: var(--space-2);
+        border-inline-end: 1px solid var(--border);
+        cursor: col-resize;
+        touch-action: none;
+      }
+
+      .resize-handle:hover { background: var(--surface-hover); }
+
+      .resize-handle:focus-visible {
+        outline: var(--focus-ring);
+        outline-offset: calc(-1 * var(--focus-offset));
       }
 
       .content {
@@ -326,6 +367,7 @@ export class DataTable<
   private headerStyle?: CSSStyleDeclaration
   private resizeObserver?: ResizeObserver
   private readonly widthSheet = new CSSStyleSheet()
+  private readonly chosenWidths = new Map<number, number>()
 
   constructor() {
     super()
@@ -474,9 +516,65 @@ export class DataTable<
     const rules = this.columns.flatMap((column, index) =>
       typeof column === 'string' || !column.width
         ? []
-        : [widthRule(index, column.width)],
+        : [widthRule(index, column.width, this.chosenWidths.get(index))],
     )
     this.widthSheet.replaceSync(rules.join('\n'))
+  }
+
+  protected override updated() {
+    for (const handle of this.renderRoot.querySelectorAll<HTMLElement>(
+      '.resize-handle',
+    )) {
+      handle.setAttribute(
+        'aria-valuenow',
+        String(Math.round(headerWidth(handle))),
+      )
+    }
+  }
+
+  private resizeTo(index: number, width: number) {
+    this.chosenWidths.set(index, Math.max(0, Math.round(width)))
+    this.requestUpdate()
+  }
+
+  private startResize(event: PointerEvent, index: number) {
+    const handle = event.currentTarget as HTMLElement
+    const sign = isRightToLeft(handle) ? -1 : 1
+    const start = event.clientX
+    const base = headerWidth(handle)
+    event.preventDefault()
+    handle.setPointerCapture(event.pointerId)
+    const move = (next: PointerEvent) =>
+      this.resizeTo(index, base + sign * (next.clientX - start))
+    const stop = () => {
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', stop)
+      handle.removeEventListener('pointercancel', stop)
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', stop)
+    handle.addEventListener('pointercancel', stop)
+  }
+
+  private resizeByKey(event: KeyboardEvent, index: number) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+      return
+    }
+    const handle = event.currentTarget as HTMLElement
+    const toward = event.key === 'ArrowRight' ? 1 : -1
+    const sign = isRightToLeft(handle) ? -toward : toward
+    event.preventDefault()
+    this.resizeTo(index, headerWidth(handle) + sign * resizeStep)
+  }
+
+  private resizeHandle(column: DataTableColumn<Row>, index: number) {
+    return column.width
+      ? html`<span class="resize-handle" role="separator" tabindex="0"
+          aria-orientation="vertical" aria-label=${`Resize ${column.label} column`}
+          aria-valuenow="0"
+          @pointerdown=${(event: PointerEvent) => this.startResize(event, index)}
+          @keydown=${(event: KeyboardEvent) => this.resizeByKey(event, index)}></span>`
+      : nothing
   }
 
   override render() {
@@ -518,7 +616,7 @@ export class DataTable<
                         ? html`<button type="button" @click=${() => this.sortBy(column, index)}>${label}<pb-icon
                           name=${direction ? `sort-${direction}` : 'sort'}></pb-icon></button>`
                         : html`${label}${direction ? html` <pb-icon name=${`sort-${direction}`}></pb-icon>` : nothing}`
-                    }</th>`
+                    }${this.resizeHandle(column, index)}</th>`
               })}</tr>
           </thead>
           ${

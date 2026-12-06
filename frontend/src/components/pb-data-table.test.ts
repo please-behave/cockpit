@@ -250,3 +250,64 @@ test('applies a declared column width to its header and cells only', async () =>
   )
   expect(rules.join('\n')).not.toMatch(/column-1/u)
 })
+
+// @verifies REQ-0018.
+test('offers a handle only on declared-width columns and resizes by pointer and keyboard', async () => {
+  const table = new DataTable()
+  table.columns = [
+    { label: 'Name', width: { min: '16ch', share: 30, max: '40ch' } },
+    { label: 'Notes' },
+  ]
+  table.rows = [{ key: 'a', cells: ['A', 'B'] }]
+  document.body.append(table)
+  await table.updateComplete
+
+  const root = table.shadowRoot!
+  const handles = root.querySelectorAll<HTMLElement>('.resize-handle')
+  expect(handles).toHaveLength(1)
+  const handle = handles[0]!
+  expect(handle.closest('th')?.textContent).toContain('Name')
+  expect(handle.getAttribute('role')).toBe('separator')
+  expect(handle.getAttribute('aria-label')).toBe('Resize Name column')
+  expect(handle.tabIndex).toBe(0)
+
+  const measured = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    inlineSize: '200px',
+    direction: 'ltr',
+  } as CSSStyleDeclaration)
+  const rules = () =>
+    root.adoptedStyleSheets
+      .flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText))
+      .join('\n')
+
+  handle.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }),
+  )
+  await table.updateComplete
+  expect(rules()).toMatch(
+    /\.column-0 \{[^}]*min-inline-size: min\(40ch, max\(16ch, 216px\)\)[^}]*inline-size: min\(40ch, max\(16ch, 216px\)\)/u,
+  )
+
+  handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+  await table.updateComplete
+  expect(rules()).toMatch(/max\(16ch, 184px\)/u)
+
+  handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
+  await table.updateComplete
+  expect(rules()).toMatch(/max\(16ch, 184px\)/u)
+
+  handle.setPointerCapture = vi.fn()
+  handle.dispatchEvent(
+    new PointerEvent('pointerdown', { clientX: 100, cancelable: true }),
+  )
+  handle.dispatchEvent(new PointerEvent('pointermove', { clientX: 130 }))
+  await table.updateComplete
+  expect(rules()).toMatch(/max\(16ch, 230px\)/u)
+  expect(handle.getAttribute('aria-valuenow')).toBe('200')
+
+  handle.dispatchEvent(new PointerEvent('pointerup'))
+  handle.dispatchEvent(new PointerEvent('pointermove', { clientX: 400 }))
+  await table.updateComplete
+  expect(rules()).toMatch(/max\(16ch, 230px\)/u)
+  measured.mockRestore()
+})

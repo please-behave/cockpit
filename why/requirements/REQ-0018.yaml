@@ -8,7 +8,11 @@ description: >-
   table width and a maximum. A table gives its identifying values, such as
   names, owners and senders, enough width to stay readable, lets long text
   take the remainder and leaves no empty width while another column wraps.
-  Columns without that declaration keep their mode. In the
+  Columns without that declaration keep their mode. A column with a width
+  declaration offers a handle in its header that the viewer drags with the
+  pointer or moves with the arrow keys to change the width of that column
+  within its declared minimum and maximum, until the page is left. The handle
+  is focusable and exposes the current width. In the
   rules table of the detail view, the kind, status and verification columns
   never wrap. The rule column takes the remaining width and wraps its content.
   Data tables use the density and subtle dividers of REQ-0015. The page
