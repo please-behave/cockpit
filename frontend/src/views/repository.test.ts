@@ -142,7 +142,7 @@ test.each([
     const [latest, history] = root.querySelectorAll<DataTable>(
       '[aria-labelledby="attestations"] pb-data-table',
     )
-    expect(latest!.label).toBe('Latest by execution-point combination')
+    expect(latest!.label).toBe('Latest by execution point and context')
     expect(latest!.rows.map((row) => row.cells[3])).toEqual([
       'pre-push, commit-msg',
       'check',
@@ -152,20 +152,20 @@ test.each([
       history!.shadowRoot?.querySelector('thead button, [aria-sort]'),
     ).toBeNull()
     const filteredHistory =
-      '/v1/attestations?limit=100&repository=github.com%2Facme%2Freturn-navigation'
+      '/v1/attestations?limit=11&repository=github.com%2Facme%2Freturn-navigation'
     const all = respond(filteredHistory)!.body as Summary[]
-    const expected = [
-      ...all.filter((summary) => summary.overall !== 'PASS'),
-      ...all.filter((summary) => summary.overall === 'PASS'),
-    ].slice(0, 10)
+    const expected = all.slice(0, 10)
     expect(history!.rows.map((row) => row.key)).toEqual(
       expected.map((summary) => summary.id),
     )
-    expect(
-      root.querySelector<HTMLButtonElement>(
-        '[aria-labelledby="attestations"] .show-all button',
-      )?.textContent,
-    ).toBe(`Show all (${all.length})`)
+    expect(all).toHaveLength(11)
+    const seeAll = root.querySelector<HTMLAnchorElement>(
+      '[aria-labelledby="attestations"] .see-all a',
+    )!
+    expect(seeAll.textContent).toBe('See all attestations')
+    expect(seeAll.getAttribute('href')).toBe(
+      '/attestations?repository=github.com%2Facme%2Freturn-navigation',
+    )
     expect(
       history!.shadowRoot
         ?.querySelector('tbody pb-relative-time')
@@ -349,6 +349,13 @@ test('shows every overlapping execution-point combination separately', async () 
     ['release, deploy', '/attestations/00000000-0000-4000-8000-000000000080'],
     ['pre-push', '/attestations/00000000-0000-4000-8000-00000000007d'],
     ['release', '/attestations/00000000-0000-4000-8000-00000000007a'],
+    ['release', '/attestations/00000000-0000-4000-8000-000000000079'],
+    ['release', '/attestations/00000000-0000-4000-8000-000000000078'],
+  ])
+  expect(latest.rows.slice(4).map((row) => row.cells[5])).toEqual([
+    'JDK 17',
+    'JDK 21',
+    'JDK 25',
   ])
   const executionPoints = [
     ...latest.shadowRoot!.querySelectorAll<HTMLButtonElement>('thead button'),
@@ -362,7 +369,15 @@ test('shows every overlapping execution-point combination separately', async () 
     [...latest.shadowRoot!.querySelectorAll('tbody th')].map(
       (cell) => cell.textContent,
     ),
-  ).toEqual(['build', 'deploy', 'pre-push', 'release', 'release, deploy'])
+  ).toEqual([
+    'build',
+    'deploy',
+    'pre-push',
+    'release',
+    'release',
+    'release',
+    'release, deploy',
+  ])
   expect(
     root.querySelector('[aria-labelledby="releases"] p.muted')?.textContent,
   ).toBe('No releases have been recorded for this repository.')
@@ -371,18 +386,7 @@ test('shows every overlapping execution-point combination separately', async () 
 
 // @verifies REQ-0033.
 test('shows hook-point attestations with sender and agent beside the passing check', async () => {
-  const { app, root } = await open(repositoryPath('github.com/acme/widget'))
-  root
-    .querySelector<HTMLButtonElement>(
-      '[aria-labelledby="attestations"] .show-all button',
-    )
-    ?.click()
-  await app.updateComplete
-  await vi.waitFor(() =>
-    expect(
-      root.querySelectorAll('[aria-labelledby="attestations"] .show-all'),
-    ).toHaveLength(1),
-  )
+  const { root } = await open(repositoryPath('github.com/acme/widget'))
   const [latest, recent] = root.querySelectorAll<DataTable>(
     '[aria-labelledby="attestations"] pb-data-table',
   )
@@ -726,3 +730,36 @@ test.each([
     expect(root.querySelector('dialog')!.hasAttribute('open')).toBe(true)
   },
 )
+
+// @verifies REQ-0033.
+test('lists attestations in ledger order without attention order or muting', async () => {
+  const { root } = await open(repositoryPath('github.com/acme/recovered'))
+  const [latest, recent] = root.querySelectorAll<DataTable>(
+    '[aria-labelledby="attestations"] pb-data-table',
+  )
+  const statuses = (table: DataTable) =>
+    [...table.shadowRoot!.querySelectorAll('tbody tr')].map(
+      (row) => row.querySelector<StatusPill>('pb-status-pill')!.status,
+    )
+  expect(statuses(recent!).slice(0, 4)).toEqual([
+    'PASS',
+    'PASS',
+    'PASS',
+    'FAIL',
+  ])
+  expect(statuses(latest!)).toEqual(['PASS'])
+  for (const table of [latest!, recent!]) {
+    expect(table.shadowRoot!.querySelector('tr.muted')).toBeNull()
+  }
+  expect(
+    root.querySelector('[aria-labelledby="attestations"] .show-all'),
+  ).toBeNull()
+})
+
+// @verifies REQ-0033.
+test('shows no link to all attestations when ten or fewer exist', async () => {
+  const { root } = await open(repositoryPath('github.com/acme/gadget'))
+  expect(
+    root.querySelector('[aria-labelledby="attestations"] .see-all'),
+  ).toBeNull()
+})

@@ -394,6 +394,13 @@ const newest = [
   [`<b>${markup}</b>/${markup}`, [markup], 'PASS', verifiedResults, '2'],
   ['gitlab.com/acme/elsewhere', ['deploy'], 'PASS', verifiedResults, '1'],
   ['acme/return-navigation', ['check'], 'PASS', scrollableResults, 'b'],
+  ...['PASS', 'PASS', 'PASS', 'FAIL'].map((overall) => [
+    'acme/recovered',
+    ['check'],
+    overall,
+    overall === 'PASS' ? verifiedResults : mixedResults,
+    'f',
+  ]),
   [`${longOwner}/fact-strip`, ['check'], 'PASS', verifiedResults, 'c'],
 ].map(([repository, points, overall, results, digit, reported], index) => ({
   repository:
@@ -504,7 +511,11 @@ const latest = history
   .slice(0, newest.length)
   .filter((summary) => summary.commit)
   .filter((summary) => {
-    const key = JSON.stringify([summary.repository, summary.execution_points])
+    const key = JSON.stringify([
+      summary.repository,
+      summary.execution_points,
+      summary.context ?? null,
+    ])
     return !latestKeys.has(key) && latestKeys.add(key)
   })
 

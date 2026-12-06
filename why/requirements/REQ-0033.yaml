@@ -28,12 +28,15 @@ description: >-
   shows the first ten rows. When more than ten exist, a "See all deployments"
   link below the table opens the Deployments tab filtered to this repository.
   The Attestations section uses CON-0001 for the newest attestation of each
-  execution-point combination in that repository, including a row for attestations without
-  execution points when present. It shows up to 100 recent attestations through
-  CON-0003, filtered by the exact canonical name and in ledger order, including
-  attestations of the Git-hook execution points. Both tables list rows needing
-  attention first, mute passing rows and show the first ten rows with
-  "Show all (N)" for the rest. The columns are Reported, Commit, Overall,
+  combination of execution points and context in that repository, including a
+  row for attestations without execution points when present. That table lists
+  every combination in ledger order without a row limit. Below it, the ten
+  newest attestations of the repository come through CON-0003, filtered by the
+  exact canonical name and in ledger order, including attestations of the
+  Git-hook execution points. Neither table orders rows by attention or mutes
+  passing rows. When more than ten attestations exist, a "See all
+  attestations" link below the recent table opens the attestation list
+  filtered to this repository, where its status filter applies. The columns are Reported, Commit, Overall,
   "Execution point", Sender and Context, in that order and without a
   Repository column (why:DEC-0034). Reported is the relative time with exact
   local time in a popup and links to the attestation detail. The Sender value
@@ -48,8 +51,7 @@ description: >-
   keep the time, commit and status on one line and follow REQ-0018 for scrolling.
   The latest combinations table can be sorted by reported time, commit,
   overall status, execution point, the displayed sender value or context
-  under REQ-0018. Apart from the attention order, the recent attestations table keeps
-  ledger order.
+  under REQ-0018. The recent attestations table keeps ledger order.
 rationale: Viewers can see a repository's reported runs, releases and deployment targets from a single address.
 decisions:
   - DEC-0001

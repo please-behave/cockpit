@@ -58,7 +58,6 @@ import {
   senderLabel,
 } from '../reported-attestation'
 
-const historyLimit = 100
 const visibleRows = 10
 const attestationColumns = [
   { label: 'Reported', mode: 'content' },
@@ -139,17 +138,10 @@ interface RepositoryData {
   recent: Summary[]
 }
 
-function exceptionsFirst(summaries: readonly Summary[]) {
-  return [...summaries].sort(
-    (a, b) => Number(a.overall === 'PASS') - Number(b.overall === 'PASS'),
-  )
-}
-
 function attestationRow(summary: Summary) {
   const commit = attestationCommit(summary)
   return {
     key: summary.id,
-    muted: summary.overall === 'PASS',
     summary,
     cells: [
       html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
@@ -200,7 +192,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     draft: { state: true },
     saving: { state: true },
     outcome: { state: true },
-    expanded: { state: true },
   }
 
   static override styles = [
@@ -250,7 +241,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         .monitoring { justify-content: flex-end; max-inline-size: 56rem; }
         .monitoring .facts { flex: 0 1 auto; }
       }
-      .show-all, .see-all { margin-block-start: var(--space-2); }
+      .see-all { margin-block-start: var(--space-2); }
       form { display: grid; gap: var(--space-3); max-inline-size: var(--measure-prose); }
       .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
       fieldset { display: grid; gap: var(--space-2); margin: 0; padding: 0; min-inline-size: 0; }
@@ -265,7 +256,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   declare repository: string
   declare draft: MonitoringDraft | undefined
   declare saving: boolean
-  declare expanded: ReadonlySet<string>
   declare outcome:
     | { kind: 'saved' | 'invalid' | 'failed'; message: string }
     | undefined
@@ -273,7 +263,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   constructor() {
     super()
     this.saving = false
-    this.expanded = new Set()
   }
 
   protected override heading() {
@@ -286,7 +275,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       await Promise.all([
         repositoryReleases(repository, visibleRows + 1, signal),
         latestAttestations(signal),
-        attestationPage({ limit: historyLimit, repository }, signal),
+        attestationPage({ limit: visibleRows + 1, repository }, signal),
         deployments(signal, repository),
         completedRuleSets(signal),
         repositoryOverview(signal, { includeArchived: true }),
@@ -512,47 +501,27 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     if (heads.length === 0 && recent.length === 0) {
       return html`<p class="muted">No attestations have been reported for this repository.</p>`
     }
-    const latestRows = this.visible('latest', exceptionsFirst(heads)).map(
-      attestationRow,
-    )
-    const recentRows = this.visible('recent', exceptionsFirst(recent)).map(
-      attestationRow,
-    )
     return html`
       ${
-        latestRows.length > 0
-          ? html`<pb-data-table label="Latest by execution-point combination"
-        .columns=${latestColumns} .rows=${latestRows} row-header-column=${executionPointColumn}></pb-data-table>
-        ${this.showAll('latest', heads.length)}`
+        heads.length > 0
+          ? html`<pb-data-table label="Latest by execution point and context"
+        .columns=${latestColumns} .rows=${heads.map(attestationRow)}
+        row-header-column=${executionPointColumn}></pb-data-table>`
           : nothing
       }
       ${
-        recentRows.length > 0
+        recent.length > 0
           ? html`<pb-data-table label="Recent attestations"
-        .columns=${attestationColumns} .rows=${recentRows}></pb-data-table>
-        ${this.showAll('recent', recent.length)}`
+        .columns=${attestationColumns}
+        .rows=${recent.slice(0, visibleRows).map(attestationRow)}></pb-data-table>
+        ${
+          recent.length > visibleRows
+            ? seeAll('See all attestations', '/attestations', this.repository)
+            : nothing
+        }`
           : nothing
       }
     `
-  }
-
-  private visible<T>(list: string, entries: readonly T[]) {
-    return this.expanded.has(list) ? entries : entries.slice(0, visibleRows)
-  }
-
-  private showAll(list: string, total: number) {
-    if (total <= visibleRows) {
-      return nothing
-    }
-    const expanded = this.expanded.has(list)
-    return html`<p class="show-all"><button type="button" aria-expanded=${expanded}
-      @click=${() => {
-        const next = new Set(this.expanded)
-        if (!next.delete(list)) {
-          next.add(list)
-        }
-        this.expanded = next
-      }}>${expanded ? 'Show fewer' : `Show all (${total})`}</button></p>`
   }
 }
 

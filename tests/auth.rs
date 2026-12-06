@@ -665,6 +665,7 @@ async fn browser_rule_set_reads_require_sessions_and_preserve_ledger_responses()
     let sets = json!([{
         "source": "github.com/team/rules+more", "path": "sets/shell&tools", "id": "shell",
         "version": "1.10", "name": "<b>Shell rules</b>", "member_count": 2,
+        "archived": false,
         "scan": {"through": 1_795_334_400_123_456_i64, "registrations": 2}
     }])
     .to_string();
@@ -837,6 +838,7 @@ async fn browser_registry_reads_preserve_ledger_texts_order_and_encoded_queries(
         "source": "github.com/team/rules+more", "path": "sets/shell", "id": "shell",
         "version": "1.0", "name": MARKUP
     }]);
+    listed["archived"] = json!(false);
     listed["scan"] = json!({"through": 1_795_334_400_123_456_i64, "registrations": 254});
     let mut second = listed.clone();
     second["id"] = json!("second");

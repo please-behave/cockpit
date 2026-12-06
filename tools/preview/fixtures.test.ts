@@ -231,7 +231,11 @@ test('keeps the dashboard and the overview unchanged by release attestations wit
   }
   const latest = body<Summary[]>(fixtureTargets.latest)
   const combinations = latest.map((summary) =>
-    JSON.stringify([summary.repository, summary.execution_points]),
+    JSON.stringify([
+      summary.repository,
+      summary.execution_points,
+      summary.context ?? null,
+    ]),
   )
   expect(new Set(combinations).size).toBe(combinations.length)
 })
