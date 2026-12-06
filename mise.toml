@@ -44,8 +44,8 @@ run = ["npm --prefix frontend run build -- --mode preview", "node tools/preview/
 description = "Format Rust, shell, JavaScript and TypeScript sources"
 run = [
   "cargo fmt --all",
-  "git ls-files -z '*.sh' | xargs -0 -r shfmt -w",
-  "git ls-files -z '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' | xargs -0 -r biome format --write",
+  "git ls-files -z --cached --others --exclude-standard '*.sh' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r shfmt -w",
+  "git ls-files -z --cached --others --exclude-standard '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r biome format --write",
 ]
 
 [tasks.lint]
@@ -53,11 +53,11 @@ description = "Format, then lint and type-check Rust, TypeScript and Python sour
 run = [
   "mise run format",
   "cargo clippy --workspace --all-targets --locked -- -D warnings",
-  "git ls-files -z '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' | xargs -0 -r biome lint --config-path=biome.jsonc --vcs-enabled=false --",
+  "git ls-files -z --cached --others --exclude-standard '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r biome lint --config-path=biome.jsonc --vcs-enabled=false --",
   "cd frontend && node_modules/.bin/tsc --project tsconfig.json --noEmit --checkJs false",
   "cd frontend && knip --config knip.jsonc --no-progress",
   "cd frontend && knip --config knip.jsonc --no-progress --production",
-  "git ls-files -z '*.py' | xargs -0 -r ruff check --config .ruff.toml --no-fix --no-cache --",
+  "git ls-files -z --cached --others --exclude-standard '*.py' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r ruff check --config .ruff.toml --no-fix --no-cache --",
   "basedpyright --warnings",
 ]
 
