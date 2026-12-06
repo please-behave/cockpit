@@ -6,7 +6,9 @@ context: >-
 decision: >-
   A table column may declare that it keeps its content on one line at its
   natural width, or that it takes the remaining width and truncates with an
-  ellipsis. Columns without a declaration wrap their content as before.
+  ellipsis. A column may additionally declare a minimum, a preferred share and
+  a maximum width. Columns without a declaration wrap their content as before.
 rationale: >-
   Short values stay readable at every viewport width, and long values are
-  truncated where a tooltip or another view provides the full value.
+  truncated where a tooltip or another view provides the full value. Declared
+  shares keep identifying values readable beside long text.

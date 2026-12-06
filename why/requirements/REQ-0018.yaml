@@ -3,7 +3,12 @@ name: Bounded Table Columns
 area: identity
 description: >-
   A table column can declare that it stays on one line at its natural width or
-  that it takes the remaining width and truncates with an ellipsis. In the
+  that it takes the remaining width and truncates with an ellipsis. A column
+  may also declare the width it needs as a minimum, a preferred share of the
+  table width and a maximum. A table gives its identifying values, such as
+  names, owners and senders, enough width to stay readable, lets long text
+  take the remainder and leaves no empty width while another column wraps.
+  Columns without that declaration keep their mode. In the
   rules table of the detail view, the kind, status and verification columns
   never wrap. The rule column takes the remaining width and wraps its content.
   Data tables use the density and subtle dividers of REQ-0015. The page

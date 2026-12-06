@@ -29,6 +29,21 @@ export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
   rows: readonly Row[]
 }
 
+interface ColumnWidth {
+  min?: string
+  share?: number
+  max?: string
+}
+
+function widthRule(index: number, { min, share, max }: ColumnWidth) {
+  const declarations = [
+    min && `min-inline-size: ${min}`,
+    share !== undefined && `inline-size: ${share}%`,
+    max && `max-inline-size: ${max}`,
+  ].filter(Boolean)
+  return `.column-${index} { ${declarations.join('; ')} }`
+}
+
 export interface DataTableColumn<Row extends DataTableRow = DataTableRow> {
   label: string
   /** Optional CSS part name for the column header and cells. */
@@ -38,6 +53,12 @@ export interface DataTableColumn<Row extends DataTableRow = DataTableRow> {
    * remaining width and truncates with an ellipsis. Omit it to let content wrap.
    */
   mode?: 'content' | 'fill'
+  /**
+   * Declares the width the column needs. `min` and `max` are CSS lengths and
+   * `share` is the preferred percentage of the table width. Columns without a
+   * declaration keep their mode.
+   */
+  width?: ColumnWidth
   /** Only opt in when the table contains the complete data set. */
   compare?: (left: Row, right: Row) => number
   /** Filter key. Cells with a row filter of this key offer to add it to the page filter bar. */
@@ -296,6 +317,7 @@ export class DataTable<
   private headerOffset = 0
   private headerStyle?: CSSStyleDeclaration
   private resizeObserver?: ResizeObserver
+  private readonly widthSheet = new CSSStyleSheet()
 
   constructor() {
     super()
@@ -304,6 +326,12 @@ export class DataTable<
     this.columns = []
     this.rows = []
     this.rowHeaderColumn = -1
+  }
+
+  protected override createRenderRoot() {
+    const root = super.createRenderRoot() as ShadowRoot
+    root.adoptedStyleSheets = [...root.adoptedStyleSheets, this.widthSheet]
+    return root
   }
 
   override connectedCallback() {
@@ -434,6 +462,20 @@ export class DataTable<
     this.sort = { index, direction }
   }
 
+  private cellClass(column: DataTableColumn<Row>, index: number) {
+    const names = [column.mode, column.width && `column-${index}`]
+    return names.filter(Boolean).join(' ') || nothing
+  }
+
+  protected override willUpdate() {
+    const rules = this.columns.flatMap((column, index) =>
+      typeof column === 'string' || !column.width
+        ? []
+        : [widthRule(index, column.width)],
+    )
+    this.widthSheet.replaceSync(rules.join('\n'))
+  }
+
   override render() {
     const columns = this.columns.map((column) =>
       typeof column === 'string' ? { label: column } : column,
@@ -449,10 +491,11 @@ export class DataTable<
         (row) =>
           html`<tr class=${row.muted ? 'muted' : nothing}>${columns.map(
             (column, index) => {
-              const { mode, part } = column
+              const { part } = column
+              const cellClass = this.cellClass(column, index)
               return index === this.rowHeaderColumn
-                ? html`<th scope="row" class=${mode ?? nothing} part=${part ?? nothing}>${this.cell(row, column, index)}</th>`
-                : html`<td class=${mode ?? nothing} part=${part ?? nothing}>${this.cell(row, column, index)}</td>`
+                ? html`<th scope="row" class=${cellClass} part=${part ?? nothing}>${this.cell(row, column, index)}</th>`
+                : html`<td class=${cellClass} part=${part ?? nothing}>${this.cell(row, column, index)}</td>`
             },
           )}</tr>`,
       )
@@ -463,10 +506,10 @@ export class DataTable<
           <caption id="caption" class=${this.hideCaption ? 'assistive' : nothing}>${this.label}</caption>
           <thead>
               <tr>${columns.map((column, index) => {
-                const { label, mode, part, compare: compareColumn } = column
+                const { label, part, compare: compareColumn } = column
                 const direction = this.sortDirection(column, index)
                 return html`
-                  <th scope="col" class=${mode ?? nothing} part=${part ?? nothing}
+                  <th scope="col" class=${this.cellClass(column, index)} part=${part ?? nothing}
                     aria-sort=${direction ?? nothing}>${
                       compareColumn
                         ? html`<button type="button" @click=${() => this.sortBy(column, index)}>${label}<pb-icon

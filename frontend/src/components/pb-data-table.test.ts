@@ -224,3 +224,29 @@ test('sorts opt-in columns stably within each group and keeps focus on the heade
     'second-tie',
   ])
 })
+
+// @verifies REQ-0018.
+test('applies a declared column width to its header and cells only', async () => {
+  const table = new DataTable()
+  table.columns = [
+    { label: 'Name', width: { min: '16ch', share: 30, max: '40ch' } },
+    { label: 'Notes' },
+  ]
+  table.rows = [{ key: 'a', cells: ['A', 'B'] }]
+  document.body.append(table)
+  await table.updateComplete
+
+  const root = table.shadowRoot!
+  expect(
+    [...root.querySelectorAll('th, td')].map((cell) =>
+      cell.classList.contains('column-0'),
+    ),
+  ).toEqual([true, false, true, false])
+  const rules = root.adoptedStyleSheets.flatMap((sheet) =>
+    [...sheet.cssRules].map((rule) => rule.cssText),
+  )
+  expect(rules.join('\n')).toMatch(
+    /\.column-0 \{[^}]*min-inline-size: 16ch[^}]*inline-size: 30%[^}]*max-inline-size: 40ch/u,
+  )
+  expect(rules.join('\n')).not.toMatch(/column-1/u)
+})

@@ -28,9 +28,21 @@ import { CockpitView } from './cockpit-view'
 import { rulePath, ruleSetPath } from './router'
 
 const columns: readonly DataTableColumn[] = [
-  { label: 'Rule', part: 'rule-name' },
-  { label: 'Owner', part: 'rule-owner' },
-  { label: 'Description', part: 'rule-description' },
+  {
+    label: 'Rule',
+    part: 'rule-name',
+    width: { min: '16ch', share: 30 },
+  },
+  {
+    label: 'Owner',
+    part: 'rule-owner',
+    width: { min: '16ch', share: 20, max: '40ch' },
+  },
+  {
+    label: 'Description',
+    part: 'rule-description',
+    width: { min: '24ch', share: 50 },
+  },
 ]
 
 const visibleBatch = 20
@@ -159,18 +171,6 @@ export class RulesView extends CockpitView<Registry> {
       }
 
       .more { margin-block: var(--space-3) 0; }
-
-      pb-data-table::part(rule-name) { min-inline-size: 12ch; }
-
-      pb-data-table::part(rule-owner) {
-        min-inline-size: 12ch;
-        max-inline-size: 28ch;
-      }
-
-      pb-data-table::part(rule-description) {
-        inline-size: 100%;
-        min-inline-size: 24ch;
-      }
 
     }
   `,

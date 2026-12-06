@@ -31,12 +31,23 @@ const overviewColumns: DataTableColumn[] = [
     mode: 'fill',
     part: 'identity',
     filterKey: 'repository',
+    width: { min: '16ch', share: 35 },
   },
   { label: 'Evidence', mode: 'content', filterKey: 'evidence' },
-  { label: 'Newest version', mode: 'fill', part: 'version' },
+  {
+    label: 'Newest version',
+    mode: 'fill',
+    part: 'version',
+    width: { min: '12ch', share: 20 },
+  },
   { label: 'Reported', mode: 'content' },
   { label: 'Completed Rule Sets', mode: 'content', part: 'completed-sets' },
-  { label: 'Sender', mode: 'fill', filterKey: 'sender' },
+  {
+    label: 'Sender',
+    mode: 'fill',
+    filterKey: 'sender',
+    width: { min: '14ch', share: 25 },
+  },
 ]
 
 const historyColumns: DataTableColumn[] = [

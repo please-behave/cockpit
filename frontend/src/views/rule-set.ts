@@ -127,12 +127,14 @@ const memberColumns: DataTableColumn<ReturnType<typeof memberRow>>[] = [
   {
     label: 'Rule',
     part: 'member-rule',
+    width: { min: '16ch', share: 60 },
     compare: (a, b) =>
       a.label.localeCompare(b.label, undefined, { numeric: true }),
   },
   {
     label: 'Role',
     part: 'member-role',
+    width: { min: '16ch', share: 40 },
     compare: (a, b) => a.role.localeCompare(b.role),
   },
 ]
@@ -217,7 +219,6 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
         align-items: baseline;
         gap: var(--space-1) var(--space-3);
       }
-      pb-data-table::part(member-rule) { min-inline-size: 10ch; }
       pb-data-table::part(member-role) { white-space: pre-wrap; }
       pb-key-value { margin-block-start: var(--space-2); }
       .repositories { list-style: none; padding: 0; }

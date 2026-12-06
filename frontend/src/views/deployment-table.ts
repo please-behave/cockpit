@@ -48,7 +48,12 @@ type Identity = 'repository' | 'target'
 
 const facts: DataTableColumn[] = [
   { label: 'Evidence', mode: 'content', filterKey: 'evidence' },
-  { label: 'Version or commit', mode: 'fill', part: 'version' },
+  {
+    label: 'Version or commit',
+    mode: 'fill',
+    part: 'version',
+    width: { min: '12ch', share: 25 },
+  },
   { label: 'Reported', mode: 'content' },
   { label: 'Completed Rule Sets', mode: 'content', part: 'completed-sets' },
 ]
@@ -60,11 +65,18 @@ const columns: Record<Identity, DataTableColumn[]> = {
       mode: 'fill',
       part: 'identity',
       filterKey: 'repository',
+      width: { min: '16ch', share: 40 },
     },
     ...facts,
   ],
   target: [
-    { label: 'Target', mode: 'fill', part: 'identity', filterKey: 'target' },
+    {
+      label: 'Target',
+      mode: 'fill',
+      part: 'identity',
+      filterKey: 'target',
+      width: { min: '16ch', share: 40 },
+    },
     ...facts,
   ],
 }
