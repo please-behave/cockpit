@@ -72,6 +72,14 @@ interface Sort {
   direction: 'ascending' | 'descending'
 }
 
+function cellClass(
+  column: Pick<DataTableColumn, 'mode' | 'width'>,
+  index: number,
+) {
+  const names = [column.mode, column.width && `column-${index}`]
+  return names.filter(Boolean).join(' ') || nothing
+}
+
 export class DataTable<
   Row extends DataTableRow = DataTableRow,
 > extends LitElement {
@@ -462,11 +470,6 @@ export class DataTable<
     this.sort = { index, direction }
   }
 
-  private cellClass(column: DataTableColumn<Row>, index: number) {
-    const names = [column.mode, column.width && `column-${index}`]
-    return names.filter(Boolean).join(' ') || nothing
-  }
-
   protected override willUpdate() {
     const rules = this.columns.flatMap((column, index) =>
       typeof column === 'string' || !column.width
@@ -492,10 +495,10 @@ export class DataTable<
           html`<tr class=${row.muted ? 'muted' : nothing}>${columns.map(
             (column, index) => {
               const { part } = column
-              const cellClass = this.cellClass(column, index)
+              const classes = cellClass(column, index)
               return index === this.rowHeaderColumn
-                ? html`<th scope="row" class=${cellClass} part=${part ?? nothing}>${this.cell(row, column, index)}</th>`
-                : html`<td class=${cellClass} part=${part ?? nothing}>${this.cell(row, column, index)}</td>`
+                ? html`<th scope="row" class=${classes} part=${part ?? nothing}>${this.cell(row, column, index)}</th>`
+                : html`<td class=${classes} part=${part ?? nothing}>${this.cell(row, column, index)}</td>`
             },
           )}</tr>`,
       )
@@ -509,7 +512,7 @@ export class DataTable<
                 const { label, part, compare: compareColumn } = column
                 const direction = this.sortDirection(column, index)
                 return html`
-                  <th scope="col" class=${this.cellClass(column, index)} part=${part ?? nothing}
+                  <th scope="col" class=${cellClass(column, index)} part=${part ?? nothing}
                     aria-sort=${direction ?? nothing}>${
                       compareColumn
                         ? html`<button type="button" @click=${() => this.sortBy(column, index)}>${label}<pb-icon
