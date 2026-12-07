@@ -61,10 +61,6 @@ run = [
   "basedpyright --warnings",
 ]
 
-[tasks.verify]
-description = "Run the deterministic Please Behave checks and stop at the first blocker"
-run = "please run --at pre-push --checks-only --fail-fast"
-
 [tasks.setup]
 description = "Install locked dependencies, fetch the pinned ledger schemas and build the frontend for Rust checks"
 run = ["node tools/ledger-schemas/fetch.mjs", "npm --prefix frontend ci --no-audit", "mise run frontend-build", "cargo fetch --locked"]
