@@ -1,4 +1,4 @@
-// @verifies REQ-0040, REQ-0041, REQ-0004, REQ-0006, REQ-0007, REQ-0011, REQ-0012, REQ-0013,
+// @verifies REQ-0040, REQ-0043, REQ-0041, REQ-0004, REQ-0006, REQ-0007, REQ-0011, REQ-0012, REQ-0013,
 // @verifies REQ-0014, REQ-0015, REQ-0024, REQ-0025, REQ-0028, REQ-0031, REQ-0032.
 
 #[path = "support/auth_settings.rs"]
@@ -69,7 +69,12 @@ struct TestSite {
 impl TestSite {
     async fn start() -> Self {
         Self::start_with_ledger(
-            Router::new().route("/v1/attestations/latest", get(|| async { "[]" })),
+            Router::new()
+                .route("/v1/attestations/latest", get(|| async { "[]" }))
+                .route(
+                    "/v1/viewer/access",
+                    get(|headers: HeaderMap| async move { viewer_access(&headers) }),
+                ),
         )
         .await
     }
@@ -195,12 +200,30 @@ async fn user(headers: HeaderMap) -> impl IntoResponse {
     let id = match headers[header::AUTHORIZATION].to_str().unwrap() {
         "Bearer synthetic-token-allowed" => 42,
         "Bearer synthetic-token-denied" => 99,
+        "Bearer synthetic-token-derived" => 77,
+        "Bearer synthetic-token-unavailable" => 55,
         _ => panic!("unexpected synthetic token"),
     };
     (
         [(header::CONTENT_TYPE, "application/json")],
         serde_json::json!({"id": id, "login": "same-login", "name": "Allowed Viewer"}).to_string(),
     )
+}
+
+fn eligible(value: bool) -> axum::response::Response {
+    (
+        [(header::CONTENT_TYPE, "application/json")],
+        json!({"eligible": value}).to_string(),
+    )
+        .into_response()
+}
+
+fn viewer_access(headers: &HeaderMap) -> axum::response::Response {
+    match headers["x-viewer-id"].to_str().unwrap() {
+        "55" => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        "42" | "77" => eligible(true),
+        _ => eligible(false),
+    }
 }
 
 fn location(response: &Response) -> &str {
@@ -290,8 +313,69 @@ async fn unauthorized_id_is_refused_with_no_session() {
     );
     assert_eq!(
         response.text().await.unwrap(),
-        "This GitHub account is not authorized."
+        "This GitHub account has no access. Ask the operator."
     );
+}
+
+fn assert_signed_in(response: &Response) {
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(location(response), "/");
+    assert!(cookie(response, SESSION).is_some());
+}
+
+#[tokio::test]
+async fn a_viewer_with_derived_access_is_admitted_without_being_listed() {
+    let site = TestSite::start().await;
+    let response = site.sign_in("derived").await;
+    let session = cookie(&response, SESSION).unwrap();
+    assert_signed_in(&response);
+    let page = site
+        .get("/")
+        .header(header::COOKIE, cookie_header(&session))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(page.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_listed_viewer_is_admitted_without_asking_the_ledger() {
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let recorder = asked.clone();
+    let site = TestSite::start_with_ledger(Router::new().route(
+        "/v1/viewer/access",
+        get(move |headers: HeaderMap| async move {
+            recorder
+                .lock()
+                .unwrap()
+                .push(headers["x-viewer-id"].clone());
+            eligible(true)
+        }),
+    ))
+    .await;
+    assert_signed_in(&site.sign_in("allowed").await);
+    assert!(asked.lock().unwrap().is_empty());
+
+    assert_signed_in(&site.sign_in("derived").await);
+    assert_eq!(asked.lock().unwrap().as_slice(), ["77"]);
+}
+
+#[tokio::test]
+async fn an_unavailable_ledger_refuses_an_unlisted_viewer_and_spares_a_listed_one() {
+    let site = TestSite::start_with_ledger(Router::new()).await;
+    let response = site.sign_in("derived").await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(cookie(&response, SESSION).is_none());
+    assert_eq!(
+        response.text().await.unwrap(),
+        "Sign-in is temporarily unavailable. Try again later."
+    );
+    assert_signed_in(&site.sign_in("allowed").await);
+
+    let site = TestSite::start().await;
+    let response = site.sign_in("unavailable").await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(cookie(&response, SESSION).is_none());
 }
 
 #[tokio::test]
@@ -388,25 +472,15 @@ async fn only_live_untampered_sessions_grant_access() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    let changed_allow_list =
-        TestSite::start_cockpit(&site.github, &site.ledger.origin, "123").await;
+    let other_allow_list = TestSite::start_cockpit(&site.github, &site.ledger.origin, "123").await;
     let response = site
         .client
-        .get(&changed_allow_list.origin)
+        .get(&other_allow_list.origin)
         .header(header::COOKIE, &original)
         .send()
         .await
         .unwrap();
-    assert_eq!(location(&response), "/sign-in");
-
-    let response = site
-        .client
-        .get(format!("{}{API_LATEST}", changed_allow_list.origin))
-        .header(header::COOKIE, &original)
-        .send()
-        .await
-        .unwrap();
-    assert_api_error(response, StatusCode::UNAUTHORIZED, "unauthorized").await;
+    assert_eq!(response.status(), StatusCode::OK);
 
     let mut tampered = session.clone();
     let mut value = session.value().to_owned();

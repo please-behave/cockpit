@@ -3,7 +3,7 @@ name: Sign-In and Sessions
 purpose: "Establishes who the viewer is and keeps that identity in a sealed session."
 scope:
   - "Runs the GitHub sign-in flow and resolves the provider's immutable user ID."
-  - "Decides whether a user ID is authorized to view the cockpit."
+  - "Decides whether a user ID is admitted: it is on the allow list or the ledger reports sign-in eligibility."
   - "Provides the viewer's immutable user ID and display name from the session."
   - "Issues, validates and ends sealed session cookies with an expiry."
   - "Serves the sign-in page and the sign-out action."
@@ -21,9 +21,11 @@ must_not:
 files:
   - frontend/dist/sign-in.html
   - src/auth.rs
-depends_on: []
+depends_on:
+  - COMP-0002
 requirements:
   - REQ-0006
   - REQ-0007
   - REQ-0008
   - REQ-0012
+  - REQ-0043

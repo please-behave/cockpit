@@ -59,12 +59,12 @@ pub(super) async fn not_found(method: Method) -> Response {
 }
 
 async fn require_session(
-    State(auth): State<Auth>,
+    _: State<Auth>,
     jar: PrivateCookieJar,
     request: Request,
     next: Next,
 ) -> Response {
-    match auth.viewer(&jar) {
+    match Auth::viewer(&jar) {
         Some(viewer) => {
             let mut request = request;
             request.extensions_mut().insert(viewer);

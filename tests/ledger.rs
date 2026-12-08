@@ -1,4 +1,4 @@
-// @verifies REQ-0002, REQ-0024.
+// @verifies REQ-0002, REQ-0024, REQ-0043.
 
 use std::{
     future::pending,
@@ -293,6 +293,31 @@ async fn a_failed_list_read_is_a_ledger_failure() {
     let (ledger, _mock) = mock_ledger(router).await;
     assert_eq!(
         ledger.list_response(None).await,
+        Err(ReadError::Unavailable)
+    );
+}
+
+#[tokio::test]
+async fn viewer_sign_in_eligibility_names_the_viewer_and_validates_the_answer() {
+    let (client, _server) = mock_ledger(Router::new().route(
+        "/v1/viewer/access",
+        get(|headers: axum::http::HeaderMap| async move {
+            let body = match headers["x-viewer-id"].to_str().unwrap() {
+                "7" => json!({"eligible": true}),
+                "8" => json!({"eligible": false}),
+                _ => json!({"eligible": "yes"}),
+            };
+            (
+                [(header::CONTENT_TYPE, "application/json")],
+                body.to_string(),
+            )
+        }),
+    ))
+    .await;
+    assert_eq!(client.viewer_may_sign_in(7).await, Ok(true));
+    assert_eq!(client.viewer_may_sign_in(8).await, Ok(false));
+    assert_eq!(
+        client.viewer_may_sign_in(9).await,
         Err(ReadError::Unavailable)
     );
 }

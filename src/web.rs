@@ -15,8 +15,8 @@ const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; script-src 'self'; st
 
 pub fn router(ledger: LedgerClient, auth: &Auth) -> Router {
     auth.protect(Router::new().fallback(shell))
-        .merge(api::router(ledger, auth))
-        .merge(auth.sign_in_routes())
+        .merge(api::router(ledger.clone(), auth))
+        .merge(auth.sign_in_routes(ledger))
         .route("/healthz", get(health))
         .route("/readyz", get(health))
         .route("/v1", any(api::not_found))

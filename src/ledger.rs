@@ -109,6 +109,7 @@ enum Endpoint<'a> {
     ReleaseDetail,
     CommitDetail,
     Deployments,
+    ViewerAccess,
 }
 
 impl Endpoint<'_> {
@@ -130,6 +131,7 @@ impl Endpoint<'_> {
             Self::Deployments => "CON-0022",
             Self::RepositoryOverview => "CON-0024",
             Self::CommitDetail => "CON-0026",
+            Self::ViewerAccess => "CON-0028",
         }
     }
 }
@@ -305,7 +307,30 @@ impl LedgerClient {
         Err(ReadError::Unavailable)
     }
 
+    /// Whether the ledger reports derived access for a viewer who may sign in.
+    pub async fn viewer_may_sign_in(&self, viewer: u64) -> Result<bool, ReadError> {
+        #[derive(Deserialize)]
+        struct Access {
+            eligible: bool,
+        }
+        let body = self
+            .read_as(Endpoint::ViewerAccess, None, Some(viewer))
+            .await?;
+        serde_json::from_slice::<Access>(&body)
+            .map(|access| access.eligible)
+            .map_err(|_| ReadError::Unavailable)
+    }
+
     async fn read(&self, endpoint: Endpoint<'_>, query: Option<&str>) -> Result<Bytes, ReadError> {
+        self.read_as(endpoint, query, None).await
+    }
+
+    async fn read_as(
+        &self,
+        endpoint: Endpoint<'_>,
+        query: Option<&str>,
+        viewer: Option<u64>,
+    ) -> Result<Bytes, ReadError> {
         let mut url = self.base_url.clone();
         url.set_path(match endpoint {
             Endpoint::Latest => "/v1/attestations/latest",
@@ -322,6 +347,7 @@ impl LedgerClient {
             Endpoint::ReleaseDetail => "/v1/releases/detail",
             Endpoint::CommitDetail => "/v1/commits/detail",
             Endpoint::Deployments => "/v1/deployments",
+            Endpoint::ViewerAccess => "/v1/viewer/access",
         });
         if let Endpoint::Attestation(id) = endpoint {
             url.path_segments_mut()
@@ -336,7 +362,11 @@ impl LedgerClient {
         }
         url.set_query(query);
 
-        let response = self.client.get(url).send().await.map_err(|error| {
+        let mut request = self.client.get(url);
+        if let Some(viewer) = viewer {
+            request = request.header("x-viewer-id", viewer.to_string());
+        }
+        let response = request.send().await.map_err(|error| {
             // The reqwest error may contain a URL. Log only the failure class.
             let reason = if error.is_timeout() {
                 "timeout"

@@ -1,0 +1,19 @@
+id: REQ-0043
+name: Admit Viewers with Derived Access
+area: authentication
+description: >-
+  After sign-in the cockpit admits a viewer whose immutable user ID is on the
+  allow list or for whom the ledger reports sign-in eligibility
+  (ledger:CON-0028). A listed ID is admitted without asking the ledger, and an
+  ID that is also eligible is not an error. The ledger read names the viewer
+  in the viewer header of the ledger contract and takes nothing else from
+  GitHub than the user ID. A viewer who is on neither is told that the
+  account has no access and to ask the operator, and receives no session.
+  When the ledger cannot answer, the viewer receives a plain HTTP 503
+  response and no session, and a listed viewer is unaffected.
+rationale: >-
+  Each viewer sees what they can see at GitHub without a user administration
+  of the product, and a viewer without access data is refused.
+decisions:
+  - DEC-0004
+  - why:DEC-0036

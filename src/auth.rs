@@ -6,7 +6,7 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use axum::{
-    Router,
+    Extension, Router,
     extract::{FromRef, Query, Request, State, rejection::QueryRejection},
     http::{HeaderMap, Method, StatusCode},
     middleware::{self, Next},
@@ -21,6 +21,8 @@ use oauth2::{
 };
 use reqwest::Url;
 use serde::Deserialize;
+
+use crate::ledger::LedgerClient;
 
 const SIGN_IN: &str = "/sign-in";
 const CALLBACK: &str = "/sign-in/callback";
@@ -139,11 +141,12 @@ impl Auth {
         })
     }
 
-    pub(crate) fn sign_in_routes(&self) -> Router {
+    pub(crate) fn sign_in_routes(&self, ledger: LedgerClient) -> Router {
         Router::new()
             .route(SIGN_IN, get(sign_in))
             .route("/sign-in/github", get(begin))
             .route(CALLBACK, get(callback))
+            .layer(Extension(ledger))
             .with_state(self.clone())
     }
 
@@ -160,18 +163,26 @@ impl Auth {
             ))
     }
 
-    pub(crate) fn has_live_session(&self, jar: &PrivateCookieJar) -> bool {
-        self.viewer(jar).is_some()
+    pub(crate) fn has_live_session(jar: &PrivateCookieJar) -> bool {
+        Self::viewer(jar).is_some()
     }
 
-    pub(crate) fn viewer(&self, jar: &PrivateCookieJar) -> Option<Viewer> {
+    pub(crate) fn viewer(jar: &PrivateCookieJar) -> Option<Viewer> {
         let cookie = jar.get(SESSION_COOKIE)?;
         let (id, name) = live_value(&cookie)?.split_once(':')?;
         let id = id.parse::<u64>().ok()?;
-        self.allowed_ids.contains(&id).then(|| Viewer {
+        Some(Viewer {
             id: id.to_string(),
             name: name.to_owned(),
         })
+    }
+
+    /// A viewer is admitted by the allow list or by access the ledger derived from GitHub.
+    async fn admits(&self, ledger: &LedgerClient, id: u64) -> Result<bool, ()> {
+        if self.allowed_ids.contains(&id) {
+            return Ok(true);
+        }
+        ledger.viewer_may_sign_in(id).await.map_err(|_| ())
     }
 
     async fn github_viewer(
@@ -279,6 +290,7 @@ async fn begin(State(auth): State<Auth>, jar: PrivateCookieJar) -> impl IntoResp
 
 async fn callback(
     State(auth): State<Auth>,
+    Extension(ledger): Extension<LedgerClient>,
     jar: PrivateCookieJar,
     query: Result<Query<Callback>, QueryRejection>,
 ) -> impl IntoResponse {
@@ -300,12 +312,22 @@ async fn callback(
             (StatusCode::BAD_GATEWAY, "GitHub sign-in failed.").into_response(),
         );
     };
-    if !auth.allowed_ids.contains(&id) {
+    let Ok(admitted) = auth.admits(&ledger, id).await else {
+        return (
+            jar.remove(cookie(SESSION_COOKIE, "")),
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Sign-in is temporarily unavailable. Try again later.",
+            )
+                .into_response(),
+        );
+    };
+    if !admitted {
         return (
             jar.remove(cookie(SESSION_COOKIE, "")),
             (
                 StatusCode::FORBIDDEN,
-                "This GitHub account is not authorized.",
+                "This GitHub account has no access. Ask the operator.",
             )
                 .into_response(),
         );
@@ -326,12 +348,12 @@ fn verify_state(jar: &PrivateCookieJar, returned_state: &str) -> Option<PkceCode
 }
 
 async fn require_session(
-    State(auth): State<Auth>,
+    _: State<Auth>,
     jar: PrivateCookieJar,
     request: Request,
     next: Next,
 ) -> Response {
-    if auth.has_live_session(&jar) {
+    if Auth::has_live_session(&jar) {
         next.run(request).await
     } else {
         Redirect::to(SIGN_IN).into_response()
