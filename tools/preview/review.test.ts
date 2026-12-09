@@ -9,6 +9,7 @@ import {
 } from './review-inventory.mjs'
 import { monitor } from './review-diagnostics.mjs'
 import {
+  publishMeasurements,
   runMeasurements,
   showConsole,
   withMeasurementFrame,
@@ -263,6 +264,7 @@ test('measures nested scroll overflow through shadow roots and accounts for vert
       toolbar: 0,
       wrapped: 1,
       overflow: 290,
+      tables: [],
     })
     scroll.remove()
     expect(measure(page, []).overflow).toBe(4)
@@ -454,4 +456,55 @@ test('distinguishes a marked HTTP failure from other console messages', async ()
   expect(messages.lastElementChild?.textContent).toContain(
     'Unexpected runtime error',
   )
+})
+
+// Verifies REQ-0035.
+test('measures column widths and the tallest row of a data table in its shadow root', () => {
+  const page = document.implementation.createHTMLDocument()
+  const host = page.createElement('pb-data-table')
+  page.body.append(host)
+  host.attachShadow({ mode: 'open' }).innerHTML =
+    '<table><caption> Rules </caption><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr id="a"><td>1</td></tr><tr id="b"><td>2</td></tr></tbody></table>'
+  const shadow = host.shadowRoot!
+  const sizes: Record<string, DOMRect> = {
+    A: rect(0, 10, 120.456),
+    B: rect(0, 10, 80),
+    a: rect(0, 31.5),
+    b: rect(0, 48.333),
+  }
+  for (const element of shadow.querySelectorAll('th, tr')) {
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(
+      sizes[element.id || element.textContent!]!,
+    )
+  }
+  Object.defineProperty(page, 'defaultView', { value: window })
+  expect(measure(page, []).tables).toEqual([
+    { label: 'Rules', columns: [120.46, 80], maxRowHeight: 48.33 },
+  ])
+})
+
+// Verifies REQ-0035.
+test('publishes the measurements as JSON and flips the ready marker', () => {
+  const report = showConsole(
+    document.createElement('p'),
+    document.createElement('ul'),
+  )
+  report('Frame', { message: 'boom', expected: undefined })
+  report('Frame', { message: 'HTTP 404', expected: 'fixture' })
+  const jobs = [
+    { result: { view: 'Home', width: 320, theme: 'light', visible: 3 } },
+    { result: { view: 'Home', width: 320, theme: 'dark', error: 'late' } },
+  ]
+  expect(document.documentElement.dataset.reviewReady).toBeUndefined()
+  publishMeasurements(document, jobs, 1, report.counts())
+  expect(document.documentElement.dataset.reviewReady).toBe('true')
+  const script = document.querySelector('#measurements-json')!
+  expect(JSON.parse(script.textContent!)).toEqual({
+    total: 2,
+    failed: 1,
+    console: { unexpected: 1, expected: 1 },
+    measurements: jobs.map((job) => job.result),
+  })
+  script.remove()
+  delete document.documentElement.dataset.reviewReady
 })

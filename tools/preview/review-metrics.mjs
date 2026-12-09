@@ -133,6 +133,26 @@ function horizontalOverflow(document, styleFor) {
   return overflow
 }
 
+const round = (value) => Math.round(value * 100) / 100
+
+/** Column widths and the tallest body row of every data table, whose cells live in shadow roots. */
+function measureTables(document) {
+  return queryDeep(document.body, 'pb-data-table').map((element) => {
+    const root = element.shadowRoot
+    const columnWidths = [...(root?.querySelectorAll('thead th') ?? [])].map(
+      (cell) => round(cell.getBoundingClientRect().width),
+    )
+    const heights = [...(root?.querySelectorAll('tbody tr') ?? [])].map(
+      (row) => row.getBoundingClientRect().height,
+    )
+    return {
+      label: root?.querySelector('caption')?.textContent.trim() ?? '',
+      columns: columnWidths,
+      maxRowHeight: round(Math.max(0, ...heights)),
+    }
+  })
+}
+
 export function measure(document, entries) {
   const page = document.documentElement
   const shell = queryDeep(document, 'pb-app-shell')[0]?.shadowRoot
@@ -164,5 +184,6 @@ export function measure(document, entries) {
     toolbar: height('.toolbar'),
     wrapped: rendered.filter((entry) => wraps(entry, styleFor)).length,
     overflow: horizontalOverflow(document, styleFor),
+    tables: measureTables(document),
   }
 }

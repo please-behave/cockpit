@@ -149,17 +149,26 @@ function addCase(reviewCase, index, inventories, reportMessage, openPreview) {
           if (report) {
             inventories.push({ id, name, width, theme, ...report })
           }
-          return true
+          return { metrics }
         } catch (error) {
           cells[0].colSpan = columns.length
           cells[0].textContent = error.message
           for (const cell of cells.slice(1)) {
             cell.remove()
           }
-          return false
+          return { error: error.message }
         }
       }
-      return { title, heavy, run }
+      const job = { title, heavy, result: undefined }
+      const view = { view: name, width, theme }
+      job.run = async () => {
+        const succeeded = await run()
+        job.result = succeeded.metrics
+          ? { ...view, ...succeeded.metrics }
+          : { ...view, error: succeeded.error }
+        return Boolean(succeeded.metrics)
+      }
+      return job
     })
   })
 }
@@ -266,7 +275,7 @@ export function showConsole(summary, messages) {
   const groups = new Map()
   let expectedCount = 0
   let unexpectedCount = 0
-  return (frame, { message, expected }) => {
+  const report = (frame, { message, expected }) => {
     if (expected) {
       expectedCount += 1
     } else {
@@ -279,6 +288,24 @@ export function showConsole(summary, messages) {
     item.row.textContent = `${expected ? `Expected fixture error (${expected})` : 'Unexpected'} — ${message} · ${item.count} · ${frame}`
     groups.set(key, item)
   }
+  return Object.assign(report, {
+    counts: () => ({ unexpected: unexpectedCount, expected: expectedCount }),
+  })
+}
+
+/** Publish every measured number as JSON and flip the ready marker, so one wait is enough. */
+export function publishMeasurements(document, jobs, failed, consoleCounts) {
+  const script = document.createElement('script')
+  script.type = 'application/json'
+  script.id = 'measurements-json'
+  script.textContent = JSON.stringify({
+    total: jobs.length,
+    failed,
+    console: consoleCounts,
+    measurements: jobs.map((job) => job.result),
+  })
+  document.body.append(script)
+  document.documentElement.dataset.reviewReady = 'true'
 }
 
 async function showReview() {
@@ -350,6 +377,7 @@ async function showReview() {
     },
   )
   showInventory(inventories)
+  publishMeasurements(document, jobs, failed, reportMessage.counts())
   status.textContent = failed
     ? `Measured ${jobs.length - failed} of ${jobs.length} previews. See the table for failures.`
     : `Measured all ${jobs.length} previews.`

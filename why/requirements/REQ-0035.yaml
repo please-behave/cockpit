@@ -14,7 +14,11 @@ description: >-
   the sheet releases each measurement frame after success or failure. A
   reviewer can reopen a fixture at a measured width and theme on demand.
   The sheet labels the deliberate fixture HTTP errors and displays a separate
-  count of unexpected console messages.
+  count of unexpected console messages. When the batch is complete, the sheet
+  sets a ready marker on the document and publishes every measured number as
+  one JSON document: the metrics of each view, width and theme, the column
+  widths and tallest row of each data table, failed frames and the console
+  message counts.
 rationale: >-
   Reviewers can complete a repeatable visual comparison and distinguish regressions
   from deliberate fixture failures.
