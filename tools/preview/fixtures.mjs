@@ -1047,6 +1047,7 @@ const latestReleases = [
   releaseFacts.find((fact) => fact.repository === repository),
 )
 
+// The age becomes a two-digit hex commit suffix, so minutesAgo must stay at or below 255.
 function release(
   repository,
   version,
