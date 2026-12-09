@@ -32,25 +32,32 @@ import {
 import { CockpitView } from './cockpit-view'
 import { rulePath, ruleSetPath } from './router'
 
-const columns: readonly DataTableColumn[] = [
-  {
-    label: 'Rule',
-    part: 'rule-name',
-    share: 30,
-    overflow: 'wrap',
-  },
-  {
-    label: 'Owner',
-    part: 'rule-owner',
-    share: 20,
-    overflow: 'wrap',
-  },
-  {
-    label: 'Description',
-    part: 'rule-description',
-    share: 50,
-    overflow: 'wrap',
-  },
+const ruleColumn: DataTableColumn = {
+  label: 'Rule',
+  part: 'rule-name',
+  share: 30,
+  overflow: 'wrap',
+}
+const ownerColumn: DataTableColumn = {
+  label: 'Owner',
+  part: 'rule-owner',
+  share: 20,
+  overflow: 'wrap',
+}
+const descriptionColumn: DataTableColumn = {
+  label: 'Description',
+  part: 'rule-description',
+  share: 50,
+  overflow: 'wrap',
+}
+const localColumns: readonly DataTableColumn[] = [
+  ruleColumn,
+  ownerColumn,
+  descriptionColumn,
+]
+const setColumns: readonly DataTableColumn[] = [
+  { ...ruleColumn, share: 40 },
+  { ...descriptionColumn, share: 60 },
 ]
 
 const visibleBatch = 20
@@ -446,7 +453,7 @@ export class RulesView extends CockpitView<Registry> {
               ? html` ${explainValue(html`<pb-badge>Archived</pb-badge>`, archivedExplanations, 'Rule')}`
               : nothing
           }`,
-          shown.owner ?? '—',
+          ...(setGroup ? [] : [shown.owner ?? '—']),
           shown.description ?? '',
         ],
       }
@@ -478,7 +485,8 @@ export class RulesView extends CockpitView<Registry> {
           ${
             rows.length > 0
               ? html`
-            <pb-data-table .label=${`Rules in ${group.label}`} name="rules" .columns=${columns} .rows=${rows}
+            <pb-data-table .label=${`Rules in ${group.label}`} .name=${setGroup ? 'set-rules' : 'rules'}
+              .columns=${setGroup ? setColumns : localColumns} .rows=${rows}
               row-header-column="0"></pb-data-table>
           `
               : html`<p>No matching latest rule registrations.</p>`

@@ -78,6 +78,7 @@ const local: RegisteredRule[] = ['cli', 'gateway'].map((repo) => ({
   id: 'lint-id',
   name: 'Syntax',
   rule_sets: [],
+  owner: markup,
 }))
 const rules = [check, review, ...local]
 
@@ -177,14 +178,14 @@ test('refreshes the registry and compliance together while preserving order and 
     ...check,
     id: `rule-${index}`,
     name: `Check ${index}`,
-    owner: 'Initial owner',
+    description: 'Initial description',
   }))
-  let owner = 'Initial owner'
+  let description = 'Initial description'
   let fail = false
   const fetch = vi.fn(async (path: string) => {
     switch (new URL(path, window.location.origin).pathname) {
       case '/v1/rules':
-        return Response.json(members.map((rule) => ({ ...rule, owner })))
+        return Response.json(members.map((rule) => ({ ...rule, description })))
       case '/v1/rule-sets':
         return Response.json([baseline])
       case '/v1/rule-sets/compliance':
@@ -217,21 +218,21 @@ test('refreshes the registry and compliance together while preserving order and 
     .shadowRoot!.querySelector('pb-refresh-status')!
     .shadowRoot!.querySelector('button')!
 
-  owner = 'Updated owner'
+  description = 'Updated description'
   refresh.click()
-  await vi.waitFor(() => expect(table.rows[0]!.cells[1]).toBe(owner))
+  await vi.waitFor(() => expect(table.rows[0]!.cells[1]).toBe(description))
   expect(ruleNames(group)).toEqual(order)
   expect(groups(root)[0]).toBe(group)
   expect(group.open).toBe(true)
   expect(search.value).toBe('Check')
 
-  owner = 'Unconfirmed owner'
+  description = 'Unconfirmed description'
   fail = true
   refresh.click()
   await vi.waitFor(() =>
     expect(root.textContent).toContain('Showing the last data received'),
   )
-  expect(table.rows[0]!.cells[1]).toBe('Updated owner')
+  expect(table.rows[0]!.cells[1]).toBe('Updated description')
   expect(ruleNames(group)).toEqual(order)
   const requests = fetch.mock.calls.map(([path]) => path)
   const registry = requests.filter((path) => !path.includes('&q='))
@@ -290,12 +291,20 @@ test('shows set facts and keeps same-name local rules in distinct collapsed grou
     ]),
   ).toEqual([
     ['Rule', 'rule-name'],
-    ['Owner', 'rule-owner'],
     ['Description', 'rule-description'],
   ])
+  expect(table.shadowRoot!.querySelector('[part="rule-owner"]')).toBeNull()
+  const localTable = cli!.querySelector<DataTable>('pb-data-table')!
   expect(
-    table.shadowRoot!.querySelector('[part="rule-owner"]:is(td)')?.textContent,
+    [...localTable.shadowRoot!.querySelectorAll('thead th')].map((cell) =>
+      cell.getAttribute('part'),
+    ),
+  ).toEqual(['rule-name', 'rule-owner', 'rule-description'])
+  expect(
+    localTable.shadowRoot!.querySelector('[part="rule-owner"]:is(td)')
+      ?.textContent,
   ).toBe(markup)
+  expect(table.name).not.toBe(localTable.name)
   expect(root.querySelector('img, [onerror]')).toBeNull()
   expect(table.shadowRoot!.querySelector('img, [onerror]')).toBeNull()
   expect(
