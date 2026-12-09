@@ -2,7 +2,7 @@ id: COMP-0008
 name: Shared Presentation Components
 purpose: "Provides the reusable pb-* building blocks that views compose."
 scope:
-  - "Renders statuses with text and symbol, times, shortened names, commit links, tooltips, tables, sections and states."
+  - "Renders statuses with text and symbol, labeled value chips whose detail opens on demand, times, shortened names, commit links, tooltips, tables, sections and states."
   - "Detects shortened and clipped text and reveals its full value on hover, focus and touch."
   - "Edits search and named filters using a shared filter bar."
   - "Lays out table columns with declared shares and dividers and keeps headers visible on scroll."
@@ -25,6 +25,7 @@ files:
   - frontend/src/components/pb-data-table.ts
   - frontend/src/components/pb-empty-state.ts
   - frontend/src/components/pb-error-state.ts
+  - frontend/src/components/pb-fact-chip.ts
   - frontend/src/components/pb-fact-strip.ts
   - frontend/src/components/pb-key-value.ts
   - frontend/src/components/pb-relative-time.ts

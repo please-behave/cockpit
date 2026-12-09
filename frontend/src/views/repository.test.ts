@@ -17,7 +17,11 @@ import {
 import { ruleSetListStyles } from '../components/pb-rule-set-summary'
 import type { RuleSetSummary } from '../components/pb-rule-set-summary'
 import type { StatusPill } from '../components/pb-status-pill'
-import { stateExplanations, stateLabels } from '../repository-health'
+import {
+  monitoringExplanations,
+  stateExplanations,
+  stateLabels,
+} from '../repository-health'
 import { releasePath, repositoryPath, routeFor, ruleSetPath } from './router'
 import type { RepositoryView } from './repository'
 
@@ -517,14 +521,39 @@ function monitoringSection(root: ShadowRoot) {
   return root.querySelector('section[aria-labelledby="monitoring"]')!
 }
 
-function pairs(root: ShadowRoot) {
-  const list = monitoringSection(root).querySelector('pb-key-value')!
+const collapse = (text: string | null) =>
+  (text ?? '').replace(/\s+/gu, ' ').trim()
+
+interface Chip {
+  value: string
+  icon: string | null | undefined
+  detail: string[]
+}
+
+function chips(root: ShadowRoot) {
   return Object.fromEntries(
-    [...list.shadowRoot!.querySelectorAll('dl > div')].map((pair) => [
-      pair.querySelector('dt')!.textContent!.trim(),
-      pair.querySelector('dd')!.textContent!.trim().replace(/\s+/gu, ' '),
-    ]),
-  )
+    [...monitoringSection(root).querySelectorAll('pb-fact-chip')].map(
+      (chip) => [
+        chip.getAttribute('label')!,
+        {
+          value: collapse(
+            [...chip.childNodes]
+              .filter(
+                (node) =>
+                  node.nodeType !== Node.COMMENT_NODE &&
+                  !(node instanceof Element && node.slot === 'detail'),
+              )
+              .map((node) => node.textContent)
+              .join(''),
+          ),
+          icon: chip.querySelector('pb-icon')?.getAttribute('name'),
+          detail: [...chip.querySelectorAll('[slot="detail"]')].map((element) =>
+            collapse(element.textContent),
+          ),
+        } satisfies Chip,
+      ],
+    ),
+  ) as Record<'Health' | 'Evidence' | 'Monitoring', Chip>
 }
 
 function note(root: ShadowRoot) {
@@ -538,28 +567,44 @@ function edit(root: ShadowRoot) {
     .click()
 }
 
-test('shows Health, Evidence and Monitoring as labeled pairs, and the note only when not monitored', async () => {
+test('shows Health, Evidence and Monitoring as chips with their details, and the note only when not monitored', async () => {
   const full = await open(repositoryPath(repository))
   const section = monitoringSection(full.root)
-  expect(pairs(full.root)).toEqual({
-    Health: expect.any(String),
-    Evidence: `Current${stateExplanations.current}`,
-    Monitoring: 'Monitored',
+  expect(chips(full.root)).toEqual({
+    Health: {
+      value: '',
+      icon: undefined,
+      detail: ['The latest check passed.'],
+    },
+    Evidence: {
+      value: 'Current',
+      icon: undefined,
+      detail: [stateExplanations.current],
+    },
+    Monitoring: {
+      value: 'Monitored',
+      icon: undefined,
+      detail: [monitoringExplanations.full],
+    },
   })
-  expect(
-    section
-      .querySelector('pb-key-value')!
-      .shadowRoot!.querySelector<StatusPill>('pb-status-pill')!.status,
-  ).toBe('PASS')
+  expect(section.querySelector<StatusPill>('pb-status-pill')!.status).toBe(
+    'PASS',
+  )
   expect(note(full.root)).toBeUndefined()
   expect(section.querySelector('form')?.closest('dialog')).not.toBeNull()
   full.app.remove()
 
   const lenient = await open(monitoringPath('stale-sync'))
-  expect(pairs(lenient.root).Monitoring).toBe('Lenient')
-  expect(pairs(lenient.root).Evidence).toBe(
-    `Unknown${stateExplanations.unknown}`,
-  )
+  expect(chips(lenient.root).Monitoring).toMatchObject({
+    value: 'Lenient',
+    icon: 'sliders',
+  })
+  expect(chips(lenient.root).Evidence).toEqual({
+    value: 'Unknown',
+    icon: 'question',
+    detail: [stateExplanations.unknown],
+  })
+  expect(chips(lenient.root).Health.detail).toEqual([stateExplanations.unknown])
   expect(note(lenient.root)).toMatch(
     /^Note: Not part of the release process · Set by Ada Lovelace ·/u,
   )
@@ -572,19 +617,24 @@ test('shows Health, Evidence and Monitoring as labeled pairs, and the note only 
   lenient.app.remove()
 
   const ignored = await open(monitoringPath('never-synced'))
-  expect(pairs(ignored.root).Monitoring).toBe('Ignored')
+  expect(chips(ignored.root).Monitoring).toMatchObject({
+    value: 'Ignored',
+    icon: 'eye-off',
+  })
   expect(note(ignored.root)).toMatch(/^Note: /u)
 })
 
 test.each([
-  ['pending', 'pending'],
-  ['widget', 'overdue'],
-  ['no-records', 'never_integrated'],
-] as const)('explains the %s evidence state', async (name, state) => {
+  ['pending', 'pending', 'clock'],
+  ['widget', 'overdue', 'clock'],
+  ['no-records', 'never_integrated', 'dash'],
+] as const)('explains the %s evidence state', async (name, state, icon) => {
   const { root } = await open(monitoringPath(name))
-  expect(pairs(root).Evidence).toBe(
-    `${stateLabels[state]}${stateExplanations[state]}`,
-  )
+  expect(chips(root).Evidence).toEqual({
+    value: stateLabels[state],
+    icon,
+    detail: [stateExplanations[state]],
+  })
 })
 
 test('opens the dialog from a pencil button with an accessible name', async () => {
@@ -752,7 +802,7 @@ test('offers the monitoring controls only to an administrator of the repository'
     readOnly.root.querySelector('button[aria-label="Edit monitoring"]'),
   ).toBeNull()
   expect(readOnly.root.querySelector('dialog')).toBeNull()
-  expect(pairs(readOnly.root).Monitoring).toBeDefined()
+  expect(chips(readOnly.root).Monitoring).toBeDefined()
 })
 
 // @verifies REQ-0033.

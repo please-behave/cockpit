@@ -19,7 +19,7 @@ description: >-
   CON-0011. When more than ten exist, a "See all releases" link below the table
   opens the Releases tab filtered to this repository.
   Existing /releases/repository addresses open the same repository page.
-  Its header, with the monitoring block and the Archived chip, follows REQ-0042.
+  Its header, with the status chips and the Archived chip, follows REQ-0042.
   The Deployments section reads all pages of current deployments through
   CON-0013 filtered by the exact canonical name. Its table shows one row per
   target owner and name, using the reference, release link when recorded, receipt

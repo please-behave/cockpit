@@ -3,17 +3,20 @@ import type { IconName } from './components/icons'
 
 export type RepositoryHealth = 'passed' | 'warning' | 'failed' | 'not-run'
 
+function reportsFailure(entry: RepositoryOverviewEntry): boolean {
+  return (
+    entry.latest_check?.overall === 'FAIL' ||
+    entry.latest_check?.overall === 'ERROR'
+  )
+}
+
 export function repositoryHealth(
   entry: RepositoryOverviewEntry,
 ): RepositoryHealth {
   if (entry.state === 'unknown') {
     return 'not-run'
   }
-  if (
-    entry.state === 'never_integrated' ||
-    entry.latest_check?.overall === 'FAIL' ||
-    entry.latest_check?.overall === 'ERROR'
-  ) {
+  if (entry.state === 'never_integrated' || reportsFailure(entry)) {
     return 'failed'
   }
   if (entry.state === 'overdue') {
@@ -27,10 +30,9 @@ export function dashboardHealth(
   entry: RepositoryOverviewEntry,
 ): RepositoryHealth {
   const lacksEvidence = entry.state === 'pending' || entry.state === 'overdue'
-  const reportedFailure =
-    entry.latest_check?.overall === 'FAIL' ||
-    entry.latest_check?.overall === 'ERROR'
-  return entry.monitoring === 'lenient' && lacksEvidence && !reportedFailure
+  return entry.monitoring === 'lenient' &&
+    lacksEvidence &&
+    !reportsFailure(entry)
     ? 'passed'
     : repositoryHealth(entry)
 }
@@ -69,6 +71,49 @@ export const monitoringLabels = {
   lenient: 'Lenient',
   ignored: 'Ignored',
 } satisfies Record<RepositoryOverviewEntry['monitoring'], string>
+
+export const monitoringExplanations = {
+  full: 'Every check and evidence rule applies.',
+  lenient: 'A head without direct evidence is no finding.',
+  ignored: 'The repository appears in no dashboard finding.',
+} satisfies Record<RepositoryOverviewEntry['monitoring'], string>
+
+/** Only a deviation from the default carries an icon. */
+export const stateIcons = {
+  current: undefined,
+  pending: 'clock',
+  overdue: 'clock',
+  never_integrated: 'dash',
+  unknown: 'question',
+} satisfies Record<RepositoryOverviewEntry['state'], IconName | undefined>
+
+export const monitoringIcons = {
+  full: undefined,
+  lenient: 'sliders',
+  ignored: 'eye-off',
+} satisfies Record<RepositoryOverviewEntry['monitoring'], IconName | undefined>
+
+/** The reason for the derived health of REQ-0019, in the order the derivation decides it. */
+export function healthExplanation(entry: RepositoryOverviewEntry): string {
+  const health = repositoryHealth(entry)
+  if (health === 'not-run') {
+    return stateExplanations.unknown
+  }
+  if (health === 'failed') {
+    if (entry.state === 'never_integrated') {
+      return stateExplanations.never_integrated
+    }
+    return reportsFailure(entry)
+      ? 'The latest check failed or reported an error.'
+      : `${stateExplanations.overdue} This is the last grace period step.`
+  }
+  if (health === 'warning') {
+    return `${stateExplanations.overdue} Grace period step ${entry.overdue_step} of ${entry.overdue_steps}.`
+  }
+  return entry.state === 'pending'
+    ? stateExplanations.pending
+    : 'The latest check passed.'
+}
 
 function compareCodePoints(left: string, right: string): number {
   const rightCharacters = right[Symbol.iterator]()

@@ -3,7 +3,9 @@ import { fixtureTargets, respond } from '../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview, RepositoryOverviewEntry } from './api/client'
 import {
   dashboardHealth,
+  healthExplanation,
   repositoryHealth,
+  stateExplanations,
   stateLabels,
   type RepositoryHealth,
 } from './repository-health'
@@ -107,3 +109,43 @@ test('keeps a reported failure of a lenient overdue repository a finding', () =>
     }),
   ).toBe('failed')
 })
+
+// @verifies REQ-0042. Each reason follows the derivation of REQ-0019 in the order it decides.
+test.each([
+  ['unknown', null, 'PASS', stateExplanations.unknown],
+  ['never_integrated', null, null, stateExplanations.never_integrated],
+  ['never_integrated', null, 'FAIL', stateExplanations.never_integrated],
+  ['current', null, 'PASS', 'The latest check passed.'],
+  ['current', null, 'FAIL', 'The latest check failed or reported an error.'],
+  ['current', null, 'ERROR', 'The latest check failed or reported an error.'],
+  ['pending', null, 'PASS', stateExplanations.pending],
+  [
+    'overdue',
+    3,
+    'PASS',
+    `${stateExplanations.overdue} Grace period step 3 of 4.`,
+  ],
+  [
+    'overdue',
+    4,
+    'PASS',
+    `${stateExplanations.overdue} This is the last grace period step.`,
+  ],
+  ['overdue', 4, 'FAIL', 'The latest check failed or reported an error.'],
+] as const)(
+  'explains health for %s at step %s with verdict %s',
+  (state, step, verdict, expected) => {
+    expect(
+      healthExplanation({
+        ...entry,
+        state,
+        overdue_step: step,
+        overdue_steps: step === null ? null : 4,
+        latest_check:
+          verdict === null
+            ? null
+            : { ...entry.latest_check!, overall: verdict },
+      }),
+    ).toBe(expected)
+  },
+)

@@ -5,18 +5,20 @@ description: >-
   The repository page of REQ-0033 reads the repository's entry from the
   overview of CON-0014 with archived repositories included. An archived
   repository shows an "Archived" chip next to the heading; other repositories
-  show none. The page header holds the name and the repository link on one
-  side and the monitoring block beside them on wide viewports; it stacks them
-  on narrow ones, and no row holds a single short item across the full width.
-  The block shows three labeled values, each under its own key: Health with the
-  derived status of REQ-0019, Evidence with the state label of that status and a
-  visible one-sentence explanation of the state from the state table of
-  CON-0014, and Monitoring with the setting Monitored, Lenient or Ignored. The
-  three kinds stay distinct and the state label is unchanged for every setting.
-  When the setting is not Monitored, a line below the values and set apart from
-  them shows the note and who set it, with the time in the viewer's local time
-  and the exact time on demand under DEC-0022. Nothing is edited inline: an icon button with the
-  accessible name "Edit monitoring" opens a modal dialog. It closes with
+  show none. The header shows three chips for every repository, each with
+  its label and value: Health with the derived status of REQ-0019, Evidence
+  with the state label of that status, and Monitoring with the setting
+  Monitored, Lenient or Ignored. The three kinds stay distinct and the state
+  label is unchanged for every setting. A value that deviates from the
+  default, which is every state but Current and every setting but Monitored,
+  carries an icon next to its label. Each chip opens a one-sentence detail
+  through the shared tooltip of REQ-0016 on hover, keyboard focus and click.
+  The Health detail names the reason for the derived status. The Evidence
+  detail is the explanation of the state from the state table of CON-0014.
+  The Monitoring detail is the explanation of the setting and, when the
+  setting is not Monitored, the note and who set it, with the time in the
+  viewer's local time and the exact time on demand under DEC-0022. Nothing is
+  edited inline: an icon button with the accessible name "Edit monitoring" opens a modal dialog. It closes with
   Escape or Cancel, discards unsaved changes and returns focus to the button.
   The dialog sets the setting to Monitored, Lenient or Ignored. Lenient and
   Ignored show a note field and need a note that is not blank and has at most 1000

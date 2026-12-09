@@ -31,13 +31,16 @@ import { dialogStyles } from '../styles/dialog'
 import '../components/pb-status-pill'
 import '../components/pb-relative-time'
 import '../components/pb-time'
-import '../components/pb-key-value'
-import type { KeyValueItem } from '../components/pb-key-value'
+import '../components/pb-fact-chip'
 import {
+  healthExplanation,
   healthStatuses,
+  monitoringExplanations,
+  monitoringIcons,
   monitoringLabels,
   repositoryHealth,
   stateExplanations,
+  stateIcons,
   stateLabels,
 } from '../repository-health'
 import { CockpitView } from './cockpit-view'
@@ -102,17 +105,9 @@ const latestColumns: DataTableColumn<AttestationRow>[] = [
 type Monitoring = RepositoryOverviewEntry['monitoring']
 
 const monitoringModes = [
-  ['full', monitoringLabels.full, 'Every check and evidence rule applies.'],
-  [
-    'lenient',
-    monitoringLabels.lenient,
-    'A head without direct evidence is no finding.',
-  ],
-  [
-    'ignored',
-    monitoringLabels.ignored,
-    'The repository appears in no dashboard finding.',
-  ],
+  ['full', monitoringLabels.full, monitoringExplanations.full],
+  ['lenient', monitoringLabels.lenient, monitoringExplanations.lenient],
+  ['ignored', monitoringLabels.ignored, monitoringExplanations.ignored],
 ] as const satisfies readonly (readonly [Monitoring, string, string])[]
 
 const noteMissing = 'Enter a note that says why this mode applies.'
@@ -175,7 +170,7 @@ function releaseHistory(entries: ReleaseSummary[], repository: string) {
 
 function monitoringNote(entry: RepositoryOverviewEntry) {
   const setBy = entry.monitoring_set_by_name ?? entry.monitoring_set_by
-  return html`<p class="note muted">Note: ${entry.monitoring_note ?? ''}${
+  return html`<p slot="detail" class="note muted">Note: ${entry.monitoring_note ?? ''}${
     setBy
       ? html` · Set by ${setBy}${
           entry.monitoring_set_at
@@ -207,37 +202,32 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       pb-data-table + pb-data-table { margin-block-start: var(--space-4); }
       .headline {
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        grid-template-areas: 'name badge' 'link link' 'monitoring monitoring';
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-areas: 'name badge edit' 'link link link' 'facts facts facts';
         align-items: center;
         align-content: start;
-        justify-content: start;
         gap: var(--space-2) var(--space-3);
       }
       .headline > h1 { grid-area: name; }
       .headline > pb-badge { grid-area: badge; justify-self: start; }
       .canonical { grid-area: link; }
+      .edit { grid-area: edit; }
       .monitoring {
-        grid-area: monitoring;
+        grid-area: facts;
         display: flex;
         flex-wrap: wrap;
-        align-items: start;
         gap: var(--space-2);
         min-inline-size: 0;
+        margin-block-start: 0;
       }
-      .monitoring .facts { flex: 1 1 18rem; min-inline-size: 0; }
-      .monitoring .facts pb-key-value { inline-size: min(100%, 52rem); }
-      .monitoring .note { margin-block: var(--space-3) 0; overflow-wrap: anywhere; }
       .monitoring [role='status'] { flex-basis: 100%; margin: 0; }
       @media (min-width: 64rem) {
         .headline {
-          grid-template-columns: auto auto minmax(0, 1fr) auto;
-          grid-template-areas: 'name badge . monitoring' 'link link . monitoring';
-          grid-template-rows: auto 1fr;
-          align-items: start;
+          grid-template-columns: fit-content(50%) auto minmax(0, 1fr) auto;
+          grid-template-areas: 'name badge link edit' 'facts facts facts facts';
+          align-items: baseline;
         }
-        .monitoring { justify-content: flex-end; max-inline-size: 56rem; }
-        .monitoring .facts { flex: 0 1 auto; }
+        .edit { align-self: center; }
       }
       .see-all { margin-block-start: var(--space-2); }
       form { display: grid; gap: var(--space-3); max-inline-size: var(--measure-prose); }
@@ -309,6 +299,12 @@ export class RepositoryView extends CockpitView<RepositoryData> {
               <pb-icon name="external-link"></pb-icon><span class="assistive">(opens in a new tab)</span></a>`
           : this.repository
       }</p>
+      ${
+        data?.entry?.viewer_administers
+          ? html`<button type="button" class="icon-control edit" aria-label="Edit monitoring"
+          aria-haspopup="dialog" @click=${this.openDialog}><pb-icon name="edit"></pb-icon></button>`
+          : nothing
+      }
       ${data?.entry ? this.monitoring(data.entry) : nothing}`
   }
 
@@ -335,31 +331,25 @@ export class RepositoryView extends CockpitView<RepositoryData> {
 
   private monitoring(entry: RepositoryOverviewEntry) {
     const status = healthStatuses[repositoryHealth(entry)]
+    const stateIcon = stateIcons[entry.state]
+    const monitoringIcon = monitoringIcons[entry.monitoring]
     const saved = this.outcome?.kind === 'saved'
-    const items: KeyValueItem[] = [
-      {
-        term: 'Health',
-        description: html`<pb-status-pill .status=${status.outcome}></pb-status-pill>`,
-      },
-      {
-        term: 'Evidence',
-        description: html`<div>${stateLabels[entry.state]}</div><small>${stateExplanations[entry.state]}</small>`,
-      },
-      { term: 'Monitoring', description: monitoringLabels[entry.monitoring] },
-    ]
     return html`
       <section class="monitoring" aria-labelledby="monitoring">
         <h2 id="monitoring" class="assistive">Monitoring</h2>
-        <div class="facts">
-          <pb-key-value .items=${items}></pb-key-value>
+        <pb-fact-chip label="Health">
+          <pb-status-pill .status=${status.outcome}></pb-status-pill>
+          <p slot="detail">${healthExplanation(entry)}</p>
+        </pb-fact-chip>
+        <pb-fact-chip label="Evidence">
+          ${stateIcon ? html`<pb-icon name=${stateIcon}></pb-icon>` : nothing}${stateLabels[entry.state]}
+          <p slot="detail">${stateExplanations[entry.state]}</p>
+        </pb-fact-chip>
+        <pb-fact-chip label="Monitoring">
+          ${monitoringIcon ? html`<pb-icon name=${monitoringIcon}></pb-icon>` : nothing}${monitoringLabels[entry.monitoring]}
+          <p slot="detail">${monitoringExplanations[entry.monitoring]}</p>
           ${entry.monitoring === 'full' ? nothing : monitoringNote(entry)}
-        </div>
-        ${
-          entry.viewer_administers
-            ? html`<button type="button" class="icon-control" aria-label="Edit monitoring"
-          aria-haspopup="dialog" @click=${this.openDialog}><pb-icon name="edit"></pb-icon></button>`
-            : nothing
-        }
+        </pb-fact-chip>
         ${saved ? html`<p id="monitoring-outcome" role="status">${this.outcome?.message}</p>` : nothing}
         ${entry.viewer_administers ? this.monitoringDialog(entry) : nothing}
       </section>
