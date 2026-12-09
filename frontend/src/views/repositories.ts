@@ -45,12 +45,14 @@ const columns: DataTableColumn<RepositoryRow>[] = [
     label: 'Repository',
     mode: 'fill',
     part: 'identity',
+    width: { share: 38 },
     compare: compareNames,
     sorted: 'ascending',
   },
   {
     label: 'Status',
     mode: 'content',
+    width: { share: 14 },
     compare: (a, b) => a.statusRank - b.statusRank,
     filterKey: 'status',
   },
@@ -58,12 +60,14 @@ const columns: DataTableColumn<RepositoryRow>[] = [
     label: 'Latest release',
     mode: 'fill',
     part: 'version',
+    width: { share: 24 },
     compare: (a, b) => a.releasedAt - b.releasedAt,
   },
   {
     label: 'Latest deployment',
     mode: 'fill',
     part: 'deployment',
+    width: { share: 24 },
     compare: (a, b) => a.deployedAt - b.deployedAt,
   },
 ]
@@ -160,14 +164,6 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
     css`
       @layer components {
         pb-filter-bar { margin-block-end: var(--space-4); }
-
-        pb-data-table::part(identity) { inline-size: 40%; }
-
-        pb-data-table::part(version),
-        pb-data-table::part(deployment) {
-          inline-size: 30%;
-          min-inline-size: 22ch;
-        }
       }
     `,
   ]
@@ -211,7 +207,7 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
         ? html`<pb-empty-state heading="No matching repositories"
             message="Try changing the filters."></pb-empty-state>`
         : html`<pb-data-table label="Repositories" hide-caption
-            .columns=${columns} .rows=${matching} row-header-column="0"></pb-data-table>`
+            column-storage="repositories" .columns=${columns} .rows=${matching} row-header-column="0"></pb-data-table>`
     return html`
       <pb-filter-bar label="Search and filter repositories" .fields=${filterFields}
         .search=${search}></pb-filter-bar>

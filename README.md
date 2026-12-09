@@ -122,6 +122,9 @@ The application shell and sign-in page share the
 and follow the browser's color scheme until the viewer picks the light or dark
 theme with the button in the navigation. The choice is kept in the browser's
 local storage.
+The repository list shows a divider on every boundary between two columns;
+dragging it or using the arrow keys moves that boundary, and the proportions are
+kept in the browser's local storage under `cockpit-columns-repositories`.
 
 ## Run locally
 

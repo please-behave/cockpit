@@ -12,7 +12,18 @@ description: >-
   declaration offers a handle in its header that the viewer drags with the
   pointer or moves with the arrow keys to change the width of that column
   within its declared minimum and maximum, until the page is left. The handle
-  is focusable and exposes the current width. In the
+  is focusable and exposes the current width. A table may instead opt in to
+  proportional column widths. It then keeps its width and shows a divider on
+  every boundary between two neighbouring columns. Dragging a divider or
+  moving it with the arrow keys makes one column grow by exactly the width its
+  neighbour loses, until the neighbour reaches a minimum of about three
+  visible characters. Truncated content ends in an ellipsis. Widths are held
+  as proportions of the table width. The divider is a focusable separator that
+  exposes the two columns it sits between and its current value. The browser
+  keeps the proportions of such a table in its local storage under one key per
+  table and applies them on the next visit only when they match the number of
+  columns, add up to the table width and respect the minimum; otherwise the
+  default proportions apply without an error. In the
   rules table of the detail view, the kind, status and verification columns
   never wrap. The rule column takes the remaining width and wraps its content.
   Data tables use the density and subtle dividers of REQ-0015. The page

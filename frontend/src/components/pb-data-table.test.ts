@@ -311,3 +311,109 @@ test('offers a handle only on declared-width columns and resizes by pointer and 
   expect(rules()).toMatch(/max\(16ch, 230px\)/u)
   measured.mockRestore()
 })
+
+function proportionalTable() {
+  const table = new DataTable()
+  table.columns = [
+    { label: 'Name', width: { share: 50 } },
+    { label: 'Kind', width: { share: 30 } },
+    { label: 'Notes', width: { share: 20 } },
+  ]
+  table.rows = [{ key: 'a', cells: ['A', 'B', 'C'] }]
+  table.columnStorage = 'sample'
+  return table
+}
+
+const proportionRules = (table: DataTable) =>
+  table
+    .shadowRoot!.adoptedStyleSheets.flatMap((sheet) =>
+      [...sheet.cssRules].map((rule) => rule.cssText),
+    )
+    .join('\n')
+
+// @verifies REQ-0018.
+test('offers a divider on every boundary between neighbouring columns and keeps them proportional', async () => {
+  window.localStorage.clear()
+  const table = proportionalTable()
+  document.body.append(table)
+  await table.updateComplete
+
+  const root = table.shadowRoot!
+  const dividers = root.querySelectorAll<HTMLElement>('.divider')
+  expect(dividers).toHaveLength(2)
+  expect(dividers[0]!.getAttribute('role')).toBe('separator')
+  expect(dividers[0]!.getAttribute('aria-label')).toBe(
+    'Resize boundary between Name and Kind',
+  )
+  expect(dividers[1]!.getAttribute('aria-label')).toBe(
+    'Resize boundary between Kind and Notes',
+  )
+  expect(dividers[0]!.getAttribute('aria-valuenow')).toBe('50')
+  expect(root.querySelector('.resize-handle')).toBeNull()
+  expect(root.querySelector('table')?.classList.contains('fixed')).toBe(true)
+  expect(proportionRules(table)).toMatch(/column-0 \{ inline-size: 50%/u)
+})
+
+// @verifies REQ-0018.
+test('moves one boundary by pointer and key without changing the table width and stores the result', async () => {
+  window.localStorage.clear()
+  const table = proportionalTable()
+  document.body.append(table)
+  await table.updateComplete
+  const root = table.shadowRoot!
+  vi.spyOn(
+    root.querySelector('table')!,
+    'getBoundingClientRect',
+  ).mockReturnValue({ width: 1000 } as DOMRect)
+  const divider = root.querySelectorAll<HTMLElement>('.divider')[0]!
+  divider.setPointerCapture = vi.fn()
+  vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    direction: 'ltr',
+  } as CSSStyleDeclaration)
+
+  divider.dispatchEvent(
+    new PointerEvent('pointerdown', { clientX: 100, cancelable: true }),
+  )
+  divider.dispatchEvent(new PointerEvent('pointermove', { clientX: 150 }))
+  await table.updateComplete
+  expect(proportionRules(table)).toMatch(/column-0 \{ inline-size: 55%/u)
+  expect(proportionRules(table)).toMatch(/column-1 \{ inline-size: 25%/u)
+  expect(proportionRules(table)).toMatch(/column-2 \{ inline-size: 20%/u)
+
+  divider.dispatchEvent(new PointerEvent('pointermove', { clientX: 900 }))
+  await table.updateComplete
+  expect(proportionRules(table)).toMatch(/column-1 \{ inline-size: 4\.8%/u)
+  divider.dispatchEvent(new PointerEvent('pointerup'))
+  expect(
+    JSON.parse(window.localStorage.getItem('cockpit-columns-sample')!),
+  ).toHaveLength(3)
+
+  divider.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true }),
+  )
+  await table.updateComplete
+  expect(divider.getAttribute('aria-valuenow')).toBe('74')
+  const stored = JSON.parse(
+    window.localStorage.getItem('cockpit-columns-sample')!,
+  )
+  expect(
+    stored.reduce((sum: number, part: number) => sum + part, 0),
+  ).toBeCloseTo(1)
+  vi.restoreAllMocks()
+})
+
+// @verifies REQ-0018.
+test('restores stored proportions and ignores inconsistent ones', async () => {
+  window.localStorage.setItem('cockpit-columns-sample', '[0.2,0.3,0.5]')
+  const restored = proportionalTable()
+  document.body.append(restored)
+  await restored.updateComplete
+  expect(proportionRules(restored)).toMatch(/column-0 \{ inline-size: 20%/u)
+
+  window.localStorage.setItem('cockpit-columns-sample', '[0.2,0.3]')
+  const fallback = proportionalTable()
+  document.body.append(fallback)
+  await fallback.updateComplete
+  expect(proportionRules(fallback)).toMatch(/column-0 \{ inline-size: 50%/u)
+  window.localStorage.clear()
+})
