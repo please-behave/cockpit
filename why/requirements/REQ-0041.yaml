@@ -12,4 +12,4 @@ rationale: >-
   A page of another site must not change data with the cookie of a signed-in
   viewer, and the browser sets the mark where the page cannot forge it.
 decisions:
-  - DEC-0004
+  - DEC-0028

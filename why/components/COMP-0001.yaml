@@ -3,7 +3,7 @@ name: Sign-In and Sessions
 purpose: "Establishes who the viewer is and keeps that identity in a sealed session."
 scope:
   - "Runs the GitHub sign-in flow and resolves the provider's immutable user ID."
-  - "Decides whether a user ID is admitted: it is on the allow list or the ledger reports sign-in eligibility."
+  - "Decides whether a user ID is admitted: the ledger reports sign-in eligibility for it."
   - "Provides the viewer's immutable user ID and display name from the session."
   - "Issues, validates and ends sealed session cookies with an expiry."
   - "Serves the sign-in page and the sign-out action."

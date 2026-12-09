@@ -1,4 +1,4 @@
-pub const AUTH_SETTINGS: [(&str, &str); 5] = [
+pub const AUTH_SETTINGS: [(&str, &str); 4] = [
     ("COCKPIT_GITHUB_CLIENT_ID", "syntheticclient"),
     ("COCKPIT_GITHUB_CLIENT_SECRET", "syntheticsecret"),
     (
@@ -12,5 +12,4 @@ pub const AUTH_SETTINGS: [(&str, &str); 5] = [
             "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f"
         ),
     ),
-    ("COCKPIT_GITHUB_ALLOWED_IDS", "42, 123"),
 ];

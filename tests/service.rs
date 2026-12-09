@@ -85,10 +85,6 @@ fn startup_requires_valid_github_configuration() {
             "http://synthetic-secret.example.test/sign-in/callback",
         ),
         ("COCKPIT_COOKIE_KEY", "bad synthetic-secret"),
-        ("COCKPIT_GITHUB_ALLOWED_IDS", "42, synthetic-secret"),
-        ("COCKPIT_GITHUB_ALLOWED_IDS", ""),
-        ("COCKPIT_GITHUB_ALLOWED_IDS", "0"),
-        ("COCKPIT_GITHUB_ALLOWED_IDS", "18446744073709551616"),
     ] {
         for value in [None, Some(invalid_value)] {
             let mut command = support::command();
@@ -109,6 +105,26 @@ fn startup_requires_valid_github_configuration() {
             assert!(!stderr.contains("syntheticsecret"));
         }
     }
+}
+
+#[test]
+fn startup_ignores_a_leftover_allow_list() {
+    let ledger = TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut cockpit = RunningCockpit(
+        support::command()
+            .envs(support::AUTH_SETTINGS)
+            .env("COCKPIT_GITHUB_ALLOWED_IDS", "not a list")
+            .env(
+                "COCKPIT_LEDGER_URL",
+                format!("http://{}", ledger.local_addr().unwrap()),
+            )
+            .env("COCKPIT_BIND_ADDR", "127.0.0.1:0")
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("start cockpit"),
+    );
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(cockpit.0.try_wait().unwrap().is_none());
 }
 
 #[tokio::test]

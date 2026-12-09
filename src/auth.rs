@@ -1,5 +1,4 @@
 use std::{
-    collections::HashSet,
     env,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -47,7 +46,6 @@ pub struct Auth {
     http: reqwest::Client,
     user_url: Url,
     key: Key,
-    allowed_ids: HashSet<u64>,
 }
 
 impl Auth {
@@ -57,7 +55,6 @@ impl Auth {
             &setting("COCKPIT_GITHUB_CLIENT_SECRET")?,
             &setting("COCKPIT_GITHUB_CALLBACK_URL")?,
             &setting("COCKPIT_COOKIE_KEY")?,
-            &setting("COCKPIT_GITHUB_ALLOWED_IDS")?,
             GitHubEndpoints {
                 authorize: "https://github.com/login/oauth/authorize",
                 token: "https://github.com/login/oauth/access_token",
@@ -71,7 +68,6 @@ impl Auth {
         client_secret: &str,
         callback_url: &str,
         cookie_key: &str,
-        allowed_ids: &str,
         endpoints: GitHubEndpoints<'_>,
     ) -> Result<Self> {
         ensure!(
@@ -101,23 +97,6 @@ impl Auth {
 
         let key =
             parse_key(cookie_key).context("COCKPIT_COOKIE_KEY must contain 128 hex digits")?;
-        let allow_list_error =
-            "COCKPIT_GITHUB_ALLOWED_IDS must contain comma-separated positive integer IDs";
-        let allowed_ids = allowed_ids
-            .split(',')
-            .map(|id| {
-                let id = id.trim();
-                ensure!(
-                    !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()),
-                    "{allow_list_error}"
-                );
-                let id = id
-                    .parse::<u64>()
-                    .map_err(|_| anyhow::anyhow!(allow_list_error))?;
-                ensure!(id > 0, "{allow_list_error}");
-                Ok(id)
-            })
-            .collect::<Result<_>>()?;
 
         let oauth = BasicClient::new(ClientId::new(client_id.to_owned()))
             .set_client_secret(ClientSecret::new(client_secret.to_owned()))
@@ -137,7 +116,6 @@ impl Auth {
             http,
             user_url: Url::parse(endpoints.user)?,
             key,
-            allowed_ids,
         })
     }
 
@@ -175,14 +153,6 @@ impl Auth {
             id: id.to_string(),
             name: name.to_owned(),
         })
-    }
-
-    /// A viewer is admitted by the allow list or by access the ledger derived from GitHub.
-    async fn admits(&self, ledger: &LedgerClient, id: u64) -> Result<bool, ()> {
-        if self.allowed_ids.contains(&id) {
-            return Ok(true);
-        }
-        ledger.viewer_may_sign_in(id).await.map_err(|_| ())
     }
 
     async fn github_viewer(
@@ -312,7 +282,7 @@ async fn callback(
             (StatusCode::BAD_GATEWAY, "GitHub sign-in failed.").into_response(),
         );
     };
-    let Ok(admitted) = auth.admits(&ledger, id).await else {
+    let Ok(admitted) = ledger.viewer_may_sign_in(id).await else {
         return (
             jar.remove(cookie(SESSION_COOKIE, "")),
             (

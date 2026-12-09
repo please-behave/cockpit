@@ -1,0 +1,17 @@
+id: DEC-0028
+name: Viewers Are Admitted by the Ledger's Eligibility Answer
+context: >-
+  An external provider can authenticate people who have no permission to view
+  cockpit data, and GitHub login names can change hands. The explicit allow
+  list of DEC-0004 added a second path to sign-in that needs maintenance.
+  Viewer access is now derived from stored repository access
+  (why:DEC-0037), and the ledger reports sign-in eligibility for a viewer.
+decision: >-
+  Admit a viewer solely on the ledger's eligibility answer for the viewer's
+  immutable provider ID. For GitHub, this is the account's numeric user ID.
+  The cockpit keeps no list of viewers and requires no configuration for one.
+rationale: >-
+  Authorization stays bound to the intended account across changes to its
+  login name, and one source of access leaves no configuration to maintain.
+supersedes:
+  - DEC-0004

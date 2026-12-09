@@ -9,4 +9,4 @@ description: >-
 rationale: >-
   Browser code needs to recognize a session that cannot access the API.
 decisions:
-  - DEC-0004
+  - DEC-0028

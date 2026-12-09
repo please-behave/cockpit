@@ -69,17 +69,20 @@ struct TestSite {
 impl TestSite {
     async fn start() -> Self {
         Self::start_with_ledger(
-            Router::new()
-                .route("/v1/attestations/latest", get(|| async { "[]" }))
-                .route(
-                    "/v1/viewer/access",
-                    get(|headers: HeaderMap| async move { viewer_access(&headers) }),
-                ),
+            Router::new().route("/v1/attestations/latest", get(|| async { "[]" })),
         )
         .await
     }
 
     async fn start_with_ledger(ledger_router: Router) -> Self {
+        Self::start_with_raw_ledger(ledger_router.route(
+            "/v1/viewer/access",
+            get(|headers: HeaderMap| async move { viewer_access(&headers) }),
+        ))
+        .await
+    }
+
+    async fn start_with_raw_ledger(ledger_router: Router) -> Self {
         let ledger = Server::start(ledger_router).await;
         let github = Server::start(
             Router::new()
@@ -88,7 +91,7 @@ impl TestSite {
                 .route("/user", get(user)),
         )
         .await;
-        let cockpit = Self::start_cockpit(&github, &ledger.origin, "42, 123").await;
+        let cockpit = Self::start_cockpit(&github, &ledger.origin).await;
         let client = Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
@@ -103,13 +106,12 @@ impl TestSite {
         }
     }
 
-    async fn start_cockpit(github: &Server, ledger_origin: &str, allowed_ids: &str) -> Server {
+    async fn start_cockpit(github: &Server, ledger_origin: &str) -> Server {
         let auth = Auth::new(
             support::AUTH_SETTINGS[0].1,
             support::AUTH_SETTINGS[1].1,
             support::AUTH_SETTINGS[2].1,
             support::AUTH_SETTINGS[3].1,
-            allowed_ids,
             GitHubEndpoints {
                 authorize: &format!("{}/authorize", github.origin),
                 token: &format!("{}/token", github.origin),
@@ -339,38 +341,41 @@ async fn a_viewer_with_derived_access_is_admitted_without_being_listed() {
 }
 
 #[tokio::test]
-async fn a_listed_viewer_is_admitted_without_asking_the_ledger() {
+async fn an_eligible_viewer_is_admitted_and_an_ineligible_one_is_refused() {
     let asked = Arc::new(Mutex::new(Vec::new()));
     let recorder = asked.clone();
-    let site = TestSite::start_with_ledger(Router::new().route(
+    let site = TestSite::start_with_raw_ledger(Router::new().route(
         "/v1/viewer/access",
         get(move |headers: HeaderMap| async move {
             recorder
                 .lock()
                 .unwrap()
                 .push(headers["x-viewer-id"].clone());
-            eligible(true)
+            viewer_access(&headers)
         }),
     ))
     .await;
     assert_signed_in(&site.sign_in("allowed").await);
-    assert!(asked.lock().unwrap().is_empty());
+    assert_eq!(asked.lock().unwrap().as_slice(), ["42"]);
 
-    assert_signed_in(&site.sign_in("derived").await);
-    assert_eq!(asked.lock().unwrap().as_slice(), ["77"]);
+    let response = site.sign_in("denied").await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert!(cookie(&response, SESSION).is_none());
+    assert_eq!(asked.lock().unwrap().as_slice(), ["42", "99"]);
 }
 
 #[tokio::test]
-async fn an_unavailable_ledger_refuses_an_unlisted_viewer_and_spares_a_listed_one() {
-    let site = TestSite::start_with_ledger(Router::new()).await;
-    let response = site.sign_in("derived").await;
-    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-    assert!(cookie(&response, SESSION).is_none());
-    assert_eq!(
-        response.text().await.unwrap(),
-        "Sign-in is temporarily unavailable. Try again later."
-    );
-    assert_signed_in(&site.sign_in("allowed").await);
+async fn an_unavailable_ledger_refuses_every_viewer() {
+    let site = TestSite::start_with_raw_ledger(Router::new()).await;
+    for account in ["allowed", "derived"] {
+        let response = site.sign_in(account).await;
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert!(cookie(&response, SESSION).is_none());
+        assert_eq!(
+            response.text().await.unwrap(),
+            "Sign-in is temporarily unavailable. Try again later."
+        );
+    }
 
     let site = TestSite::start().await;
     let response = site.sign_in("unavailable").await;
@@ -462,20 +467,10 @@ async fn only_live_untampered_sessions_grant_access() {
     assert!(expiry.parse::<u64>().is_ok());
     assert_eq!(id, "42:Allowed Viewer");
 
-    let second_instance =
-        TestSite::start_cockpit(&site.github, &site.ledger.origin, "42, 123").await;
+    let second_instance = TestSite::start_cockpit(&site.github, &site.ledger.origin).await;
     let response = site
         .client
         .get(&second_instance.origin)
-        .header(header::COOKIE, &original)
-        .send()
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    let other_allow_list = TestSite::start_cockpit(&site.github, &site.ledger.origin, "123").await;
-    let response = site
-        .client
-        .get(&other_allow_list.origin)
         .header(header::COOKIE, &original)
         .send()
         .await
@@ -1140,7 +1135,7 @@ async fn browser_api_hides_ledger_failures() {
             ),
     )
     .await;
-    let unreachable = TestSite::start_cockpit(&site.github, "http://127.0.0.1:0", "42").await;
+    let unreachable = TestSite::start_cockpit(&site.github, "http://127.0.0.1:0").await;
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
     let urls = [
         format!("{}{API_LATEST}", unreachable.origin),
@@ -1256,7 +1251,7 @@ async fn browser_api_forwards_the_list_and_its_query() {
 #[tokio::test]
 async fn browser_api_list_hides_an_unreachable_ledger() {
     let site = TestSite::start().await;
-    let unreachable = TestSite::start_cockpit(&site.github, "http://127.0.0.1:0", "42").await;
+    let unreachable = TestSite::start_cockpit(&site.github, "http://127.0.0.1:0").await;
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
     let response = site
         .client
@@ -2073,7 +2068,7 @@ async fn monitoring_writes_map_ledger_outcomes_to_browser_errors() {
     }
 
     let site = TestSite::start().await;
-    let unreachable = TestSite::start_cockpit(&site.github, "http://127.0.0.1:0", "42").await;
+    let unreachable = TestSite::start_cockpit(&site.github, "http://127.0.0.1:0").await;
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
     let response = site
         .client

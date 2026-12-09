@@ -130,7 +130,6 @@ Serve the Cockpit over HTTPS through a reverse proxy for browser sign-in.
 | `COCKPIT_GITHUB_CLIENT_SECRET` | The GitHub OAuth app's client secret. |
 | `COCKPIT_GITHUB_CALLBACK_URL` | The registered HTTPS callback URL, for example `https://cockpit.example.com/sign-in/callback`. |
 | `COCKPIT_COOKIE_KEY` | 64 random bytes encoded as 128 hex digits. Generate it with `openssl rand -hex 64` and give every instance of the deployment the same key. |
-| `COCKPIT_GITHUB_ALLOWED_IDS` | A comma-separated list of positive numeric GitHub user IDs, for example `12345,67890`. Listed viewers may always sign in; the ledger admits further viewers who have access at GitHub. |
 
 After setup, set those variables in the process environment before running:
 
