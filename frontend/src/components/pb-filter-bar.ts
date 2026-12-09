@@ -167,15 +167,20 @@ export class FilterBar extends LitElement {
     return null
   }
 
+  private unselected(field: FilterField) {
+    const { chips } = readFilters(this.search, this.fields)
+    const selected = new Set(filterValues(chips, field.key))
+    return (field.fixed ?? field.values ?? []).filter(
+      (value) => !selected.has(value),
+    )
+  }
+
   private suggestions(): Suggestion[] {
     const candidate = this.candidate()
     if (candidate) {
       const { field, raw } = candidate
       const part = valueText(raw.replace(quoteEdges, '')).toLowerCase()
-      const { chips } = readFilters(this.search, this.fields)
-      const selected = new Set(filterValues(chips, field.key))
-      return (field.fixed ?? field.values ?? [])
-        .filter((value) => !selected.has(value))
+      return this.unselected(field)
         .map((value) => ({ value, label: field.label?.(value) ?? value }))
         .filter(
           ({ label, value }) =>
@@ -189,7 +194,11 @@ export class FilterBar extends LitElement {
       return []
     }
     return this.fields
-      .filter(({ key }) => key.startsWith(match[0].toLowerCase()))
+      .filter(
+        (field) =>
+          field.key.startsWith(match[0].toLowerCase()) &&
+          (!field.fixed || this.unselected(field).length > 0),
+      )
       .map(({ key }) => ({ label: `${key}:`, value: key }))
   }
 
@@ -385,6 +394,10 @@ export class FilterBar extends LitElement {
             aria-describedby="filter-help" .value=${live(this.draft)}
             @focus=${() => {
               this.menu = { active: -1 }
+              this.requestUpdate()
+            }}
+            @click=${() => {
+              this.menu ??= { active: -1 }
               this.requestUpdate()
             }}
             @blur=${() => {

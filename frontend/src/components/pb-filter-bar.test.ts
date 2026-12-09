@@ -187,3 +187,25 @@ test('records removal of a preset and restores the URL state on a new mount and 
     router.disconnect()
   }
 })
+
+// @verifies REQ-0036.
+test('stops offering a fixed key once every value is selected and reopens suggestions on click', async () => {
+  const { bar, input, root } = await mount('?kind=check&kind=review')
+  const options = () =>
+    [...root.querySelectorAll('[role=option]')].map(
+      (option) => option.textContent,
+    )
+  input.focus()
+  edit(input, 'ki')
+  await bar.updateComplete
+  expect(options()).toEqual([])
+  edit(input, 'ta')
+  await bar.updateComplete
+  expect(options()).toEqual(['target:'])
+  press(input, 'Escape')
+  await bar.updateComplete
+  expect(input.getAttribute('aria-expanded')).toBe('false')
+  input.click()
+  await bar.updateComplete
+  expect(input.getAttribute('aria-expanded')).toBe('true')
+})
