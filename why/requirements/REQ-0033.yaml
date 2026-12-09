@@ -49,9 +49,11 @@ description: >-
   the list of all records. The page uses the wide measure of the lists. Long names wrap within the available width or show their
   full value in a tooltip. All sections follow REQ-0004, REQ-0015 and REQ-0016. The attestation tables
   keep the time, commit and status on one line and follow REQ-0018 for scrolling.
-  The latest combinations table can be sorted by reported time, commit,
-  overall status, execution point, the displayed sender value or context
-  under REQ-0018. The recent attestations table keeps ledger order.
+  The latest combinations table and the recent attestations table can be
+  sorted by reported time, commit, overall status, execution point, the
+  displayed sender value or context under REQ-0018. The recent attestations
+  table keeps ledger order until a viewer sorts. The deployments table can be
+  sorted by every column under REQ-0018.
 rationale: Viewers can see a repository's reported runs, releases and deployment targets from a single address.
 decisions:
   - DEC-0001

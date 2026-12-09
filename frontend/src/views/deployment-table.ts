@@ -1,5 +1,9 @@
 import { html } from 'lit'
-import type { Deployment, DeploymentTarget } from '../api/client'
+import type {
+  CompletedRuleSet,
+  Deployment,
+  DeploymentTarget,
+} from '../api/client'
 import type {
   DataTableColumn,
   DataTableGroup,
@@ -39,26 +43,84 @@ export function targetLabel({ owner, name }: DeploymentTarget) {
 }
 
 export function compareEvidence(a: Deployment, b: Deployment) {
-  return (
-    statuses.indexOf(evidenceStatus(a)) - statuses.indexOf(evidenceStatus(b))
+  return compareStatus(evidenceStatus(a), evidenceStatus(b))
+}
+
+export function compareStatus(a: EvidenceStatus, b: EvidenceStatus) {
+  return statuses.indexOf(a) - statuses.indexOf(b)
+}
+
+export function compareRuleSets(
+  a: readonly CompletedRuleSet[],
+  b: readonly CompletedRuleSet[],
+) {
+  const names = (sets: readonly CompletedRuleSet[]) =>
+    sets.map(({ name, version }) => `${name}@${version}`).join(' ')
+  return a.length - b.length || names(a).localeCompare(names(b))
+}
+
+function compareTargets(a: Deployment, b: Deployment) {
+  return targetLabel(a.target).localeCompare(targetLabel(b.target))
+}
+
+function compareDeploymentReference(a: Deployment, b: Deployment) {
+  return (a.version ?? a.reported_commit ?? '').localeCompare(
+    b.version ?? b.reported_commit ?? '',
   )
 }
 
 type Identity = 'repository' | 'target'
 
-const facts: DataTableColumn[] = [
-  { label: 'Evidence', share: 14, filterKey: 'evidence' },
-  { label: 'Version or commit', share: 20 },
-  { label: 'Reported', share: 12 },
-  { label: 'Completed Rule Sets', share: 14 },
+type DeploymentRow = DataTableRow & { entry: Deployment }
+
+const facts: DataTableColumn<DeploymentRow>[] = [
+  {
+    label: 'Evidence',
+    share: 14,
+    filterKey: 'evidence',
+    compare: (a, b) => compareEvidence(a.entry, b.entry),
+  },
+  {
+    label: 'Version or commit',
+    share: 20,
+    compare: (a, b) => compareDeploymentReference(a.entry, b.entry),
+  },
+  {
+    label: 'Reported',
+    share: 12,
+    compare: (a, b) =>
+      Date.parse(a.entry.received_at) - Date.parse(b.entry.received_at),
+  },
+  {
+    label: 'Completed Rule Sets',
+    share: 14,
+    compare: (a, b) =>
+      compareRuleSets(
+        a.entry.evidence?.completed_rule_sets ?? [],
+        b.entry.evidence?.completed_rule_sets ?? [],
+      ),
+  },
 ]
 
-const columns: Record<Identity, DataTableColumn[]> = {
+const columns: Record<Identity, DataTableColumn<DeploymentRow>[]> = {
   repository: [
-    { label: 'Repository', share: 40, filterKey: 'repository' },
+    {
+      label: 'Repository',
+      share: 40,
+      filterKey: 'repository',
+      compare: (a, b) => a.entry.repository.localeCompare(b.entry.repository),
+    },
     ...facts,
   ],
-  target: [{ label: 'Target', share: 40, filterKey: 'target' }, ...facts],
+  target: [
+    {
+      label: 'Target',
+      share: 40,
+      filterKey: 'target',
+      compare: (a, b) => compareTargets(a.entry, b.entry),
+    },
+    ...facts,
+  ],
 }
 
 function textWithPreview(value: string) {
@@ -84,10 +146,11 @@ function deploymentRow(
   identity: Identity,
   key: string = entry.id,
   filterable = false,
-): DataTableRow {
+): DeploymentRow {
   const status = evidenceStatus(entry)
   return {
     key,
+    entry,
     ...(filterable
       ? {
           filters: {

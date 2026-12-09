@@ -37,6 +37,7 @@ description: >-
   exposes its full value in a popup. On narrow screens the count shows
   "N of M" visually and retains the unit for assistive technology. Reported errors,
   failures and entries without evidence appear before passing entries.
+  Viewers can sort the rows of every group by any column under REQ-0018.
   The view follows REQ-0004, REQ-0015 and REQ-0016.
 rationale: >-
   Viewers can see which versions or commits were reported on each target and

@@ -113,8 +113,17 @@ test.each([
     await table.updateComplete
     expect(table.label).toBe('Release history')
     expect(
-      table.shadowRoot?.querySelector('thead button, [aria-sort]'),
-    ).toBeNull()
+      [...table.shadowRoot!.querySelectorAll('thead button')].map((button) =>
+        button.textContent?.trim(),
+      ),
+    ).toEqual([
+      'Version',
+      'Commit',
+      'Reported',
+      'Evidence',
+      'Completed Rule Sets',
+    ])
+    expect(table.shadowRoot?.querySelector('[aria-sort]')).toBeNull()
     const rows = [...table.shadowRoot!.querySelectorAll('tbody tr')]
     const versions = rows.map((row) => row.querySelector('th a')!)
     expect(versions.map((link) => link.textContent)).toEqual([
@@ -156,9 +165,10 @@ test.each([
       'check',
     ])
     expect(history!.label).toBe('Recent attestations')
-    expect(
-      history!.shadowRoot?.querySelector('thead button, [aria-sort]'),
-    ).toBeNull()
+    expect(history!.shadowRoot?.querySelectorAll('thead button')).toHaveLength(
+      6,
+    )
+    expect(history!.shadowRoot?.querySelector('[aria-sort]')).toBeNull()
     const filteredHistory =
       '/v1/attestations?limit=11&repository=github.com%2Facme%2Freturn-navigation'
     const all = respond(filteredHistory)!.body as Summary[]

@@ -38,7 +38,8 @@ description: >-
   Rules listed inside a Rule Set group omit the owner, because the owner is
   the same within a set in practice; the group of local rules keeps it. The
   two tables show different columns and therefore have different names under
-  REQ-0018.
+  REQ-0018. Viewers can sort the rules of each group by every column under
+  REQ-0018, within the rules the group shows.
   The description wraps without truncation, and the table follows REQ-0018
   for scrolling. The list renders registered text as escaped
   plain text. The rule detail uses CON-0005 and uses the selected version's registered name or local ID as

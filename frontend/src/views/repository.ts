@@ -506,7 +506,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         recent.length > 0
           ? html`<pb-data-table label="Recent attestations"
         name="repository-attestations"
-        .columns=${attestationColumns}
+        .columns=${latestColumns}
         .rows=${recent.slice(0, visibleRows).map(attestationRow)}></pb-data-table>
         ${
           recent.length > visibleRows

@@ -25,13 +25,15 @@ description: >-
   detail view, the rule column wraps its content. Data tables use the density
   and subtle dividers of REQ-0015. The page handles vertical scrolling. Column
   headers stay at the top of the viewport while their table is in view and scroll
-  away at the end of the table. A view may supply comparators for columns of a
-  complete data set. Each sortable header contains a keyboard-operable button.
+  away at the end of the table. A table that shows a complete data set supplies
+  a comparator for every column, so a table has sort controls exactly when it
+  shows a complete data set. Each sortable header contains a keyboard-operable button.
   Activating an unsorted column sorts ascending. Activating the active column
   switches direction. The active header exposes its direction through aria-sort.
   Sorting leaves focus on the button, preserves the row set and group membership,
   and preserves the initial order of equal values in either direction. Tables
-  displaying paged or limited results in ledger order have no sort controls. A
+  displaying paged or limited results in ledger order have no sort controls.
+  Until a viewer sorts, a table keeps the order its view gives it. A
   column may expose a sort applied by the data source with a visible direction
   indicator and aria-sort on its header.
 rationale: >-

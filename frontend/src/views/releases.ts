@@ -6,7 +6,7 @@ import {
   readFilters,
   type FilterField,
 } from '../components/filter-state'
-import type { DataTableColumn } from '../components/pb-data-table'
+import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
@@ -16,24 +16,66 @@ import { repositoryReference } from '../components/repository-reference'
 import '../components/pb-rule-set-summary'
 import { outcomeLabel } from '../components/pb-status-pill'
 import '../components/pb-tooltip'
+import { compareRuleSets, compareStatus } from './deployment-table'
 import { CockpitView } from './cockpit-view'
 import { releasePath } from './router'
 
-const overviewColumns: DataTableColumn[] = [
-  { label: 'Repository', share: 28, filterKey: 'repository' },
-  { label: 'Evidence', share: 12, filterKey: 'evidence' },
-  { label: 'Newest version', share: 16 },
-  { label: 'Reported', share: 12 },
-  { label: 'Completed Rule Sets', share: 18 },
-  { label: 'Sender', share: 14, filterKey: 'sender' },
+type ReleaseRow = DataTableRow & { entry: ReleaseSummary }
+
+function releaseColumn(
+  label: string,
+  share: number,
+  compare: (a: ReleaseSummary, b: ReleaseSummary) => number,
+  filterKey?: string,
+): DataTableColumn<ReleaseRow> {
+  return {
+    label,
+    share,
+    compare: (a, b) => compare(a.entry, b.entry),
+    ...(filterKey ? { filterKey } : {}),
+  }
+}
+
+const compareVersion = (a: ReleaseSummary, b: ReleaseSummary) =>
+  a.version.localeCompare(b.version, undefined, { numeric: true })
+const compareReported = (a: ReleaseSummary, b: ReleaseSummary) =>
+  Date.parse(a.received_at) - Date.parse(b.received_at)
+const compareReleaseEvidence = (a: ReleaseSummary, b: ReleaseSummary) =>
+  compareStatus(
+    a.evidence?.overall ?? 'No evidence',
+    b.evidence?.overall ?? 'No evidence',
+  )
+const compareReleaseRuleSets = (a: ReleaseSummary, b: ReleaseSummary) =>
+  compareRuleSets(
+    a.evidence?.completed_rule_sets ?? [],
+    b.evidence?.completed_rule_sets ?? [],
+  )
+
+const overviewColumns: DataTableColumn<ReleaseRow>[] = [
+  releaseColumn(
+    'Repository',
+    28,
+    (a, b) => a.repository.localeCompare(b.repository),
+    'repository',
+  ),
+  releaseColumn('Evidence', 12, compareReleaseEvidence, 'evidence'),
+  releaseColumn('Newest version', 16, compareVersion),
+  releaseColumn('Reported', 12, compareReported),
+  releaseColumn('Completed Rule Sets', 18, compareReleaseRuleSets),
+  releaseColumn(
+    'Sender',
+    14,
+    (a, b) => a.sender.localeCompare(b.sender),
+    'sender',
+  ),
 ]
 
-const historyColumns: DataTableColumn[] = [
-  { label: 'Version', share: 36 },
-  { label: 'Commit', share: 14 },
-  { label: 'Reported', share: 16 },
-  { label: 'Evidence', share: 14 },
-  { label: 'Completed Rule Sets', share: 20 },
+const historyColumns: DataTableColumn<ReleaseRow>[] = [
+  releaseColumn('Version', 36, compareVersion),
+  releaseColumn('Commit', 14, (a, b) => a.commit.localeCompare(b.commit)),
+  releaseColumn('Reported', 16, compareReported),
+  releaseColumn('Evidence', 14, compareReleaseEvidence),
+  releaseColumn('Completed Rule Sets', 20, compareReleaseRuleSets),
 ]
 
 // The ledger bounds each repeatable filter and each text value.
@@ -73,7 +115,7 @@ function releaseRow(
   entry: ReleaseSummary,
   overview: boolean,
   history: boolean,
-) {
+): ReleaseRow {
   const version = html`<pb-tooltip text-value external-trigger .description=${entry.version}>
     <a data-route href=${releasePath(entry.repository, entry.version)}>${entry.version}</a>
   </pb-tooltip>`
@@ -83,13 +125,16 @@ function releaseRow(
   const sets = html`<pb-rule-set-summary .sets=${entry.evidence?.completed_rule_sets ?? []}></pb-rule-set-summary>`
   return {
     key: overview && !history ? entry.repository : entry.version,
-    filters: overview
+    entry,
+    ...(overview
       ? {
-          repository: { value: entry.repository },
-          evidence: { value: status, label: evidenceLabel(status) },
-          sender: { value: entry.sender },
+          filters: {
+            repository: { value: entry.repository },
+            evidence: { value: status, label: evidenceLabel(status) },
+            sender: { value: entry.sender },
+          },
         }
-      : undefined,
+      : {}),
     cells: overview
       ? [
           repositoryReference(entry.repository),

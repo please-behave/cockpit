@@ -16,6 +16,7 @@ files:
   - frontend/src/views/registry-version.ts
   - frontend/src/views/rule-set.ts
   - frontend/src/views/rule.ts
+  - frontend/src/views/rule-columns.ts
   - frontend/src/views/rules.ts
 depends_on:
   - COMP-0005

@@ -19,7 +19,6 @@ import {
   searchTerms,
 } from '../components/filter-state'
 import '../components/pb-data-table'
-import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-badge'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
@@ -30,35 +29,8 @@ import {
   explainValue,
 } from '../components/value-explanations'
 import { CockpitView } from './cockpit-view'
+import { localColumns, setColumns } from './rule-columns'
 import { rulePath, ruleSetPath } from './router'
-
-const ruleColumn: DataTableColumn = {
-  label: 'Rule',
-  part: 'rule-name',
-  share: 30,
-  overflow: 'wrap',
-}
-const ownerColumn: DataTableColumn = {
-  label: 'Owner',
-  part: 'rule-owner',
-  share: 20,
-  overflow: 'wrap',
-}
-const descriptionColumn: DataTableColumn = {
-  label: 'Description',
-  part: 'rule-description',
-  share: 50,
-  overflow: 'wrap',
-}
-const localColumns: readonly DataTableColumn[] = [
-  ruleColumn,
-  ownerColumn,
-  descriptionColumn,
-]
-const setColumns: readonly DataTableColumn[] = [
-  { ...ruleColumn, share: 40 },
-  { ...descriptionColumn, share: 60 },
-]
 
 const visibleBatch = 20
 const complianceConcurrency = 6
@@ -443,6 +415,7 @@ export class RulesView extends CockpitView<Registry> {
       const href = rulePath(shown, shown === rule ? undefined : shown.version)
       return {
         key: href,
+        shown,
         cells: [
           html`<a data-route href=${href}>${versionedName(shown.name || shown.id, shown.version)}</a>${
             shown === rule
