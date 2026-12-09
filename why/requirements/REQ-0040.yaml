@@ -19,5 +19,5 @@ rationale: >-
   Viewers can record why a repository is treated differently, and the ledger
   attributes the change to the viewer who made it.
 decisions:
-  - DEC-0025
+  - DEC-0027
   - why:DEC-0032

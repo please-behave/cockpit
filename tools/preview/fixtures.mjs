@@ -1396,6 +1396,7 @@ const overviewNow = Date.now()
 const syncTime = new Date(overviewNow - 5 * 60_000).toISOString()
 const oldestSync = new Date(overviewNow - 25 * 60_000).toISOString()
 const archivedRepository = 'github.com/acme/archived'
+export const readOnlyRepository = 'github.com/acme/no-records'
 const monitoringModes = {
   'github.com/acme/never-synced': 'ignored',
   'github.com/acme/stale-sync': 'lenient',
@@ -1463,6 +1464,7 @@ function repositoryEntry([repository, state, overall, step], index) {
     managed,
     platform: managed ? 'github' : null,
     archived: repository === archivedRepository,
+    viewer_administers: repository !== readOnlyRepository,
     state,
     heartbeat_completed_at: heartbeatCompletedAt,
     status_token: {

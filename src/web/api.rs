@@ -154,123 +154,158 @@ async fn clear_monitoring(
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-async fn latest(State(ledger): State<LedgerClient>) -> Result<Response, ApiError> {
-    let body = ledger.latest_response().await?;
+async fn latest(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+) -> Result<Response, ApiError> {
+    let body = ledger.latest_response(&viewer.id).await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn repository_overview(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
     let body = ledger
-        .repository_overview_response(query.as_deref())
+        .repository_overview_response(&viewer.id, query.as_deref())
         .await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
-async fn completed_rule_sets(State(ledger): State<LedgerClient>) -> Result<Response, ApiError> {
-    let body = ledger.completed_rule_sets_response().await?;
+async fn completed_rule_sets(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+) -> Result<Response, ApiError> {
+    let body = ledger.completed_rule_sets_response(&viewer.id).await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn list(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
-    let body = ledger.list_response(query.as_deref()).await?;
+    let body = ledger.list_response(&viewer.id, query.as_deref()).await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn attestation(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     id: Result<Path<String>, PathRejection>,
 ) -> Result<Response, ApiError> {
     let Path(id) = id.map_err(|_| ReadError::InvalidId)?;
     Uuid::parse_str(&id).map_err(|_| ReadError::InvalidId)?;
-    let body = ledger.attestation_response(&id).await?;
+    let body = ledger.attestation_response(&viewer.id, &id).await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn rules(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
-    let body = ledger.rules_response(query.as_deref()).await?;
+    let body = ledger.rules_response(&viewer.id, query.as_deref()).await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn rule_versions(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
-    let body = ledger.rule_versions_response(query.as_deref()).await?;
+    let body = ledger
+        .rule_versions_response(&viewer.id, query.as_deref())
+        .await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn rule_sets(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
-    let body = ledger.rule_sets_response(query.as_deref()).await?;
+    let body = ledger
+        .rule_sets_response(&viewer.id, query.as_deref())
+        .await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn rule_set_versions(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
-    let body = ledger.rule_set_versions_response(query.as_deref()).await?;
+    let body = ledger
+        .rule_set_versions_response(&viewer.id, query.as_deref())
+        .await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn rule_set_compliance(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
     let body = ledger
-        .rule_set_compliance_response(query.as_deref())
+        .rule_set_compliance_response(&viewer.id, query.as_deref())
         .await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn latest_releases(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
-    let body = ledger.releases_response(true, query.as_deref()).await?;
+    let body = ledger
+        .releases_response(&viewer.id, true, query.as_deref())
+        .await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn release_history(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
-    let body = ledger.releases_response(false, query.as_deref()).await?;
+    let body = ledger
+        .releases_response(&viewer.id, false, query.as_deref())
+        .await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn release_detail(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
-    let body = ledger.release_response(query.as_deref()).await?;
+    let body = ledger
+        .release_response(&viewer.id, query.as_deref())
+        .await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn commit_detail(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
-    let body = ledger.commit_detail_response(query.as_deref()).await?;
+    let body = ledger
+        .commit_detail_response(&viewer.id, query.as_deref())
+        .await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
 async fn deployments(
     State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
-    let body = ledger.deployments_response(query.as_deref()).await?;
+    let body = ledger
+        .deployments_response(&viewer.id, query.as_deref())
+        .await?;
     Ok(json_response(StatusCode::OK, body))
 }
 
@@ -301,6 +336,9 @@ impl IntoResponse for ApiError {
             Self::Forbidden => (StatusCode::FORBIDDEN, r#"{"code":"forbidden"}"#),
             Self::LedgerWrite(WriteError::Invalid) => {
                 (StatusCode::BAD_REQUEST, r#"{"code":"invalid_monitoring"}"#)
+            }
+            Self::LedgerWrite(WriteError::NotAdministrator) => {
+                (StatusCode::FORBIDDEN, r#"{"code":"not_administrator"}"#)
             }
             Self::LedgerWrite(WriteError::RepositoryNotFound) => {
                 (StatusCode::NOT_FOUND, r#"{"code":"repository_not_found"}"#)

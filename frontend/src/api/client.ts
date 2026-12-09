@@ -49,6 +49,7 @@ export interface RepositoryOverviewEntry {
   monitoring_set_by: string | null
   monitoring_set_by_name: string | null
   monitoring_set_at: string | null
+  viewer_administers: boolean
 }
 
 export interface Summary {

@@ -4,6 +4,7 @@ purpose: "Reads reported evidence, registry data, releases and deployments from 
 scope:
   - "Sends authenticated read requests to the ledger and validates each response against the released schema of its contract."
   - "Pages through ledger collections where the browser API needs complete results."
+  - "Names the viewer of the session in the viewer header of every request and drops request parameters that name a viewer or an actor."
   - "Asks the ledger whether a viewer may sign in, naming the viewer in the viewer header."
   - "Forwards a repository monitoring write to the ledger's internal route as the signed-in viewer."
   - "Classifies a failed connection, timeout or unexpected response as an unavailable ledger."
@@ -13,7 +14,7 @@ out_of_scope:
   - description: "Shaping responses for the browser."
     owner: COMP-0003
 must_not:
-  - "Write to the ledger anything but the monitoring setting of DEC-0025."
+  - "Write to the ledger anything but the monitoring setting of DEC-0027."
   - "Pass upstream error details on to callers."
   - "Contact any service other than the ledger."
 files:
@@ -28,3 +29,4 @@ requirements:
   - REQ-0038
   - REQ-0040
   - REQ-0043
+  - REQ-0044

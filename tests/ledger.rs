@@ -98,18 +98,21 @@ async fn forwards_valid_responses_with_the_reported_bytes() {
     );
     let (ledger, _mock) = mock_ledger(router).await;
 
-    assert_eq!(ledger.latest_response().await.unwrap(), latest.as_bytes());
     assert_eq!(
-        ledger.attestation_response(ID).await.unwrap(),
+        ledger.latest_response("42").await.unwrap(),
+        latest.as_bytes()
+    );
+    assert_eq!(
+        ledger.attestation_response("42", ID).await.unwrap(),
         detail.as_bytes()
     );
     assert_eq!(
-        ledger.attestation_response(OTHER_ID).await,
+        ledger.attestation_response("42", OTHER_ID).await,
         Err(ReadError::NotFound)
     );
     for id in ["bad", "fake/../../latest", "?", "latest", ".."] {
         assert_eq!(
-            ledger.attestation_response(id).await,
+            ledger.attestation_response("42", id).await,
             Err(ReadError::InvalidId)
         );
     }
@@ -135,7 +138,7 @@ async fn rejects_missing_or_invalid_verification() {
     for body in bodies {
         let (ledger, _mock) = mock_ledger(attestation_ledger(body.to_string())).await;
         assert_eq!(
-            ledger.attestation_response(ID).await,
+            ledger.attestation_response("42", ID).await,
             Err(ReadError::Unavailable)
         );
     }
@@ -161,7 +164,10 @@ async fn rejects_responses_that_violate_the_schema_of_their_contract() {
             }),
         );
         let (ledger, _mock) = mock_ledger(router).await;
-        assert_eq!(ledger.latest_response().await, Err(ReadError::Unavailable));
+        assert_eq!(
+            ledger.latest_response("42").await,
+            Err(ReadError::Unavailable)
+        );
     }
 }
 
@@ -188,9 +194,12 @@ async fn forwards_hook_run_links_in_history_and_detail() {
         }),
     );
     let (ledger, _mock) = mock_ledger(router).await;
-    assert_eq!(ledger.list_response(None).await.unwrap(), body.as_bytes());
     assert_eq!(
-        ledger.attestation_response(ID).await.unwrap(),
+        ledger.list_response("42", None).await.unwrap(),
+        body.as_bytes()
+    );
+    assert_eq!(
+        ledger.attestation_response("42", ID).await.unwrap(),
         detail.as_bytes()
     );
 }
@@ -199,7 +208,7 @@ async fn forwards_hook_run_links_in_history_and_detail() {
 async fn accepts_an_empty_latest_list() {
     let (ledger, _mock) =
         mock_ledger(Router::new().route("/v1/attestations/latest", get(|| async { "[]" }))).await;
-    assert_eq!(ledger.latest_response().await.unwrap(), "[]".as_bytes());
+    assert_eq!(ledger.latest_response("42").await.unwrap(), "[]".as_bytes());
 }
 
 #[tokio::test]
@@ -220,9 +229,12 @@ async fn redirects_and_invalid_payloads_are_ledger_failures() {
             get(|| async { "synthetic upstream detail" }),
         );
     let (ledger, _mock) = mock_ledger(router).await;
-    assert_eq!(ledger.latest_response().await, Err(ReadError::Unavailable));
     assert_eq!(
-        ledger.attestation_response(ID).await,
+        ledger.latest_response("42").await,
+        Err(ReadError::Unavailable)
+    );
+    assert_eq!(
+        ledger.attestation_response("42", ID).await,
         Err(ReadError::Unavailable)
     );
 }
@@ -232,7 +244,7 @@ async fn ledger_read_has_a_request_deadline() {
     let router = Router::new().route("/v1/attestations/latest", get(pending::<&'static str>));
     let (ledger, _mock) = mock_ledger(router).await;
     let start = Instant::now();
-    let result = tokio::time::timeout(Duration::from_secs(10), ledger.latest_response()).await;
+    let result = tokio::time::timeout(Duration::from_secs(10), ledger.latest_response("42")).await;
     assert_eq!(result.unwrap(), Err(ReadError::Unavailable));
     assert!(start.elapsed() >= Duration::from_secs(4));
 }
@@ -257,29 +269,30 @@ async fn reads_a_page_of_the_list_with_the_given_query() {
     );
     let (ledger, _mock) = mock_ledger(router).await;
     assert_eq!(
-        ledger.list_response(None).await.unwrap(),
+        ledger.list_response("42", None).await.unwrap(),
         json!([summary(OTHER_ID, "org/second")])
             .to_string()
             .as_bytes()
     );
     assert_eq!(
         ledger
-            .list_response(Some("limit=1&before=x"))
+            .list_response("42", Some("limit=1&before=x"))
             .await
             .unwrap(),
         "[]".as_bytes()
     );
     assert_eq!(
         ledger
-            .list_response(Some(
-                "sender=ci&sender=bot&overall=FAIL&execution_point=pre-push&q=a+b"
-            ))
+            .list_response(
+                "42",
+                Some("sender=ci&sender=bot&overall=FAIL&execution_point=pre-push&q=a+b")
+            )
             .await
             .unwrap(),
         "[]".as_bytes()
     );
     assert_eq!(
-        ledger.list_response(Some("limit=0")).await,
+        ledger.list_response("42", Some("limit=0")).await,
         Err(ReadError::InvalidQuery)
     );
 }
@@ -292,7 +305,7 @@ async fn a_failed_list_read_is_a_ledger_failure() {
     );
     let (ledger, _mock) = mock_ledger(router).await;
     assert_eq!(
-        ledger.list_response(None).await,
+        ledger.list_response("42", None).await,
         Err(ReadError::Unavailable)
     );
 }

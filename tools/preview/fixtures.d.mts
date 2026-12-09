@@ -7,6 +7,7 @@ export const fixtureCounts: {
   readonly latestReleases: number
   readonly deployments: number
 }
+export const readOnlyRepository: string
 export const statusPillLabels: readonly string[]
 
 export const reviewTargets: {

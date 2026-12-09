@@ -1,0 +1,22 @@
+id: REQ-0044
+name: Viewer-Scoped Ledger Requests and Maintenance Controls
+area: authentication
+description: >-
+  Every ledger request carries the immutable user ID of the signed-in viewer in
+  the viewer header of the ledger contract. The ID comes from the session and
+  never from the browser: a request parameter that names a viewer or an actor is
+  dropped before the ledger is asked, and a viewer header of the browser request
+  is not forwarded. Browser reads are forwarded to the ledger otherwise
+  unchanged, and a monitoring write names the viewer as its actor. The
+  repository page of REQ-0042 offers the "Edit monitoring" control and its
+  dialog only when the repository's overview entry reports that the viewer
+  administers it; other viewers see the monitoring values without a control.
+  A write the ledger rejects because the viewer is not an administrator answers
+  HTTP 403 with not_administrator, and the dialog reports that only
+  administrators can change the monitoring.
+rationale: >-
+  Each viewer sees only what the ledger scopes to them, and the cockpit offers
+  maintenance only where the ledger will accept it.
+decisions:
+  - DEC-0027
+  - why:DEC-0036

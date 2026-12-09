@@ -1,6 +1,10 @@
 // @verifies REQ-0030, REQ-0033, REQ-0042.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { respond, reviewTargets } from '../../../tools/preview/fixtures.mjs'
+import {
+  readOnlyRepository,
+  respond,
+  reviewTargets,
+} from '../../../tools/preview/fixtures.mjs'
 import type { Deployment, RepositoryRuleSets, Summary } from '../api/client'
 import { CockpitApp } from '../components/app'
 import type { CommitLink } from '../components/pb-commit-link'
@@ -713,7 +717,11 @@ test.each([
     'The ledger rejected this setting. Check the note and try again.',
   ],
   [404, 'alert', 'The ledger knows no such repository.'],
-  [403, 'alert', 'Cockpit refused the change. Reload the page and try again.'],
+  [
+    403,
+    'alert',
+    'The change was refused. Only administrators of this repository can change its monitoring.',
+  ],
   [503, 'alert', 'The change could not be saved. Try again.'],
 ])(
   'reports a write answered with HTTP %i accessibly inside the open dialog',
@@ -730,6 +738,22 @@ test.each([
     expect(root.querySelector('dialog')!.hasAttribute('open')).toBe(true)
   },
 )
+
+// @verifies REQ-0044.
+test('offers the monitoring controls only to an administrator of the repository', async () => {
+  const administered = await open(repositoryPath(repository))
+  expect(
+    administered.root.querySelector('button[aria-label="Edit monitoring"]'),
+  ).not.toBeNull()
+  expect(administered.root.querySelector('dialog')).not.toBeNull()
+
+  const readOnly = await open(repositoryPath(readOnlyRepository))
+  expect(
+    readOnly.root.querySelector('button[aria-label="Edit monitoring"]'),
+  ).toBeNull()
+  expect(readOnly.root.querySelector('dialog')).toBeNull()
+  expect(pairs(readOnly.root).Monitoring).toBeDefined()
+})
 
 // @verifies REQ-0033.
 test('lists attestations in ledger order without attention order or muting', async () => {

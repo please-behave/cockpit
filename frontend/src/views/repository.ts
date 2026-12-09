@@ -121,7 +121,8 @@ const failures: Partial<Record<ApiError['code'], string>> = {
   invalid_monitoring:
     'The ledger rejected this setting. Check the note and try again.',
   repository_not_found: 'The ledger knows no such repository.',
-  forbidden: 'Cockpit refused the change. Reload the page and try again.',
+  forbidden:
+    'The change was refused. Only administrators of this repository can change its monitoring.',
 }
 
 interface MonitoringDraft {
@@ -356,10 +357,14 @@ export class RepositoryView extends CockpitView<RepositoryData> {
           <pb-key-value .items=${items}></pb-key-value>
           ${entry.monitoring === 'full' ? nothing : monitoringNote(entry)}
         </div>
-        <button type="button" class="icon-control" aria-label="Edit monitoring"
-          aria-haspopup="dialog" @click=${this.openDialog}><pb-icon name="edit"></pb-icon></button>
+        ${
+          entry.viewer_administers
+            ? html`<button type="button" class="icon-control" aria-label="Edit monitoring"
+          aria-haspopup="dialog" @click=${this.openDialog}><pb-icon name="edit"></pb-icon></button>`
+            : nothing
+        }
         ${saved ? html`<p id="monitoring-outcome" role="status">${this.outcome?.message}</p>` : nothing}
-        ${this.monitoringDialog(entry)}
+        ${entry.viewer_administers ? this.monitoringDialog(entry) : nothing}
       </section>
     `
   }

@@ -10,8 +10,8 @@ monitoring. Both forward to the ledger's internal write routes in
 other field is rejected.
 
 The actor is taken from the session: the immutable provider user ID and the
-display name of the signed-in viewer. A request cannot name one. Any viewer
-admitted by the allow list may write (DEC-0025). Cockpit forwards no
+display name of the signed-in viewer. A request cannot name one. Only an administrator
+of the repository may write (DEC-0027); the ledger decides. Cockpit forwards no
 history; repeating a request is idempotent as defined by the ledger.
 
 ## Session, headers and errors
@@ -24,4 +24,5 @@ with these additions. A write also requires `Sec-Fetch-Site: same-origin`
 | --- | --- | --- |
 | 400 | `{"code":"invalid_monitoring"}` | The body is not valid JSON of the schema, the repository key, mode or note is invalid, or the ledger rejected the write. |
 | 403 | `{"code":"forbidden"}` | The request is not marked as initiated by the cockpit's own origin. |
+| 403 | `{"code":"not_administrator"}` | The ledger rejected the write because the viewer does not administer the repository. |
 | 404 | `{"code":"repository_not_found"}` | The ledger knows no repository with that key. |

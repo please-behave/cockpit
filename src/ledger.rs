@@ -83,6 +83,7 @@ pub enum ReadError {
 pub enum WriteError {
     Invalid,
     RepositoryNotFound,
+    NotAdministrator,
     Unavailable,
 }
 
@@ -165,60 +166,80 @@ impl LedgerClient {
         })
     }
 
-    pub async fn latest_response(&self) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::Latest, None).await
+    pub async fn latest_response(&self, viewer: &str) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::Latest, None, viewer).await
     }
 
     pub async fn repository_overview_response(
         &self,
+        viewer: &str,
         query: Option<&str>,
     ) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::RepositoryOverview, query).await
+        self.read(Endpoint::RepositoryOverview, query, viewer).await
     }
 
-    pub async fn completed_rule_sets_response(&self) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::CompletedRuleSets, None).await
+    pub async fn completed_rule_sets_response(&self, viewer: &str) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::CompletedRuleSets, None, viewer).await
     }
 
-    pub async fn list_response(&self, query: Option<&str>) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::List, query).await
+    pub async fn list_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::List, query, viewer).await
     }
 
-    pub async fn attestation_response(&self, id: &str) -> Result<Bytes, ReadError> {
+    pub async fn attestation_response(&self, viewer: &str, id: &str) -> Result<Bytes, ReadError> {
         if matches!(id, "" | "." | ".." | "latest") {
             return Err(ReadError::InvalidId);
         }
-        self.read(Endpoint::Attestation(id), None).await
+        self.read(Endpoint::Attestation(id), None, viewer).await
     }
 
-    pub async fn rules_response(&self, query: Option<&str>) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::Rules, query).await
+    pub async fn rules_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::Rules, query, viewer).await
     }
 
-    pub async fn rule_sets_response(&self, query: Option<&str>) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::RuleSets, query).await
+    pub async fn rule_sets_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::RuleSets, query, viewer).await
     }
 
     pub async fn rule_set_compliance_response(
         &self,
+        viewer: &str,
         query: Option<&str>,
     ) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::RuleSetCompliance, query).await
+        self.read(Endpoint::RuleSetCompliance, query, viewer).await
     }
 
-    pub async fn rule_versions_response(&self, query: Option<&str>) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::RuleVersions, query).await
+    pub async fn rule_versions_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::RuleVersions, query, viewer).await
     }
 
     pub async fn rule_set_versions_response(
         &self,
+        viewer: &str,
         query: Option<&str>,
     ) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::RuleSetVersions, query).await
+        self.read(Endpoint::RuleSetVersions, query, viewer).await
     }
 
     pub async fn releases_response(
         &self,
+        viewer: &str,
         latest: bool,
         query: Option<&str>,
     ) -> Result<Bytes, ReadError> {
@@ -227,19 +248,31 @@ impl LedgerClient {
         } else {
             Endpoint::ReleaseHistory
         };
-        self.read(endpoint, query).await
+        self.read(endpoint, query, viewer).await
     }
 
-    pub async fn release_response(&self, query: Option<&str>) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::ReleaseDetail, query).await
+    pub async fn release_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::ReleaseDetail, query, viewer).await
     }
 
-    pub async fn commit_detail_response(&self, query: Option<&str>) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::CommitDetail, query).await
+    pub async fn commit_detail_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::CommitDetail, query, viewer).await
     }
 
-    pub async fn deployments_response(&self, query: Option<&str>) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::Deployments, query).await
+    pub async fn deployments_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::Deployments, query, viewer).await
     }
 
     /// Writes a repository's monitoring setting to the ledger's internal route.
@@ -286,6 +319,7 @@ impl LedgerClient {
             StatusCode::NO_CONTENT => Ok(()),
             StatusCode::BAD_REQUEST => Err(WriteError::Invalid),
             StatusCode::NOT_FOUND => Err(WriteError::RepositoryNotFound),
+            StatusCode::FORBIDDEN => Err(WriteError::NotAdministrator),
             status => {
                 tracing::warn!(status = status.as_u16(), "Unexpected ledger status");
                 Err(WriteError::Unavailable)
@@ -314,22 +348,18 @@ impl LedgerClient {
             eligible: bool,
         }
         let body = self
-            .read_as(Endpoint::ViewerAccess, None, Some(viewer))
+            .read(Endpoint::ViewerAccess, None, &viewer.to_string())
             .await?;
         serde_json::from_slice::<Access>(&body)
             .map(|access| access.eligible)
             .map_err(|_| ReadError::Unavailable)
     }
 
-    async fn read(&self, endpoint: Endpoint<'_>, query: Option<&str>) -> Result<Bytes, ReadError> {
-        self.read_as(endpoint, query, None).await
-    }
-
-    async fn read_as(
+    async fn read(
         &self,
         endpoint: Endpoint<'_>,
         query: Option<&str>,
-        viewer: Option<u64>,
+        viewer: &str,
     ) -> Result<Bytes, ReadError> {
         let mut url = self.base_url.clone();
         url.set_path(match endpoint {
@@ -360,22 +390,24 @@ impl LedgerClient {
                 })?
                 .push(id);
         }
-        url.set_query(query);
+        url.set_query(without_scope_parameters(query).as_deref());
 
-        let mut request = self.client.get(url);
-        if let Some(viewer) = viewer {
-            request = request.header("x-viewer-id", viewer.to_string());
-        }
-        let response = request.send().await.map_err(|error| {
-            // The reqwest error may contain a URL. Log only the failure class.
-            let reason = if error.is_timeout() {
-                "timeout"
-            } else {
-                "request"
-            };
-            tracing::warn!(reason, "Ledger read failed");
-            ReadError::Unavailable
-        })?;
+        let response = self
+            .client
+            .get(url)
+            .header("x-viewer-id", viewer)
+            .send()
+            .await
+            .map_err(|error| {
+                // The reqwest error may contain a URL. Log only the failure class.
+                let reason = if error.is_timeout() {
+                    "timeout"
+                } else {
+                    "request"
+                };
+                tracing::warn!(reason, "Ledger read failed");
+                ReadError::Unavailable
+            })?;
 
         match (response.status(), endpoint) {
             (StatusCode::OK, _) => {
@@ -413,6 +445,23 @@ impl LedgerClient {
             }
         }
     }
+}
+
+// The viewer is named only by the session, in a header. A parameter that
+// claims a viewer or actor must never reach the ledger.
+fn without_scope_parameters(query: Option<&str>) -> Option<String> {
+    let kept: Vec<&str> = query?
+        .split('&')
+        .filter(|pair| {
+            let name = pair
+                .split('=')
+                .next()
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            !(name.starts_with("viewer") || name.starts_with("x-viewer") || name == "actor")
+        })
+        .collect();
+    (!kept.is_empty()).then(|| kept.join("&"))
 }
 
 async fn response_body(response: Response) -> Result<Bytes, ReadError> {

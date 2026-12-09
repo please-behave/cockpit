@@ -1648,6 +1648,7 @@ fn add_fields_required_by_pinned_overview_schema(entry: &mut Value) {
     let required = &schema["$defs"]["repository"]["required"];
     for (field, value) in [
         ("archived", json!(false)),
+        ("viewer_administers", json!(false)),
         ("monitoring", json!("full")),
         ("monitoring_note", Value::Null),
         ("monitoring_set_by", Value::Null),
@@ -1882,6 +1883,71 @@ async fn monitoring_writes_take_the_actor_from_the_session() {
             ),
         ]
     );
+}
+
+// @verifies REQ-0044.
+#[tokio::test]
+async fn reads_name_the_viewer_of_the_session_and_drop_forged_scope_parameters() {
+    type Seen = Arc<Mutex<Vec<(String, Option<String>)>>>;
+    let seen = Seen::default();
+    let recorder = seen.clone();
+    let site = TestSite::start_with_ledger(Router::new().route(
+        "/v1/attestations",
+        get(
+            move |headers: HeaderMap, RawQuery(query): RawQuery| async move {
+                recorder
+                    .lock()
+                    .unwrap()
+                    .push((headers["x-viewer-id"].to_str().unwrap().to_owned(), query));
+                StatusCode::SERVICE_UNAVAILABLE
+            },
+        ),
+    ))
+    .await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+
+    for path in [
+        API_LIST,
+        "/v1/attestations?viewer=1&limit=5",
+        "/v1/attestations?Viewer_Id=1&actor=1&limit=5&x-viewer-id=1",
+    ] {
+        site.get(path)
+            .header(header::COOKIE, &session)
+            .header("x-viewer-id", "1")
+            .send()
+            .await
+            .unwrap();
+    }
+
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [
+            ("42".to_owned(), None),
+            ("42".to_owned(), Some("limit=5".to_owned())),
+            ("42".to_owned(), Some("limit=5".to_owned())),
+        ]
+    );
+}
+
+// @verifies REQ-0044.
+#[tokio::test]
+async fn a_rejected_monitoring_write_is_reported_as_not_administrator() {
+    let (ledger, _) = recording_ledger(StatusCode::FORBIDDEN);
+    let site = TestSite::start_with_ledger(ledger).await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+    assert_api_error(
+        write(
+            &site,
+            API_MONITORING,
+            Some(&session),
+            Some("same-origin"),
+            &set_body(),
+        )
+        .await,
+        StatusCode::FORBIDDEN,
+        "not_administrator",
+    )
+    .await;
 }
 
 #[tokio::test]
