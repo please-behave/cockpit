@@ -81,7 +81,8 @@ it counts. The sheet releases each measurement frame when it finishes. Keep the 
 When the batch is complete, the page sets `data-review-ready="true"` on `<html>` and
 fills `<script type="application/json" id="measurements-json">` with every
 measured number: one entry per view, width and theme with the table metrics,
-the width of each data table column and its tallest row, the failed
+the width of each data table column and its tallest row, for a table with
+column dividers how many of them do not answer a pointer on both sides, the failed
 frame count and the console message counts. Wait once for the marker, then
 read the JSON instead of the table. Select a width and
 theme under a case to reopen its preview in a scrollable frame. The 640-pixel width

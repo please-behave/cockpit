@@ -177,6 +177,8 @@ export class DataTable<
         white-space: nowrap;
       }
 
+      .fixed thead th { overflow: visible; }
+
       .header-label {
         overflow: hidden;
         text-overflow: ellipsis;

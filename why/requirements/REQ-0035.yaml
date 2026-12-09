@@ -17,8 +17,9 @@ description: >-
   count of unexpected console messages. When the batch is complete, the sheet
   sets a ready marker on the document and publishes every measured number as
   one JSON document: the metrics of each view, width and theme, the column
-  widths and tallest row of each data table, failed frames and the console
-  message counts.
+  widths and tallest row of each data table, for a table with column dividers
+  how many of them do not answer a pointer on both sides of their line, failed
+  frames and the console message counts.
 rationale: >-
   Reviewers can complete a repeatable visual comparison and distinguish regressions
   from deliberate fixture failures.

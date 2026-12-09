@@ -135,6 +135,22 @@ function horizontalOverflow(document, styleFor) {
 
 const round = (value) => Math.round(value * 100) / 100
 
+const probeOffset = 3
+
+/** Probe each divider on both sides of its line, because a clipped divider only answers on one. */
+function dividerReach(root) {
+  const dividers = [...root.querySelectorAll('.divider')]
+  const unreachable = dividers.filter((divider) => {
+    const { left, width, top, height } = divider.getBoundingClientRect()
+    const centre = left + width / 2
+    return [-probeOffset, probeOffset].some((offset) => {
+      const hit = root.elementFromPoint(centre + offset, top + height / 2)
+      return hit !== null && hit !== divider
+    })
+  })
+  return { count: dividers.length, unreachable: unreachable.length }
+}
+
 /** Column widths and the tallest body row of every data table, whose cells live in shadow roots. */
 function measureTables(document) {
   return queryDeep(document.body, 'pb-data-table').map((element) => {
@@ -145,10 +161,12 @@ function measureTables(document) {
     const heights = [...(root?.querySelectorAll('tbody tr') ?? [])].map(
       (row) => row.getBoundingClientRect().height,
     )
+    const dividers = root ? dividerReach(root) : { count: 0 }
     return {
       label: root?.querySelector('caption')?.textContent.trim() ?? '',
       columns: columnWidths,
       maxRowHeight: round(Math.max(0, ...heights)),
+      ...(dividers.count > 0 && { dividers }),
     }
   })
 }

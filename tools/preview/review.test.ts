@@ -484,6 +484,29 @@ test('measures column widths and the tallest row of a data table in its shadow r
 })
 
 // Verifies REQ-0035.
+test('reports dividers that answer a pointer on only one side of their line', () => {
+  const page = document.implementation.createHTMLDocument()
+  const host = page.createElement('pb-data-table')
+  page.body.append(host)
+  const shadow = host.attachShadow({ mode: 'open' })
+  shadow.innerHTML =
+    '<table><thead><tr><th>A<span class="divider"></span></th><th>B<span class="divider"></span></th></tr></thead></table>'
+  const [clipped, whole] = [...shadow.querySelectorAll<HTMLElement>('.divider')]
+  vi.spyOn(clipped!, 'getBoundingClientRect').mockReturnValue(rect(0, 100, 10))
+  vi.spyOn(whole!, 'getBoundingClientRect').mockReturnValue(rect(200, 300, 10))
+  const neighbour = page.createElement('td')
+  Object.defineProperty(shadow, 'elementFromPoint', {
+    value: (x: number, y: number) =>
+      y > 100 ? whole : x > 5 ? neighbour : clipped,
+  })
+  Object.defineProperty(page, 'defaultView', { value: window })
+  expect(measure(page, []).tables[0]?.dividers).toEqual({
+    count: 2,
+    unreachable: 1,
+  })
+})
+
+// Verifies REQ-0035.
 test('publishes the measurements as JSON and flips the ready marker', () => {
   const report = showConsole(
     document.createElement('p'),
