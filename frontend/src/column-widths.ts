@@ -37,3 +37,45 @@ function isProportions(value: unknown, count: number): value is number[] {
     Math.abs(value.reduce((sum, part) => sum + part, 0) - 1) <= sumTolerance
   )
 }
+
+/**
+ * Keeps the proportions and raises every column that would fall below the
+ * minimum to it, taking the width from the wider columns in proportion.
+ * Returns null when the minimums alone fill the container.
+ */
+export function effectiveProportions(
+  proportions: readonly number[],
+  width: number,
+  minimum: number,
+) {
+  if (width <= 0) {
+    return proportions
+  }
+  const floor = minimum / width
+  if (floor * proportions.length >= 1) {
+    return null
+  }
+  const pinned = new Set<number>()
+  const spread = () => {
+    const free = proportions.reduce(
+      (sum, part, index) => (pinned.has(index) ? sum : sum + part),
+      0,
+    )
+    const room = 1 - pinned.size * floor
+    return proportions.map((part, index) =>
+      pinned.has(index) ? floor : (part * room) / free,
+    )
+  }
+  const narrow = (widths: number[]) =>
+    widths.flatMap((part, index) =>
+      !pinned.has(index) && part < floor ? [index] : [],
+    )
+  let result = spread()
+  for (let below = narrow(result); below.length > 0; below = narrow(result)) {
+    for (const index of below) {
+      pinned.add(index)
+    }
+    result = spread()
+  }
+  return result
+}

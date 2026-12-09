@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
+  effectiveProportions,
   storedColumnProportions,
   storeColumnProportions,
 } from './column-widths'
@@ -44,4 +45,22 @@ test('falls back when storage fails', () => {
   })
   expect(storedColumnProportions('repositories', 3)).toBeUndefined()
   expect(() => storeColumnProportions('repositories', [1])).not.toThrow()
+})
+
+test('keeps the proportions while every column fits the minimum', () => {
+  expect(effectiveProportions([0.5, 0.3, 0.2], 1000, 48)).toEqual([
+    0.5, 0.3, 0.2,
+  ])
+  expect(effectiveProportions([0.5, 0.5], 0, 48)).toEqual([0.5, 0.5])
+})
+
+test('raises narrow columns to the minimum and takes the width from the others in proportion', () => {
+  const result = effectiveProportions([0.6, 0.3, 0.1], 300, 60)!
+  expect(result[2]).toBeCloseTo(0.2)
+  expect(result[0]! / result[1]!).toBeCloseTo(2)
+  expect(result.reduce((sum, part) => sum + part, 0)).toBeCloseTo(1)
+})
+
+test('reports that the table scrolls once the minimums fill the container', () => {
+  expect(effectiveProportions([0.5, 0.3, 0.2], 144, 48)).toBeNull()
 })

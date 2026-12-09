@@ -479,7 +479,12 @@ test('measures column widths and the tallest row of a data table in its shadow r
   }
   Object.defineProperty(page, 'defaultView', { value: window })
   expect(measure(page, []).tables).toEqual([
-    { label: 'Rules', columns: [120.46, 80], maxRowHeight: 48.33 },
+    {
+      label: 'Rules',
+      columns: [120.46, 80],
+      maxRowHeight: 48.33,
+      dividers: { count: 0, unreachable: 0 },
+    },
   ])
 })
 
@@ -490,8 +495,10 @@ test('reports dividers that answer a pointer on only one side of their line', ()
   page.body.append(host)
   const shadow = host.attachShadow({ mode: 'open' })
   shadow.innerHTML =
-    '<table><thead><tr><th>A<span class="divider"></span></th><th>B<span class="divider"></span></th></tr></thead></table>'
-  const [clipped, whole] = [...shadow.querySelectorAll<HTMLElement>('.divider')]
+    '<table><thead><tr><th>A<pb-column-divider></pb-column-divider></th><th>B<pb-column-divider></pb-column-divider></th></tr></thead></table>'
+  const [clipped, whole] = [
+    ...shadow.querySelectorAll<HTMLElement>('pb-column-divider'),
+  ]
   vi.spyOn(clipped!, 'getBoundingClientRect').mockReturnValue(rect(0, 100, 10))
   vi.spyOn(whole!, 'getBoundingClientRect').mockReturnValue(rect(200, 300, 10))
   const neighbour = page.createElement('td')

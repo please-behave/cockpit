@@ -175,15 +175,7 @@ test('shows one row per attestation with its columns, links and tooltips', async
   ])
   expect(
     [...root.querySelectorAll('thead th')].map((cell) => cell.className),
-  ).toEqual([
-    'content',
-    'content',
-    'fill',
-    'content',
-    'content',
-    'content',
-    'content',
-  ])
+  ).toEqual(Array.from({ length: 7 }, (_, index) => `column-${index} truncate`))
 
   const [first, second] = [...root.querySelectorAll('tbody tr')]
   const time = first!.querySelector<RelativeTime>('pb-relative-time')!

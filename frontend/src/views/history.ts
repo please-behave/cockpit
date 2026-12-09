@@ -30,18 +30,13 @@ import { CockpitView } from './cockpit-view'
 const pageSize = 100
 
 const columns: DataTableColumn[] = [
-  { label: 'Reported', mode: 'content', sorted: 'descending' },
-  { label: 'Commit', mode: 'content' },
-  {
-    label: 'Repository',
-    mode: 'fill',
-    part: 'identity',
-    filterKey: 'repository',
-  },
-  { label: 'Overall', mode: 'content', filterKey: 'overall' },
-  { label: executionPointLabel, mode: 'content', filterKey: 'point' },
-  { label: senderLabel, mode: 'content', filterKey: 'sender' },
-  { label: contextLabel, mode: 'content', filterKey: 'context' },
+  { label: 'Reported', share: 11, sorted: 'descending' },
+  { label: 'Commit', share: 10 },
+  { label: 'Repository', share: 24, filterKey: 'repository' },
+  { label: 'Overall', share: 10, filterKey: 'overall' },
+  { label: executionPointLabel, share: 15, filterKey: 'point' },
+  { label: senderLabel, share: 15, filterKey: 'sender' },
+  { label: contextLabel, share: 15, filterKey: 'context' },
 ]
 
 const overallStatuses = ['ERROR', 'FAIL', 'PASS']
@@ -374,7 +369,7 @@ export class HistoryView extends CockpitView<Summary[]> {
     const count = `${this.loaded.length} ${this.loaded.length === 1 ? 'attestation' : 'attestations'}`
 
     return html`
-      <pb-data-table label="Attestations" hide-caption .columns=${columns} .rows=${rows}></pb-data-table>
+      <pb-data-table label="Attestations" name="attestation-history" hide-caption .columns=${columns} .rows=${rows}></pb-data-table>
       <div class="sentinel"></div>
       ${this.loadingMore ? html`<p role="status">Loading older attestations…</p>` : nothing}
       ${

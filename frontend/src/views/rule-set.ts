@@ -127,14 +127,16 @@ const memberColumns: DataTableColumn<ReturnType<typeof memberRow>>[] = [
   {
     label: 'Rule',
     part: 'member-rule',
-    width: { min: '16ch', share: 60 },
+    share: 60,
+    overflow: 'wrap',
     compare: (a, b) =>
       a.label.localeCompare(b.label, undefined, { numeric: true }),
   },
   {
     label: 'Role',
     part: 'member-role',
-    width: { min: '16ch', share: 40 },
+    share: 40,
+    overflow: 'wrap',
     compare: (a, b) => a.role.localeCompare(b.role),
   },
 ]
@@ -153,7 +155,7 @@ function memberList(version: RegisteredRuleSetVersion) {
     <h3>Members</h3>
     ${
       version.members.length > 0
-        ? html`<pb-data-table label="Member rules" .columns=${memberColumns}
+        ? html`<pb-data-table label="Member rules" name="rule-set-members" .columns=${memberColumns}
       row-header-column="0" .rows=${version.members.map((member) => memberRow(member, roles.get(member.id) ?? ''))}>
     </pb-data-table>`
         : html`<p>No member rules are registered for this version.</p>`
@@ -219,7 +221,6 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
         align-items: baseline;
         gap: var(--space-1) var(--space-3);
       }
-      pb-data-table::part(member-role) { white-space: pre-wrap; }
       pb-key-value { margin-block-start: var(--space-2); }
       .repositories { list-style: none; padding: 0; }
       .non-passing { margin-block-end: 0; padding-inline-start: var(--space-4); }

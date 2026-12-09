@@ -1,14 +1,24 @@
 import { html } from 'lit'
 import { afterEach, expect, test, vi } from 'vitest'
-import { DataTable } from './pb-data-table'
+import { DataTable, type DataTableRow } from './pb-data-table'
+import type { ColumnDivider } from './pb-column-divider'
 import './pb-status-pill'
 
 afterEach(() => document.body.replaceChildren())
 
+const sized = (...labels: string[]) =>
+  labels.map((label) => ({ label, share: 100 / labels.length }))
+
+function named<Row extends DataTableRow = DataTableRow>() {
+  const table = new DataTable<Row>()
+  table.name = 'sample'
+  return table
+}
+
 test('exposes a named table with column and optional row headers in a focusable scroller', async () => {
-  const table = new DataTable()
+  const table = named()
   table.label = 'Reported checks'
-  table.columns = ['Status', 'Check', 'Details']
+  table.columns = sized('Status', 'Check', 'Details')
   table.rowHeaderColumn = 1
   table.rows = [
     {
@@ -65,8 +75,8 @@ test('exposes a named table with column and optional row headers in a focusable 
 
 // @verifies REQ-0018.
 test('pins the original column headers to the page viewport within the table bounds', async () => {
-  const component = new DataTable()
-  component.columns = ['Name']
+  const component = named()
+  component.columns = sized('Name')
   document.body.append(component)
   await component.updateComplete
 
@@ -94,8 +104,8 @@ test('pins the original column headers to the page viewport within the table bou
 })
 
 test('retains rows by key through reordering, updates, insertion and removal', async () => {
-  const table = new DataTable()
-  table.columns = ['Name']
+  const table = named()
+  table.columns = sized('Name')
   document.body.append(table)
   await table.updateComplete
 
@@ -123,44 +133,49 @@ test('retains rows by key through reordering, updates, insertion and removal', a
 })
 
 // @verifies REQ-0018.
-test('keeps content columns on one line, truncates fill columns and leaves other columns wrapping', async () => {
-  const table = new DataTable()
+test('truncates by default, lets declared columns wrap and gives each column its width class', async () => {
+  const table = named()
   table.columns = [
-    { label: 'Rule', mode: 'fill' },
-    { label: 'Kind', mode: 'content' },
-    'Notes',
+    { label: 'Rule', share: 50 },
+    { label: 'Kind', share: 20, overflow: 'truncate' },
+    { label: 'Notes', share: 30, overflow: 'wrap' },
   ]
   table.rowHeaderColumn = 0
-  table.rows = [{ key: 'one', cells: ['A very long rule', 'check', 'Wraps'] }]
+  table.rows = [
+    { key: 'one', cells: ['A very long rule', 'check', 'Wraps\nhere'] },
+  ]
   document.body.append(table)
   await table.updateComplete
 
   const root = table.shadowRoot!
   expect(
     [...root.querySelectorAll('thead th')].map((cell) => cell.className),
-  ).toEqual(['fill', 'content', ''])
+  ).toEqual(['column-0 truncate', 'column-1 truncate', 'column-2 wrap'])
   const row = root.querySelector('tbody tr')!
   expect(Array.from(row.children).map((cell) => cell.className)).toEqual([
-    'fill',
-    'content',
-    '',
+    'column-0 truncate',
+    'column-1 truncate',
+    'column-2 wrap',
   ])
   expect(row.querySelector('th')?.getAttribute('scope')).toBe('row')
+  expect(row.querySelector('td.wrap .plain')?.textContent).toBe('Wraps\nhere')
   const css = DataTable.styles.cssText
-  expect(css).toMatch(/\.content\s*\{[^}]*white-space:\s*nowrap/u)
-  expect(css).toMatch(/\.fill\s*\{[^}]*text-overflow:\s*ellipsis/u)
+  expect(css).toMatch(/\.truncate\s*\{[^}]*white-space:\s*nowrap/u)
+  expect(css).toMatch(/\.truncate\s*\{[^}]*text-overflow:\s*ellipsis/u)
+  expect(css).toMatch(/\.plain\s*\{\s*white-space:\s*pre-wrap/u)
 })
 
 // @verifies REQ-0018.
 test('sorts opt-in columns stably within each group and keeps focus on the header button', async () => {
-  const table = new DataTable<{ key: string; cells: string[]; rank: number }>()
+  const table = named<{ key: string; cells: string[]; rank: number }>()
   table.columns = [
     {
       label: 'Name',
+      share: 40,
       compare: (a, b) => a.cells[0]!.localeCompare(b.cells[0]!),
     },
-    { label: 'Rank', compare: (a, b) => a.rank - b.rank },
-    'Notes',
+    { label: 'Rank', share: 30, compare: (a, b) => a.rank - b.rank },
+    { label: 'Notes', share: 30 },
   ]
   const original = [
     { key: 'first-tie', cells: ['Zulu', '2', 'First'], rank: 2 },
@@ -225,102 +240,14 @@ test('sorts opt-in columns stably within each group and keeps focus on the heade
   ])
 })
 
-// @verifies REQ-0018.
-test('applies a declared column width to its header and cells only', async () => {
-  const table = new DataTable()
-  table.columns = [
-    { label: 'Name', width: { min: '16ch', share: 30, max: '40ch' } },
-    { label: 'Notes' },
-  ]
-  table.rows = [{ key: 'a', cells: ['A', 'B'] }]
-  document.body.append(table)
-  await table.updateComplete
-
-  const root = table.shadowRoot!
-  expect(
-    [...root.querySelectorAll('th, td')].map((cell) =>
-      cell.classList.contains('column-0'),
-    ),
-  ).toEqual([true, false, true, false])
-  const rules = root.adoptedStyleSheets.flatMap((sheet) =>
-    [...sheet.cssRules].map((rule) => rule.cssText),
-  )
-  expect(rules.join('\n')).toMatch(
-    /\.column-0 \{[^}]*min-inline-size: 16ch[^}]*inline-size: 30%[^}]*max-inline-size: 40ch/u,
-  )
-  expect(rules.join('\n')).not.toMatch(/column-1/u)
-})
-
-// @verifies REQ-0018.
-test('offers a handle only on declared-width columns and resizes by pointer and keyboard', async () => {
-  const table = new DataTable()
-  table.columns = [
-    { label: 'Name', width: { min: '16ch', share: 30, max: '40ch' } },
-    { label: 'Notes' },
-  ]
-  table.rows = [{ key: 'a', cells: ['A', 'B'] }]
-  document.body.append(table)
-  await table.updateComplete
-
-  const root = table.shadowRoot!
-  const handles = root.querySelectorAll<HTMLElement>('.resize-handle')
-  expect(handles).toHaveLength(1)
-  const handle = handles[0]!
-  expect(handle.closest('th')?.textContent).toContain('Name')
-  expect(handle.getAttribute('role')).toBe('separator')
-  expect(handle.getAttribute('aria-label')).toBe('Resize Name column')
-  expect(handle.tabIndex).toBe(0)
-
-  const measured = vi.spyOn(window, 'getComputedStyle').mockReturnValue({
-    inlineSize: '200px',
-    direction: 'ltr',
-  } as CSSStyleDeclaration)
-  const rules = () =>
-    root.adoptedStyleSheets
-      .flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText))
-      .join('\n')
-
-  handle.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }),
-  )
-  await table.updateComplete
-  expect(rules()).toMatch(
-    /\.column-0 \{[^}]*min-inline-size: min\(40ch, max\(16ch, 216px\)\)[^}]*inline-size: min\(40ch, max\(16ch, 216px\)\)/u,
-  )
-
-  handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
-  await table.updateComplete
-  expect(rules()).toMatch(/max\(16ch, 184px\)/u)
-
-  handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
-  await table.updateComplete
-  expect(rules()).toMatch(/max\(16ch, 184px\)/u)
-
-  handle.setPointerCapture = vi.fn()
-  handle.dispatchEvent(
-    new PointerEvent('pointerdown', { clientX: 100, cancelable: true }),
-  )
-  handle.dispatchEvent(new PointerEvent('pointermove', { clientX: 130 }))
-  await table.updateComplete
-  expect(rules()).toMatch(/max\(16ch, 230px\)/u)
-  expect(handle.getAttribute('aria-valuenow')).toBe('200')
-
-  handle.dispatchEvent(new PointerEvent('pointerup'))
-  handle.dispatchEvent(new PointerEvent('pointermove', { clientX: 400 }))
-  await table.updateComplete
-  expect(rules()).toMatch(/max\(16ch, 230px\)/u)
-  measured.mockRestore()
-})
-
 function proportionalTable() {
-  const table = new DataTable()
+  const table = named()
   table.columns = [
-    { label: 'Name', width: { share: 50 } },
-    { label: 'Kind', width: { share: 30 } },
-    { label: 'Notes', width: { share: 20 } },
+    { label: 'Name', share: 50 },
+    { label: 'Kind', share: 30 },
+    { label: 'Notes', share: 20 },
   ]
   table.rows = [{ key: 'a', cells: ['A', 'B', 'C'] }]
-  table.columnStorage = 'sample'
   return table
 }
 
@@ -331,6 +258,9 @@ const proportionRules = (table: DataTable) =>
     )
     .join('\n')
 
+const dividersOf = (table: DataTable) =>
+  table.shadowRoot!.querySelectorAll<ColumnDivider>('pb-column-divider')
+
 // @verifies REQ-0018.
 test('offers a divider on every boundary between neighbouring columns and keeps them proportional', async () => {
   window.localStorage.clear()
@@ -338,9 +268,9 @@ test('offers a divider on every boundary between neighbouring columns and keeps 
   document.body.append(table)
   await table.updateComplete
 
-  const root = table.shadowRoot!
-  const dividers = root.querySelectorAll<HTMLElement>('.divider')
+  const dividers = dividersOf(table)
   expect(dividers).toHaveLength(2)
+  await Promise.all([...dividers].map((divider) => divider.updateComplete))
   expect(dividers[0]!.getAttribute('role')).toBe('separator')
   expect(dividers[0]!.getAttribute('aria-label')).toBe(
     'Resize boundary between Name and Kind',
@@ -349,8 +279,6 @@ test('offers a divider on every boundary between neighbouring columns and keeps 
     'Resize boundary between Kind and Notes',
   )
   expect(dividers[0]!.getAttribute('aria-valuenow')).toBe('50')
-  expect(root.querySelector('.resize-handle')).toBeNull()
-  expect(root.querySelector('table')?.classList.contains('fixed')).toBe(true)
   expect(proportionRules(table)).toMatch(/column-0 \{ inline-size: 50%/u)
 })
 
@@ -360,16 +288,12 @@ test('moves one boundary by pointer and key without changing the table width and
   const table = proportionalTable()
   document.body.append(table)
   await table.updateComplete
-  const root = table.shadowRoot!
   vi.spyOn(
-    root.querySelector('table')!,
+    table.shadowRoot!.querySelector('table')!,
     'getBoundingClientRect',
   ).mockReturnValue({ width: 1000 } as DOMRect)
-  const divider = root.querySelectorAll<HTMLElement>('.divider')[0]!
+  const divider = dividersOf(table)[0]!
   divider.setPointerCapture = vi.fn()
-  vi.spyOn(window, 'getComputedStyle').mockReturnValue({
-    direction: 'ltr',
-  } as CSSStyleDeclaration)
 
   divider.dispatchEvent(
     new PointerEvent('pointerdown', { clientX: 100, cancelable: true }),
@@ -383,7 +307,7 @@ test('moves one boundary by pointer and key without changing the table width and
   divider.dispatchEvent(new PointerEvent('pointermove', { clientX: 900 }))
   await table.updateComplete
   expect(proportionRules(table)).toMatch(/column-1 \{ inline-size: 4\.8%/u)
-  divider.dispatchEvent(new PointerEvent('pointerup'))
+  divider.dispatchEvent(new PointerEvent('pointerup', { clientX: 900 }))
   expect(
     JSON.parse(window.localStorage.getItem('cockpit-columns-sample')!),
   ).toHaveLength(3)
@@ -392,6 +316,7 @@ test('moves one boundary by pointer and key without changing the table width and
     new KeyboardEvent('keydown', { key: 'ArrowLeft', cancelable: true }),
   )
   await table.updateComplete
+  await divider.updateComplete
   expect(divider.getAttribute('aria-valuenow')).toBe('74')
   const stored = JSON.parse(
     window.localStorage.getItem('cockpit-columns-sample')!,
@@ -415,5 +340,25 @@ test('restores stored proportions and ignores inconsistent ones', async () => {
   document.body.append(fallback)
   await fallback.updateComplete
   expect(proportionRules(fallback)).toMatch(/column-0 \{ inline-size: 50%/u)
+  window.localStorage.clear()
+})
+
+// @verifies REQ-0018.
+test('keeps the proportions per name and falls back to equal shares when the declared ones do not add up', async () => {
+  window.localStorage.setItem('cockpit-columns-other', '[0.1,0.1,0.8]')
+  const other = proportionalTable()
+  other.name = 'other'
+  document.body.append(other)
+  await other.updateComplete
+  expect(proportionRules(other)).toMatch(/column-2 \{ inline-size: 80%/u)
+
+  const uneven = proportionalTable()
+  uneven.columns = [
+    { label: 'Name', share: 10 },
+    { label: 'Kind', share: 10 },
+  ]
+  document.body.append(uneven)
+  await uneven.updateComplete
+  expect(proportionRules(uneven)).toMatch(/column-0 \{ inline-size: 50%/u)
   window.localStorage.clear()
 })

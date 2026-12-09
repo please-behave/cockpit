@@ -137,16 +137,29 @@ const round = (value) => Math.round(value * 100) / 100
 
 const probeOffset = 3
 
-/** Probe each divider on both sides of its line, because a clipped divider only answers on one. */
+/**
+ * Probe each divider on both sides of its line, because a clipped divider only answers on one.
+ * A divider that is not rendered, or that lies beyond the edge of the scrolling region, is reached
+ * by opening its section or scrolling and is not probed.
+ */
 function dividerReach(root) {
-  const dividers = [...root.querySelectorAll('.divider')]
+  const dividers = [...root.querySelectorAll('pb-column-divider')]
+  const region = root.querySelector('.scroll')?.getBoundingClientRect()
   const unreachable = dividers.filter((divider) => {
     const { left, width, top, height } = divider.getBoundingClientRect()
     const centre = left + width / 2
-    return [-probeOffset, probeOffset].some((offset) => {
-      const hit = root.elementFromPoint(centre + offset, top + height / 2)
-      return hit !== null && hit !== divider
-    })
+    const inView =
+      divider.checkVisibility?.() !== false &&
+      (!region ||
+        (centre - probeOffset >= region.left &&
+          centre + probeOffset <= region.right))
+    return (
+      inView &&
+      [-probeOffset, probeOffset].some((offset) => {
+        const hit = root.elementFromPoint(centre + offset, top + height / 2)
+        return hit !== null && hit !== divider
+      })
+    )
   })
   return { count: dividers.length, unreachable: unreachable.length }
 }
@@ -161,12 +174,12 @@ function measureTables(document) {
     const heights = [...(root?.querySelectorAll('tbody tr') ?? [])].map(
       (row) => row.getBoundingClientRect().height,
     )
-    const dividers = root ? dividerReach(root) : { count: 0 }
+    const dividers = root ? dividerReach(root) : { count: 0, unreachable: 0 }
     return {
       label: root?.querySelector('caption')?.textContent.trim() ?? '',
       columns: columnWidths,
       maxRowHeight: round(Math.max(0, ...heights)),
-      ...(dividers.count > 0 && { dividers }),
+      dividers,
     }
   })
 }

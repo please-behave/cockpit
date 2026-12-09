@@ -81,8 +81,8 @@ it counts. The sheet releases each measurement frame when it finishes. Keep the 
 When the batch is complete, the page sets `data-review-ready="true"` on `<html>` and
 fills `<script type="application/json" id="measurements-json">` with every
 measured number: one entry per view, width and theme with the table metrics,
-the width of each data table column and its tallest row, for a table with
-column dividers how many of them do not answer a pointer on both sides, the failed
+the width of each data table column and its tallest row, how many of its column
+dividers do not answer a pointer on both sides, the failed
 frame count and the console message counts. Wait once for the marker, then
 read the JSON instead of the table. Select a width and
 theme under a case to reopen its preview in a scrollable frame. The 640-pixel width
@@ -123,9 +123,13 @@ The application shell and sign-in page share the
 and follow the browser's color scheme until the viewer picks the light or dark
 theme with the button in the navigation. The choice is kept in the browser's
 local storage.
-The repository list shows a divider on every boundary between two columns;
-dragging it or using the arrow keys moves that boundary, and the proportions are
-kept in the browser's local storage under `cockpit-columns-repositories`.
+Every table shows a divider on every boundary between two columns; dragging it
+or using the arrow keys moves that boundary. A column declares a default share
+of the table width and whether its text truncates or wraps, and a table has a
+required `name`. The proportions are kept in the browser's local storage under
+`cockpit-columns-` followed by that name; tables with the same columns share one
+name. Narrow tables keep their proportions down to about three characters per
+column and then scroll horizontally.
 
 ## Run locally
 

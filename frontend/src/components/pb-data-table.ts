@@ -1,11 +1,14 @@
 import { css, html, LitElement, nothing, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import {
+  effectiveProportions,
   storedColumnProportions,
   storeColumnProportions,
 } from '../column-widths'
 import { linkStyles } from '../styles/links'
 import { textStyles } from '../styles/text'
+import type { ColumnDividerDrag, ColumnDividerStep } from './pb-column-divider'
+import './pb-column-divider'
 import './pb-icon'
 import { repositoryReferenceStyles } from './repository-reference'
 
@@ -33,61 +36,17 @@ export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
   rows: readonly Row[]
 }
 
-interface ColumnWidth {
-  min?: string
-  share?: number
-  max?: string
-}
-
-const resizeStep = 16
 /** About three characters plus the cell padding. */
 const minimumColumnWidth = 48
 
-function headerWidth(handle: Element) {
-  return Number.parseFloat(getComputedStyle(handle.closest('th')!).inlineSize)
-}
-
-function isRightToLeft(handle: Element) {
-  return getComputedStyle(handle).direction === 'rtl'
-}
-
-function boundedWidth(chosen: number, { min, max }: ColumnWidth) {
-  const lower = min ? `max(${min}, ${chosen}px)` : `${chosen}px`
-  return max ? `min(${max}, ${lower})` : lower
-}
-
-function widthRule(index: number, width: ColumnWidth, chosen?: number) {
-  const { min, share, max } = width
-  const declarations =
-    chosen === undefined
-      ? [
-          min && `min-inline-size: ${min}`,
-          share !== undefined && `inline-size: ${share}%`,
-          max && `max-inline-size: ${max}`,
-        ]
-      : ['min-inline-size', 'inline-size', 'max-inline-size'].map(
-          (property) => `${property}: ${boundedWidth(chosen, width)}`,
-        )
-  return `.column-${index} { ${declarations.filter(Boolean).join('; ')} }`
-}
-
 export interface DataTableColumn<Row extends DataTableRow = DataTableRow> {
   label: string
-  /** Optional CSS part name for the column header and cells. */
+  /** Default share of the table width in percent. The shares of a table add up to 100. */
+  share: number
+  /** Ends overflowing text in an ellipsis (default) or lets it continue on the next line. */
+  overflow?: 'truncate' | 'wrap'
+  /** Optional CSS part name for the column header and cells, for the typography of their content. */
   part?: string
-  /**
-   * `content` keeps the column on one line at its natural width. `fill` takes the
-   * remaining width and truncates with an ellipsis. Omit it to let content wrap.
-   */
-  mode?: 'content' | 'fill'
-  /**
-   * Declares the width the column needs. `min` and `max` are CSS lengths and
-   * `share` is the preferred percentage of the table width. Columns without a
-   * declaration keep their mode. A column with a declaration offers a handle
-   * that lets the viewer change its width within `min` and `max`. A table
-   * with `columnStorage` uses the `share` as its default proportion instead.
-   */
-  width?: ColumnWidth
   /** Only opt in when the table contains the complete data set. */
   compare?: (left: Row, right: Row) => number
   /** Filter key. Cells with a row filter of this key offer to add it to the page filter bar. */
@@ -101,16 +60,8 @@ interface Sort {
   direction: 'ascending' | 'descending'
 }
 
-function cellClass(
-  column: Pick<DataTableColumn, 'mode' | 'width'>,
-  index: number,
-  proportional: boolean,
-) {
-  const names = [
-    column.mode,
-    (proportional || column.width) && `column-${index}`,
-  ]
-  return names.filter(Boolean).join(' ') || nothing
+function cellClass(column: DataTableColumn<never>, index: number) {
+  return `column-${index} ${column.overflow ?? 'truncate'}`
 }
 
 export class DataTable<
@@ -123,7 +74,7 @@ export class DataTable<
     rows: { attribute: false },
     groups: { attribute: false },
     rowHeaderColumn: { type: Number, attribute: 'row-header-column' },
-    columnStorage: { type: String, attribute: 'column-storage' },
+    name: { type: String },
     sort: { state: true },
   }
 
@@ -147,84 +98,25 @@ export class DataTable<
       }
 
       td, th {
+        box-sizing: border-box;
         overflow-wrap: anywhere;
       }
 
       thead th { position: relative; }
 
-      .resize-handle {
-        position: absolute;
-        inset-block: 0;
-        inset-inline-end: 0;
-        inline-size: var(--space-2);
-        border-inline-end: 1px solid var(--border);
-        cursor: col-resize;
-        touch-action: none;
-      }
+      table { table-layout: fixed; }
 
-      .resize-handle:hover { background: var(--surface-hover); }
-
-      .resize-handle:focus-visible {
-        outline: var(--focus-ring);
-        outline-offset: calc(-1 * var(--focus-offset));
-      }
-
-      .fixed { table-layout: fixed; }
-
-      .fixed tbody :is(td, th[scope='row']) {
+      tbody :is(td, th[scope='row']).truncate {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
 
-      .fixed thead th { overflow: visible; }
+      .plain { white-space: pre-wrap; }
+
+      thead th { overflow: visible; }
 
       .header-label {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .divider {
-        --divider-hit: 10px;
-        position: absolute;
-        inset-block: 0;
-        inset-inline-end: calc(-1 * var(--divider-hit) / 2);
-        inline-size: var(--divider-hit);
-        z-index: 1;
-        cursor: col-resize;
-        touch-action: none;
-      }
-
-      .divider::after {
-        content: '';
-        position: absolute;
-        inset-block: 0;
-        inset-inline-start: 50%;
-        border-inline-start: 1px solid var(--border-subtle);
-      }
-
-      .divider:hover::after,
-      .divider:focus-visible::after { border-inline-start-color: var(--border); }
-
-      .divider:focus-visible {
-        outline: var(--focus-ring);
-        outline-offset: calc(-1 * var(--focus-offset));
-      }
-
-      @media (pointer: coarse) {
-        .divider { --divider-hit: var(--target-min-size); }
-      }
-
-      .content {
-        inline-size: 1%;
-        white-space: nowrap;
-      }
-
-      .fill {
-        inline-size: 100%;
-        min-inline-size: var(--target-min-size);
-        max-inline-size: 0;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -270,15 +162,18 @@ export class DataTable<
       }
 
       /* Clipping the label preserves its inline baseline in the table row. */
-      .fill :is(a:not(.repository-name), span[tabindex="0"]) {
+      .truncate :is(a:not(.repository-name), span[tabindex="0"]) {
         display: inline-block;
         max-inline-size: 100%;
         overflow: clip;
         text-overflow: ellipsis;
       }
 
-      [part="identity"] { min-inline-size: 16ch; }
-      [part="version"] { inline-size: 20%; min-inline-size: 14ch; }
+      [part="group-heading"] {
+        /* Let the result cells size the columns independently of the heading link. */
+        contain: inline-size;
+        max-inline-size: calc(100cqi - 2 * var(--control-padding-inline));
+      }
 
       [part="group-heading"]:has(.group-summary) {
         position: sticky;
@@ -296,26 +191,7 @@ export class DataTable<
       .group-summary > pb-tooltip { min-inline-size: 0; }
       .group-count { flex: none; }
 
-      @container (max-width: 44rem) {
-        table:has([part="identity"]) { --control-padding-inline: calc(1.5 * var(--space-1)); }
-        [part="identity"] { min-inline-size: 14ch; }
-        [part="version"] {
-          inline-size: auto;
-          min-inline-size: 12ch;
-        }
-
-        thead :is([part="version"], [part="completed-sets"]) {
-          overflow-wrap: normal;
-          white-space: normal;
-        }
-      }
-
       @container (max-width: 27rem) {
-        [part="identity"] {
-          inline-size: var(--narrow-identity-width, 13ch);
-          min-inline-size: var(--narrow-identity-width, 13ch);
-        }
-
         .group-unit {
           position: absolute;
           inline-size: 1px;
@@ -325,7 +201,7 @@ export class DataTable<
         }
       }
 
-      .fill span[tabindex="0"]:focus-visible {
+      .truncate span[tabindex="0"]:focus-visible {
         outline: var(--focus-ring);
         outline-offset: calc(-1 * var(--focus-offset));
       }
@@ -337,6 +213,7 @@ export class DataTable<
 
       table {
         inline-size: 100%;
+        min-inline-size: var(--table-minimum-width, 0);
         border-collapse: separate;
         border-spacing: 0;
         background: var(--surface);
@@ -414,23 +291,29 @@ export class DataTable<
 
   declare label: string
   declare hideCaption: boolean
-  declare columns: readonly (string | DataTableColumn<Row>)[]
+  declare columns: readonly DataTableColumn<Row>[]
   declare rows: readonly Row[]
   declare groups?: readonly DataTableGroup<Row>[]
   /** Zero-based column index. Use -1 for a table without row headers. */
   declare rowHeaderColumn: number
-  /** Opts in to fixed layout with proportional widths and dividers, kept in local storage under this name. */
-  declare columnStorage?: string
+  /**
+   * Required. Decides the storage key of the proportions: tables with the same
+   * columns share one name and therefore one set of proportions.
+   */
+  declare name: string
 
   declare private sort?: Sort
   private horizontalScroll = 0
   private headerOffset = 0
   private headerStyle?: CSSStyleDeclaration
   private resizeObserver?: ResizeObserver
+  private regionObserver?: ResizeObserver
   private readonly widthSheet = new CSSStyleSheet()
-  private readonly chosenWidths = new Map<number, number>()
   private proportions: number[] = []
+  private proportionsName = ''
+  private dragBase: number[] = []
   declare private restoredProportions: boolean
+  declare private regionWidth: number
 
   constructor() {
     super()
@@ -439,7 +322,9 @@ export class DataTable<
     this.columns = []
     this.rows = []
     this.rowHeaderColumn = -1
+    this.name = ''
     this.restoredProportions = false
+    this.regionWidth = 0
   }
 
   protected override createRenderRoot() {
@@ -468,6 +353,7 @@ export class DataTable<
     viewport?.removeEventListener('scroll', this.pinHeader)
     viewport?.removeEventListener('resize', this.pinHeader)
     this.resizeObserver?.disconnect()
+    this.regionObserver?.disconnect()
     super.disconnectedCallback()
   }
 
@@ -492,10 +378,23 @@ export class DataTable<
       this.resizeObserver.observe(table)
       this.resizeObserver.observe(table.caption!)
       this.resizeObserver.observe(table.tHead!)
+      this.regionObserver ??= new ResizeObserver(this.trackRegion)
+      this.regionObserver.observe(root.querySelector('.scroll')!)
     }
     viewport.addEventListener('scroll', this.pinHeader, { passive: true })
     viewport.addEventListener('resize', this.pinHeader)
     this.pinHeader()
+  }
+
+  private readonly trackRegion = () => {
+    const width = this.renderRoot.querySelector('.scroll')!.clientWidth
+    if (Math.abs(width - this.regionWidth) >= 1) {
+      this.regionWidth = width
+      // Changing the widths inside the observer callback would resize the observed region again in the same frame.
+      this.ownerDocument.defaultView?.requestAnimationFrame(() =>
+        this.requestUpdate(),
+      )
+    }
   }
 
   private readonly pinHeader = () => {
@@ -547,7 +446,11 @@ export class DataTable<
   }
 
   private cell(row: Row, column: DataTableColumn<Row>, index: number) {
-    const content = row.cells[index]
+    const raw = row.cells[index]
+    const content =
+      typeof raw === 'string' && column.overflow === 'wrap'
+        ? html`<span class="plain">${raw}</span>`
+        : raw
     const declared = column.filterKey && row.filters?.[column.filterKey]
     const filters = declared ? [declared].flat() : []
     if (!(column.filterKey && filters.length > 0)) {
@@ -577,41 +480,48 @@ export class DataTable<
   }
 
   protected override willUpdate() {
-    const rules = this.columnStorage
-      ? this.proportionRules()
-      : this.columns.flatMap((column, index) =>
-          typeof column === 'string' || !column.width
-            ? []
-            : [widthRule(index, column.width, this.chosenWidths.get(index))],
-        )
-    this.widthSheet.replaceSync(rules.join('\n'))
+    if (!this.name) {
+      throw new Error('A pb-data-table needs a name.')
+    }
+    if (
+      this.proportionsName !== this.name ||
+      this.proportions.length !== this.columns.length
+    ) {
+      this.loadProportions()
+    }
+    const squeezed = effectiveProportions(
+      this.proportions,
+      this.regionWidth,
+      minimumColumnWidth,
+    )
+    const effective =
+      squeezed ?? this.proportions.map(() => 1 / this.proportions.length)
+    const scrolls = squeezed === null
+    this.widthSheet.replaceSync(
+      [
+        `table { --table-minimum-width: ${scrolls ? this.columns.length * minimumColumnWidth : 0}px }`,
+        ...effective.map(
+          (part, index) =>
+            `.column-${index} { inline-size: ${(part * 100).toFixed(4)}% }`,
+        ),
+      ].join('\n'),
+    )
   }
 
-  private proportionRules() {
-    if (this.proportions.length !== this.columns.length) {
-      const stored = storedColumnProportions(
-        this.columnStorage!,
-        this.columns.length,
-      )
-      this.restoredProportions = stored !== undefined
-      this.proportions = stored ?? this.defaultProportions()
-    }
-    return this.proportions.map(
-      (part, index) =>
-        `.column-${index} { inline-size: ${(part * 100).toFixed(4)}% }`,
-    )
+  private loadProportions() {
+    const stored = storedColumnProportions(this.name, this.columns.length)
+    this.proportionsName = this.name
+    this.restoredProportions = stored !== undefined
+    this.proportions = stored ?? this.defaultProportions()
   }
 
   private defaultProportions() {
-    const shares = this.columns.map((column) =>
-      typeof column === 'string' ? undefined : column.width?.share,
-    )
-    const total = shares.reduce<number>((sum, share) => sum + (share ?? 0), 0)
+    const total = this.columns.reduce((sum, column) => sum + column.share, 0)
     const declared =
-      shares.every((share): share is number => share !== undefined) &&
+      this.columns.every((column) => column.share > 0) &&
       Math.abs(total - 100) < 1
     return declared
-      ? shares.map((share) => share! / total)
+      ? this.columns.map((column) => column.share / total)
       : this.columns.map(() => 1 / this.columns.length)
   }
 
@@ -629,18 +539,7 @@ export class DataTable<
   }
 
   protected override updated() {
-    if (this.columnStorage) {
-      this.discardStoredBelowMinimum()
-      return
-    }
-    for (const handle of this.renderRoot.querySelectorAll<HTMLElement>(
-      '.resize-handle',
-    )) {
-      handle.setAttribute(
-        'aria-valuenow',
-        String(Math.round(headerWidth(handle))),
-      )
-    }
+    this.discardStoredBelowMinimum()
   }
 
   private discardStoredBelowMinimum() {
@@ -671,45 +570,28 @@ export class DataTable<
     this.requestUpdate()
   }
 
-  private startBoundaryDrag(event: PointerEvent, index: number) {
-    const divider = event.currentTarget as HTMLElement
-    const sign = isRightToLeft(divider) ? -1 : 1
-    const start = event.clientX
-    const base = this.proportions
+  private dragBoundary(index: number, { phase, offset }: ColumnDividerDrag) {
     const width = Math.max(this.tableWidth(), 1)
-    event.preventDefault()
-    divider.setPointerCapture(event.pointerId)
-    const move = (next: PointerEvent) =>
-      this.moveBoundary(index, (sign * (next.clientX - start)) / width, base)
-    const stop = () => {
-      divider.removeEventListener('pointermove', move)
-      divider.removeEventListener('pointerup', stop)
-      divider.removeEventListener('pointercancel', stop)
-      storeColumnProportions(this.columnStorage!, this.proportions)
-    }
-    divider.addEventListener('pointermove', move)
-    divider.addEventListener('pointerup', stop)
-    divider.addEventListener('pointercancel', stop)
-  }
-
-  private moveBoundaryByKey(event: KeyboardEvent, index: number) {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+    if (phase === 'start') {
+      this.dragBase = this.proportions
       return
     }
-    const toward = event.key === 'ArrowRight' ? 1 : -1
-    const sign = isRightToLeft(event.currentTarget as Element)
-      ? -toward
-      : toward
-    event.preventDefault()
-    this.moveBoundary(
-      index,
-      (sign * resizeStep) / Math.max(this.tableWidth(), 1),
-      this.proportions,
-    )
-    storeColumnProportions(this.columnStorage!, this.proportions)
+    this.moveBoundary(index, offset / width, this.dragBase)
+    if (phase === 'end') {
+      storeColumnProportions(this.name, this.proportions)
+    }
   }
 
-  private divider(columns: readonly { label: string }[], index: number) {
+  private stepBoundary(index: number, { offset }: ColumnDividerStep) {
+    this.moveBoundary(
+      index,
+      offset / Math.max(this.tableWidth(), 1),
+      this.proportions,
+    )
+    storeColumnProportions(this.name, this.proportions)
+  }
+
+  private divider(columns: readonly DataTableColumn<Row>[], index: number) {
     const next = columns[index + 1]
     if (!next) {
       return nothing
@@ -719,68 +601,19 @@ export class DataTable<
       this.proportions[index]!,
       this.proportions[index + 1]!,
     ]
-    const percent = (share: number) => String(Math.round(share * 100))
-    return html`<span class="divider" role="separator" tabindex="0"
-      aria-orientation="vertical"
-      aria-label=${`Resize boundary between ${columns[index]!.label} and ${next.label}`}
-      aria-valuenow=${percent(left)} aria-valuemin=${percent(minimum)}
-      aria-valuemax=${percent(left + right - minimum)}
-      @pointerdown=${(event: PointerEvent) => this.startBoundaryDrag(event, index)}
-      @keydown=${(event: KeyboardEvent) => this.moveBoundaryByKey(event, index)}></span>`
-  }
-
-  private resizeTo(index: number, width: number) {
-    this.chosenWidths.set(index, Math.max(0, Math.round(width)))
-    this.requestUpdate()
-  }
-
-  private startResize(event: PointerEvent, index: number) {
-    const handle = event.currentTarget as HTMLElement
-    const sign = isRightToLeft(handle) ? -1 : 1
-    const start = event.clientX
-    const base = headerWidth(handle)
-    event.preventDefault()
-    handle.setPointerCapture(event.pointerId)
-    const move = (next: PointerEvent) =>
-      this.resizeTo(index, base + sign * (next.clientX - start))
-    const stop = () => {
-      handle.removeEventListener('pointermove', move)
-      handle.removeEventListener('pointerup', stop)
-      handle.removeEventListener('pointercancel', stop)
-    }
-    handle.addEventListener('pointermove', move)
-    handle.addEventListener('pointerup', stop)
-    handle.addEventListener('pointercancel', stop)
-  }
-
-  private resizeByKey(event: KeyboardEvent, index: number) {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
-      return
-    }
-    const handle = event.currentTarget as HTMLElement
-    const toward = event.key === 'ArrowRight' ? 1 : -1
-    const sign = isRightToLeft(handle) ? -toward : toward
-    event.preventDefault()
-    this.resizeTo(index, headerWidth(handle) + sign * resizeStep)
-  }
-
-  private resizeHandle(column: DataTableColumn<Row>, index: number) {
-    return column.width
-      ? html`<span class="resize-handle" role="separator" tabindex="0"
-          aria-orientation="vertical" aria-label=${`Resize ${column.label} column`}
-          aria-valuenow="0"
-          @pointerdown=${(event: PointerEvent) => this.startResize(event, index)}
-          @keydown=${(event: KeyboardEvent) => this.resizeByKey(event, index)}></span>`
-      : nothing
+    const percent = (share: number) => Math.round(share * 100)
+    return html`<pb-column-divider
+      .label=${`Resize boundary between ${columns[index]!.label} and ${next.label}`}
+      .value=${percent(left)} .minimum=${percent(minimum)}
+      .maximum=${percent(left + right - minimum)}
+      @divider-drag=${(event: CustomEvent<ColumnDividerDrag>) => this.dragBoundary(index, event.detail)}
+      @divider-step=${(event: CustomEvent<ColumnDividerStep>) => this.stepBoundary(index, event.detail)}></pb-column-divider>`
   }
 
   override render() {
-    const columns = this.columns.map((column) =>
-      typeof column === 'string' ? { label: column } : column,
-    )
+    const { columns } = this
     const compare = this.sort && columns[this.sort.index]?.compare
     const order = this.sort?.direction === 'descending' ? -1 : 1
-    const proportional = Boolean(this.columnStorage)
     const rows = (items: readonly Row[]) =>
       repeat(
         compare
@@ -791,7 +624,7 @@ export class DataTable<
           html`<tr class=${row.muted ? 'muted' : nothing}>${columns.map(
             (column, index) => {
               const { part } = column
-              const classes = cellClass(column, index, proportional)
+              const classes = cellClass(column, index)
               return index === this.rowHeaderColumn
                 ? html`<th scope="row" class=${classes} part=${part ?? nothing}>${this.cell(row, column, index)}</th>`
                 : html`<td class=${classes} part=${part ?? nothing}>${this.cell(row, column, index)}</td>`
@@ -801,7 +634,7 @@ export class DataTable<
     return html`
       <div class="scroll" role="region" aria-labelledby="caption" tabindex="0"
         @scroll=${this.rememberScroll} @focusin=${this.revealFocus}>
-        <table class=${proportional ? 'fixed' : nothing}>
+        <table>
           <caption id="caption" class=${this.hideCaption ? 'assistive' : nothing}>${this.label}</caption>
           <thead>
               <tr>${columns.map((column, index) => {
@@ -812,12 +645,8 @@ export class DataTable<
                     name=${direction ? `sort-${direction}` : 'sort'}></pb-icon></button>`
                   : html`${label}${direction ? html` <pb-icon name=${`sort-${direction}`}></pb-icon>` : nothing}`
                 return html`
-                  <th scope="col" class=${cellClass(column, index, proportional)} part=${part ?? nothing}
-                    aria-sort=${direction ?? nothing}>${
-                      proportional
-                        ? html`<div class="header-label">${content}</div>${this.divider(columns, index)}`
-                        : html`${content}${this.resizeHandle(column, index)}`
-                    }</th>`
+                  <th scope="col" class=${cellClass(column, index)} part=${part ?? nothing}
+                    aria-sort=${direction ?? nothing}><div class="header-label">${content}</div>${this.divider(columns, index)}</th>`
               })}</tr>
           </thead>
           ${

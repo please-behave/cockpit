@@ -1,0 +1,21 @@
+id: DEC-0029
+name: One Fixed Table Layout With Declared Shares and Overflow
+context: >-
+  Tables carried two layout models: an automatic layout where views declared
+  column modes and bounds, and a fixed layout with proportional widths and
+  dividers. Views decided which model they got and reached into the table to
+  tune it, so tables drifted apart and the component depended on the views.
+decision: >-
+  Every table uses the fixed layout with a divider on each boundary between
+  neighbouring columns. A column declares a default share of the table width
+  and one overflow behavior, truncating with an ellipsis or wrapping. It
+  declares no mode, minimum or maximum. A table has a required name that
+  decides where its proportions are stored. The table owns the layout, the
+  dividers, the persistence and the behavior at narrow widths, and views hand
+  over only data and these declarations.
+rationale: >-
+  One model gives every table the same behavior, keeps proportions stable when
+  data refreshes and lets viewers adjust any table the same way. Layout
+  decisions stay in one component instead of being spread over the views.
+supersedes:
+  - DEC-0009

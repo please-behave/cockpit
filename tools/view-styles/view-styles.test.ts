@@ -1,9 +1,11 @@
 // @vitest-environment node
 import { expect, test } from 'vitest'
-import { exceptions } from './exceptions'
+import { exceptions, tableExceptions } from './exceptions'
 import {
   findings,
+  tableFindings,
   unexplained,
+  unnamedTables,
   unused,
   viewSources,
   type Exception,
@@ -84,4 +86,72 @@ test('views style no shared elements beyond the listed exceptions', () => {
     ),
   ).toEqual([])
   expect(unused(found, exceptions)).toEqual([])
+})
+
+test('flags layout through parts and custom properties on the table', () => {
+  const source = view(`
+    pb-data-table::part(name) { min-inline-size: 10ch; }
+    pb-data-table { --narrow-width: 8ch; container-type: inline-size; }
+    pb-data-table + pb-data-table { margin-block-start: var(--space-4); }
+    section { --size: 1px; }
+  `)
+  expect(
+    tableFindings('sample.ts', source).map(
+      ({ selector, property }) => `${selector} ${property}`,
+    ),
+  ).toEqual([
+    'pb-data-table::part(name) ::part',
+    'pb-data-table --narrow-width',
+  ])
+})
+
+test('requires a name on every table in a view', () => {
+  expect(
+    unnamedTables(
+      `<pb-data-table name="a" .rows=\${r}></pb-data-table><pb-data-table .name=\${n}></pb-data-table><pb-data-table label="x"></pb-data-table>`,
+    ),
+  ).toBe(1)
+})
+
+test('every table exception states its reason', () => {
+  for (const entry of tableExceptions) {
+    expect(entry.reason.trim(), `${entry.file} ${entry.selector}`).not.toBe('')
+  }
+})
+
+// @verifies REQ-0018.
+test('views neither style the table from outside nor leave it unnamed', () => {
+  const sources = viewSources(
+    new URL('../../frontend/src/views', import.meta.url).pathname,
+  )
+  const found = sources.flatMap(({ file, source }) =>
+    tableFindings(file, source),
+  )
+  expect(
+    unexplained(found, tableExceptions).map(
+      ({ file, line, selector, property }) =>
+        `${file}:${line} ${selector} ${property}`,
+    ),
+  ).toEqual([])
+  expect(unused(found, tableExceptions)).toEqual([])
+  expect(
+    sources
+      .filter(({ source }) => unnamedTables(source) > 0)
+      .map(({ file }) => file),
+  ).toEqual([])
+})
+
+test('views declare no column bounds or modes', () => {
+  const sources = viewSources(
+    new URL('../../frontend/src/views', import.meta.url).pathname,
+  )
+  expect(
+    sources
+      .filter(({ source }) =>
+        /\bmode: '(?:content|fill)'|\bwidth: \{|\bcolumn-storage\b/u.test(
+          source,
+        ),
+      )
+      .map(({ file }) => file),
+  ).toEqual([])
 })

@@ -216,11 +216,11 @@ test.each(['light', 'dark'])(
       ...table.querySelectorAll<HTMLTableRowElement>('tbody tr + tr'),
     ]
     expect(
-      [...table.querySelectorAll('thead th.content')].map(
+      [...table.querySelectorAll('thead th.truncate')].map(
         (cell) => cell.textContent,
       ),
     ).toEqual(['Kind', 'Status', 'Verification'])
-    expect(rows.map((row) => [...row.querySelectorAll('td.content')])).toEqual(
+    expect(rows.map((row) => [...row.querySelectorAll('td.truncate')])).toEqual(
       rows.map((row) => [...row.cells].slice(1)),
     )
     expect(

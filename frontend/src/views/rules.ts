@@ -36,17 +36,20 @@ const columns: readonly DataTableColumn[] = [
   {
     label: 'Rule',
     part: 'rule-name',
-    width: { min: '16ch', share: 30 },
+    share: 30,
+    overflow: 'wrap',
   },
   {
     label: 'Owner',
     part: 'rule-owner',
-    width: { min: '16ch', share: 20, max: '40ch' },
+    share: 20,
+    overflow: 'wrap',
   },
   {
     label: 'Description',
     part: 'rule-description',
-    width: { min: '24ch', share: 50 },
+    share: 50,
+    overflow: 'wrap',
   },
 ]
 
@@ -475,7 +478,7 @@ export class RulesView extends CockpitView<Registry> {
           ${
             rows.length > 0
               ? html`
-            <pb-data-table .label=${`Rules in ${group.label}`} .columns=${columns} .rows=${rows}
+            <pb-data-table .label=${`Rules in ${group.label}`} name="rules" .columns=${columns} .rows=${rows}
               row-header-column="0"></pb-data-table>
           `
               : html`<p>No matching latest rule registrations.</p>`

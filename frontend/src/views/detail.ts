@@ -47,10 +47,10 @@ import { CockpitView } from './cockpit-view'
 import { followHistoryBack, ruleSetPath } from './router'
 
 const columns: DataTableColumn<ResultRow>[] = [
-  ...resultColumns,
+  ...resultColumns(52, 14, 17),
   {
     label: 'Verification',
-    mode: 'content',
+    share: 17,
     compare: (a, b) =>
       a.result.verification.status.localeCompare(b.result.verification.status),
   },
@@ -148,16 +148,6 @@ export class DetailView extends CockpitView<Detail> {
 
       pb-data-table {
         container-type: inline-size;
-      }
-
-      pb-data-table::part(group-heading) {
-        /* Let the result cells size the columns independently of the heading link. */
-        contain: inline-size;
-        max-inline-size: calc(100cqi - 2 * var(--control-padding-inline));
-      }
-
-      pb-data-table::part(rule-name) {
-        min-inline-size: min(16rem, 100cqi);
       }
 
     }
@@ -282,7 +272,7 @@ export class DetailView extends CockpitView<Detail> {
     return html`
       <pb-fact-strip .items=${items}></pb-fact-strip>
       <p class="meta">The sender and agent are self-reported.</p>
-      <pb-data-table label="Rules" .columns=${columns} row-header-column="0" .groups=${resultGroups(detail)}></pb-data-table>
+      <pb-data-table label="Rules" name="rule-results" .columns=${columns} row-header-column="0" .groups=${resultGroups(detail)}></pb-data-table>
     `
   }
 }

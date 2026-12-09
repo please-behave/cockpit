@@ -5,7 +5,7 @@ scope:
   - "Renders statuses with text and symbol, times, shortened names, commit links, tooltips, tables, sections and states."
   - "Detects shortened and clipped text and reveals its full value on hover, focus and touch."
   - "Edits search and named filters using a shared filter bar."
-  - "Bounds table columns and keeps headers visible on scroll."
+  - "Lays out table columns with declared shares and dividers and keeps headers visible on scroll."
 out_of_scope:
   - description: "Loading data."
     owner: COMP-0005
@@ -19,6 +19,7 @@ files:
   - frontend/src/commit-link.ts
   - frontend/src/components/filter-state.ts
   - frontend/src/components/pb-badge.ts
+  - frontend/src/components/pb-column-divider.ts
   - frontend/src/components/pb-filter-bar.ts
   - frontend/src/components/pb-commit-link.ts
   - frontend/src/components/pb-data-table.ts

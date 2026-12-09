@@ -16,23 +16,31 @@ import { rulePath } from './router'
 export type Result = CommitAttestation['results'][number]
 export type ResultRow = DataTableRow & { result: Result }
 
-export const resultColumns: DataTableColumn<ResultRow>[] = [
-  {
-    label: 'Rule',
-    part: 'rule-name',
-    compare: (a, b) => ruleLabel(a.result).localeCompare(ruleLabel(b.result)),
-  },
-  {
-    label: 'Kind',
-    mode: 'content',
-    compare: (a, b) => a.result.kind.localeCompare(b.result.kind),
-  },
-  {
-    label: 'Status',
-    mode: 'content',
-    compare: (a, b) => a.result.status.localeCompare(b.result.status),
-  },
-]
+export function resultColumns(
+  rule: number,
+  kind: number,
+  status: number,
+): DataTableColumn<ResultRow>[] {
+  return [
+    {
+      label: 'Rule',
+      share: rule,
+      overflow: 'wrap',
+      part: 'rule-name',
+      compare: (a, b) => ruleLabel(a.result).localeCompare(ruleLabel(b.result)),
+    },
+    {
+      label: 'Kind',
+      share: kind,
+      compare: (a, b) => a.result.kind.localeCompare(b.result.kind),
+    },
+    {
+      label: 'Status',
+      share: status,
+      compare: (a, b) => a.result.status.localeCompare(b.result.status),
+    },
+  ]
+}
 
 function hasRegisteredVersion(result: Result) {
   return (

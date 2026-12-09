@@ -16,6 +16,11 @@ afterEach(() => document.body.replaceChildren())
 test('renders the component catalog and keeps long, markup-like values inert', async () => {
   const longValue = `${'x'.repeat(400)}<img src="/fake-image" onerror="alert(1)">`
   const time = '2026-11-22T19:23:07Z'
+  const columns = [
+    { label: longValue, share: 40 },
+    { label: 'Link', share: 30 },
+    { label: 'Time', share: 30 },
+  ]
   const rows = [
     {
       key: longValue,
@@ -35,11 +40,11 @@ test('renders the component catalog and keeps long, markup-like values inert', a
     <pb-status-pill status="WARN"></pb-status-pill>
     <pb-status-pill status="NOT_RUN"></pb-status-pill>
     <pb-status-pill .status=${longValue}></pb-status-pill>
-    <pb-data-table .label=${longValue} .columns=${[longValue, 'Link', 'Time']}
+    <pb-data-table name="catalog" .label=${longValue} .columns=${columns}
       .rows=${rows} .rowHeaderColumn=${0}></pb-data-table>
-    <pb-data-table .label=${longValue} .columns=${[longValue, 'Link', 'Time']}
+    <pb-data-table name="catalog" .label=${longValue} .columns=${columns}
       .rows=${rows}></pb-data-table>
-    <pb-data-table .label=${longValue} .columns=${[longValue]}></pb-data-table>
+    <pb-data-table name="catalog-single" .label=${longValue} .columns=${[{ label: longValue, share: 100 }]}></pb-data-table>
     <pb-fact-strip .items=${[{ term: longValue, description: longValue }]}></pb-fact-strip>
     <pb-fact-strip></pb-fact-strip>
     <pb-key-value .items=${[

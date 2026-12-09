@@ -2,45 +2,39 @@ id: REQ-0018
 name: Bounded Table Columns
 area: identity
 description: >-
-  A table column can declare that it stays on one line at its natural width or
-  that it takes the remaining width and truncates with an ellipsis. A column
-  may also declare the width it needs as a minimum, a preferred share of the
-  table width and a maximum. A table gives its identifying values, such as
-  names, owners and senders, enough width to stay readable, lets long text
-  take the remainder and leaves no empty width while another column wraps.
-  Columns without that declaration keep their mode. A column with a width
-  declaration offers a handle in its header that the viewer drags with the
-  pointer or moves with the arrow keys to change the width of that column
-  within its declared minimum and maximum, until the page is left. The handle
-  is focusable and exposes the current width. A table may instead opt in to
-  proportional column widths. It then keeps its width and shows a divider on
-  every boundary between two neighbouring columns. Dragging a divider or
+  Every data table uses one fixed layout. Each column declares a default share
+  of the table width, and the shares of a table add up to 100. No share is
+  inferred from content, so proportions do not change when data refreshes.
+  Each column declares one overflow behavior: it truncates with an ellipsis,
+  which is the default, or it wraps. A table shows a divider on every boundary
+  between two neighbouring columns and keeps its width. Dragging a divider or
   moving it with the arrow keys makes one column grow by exactly the width its
-  neighbour loses, until the neighbour reaches a minimum of about three
-  visible characters. Truncated content ends in an ellipsis. Widths are held
-  as proportions of the table width. The divider is a focusable separator that
-  exposes the two columns it sits between and its current value. The browser
-  keeps the proportions of such a table in its local storage under one key per
-  table and applies them on the next visit only when they match the number of
-  columns, add up to the table width and respect the minimum; otherwise the
-  default proportions apply without an error. In the
-  rules table of the detail view, the kind, status and verification columns
-  never wrap. The rule column takes the remaining width and wraps its content.
-  Data tables use the density and subtle dividers of REQ-0015. The page
-  handles vertical scrolling. Column headers stay at the top of the viewport
-  while their table is in view and scroll away at the end of the table. A table
-  that exceeds the available width scrolls horizontally within its own region.
-  A view may supply
-  comparators for columns of a complete data set. Each sortable header
-  contains a keyboard-operable button. Activating an unsorted column sorts
-  ascending. Activating the active column switches direction. The active
-  header exposes its direction through aria-sort. Sorting leaves focus on
-  the button, preserves the row set and group membership, and preserves the
-  initial order of equal values in either direction. Tables displaying
-  paged or limited results in ledger order have no sort controls.
-  A column may expose a sort applied by the data source with a visible
-  direction indicator and aria-sort on its header.
+  neighbour loses, until the neighbour reaches a minimum of about three visible
+  characters. The divider is a focusable separator that exposes the two columns
+  it sits between and its current value, and viewers reach it from either side
+  of its visible line. Widths are held as proportions of the table width. When
+  the width narrows, the proportions are kept and values are truncated down to
+  that minimum for every column. Short values are not held back at their natural
+  width. When the minimums of all columns exceed the available width, the table
+  scrolls horizontally within its own region. A table has a name that decides
+  its storage key, and tables that show the same columns share one name and one
+  set of proportions. The browser keeps the proportions in its local storage
+  under that name and applies them on the next visit only when they match the
+  number of columns, add up to the table width and respect the minimum;
+  otherwise the default shares apply without an error. In the rules table of the
+  detail view, the rule column wraps its content. Data tables use the density
+  and subtle dividers of REQ-0015. The page handles vertical scrolling. Column
+  headers stay at the top of the viewport while their table is in view and scroll
+  away at the end of the table. A view may supply comparators for columns of a
+  complete data set. Each sortable header contains a keyboard-operable button.
+  Activating an unsorted column sorts ascending. Activating the active column
+  switches direction. The active header exposes its direction through aria-sort.
+  Sorting leaves focus on the button, preserves the row set and group membership,
+  and preserves the initial order of equal values in either direction. Tables
+  displaying paged or limited results in ledger order have no sort controls. A
+  column may expose a sort applied by the data source with a visible direction
+  indicator and aria-sort on its header.
 rationale: >-
   Short values stay readable on narrow screens while long values give way.
 decisions:
-  - DEC-0009
+  - DEC-0029

@@ -30,6 +30,6 @@ description: >-
 rationale: Viewers can find a repository and its latest activity directly from the main navigation.
 decisions:
   - DEC-0008
-  - DEC-0009
+  - DEC-0029
   - DEC-0017
   - DEC-0024

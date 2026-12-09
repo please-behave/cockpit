@@ -16,6 +16,8 @@ import { resultColumns, resultRow } from './attestation-results'
 import { CockpitView } from './cockpit-view'
 import { type CommitOrigin, followHistoryBack, routeFor } from './router'
 
+const columns = resultColumns(64, 18, 18)
+
 function link({ id, received_at }: CommitAttestation) {
   return html`<pb-time .href=${`/attestations/${encodeURIComponent(id)}`} .value=${received_at}></pb-time>`
 }
@@ -158,7 +160,7 @@ export class CommitView extends CockpitView<CommitAttestation[]> {
       </section>
       ${
         groups.length > 0
-          ? html`<h2>Results</h2><pb-data-table label="Results" hide-caption .columns=${resultColumns} row-header-column="0" .groups=${groups}></pb-data-table>`
+          ? html`<h2>Results</h2><pb-data-table label="Results" name="commit-results" hide-caption .columns=${columns} row-header-column="0" .groups=${groups}></pb-data-table>`
           : html`<pb-empty-state heading="No results" message="These attestations contain no rule results."></pb-empty-state>`
       }
     `

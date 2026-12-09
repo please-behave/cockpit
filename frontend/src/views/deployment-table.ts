@@ -1,4 +1,4 @@
-import { css, html } from 'lit'
+import { html } from 'lit'
 import type { Deployment, DeploymentTarget } from '../api/client'
 import type {
   DataTableColumn,
@@ -47,38 +47,18 @@ export function compareEvidence(a: Deployment, b: Deployment) {
 type Identity = 'repository' | 'target'
 
 const facts: DataTableColumn[] = [
-  { label: 'Evidence', mode: 'content', filterKey: 'evidence' },
-  {
-    label: 'Version or commit',
-    mode: 'fill',
-    part: 'version',
-    width: { min: '12ch', share: 25 },
-  },
-  { label: 'Reported', mode: 'content' },
-  { label: 'Completed Rule Sets', mode: 'content', part: 'completed-sets' },
+  { label: 'Evidence', share: 14, filterKey: 'evidence' },
+  { label: 'Version or commit', share: 20 },
+  { label: 'Reported', share: 12 },
+  { label: 'Completed Rule Sets', share: 14 },
 ]
 
 const columns: Record<Identity, DataTableColumn[]> = {
   repository: [
-    {
-      label: 'Repository',
-      mode: 'fill',
-      part: 'identity',
-      filterKey: 'repository',
-      width: { min: '16ch', share: 40 },
-    },
+    { label: 'Repository', share: 40, filterKey: 'repository' },
     ...facts,
   ],
-  target: [
-    {
-      label: 'Target',
-      mode: 'fill',
-      part: 'identity',
-      filterKey: 'target',
-      width: { min: '16ch', share: 40 },
-    },
-    ...facts,
-  ],
+  target: [{ label: 'Target', share: 40, filterKey: 'target' }, ...facts],
 }
 
 function textWithPreview(value: string) {
@@ -168,7 +148,7 @@ export function groupedDeploymentTable(
       ),
     }
   })
-  return html`<pb-data-table label="Deployments" hide-caption .columns=${columns[identity]} .groups=${tableGroups}
+  return html`<pb-data-table label="Deployments" .name=${`deployments-${identity}`} hide-caption .columns=${columns[identity]} .groups=${tableGroups}
     row-header-column="0"></pb-data-table>`
 }
 
@@ -176,13 +156,6 @@ export function repositoryDeploymentTable(
   entries: readonly Deployment[],
   muted: (entry: Deployment) => boolean = () => false,
 ) {
-  return html`<pb-data-table label="Current deployments" .columns=${columns.target}
+  return html`<pb-data-table label="Current deployments" name="deployments-target" .columns=${columns.target}
     .rows=${entries.map((entry) => ({ ...deploymentRow(entry, 'target'), muted: muted(entry) }))} row-header-column="0"></pb-data-table>`
 }
-
-export const deploymentTableStyles = css`
-  @layer components {
-    /* Leave room for the longest outcome, “Release not recorded”, and its filter button. */
-    pb-data-table { --narrow-identity-width: clamp(8ch, 100cqi - 13.25rem, 13ch); }
-  }
-`

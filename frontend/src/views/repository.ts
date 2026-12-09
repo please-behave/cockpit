@@ -43,7 +43,6 @@ import {
 import { CockpitView } from './cockpit-view'
 import {
   compareEvidence,
-  deploymentTableStyles,
   evidenceStatus,
   repositoryDeploymentTable,
   targetLabel,
@@ -60,12 +59,12 @@ import {
 
 const visibleRows = 10
 const attestationColumns = [
-  { label: 'Reported', mode: 'content' },
-  { label: 'Commit', mode: 'content' },
-  { label: 'Overall', mode: 'content' },
-  { label: executionPointLabel, part: 'execution-point' },
-  { label: senderLabel, mode: 'content' },
-  { label: contextLabel, mode: 'content' },
+  { label: 'Reported', share: 14 },
+  { label: 'Commit', share: 12 },
+  { label: 'Overall', share: 10 },
+  { label: executionPointLabel, share: 22, overflow: 'wrap' },
+  { label: senderLabel, share: 22 },
+  { label: contextLabel, share: 20 },
 ] as const satisfies readonly DataTableColumn[]
 
 const executionPointColumn = 3
@@ -197,7 +196,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
 
   static override styles = [
     CockpitView.styles as CSSResult,
-    deploymentTableStyles,
     ruleSetListStyles,
     iconControlStyles,
     dialogStyles,
@@ -206,7 +204,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       .canonical { margin: 0; overflow-wrap: anywhere; }
       section { margin-block-start: var(--space-6); }
       h2 { margin-block: 0 var(--space-2); }
-      pb-data-table::part(execution-point) { min-inline-size: 10ch; }
       pb-data-table + pb-data-table { margin-block-start: var(--space-4); }
       .headline {
         display: grid;
@@ -510,6 +507,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       ${
         heads.length > 0
           ? html`<pb-data-table label="Latest by execution point and context"
+        name="repository-attestations"
         .columns=${latestColumns} .rows=${heads.map(attestationRow)}
         row-header-column=${executionPointColumn}></pb-data-table>`
           : nothing
@@ -517,6 +515,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       ${
         recent.length > 0
           ? html`<pb-data-table label="Recent attestations"
+        name="repository-attestations"
         .columns=${attestationColumns}
         .rows=${recent.slice(0, visibleRows).map(attestationRow)}></pb-data-table>
         ${

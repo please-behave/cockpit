@@ -19,41 +19,21 @@ import '../components/pb-tooltip'
 import { CockpitView } from './cockpit-view'
 import { releasePath } from './router'
 
-const evidenceColumns: DataTableColumn[] = [
-  { label: 'Reported', mode: 'content' },
-  { label: 'Evidence', mode: 'content' },
-  { label: 'Completed Rule Sets', mode: 'content' },
-]
-
 const overviewColumns: DataTableColumn[] = [
-  {
-    label: 'Repository',
-    mode: 'fill',
-    part: 'identity',
-    filterKey: 'repository',
-    width: { min: '16ch', share: 35 },
-  },
-  { label: 'Evidence', mode: 'content', filterKey: 'evidence' },
-  {
-    label: 'Newest version',
-    mode: 'fill',
-    part: 'version',
-    width: { min: '12ch', share: 20 },
-  },
-  { label: 'Reported', mode: 'content' },
-  { label: 'Completed Rule Sets', mode: 'content', part: 'completed-sets' },
-  {
-    label: 'Sender',
-    mode: 'fill',
-    filterKey: 'sender',
-    width: { min: '14ch', share: 25 },
-  },
+  { label: 'Repository', share: 28, filterKey: 'repository' },
+  { label: 'Evidence', share: 12, filterKey: 'evidence' },
+  { label: 'Newest version', share: 16 },
+  { label: 'Reported', share: 12 },
+  { label: 'Completed Rule Sets', share: 18 },
+  { label: 'Sender', share: 14, filterKey: 'sender' },
 ]
 
 const historyColumns: DataTableColumn[] = [
-  { label: 'Version', mode: 'fill' },
-  { label: 'Commit', mode: 'content' },
-  ...evidenceColumns,
+  { label: 'Version', share: 36 },
+  { label: 'Commit', share: 14 },
+  { label: 'Reported', share: 16 },
+  { label: 'Evidence', share: 14 },
+  { label: 'Completed Rule Sets', share: 20 },
 ]
 
 // The ledger bounds each repeatable filter and each text value.
@@ -142,7 +122,7 @@ export function releaseTable(
         : 'No release has been recorded for this repository.'
     }></pb-empty-state>`
   }
-  return html`<pb-data-table .label=${label} ?hide-caption=${overview} .columns=${overview ? overviewColumns : historyColumns}
+  return html`<pb-data-table .label=${label} .name=${overview ? 'release-overview' : 'release-history'} ?hide-caption=${overview} .columns=${overview ? overviewColumns : historyColumns}
     .rows=${entries.map((entry) => releaseRow(entry, overview, history))} row-header-column="0"></pb-data-table>`
 }
 

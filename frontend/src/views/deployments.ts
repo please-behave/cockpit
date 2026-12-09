@@ -17,7 +17,6 @@ import { CockpitView } from './cockpit-view'
 import {
   compareEvidence,
   type DeploymentGroup,
-  deploymentTableStyles,
   evidenceStatus,
   groupedDeploymentTable,
   statuses,
@@ -105,7 +104,6 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
 
   static override styles = [
     CockpitView.styles as CSSResult,
-    deploymentTableStyles,
     css`
     @layer components {
       :host { overflow-wrap: anywhere; overflow-anchor: none; }

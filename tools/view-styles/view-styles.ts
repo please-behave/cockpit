@@ -7,6 +7,10 @@ const frontend = createRequire(
 )
 const { parse } = frontend('postcss') as typeof import('postcss')
 
+const customProperty = /^--/u
+const namedAttribute = /(?:^|\s)\.?name=/u
+const tableTag = /<pb-data-table\b(?<attributes>[^>]*)>/gu
+
 const visual =
   /^(?:border(?:-.+)?|background(?:-.+)?|box-shadow|text-shadow|color|font|font-size|font-weight)$/u
 
@@ -23,18 +27,24 @@ export interface Finding {
   line: number
 }
 
-export function findings(file: string, source: string): Finding[] {
-  const found: Finding[] = []
-  for (const match of source.matchAll(/\bcss`(?<content>[^`]*)`/gu)) {
+function styleBlocks(source: string) {
+  return [...source.matchAll(/\bcss`(?<content>[^`]*)`/gu)].flatMap((match) => {
     const [, content] = match
     if (content === undefined) {
-      continue
+      return []
     }
     const css = content.replace(/\$\{[^}]*\}/gu, (expression) =>
       expression.replace(/[^\n]/gu, ' '),
     )
     const start =
       source.slice(0, match.index + 'css`'.length).split('\n').length - 1
+    return [{ css, start }]
+  })
+}
+
+export function findings(file: string, source: string): Finding[] {
+  const found: Finding[] = []
+  for (const { css, start } of styleBlocks(source)) {
     parse(css).walkDecls((declaration) => {
       if (
         !visual.test(declaration.prop) ||
@@ -53,6 +63,34 @@ export function findings(file: string, source: string): Finding[] {
     })
   }
   return found
+}
+
+/** Rules that style the table from outside: through a part or by setting a custom property on it. */
+export function tableFindings(file: string, source: string): Finding[] {
+  const found: Finding[] = []
+  for (const { css, start } of styleBlocks(source)) {
+    parse(css).walkRules((rule) => {
+      if (!rule.selector.includes('pb-data-table')) {
+        return
+      }
+      const selector = rule.selector.replace(/\s+/gu, ' ')
+      const line = start + (rule.source?.start?.line ?? 1)
+      if (selector.includes('::part(')) {
+        found.push({ file, selector, property: '::part', line })
+      }
+      rule.walkDecls(customProperty, (declaration) => {
+        found.push({ file, selector, property: declaration.prop, line })
+      })
+    })
+  }
+  return found
+}
+
+/** Tables in a view's markup that do not pass the required name. */
+export function unnamedTables(source: string) {
+  return [...source.matchAll(tableTag)].filter(
+    ([, attributes]) => !namedAttribute.test(attributes ?? ''),
+  ).length
 }
 
 export function viewSources(directory: string) {

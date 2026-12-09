@@ -26,3 +26,6 @@ export const exceptions: Exception[] = [
       'The dashboard-specific stale sync notice uses a leading warning border.',
   },
 ]
+
+/** Views that may style `pb-data-table` through a part or a custom property. Every entry needs a reason (DEC-0019). */
+export const tableExceptions: Exception[] = []
