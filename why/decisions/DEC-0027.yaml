@@ -2,7 +2,7 @@ id: DEC-0027
 name: Only Repository Administrators Maintain Monitoring
 context: >-
   DEC-0025 let any admitted viewer write repository monitoring. Viewer access is
-  now derived per repository (why:DEC-0036), and the ledger accepts a write only
+  now derived per repository (why:DEC-0037), and the ledger accepts a write only
   from an administrator of that repository (ledger:CON-0027).
 decision: >-
   The cockpit sends the signed-in viewer's immutable user ID in the viewer
