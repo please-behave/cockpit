@@ -85,7 +85,7 @@ export class FilterBar extends LitElement {
 
       ul {
         position: absolute;
-        z-index: 1;
+        z-index: 2;
         inset-inline: 0;
         inset-block-start: 100%;
         margin: var(--space-1) 0 0;
