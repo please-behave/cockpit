@@ -13,7 +13,7 @@ custom = ["release"]
 [[imports]]
 git = "https://github.com/christianpflugradt/repository-catalog.git"
 path = "rulesets/repository-conventions"
-ref = "e979bafbca6a9fde84987f3c4498a01bbeedc312"
+ref = "bf121b11f335debf22624c6f0d376aaad51d715d"
 
 [imports.rule_parameters.agents-size]
 max_tokens = "1500"
@@ -50,7 +50,7 @@ ref = "13b8e8183eab66182a2fa7ecb84478df48885452"
 [[imports]]
 git = "https://github.com/christianpflugradt/repository-catalog.git"
 path = "rulesets/typescript"
-ref = "0546fdfc1f5148f70cead448b176a1dda4cd4079"
+ref = "be4a98232d2c5a85ab0279e7cb1cfc0b523ad79f"
 
 [[imports]]
 git = "https://github.com/christianpflugradt/repository-catalog.git"
