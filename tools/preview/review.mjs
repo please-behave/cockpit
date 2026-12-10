@@ -1,4 +1,5 @@
 import {
+  failures,
   measure,
   queryDeep,
   themes,
@@ -39,7 +40,7 @@ function createFrame(reviewCase, width, theme, report) {
   frame.height = viewportHeight
   frame.referrerPolicy = 'same-origin'
   frame.addEventListener('review-message', ({ detail }) =>
-    report(reviewCase.name, detail),
+    report(reviewCase.name, detail, { width, theme }),
   )
   frame.src = reviewCase.path
   return frame
@@ -83,7 +84,7 @@ async function measureFrame(frame, reviewCase, theme, sample) {
       const entries = queryDeep(root, reviewCase.selector)
       if (entries.length > 0) {
         await document.fonts.ready
-        const metrics = measure(document, entries)
+        const metrics = measure(document, entries, root)
         if (!sample) {
           return { metrics }
         }
@@ -275,11 +276,17 @@ export function showConsole(summary, messages) {
   const groups = new Map()
   let expectedCount = 0
   let unexpectedCount = 0
-  const report = (frame, { message, expected }) => {
+  const unexpectedMessages = []
+  const report = (frame, { message, expected }, where = {}) => {
     if (expected) {
       expectedCount += 1
     } else {
       unexpectedCount += 1
+      unexpectedMessages.push({
+        view: frame,
+        ...where,
+        reason: `unexpected console message: ${message}`,
+      })
     }
     summary.textContent = `Unexpected console messages (${unexpectedCount}) · Expected fixture errors (${expectedCount})`
     const key = JSON.stringify([frame, expected, message])
@@ -290,11 +297,18 @@ export function showConsole(summary, messages) {
   }
   return Object.assign(report, {
     counts: () => ({ unexpected: unexpectedCount, expected: expectedCount }),
+    unexpectedMessages: () => unexpectedMessages,
   })
 }
 
 /** Publish every measured number as JSON and flip the ready marker, so one wait is enough. */
-export function publishMeasurements(document, jobs, failed, consoleCounts) {
+export function publishMeasurements(
+  document,
+  jobs,
+  failed,
+  consoleCounts,
+  unexpectedMessages = [],
+) {
   const script = document.createElement('script')
   script.type = 'application/json'
   script.id = 'measurements-json'
@@ -302,10 +316,36 @@ export function publishMeasurements(document, jobs, failed, consoleCounts) {
     total: jobs.length,
     failed,
     console: consoleCounts,
+    failures: failures(
+      jobs.map((job) => job.result),
+      unexpectedMessages,
+    ),
     measurements: jobs.map((job) => job.result),
   })
   document.body.append(script)
   document.documentElement.dataset.reviewReady = 'true'
+}
+
+const fixtureSuffix = / \(.*\)$/u
+
+/** A name selects the case of that name and every fixture case of the view of that name. */
+export function selectCases(cases, names) {
+  if (names.length === 0) {
+    return { selected: cases, unknown: [] }
+  }
+  const baseName = (name) => name.replace(fixtureSuffix, '').toLowerCase()
+  const matches = (reviewCase, name) =>
+    [reviewCase.name, baseName(reviewCase.name)].some(
+      (candidate) => candidate.toLowerCase() === name.toLowerCase(),
+    )
+  return {
+    selected: cases.filter((reviewCase) =>
+      names.some((name) => matches(reviewCase, name)),
+    ),
+    unknown: names.filter(
+      (name) => !cases.some((reviewCase) => matches(reviewCase, name)),
+    ),
+  }
 }
 
 async function showReview() {
@@ -321,7 +361,13 @@ async function showReview() {
   if (!response.ok) {
     throw new Error('Preview cases unavailable')
   }
-  const cases = await response.json()
+  const { selected: cases, unknown } = selectCases(
+    await response.json(),
+    new URLSearchParams(location.search).getAll('view'),
+  )
+  if (unknown.length > 0) {
+    throw new Error(`Unknown view: ${unknown.join(', ')}`)
+  }
   const metrics = document.querySelector('#metrics')
   for (const theme of themes) {
     for (const [, label] of columns) {
@@ -377,7 +423,13 @@ async function showReview() {
     },
   )
   showInventory(inventories)
-  publishMeasurements(document, jobs, failed, reportMessage.counts())
+  publishMeasurements(
+    document,
+    jobs,
+    failed,
+    reportMessage.counts(),
+    reportMessage.unexpectedMessages(),
+  )
   status.textContent = failed
     ? `Measured ${jobs.length - failed} of ${jobs.length} previews. See the table for failures.`
     : `Measured all ${jobs.length} previews.`

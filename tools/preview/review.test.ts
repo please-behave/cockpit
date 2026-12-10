@@ -11,10 +11,13 @@ import { monitor } from './review-diagnostics.mjs'
 import {
   publishMeasurements,
   runMeasurements,
+  selectCases,
   showConsole,
   withMeasurementFrame,
 } from './review.mjs'
+import { extractMeasurements } from './review-json.mjs'
 import {
+  failures,
   fullyVisible,
   measure,
   queryDeep,
@@ -262,6 +265,7 @@ test('measures nested scroll overflow through shadow roots and accounts for vert
       visible: 1,
       header: 0,
       toolbar: 0,
+      headline: null,
       wrapped: 1,
       overflow: 290,
       tables: [],
@@ -533,8 +537,105 @@ test('publishes the measurements as JSON and flips the ready marker', () => {
     total: 2,
     failed: 1,
     console: { unexpected: 1, expected: 1 },
+    failures: [
+      { view: 'Home', width: 320, theme: 'dark', reason: 'frame failed: late' },
+    ],
     measurements: jobs.map((job) => job.result),
   })
   script.remove()
   delete document.documentElement.dataset.reviewReady
+})
+
+// Verifies REQ-0035.
+test('measures the height of the page header of a view', () => {
+  const page = document.implementation.createHTMLDocument()
+  const view = page.createElement('pb-repository')
+  page.body.append(view)
+  view.attachShadow({ mode: 'open' }).innerHTML =
+    '<div class="headline"><h1>Name</h1></div>'
+  Object.defineProperty(page, 'defaultView', { value: window })
+  const headline = view.shadowRoot!.querySelector('.headline')!
+  vi.spyOn(headline, 'getBoundingClientRect').mockReturnValue(rect(0, 66.004))
+  expect(measure(page, [], view).headline).toBe(66)
+  expect(measure(page, []).headline).toBeNull()
+})
+
+// Verifies REQ-0035.
+test('lists only failures, including a page header that grows or collapses', () => {
+  const frame = { view: 'Repository (long GitHub path)', theme: 'light' }
+  const clean = {
+    ...frame,
+    width: 1440,
+    headline: 113.19,
+    tables: [{ label: 'Rules', dividers: { count: 2, unreachable: 0 } }],
+  }
+  expect(failures([clean])).toEqual([])
+  expect(failures([{ ...clean, width: 1024, headline: 1601 }])).toEqual([
+    { ...frame, width: 1024, reason: 'page header 1601 px, limit 400 px' },
+  ])
+  expect(failures([{ ...clean, headline: 0 }])).toEqual([
+    { ...frame, width: 1440, reason: 'page header 0 px, limit 400 px' },
+  ])
+  expect(
+    failures([
+      {
+        ...clean,
+        tables: [{ label: 'Rules', dividers: { count: 2, unreachable: 1 } }],
+      },
+      { ...frame, width: 320, error: 'Frame did not load' },
+    ]).map(({ width, reason }) => [width, reason]),
+  ).toEqual([
+    [1440, '1 unreachable dividers in table Rules'],
+    [320, 'frame failed: Frame did not load'],
+  ])
+  const unexpected = {
+    view: 'Releases',
+    reason: 'unexpected console message: boom',
+  }
+  expect(failures([], [unexpected])).toEqual([unexpected])
+})
+
+// Verifies REQ-0035.
+test('attributes an unexpected console message to its view, width and theme', () => {
+  const report = showConsole(
+    document.createElement('p'),
+    document.createElement('ul'),
+  )
+  report(
+    'Releases',
+    { message: 'boom', expected: undefined },
+    { width: 320, theme: 'dark' },
+  )
+  report('Releases', { message: 'HTTP 404', expected: 'fixture' })
+  expect(report.unexpectedMessages()).toEqual([
+    {
+      view: 'Releases',
+      width: 320,
+      theme: 'dark',
+      reason: 'unexpected console message: boom',
+    },
+  ])
+})
+
+// Verifies REQ-0035.
+test('selects the case of a name and every fixture case of the view of that name', () => {
+  const cases = [
+    { name: 'Dashboard' },
+    { name: 'Dashboard (large)' },
+    { name: 'Releases' },
+  ]
+  expect(selectCases(cases, [])).toEqual({ selected: cases, unknown: [] })
+  expect(selectCases(cases, ['dashboard']).selected).toEqual(cases.slice(0, 2))
+  expect(
+    selectCases(cases, ['Dashboard (large)', 'Releases']).selected,
+  ).toEqual([cases[1], cases[2]])
+  expect(selectCases(cases, ['Dashbord']).unknown).toEqual(['Dashbord'])
+})
+
+// Verifies REQ-0035.
+test('reads the published measurements from the dumped page', () => {
+  const html =
+    '<html><body><script type="application/json" id="measurements-json">{"total":1,"failures":[]}</script></body></html>'
+  expect(extractMeasurements(html)).toEqual({ total: 1, failures: [] })
+  expect(() => extractMeasurements('<html></html>')).toThrow('did not finish')
 })

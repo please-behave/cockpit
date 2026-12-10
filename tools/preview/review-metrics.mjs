@@ -184,7 +184,13 @@ function measureTables(document) {
   })
 }
 
-export function measure(document, entries) {
+/** Height of the page header: the headline row of a view, else its heading; null without a heading. */
+function headlineHeight(root) {
+  const [headline] = root ? queryDeep(root, '.headline, h1') : []
+  return headline ? round(headline.getBoundingClientRect().height) : null
+}
+
+export function measure(document, entries, root) {
   const page = document.documentElement
   const shell = queryDeep(document, 'pb-app-shell')[0]?.shadowRoot
   const height = (selector) => {
@@ -213,8 +219,42 @@ export function measure(document, entries) {
     ).length,
     header: height('header'),
     toolbar: height('.toolbar'),
+    headline: headlineHeight(root),
     wrapped: rendered.filter((entry) => wraps(entry, styleFor)).length,
     overflow: horizontalOverflow(document, styleFor),
     tables: measureTables(document),
   }
+}
+
+/** The page header of a view stays below this height; a collapsed grid shows up as a far taller one. */
+const headlineLimit = 400
+const headlineLimits = { 'Rule detail (long values)': 700 }
+
+/** List only what needs a look: one entry per view, width and theme and problem. */
+export function failures(measurements, unexpectedMessages = []) {
+  const problems = []
+  for (const {
+    view,
+    width,
+    theme,
+    error,
+    headline,
+    tables = [],
+  } of measurements) {
+    const add = (reason) => problems.push({ view, width, theme, reason })
+    if (error) {
+      add(`frame failed: ${error}`)
+      continue
+    }
+    const limit = headlineLimits[view] ?? headlineLimit
+    if (headline === 0 || headline > limit) {
+      add(`page header ${headline} px, limit ${limit} px`)
+    }
+    for (const { label, dividers } of tables) {
+      if (dividers.unreachable > 0) {
+        add(`${dividers.unreachable} unreachable dividers in table ${label}`)
+      }
+    }
+  }
+  return [...problems, ...unexpectedMessages]
 }

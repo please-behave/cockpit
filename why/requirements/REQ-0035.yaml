@@ -18,8 +18,14 @@ description: >-
   sets a ready marker on the document and publishes every measured number as
   one JSON document: the metrics of each view, width and theme, the column
   widths and tallest row of each data table, how many of its column dividers
-  do not answer a pointer on both sides of their line, failed
-  frames and the console message counts.
+  do not answer a pointer on both sides of their line, the height of the page
+  header, failed frames and the console message counts. The document also
+  lists only the failures: failed frames, a page header that collapsed or
+  grew past its limit, unreachable dividers and unexpected console messages,
+  each with its view, width and theme; the list is empty without failures. A
+  query parameter limits the measurement to named views or fixture cases, and
+  the measurements and the ready marker then describe that subset. The same
+  document can be read from a headless browser without a visible tab.
 rationale: >-
   Reviewers can complete a repeatable visual comparison and distinguish regressions
   from deliberate fixture failures.

@@ -78,13 +78,32 @@ entries fit in the initial 900-pixel viewport, header and toolbar heights,
 how many rendered entries have wrapped text, and the largest horizontal scroll
 distance in the page or any nested scroll region. Each view lists the entries
 it counts. The sheet releases each measurement frame when it finishes. Keep the review tab in the foreground while it measures: a browser that backgrounds the tab stalls the queue.
+Add `view=` parameters to measure a subset, for example
+`/preview/review?view=Repository&view=Releases`. A name selects the case of that
+name and every fixture case of the view of that name, as listed in
+`/preview/review-cases.json`; an unknown name stops the sheet. Without the
+parameter the sheet measures everything.
 When the batch is complete, the page sets `data-review-ready="true"` on `<html>` and
 fills `<script type="application/json" id="measurements-json">` with every
-measured number: one entry per view, width and theme with the table metrics,
-the width of each data table column and its tallest row, how many of its column
-dividers do not answer a pointer on both sides, the failed
-frame count and the console message counts. Wait once for the marker, then
-read the JSON instead of the table. Select a width and
+measured number: one entry per view, width and theme with the table metrics
+and the height of the page header (the headline row of a view, else its
+heading), the width of each data table column and its tallest row, how many of
+its column dividers do not answer a pointer on both sides, the failed frame
+count and the console message counts. Its `failures` list names only the
+entries that need a look, each with view, width, theme and reason: a failed
+frame, a page header that collapsed or grew past its limit, unreachable
+dividers, an unexpected console message. A run without problems has an empty
+list. Wait once for the marker, then read `failures` first and the rest of the
+JSON only when needed. Without a tab in the foreground, run the sheet headless
+against the running preview; the command prints the JSON to stdout, and
+`CHROME` is a Chrome or Chromium executable:
+
+```sh
+CHROME=/path/to/chrome node tools/preview/review-json.mjs Repository Releases
+```
+
+The names are optional and select a subset; the run waits at most
+`REVIEW_BUDGET_MS` (default 600,000) of the page's own time. Select a width and
 theme under a case to reopen its preview in a scrollable frame. The 640-pixel width
 represents 200% zoom in a 1280-pixel window. Compare in the same browser with
 the same settings and fixture data.
