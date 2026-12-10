@@ -43,6 +43,16 @@ mise exec -- npm --prefix frontend run typecheck
 mise exec -- npm --prefix frontend test
 ```
 
+To run a single test file, also one under `tools/`, start Vitest from
+`frontend/`. It takes its jsdom environment and the list of test files from
+`frontend/vite.config.ts`, so `npx vitest` in the repository root fails with
+`window is not defined`.
+
+```sh
+cd frontend && mise exec -- npx vitest run src/activity.test.ts
+cd frontend && mise exec -- npx vitest run ../tools/preview/review.test.ts
+```
+
 Vitest allows 15 seconds per test in CI, where jsdom and coverage run alongside
 other checks. Local runs use Vitest's five-second timeout.
 
