@@ -53,6 +53,7 @@ description = "Format, then lint and type-check Rust, TypeScript and Python sour
 run = [
   "mise run format",
   "cargo clippy --workspace --all-targets --locked -- -D warnings",
+  "cargo-machete",
   "tools/lint-typescript.sh",
   "cd frontend && node_modules/.bin/tsc --project tsconfig.json --noEmit --checkJs false",
   "cd frontend && knip --config knip.jsonc --no-progress",
