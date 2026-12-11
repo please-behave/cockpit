@@ -53,7 +53,7 @@ description = "Format, then lint and type-check Rust, TypeScript and Python sour
 run = [
   "mise run format",
   "cargo clippy --workspace --all-targets --locked -- -D warnings",
-  "git ls-files -z --cached --others --exclude-standard '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r biome lint --config-path=biome.jsonc --vcs-enabled=false --",
+  "tools/lint-typescript.sh",
   "cd frontend && node_modules/.bin/tsc --project tsconfig.json --noEmit --checkJs false",
   "cd frontend && knip --config knip.jsonc --no-progress",
   "cd frontend && knip --config knip.jsonc --no-progress --production",
