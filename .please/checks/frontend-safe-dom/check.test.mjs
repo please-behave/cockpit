@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { checkSource } from './check.mjs'
 
 const check = fileURLToPath(new URL('./check.mjs', import.meta.url))
 const root = mkdtempSync(join(tmpdir(), 'cockpit-safe-dom-'))
@@ -14,11 +15,7 @@ process.on('exit', () => rmSync(root, { recursive: true, force: true }))
 
 function runCheck(source) {
   writeFileSync(file, source)
-  const result = spawnSync(process.execPath, [check, root], {
-    encoding: 'utf8',
-  })
-  assert.ifError(result.error)
-  return result
+  return checkSource(root)
 }
 
 for (const [api, source] of [
@@ -34,20 +31,39 @@ for (const [api, source] of [
   ],
 ]) {
   test(`rejects ${source}`, () => {
-    const result = runCheck(source)
-    assert.equal(result.status, 1, result.stderr)
+    const { findings, errors } = runCheck(source)
+    assert.deepEqual(errors, [])
     assert.ok(
-      result.stderr.includes(`fixture.ts:1: forbidden HTML API ${api}`),
-      result.stderr,
+      findings.some((f) => f.path === file && f.line === 1 && f.api === api),
+      JSON.stringify(findings),
     )
   })
 }
 
 test('accepts safe rendering and ignores comments about forbidden APIs', () => {
-  const result = runCheck(
-    'element.textContent = markup; // Never use innerHTML.',
+  assert.deepEqual(
+    runCheck('element.textContent = markup; // Never use innerHTML.'),
+    { findings: [], errors: [] },
   )
-  assert.equal(result.status, 0, result.stderr)
+})
+
+test('reports a parse error', () => {
+  const { findings, errors } = runCheck('const = ;')
+  assert.deepEqual(findings, [])
+  assert.equal(errors[0]?.path, file)
+})
+
+test('exits 1 and prints the location of a finding', () => {
+  writeFileSync(file, 'element.innerHTML = markup;')
+  const result = spawnSync(process.execPath, [check, root], {
+    encoding: 'utf8',
+  })
+  assert.ifError(result.error)
+  assert.equal(result.status, 1, result.stderr)
+  assert.ok(
+    result.stderr.includes('fixture.ts:1: forbidden HTML API innerHTML'),
+    result.stderr,
+  )
 })
 
 test('checks the cockpit frontend source', () => {
