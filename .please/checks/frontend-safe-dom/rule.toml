@@ -1,5 +1,5 @@
 id = "frontend-safe-dom"
-version = "1.1"
+version = "1.2"
 name = "Frontend DOM safety"
 description = "Frontend code avoids raw HTML insertion APIs"
 enabled = true
