@@ -169,13 +169,14 @@ test('opens a registered rule and shows the newest version and switches to an ol
   await app.updateComplete
   const view = app.shadowRoot!.querySelector<RulesView>('pb-rules')!
   const table = await tableFrom(view)
-  view.shadowRoot!.querySelector('details')!.open = true
   expect(
     view.shadowRoot!.querySelector('h1')?.classList.contains('assistive'),
   ).toBe(true)
   const rows = [...table.querySelectorAll('tbody tr')]
   expect(rows).toHaveLength(2)
-  expect(rows[0]!.querySelector('td:last-child')?.textContent).toBe(markup)
+  expect(rows[0]!.querySelector('[part="rule-description"]')?.textContent).toBe(
+    markup,
+  )
   expect(
     rows.map((row) => row.querySelector('[part="rule-owner"]')?.textContent),
   ).toEqual([ownerMarkup, '—'])

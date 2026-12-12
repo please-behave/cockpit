@@ -15,7 +15,6 @@ const statuses = [
   ['Unverified', 'warning', 'warning'],
   ['Complete', 'passed', 'check'],
   ['Incomplete', 'warning', 'warning'],
-  ['Repository not compliant', 'warning', 'warning'],
   ['API key', 'warning', 'warning'],
   ['constructor', 'unknown', 'question'],
 ]

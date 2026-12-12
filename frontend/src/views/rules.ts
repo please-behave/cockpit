@@ -1,6 +1,4 @@
-import { type CSSResult, css, html, nothing, type PropertyValues } from 'lit'
-import { keyed } from 'lit/directives/keyed.js'
-import { repeat } from 'lit/directives/repeat.js'
+import { type CSSResult, css, html, nothing } from 'lit'
 import {
   ApiError,
   type RegisteredRule,
@@ -12,61 +10,151 @@ import {
   ruleSetCompliance,
 } from '../api/client'
 import {
+  dispatchAddedFilter,
   type FilterField,
   filterValues,
   matchesFilter,
   readFilters,
   searchTerms,
 } from '../components/filter-state'
+import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-badge'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
 import { versionedName } from '../components/pb-rule-set-chip'
-import '../components/pb-status-pill'
 import {
   archivedExplanations,
   explainValue,
 } from '../components/value-explanations'
 import { CockpitView } from './cockpit-view'
-import { localColumns, setColumns } from './rule-columns'
+import { registryRuleColumns, type RegistryRuleRow } from './rule-columns'
 import { rulePath, ruleSetPath } from './router'
 
-const visibleBatch = 20
 const complianceConcurrency = 6
 const ruleFilters: readonly FilterField[] = [
   { key: 'kind', fixed: ['check', 'review'] },
+  { key: 'set' },
   { key: 'scope', fixed: ['set', 'local'] },
   { key: 'archived', fixed: ['true', 'false'], preset: ['false'], max: 1 },
 ]
 const searchDelay = 300
 const maxSearchTermLength = 256
 
-interface RuleGroup {
-  key: string
-  label: string
-  rules: RegisteredRule[]
-}
-type SetGroup = RuleGroup & {
+interface SetRow extends DataTableRow {
   set: RegisteredRuleSet
-  repositories: string[]
-  incomplete: boolean
+  repositories: Set<string>
+  meeting: number
 }
+
 type TermMatches = Map<string, Map<string, RegisteredRule>>
 interface Registry {
-  sets: SetGroup[]
-  local: RuleGroup[]
-  /** Per search term, the newest matching version of each rule across all registered versions. */
+  sets: SetRow[]
+  rules: RegisteredRule[]
   matches: TermMatches
+  fields: FilterField[]
 }
-interface RuleHit {
-  rule: RegisteredRule
-  /** The version a search found; the rule itself unless only an older version matched. */
-  shown: RegisteredRule
+
+const compareSetNames = (a: SetRow, b: SetRow) =>
+  a.set.name.localeCompare(b.set.name)
+const compareUse = (a: SetRow, b: SetRow) =>
+  a.repositories.size - b.repositories.size
+
+const ruleSetColumns: DataTableColumn<SetRow>[] = [
+  { label: 'Rule Set', share: 28, compare: compareSetNames },
+  {
+    label: 'Repositories using',
+    share: 15,
+    compare: compareUse,
+    sorted: 'descending',
+  },
+  {
+    label: 'Repositories meeting',
+    share: 16,
+    compare: (a, b) => a.meeting - b.meeting,
+  },
+  {
+    label: 'Rules',
+    share: 8,
+    compare: (a, b) => a.set.member_count - b.set.member_count,
+  },
+  {
+    label: 'Description',
+    share: 33,
+    overflow: 'wrap',
+    compare: (a, b) =>
+      (a.set.description ?? '').localeCompare(b.set.description ?? ''),
+  },
+]
+
+function setLabel(set: { name: string; version: string }) {
+  return versionedName(set.name, set.version)
 }
-interface GroupHits {
-  group: RuleGroup | SetGroup
-  hits: RuleHit[]
+
+function archivedBadge(archived: boolean, type: 'Rule Set' | 'Rule') {
+  return archived
+    ? html` ${explainValue(html`<pb-badge>Archived</pb-badge>`, archivedExplanations, type)}`
+    : nothing
+}
+
+function count(value: number) {
+  return value === 0 ? html`<span class="muted">0</span>` : String(value)
+}
+
+async function readSetRow(
+  set: RegisteredRuleSet,
+  signal: AbortSignal,
+): Promise<SetRow> {
+  const bindings = await ruleSetCompliance(set, signal)
+  const repositories = new Set(bindings.map((binding) => binding.repository))
+  const meeting = new Set(
+    bindings
+      .filter((binding) => binding.complete)
+      .map((binding) => binding.repository),
+  ).size
+  return {
+    key: setKey(set),
+    set,
+    repositories,
+    meeting,
+    cells: [
+      html`<pb-tooltip external-trigger text-value .description=${setLabel(set)}>
+        <a data-route href=${ruleSetPath(set, set.version)}>${setLabel(set)}</a>
+      </pb-tooltip>${archivedBadge(set.archived, 'Rule Set')}`,
+      count(repositories.size),
+      count(meeting),
+      count(set.member_count),
+      set.description ?? '',
+    ],
+  }
+}
+
+function ruleRow(rule: RegisteredRule, shown: RegisteredRule): RegistryRuleRow {
+  const href = rulePath(shown, shown === rule ? undefined : shown.version)
+  const sets = rule.rule_sets ?? []
+  const labels = sets.map(setLabel)
+  return {
+    key: href,
+    shown,
+    setNames: labels.join(', '),
+    filters: {
+      set: sets.map((set) => ({
+        value: ruleSetPath(set),
+        label: setLabel(set),
+      })),
+    },
+    cells: [
+      html`<a data-route href=${href}>${versionedName(shown.name || shown.id, shown.version)}</a>${
+        shown === rule
+          ? nothing
+          : html` <span class="muted">Not the newest version. The newest is ${rule.version}.</span>`
+      }${archivedBadge(rule.archived, 'Rule')}`,
+      html`<pb-badge tone=${shown.kind}>${shown.kind}</pb-badge>`,
+      shown.owner ?? '—',
+      shown.description ?? '',
+      html`${sets.map((set) => html`<pb-rule-set-chip .label=${setLabel(set)} .href=${ruleSetPath(set, set.version)}></pb-rule-set-chip>`)}`,
+    ],
+  }
 }
 
 function ruleKey({ source, path, id }: RegisteredRule) {
@@ -130,10 +218,10 @@ function matchRule(
   rule: RegisteredRule,
   terms: string[],
   matches: TermMatches,
-): RuleHit | undefined {
+): RegisteredRule | undefined {
   let older: RegisteredRule | undefined
+  const newestFields = [rule.name, rule.id, rule.source, rule.description]
   for (const term of terms) {
-    const newestFields = [rule.name, rule.id, rule.source]
     if (newestFields.some((field) => field?.toLowerCase().includes(term))) {
       continue
     }
@@ -148,46 +236,89 @@ function matchRule(
       older = found
     }
   }
-  return { rule, shown: older ?? rule }
+  return older ?? rule
 }
 
-interface GroupSearch {
-  terms: string[]
-  kinds: string[]
-  archived: string[]
-  matches: TermMatches
+function remainingSetTerms({ set, repositories }: SetRow, terms: string[]) {
+  const fields = [set.name, set.id, set.source, ...repositories].map((field) =>
+    field.toLowerCase(),
+  )
+  return terms.filter((term) => !fields.some((field) => field.includes(term)))
 }
 
-function matchingGroups(
-  groups: (RuleGroup | SetGroup)[],
-  { terms, kinds, archived, matches }: GroupSearch,
-): GroupHits[] {
-  return groups.flatMap((group) => {
-    if (
-      'set' in group &&
-      !matchesFilter(archived, String(group.set.archived))
-    ) {
-      return []
+function matchSetMember(
+  rule: RegisteredRule,
+  { terms, matches }: { terms: string[]; matches: TermMatches },
+  setTerms: Map<string, string[]>,
+  matchingSets: Set<string>,
+) {
+  let shown = matchRule(rule, terms, matches)
+  for (const membership of rule.rule_sets ?? []) {
+    const key = setKey(membership)
+    const remaining = setTerms.get(key)
+    if (!remaining) {
+      continue
     }
-    const fields =
-      'set' in group
-        ? [group.label, group.set.id, group.set.source, ...group.repositories]
-        : [group.label]
-    const groupFields = fields.map((field) => field.toLowerCase())
-    const unmatched = terms.filter(
-      (term) => !groupFields.some((field) => field.includes(term)),
-    )
-    const hits = group.rules.flatMap((rule) =>
-      matchesFilter(kinds, rule.kind) &&
-      ('set' in group || matchesFilter(archived, String(rule.archived)))
-        ? (matchRule(rule, unmatched, matches) ?? [])
-        : [],
-    )
-    return hits.length > 0 ||
-      (group.rules.length === 0 && kinds.length === 0 && unmatched.length === 0)
-      ? [{ group, hits }]
-      : []
-  })
+    const hit = matchRule(rule, remaining, matches)
+    if (hit) {
+      matchingSets.add(key)
+      if (!shown || newer(hit.version, shown.version) > 0) {
+        shown = hit
+      }
+    }
+  }
+  return shown
+}
+
+function matchingRows(data: Registry, search: string) {
+  const { query, chips } = readFilters(search, data.fields)
+  const terms = searchTerms(query)
+  const kinds = filterValues(chips, 'kind')
+  const scopes = filterValues(chips, 'scope')
+  const archived = filterValues(chips, 'archived')
+  const selectedSets = filterValues(chips, 'set')
+  const candidates = matchesFilter(scopes, 'set')
+    ? data.sets.filter(({ set }) =>
+        matchesFilter(selectedSets, ruleSetPath(set)),
+      )
+    : []
+  const setTerms = new Map(
+    candidates.map((row) => [row.key, remainingSetTerms(row, terms)]),
+  )
+  const matchingSets = new Set(
+    kinds.length === 0
+      ? candidates
+          .filter((row) => setTerms.get(row.key)?.length === 0)
+          .map(({ key }) => key)
+      : [],
+  )
+
+  const termSearch = { terms, matches: data.matches }
+  const rules: RegistryRuleRow[] = []
+  for (const rule of data.rules) {
+    const memberships = rule.rule_sets ?? []
+    const scope = memberships.length > 0 ? 'set' : 'local'
+    if (!(matchesFilter(kinds, rule.kind) && matchesFilter(scopes, scope))) {
+      continue
+    }
+    if (
+      selectedSets.length > 0 &&
+      !memberships.some((set) => setTerms.has(setKey(set)))
+    ) {
+      continue
+    }
+    const shown = matchSetMember(rule, termSearch, setTerms, matchingSets)
+    if (shown && matchesFilter(archived, String(rule.archived))) {
+      rules.push(ruleRow(rule, shown))
+    }
+  }
+  return {
+    sets: candidates.filter(
+      ({ key, set }) =>
+        matchingSets.has(key) && matchesFilter(archived, String(set.archived)),
+    ),
+    rules,
+  }
 }
 
 async function readTermMatches(
@@ -224,47 +355,29 @@ export class RulesView extends CockpitView<Registry> {
   static override styles = [
     CockpitView.styles as CSSResult,
     css`
-    @layer components {
-      :host { overflow-anchor: none; }
-
-      button { max-inline-size: 100%; }
-
-      section { margin-block: var(--space-6); }
-      h2 { margin-block: 0 var(--space-3); }
-
-      details { margin-block: var(--space-2); }
-      summary { overflow-wrap: anywhere; }
-
-      .facts {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-1) var(--space-4);
-        margin-block-start: var(--space-1);
+      @layer components {
+        pb-data-table { margin-block: var(--space-4); }
       }
-
-      .group-content {
-        padding: var(--space-2) var(--space-4) var(--space-4);
-        overflow-wrap: anywhere;
-      }
-
-      .more { margin-block: var(--space-3) 0; }
-
-    }
-  `,
+    `,
   ]
 
   protected override readonly refreshable = true
   protected override get headingVisible() {
     return false
   }
-  private setLimit = visibleBatch
-  private localLimit = visibleBatch
-  private readonly ruleLimits = new Map<string, number>()
+
   private registry: Registry | undefined
   private scheduledTerms = ''
   private searchTimer: number | undefined
   private searchRequest: AbortController | undefined
   private searchFailed = false
+
+  constructor() {
+    super()
+    this.addEventListener('filter-add', (event) =>
+      dispatchAddedFilter(this, this.search ?? '', ruleFilters, event),
+    )
+  }
 
   override disconnectedCallback() {
     window.clearTimeout(this.searchTimer)
@@ -330,63 +443,43 @@ export class RulesView extends CockpitView<Registry> {
         readPages(registeredRules, request),
         readTermMatches(searchedTerms(this.search), request),
       ])
-      const groups = new Map<string, SetGroup>()
-      for (const set of sets) {
-        const key = setKey(set)
-        groups.set(key, {
-          key,
-          label: set.name,
-          set,
-          rules: [],
-          repositories: [],
-          incomplete: false,
-        })
-      }
-      const local = new Map<string, RuleGroup>()
+      const keys = new Set(sets.map(setKey))
       for (const rule of rules) {
-        if (sets.length > 0 && rule.rule_sets === undefined) {
+        // A registration can change between the two scans. Retry from fresh cursors.
+        if (
+          (sets.length > 0 && rule.rule_sets === undefined) ||
+          rule.rule_sets?.some((set) => !keys.has(setKey(set)))
+        ) {
           throw new ApiError('ledger_unavailable')
         }
-        if (rule.rule_sets?.length) {
-          for (const membership of rule.rule_sets) {
-            const group = groups.get(setKey(membership))
-            // A registration can change between the two scans. Retry from fresh cursors.
-            if (!group) {
-              throw new ApiError('ledger_unavailable')
-            }
-            group.rules.push(rule)
-          }
-        } else {
-          const key = rule.source
-          const group = local.get(key) ?? { key, label: key, rules: [] }
-          group.rules.push(rule)
-          local.set(key, group)
-        }
       }
-      const setGroups = [...groups.values()]
-      for (
-        let start = 0;
-        start < setGroups.length;
-        start += complianceConcurrency
-      ) {
-        await Promise.all(
-          setGroups
-            .slice(start, start + complianceConcurrency)
-            .map(async (group) => {
-              const bindings = await ruleSetCompliance(group.set, request)
-              group.repositories = [
-                ...new Set(bindings.map((binding) => binding.repository)),
-              ]
-              group.incomplete = bindings.some((binding) => !binding.complete)
-            }),
+      const rows: SetRow[] = []
+      for (let start = 0; start < sets.length; start += complianceConcurrency) {
+        rows.push(
+          ...(await Promise.all(
+            sets
+              .slice(start, start + complianceConcurrency)
+              .map((set) => readSetRow(set, request)),
+          )),
         )
       }
+      rows.sort((a, b) => compareUse(b, a) || compareSetNames(a, b))
+      const names = new Map(
+        sets.map((set) => [ruleSetPath(set), setLabel(set)]),
+      )
       this.registry = {
-        sets: setGroups,
-        local: [...local.values()].sort((a, b) =>
-          a.label.localeCompare(b.label),
-        ),
+        sets: rows,
+        rules,
         matches,
+        fields: ruleFilters.map((field) =>
+          field.key === 'set'
+            ? {
+                ...field,
+                values: [...names.keys()],
+                label: (value) => names.get(value) ?? value,
+              }
+            : field,
+        ),
       }
       return this.registry
     } catch (error) {
@@ -400,178 +493,40 @@ export class RulesView extends CockpitView<Registry> {
     }
   }
 
-  protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('search')) {
-      this.setLimit = visibleBatch
-      this.localLimit = visibleBatch
-      this.ruleLimits.clear()
-    }
-  }
-
-  private renderGroup({ group, hits }: GroupHits, open: boolean) {
-    const setGroup = 'set' in group ? group : undefined
-    const ruleLimit = this.ruleLimits.get(group.key) ?? visibleBatch
-    const rows = hits.slice(0, ruleLimit).map(({ rule, shown }) => {
-      const href = rulePath(shown, shown === rule ? undefined : shown.version)
-      return {
-        key: href,
-        shown,
-        cells: [
-          html`<a data-route href=${href}>${versionedName(shown.name || shown.id, shown.version)}</a>${
-            shown === rule
-              ? nothing
-              : html` <span class="muted">Not the newest version; the newest is ${rule.version}.</span>`
-          }${
-            rule.archived
-              ? html` ${explainValue(html`<pb-badge>Archived</pb-badge>`, archivedExplanations, 'Rule')}`
-              : nothing
-          }`,
-          ...(setGroup ? [] : [shown.owner ?? '—']),
-          shown.description ?? '',
-        ],
-      }
-    })
-    return html`
-      <details class=${setGroup ? 'disclosure set' : 'disclosure local'} ?open=${open}>
-        <summary>
-          <span class="strong">${
-            setGroup
-              ? html`<a data-route href=${ruleSetPath(setGroup.set)}>${versionedName(group.label, setGroup.set.version)}</a>`
-              : group.label
-          }</span>
-          ${
-            setGroup
-              ? html`
-            <span class="facts">
-              <span>${countLabel(setGroup.set.member_count, 'rule', 'rules')}</span>
-              <span>${countLabel(setGroup.repositories.length, 'repository', 'repositories')}</span>
-              ${setGroup.set.archived ? html`<pb-badge>Archived</pb-badge>` : nothing}
-              ${setGroup.incomplete ? html`<pb-status-pill status="Repository not compliant"></pb-status-pill>` : nothing}
-            </span>
-          `
-              : nothing
-          }
-        </summary>
-        <div class="group-content">
-          ${setGroup?.set.archived ? html`<p>${archivedExplanations['Rule Set']}</p>` : nothing}
-          ${setGroup?.set.description ? html`<p>${setGroup.set.description}</p>` : nothing}
-          ${
-            rows.length > 0
-              ? html`
-            <pb-data-table .label=${`Rules in ${group.label}`} .name=${setGroup ? 'set-rules' : 'rules'}
-              .columns=${setGroup ? setColumns : localColumns} .rows=${rows}
-              row-header-column="0"></pb-data-table>
-          `
-              : html`<p>No matching latest rule registrations.</p>`
-          }
-          ${
-            ruleLimit < hits.length
-              ? html`
-            <button class="more" type="button" aria-label=${`Show more rules in ${group.label}`}
-              @click=${() => {
-                this.ruleLimits.set(group.key, ruleLimit + visibleBatch)
-                this.requestUpdate()
-              }}>Show more rules</button>
-          `
-              : nothing
-          }
-        </div>
-      </details>
-    `
-  }
-
   protected override content(data?: Registry) {
     if (!data) {
       return html``
     }
     const search = this.search ?? ''
-    const { query, chips } = readFilters(search, ruleFilters)
-    const terms = searchTerms(query)
-    const kinds = filterValues(chips, 'kind')
-    const scopes = filterValues(chips, 'scope')
-    const groupSearch = {
-      terms,
-      kinds,
-      archived: filterValues(chips, 'archived'),
-      matches: data.matches,
-    }
-    const sets = matchesFilter(scopes, 'set')
-      ? matchingGroups(data.sets, groupSearch)
-      : []
-    const local = matchesFilter(scopes, 'local')
-      ? matchingGroups(data.local, groupSearch)
-      : []
+    const { sets, rules } = matchingRows(data, search)
+    const hasRegistrations = data.sets.length > 0 || data.rules.length > 0
     return html`
-      <pb-filter-bar label="Search and filter rules" .fields=${ruleFilters} .search=${search}></pb-filter-bar>
-      <p class="assistive" role="status">${countLabel(sets.length + local.length, 'matching group', 'matching groups')}</p>
+      <pb-filter-bar label="Search and filter rules" .fields=${data.fields} .search=${search}></pb-filter-bar>
+      <p class="assistive" role="status">${sets.length} matching Rule Sets, ${rules.length} matching rules</p>
       ${this.scheduledTerms ? html`<p role="status">Searching older versions…</p>` : nothing}
       ${this.searchFailed ? html`<p role="status">Older versions could not be searched. Showing the newest versions only.</p>` : nothing}
       ${
-        sets.length > 0 || local.length > 0
-          ? nothing
-          : html`
-        <pb-empty-state
-          heading=${data.sets.length > 0 || data.local.length > 0 ? 'No matching rules' : 'No rules'}
-          message=${data.sets.length > 0 || data.local.length > 0 ? 'Try changing the search or filters.' : 'No rules or Rule Sets have been registered yet.'}>
-        </pb-empty-state>
-      `
-      }
-      ${
         sets.length > 0
-          ? html`
-        <section aria-labelledby="set-heading">
-          <h2 id="set-heading">Rule Sets</h2>
-          ${keyed(
-            terms.join(' '),
-            repeat(
-              sets.slice(0, this.setLimit),
-              (entry) => entry.group.key,
-              (entry) => this.renderGroup(entry, terms.length > 0),
-            ),
-          )}
-          ${
-            this.setLimit < sets.length
-              ? html`<button class="more" type="button" @click=${() => {
-                  this.setLimit += visibleBatch
-                  this.requestUpdate()
-                }}>Show more Rule Sets</button>`
-              : nothing
-          }
-        </section>
-      `
+          ? html`<pb-data-table label="Rule Sets" name="rule-sets" .columns=${ruleSetColumns}
+            .rows=${sets} row-header-column="0"></pb-data-table>`
           : nothing
       }
       ${
-        local.length > 0
-          ? html`
-        <section aria-labelledby="local-heading">
-          <h2 id="local-heading">Local rules</h2>
-          ${keyed(
-            terms.join(' '),
-            repeat(
-              local.slice(0, this.localLimit),
-              (entry) => entry.group.key,
-              (entry) => this.renderGroup(entry, terms.length > 0),
-            ),
-          )}
-          ${
-            this.localLimit < local.length
-              ? html`<button class="more" type="button" @click=${() => {
-                  this.localLimit += visibleBatch
-                  this.requestUpdate()
-                }}>Show more repositories</button>`
-              : nothing
-          }
-        </section>
-      `
+        rules.length > 0
+          ? html`<pb-data-table label="Rules" name="registered-rules" .columns=${registryRuleColumns}
+            .rows=${rules} row-header-column="0"></pb-data-table>`
+          : nothing
+      }
+      ${
+        sets.length === 0 && rules.length === 0
+          ? html`<pb-empty-state
+            heading=${hasRegistrations ? 'No matching rules' : 'No rules'}
+            message=${hasRegistrations ? 'Try changing the search or filters.' : 'No rules or Rule Sets have been registered yet.'}>
+          </pb-empty-state>`
           : nothing
       }
     `
   }
-}
-
-function countLabel(count: number, singular: string, plural: string) {
-  return `${count} ${count === 1 ? singular : plural}`
 }
 
 customElements.define('pb-rules', RulesView)

@@ -1,7 +1,7 @@
 import type { RegisteredRule } from '../api/client'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 
-export type RuleRow = DataTableRow & { shown: RegisteredRule }
+type RuleRow = DataTableRow & { shown: RegisteredRule }
 
 const ruleColumn: DataTableColumn<RuleRow> = {
   label: 'Rule',
@@ -29,12 +29,23 @@ const descriptionColumn: DataTableColumn<RuleRow> = {
   compare: (a, b) =>
     (a.shown.description ?? '').localeCompare(b.shown.description ?? ''),
 }
-export const localColumns: readonly DataTableColumn<RuleRow>[] = [
-  ruleColumn,
-  ownerColumn,
-  descriptionColumn,
-]
-export const setColumns: readonly DataTableColumn<RuleRow>[] = [
-  { ...ruleColumn, share: 40 },
-  { ...descriptionColumn, share: 60 },
-]
+export type RegistryRuleRow = RuleRow & { setNames: string }
+
+export const registryRuleColumns: readonly DataTableColumn<RegistryRuleRow>[] =
+  [
+    { ...ruleColumn, share: 25 },
+    {
+      label: 'Kind',
+      share: 9,
+      compare: (a, b) => a.shown.kind.localeCompare(b.shown.kind),
+    },
+    { ...ownerColumn, share: 15 },
+    { ...descriptionColumn, share: 26 },
+    {
+      label: 'Rule Sets',
+      share: 25,
+      overflow: 'wrap',
+      filterKey: 'set',
+      compare: (a, b) => a.setNames.localeCompare(b.setNames),
+    },
+  ]

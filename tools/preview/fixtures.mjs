@@ -870,6 +870,40 @@ function ruleSummaries(term) {
     )
 }
 
+const volumeRuleScan = { ...scan, registrations: scan.registrations + 1000 }
+const volumeRules = Array.from({ length: 1000 }, (_, index) => {
+  const id = `volume-check-${String(index + 1).padStart(4, '0')}`
+  return {
+    ...identity(`checks/${id}`, id),
+    name: id,
+    version: '1.0',
+    kind: 'check',
+    archived: false,
+    rule_sets: [],
+    description: 'Check the repository configuration.',
+    scan: volumeRuleScan,
+  }
+})
+
+function volumeRuleSummaries(term) {
+  return [
+    ...ruleSummaries(term).map((rule) => ({ ...rule, scan: volumeRuleScan })),
+    ...volumeRules.filter(
+      (rule) =>
+        term === null ||
+        [rule.name, rule.description].some((field) =>
+          field.toLowerCase().includes(term),
+        ),
+    ),
+  ].sort(
+    (a, b) =>
+      compare(displayName(a), displayName(b)) ||
+      compare(a.source, b.source) ||
+      compare(a.path, b.path) ||
+      compare(a.id, b.id),
+  )
+}
+
 function archivedFilter(params) {
   const value = params.get('include_archived')
   return value === null || value === 'false'
@@ -1360,7 +1394,7 @@ function registryList(params, summaries, scan) {
   return json(200, summaries.slice(start, start + limit))
 }
 
-function setCompliance(params) {
+function setCompliance(params, adoptionPreview) {
   const [source, path, id] = ['source', 'path', 'id'].map((name) =>
     params.get(name),
   )
@@ -1386,6 +1420,13 @@ function setCompliance(params) {
     id === baselineSet.id
   ) {
     bindings.push(failedBaseline)
+    if (adoptionPreview) {
+      // The same repository applies two versions, only one of which it meets.
+      bindings.push({
+        ...failedBaseline,
+        repository: 'github.com/acme/return-navigation',
+      })
+    }
   }
   return json(
     200,
@@ -1680,6 +1721,8 @@ function volumeResponse(pathname, searchParams, { options, invalid }) {
     '/v1/releases': () =>
       releasePage(searchParams, false, data.releases, data.latestReleases),
     '/v1/deployments': () => deploymentPage(searchParams, data.deployments),
+    '/v1/rules': () =>
+      registryRead(searchParams, volumeRuleSummaries, volumeRuleScan, true),
   }[pathname]?.()
   return response && options.delay
     ? { ...response, delay: options.delay }
@@ -1849,7 +1892,11 @@ function fixtureResponse({ pathname, searchParams }) {
     return versions ? json(200, versions) : code(404, 'rule_set_not_found')
   }
   if (pathname === '/v1/rule-sets/compliance') {
-    return setCompliance(searchParams)
+    const adoptionPreview = searchParams.get('preview') === 'rules-adoption'
+    if (adoptionPreview) {
+      searchParams.delete('preview')
+    }
+    return setCompliance(searchParams, adoptionPreview)
   }
   if (pathname === '/v1/repositories/completed-rule-sets') {
     return json(200, completedRuleSets)
@@ -1922,6 +1969,7 @@ export const reviewTargets = {
     ['evidence', 'No evidence'],
     ['evidence', 'release not recorded'],
   ])}`,
+  rulesAdoption: '/rules?preview=rules-adoption&archived=',
   ruleFilters: `/rules?${new URLSearchParams({ q: 'review', kind: 'review', scope: 'set' })}`,
   rulesArchived: `/rules?${new URLSearchParams({ archived: '' })}`,
   rulesOlderVersion: `/rules?${new URLSearchParams({ q: 'tabulator' })}`,
@@ -1974,6 +2022,5 @@ export const statusPillLabels = [
   'Complete',
   'Incomplete',
   'API key',
-  'Repository not compliant',
   'FUTURE_STATUS_WITH_A_LONG_REPORTED_VALUE_THAT_NEEDS_TO_WRAP_IN_NARROW_COLUMNS',
 ]

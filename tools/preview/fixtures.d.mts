@@ -12,6 +12,7 @@ export const statusPillLabels: readonly string[]
 
 export const reviewTargets: {
   deploymentFilters: string
+  rulesAdoption: string
   ruleFilters: string
   rulesArchived: string
   rulesOlderVersion: string

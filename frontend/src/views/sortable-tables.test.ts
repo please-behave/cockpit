@@ -11,7 +11,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function tableAt(path: string, tag: string) {
+async function tableAt(path: string, tag: string, name?: string) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (request: string) => {
@@ -30,21 +30,25 @@ async function tableAt(path: string, tag: string) {
   await view.updateComplete
   let table: DataTable | null = null
   await vi.waitFor(() => {
-    table = view.shadowRoot!.querySelector<DataTable>('pb-data-table')
+    table = view.shadowRoot!.querySelector<DataTable>(
+      name ? `pb-data-table[name="${name}"]` : 'pb-data-table',
+    )
     expect(table?.shadowRoot?.querySelector('tbody tr')).toBeTruthy()
   })
   return table as unknown as DataTable
 }
 
-const complete: [string, string][] = [
+const complete: [string, string, string?][] = [
   ['/releases', 'pb-releases'],
   ['/deployments', 'pb-deployments'],
+  ['/rules', 'pb-rules', 'rule-sets'],
+  ['/rules', 'pb-rules', 'registered-rules'],
 ]
 
 test.each(complete)(
   'every column of %s has a sort control',
-  async (path, tag) => {
-    const table = await tableAt(path, tag)
+  async (path, tag, name) => {
+    const table = await tableAt(path, tag, name)
     const headers = table.shadowRoot!.querySelectorAll('thead th')
     expect(headers.length).toBeGreaterThan(0)
     for (const header of headers) {

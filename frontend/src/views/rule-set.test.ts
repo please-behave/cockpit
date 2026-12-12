@@ -136,9 +136,10 @@ test('opens a Rule Set from Rules, escapes registered text, and shows exact memb
   const link = () =>
     app.shadowRoot
       ?.querySelector('pb-rules')
-      ?.shadowRoot?.querySelector<HTMLAnchorElement>('summary a')
+      ?.shadowRoot?.querySelector('pb-data-table[name="rule-sets"]')
+      ?.shadowRoot?.querySelector<HTMLAnchorElement>('tbody a')
   await vi.waitFor(() => expect(link()?.textContent).toBe(`${markup} · 1.10`))
-  expect(link()!.getAttribute('href')).toBe(ruleSetPath(identity))
+  expect(link()!.getAttribute('href')).toBe(ruleSetPath(identity, '1.10'))
   link()!.click()
   const view = await detail(app)
   expect(

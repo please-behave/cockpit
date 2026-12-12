@@ -2,47 +2,42 @@ id: REQ-0026
 name: Registered Rule Views
 area: registry
 description: >-
-  The Rules navigation opens two areas, registered Rule Sets and local rules
-  grouped by source repository. The view reads registered rules and sets in
-  ledger order with the cursors specified by CON-0004 and CON-0007. It uses
-  the latest-version memberships reported by the ledger. A rule appears in
-  each of those sets or, if it belongs to none, in its local repository group.
-  The Rule Set header uses the shared Rule Set token and shows the display
-  name and latest version as "Name · major.minor", the member count, distinct
-  current repository count, and an outcome indicator under REQ-0016 when any
-  binding is incomplete according to CON-0008.
-  Local repository headers use neutral tokens and start collapsed.
-  Case-insensitive search matches rule names, rule IDs, set names and IDs,
-  and source or bound repositories. It opens matching groups and shows only
-  those groups. Viewers can combine search with a rule-kind filter and a
-  Rule Set or local filter through REQ-0036 with kind values check and review
-  and scope values set and local. The live status reports the matching group
-  count. Table cell text, including rule links, uses regular weight.
-  Section and group headings, column headers and outcomes use semibold weight.
-  Search covers all
-  registry pages, and the view reveals groups and their rules in batches.
-  The view reads Rule Sets and rules with archived entries included and
-  offers the archived filter of REQ-0036 with the values true and false. It
-  is preset to false, so archived Rule Sets and archived local rules are
-  hidden until the viewer removes that chip. An archived Rule Set shows an
-  Archived badge and the explanation that no repository binds it any more.
-  An archived rule shows an Archived badge that explains that no Rule Set
-  bound by a repository contains it any more. Search covers every registered
-  version of a rule through the ledger search of CON-0004, read once per term
-  after the viewer pauses typing. A rule appears once. When a term matches only
-  an older version, its row shows that version, says that it is not the newest
-  and names the newest version, and its link opens that version through the
-  version query parameter. Without a search the row shows the newest version.
-  Within a group, rule summaries retain ledger order and show a link named
-  with the display name or ID and version as "Name · major.minor", the reported owner, and the description.
-  Rules listed inside a Rule Set group omit the owner, because the owner is
-  the same within a set in practice; the group of local rules keeps it. The
-  two tables show different columns and therefore have different names under
-  REQ-0018. Viewers can sort the rules of each group by every column under
-  REQ-0018, within the rules the group shows.
-  The description wraps without truncation, and the table follows REQ-0018
-  for scrolling. The list renders registered text as escaped
-  plain text. The rule detail uses CON-0005 and uses the selected version's registered name or local ID as
+  The Rules view answers which Rule Sets and rules are registered, in which
+  versions, and how widely each Rule Set is adopted. It reads all pages of
+  CON-0004 and CON-0007 with archived entries included. The Rule Sets table
+  comes first. Each set links to its detail as "Name · major.minor" and shows
+  the numbers of repositories using and meeting it at check, its member
+  count and its description. A repository uses a set if CON-0008 reports
+  an entry for it and meets it if any of its entries is complete. Each
+  distinct repository counts once per measure regardless of bound version.
+  Sets are ordered by use, descending, then by name. An archived set shows
+  an Archived badge that explains that no repository binds it any more.
+
+  The Rules table shows each matching rule once in ledger order, with
+  its linked name or ID and version in the same form, kind badge, owner,
+  description and links to the Rule Sets in its latest-version memberships.
+  Local rules have an empty Rule Sets cell. An archived rule's badge explains
+  that no Rule Set bound by a repository contains it any more. An absent
+  owner is shown as a dash. Both tables show all matching rows and support
+  sorting by every column under REQ-0018. Descriptions wrap and registered
+  text is escaped. Table cell text and links use regular weight.
+
+  Case-insensitive search matches rule names, IDs and descriptions, set names and IDs,
+  and source or bound repositories. A matching set can make its member rules
+  match, and a matching member can make its set match. Search covers every
+  registered rule version through the ledger search of CON-0004, read once
+  per term after the viewer pauses typing. When only an older version
+  matches, the rule row displays and links to that version through the version
+  query parameter and names the newest version in a note. Without search
+  the row shows the newest version.
+
+  Both tables share kind (check or review), scope (set or local), archived
+  (true or false, preset false) and set filters under REQ-0036. Kind also
+  matches sets with a member of that kind. The set filter selects sets
+  and their member rules, and the Rules table offers a filter button for
+  each membership. The live status reports the matching set and rule counts.
+
+  The rule detail uses CON-0005 and uses the selected version's registered name or local ID as
   the headline with its version in the same form, its description as an introduction when present, and a
   fact strip with Kind, Blocking for reviews, and Registered, in that
   order. Beneath the strip, three muted, labeled fields show Repository,
@@ -63,9 +58,8 @@ description: >-
   registration time, its owner, and, for a review, its effective blocking
   value as a toned text badge. The blocking value in the fact strip and
   version widget uses the shared tooltip in REQ-0016 to explain its effect on
-  the build. The Owner column of local rules and the version widget render the reported owner
-  as escaped plain text that wraps without truncation. When
-  the owner is absent, the local rule list shows a dash and the widget omits the field.
+  the build. The version widget renders the reported owner as escaped plain text that
+  wraps without truncation and omits the field when the owner is absent.
   A review prompt has
   its own block and preserves line breaks. The detail displays
   known knowledge fields including purpose, problem, value, conditions and
@@ -81,7 +75,7 @@ description: >-
   clicks follow the link normally. Without an attestation origin, the
   detail links to the registered rules list.
 rationale: >-
-  Viewers can understand a rule's purpose and inspect what its owner
+  Viewers can compare Rule Set adoption and inspect what rule owners
   registered for each version.
 decisions:
   - DEC-0005

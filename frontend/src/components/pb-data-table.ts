@@ -147,6 +147,9 @@ export class DataTable<
         text-overflow: ellipsis;
       }
 
+      .wrap .filterable { flex-wrap: wrap; }
+      .wrap .filterable > .value { flex: 1 1 12ch; }
+
       .filter-cell {
         flex: none;
         justify-content: center;

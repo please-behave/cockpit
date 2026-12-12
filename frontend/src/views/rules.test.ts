@@ -1,5 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
+  fixtureTargets,
+  respond,
+  reviewTargets,
+} from '../../../tools/preview/fixtures.mjs'
+import {
   type RegisteredRule,
   type RegisteredRuleSet,
   type RuleSetCompliance,
@@ -9,7 +14,9 @@ import { CockpitApp } from '../components/app'
 import type { FilterChange } from '../components/filter-state'
 import type { DataTable } from '../components/pb-data-table'
 import type { FilterBar } from '../components/pb-filter-bar'
+import type { RuleSetChip } from '../components/pb-rule-set-chip'
 import { controlStyles } from '../styles/controls'
+import { ruleSetPath } from './router'
 import { RulesView } from './rules'
 
 afterEach(() => {
@@ -141,22 +148,34 @@ async function loaded(view: RulesView) {
   return view.shadowRoot!
 }
 
-function groups(root: ShadowRoot) {
-  return [...root.querySelectorAll('details')]
+function rulesTable(root: ShadowRoot) {
+  return root.querySelector<DataTable>('pb-data-table[name="registered-rules"]')
 }
 
-function labels(root: ShadowRoot) {
-  return groups(root).map(
-    (group) => group.querySelector('summary > .strong')?.textContent,
+function setsTable(root: ShadowRoot) {
+  return root.querySelector<DataTable>('pb-data-table[name="rule-sets"]')
+}
+
+function ids(root: ShadowRoot) {
+  return (rulesTable(root)?.rows ?? []).map((row) =>
+    new URL(row.key, window.location.origin).searchParams.get('id'),
   )
 }
 
-function ruleNames(group: HTMLDetailsElement) {
-  return (group.querySelector<DataTable>('pb-data-table')?.rows ?? []).map(
-    (row) =>
-      row.key &&
-      new URL(row.key, window.location.origin).searchParams.get('id'),
-  )
+async function displayedRows(table: DataTable) {
+  await table.updateComplete
+  return [
+    ...table.shadowRoot!.querySelectorAll<HTMLTableRowElement>('tbody tr'),
+  ]
+}
+
+async function labels(root: ShadowRoot) {
+  const table = setsTable(root)
+  return table
+    ? (await displayedRows(table)).map(
+        (row) => row.querySelector('a')?.textContent,
+      )
+    : []
 }
 
 function filterRoot(root: ShadowRoot) {
@@ -173,7 +192,7 @@ async function edit(view: RulesView, input: HTMLInputElement, value: string) {
 }
 
 // @verifies REQ-0020.
-test('refreshes the registry and compliance together while preserving order and expanded rule batches', async () => {
+test('refreshes the registry and compliance together while preserving order and the full result', async () => {
   const members = Array.from({ length: 25 }, (_, index) => ({
     ...check,
     id: `rule-${index}`,
@@ -205,14 +224,9 @@ test('refreshes the registry and compliance together while preserving order and 
   const root = await loaded(view)
   const search = filterRoot(root)!.querySelector('input')!
   await edit(view, search, 'Check')
-  const group = groups(root)[0]!
-  expect(group.open).toBe(true)
-  expect(ruleNames(group)).toHaveLength(20)
-  group.querySelector('button.more')!.dispatchEvent(new Event('click'))
-  await view.updateComplete
   const order = members.map((rule) => rule.id)
-  expect(ruleNames(group)).toEqual(order)
-  const table = group.querySelector<DataTable>('pb-data-table')!
+  expect(ids(root)).toEqual(order)
+  const table = rulesTable(root)!
   const refresh = app
     .shadowRoot!.querySelector('pb-app-shell')!
     .shadowRoot!.querySelector('pb-refresh-status')!
@@ -220,10 +234,9 @@ test('refreshes the registry and compliance together while preserving order and 
 
   description = 'Updated description'
   refresh.click()
-  await vi.waitFor(() => expect(table.rows[0]!.cells[1]).toBe(description))
-  expect(ruleNames(group)).toEqual(order)
-  expect(groups(root)[0]).toBe(group)
-  expect(group.open).toBe(true)
+  await vi.waitFor(() => expect(table.rows[0]!.cells[3]).toBe(description))
+  expect(ids(root)).toEqual(order)
+  expect(rulesTable(root)).toBe(table)
   expect(search.value).toBe('Check')
 
   description = 'Unconfirmed description'
@@ -232,8 +245,8 @@ test('refreshes the registry and compliance together while preserving order and 
   await vi.waitFor(() =>
     expect(root.textContent).toContain('Showing the last data received'),
   )
-  expect(table.rows[0]!.cells[1]).toBe('Updated description')
-  expect(ruleNames(group)).toEqual(order)
+  expect(table.rows[0]!.cells[3]).toBe('Updated description')
+  expect(ids(root)).toEqual(order)
   const requests = fetch.mock.calls.map(([path]) => path)
   const registry = requests.filter((path) => !path.includes('&q='))
   expect(registry).toEqual([
@@ -245,73 +258,103 @@ test('refreshes the registry and compliance together while preserving order and 
 })
 
 // @verifies REQ-0004, REQ-0015, REQ-0025, REQ-0026.
-test('shows set facts and keeps same-name local rules in distinct collapsed groups', async () => {
+test('shows adoption first and each registered rule once, including local rules', async () => {
   const { view, fetch } = mount()
   const root = await loaded(view)
-  expect(labels(root)).toEqual([
-    baselineLabel,
-    releaseLabel,
-    local[0]!.source,
-    local[1]!.source,
-  ])
-  const [baselineGroup, releaseGroup, cli, gateway] = groups(root)
-  expect(baselineGroup!.className).toBe('disclosure set')
-  expect(baselineGroup!.querySelector('summary')?.textContent).toMatch(
-    /· 2\.0\s+3 rules\s+2 repositories/u,
-  )
-  expect(releaseGroup!.querySelector('summary')?.textContent).toMatch(
-    /1 rule\s+0 repositories/u,
-  )
-  expect(baselineGroup!.querySelector('summary pb-status-pill')).toHaveProperty(
-    'status',
-    'Repository not compliant',
-  )
-  expect(releaseGroup!.querySelector('summary pb-status-pill')).toBeNull()
-  expect(ruleNames(baselineGroup!)).toEqual(['safety', 'shared-id'])
-  expect(ruleNames(releaseGroup!)).toEqual(['shared-id'])
-  for (const [index, group] of [cli, gateway].entries()) {
-    expect(group!.className).toBe('disclosure local')
-    expect(group!.open).toBe(false)
-    group!.querySelector('summary')!.click()
-    expect(group!.open).toBe(true)
-    const table = group!.querySelector<DataTable>('pb-data-table')!
-    await table.updateComplete
-    const link = table.shadowRoot!.querySelector<HTMLAnchorElement>('tbody a')!
-    expect(link.textContent).toBe(`Syntax · ${local[index]!.version}`)
-    expect(new URL(link.href).searchParams.get('source')).toBe(
-      local[index]!.source,
-    )
-  }
-  const table = baselineGroup!.querySelector<DataTable>('pb-data-table')!
-  await table.updateComplete
   expect(
-    [...table.shadowRoot!.querySelectorAll('thead th')].map((cell) => [
-      cell.textContent,
-      cell.getAttribute('part'),
-    ]),
-  ).toEqual([
-    ['Rule', 'rule-name'],
-    ['Description', 'rule-description'],
-  ])
-  expect(table.shadowRoot!.querySelector('[part="rule-owner"]')).toBeNull()
-  const localTable = cli!.querySelector<DataTable>('pb-data-table')!
-  expect(
-    [...localTable.shadowRoot!.querySelectorAll('thead th')].map((cell) =>
-      cell.getAttribute('part'),
+    [...root.querySelectorAll<DataTable>('pb-data-table')].map(
+      (table) => table.label,
     ),
-  ).toEqual(['rule-name', 'rule-owner', 'rule-description'])
+  ).toEqual(['Rule Sets', 'Rules'])
+  expect(root.querySelector('details, button')).toBeNull()
+  expect(await labels(root)).toEqual([baselineLabel, releaseLabel])
+  const table = rulesTable(root)!
+  const rows = await displayedRows(table)
+  expect(ids(root)).toEqual(rules.map((rule) => rule.id))
+  expect(rows[1]!.querySelector('pb-badge')?.textContent).toBe('review')
   expect(
-    localTable.shadowRoot!.querySelector('[part="rule-owner"]:is(td)')
-      ?.textContent,
-  ).toBe(markup)
-  expect(table.name).not.toBe(localTable.name)
-  expect(root.querySelector('img, [onerror]')).toBeNull()
+    [...rows[1]!.querySelectorAll<RuleSetChip>('pb-rule-set-chip')].map(
+      (chip) => chip.label,
+    ),
+  ).toEqual([baselineLabel, releaseLabel])
+  for (const [index, rule] of local.entries()) {
+    const row = rows[index + 2]!
+    const link = row.querySelector<HTMLAnchorElement>('a')!
+    expect(link.textContent).toBe(`Syntax · ${rule.version}`)
+    expect(new URL(link.href).searchParams.get('source')).toBe(rule.source)
+    expect(row.lastElementChild?.textContent).toBe('')
+    expect(row.querySelector('td[part="rule-owner"]')?.textContent).toBe(markup)
+  }
   expect(table.shadowRoot!.querySelector('img, [onerror]')).toBeNull()
   expect(
-    fetch.mock.calls.some(
-      ([path]) =>
-        path ===
-        '/v1/rule-sets/compliance?source=github.com%2Fteam%2Fcatalog%2Bmore&path=sets%2Fquality%26security&id=baseline-id',
+    setsTable(root)!.shadowRoot!.querySelector('img, [onerror]'),
+  ).toBeNull()
+  expect(fetch.mock.calls.map(([path]) => path)).toContain(
+    '/v1/rule-sets/compliance?source=github.com%2Fteam%2Fcatalog%2Bmore&path=sets%2Fquality%26security&id=baseline-id',
+  )
+})
+
+function adoptionResponse(path: string) {
+  const url = new URL(path, window.location.origin)
+  url.searchParams.set('preview', 'rules-adoption')
+  return respond(url.pathname + url.search)!
+}
+
+// @verifies REQ-0026.
+test('counts distinct using and meeting repositories from the preview fixture', async () => {
+  const { view } = mount((url) => adoptionResponse(url.href).body)
+  view.search = new URL(
+    reviewTargets.rulesAdoption,
+    window.location.origin,
+  ).search
+  const root = await loaded(view)
+  const sets = adoptionResponse(
+    `${fixtureTargets.ruleSets}?include_archived=true`,
+  ).body as RegisteredRuleSet[]
+  const expected = sets
+    .map((set) => {
+      const query = new URLSearchParams({
+        source: set.source,
+        path: set.path,
+        id: set.id,
+      })
+      const entries = adoptionResponse(`/v1/rule-sets/compliance?${query}`)
+        .body as RuleSetCompliance[]
+      return {
+        set,
+        using: new Set(entries.map(({ repository }) => repository)).size,
+        meeting: new Set(
+          entries
+            .filter(({ complete }) => complete)
+            .map(({ repository }) => repository),
+        ).size,
+      }
+    })
+    .sort((a, b) => b.using - a.using || a.set.name.localeCompare(b.set.name))
+  const rows = await displayedRows(setsTable(root)!)
+  expect(
+    rows.map((row) =>
+      [...row.cells].slice(1, 4).map((cell) => Number(cell.textContent)),
+    ),
+  ).toEqual(
+    expected.map(({ set, using, meeting }) => [
+      using,
+      meeting,
+      set.member_count,
+    ]),
+  )
+  expect(await labels(root)).toEqual(
+    expected.map(({ set }) => `${set.name} · ${set.version}`),
+  )
+  expect(
+    expected.some(({ using, meeting }) => using > meeting && meeting > 0),
+  ).toBe(true)
+  expect(expected.some(({ set, using }) => !set.archived && using === 0)).toBe(
+    true,
+  )
+  expect(
+    rows.some(
+      (row) => row.querySelector('pb-badge')?.textContent === 'Archived',
     ),
   ).toBe(true)
 })
@@ -326,26 +369,25 @@ test('ANDs search terms and different filter keys, and ORs values for one key', 
   expect(root.querySelector('select')).toBeNull()
   search.focus()
   await edit(view, search, ' bAsELine SHARED-ID ')
-  expect(labels(root)).toEqual([baselineLabel])
-  expect(groups(root)[0]!.open).toBe(true)
-  expect(ruleNames(groups(root)[0]!)).toEqual(['shared-id'])
+  expect(await labels(root)).toEqual([baselineLabel])
+  expect(ids(root)).toEqual(['shared-id'])
   expect(bar.activeElement).toBe(search)
 
   view.search = '?q=needs-work&kind=review&scope=set'
   await view.updateComplete
-  expect(labels(root)).toEqual([baselineLabel])
-  expect(ruleNames(groups(root)[0]!)).toEqual(['shared-id'])
+  expect(await labels(root)).toEqual([baselineLabel])
+  expect(ids(root)).toEqual(['shared-id'])
 
   view.search = '?q=needs-work&kind=review&scope=local'
   await view.updateComplete
   expect(root.querySelector('[role=status]')?.textContent).toBe(
-    '0 matching groups',
+    '0 matching Rule Sets, 0 matching rules',
   )
 
   view.search = '?q=SYNTAX+gateway&kind=review&kind=check&scope=local&scope=set'
   await view.updateComplete
-  expect(labels(root)).toEqual([local[1]!.source])
-  expect(groups(root)[0]!.open).toBe(true)
+  expect(await labels(root)).toEqual([])
+  expect(ids(root)).toEqual([local[1]!.id])
   expect(fetch).toHaveBeenCalledTimes(4)
 })
 
@@ -381,17 +423,11 @@ test('continues both registries independently and searches across page and rende
         : pageOneSets
   })
   const root = await loaded(view)
-  expect(root.querySelectorAll('.set')).toHaveLength(20)
-  expect(root.querySelectorAll('.local')).toHaveLength(20)
-  root.querySelector<HTMLButtonElement>('#local-heading ~ button')!.click()
-  await view.updateComplete
-  expect(root.querySelectorAll('.local')).toHaveLength(40)
+  expect(setsTable(root)!.rows).toHaveLength(pageOneSets.length + 1)
+  expect(rulesTable(root)!.rows).toHaveLength(pageOneRules.length + 1)
   await edit(view, filterRoot(root)!.querySelector('input')!, 'zebra')
-  expect(labels(root)).toEqual([
-    `Zebra set · ${laterSet.version}`,
-    laterRule.source,
-  ])
-  expect(groups(root).every((group) => group.open)).toBe(true)
+  expect(await labels(root)).toEqual([`Zebra set · ${laterSet.version}`])
+  expect(ids(root)).toEqual([laterRule.id])
   const calls = fetch.mock.calls.map(
     ([path]) => new URL(path, window.location.origin),
   )
@@ -432,12 +468,6 @@ test('can retry after a ledger cursor is invalidated', async () => {
 const archivedRelease: RegisteredRuleSet = { ...release, archived: true }
 const archivedLocal: RegisteredRule = { ...local[0]!, archived: true }
 
-async function tableText(group: HTMLDetailsElement) {
-  const table = group.querySelector<DataTable>('pb-data-table')!
-  await table.updateComplete
-  return table.shadowRoot!.textContent.replace(/\s+/gu, ' ')
-}
-
 // @verifies REQ-0026.
 test('hides archived Rule Sets and rules by default and marks them once the archived filter is off', async () => {
   const { view, fetch } = mount((url) => {
@@ -451,7 +481,8 @@ test('hides archived Rule Sets and rules by default and marks them once the arch
     }
   })
   const root = await loaded(view)
-  expect(labels(root)).toEqual([baselineLabel, local[1]!.source])
+  expect(await labels(root)).toEqual([baselineLabel])
+  expect(ids(root)).toEqual([check.id, review.id, local[1]!.id])
   expect(root.textContent).not.toContain('Archived')
   expect(
     fetch.mock.calls.every(
@@ -463,25 +494,24 @@ test('hides archived Rule Sets and rules by default and marks them once the arch
 
   view.search = '?archived='
   await view.updateComplete
-  expect(labels(root)).toEqual([
-    baselineLabel,
-    releaseLabel,
-    local[0]!.source,
-    local[1]!.source,
-  ])
-  const [, releaseGroup, archivedGroup, currentGroup] = groups(root)
-  expect(releaseGroup!.querySelector('summary pb-badge')?.textContent).toBe(
+  expect(await labels(root)).toEqual([baselineLabel, releaseLabel])
+  const [, archivedSetRow] = await displayedRows(setsTable(root)!)
+  expect(archivedSetRow!.querySelector('pb-badge')?.textContent).toBe(
     'Archived',
   )
-  expect(releaseGroup!.textContent).toContain(
-    'No repository binds this Rule Set any more.',
+  expect(
+    archivedSetRow!.querySelector('pb-tooltip[value-chip]'),
+  ).toHaveProperty('description', 'No repository binds this Rule Set any more.')
+  const [, , archivedRuleRow, currentRuleRow] = await displayedRows(
+    rulesTable(root)!,
   )
-  expect(await tableText(archivedGroup!)).toContain('Archived')
-  expect(await tableText(currentGroup!)).not.toContain('Archived')
+  expect(archivedRuleRow!.textContent).toContain('Archived')
+  expect(currentRuleRow!.textContent).not.toContain('Archived')
 
   view.search = '?archived=true'
   await view.updateComplete
-  expect(labels(root)).toEqual([releaseLabel, local[0]!.source])
+  expect(await labels(root)).toEqual([releaseLabel])
+  expect(ids(root)).toEqual([archivedLocal.id])
 })
 
 // @verifies REQ-0026.
@@ -504,20 +534,15 @@ test('finds a rule by a term only an older version contains and links that versi
     false,
   )
   await edit(view, filterRoot(root)!.querySelector('input')!, 'tabulator')
-  await vi.waitFor(() => expect(labels(root)).toEqual([baselineLabel]))
-  const [group] = groups(root)
-  const href = new URL(
-    (
-      group!.querySelector<DataTable>('pb-data-table')!.rows[0] as {
-        key: string
-      }
-    ).key,
-    window.location.origin,
+  await vi.waitFor(async () =>
+    expect(await labels(root)).toEqual([baselineLabel]),
   )
+  const [row] = await displayedRows(rulesTable(root)!)
+  const href = new URL(row!.querySelector('a')!.href)
   expect(href.searchParams.get('id')).toBe('safety')
   expect(href.searchParams.get('version')).toBe('1.1')
-  expect(await tableText(group!)).toContain(
-    `Safety check (older) · 1.1 Not the newest version; the newest is ${check.version}.`,
+  expect(row!.textContent?.replace(/\s+/gu, ' ')).toContain(
+    `Safety check (older) · 1.1 Not the newest version. The newest is ${check.version}.`,
   )
   const request = fetch.mock.calls
     .map(([path]) => new URL(path, window.location.origin))
@@ -528,10 +553,52 @@ test('finds a rule by a term only an older version contains and links that versi
   await vi.waitFor(() =>
     expect(
       new URL(
-        groups(root)[0]!.querySelector<DataTable>('pb-data-table')!.rows[0]!
-          .key!,
+        rulesTable(root)!.rows[0]!.key,
         window.location.origin,
       ).searchParams.has('version'),
     ).toBe(false),
   )
+})
+
+// @verifies REQ-0026, REQ-0036.
+test('adds the set chip from a cell and restores the filtered tables from the URL and history', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) =>
+      Response.json(respondWithRegistry(new URL(path, window.location.origin))),
+    ),
+  )
+  const app = new CockpitApp()
+  window.history.replaceState(null, '', '/rules')
+  document.body.append(app)
+  await app.updateComplete
+  const view = app.shadowRoot!.querySelector<RulesView>('pb-rules')!
+  const root = await loaded(view)
+  const [, row] = await displayedRows(rulesTable(root)!)
+  row!
+    .querySelector<HTMLButtonElement>(
+      `[aria-label="Filter by set: ${releaseLabel}"]`,
+    )!
+    .click()
+  const filtered = window.location.search
+  expect(new URLSearchParams(filtered).get('set')).toBe(ruleSetPath(release))
+  await vi.waitFor(() => expect(ids(root)).toEqual([review.id]))
+  expect(await labels(root)).toEqual([releaseLabel])
+
+  window.history.back()
+  await vi.waitFor(() =>
+    expect(ids(root)).toEqual(rules.map((rule) => rule.id)),
+  )
+  window.history.forward()
+  await vi.waitFor(() => expect(ids(root)).toEqual([review.id]))
+
+  app.remove()
+  const reloaded = new CockpitApp()
+  document.body.append(reloaded)
+  await reloaded.updateComplete
+  const reloadedRoot = await loaded(
+    reloaded.shadowRoot!.querySelector<RulesView>('pb-rules')!,
+  )
+  expect(ids(reloadedRoot)).toEqual([review.id])
+  expect(await labels(reloadedRoot)).toEqual([releaseLabel])
 })

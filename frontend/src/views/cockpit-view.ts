@@ -15,7 +15,6 @@ import {
   storeRefreshInterval,
 } from '../refresh-interval'
 import { controlStyles } from '../styles/controls'
-import { disclosureStyles } from '../styles/disclosure'
 import { linkStyles } from '../styles/links'
 import { textStyles } from '../styles/text'
 
@@ -50,7 +49,6 @@ export abstract class CockpitView<T = never> extends LitElement {
   static override styles: CSSResultGroup = css`
     ${linkStyles}
     ${controlStyles}
-    ${disclosureStyles}
     ${textStyles}
 
     @layer base {

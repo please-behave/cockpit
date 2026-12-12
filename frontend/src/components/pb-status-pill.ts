@@ -20,7 +20,6 @@ const statuses = new Map<
   ['Unverified', { style: 'warning', icon: 'warning' }],
   ['Complete', { style: 'passed', icon: 'check' }],
   ['Incomplete', { style: 'warning', icon: 'warning' }],
-  ['Repository not compliant', { style: 'warning', icon: 'warning' }],
   ['API key', { style: 'warning', icon: 'warning' }],
 ])
 
