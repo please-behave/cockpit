@@ -572,6 +572,7 @@ test('serves archived Rule Sets and rules and searches every registered rule ver
   )
   expect(rules.filter((rule) => rule.archived).map((rule) => rule.id)).toEqual([
     'retired-check',
+    'retired-local',
   ])
   const sets = body<RegisteredRuleSet[]>(everything(fixtureTargets.ruleSets))
   expect(body<RegisteredRuleSet[]>(fixtureTargets.ruleSets)).toEqual(

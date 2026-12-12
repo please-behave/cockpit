@@ -5,7 +5,12 @@ import {
   respond,
   reviewTargets,
 } from '../../../tools/preview/fixtures.mjs'
-import type { Deployment, RepositoryRuleSets, Summary } from '../api/client'
+import type {
+  Deployment,
+  RegisteredRule,
+  RepositoryRuleSets,
+  Summary,
+} from '../api/client'
 import { CockpitApp } from '../components/app'
 import type { CommitLink } from '../components/pb-commit-link'
 import type { DataTable } from '../components/pb-data-table'
@@ -103,6 +108,7 @@ test.each([
     ).toEqual([
       'Monitoring',
       'Completed Rule Sets',
+      'Local rules',
       'Releases',
       'Deployments',
       'Attestations',
@@ -193,7 +199,13 @@ test.each([
     const filteredDeployments =
       '/v1/deployments?limit=100&repository=github.com%2Facme%2Freturn-navigation'
     const firstPage = respond(filteredDeployments)!.body as Deployment[]
-    expect(fetch.mock.calls.map(([target]) => target)).toEqual([
+    const targets = fetch.mock.calls.map(([target]) => target)
+    expect(
+      targets.filter((target) => target.startsWith('/v1/rules?')),
+    ).not.toHaveLength(0)
+    expect(
+      targets.filter((target) => !target.startsWith('/v1/rules?')),
+    ).toEqual([
       '/v1/releases?limit=11&repository=github.com%2Facme%2Freturn-navigation',
       '/v1/attestations/latest',
       filteredHistory,
@@ -338,6 +350,61 @@ test('limits releases and deployments to ten rows with a link to each filtered l
   expect(
     root.querySelector('section[aria-labelledby="deployments"] button'),
   ).toBeNull()
+})
+
+function localRulesOf(source: string) {
+  const everything = respond('/v1/rules?limit=200&include_archived=true')!
+    .body as RegisteredRule[]
+  return {
+    shown: everything.filter(
+      (rule) =>
+        rule.source === source &&
+        !rule.archived &&
+        (rule.rule_sets ?? []).length === 0,
+    ),
+    archived: everything.filter(
+      (rule) => rule.source === source && rule.archived,
+    ),
+  }
+}
+
+test('lists exactly the repository’s non-archived rules that belong to no Rule Set', async () => {
+  const { root } = await open(repositoryPath(repository))
+  const { shown, archived } = localRulesOf(repository)
+  expect(shown.length).toBeGreaterThan(1)
+  expect(archived.length).toBeGreaterThan(0)
+  const section = root.querySelector('[aria-labelledby="local-rules"]')!
+  const table = section.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
+  expect(table.label).toBe('Local rules')
+  const cells = table.shadowRoot!
+  expect(
+    [...cells.querySelectorAll('thead button')].map((button) =>
+      button.textContent?.trim(),
+    ),
+  ).toEqual(['Rule', 'Kind', 'Owner', 'Description'])
+  const rows = [...cells.querySelectorAll('tbody tr')]
+  expect(rows.map((row) => row.querySelector('a')?.textContent)).toEqual(
+    shown.map((rule) => `${rule.name} · ${rule.version}`),
+  )
+  const link = new URL(rows[0]!.querySelector('a')!.href)
+  expect(link.pathname).toBe('/rules/detail')
+  expect(link.searchParams.get('source')).toBe(repository)
+  for (const rule of archived) {
+    expect(section.textContent).not.toContain(rule.name)
+  }
+  expect(section.querySelector('p.muted')).toBeNull()
+})
+
+test('explains in one muted line when a repository has no local rules', async () => {
+  const other = 'github.com/acme/widget'
+  expect(localRulesOf(other).shown).toEqual([])
+  const { root } = await open(repositoryPath(other))
+  const section = root.querySelector('[aria-labelledby="local-rules"]')!
+  expect(section.querySelector('pb-data-table')).toBeNull()
+  expect(section.querySelector('p.muted')?.textContent).toBe(
+    'This repository has no local rules.',
+  )
 })
 
 test('shows an empty Deployments section as one muted line without a link', async () => {

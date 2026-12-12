@@ -13,10 +13,12 @@ description: >-
   Sets are ordered by use, descending, then by name. An archived set shows
   an Archived badge that explains that no repository binds it any more.
 
-  The Rules table shows each matching rule once in ledger order, with
-  its linked name or ID and version in the same form, kind badge, owner,
-  description and links to the Rule Sets in its latest-version memberships.
-  Local rules have an empty Rule Sets cell. An archived rule's badge explains
+  The Rules table shows each matching rule that belongs to at least one
+  Rule Set once in ledger order, with its linked name or ID and version in
+  the same form, kind badge, owner, description and links to the Rule Sets
+  in its latest-version memberships. Local rules, which belong to no Rule
+  Set, appear on the page of their repository under REQ-0033 and not in
+  this view. An archived rule's badge explains
   that no Rule Set bound by a repository contains it any more. An absent
   owner is shown as a dash. Both tables show all matching rows and support
   sorting by every column under REQ-0018. Descriptions wrap and registered
@@ -31,7 +33,7 @@ description: >-
   query parameter and names the newest version in a note. Without search
   the row shows the newest version.
 
-  Both tables share kind (check or review), scope (set or local), archived
+  Both tables share kind (check or review), archived
   (true or false, preset false) and set filters under REQ-0036. Kind also
   matches sets with a member of that kind. The set filter selects sets
   and their member rules, and the Rules table offers a filter button for

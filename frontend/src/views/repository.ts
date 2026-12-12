@@ -5,11 +5,14 @@ import {
   completedRuleSets,
   deployments,
   latestAttestations,
+  readRegistryPages,
+  registeredRules,
   type LatestSummary,
   repositoryOverview,
   repositoryReleases,
   writeMonitoring,
   type CompletedRuleSet,
+  type RegisteredRule,
   type Deployment,
   type ReleaseSummary,
   type RepositoryOverviewEntry,
@@ -51,6 +54,7 @@ import {
   targetLabel,
 } from './deployment-table'
 import { releaseTable } from './releases'
+import { localRuleColumns, localRuleRow } from './rule-columns'
 import {
   attestationCommit,
   contextLabel,
@@ -129,6 +133,7 @@ interface RepositoryData {
   releases: ReleaseSummary[]
   deployments: Deployment[]
   completedSets: CompletedRuleSet[]
+  localRules: RegisteredRule[]
   heads: LatestSummary[]
   recent: Summary[]
 }
@@ -166,6 +171,14 @@ function releaseHistory(entries: ReleaseSummary[], repository: string) {
           : nothing
       }`
     : html`<p class="muted">No releases have been recorded for this repository.</p>`
+}
+
+function localRuleTable(rules: RegisteredRule[]) {
+  return rules.length > 0
+    ? html`<pb-data-table label="Local rules" name="local-rules"
+        .columns=${localRuleColumns} .rows=${rules.map(localRuleRow)}
+        row-header-column="0"></pb-data-table>`
+    : html`<p class="muted">This repository has no local rules.</p>`
 }
 
 function monitoringNote(entry: RepositoryOverviewEntry) {
@@ -259,7 +272,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
 
   protected override async read(signal: AbortSignal): Promise<RepositoryData> {
     const { repository } = this
-    const [recorded, latest, recent, current, completed, overview] =
+    const [recorded, latest, recent, current, completed, overview, registered] =
       await Promise.all([
         repositoryReleases(repository, visibleRows + 1, signal),
         latestAttestations(signal),
@@ -267,6 +280,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         deployments(signal, repository),
         completedRuleSets(signal),
         repositoryOverview(signal, { includeArchived: true }),
+        readRegistryPages(registeredRules, signal),
       ])
     current.sort(
       (a, b) =>
@@ -281,6 +295,12 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       deployments: current,
       recent,
       heads: latest.filter((summary) => summary.repository === repository),
+      localRules: registered.filter(
+        (rule) =>
+          rule.source === repository &&
+          !rule.archived &&
+          (rule.rule_sets ?? []).length === 0,
+      ),
       completedSets:
         completed.find((entry) => entry.repository === repository)?.sets ?? [],
     }
@@ -313,6 +333,10 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       <section aria-labelledby="completed-rule-sets">
         <h2 id="completed-rule-sets">Completed Rule Sets</h2>
         ${data ? this.ruleSets(data.completedSets) : nothing}
+      </section>
+      <section aria-labelledby="local-rules">
+        <h2 id="local-rules">Local rules</h2>
+        ${data ? localRuleTable(data.localRules) : nothing}
       </section>
       <section aria-labelledby="releases">
         <h2 id="releases">Releases</h2>

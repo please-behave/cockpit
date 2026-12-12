@@ -3,10 +3,9 @@ import {
   ApiError,
   type RegisteredRule,
   type RegisteredRuleSet,
-  type RegistryCursor,
   registeredRuleSets,
   registeredRules,
-  rulePageSize,
+  readRegistryPages,
   ruleSetCompliance,
 } from '../api/client'
 import {
@@ -28,14 +27,17 @@ import {
   explainValue,
 } from '../components/value-explanations'
 import { CockpitView } from './cockpit-view'
-import { registryRuleColumns, type RegistryRuleRow } from './rule-columns'
+import {
+  registryRuleColumns,
+  type RegistryRuleRow,
+  ruleLink,
+} from './rule-columns'
 import { rulePath, ruleSetPath } from './router'
 
 const complianceConcurrency = 6
 const ruleFilters: readonly FilterField[] = [
   { key: 'kind', fixed: ['check', 'review'] },
   { key: 'set' },
-  { key: 'scope', fixed: ['set', 'local'] },
   { key: 'archived', fixed: ['true', 'false'], preset: ['false'], max: 1 },
 ]
 const searchDelay = 300
@@ -144,7 +146,7 @@ function ruleRow(rule: RegisteredRule, shown: RegisteredRule): RegistryRuleRow {
       })),
     },
     cells: [
-      html`<a data-route href=${href}>${versionedName(shown.name || shown.id, shown.version)}</a>${
+      html`${ruleLink(shown, href)}${
         shown === rule
           ? nothing
           : html` <span class="muted">Not the newest version. The newest is ${rule.version}.</span>`
@@ -171,10 +173,6 @@ function newer(left: string, right: string) {
   return leftMajor - rightMajor || leftMinor - rightMinor
 }
 
-function cursorFor({ source, path, id, version, scan }: RegistryCursor) {
-  return JSON.stringify({ source, path, id, version, scan })
-}
-
 function setKey({
   source,
   path,
@@ -187,31 +185,6 @@ function setKey({
   version: string
 }) {
   return JSON.stringify([source, path, id, version])
-}
-
-async function readPages<T extends RegistryCursor>(
-  page: (before: string | null, signal: AbortSignal) => Promise<T[]>,
-  signal: AbortSignal,
-) {
-  const entries: T[] = []
-  const cursors = new Set<string>()
-  let before: string | null = null
-  while (true) {
-    const items: T[] = await page(before, signal)
-    entries.push(...items)
-    if (items.length < rulePageSize) {
-      return entries
-    }
-    const last = items.at(-1)
-    if (!last) {
-      throw new ApiError('ledger_unavailable')
-    }
-    before = cursorFor(last)
-    if (cursors.has(before)) {
-      throw new ApiError('ledger_unavailable')
-    }
-    cursors.add(before)
-  }
 }
 
 function matchRule(
@@ -274,14 +247,11 @@ function matchingRows(data: Registry, search: string) {
   const { query, chips } = readFilters(search, data.fields)
   const terms = searchTerms(query)
   const kinds = filterValues(chips, 'kind')
-  const scopes = filterValues(chips, 'scope')
   const archived = filterValues(chips, 'archived')
   const selectedSets = filterValues(chips, 'set')
-  const candidates = matchesFilter(scopes, 'set')
-    ? data.sets.filter(({ set }) =>
-        matchesFilter(selectedSets, ruleSetPath(set)),
-      )
-    : []
+  const candidates = data.sets.filter(({ set }) =>
+    matchesFilter(selectedSets, ruleSetPath(set)),
+  )
   const setTerms = new Map(
     candidates.map((row) => [row.key, remainingSetTerms(row, terms)]),
   )
@@ -297,8 +267,7 @@ function matchingRows(data: Registry, search: string) {
   const rules: RegistryRuleRow[] = []
   for (const rule of data.rules) {
     const memberships = rule.rule_sets ?? []
-    const scope = memberships.length > 0 ? 'set' : 'local'
-    if (!(matchesFilter(kinds, rule.kind) && matchesFilter(scopes, scope))) {
+    if (!matchesFilter(kinds, rule.kind)) {
       continue
     }
     if (
@@ -327,7 +296,7 @@ async function readTermMatches(
 ): Promise<TermMatches> {
   const entries = await Promise.all(
     terms.map(async (term) => {
-      const found = await readPages(
+      const found = await readRegistryPages(
         (before, pageSignal) => registeredRules(before, pageSignal, term),
         signal,
       )
@@ -439,8 +408,8 @@ export class RulesView extends CockpitView<Registry> {
     const request = AbortSignal.any([signal, controller.signal])
     try {
       const [sets, rules, matches] = await Promise.all([
-        readPages(registeredRuleSets, request),
-        readPages(registeredRules, request),
+        readRegistryPages(registeredRuleSets, request),
+        readRegistryPages(registeredRules, request),
         readTermMatches(searchedTerms(this.search), request),
       ])
       const keys = new Set(sets.map(setKey))
@@ -469,7 +438,7 @@ export class RulesView extends CockpitView<Registry> {
       )
       this.registry = {
         sets: rows,
-        rules,
+        rules: rules.filter((rule) => (rule.rule_sets ?? []).length > 0),
         matches,
         fields: ruleFilters.map((field) =>
           field.key === 'set'

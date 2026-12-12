@@ -14,7 +14,13 @@ description: >-
   its bound version in REQ-0029 and shows the display name as
   "Name · major.minor" without an underline. A capsule stays on one line and
   shortens a long name with an ellipsis; the full name is in its popup.
-  It explains when there are no completed sets. Its Releases
+  It explains when there are no completed sets. Its Local rules section follows
+  and lists the rules registered with this repository as their source that
+  belong to no Rule Set and are not archived, in one table with the
+  Rule, Kind, Owner and Description columns of the Rules view in REQ-0026.
+  It reads all pages of CON-0004 and selects the rules by the canonical
+  repository name. The table can be sorted by every column under REQ-0018.
+  Without local rules the section shows one muted line that says so. Its Releases
   section lists that repository's ten newest releases under REQ-0030 through
   CON-0011. When more than ten exist, a "See all releases" link below the table
   opens the Releases tab filtered to this repository.

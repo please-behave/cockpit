@@ -15,6 +15,8 @@ const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu
 const attestationRoute = /^\/v1\/attestations\/(?<id>[^/]+)$/u
 
 const ruleSource = 'github.com/please-behave/rules'
+const localRuleSource = 'github.com/acme/return-navigation'
+const archivedLocalRuleIds = new Set(['retired-local'])
 
 const rules = [
   rule('check', 'checks/license', 'license-file', ['1.0', '1.1', '2.0'], {
@@ -161,6 +163,23 @@ const rules = [
   rule('check', 'checks/c++&tools', 'encoded-path', ['1.0'], {
     name: 'Rule in a path that needs encoding',
     description: 'Its directory and definition links encode each path segment.',
+  }),
+  rule('check', 'checks/local', 'navigation-links', ['1.0', '1.1'], {
+    source: localRuleSource,
+    name: 'Navigation links resolve',
+    description: 'Every link of the return navigation reaches a page.',
+  }),
+  rule('review', 'reviews/local', 'return-flow-review', ['1.0'], {
+    source: localRuleSource,
+    name: 'Return flow review',
+    description: 'A reviewer follows the return flow end to end.',
+    prompt: 'Follow the return flow from the first page to the last.',
+    blocking: false,
+  }),
+  rule('check', 'checks/local', 'retired-local', ['1.0'], {
+    source: localRuleSource,
+    name: 'Retired local check',
+    description: 'An archived local rule that its repository page leaves out.',
   }),
   rule('check', 'checks/external', 'external-source', ['1.0'], {
     source: 'gitlab.com/please-behave/rules',
@@ -827,6 +846,9 @@ const sameRule = (left, right) =>
 
 // A rule is archived once it was in some Rule Set version but its newest version is in no live one.
 function ruleArchived(newest) {
+  if (archivedLocalRuleIds.has(newest.id)) {
+    return true
+  }
   const registrations = setHistories.flat()
   const memberOf = (set) => set.members.filter((m) => sameRule(m, newest))
   return (
@@ -2014,7 +2036,7 @@ export const reviewTargets = {
     ['evidence', 'release not recorded'],
   ])}`,
   rulesAdoption: '/rules?preview=rules-adoption&archived=',
-  ruleFilters: `/rules?${new URLSearchParams({ q: 'review', kind: 'review', scope: 'set' })}`,
+  ruleFilters: `/rules?${new URLSearchParams({ q: 'review', kind: 'review' })}`,
   rulesArchived: `/rules?${new URLSearchParams({ archived: '' })}`,
   rulesOlderVersion: `/rules?${new URLSearchParams({ q: 'tabulator' })}`,
   navigation: `/deployments?${new URLSearchParams({ preview: 'navigation' })}`,

@@ -1,5 +1,8 @@
+import { html } from 'lit'
 import type { RegisteredRule } from '../api/client'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
+import { versionedName } from '../components/pb-rule-set-chip'
+import { rulePath } from './router'
 
 type ShownRule = Pick<
   RegisteredRule,
@@ -38,6 +41,34 @@ const kindColumn: DataTableColumn<RuleRow> = {
   share: 9,
   compare: (a, b) => a.shown.kind.localeCompare(b.shown.kind),
 }
+export type LocalRuleRow = RuleRow
+
+/** The linked "Name · major.minor" of a rule version. */
+export function ruleLink(shown: ShownRule, href: string) {
+  return html`<a data-route href=${href}>${versionedName(shown.name || shown.id, shown.version)}</a>`
+}
+
+export const localRuleColumns: readonly DataTableColumn<LocalRuleRow>[] = [
+  { ...ruleColumn, share: 30 },
+  kindColumn,
+  { ...ownerColumn, share: 20 },
+  { ...descriptionColumn, share: 41 },
+]
+
+export function localRuleRow(rule: RegisteredRule): LocalRuleRow {
+  const href = rulePath(rule)
+  return {
+    key: href,
+    shown: rule,
+    cells: [
+      ruleLink(rule, href),
+      html`<pb-badge tone=${rule.kind}>${rule.kind}</pb-badge>`,
+      rule.owner ?? '—',
+      rule.description ?? '',
+    ],
+  }
+}
+
 export type RegistryRuleRow = RuleRow & { setNames: string }
 export type MemberRuleRow = RuleRow & { role: string }
 

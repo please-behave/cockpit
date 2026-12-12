@@ -24,9 +24,17 @@ const registration = {
   description: markup,
   owner: ownerMarkup,
 }
+const baseline = {
+  source: identity.source,
+  path: 'sets/baseline',
+  id: 'baseline',
+  name: 'Baseline',
+  version: '1.0',
+}
 const summary: RegisteredRule = {
   ...registration,
   archived: false,
+  rule_sets: [baseline],
   scan: { through: 1_795_334_400_123_456, registrations: 254 },
 }
 const history: RegisteredVersion[] = [
@@ -79,9 +87,13 @@ function open(path: string) {
 
 async function tableFrom(view: RulesView) {
   await vi.waitFor(() =>
-    expect(view.shadowRoot?.querySelector('pb-data-table')).not.toBeNull(),
+    expect(
+      view.shadowRoot?.querySelector('pb-data-table[name="registered-rules"]'),
+    ).not.toBeNull(),
   )
-  const table = view.shadowRoot!.querySelector<DataTable>('pb-data-table')!
+  const table = view.shadowRoot!.querySelector<DataTable>(
+    'pb-data-table[name="registered-rules"]',
+  )!
   await table.updateComplete
   return table.shadowRoot!
 }
@@ -152,14 +164,28 @@ test('links each Rule Set for the selected version and shows no membership for a
 test('opens a registered rule and shows the newest version and switches to an older version with escaped text', async () => {
   const fetch = vi.fn(async (path: string) =>
     Response.json(
-      path.startsWith('/v1/rule-sets?')
+      path.startsWith('/v1/rule-sets/compliance?')
         ? []
-        : path.startsWith('/v1/rules/detail?')
-          ? history
-          : [
-              summary,
-              { ...summary, id: 'unnamed', name: undefined, owner: undefined },
-            ],
+        : path.startsWith('/v1/rule-sets?')
+          ? [
+              {
+                ...baseline,
+                archived: false,
+                scan: summary.scan,
+                member_count: 2,
+              },
+            ]
+          : path.startsWith('/v1/rules/detail?')
+            ? history
+            : [
+                summary,
+                {
+                  ...summary,
+                  id: 'unnamed',
+                  name: undefined,
+                  owner: undefined,
+                },
+              ],
     ),
   )
   vi.stubGlobal('fetch', fetch)
@@ -332,6 +358,7 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(fetch.mock.calls.map(([path]) => path)).toEqual([
     '/v1/rule-sets?limit=100&include_archived=true',
     '/v1/rules?limit=100&include_archived=true',
+    `/v1/rule-sets/compliance?${new URLSearchParams({ source: baseline.source, path: baseline.path, id: baseline.id })}`,
     '/v1/rules/detail?source=github.com%2Fteam%2Fcatalog%2Bmore&path=.please%2Fchecks%2Fshell%26tools&id=example',
   ])
 })

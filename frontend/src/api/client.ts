@@ -560,7 +560,7 @@ export async function getAttestation(
   return await read(`/v1/attestations/${encodeURIComponent(id)}`, signal)
 }
 
-export const rulePageSize = 100
+const rulePageSize = 100
 
 /** Reads archived rules too; the Rules view filters them. A search term matches every registered version. */
 export function registeredRules(
@@ -569,6 +569,36 @@ export function registeredRules(
   search?: string,
 ): Promise<RegisteredRule[]> {
   return registryPage('/v1/rules', before, signal, search)
+}
+
+function cursorFor({ source, path, id, version, scan }: RegistryCursor) {
+  return JSON.stringify({ source, path, id, version, scan })
+}
+
+/** Follows the registry cursors until a page is not full. */
+export async function readRegistryPages<T extends RegistryCursor>(
+  page: (before: string | null, signal: AbortSignal) => Promise<T[]>,
+  signal: AbortSignal,
+) {
+  const entries: T[] = []
+  const cursors = new Set<string>()
+  let before: string | null = null
+  while (true) {
+    const items: T[] = await page(before, signal)
+    entries.push(...items)
+    if (items.length < rulePageSize) {
+      return entries
+    }
+    const last = items.at(-1)
+    if (!last) {
+      throw new ApiError('ledger_unavailable')
+    }
+    before = cursorFor(last)
+    if (cursors.has(before)) {
+      throw new ApiError('ledger_unavailable')
+    }
+    cursors.add(before)
+  }
 }
 
 export function registeredRuleSets(
