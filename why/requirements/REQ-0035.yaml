@@ -26,6 +26,9 @@ description: >-
   query parameter limits the measurement to named views or fixture cases, and
   the measurements and the ready marker then describe that subset. The same
   document can be read from a headless browser without a visible tab.
+  The fixture preview listens on the loopback interface and uses port 8090 by
+  default. A reviewer can request an operating-system-assigned port with
+  PREVIEW_PORT=0 and use the printed listening address to reach that instance.
 rationale: >-
   Reviewers can complete a repeatable visual comparison and distinguish regressions
   from deliberate fixture failures.

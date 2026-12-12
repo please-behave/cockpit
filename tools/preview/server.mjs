@@ -161,7 +161,7 @@ async function serve(request, response) {
   return send(response, 200, 'text/html; charset=utf-8', body)
 }
 
-createServer((request, response) => {
+const server = createServer((request, response) => {
   void serve(request, response).catch((error) => {
     const missing = error?.code === 'ENOENT'
     send(
@@ -171,6 +171,10 @@ createServer((request, response) => {
       missing ? 'not found; run "mise run preview"' : 'error',
     )
   })
-}).listen(port, host, () =>
-  console.log(`Preview with fixture data at http://${host}:${port}/`),
-)
+})
+
+server.listen(port, host, () => {
+  console.log(
+    `Preview with fixture data at http://${host}:${server.address().port}/`,
+  )
+})

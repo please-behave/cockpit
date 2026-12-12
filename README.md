@@ -78,9 +78,21 @@ mise run preview
 ```
 
 The task builds the frontend and serves it at `http://127.0.0.1:8090/` (set
-`PREVIEW_PORT` to change the port). `tools/preview/` answers the read API with
-fixtures for every view, including repository health states, several execution points,
-verified and unverified results, rule versions, very long texts and markup.
+`PREVIEW_PORT` to choose another port). For visual checks, let the operating
+system choose a free port:
+
+```sh
+PREVIEW_PORT=0 mise run preview
+```
+
+Wait for `Preview with fixture data at ...` in that run's output and use the
+printed address for the check. A script that starts the preview must launch it
+in its own process group and terminate that group on exit, including on failure
+or interruption.
+
+`tools/preview/` answers the read API with fixtures for every view, including
+repository health states, several execution points, verified and unverified
+results, rule versions, very long texts and markup.
 Open `/preview/repository-map` to exercise the repository map widget on its own.
 Open `/preview/review` to see every fixture view in light and dark at widths of
 1440, 1024, 640 and 320 CSS pixels. The measurements table reports how many
@@ -105,11 +117,12 @@ frame, a page header that collapsed or grew past its limit, unreachable
 dividers, an unexpected console message. A run without problems has an empty
 list. Wait once for the marker, then read `failures` first and the rest of the
 JSON only when needed. Without a tab in the foreground, run the sheet headless
-against the running preview; the command prints the JSON to stdout, and
-`CHROME` is a Chrome or Chromium executable:
+against the running preview. Set `PREVIEW_PORT` to the port in the printed
+address (54321 in this example) and `CHROME` to a Chrome or Chromium executable.
+The command prints the JSON to stdout:
 
 ```sh
-CHROME=/path/to/chrome node tools/preview/review-json.mjs Repository Releases
+PREVIEW_PORT=54321 CHROME=/path/to/chrome node tools/preview/review-json.mjs Repository Releases
 ```
 
 The names are optional and select a subset; the run waits at most
