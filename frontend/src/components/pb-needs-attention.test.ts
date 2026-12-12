@@ -1,7 +1,11 @@
 import { afterEach, expect, test } from 'vitest'
 import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview, RepositoryOverviewEntry } from '../api/client'
-import { repositoryHealth } from '../repository-health'
+import {
+  compareBySeverity,
+  dashboardHealth,
+  repositoryHealth,
+} from '../repository-health'
 import { repositoryPath } from '../views/router'
 import type { CommitLink } from './pb-commit-link'
 import { NeedsAttention } from './pb-needs-attention'
@@ -60,6 +64,7 @@ test('lists every non-passed repository by severity then name with linked names 
     row.querySelector('.repository-name')!.getAttribute('aria-label'),
   )
   const named = expected.map(([{ repository }]) => repository)
+  expect(root.querySelector('a[href^="/repositories?"]')).toBeNull()
   expect(rows).toHaveLength(
     repositories.filter((entry) => repositoryHealth(entry) !== 'passed').length,
   )
@@ -79,6 +84,30 @@ test('lists every non-passed repository by severity then name with linked names 
     expect(text(outcome?.querySelector('.pill span') ?? null)).toBe(label)
     expect(outcome?.querySelector('pb-icon')?.getAttribute('name')).toBe(icon)
   }
+})
+
+test('caps the ordered attention list and links to all findings', async () => {
+  const { repositories: entries } = respond(
+    `${repositoryOverview}?preview=dashboard-capped`,
+  )!.body as RepositoryOverview
+  const monitored = entries.filter(({ monitoring }) => monitoring !== 'ignored')
+  const ordered = monitored
+    .filter((entry) => dashboardHealth(entry) !== 'passed')
+    .sort(compareBySeverity)
+  const root = await mount(monitored)
+  const rows = [...root.querySelectorAll('li .repository-name')]
+  expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual(
+    ordered.slice(0, 10).map(({ repository }) => repository),
+  )
+  const link = root.querySelector<HTMLAnchorElement>(
+    'a[href^="/repositories?"]',
+  )!
+  expect(text(link)).toBe(`and ${ordered.length - 10} more`)
+  expect(new URL(link.href).searchParams.getAll('health')).toEqual([
+    'failed',
+    'warning',
+    'not-run',
+  ])
 })
 
 test.each([

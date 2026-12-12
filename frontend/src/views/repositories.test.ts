@@ -3,7 +3,12 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview, RepositoryOverviewEntry } from '../api/client'
 import type { DataTable } from '../components/pb-data-table'
+import type { FilterBar } from '../components/pb-filter-bar'
+import { NeedsAttention } from '../components/pb-needs-attention'
+import { RepositoryMap } from '../components/pb-repository-map'
+import { ownerName } from '../components/pb-short-name'
 import type { StatusPill } from '../components/pb-status-pill'
+import { dashboardHealth } from '../repository-health'
 import { RepositoriesView } from './repositories'
 import { releasePath, repositoryPath } from './router'
 
@@ -127,10 +132,12 @@ test.each([
   )
 })
 
-async function listed(search: string) {
-  const overview = respond(
+async function listed(
+  search: string,
+  overview = respond(
     `${fixtureTargets.repositoryOverview}?include_archived=true`,
-  )!.body as RepositoryOverview
+  )!.body as RepositoryOverview,
+) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => Response.json(overview)),
@@ -149,6 +156,83 @@ async function listed(search: string) {
     ].map((link) => link.getAttribute('aria-label')!)
   return { view, names, overview }
 }
+
+const cappedOverview = respond(
+  `${fixtureTargets.repositoryOverview}?preview=dashboard-capped&include_archived=true`,
+)!.body as RepositoryOverview
+const monitored = cappedOverview.repositories.filter(
+  ({ archived, monitoring }) => !archived && monitoring !== 'ignored',
+)
+
+test('opens the full attention set from the overflow link', async () => {
+  const widget = new NeedsAttention()
+  widget.repositories = monitored
+  document.body.append(widget)
+  await widget.updateComplete
+  const link = widget.shadowRoot!.querySelector<HTMLAnchorElement>('p > a')!
+  const { names } = await listed(new URL(link.href).search, cappedOverview)
+  expect(names().toSorted()).toEqual(
+    monitored
+      .filter((entry) => dashboardHealth(entry) !== 'passed')
+      .map(({ repository }) => repository)
+      .toSorted(),
+  )
+  for (const suffix of ['lenient-fail', 'lenient-error', 'lenient-never']) {
+    expect(names()).toContain(`github.com/acme/${suffix}`)
+  }
+})
+
+test.each([undefined, 'passed'] as const)(
+  'opens the full map sets with health selection %s',
+  async (health) => {
+    const map = new RepositoryMap()
+    map.repositories = monitored
+    if (health) {
+      map.filter = health
+    }
+    document.body.append(map)
+    await map.updateComplete
+    const fullSet = monitored.filter(
+      (entry) => !health || dashboardHealth(entry) === health,
+    )
+    const root = map.shadowRoot!
+    const mapLink = root.querySelector<HTMLAnchorElement>('pb-widget > p > a')!
+    const section = [...root.querySelectorAll('section')].find(
+      (element) => element.querySelector('h3')?.textContent === 'acme',
+    )!
+    const sectionLink = section.querySelector<HTMLAnchorElement>('p > a')!
+    for (const [link, entries] of [
+      [mapLink, fullSet],
+      [
+        sectionLink,
+        fullSet.filter(({ repository }) => ownerName(repository) === 'acme'),
+      ],
+    ] as const) {
+      const { view, names } = await listed(
+        new URL(link.href).search,
+        cappedOverview,
+      )
+      expect(names().toSorted()).toEqual(
+        entries.map(({ repository }) => repository).toSorted(),
+      )
+      expect(names()).toContain('github.com/acme/lenient-pending')
+      expect(names()).toContain('github.com/acme/lenient-overdue')
+      const bar = view.shadowRoot!.querySelector<FilterBar>('pb-filter-bar')!
+      expect(
+        bar.fields.find(({ key }) => key === 'organization')?.values,
+      ).toEqual(
+        [
+          ...new Set(
+            cappedOverview.repositories.map(({ repository }) =>
+              ownerName(repository),
+            ),
+          ),
+        ].toSorted(),
+      )
+      view.remove()
+    }
+  },
+)
 
 test('hides archived repositories by default and shows them without the preset', async () => {
   const { view, names, overview } = await listed('')

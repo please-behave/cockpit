@@ -13,23 +13,26 @@ import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
 import '../components/pb-relative-time'
-import { shortName } from '../components/pb-short-name'
-import '../components/pb-status-pill'
+import { ownerName, shortName } from '../components/pb-short-name'
+import { outcomeLabel } from '../components/pb-status-pill'
 import { repositoryReference } from '../components/repository-reference'
 import {
   compareText,
+  dashboardHealth,
   healthStatuses,
-  repositoryHealth,
   monitoringLabels,
   stateLabels,
+  type RepositoryHealth,
 } from '../repository-health'
 import { CockpitView } from './cockpit-view'
-import { releasePath } from './router'
+import { noOrganization, releasePath } from './router'
 
 interface RepositoryRow extends DataTableRow {
   name: string
   state: RepositoryOverviewEntry['state']
   monitoring: RepositoryOverviewEntry['monitoring']
+  health: RepositoryHealth
+  organization: string
   archived: boolean
   statusRank: number
   releasedAt: number
@@ -72,6 +75,18 @@ const filterFields: FilterField[] = [
     label: (value) => stateLabels[value as keyof typeof stateLabels] ?? value,
   },
   {
+    key: 'health',
+    fixed: Object.keys(healthStatuses),
+    label: (value) =>
+      Object.hasOwn(healthStatuses, value)
+        ? outcomeLabel(healthStatuses[value as RepositoryHealth].outcome)
+        : value,
+  },
+  {
+    key: 'organization',
+    label: (value) => (value === noOrganization ? 'No organization' : value),
+  },
+  {
     key: 'monitoring',
     fixed: Object.keys(monitoringLabels),
     label: (value) =>
@@ -80,14 +95,23 @@ const filterFields: FilterField[] = [
   { key: 'archived', fixed: ['true', 'false'], preset: ['false'], max: 1 },
 ]
 
-function matchesFilters(row: RepositoryRow, search: string) {
+function filterRows(rows: RepositoryRow[], search: string) {
   const { chips, query } = readFilters(search, filterFields)
-  const name = row.key.toLowerCase()
-  return (
-    matchesFilter(filterValues(chips, 'status'), row.state) &&
-    matchesFilter(filterValues(chips, 'monitoring'), row.monitoring) &&
-    matchesFilter(filterValues(chips, 'archived'), String(row.archived)) &&
-    searchTerms(query).every((term) => name.includes(term))
+  const status = filterValues(chips, 'status')
+  const monitoring = filterValues(chips, 'monitoring')
+  const archived = filterValues(chips, 'archived')
+  const health = filterValues(chips, 'health')
+  const organization = filterValues(chips, 'organization')
+  const terms = searchTerms(query)
+  return rows.filter(
+    (row) =>
+      matchesFilter(status, row.state) &&
+      matchesFilter(monitoring, row.monitoring) &&
+      matchesFilter(archived, String(row.archived)) &&
+      (health.length === 0 ||
+        (row.monitoring !== 'ignored' && health.includes(row.health))) &&
+      matchesFilter(organization, row.organization) &&
+      terms.every((term) => row.key.toLowerCase().includes(term)),
   )
 }
 
@@ -118,12 +142,15 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
     latest_release: release,
     latest_deployment: deployment,
   } = entry
-  const status = healthStatuses[repositoryHealth(entry)]
+  const health = dashboardHealth(entry)
+  const status = healthStatuses[health]
   return {
     key: repository,
     name: shortName(repository),
     state: entry.state,
     monitoring: entry.monitoring,
+    health,
+    organization: ownerName(repository) || noOrganization,
     archived: entry.archived,
     filters: {
       status: { value: entry.state, label: stateLabels[entry.state] },
@@ -194,7 +221,15 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
         message="The repository overview is empty."></pb-empty-state>`
     }
     const search = this.search ?? ''
-    const matching = rows.filter((row) => matchesFilters(row, search))
+    const matching = filterRows(rows, search)
+    const organizations = [
+      ...new Set(rows.map(({ organization }) => organization)),
+    ].sort(compareText)
+    const fields = filterFields.map((field) =>
+      field.key === 'organization'
+        ? { ...field, values: organizations }
+        : field,
+    )
     const table =
       matching.length === 0
         ? html`<pb-empty-state heading="No matching repositories"
@@ -202,7 +237,7 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
         : html`<pb-data-table label="Repositories" hide-caption
             name="repositories" .columns=${columns} .rows=${matching} row-header-column="0"></pb-data-table>`
     return html`
-      <pb-filter-bar label="Search and filter repositories" .fields=${filterFields}
+      <pb-filter-bar label="Search and filter repositories" .fields=${fields}
         .search=${search}></pb-filter-bar>
       ${table}
     `

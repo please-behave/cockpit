@@ -1,5 +1,6 @@
 import type { RuleIdentity } from '../api/client'
 import type { FilterChange } from '../components/filter-state'
+import type { RepositoryHealth } from '../repository-health'
 
 export type Route =
   | { view: 'dashboard'; search: string }
@@ -68,6 +69,43 @@ export function followHistoryBack(event: MouseEvent) {
 
 export function repositoryPath(repository: string) {
   return `/repositories/detail?${new URLSearchParams({ repository })}`
+}
+
+export const noOrganization = '/'
+
+export function repositoryListPath(
+  health: readonly RepositoryHealth[],
+  organization?: string,
+) {
+  const params = new URLSearchParams()
+  for (const status of health) {
+    params.append('health', status)
+  }
+  if (health.length === 0) {
+    params.append('monitoring', 'full')
+    params.append('monitoring', 'lenient')
+  }
+  if (organization !== undefined) {
+    params.set('organization', organization || noOrganization)
+  }
+  if (import.meta.env.MODE === 'preview') {
+    const preview = new URLSearchParams(location.search)
+    if (preview.has('preview')) {
+      for (const key of [
+        'preview',
+        'seed',
+        'repositories',
+        'attestations',
+        'delay',
+      ]) {
+        const value = preview.get(key)
+        if (value !== null) {
+          params.set(key, value)
+        }
+      }
+    }
+  }
+  return `${routePatterns.repositories}?${params}`
 }
 
 export function releasePath(repository: string, version: string) {

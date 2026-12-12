@@ -128,6 +128,49 @@ const tiles = (view: DashboardView) => [
   ...view.shadowRoot!.querySelectorAll<StatTile>('pb-stat-tile'),
 ]
 
+test('retains full health counts and previews when all dashboard caps apply', async () => {
+  const capped = respond(
+    `${fixtureTargets.repositoryOverview}?preview=dashboard-capped`,
+  )!.body as RepositoryOverview
+  const entries = capped.repositories.filter(
+    ({ monitoring }) => monitoring !== 'ignored',
+  )
+  overview.mockResolvedValue(capped)
+  const view = await mount('?status=passed')
+  const attention =
+    view.shadowRoot!.querySelector<NeedsAttention>('pb-needs-attention')!
+      .shadowRoot!
+  expect(attention.querySelectorAll('li')).toHaveLength(10)
+  expect(attention.querySelector('p > a')?.textContent).toBe(
+    `and ${entries.length - countHealth(entries, 'passed') - 10} more`,
+  )
+  const mapRoot = map(view).shadowRoot!
+  expect(mapRoot.querySelectorAll('.organizations > section')).toHaveLength(10)
+  expect(
+    mapRoot.querySelectorAll(
+      '.organizations > section:first-child pb-repo-chip',
+    ),
+  ).toHaveLength(24)
+  expect(
+    tiles(view).map((tile) =>
+      tile.shadowRoot!.querySelector('a')!.getAttribute('aria-label'),
+    ),
+  ).toEqual(healthCounts(entries))
+  for (const tile of tiles(view)) {
+    const matching = entries.filter(
+      (entry) => dashboardHealth(entry) === tile.status,
+    )
+    if (matching.length > 3) {
+      expect(tile.shadowRoot!.querySelector('#preview')?.textContent).toBe(
+        `${matching
+          .slice(0, 3)
+          .map(({ repository }) => repository)
+          .join(', ')} and ${matching.length - 3} more`,
+      )
+    }
+  }
+})
+
 // @verifies REQ-0028.
 test('passes completed sets to the matching map preview and clears them on refresh', async () => {
   const set = {

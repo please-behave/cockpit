@@ -1577,12 +1577,39 @@ const extraRepositories = Array.from({ length: 120 }, (_, index) => {
   )
 })
 
+const cappedRepositories = [
+  ...extraRepositories,
+  ...Array.from({ length: 12 }, (_, index) =>
+    repositoryEntry(
+      [`github.com/team-${index + 1}/service`, 'current', 'PASS'],
+      index,
+    ),
+  ),
+  ...[
+    ['github.com/acme/lenient-pending', 'pending', 'PASS'],
+    ['github.com/acme/lenient-overdue', 'overdue', 'PASS', 4],
+    ['github.com/acme/lenient-fail', 'overdue', 'FAIL', 2],
+    ['github.com/acme/lenient-error', 'pending', 'ERROR'],
+    ['github.com/acme/lenient-never', 'never_integrated'],
+  ].map((fixture, index) => ({
+    ...repositoryEntry(fixture, index),
+    monitoring: 'lenient',
+  })),
+]
+
 const dashboardOverviews = {
   'dashboard-large': {
     ...repositoryOverview,
     repositories: [
       ...repositoryOverview.repositories,
       ...extraRepositories,
+    ].sort((left, right) => compare(left.repository, right.repository)),
+  },
+  'dashboard-capped': {
+    ...repositoryOverview,
+    repositories: [
+      ...repositoryOverview.repositories,
+      ...cappedRepositories,
     ].sort((left, right) => compare(left.repository, right.repository)),
   },
   'dashboard-clear': {

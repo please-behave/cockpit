@@ -37,12 +37,13 @@ description: >-
 
   Repositories with monitoring mode ignored appear in no dashboard widget:
   counts, Needs attention, the Repository map and Recent activity. A
-  repository with monitoring mode lenient stays on the dashboard, but a head
-  without direct evidence (pending or overdue) is neither counted in the
-  health groups nor listed in Needs attention. A reported FAIL or ERROR
-  verdict and never integrated state still count. Repositories with monitoring
-  mode full are unaffected. The repository list and the repository page keep
-  the derived status.
+  repository with monitoring mode lenient and a head without direct evidence
+  (pending or overdue) counts by the verdict of its latest Check attestation.
+  A reported FAIL or ERROR counts as failed and appears in Needs attention.
+  Otherwise the head counts as passed and stays out of Needs attention.
+  Never integrated repositories still count as failed. The health counts,
+  their previews, Needs attention, the Repository map and the repository list
+  health filter use this derivation.
 
   Each unframed count shows an outcome symbol and the count for its health group
   across the full overview as "N Fail", "N Warn", "N Not run" or "N Pass".
@@ -57,9 +58,11 @@ description: >-
   pointer cursor and hover and focus styles as the other tiles, and
   offers no preview.
 
-  The Needs attention widget shows every repository whose health is failed,
-  warning or unknown, ordered across the overview by health severity, then
-  by canonical repository name and platform. Each row
+  The Needs attention widget shows the first 10 repositories whose health is
+  failed, warning or unknown, ordered across the overview by health severity,
+  then by canonical repository name and platform. When more remain, "and N
+  more" links to the repository list under REQ-0039 filtered to failed,
+  warning and not-run health. Each row
   shows the shared outcome indicator, a middle dot, the repository reference
   under REQ-0017, and one reason. The outcome stays fully visible beside
   the one-line repository reference, which truncates as needed. Unknown health
@@ -71,7 +74,7 @@ description: >-
   shows the reached and total configured steps. When no repository needs
   attention, the widget shows an all-clear message and the number checked.
 
-  The Repository map presents one chip per repository identity in wrapping
+  The Repository map presents chips for repository identities in wrapping
   lists grouped by the owner segment of the repository identifier. Each
   named organization has a heading below the map heading. When the overview
   has multiple owner groups, each visible section also shows counts by
@@ -82,7 +85,13 @@ description: >-
   repository name and platform. Text is compared by lower-cased code points,
   with case-only ties broken by original code points. A recognized status
   query filters only the map and hides sections with no matching chips.
-  An absent or unrecognized value shows every repository. The current filter
+  An absent or unrecognized value leaves the map unfiltered. The map shows
+  the first 10 matching sections and the first 24 matching chips per section.
+  When more chips remain in a section, "and N more" links to the repository
+  list under REQ-0039 filtered to that organization. When more sections remain,
+  "and N more organizations" links to the repository list across organizations.
+  Both links retain the map's health selection and exclude ignored repositories.
+  The current filter
   is visible and exposed to assistive
   technology. The map offers a link to clear it and explains when no
   repository matches. Each chip shows the shared outcome indicator and links

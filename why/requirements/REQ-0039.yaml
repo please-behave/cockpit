@@ -19,9 +19,14 @@ description: >-
   receipt time. The view requests the overview with archived repositories
   included. The shared filter bar of REQ-0036 searches the repository name as
   the viewer types in the browser over the loaded overview and offers the
-  filters status, monitoring and archived. Status matches the derived state
-  of the ledger's status ladder, monitoring matches the mode full, lenient or
-  ignored, and archived matches true or false. Archived is preset to false, so
+  filters status, health, organization, monitoring and archived. Status matches
+  the derived state of the ledger's status ladder. Health matches failed, warning,
+  not-run or passed using the dashboard derivation of REQ-0019. Ignored
+  repositories match no health value. Organization matches the owner segment
+  of the repository identifier and offers values from the loaded overview,
+  including "No organization" when an entry has no owner. Monitoring matches
+  the mode full, lenient or ignored, and archived matches true or false.
+  Archived is preset to false, so
   archived repositories are hidden until the viewer removes that chip, which
   the URL restores on reload. Repositories with monitoring ignored stay in
   the list. The table has no column for the archive flag or the monitoring

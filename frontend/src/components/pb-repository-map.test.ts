@@ -80,6 +80,7 @@ test('groups the map by worst health, with a heading and counts for each organiz
     ({ repository }) => repository.split('/').at(-2) === 'acme',
   )
   expect(root.querySelectorAll('ul > li')).toHaveLength(repositories.length)
+  expect(root.querySelector('a[href^="/repositories?"]')).toBeNull()
   const failed = repositories.find(
     (entry) => entry.latest_check?.overall === 'FAIL',
   )!.repository
@@ -122,6 +123,56 @@ test('groups the map by worst health, with a heading and counts for each organiz
   expect(listed).toHaveLength(repositories.length)
   expect(listed.filter((repository) => named.includes(repository))).toEqual(
     named,
+  )
+})
+
+test('caps sorted sections and their chips while retaining full section counts', async () => {
+  const { repositories: entries } = respond(
+    `${fixtureTargets.repositoryOverview}?preview=dashboard-capped`,
+  )!.body as RepositoryOverview
+  const monitored = entries.filter(({ monitoring }) => monitoring !== 'ignored')
+  const { root, chips } = await mount(monitored)
+  const owners = new Set(
+    monitored.map(({ repository }) => repository.split('/').at(-2)),
+  )
+  const sections = [...root.querySelectorAll('.organizations > section')]
+  expect(sections).toHaveLength(10)
+  expect(sections[0]!.querySelector('h3')?.textContent).toBe('acme')
+  const acme = monitored.filter(
+    ({ repository }) => repository.split('/').at(-2) === 'acme',
+  )
+  const acmeChips = chips.filter(
+    ({ entry }) => entry!.repository.split('/').at(-2) === 'acme',
+  )
+  expect(acmeChips).toHaveLength(24)
+  expect(acmeChips.map(({ entry }) => entry)).toEqual(
+    acme
+      .toSorted((a, b) => {
+        const groups = ['failed', 'warning', 'not-run', 'passed']
+        return (
+          groups.indexOf(dashboardHealth(a)) -
+            groups.indexOf(dashboardHealth(b)) ||
+          a.repository
+            .split('/')
+            .at(-1)!
+            .localeCompare(b.repository.split('/').at(-1)!)
+        )
+      })
+      .slice(0, 24),
+  )
+  const sectionLink = sections[0]!.querySelector<HTMLAnchorElement>('a')!
+  expect(sectionLink.textContent).toBe(`and ${acme.length - 24} more`)
+  expect(new URL(sectionLink.href).searchParams.get('organization')).toBe(
+    'acme',
+  )
+  expect(
+    [...sections[0]!.querySelectorAll('.counts span')].reduce(
+      (sum, label) => sum + Number.parseInt(label.textContent!, 10),
+      0,
+    ),
+  ).toBe(acme.length)
+  expect(root.querySelector('pb-widget > p > a')?.textContent).toBe(
+    `and ${owners.size - 10} more organizations`,
   )
 })
 

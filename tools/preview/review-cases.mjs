@@ -40,6 +40,13 @@ const cases = [
     true,
   ],
   [
+    'Dashboard (capped)',
+    '/?preview=dashboard-capped&status=passed',
+    'pb-dashboard',
+    dashboardEntries,
+    'Attention rows, filtered organization sections and repository chips with links to the full sets',
+  ],
+  [
     'Dashboard (filtered)',
     '/?status=failed',
     'pb-dashboard',

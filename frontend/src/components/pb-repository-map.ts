@@ -7,6 +7,8 @@ import {
   dashboardHealth,
   type RepositoryHealth,
 } from '../repository-health'
+import { linkStyles } from '../styles/links'
+import { repositoryListPath } from '../views/router'
 import './pb-repo-chip'
 import { outcomeLabel } from './pb-status-pill'
 import type { SectionLink } from './pb-section'
@@ -21,6 +23,8 @@ interface Organization {
 }
 
 const statuses = Object.keys(healthStatuses) as RepositoryHealth[]
+const organizationLimit = 10
+const chipLimit = 24
 
 function groupRepositories(
   repositories: readonly RepositoryOverviewEntry[],
@@ -70,7 +74,9 @@ export class RepositoryMap extends LitElement {
     filter: { attribute: false },
   }
 
-  static override styles = css`
+  static override styles = [
+    linkStyles,
+    css`
     @layer components {
       .organizations, section {
         display: grid;
@@ -102,7 +108,8 @@ export class RepositoryMap extends LitElement {
 
       p { margin: 0; }
     }
-  `
+  `,
+  ]
 
   declare link?: SectionLink
   declare filter?: RepositoryHealth
@@ -125,6 +132,8 @@ export class RepositoryMap extends LitElement {
           left.worstRank - right.worstRank ||
           compareText(left.name, right.name),
       )
+    const health = this.filter ? [this.filter] : []
+    const remainingOrganizations = visible.length - organizationLimit
     return html`
       <pb-widget heading="Repository map" .link=${this.link}>
         ${
@@ -132,7 +141,7 @@ export class RepositoryMap extends LitElement {
             ? html`
           <div class="organizations">
             ${repeat(
-              visible,
+              visible.slice(0, organizationLimit),
               (group) => group.name,
               (group) => html`
               <section>
@@ -154,7 +163,7 @@ export class RepositoryMap extends LitElement {
                 }
                 <ul role="list">
                   ${repeat(
-                    group.matching.sort(compareChips),
+                    group.matching.sort(compareChips).slice(0, chipLimit),
                     (entry) =>
                       JSON.stringify([entry.repository, entry.platform]),
                     (entry) => html`
@@ -163,10 +172,20 @@ export class RepositoryMap extends LitElement {
                     `,
                   )}
                 </ul>
+                ${
+                  group.matching.length > chipLimit
+                    ? html`<p><a data-route href=${repositoryListPath(health, group.name)}>and ${group.matching.length - chipLimit} more</a></p>`
+                    : nothing
+                }
               </section>
             `,
             )}
           </div>
+          ${
+            remainingOrganizations > 0
+              ? html`<p><a data-route href=${repositoryListPath(health)}>and ${remainingOrganizations} more organizations</a></p>`
+              : nothing
+          }
         `
             : html`<p>${this.filter ? 'No repositories match this status.' : 'No repositories'}</p>`
         }

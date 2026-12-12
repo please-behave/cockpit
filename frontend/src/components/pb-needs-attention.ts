@@ -9,6 +9,7 @@ import {
   stateLabels,
 } from '../repository-health'
 import { textStyles } from '../styles/text'
+import { repositoryListPath } from '../views/router'
 import './pb-commit-link'
 import './pb-relative-time'
 import {
@@ -17,6 +18,9 @@ import {
 } from './repository-reference'
 import './pb-status-pill'
 import './pb-widget'
+
+const attentionLimit = 10
+const attentionHealth = ['failed', 'warning', 'not-run'] as const
 
 function attentionReason(entry: RepositoryOverviewEntry) {
   const { state, latest_check: check } = entry
@@ -80,6 +84,7 @@ export class NeedsAttention extends LitElement {
       .filter((entry) => dashboardHealth(entry) !== 'passed')
       .sort(compareBySeverity)
     const count = this.repositories.length
+    const remaining = attention.length - attentionLimit
     return html`
       <pb-widget heading="Needs attention">
         ${
@@ -87,7 +92,7 @@ export class NeedsAttention extends LitElement {
             ? html`
           <ul role="list">
             ${repeat(
-              attention,
+              attention.slice(0, attentionLimit),
               (entry) => JSON.stringify([entry.repository, entry.platform]),
               (entry) => {
                 const { repository } = entry
@@ -111,6 +116,7 @@ export class NeedsAttention extends LitElement {
               },
             )}
           </ul>
+          ${remaining > 0 ? html`<p><a data-route href=${repositoryListPath(attentionHealth)}>and ${remaining} more</a></p>` : ''}
         `
             : html`
           <p>No repositories need attention. ${count} ${count === 1 ? 'repository' : 'repositories'} checked.</p>
