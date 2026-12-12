@@ -25,7 +25,7 @@ import type { Tooltip } from '../components/pb-tooltip'
 import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
 import type { RefreshState } from './cockpit-view'
 import { DashboardView } from './dashboard'
-import { dashboardHealth } from '../repository-health'
+import { countedHealths, dashboardHealth } from '../repository-health'
 import { ruleSetPath } from './router'
 
 vi.mock(import('../api/client'), async (original) => ({
@@ -53,6 +53,7 @@ const healthLabels = {
   warning: 'Warn',
   'not-run': 'Not run',
   passed: 'Pass',
+  exception: 'Exception',
 } as const
 const healthGroups = Object.keys(healthLabels) as (keyof typeof healthLabels)[]
 const countHealth = (
@@ -60,9 +61,11 @@ const countHealth = (
   status: keyof typeof healthLabels,
 ) => entries.filter((item) => dashboardHealth(item) === status).length
 const healthCounts = (entries: readonly RepositoryOverviewEntry[]) =>
-  healthGroups.map(
-    (status) => `${countHealth(entries, status)} ${healthLabels[status]}`,
-  )
+  healthGroups.map((status) => {
+    const count = countHealth(entries, status)
+    const plural = status === 'exception' && count !== 1 ? 's' : ''
+    return `${count} ${healthLabels[status]}${plural}`
+  })
 
 function entry(
   repository: string,
@@ -142,7 +145,7 @@ test('retains full health counts and previews when all dashboard caps apply', as
       .shadowRoot!
   expect(attention.querySelectorAll('li')).toHaveLength(10)
   expect(attention.querySelector('p > a')?.textContent).toBe(
-    `and ${entries.length - countHealth(entries, 'passed') - 10} more`,
+    `and ${entries.length - countHealth(entries, 'passed') - countHealth(entries, 'exception') - 10} more`,
   )
   const mapRoot = map(view).shadowRoot!
   expect(mapRoot.querySelectorAll('.organizations > section')).toHaveLength(10)
@@ -242,7 +245,9 @@ test('counts the overview and composes the widgets in reading order', async () =
   expect(health!.getAttribute('heading')).toBe('Repository health')
   expect(health!.hasAttribute('prominent')).toBe(true)
   const row = health!.querySelector('ul.status-counts[role="list"]')!
-  expect(row.querySelectorAll(':scope > li > pb-stat-tile')).toHaveLength(4)
+  expect(row.querySelectorAll(':scope > li > pb-stat-tile')).toHaveLength(
+    healthGroups.length,
+  )
   expect(DashboardView.styles.at(-1)!.cssText).toMatch(
     /\.status-counts\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/u,
   )
@@ -407,7 +412,7 @@ test('shows an empty feed as a message without a notice', async () => {
   expect(feed(view).shadowRoot!.querySelector('[role=status]')).toBeNull()
 })
 
-test.each([...healthGroups, 'bogus'])(
+test.each([...countedHealths, 'bogus'])(
   'filters only the map for status=%s',
   async (status) => {
     overview.mockResolvedValue(fixtures)
@@ -450,7 +455,7 @@ test('keeps the organization heading and full counts when the filter hides every
       monitored.filter(
         ({ repository }) => repository.split('/').at(-2) === 'acme',
       ),
-    ),
+    ).filter((count) => !count.startsWith('0 Exception')),
   )
   expect(map(view).link).toEqual({ href: '/', label: 'Clear status filter' })
 })
@@ -550,7 +555,7 @@ test('shows when the listed repositories have no completed sync', async () => {
   const sync = view.shadowRoot!.querySelector(
     'pb-widget[heading="Repository health"] .sync',
   )!
-  expect(tiles(view)).toHaveLength(4)
+  expect(tiles(view)).toHaveLength(healthGroups.length)
   expect(sync.textContent).toBe('The repository list has not been synced yet.')
   expect(sync.querySelector('pb-relative-time, pb-icon')).toBeNull()
 })
@@ -728,6 +733,42 @@ test('refreshes at the default interval without usable storage', async () => {
 })
 
 // @verifies REQ-0019.
+test('counts exceptions apart from the four health counts and links them to the list filter', async () => {
+  const capped = respond(
+    `${fixtureTargets.repositoryOverview}?preview=dashboard-capped`,
+  )!.body as RepositoryOverview
+  const entries = capped.repositories.filter(
+    ({ monitoring }) => monitoring !== 'ignored',
+  )
+  overview.mockResolvedValue(capped)
+  const view = await mount()
+  const exceptions = entries.filter(
+    (item) => dashboardHealth(item) === 'exception',
+  )
+  const labels = healthCounts(entries)
+  expect(exceptions.length).toBeGreaterThan(0)
+  expect(
+    labels.reduce((sum, label) => sum + Number.parseInt(label, 10), 0),
+  ).toBe(entries.length)
+  const tile = tiles(view).find(({ status }) => status === 'exception')!
+  const link = tile.shadowRoot!.querySelector('a')!
+  expect(link.getAttribute('aria-label')).toBe(labels.at(-1))
+  expect(new URL(link.href, location.href).search).toBe('?health=exception')
+  expect(tile.shadowRoot!.querySelector('.muted')).not.toBeNull()
+  const attention =
+    view.shadowRoot!.querySelector<NeedsAttention>('pb-needs-attention')!
+  expect(
+    attention.shadowRoot!.querySelector('p > a')?.textContent,
+  ).not.toContain(String(exceptions.length))
+  const chipped = chips(view).filter(
+    (chip) => dashboardHealth(chip.entry!) === 'exception',
+  )
+  expect(chipped.map((chip) => chip.entry)).toEqual(
+    exceptions.filter((item) => names(view).includes(item.repository)),
+  )
+})
+
+// @verifies REQ-0019.
 test('keeps ignored repositories out of every widget and lenient heads without evidence out of the findings', async () => {
   const base = entry('github.com/acme/base')
   const ignored = {
@@ -762,7 +803,7 @@ test('keeps ignored repositories out of every widget and lenient heads without e
     tiles(view).map((tile) =>
       tile.shadowRoot!.querySelector('a')!.getAttribute('aria-label'),
     ),
-  ).toEqual(['1 Fail', '0 Warn', '0 Not run', '2 Pass'])
+  ).toEqual(['1 Fail', '0 Warn', '0 Not run', '1 Pass', '1 Exception'])
   expect(
     view
       .shadowRoot!.querySelector<NeedsAttention>('pb-needs-attention')!

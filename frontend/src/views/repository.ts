@@ -42,6 +42,8 @@ import {
   monitoringIcons,
   monitoringLabels,
   repositoryHealth,
+  isException,
+  suppressedFinding,
   stateExplanations,
   stateIcons,
   stateLabels,
@@ -181,6 +183,10 @@ function localRuleTable(rules: RegisteredRule[]) {
     : html`<p class="muted">This repository has no local rules.</p>`
 }
 
+function suppressedNote(entry: RepositoryOverviewEntry) {
+  return html`<p id="suppressed-finding" class="note muted">${suppressedFinding(entry)} Note: ${entry.monitoring_note}</p>`
+}
+
 function monitoringNote(entry: RepositoryOverviewEntry) {
   const setBy = entry.monitoring_set_by_name ?? entry.monitoring_set_by
   return html`<p slot="detail" class="note muted">Note: ${entry.monitoring_note ?? ''}${
@@ -233,7 +239,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         min-inline-size: 0;
         margin-block-start: 0;
       }
-      .monitoring [role='status'] { flex-basis: 100%; margin: 0; }
+      .monitoring [role='status'], .monitoring #suppressed-finding { flex-basis: 100%; margin: 0; }
       @media (min-width: 64rem) {
         .headline {
           grid-template-columns: fit-content(50%) auto minmax(0, 1fr) auto;
@@ -374,6 +380,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
           <p slot="detail">${monitoringExplanations[entry.monitoring]}</p>
           ${entry.monitoring === 'full' ? nothing : monitoringNote(entry)}
         </pb-fact-chip>
+        ${isException(entry) ? suppressedNote(entry) : nothing}
         ${saved ? html`<p id="monitoring-outcome" role="status">${this.outcome?.message}</p>` : nothing}
         ${entry.viewer_administers ? this.monitoringDialog(entry) : nothing}
       </section>

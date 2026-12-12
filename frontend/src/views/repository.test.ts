@@ -58,13 +58,18 @@ async function open(
   path: string,
   write: (target: string, init: RequestInit) => Response = () =>
     new Response(null, { status: 204 }),
+  overviewPreview?: string,
 ) {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   const fetch = vi.fn(async (target: string, init: RequestInit = {}) => {
     if (init.method === 'POST') {
       return write(target, init)
     }
-    const fixture = respond(target)!
+    const fixture = respond(
+      overviewPreview && target.includes('/overview')
+        ? `${target}${target.includes('?') ? '&' : '?'}preview=${overviewPreview}`
+        : target,
+    )!
     return Response.json(fixture.body, { status: fixture.status })
   })
   vi.stubGlobal('fetch', fetch)
@@ -913,4 +918,23 @@ test('shows no link to all attestations when ten or fewer exist', async () => {
   expect(
     root.querySelector('[aria-labelledby="attestations"] .see-all'),
   ).toBeNull()
+})
+
+// @verifies REQ-0042.
+test('states the suppressed finding of an exception next to the Monitoring fact', async () => {
+  const exception = await open(
+    monitoringPath('lenient-overdue'),
+    undefined,
+    'dashboard-capped',
+  )
+  const suppressed = exception.root.querySelector('#suppressed-finding')!
+  expect(collapse(suppressed.textContent)).toBe(
+    'Suppressed finding: Overdue (step 4 of 4). Note: Not part of the release process',
+  )
+  expect(monitoringSection(exception.root).contains(suppressed)).toBe(true)
+  exception.app.remove()
+
+  const lenient = await open(monitoringPath('stale-sync'))
+  expect(lenient.root.querySelector('#suppressed-finding')).toBeNull()
+  lenient.app.remove()
 })

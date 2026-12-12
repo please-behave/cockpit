@@ -7,6 +7,7 @@ import {
   healthStatuses,
   dashboardHealth,
   stateLabels,
+  type DashboardHealth,
 } from '../repository-health'
 import { textStyles } from '../styles/text'
 import { repositoryListPath } from '../views/router'
@@ -81,7 +82,11 @@ export class NeedsAttention extends LitElement {
 
   override render() {
     const attention = this.repositories
-      .filter((entry) => dashboardHealth(entry) !== 'passed')
+      .filter((entry) =>
+        (attentionHealth as readonly DashboardHealth[]).includes(
+          dashboardHealth(entry),
+        ),
+      )
       .sort(compareBySeverity)
     const count = this.repositories.length
     const remaining = attention.length - attentionLimit

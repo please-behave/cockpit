@@ -22,6 +22,7 @@ export const reviewTargets: {
   repositoryLong: string
   repositoryOtherHost: string
   repositoryLenient: string
+  repositoryException: string
   repositoryPending: string
   repositoryNeverIntegrated: string
   repositoryIgnored: string

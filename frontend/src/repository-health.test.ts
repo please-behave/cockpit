@@ -4,6 +4,8 @@ import type { RepositoryOverview, RepositoryOverviewEntry } from './api/client'
 import {
   dashboardHealth,
   healthExplanation,
+  isException,
+  suppressedFinding,
   repositoryHealth,
   stateExplanations,
   stateLabels,
@@ -80,7 +82,7 @@ test.each([
   ['never_integrated', 'failed'],
   ['current', 'passed'],
   ['pending', 'passed'],
-  ['overdue', 'passed'],
+  ['overdue', 'exception'],
 ] as const)(
   'does not count a lenient %s repository without a verdict as a finding beyond %s',
   (state, expected) => {
@@ -149,3 +151,29 @@ test.each([
     ).toBe(expected)
   },
 )
+
+// @verifies REQ-0019. Only a lenient head that is overdue without a failing verdict is an exception.
+test('counts only a lenient overdue head without a failing verdict as an exception', () => {
+  const capped = respond(
+    `${fixtureTargets.repositoryOverview}?preview=dashboard-capped`,
+  )!.body as RepositoryOverview
+  const health = (name: string) =>
+    dashboardHealth(
+      capped.repositories.find(({ repository }) =>
+        repository.endsWith(`/${name}`),
+      )!,
+    )
+  expect(health('lenient-overdue')).toBe('exception')
+  expect(health('lenient-pending')).toBe('passed')
+  expect(health('lenient-fail')).toBe('failed')
+  expect(health('lenient-never')).toBe('failed')
+  expect(health('overdue-final')).toBe('failed')
+  expect(health('widget')).toBe('warning')
+  const exceptions = capped.repositories.filter(isException)
+  expect(exceptions.every(({ monitoring }) => monitoring === 'lenient')).toBe(
+    true,
+  )
+  expect(suppressedFinding(exceptions[0]!)).toBe(
+    `Suppressed finding: Overdue (step ${exceptions[0]!.overdue_step} of ${exceptions[0]!.overdue_steps}).`,
+  )
+})

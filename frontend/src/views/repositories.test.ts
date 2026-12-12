@@ -178,6 +178,20 @@ const monitored = cappedOverview.repositories.filter(
   ({ archived, monitoring }) => !archived && monitoring !== 'ignored',
 )
 
+// @verifies REQ-0019 and REQ-0039.
+test('lists exactly the exceptions of the dashboard under the exception health filter', async () => {
+  const { names } = await listed('?health=exception', cappedOverview)
+  expect(names().toSorted()).toEqual(
+    monitored
+      .filter((entry) => dashboardHealth(entry) === 'exception')
+      .map(({ repository }) => repository)
+      .toSorted(),
+  )
+  expect(names()).toContain('github.com/acme/lenient-overdue')
+  expect(names()).not.toContain('github.com/acme/lenient-pending')
+  expect(names()).not.toContain('github.com/acme/lenient-fail')
+})
+
 test('opens the full attention set from the overflow link', async () => {
   const widget = new NeedsAttention()
   widget.repositories = monitored
@@ -187,7 +201,9 @@ test('opens the full attention set from the overflow link', async () => {
   const { names } = await listed(new URL(link.href).search, cappedOverview)
   expect(names().toSorted()).toEqual(
     monitored
-      .filter((entry) => dashboardHealth(entry) !== 'passed')
+      .filter(
+        (entry) => !['passed', 'exception'].includes(dashboardHealth(entry)),
+      )
       .map(({ repository }) => repository)
       .toSorted(),
   )
@@ -230,7 +246,9 @@ test.each([undefined, 'passed'] as const)(
         entries.map(({ repository }) => repository).toSorted(),
       )
       expect(names()).toContain('github.com/acme/lenient-pending')
-      expect(names()).toContain('github.com/acme/lenient-overdue')
+      expect(names().includes('github.com/acme/lenient-overdue')).toBe(
+        health === undefined,
+      )
       const bar = view.shadowRoot!.querySelector<FilterBar>('pb-filter-bar')!
       expect(
         bar.fields.find(({ key }) => key === 'organization')?.values,

@@ -10,6 +10,7 @@ const statuses = new Map<
   ['FAIL', { style: 'failed', icon: 'cross', label: 'Fail' }],
   ['ERROR', { style: 'error', icon: 'error', label: 'Error' }],
   ['WARN', { style: 'warning', icon: 'warning', label: 'Warn' }],
+  ['EXCEPTION', { style: 'neutral', icon: 'sliders', label: 'Exception' }],
   [
     'release not recorded',
     { style: 'not-run', icon: 'circle', label: 'Release not recorded' },

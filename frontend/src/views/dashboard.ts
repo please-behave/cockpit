@@ -33,8 +33,9 @@ import '../components/pb-repository-map'
 import '../components/pb-stat-tile'
 import '../components/pb-relative-time'
 import '../components/pb-widget'
-import { healthStatuses, type RepositoryHealth } from '../repository-health'
+import { countedHealths, type RepositoryHealth } from '../repository-health'
 import { CockpitView } from './cockpit-view'
+import { repositoryListPath } from './router'
 
 interface DashboardData extends RepositoryOverview {
   setsByRepository: ReadonlyMap<string, CompletedRuleSet[]>
@@ -42,7 +43,7 @@ interface DashboardData extends RepositoryOverview {
   activityFailed: ActivityKind[]
 }
 
-const statuses = Object.keys(healthStatuses) as RepositoryHealth[]
+const statuses = countedHealths
 
 export class DashboardView extends CockpitView<DashboardData> {
   static override properties = { search: { attribute: false } }
@@ -213,6 +214,8 @@ export class DashboardView extends CockpitView<DashboardData> {
           .repositories=${repositories} .active=${status === filter}
           .href=${this.filterPath(status)}></pb-stat-tile></li>`,
         )}
+        <li><pb-stat-tile .status=${'exception'} .repositories=${repositories}
+          .href=${repositoryListPath(['exception'])}></pb-stat-tile></li>
       </ul>`
           : nothing
       }

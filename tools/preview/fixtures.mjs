@@ -1518,6 +1518,12 @@ const monitoringModes = {
   'github.com/acme/never-synced': 'ignored',
   'github.com/acme/stale-sync': 'lenient',
   [archivedRepository]: 'ignored',
+  ...Object.fromEntries(
+    ['pending', 'overdue', 'fail', 'error', 'never'].map((name) => [
+      `github.com/acme/lenient-${name}`,
+      'lenient',
+    ]),
+  ),
 }
 const repositoryFixtures = [
   ['github.com/acme/return-navigation', 'current', 'PASS'],
@@ -1666,10 +1672,7 @@ const cappedRepositories = [
     ['github.com/acme/lenient-fail', 'overdue', 'FAIL', 2],
     ['github.com/acme/lenient-error', 'pending', 'ERROR'],
     ['github.com/acme/lenient-never', 'never_integrated'],
-  ].map((fixture, index) => ({
-    ...repositoryEntry(fixture, index),
-    monitoring: 'lenient',
-  })),
+  ].map(repositoryEntry),
 ]
 
 const dashboardOverviews = {
@@ -2081,6 +2084,7 @@ export const reviewTargets = {
   repositoryLong: `?${new URLSearchParams({ repository: `github.com/${longOwner}/${longName}` })}`,
   repositoryOtherHost: `?${new URLSearchParams({ repository: 'gitlab.com/acme/elsewhere' })}`,
   repositoryLenient: `?${new URLSearchParams({ repository: 'github.com/acme/stale-sync' })}`,
+  repositoryException: `?${new URLSearchParams({ repository: 'github.com/acme/lenient-overdue' })}`,
   repositoryIgnored: `?${new URLSearchParams({ repository: 'github.com/acme/never-synced' })}`,
   repositoryPending: `?${new URLSearchParams({ repository: 'github.com/acme/pending' })}`,
   repositoryNeverIntegrated: `?${new URLSearchParams({ repository: 'github.com/acme/no-records' })}`,

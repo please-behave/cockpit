@@ -1,6 +1,6 @@
 import type { RuleIdentity } from '../api/client'
 import type { FilterChange } from '../components/filter-state'
-import type { RepositoryHealth } from '../repository-health'
+import type { DashboardHealth } from '../repository-health'
 
 export type Route =
   | { view: 'dashboard'; search: string }
@@ -81,7 +81,7 @@ export function repositoryPath(repository: string) {
 export const noOrganization = '/'
 
 export function repositoryListPath(
-  health: readonly RepositoryHealth[],
+  health: readonly DashboardHealth[],
   organization?: string,
 ) {
   const params = new URLSearchParams()

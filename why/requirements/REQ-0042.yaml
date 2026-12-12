@@ -13,7 +13,9 @@ description: >-
   default, which is every state but Current and every setting but Monitored,
   carries an icon next to its label. Each chip opens a one-sentence detail
   through the shared tooltip of REQ-0016 on hover, keyboard focus and click.
-  The Health detail names the reason for the derived status. The Evidence
+  The Health detail names the reason for the derived status. For an
+  exception of REQ-0019 the page states the suppressed finding next to the
+  chips, with the overdue step and the monitoring note. The Evidence
   detail is the explanation of the state from the state table of CON-0014.
   The Monitoring detail is the explanation of the setting and, when the
   setting is not Monitored, the note and who set it, with the time in the

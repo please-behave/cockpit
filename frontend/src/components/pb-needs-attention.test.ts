@@ -92,7 +92,9 @@ test('caps the ordered attention list and links to all findings', async () => {
   )!.body as RepositoryOverview
   const monitored = entries.filter(({ monitoring }) => monitoring !== 'ignored')
   const ordered = monitored
-    .filter((entry) => dashboardHealth(entry) !== 'passed')
+    .filter(
+      (entry) => !['passed', 'exception'].includes(dashboardHealth(entry)),
+    )
     .sort(compareBySeverity)
   const root = await mount(monitored)
   const rows = [...root.querySelectorAll('li .repository-name')]

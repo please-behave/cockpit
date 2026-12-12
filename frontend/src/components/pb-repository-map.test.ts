@@ -148,7 +148,7 @@ test('caps sorted sections and their chips while retaining full section counts',
   expect(acmeChips.map(({ entry }) => entry)).toEqual(
     acme
       .toSorted((a, b) => {
-        const groups = ['failed', 'warning', 'not-run', 'passed']
+        const groups = ['failed', 'warning', 'not-run', 'exception', 'passed']
         return (
           groups.indexOf(dashboardHealth(a)) -
             groups.indexOf(dashboardHealth(b)) ||
@@ -214,6 +214,24 @@ test('names a single organization above its repository names without repeating h
       (chip) => !chip.shadowRoot!.querySelector('.repository-prefix'),
     ),
   ).toBe(true)
+})
+
+// @verifies REQ-0019.
+test('marks an exception with a neutral indicator and explains the suppressed finding', async () => {
+  const capped = respond(
+    `${fixtureTargets.repositoryOverview}?preview=dashboard-capped`,
+  )!.body as RepositoryOverview
+  const exception = capped.repositories.find(({ repository }) =>
+    repository.endsWith('/lenient-overdue'),
+  )!
+  const { chips } = await mount([exception])
+  const root = chips[0]!.shadowRoot!
+  expect(root.querySelector<StatusPill>('.chip > pb-status-pill')!.status).toBe(
+    'EXCEPTION',
+  )
+  expect(root.querySelector('.preview')!.textContent).toMatch(
+    /Suppressed finding: Overdue \(step 4 of 4\)\. Note: Not part of the release process/u,
+  )
 })
 
 test.each([

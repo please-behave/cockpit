@@ -3,7 +3,7 @@ import type { RepositoryOverviewEntry } from '../api/client'
 import {
   healthStatuses,
   dashboardHealth,
-  type RepositoryHealth,
+  type DashboardHealth,
 } from '../repository-health'
 import { linkStyles } from '../styles/links'
 import './pb-icon'
@@ -65,7 +65,7 @@ export class StatTile extends LitElement {
   `,
   ]
 
-  declare status: RepositoryHealth
+  declare status: DashboardHealth
   declare href?: string
   declare repositories: readonly RepositoryOverviewEntry[]
   declare active: boolean
@@ -83,8 +83,12 @@ export class StatTile extends LitElement {
       (entry) => dashboardHealth(entry) === this.status,
     )
     const count = matching.length
-    const label = outcomeLabel(status.outcome)
-    const muted = count === 0 || this.status === 'passed'
+    const label =
+      this.status === 'exception'
+        ? `Exception${count === 1 ? '' : 's'}`
+        : outcomeLabel(status.outcome)
+    const muted =
+      count === 0 || this.status === 'passed' || this.status === 'exception'
     const content = html`
       <span class="outcome ${muted ? 'muted' : this.status}">
         <pb-icon name=${status.icon}></pb-icon>

@@ -57,6 +57,9 @@ const dashboardReads = new Set([
   '/v1/deployments',
 ])
 
+// A detail page takes no preview parameter, so these repositories select the fixture that holds them.
+const cappedOnlyRepositories = new Set(['github.com/acme/lenient-overdue'])
+
 function selectPreviewFixture(url, referer) {
   if (
     !(referer && url.pathname.startsWith('/v1')) ||
@@ -65,6 +68,14 @@ function selectPreviewFixture(url, referer) {
     return
   }
   const referrer = new URL(referer)
+  if (
+    referrer.pathname === '/repositories/detail' &&
+    url.pathname === '/v1/repositories/overview' &&
+    cappedOnlyRepositories.has(referrer.searchParams.get('repository'))
+  ) {
+    url.searchParams.set('preview', 'dashboard-capped')
+    return
+  }
   const preview = referrer.searchParams.get('preview')
   const dashboard =
     referrer.pathname === '/' && dashboardReads.has(url.pathname)

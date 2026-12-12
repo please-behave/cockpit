@@ -1,6 +1,10 @@
 import { css, html, LitElement, nothing } from 'lit'
 import type { CompletedRuleSet, RepositoryOverviewEntry } from '../api/client'
-import { healthStatuses, dashboardHealth } from '../repository-health'
+import {
+  healthStatuses,
+  dashboardHealth,
+  suppressedFinding,
+} from '../repository-health'
 import { linkStyles } from '../styles/links'
 import { completedRuleSetChips, ruleSetListStyles } from './pb-rule-set-summary'
 import {
@@ -88,6 +92,7 @@ export class RepoChip extends LitElement {
             <span class="preview-name">${repository}</span>
             ${completedRuleSetChips(completedSets ?? [])}
             ${entry.latest_check?.overall === outcome ? nothing : html`<div>${repositoryVerdict(entry)}</div>`}
+            ${health === 'exception' ? html`<div>${suppressedFinding(entry)} Note: ${entry.monitoring_note}</div>` : nothing}
             ${repositoryEvidence(entry)}
           </div>
         `,

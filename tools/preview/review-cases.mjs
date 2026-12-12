@@ -1,9 +1,9 @@
 import { reviewTargets } from './fixtures.mjs'
+import { monitoringCases } from './review-monitoring-cases.mjs'
 
 const tableRows = 'tbody > tr:has(td)'
 const dashboardEntries =
   'pb-stat-tile, li:has(> .reason, > .fact), li:has(> pb-repo-chip)'
-const monitoringEntries = '[aria-labelledby="monitoring"] pb-fact-chip'
 const repositoryEntries = `.rule-sets > li, ${tableRows}`
 
 // A heavy case renders thousands of entries, so the review sheet measures its frames one at a time.
@@ -308,41 +308,7 @@ const cases = [
     repositoryEntries,
     'Attestation rows and a canonical repository path for another host',
   ],
-  [
-    'Repository (lenient)',
-    `/repositories/detail${reviewTargets.repositoryLenient}`,
-    'pb-repository',
-    monitoringEntries,
-    'Health, Evidence and Monitoring chips with the lenient setting; its note, who set it and when are in the Monitoring popup',
-  ],
-  [
-    'Repository (ignored)',
-    `/repositories/detail${reviewTargets.repositoryIgnored}`,
-    'pb-repository',
-    monitoringEntries,
-    'Health, Evidence and Monitoring chips with the ignored setting; its note, who set it and when are in the Monitoring popup',
-  ],
-  [
-    'Repository (pending)',
-    `/repositories/detail${reviewTargets.repositoryPending}`,
-    'pb-repository',
-    monitoringEntries,
-    'Health, Evidence and Monitoring chips with the pending evidence state',
-  ],
-  [
-    'Repository (never integrated)',
-    `/repositories/detail${reviewTargets.repositoryNeverIntegrated}`,
-    'pb-repository',
-    monitoringEntries,
-    'Health, Evidence and Monitoring chips with the never integrated evidence state',
-  ],
-  [
-    'Repository (archived)',
-    `/repositories/detail${reviewTargets.repositoryArchived}`,
-    'pb-repository',
-    monitoringEntries,
-    'Archived chip next to the heading and the three chips',
-  ],
+  ...monitoringCases,
   [
     'Release detail',
     reviewTargets.release.slice(3),

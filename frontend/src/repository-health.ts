@@ -25,27 +25,47 @@ export function repositoryHealth(
   return 'passed'
 }
 
-/** Health as the dashboard aggregates it: a lenient repository's head without direct evidence is no finding. */
+/** The health groups that carry a count of their own on the dashboard. */
+export const countedHealths: readonly RepositoryHealth[] = [
+  'failed',
+  'warning',
+  'not-run',
+  'passed',
+]
+
+/** An exception is a finding that lenient monitoring suppresses: the head is overdue and no verdict reports a failure. */
+export type DashboardHealth = RepositoryHealth | 'exception'
+
+export function isException(entry: RepositoryOverviewEntry): boolean {
+  return (
+    entry.monitoring === 'lenient' &&
+    entry.state === 'overdue' &&
+    !reportsFailure(entry)
+  )
+}
+
+/** Health as the dashboard aggregates it: a pending head is no finding in any mode, an exception is counted apart. */
 export function dashboardHealth(
   entry: RepositoryOverviewEntry,
-): RepositoryHealth {
-  const lacksEvidence = entry.state === 'pending' || entry.state === 'overdue'
-  return entry.monitoring === 'lenient' &&
-    lacksEvidence &&
-    !reportsFailure(entry)
-    ? 'passed'
-    : repositoryHealth(entry)
+): DashboardHealth {
+  return isException(entry) ? 'exception' : repositoryHealth(entry)
 }
 
 export const healthStatuses = {
   failed: { outcome: 'FAIL', icon: 'cross', rank: 0 },
   warning: { outcome: 'WARN', icon: 'warning', rank: 1 },
   'not-run': { outcome: 'NOT_RUN', icon: 'circle', rank: 2 },
-  passed: { outcome: 'PASS', icon: 'check', rank: 3 },
+  exception: { outcome: 'EXCEPTION', icon: 'sliders', rank: 3 },
+  passed: { outcome: 'PASS', icon: 'check', rank: 4 },
 } satisfies Record<
-  RepositoryHealth,
+  DashboardHealth,
   { outcome: string; icon: IconName; rank: number }
 >
+
+/** What a lenient repository's suppressed finding says, for previews and the repository page. */
+export function suppressedFinding(entry: RepositoryOverviewEntry): string {
+  return `Suppressed finding: ${stateLabels.overdue} (step ${entry.overdue_step} of ${entry.overdue_steps}).`
+}
 
 export const stateLabels = {
   current: 'Current',

@@ -3,8 +3,10 @@ import { repeat } from 'lit/directives/repeat.js'
 import type { CompletedRuleSet, RepositoryOverviewEntry } from '../api/client'
 import {
   compareText,
+  countedHealths,
   healthStatuses,
   dashboardHealth,
+  type DashboardHealth,
   type RepositoryHealth,
 } from '../repository-health'
 import { linkStyles } from '../styles/links'
@@ -17,12 +19,12 @@ import './pb-widget'
 
 interface Organization {
   name: string
-  counts: Record<RepositoryHealth, number>
+  counts: Record<DashboardHealth, number>
   worstRank: number
   matching: RepositoryOverviewEntry[]
 }
 
-const statuses = Object.keys(healthStatuses) as RepositoryHealth[]
+const statuses = countedHealths
 const organizationLimit = 10
 const chipLimit = 24
 
@@ -39,7 +41,13 @@ function groupRepositories(
     if (!group) {
       group = {
         name,
-        counts: { failed: 0, warning: 0, 'not-run': 0, passed: 0 },
+        counts: {
+          failed: 0,
+          warning: 0,
+          'not-run': 0,
+          exception: 0,
+          passed: 0,
+        },
         worstRank: rank,
         matching: [],
       }
@@ -107,6 +115,7 @@ export class RepositoryMap extends LitElement {
       }
 
       p { margin: 0; }
+      .muted { color: var(--text-muted); }
     }
   `,
   ]
@@ -154,6 +163,7 @@ export class RepositoryMap extends LitElement {
                       showCounts
                         ? html`<p slot="count" class="counts">
                       ${statuses.map((status) => html`<span>${group.counts[status]} ${outcomeLabel(healthStatuses[status].outcome)}</span>`)}
+                      ${group.counts.exception > 0 ? html`<span class="muted">${group.counts.exception} ${group.counts.exception === 1 ? 'Exception' : 'Exceptions'}</span>` : nothing}
                     </p>`
                         : nothing
                     }

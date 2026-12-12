@@ -4,8 +4,8 @@ area: operations
 description: >-
   The dashboard answers which repositories need attention and why, and
   provides a link to each repository in the ledger overview (CON-0014).
-  The Repository health widget presents the four status counts in one compact
-  row that wraps as space runs out. At desktop widths Repository health,
+  The Repository health widget presents the four status counts and the
+  exceptions in one compact row that wraps as space runs out. At desktop widths Repository health,
   Needs attention and the Repository map stack in that order in the left
   column, and Recent activity occupies the right column. Needs attention
   precedes Recent activity and the Repository map in reading order. At
@@ -40,10 +40,21 @@ description: >-
   repository with monitoring mode lenient and a head without direct evidence
   (pending or overdue) counts by the verdict of its latest Check attestation.
   A reported FAIL or ERROR counts as failed and appears in Needs attention.
-  Otherwise the head counts as passed and stays out of Needs attention.
-  Never integrated repositories still count as failed. The health counts,
-  their previews, Needs attention, the Repository map and the repository list
-  health filter use this derivation.
+  Never integrated repositories still count as failed. Otherwise a pending
+  head counts as passed, since a pending head is no finding in any mode, and
+  an overdue head makes the repository an exception: a lenient repository
+  whose only finding is its overdue head, which the monitoring mode
+  suppresses. An exception is no Pass, appears in no Needs attention row
+  and carries no status colour. The four health counts plus the exceptions
+  add up to the repositories the dashboard shows. The health counts, the
+  exceptions, their previews, Needs attention, the Repository map and the
+  repository list health filter use this derivation.
+
+  The exceptions follow the four health counts as "N Exceptions" (singular
+  "1 Exception") in the same row, subdued against them. A nonzero count links
+  to the repository list under REQ-0039 filtered to exceptions and shows the
+  same preview as the other counts; a zero count is muted and offers no
+  preview.
 
   Each unframed count shows an outcome symbol and the count for its health group
   across the full overview as "N Fail", "N Warn", "N Not run" or "N Pass".
@@ -79,11 +90,13 @@ description: >-
   named organization has a heading below the map heading. When the overview
   has multiple owner groups, each visible section also shows counts by
   health across the full overview with the same count wording as the health
-  widget, and a missing owner is labeled "No organization". Sections
+  widget, and a missing owner is labeled "No organization". A section also
+  shows its exceptions after the counts when it has any. Sections
   are ordered by their worst health in the overview, then organization
   name. Within a section, chips are ordered by health severity, shortened
   repository name and platform. Text is compared by lower-cased code points,
-  with case-only ties broken by original code points. A recognized status
+  with case-only ties broken by original code points. An exception chip uses a neutral indicator and no
+  status colour and sorts between not run and passed. A recognized status
   query filters only the map and hides sections with no matching chips.
   An absent or unrecognized value leaves the map unfiltered. The map shows
   the first 10 matching sections and the first 24 matching chips per section.
@@ -100,6 +113,8 @@ description: >-
   touch tap open the preview. Its controls are keyboard accessible. A second
   tap follows the repository link, as in REQ-0017.
 
+  The preview of an exception also says that a finding is suppressed,
+  names the overdue step and shows the monitoring note.
   The preview shows the canonical name, the state and the check outcome when it differs
   from the chip's health label. It labels unmanaged repositories "Not managed" and
   shows "No evidence" when there is no check verdict. When present, check

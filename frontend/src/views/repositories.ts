@@ -22,7 +22,7 @@ import {
   healthStatuses,
   monitoringLabels,
   stateLabels,
-  type RepositoryHealth,
+  type DashboardHealth,
 } from '../repository-health'
 import { CockpitView } from './cockpit-view'
 import { noOrganization, releasePath } from './router'
@@ -31,7 +31,7 @@ interface RepositoryRow extends DataTableRow {
   name: string
   state: RepositoryOverviewEntry['state']
   monitoring: RepositoryOverviewEntry['monitoring']
-  health: RepositoryHealth
+  health: DashboardHealth
   organization: string
   archived: boolean
   statusRank: number
@@ -85,7 +85,7 @@ const filterFields: FilterField[] = [
     fixed: Object.keys(healthStatuses),
     label: (value) =>
       Object.hasOwn(healthStatuses, value)
-        ? outcomeLabel(healthStatuses[value as RepositoryHealth].outcome)
+        ? outcomeLabel(healthStatuses[value as DashboardHealth].outcome)
         : value,
   },
   {

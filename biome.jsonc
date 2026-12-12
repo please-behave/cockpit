@@ -292,6 +292,7 @@
       "includes": [
         "frontend/src/components/pb-tooltip.ts",
         "tools/preview/review-cases.mjs",
+        "tools/preview/review-monitoring-cases.mjs",
         "tools/preview/review-inventory.mjs"
       ],
       "linter": {
