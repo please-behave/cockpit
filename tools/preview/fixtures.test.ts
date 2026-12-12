@@ -537,14 +537,11 @@ test('pages the registered rules in ledger order and rejects invalid cursors', (
   const target = (before: unknown) =>
     everything(fixtureTargets.rules, { before: JSON.stringify(before) })
   const next = body<RegisteredRule[]>(target(cursor))
-  expect(id).toBe('sample-a')
-  expect(next.map((rule) => rule.id)).toEqual([
-    'sample-b',
-    'versioned-review',
-    'zebra',
-    'zsh',
-    'zsh',
-  ])
+  const all = body<RegisteredRule[]>(
+    everything(fixtureTargets.rules, { limit: '200' }),
+  )
+  expect(id).toBe(all[first.length - 1]!.id)
+  expect(next).toEqual(all.slice(first.length))
   expect([...first, ...next]).toEqual(
     body<RegisteredRule[]>(everything(fixtureTargets.rules, { limit: '200' })),
   )
@@ -555,7 +552,7 @@ test('pages the registered rules in ledger order and rejects invalid cursors', (
   for (const invalid of [
     { source, path, id },
     { ...cursor, id: 'missing' },
-    { ...cursor, version: '1.0' },
+    { ...cursor, version: version === '1.0' ? '2.0' : '1.0' },
     { ...cursor, scan: { ...scan, through: scan.through - 1 } },
     { ...cursor, scan: { ...scan, registrations: scan.registrations - 1 } },
   ]) {

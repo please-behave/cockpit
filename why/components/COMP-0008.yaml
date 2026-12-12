@@ -25,6 +25,7 @@ files:
   - frontend/src/components/pb-data-table.ts
   - frontend/src/components/pb-empty-state.ts
   - frontend/src/components/pb-error-state.ts
+  - frontend/src/components/pb-external-link.ts
   - frontend/src/components/pb-fact-chip.ts
   - frontend/src/components/pb-fact-strip.ts
   - frontend/src/components/pb-key-value.ts

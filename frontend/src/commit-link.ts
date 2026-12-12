@@ -2,8 +2,6 @@ const repository =
   /^github\.com\/(?<owner>[A-Za-z0-9_.-]+)\/(?<name>[A-Za-z0-9_.-]+)$/u
 const commitId = /^[0-9a-f]+$/iu
 const dots = /^\.+$/u
-const hostName =
-  /^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*$/u
 const unsafePathCharacter = /[%\\?#\s\u0000-\u001f\u007f]/u
 
 /**
@@ -28,21 +26,40 @@ export function commitUrl(
   return url && commitId.test(commit) ? `${url}/commit/${commit}` : undefined
 }
 
-// Rule sources are scheme-free Git identities. Only build HTTPS links from a host and repository path.
-export function repositoryUrl(source: string): string | undefined {
-  const [host = '', ...path] = source.split('/')
-  if (
-    !hostName.test(host) ||
-    path.length === 0 ||
-    path.some(
-      (part) =>
-        !part ||
-        part === '.' ||
-        part === '..' ||
-        unsafePathCharacter.test(part),
-    )
-  ) {
-    return undefined
+export interface RuleSourceLinks {
+  repository?: string
+  directory?: string
+  definition?: string
+}
+
+function repositoryRelativePath(path: string): string | undefined {
+  const parts = path.split('/')
+  return parts.every(
+    (part) => part && !dots.test(part) && !unsafePathCharacter.test(part),
+  )
+    ? parts.map(encodeURIComponent).join('/')
+    : undefined
+}
+
+/**
+ * Link targets of a rule at its registering commit. The directory and the
+ * definition need a validated GitHub source, a hexadecimal commit and a plain
+ * repository-relative path.
+ */
+export function ruleSourceLinks(
+  source: string,
+  path: string,
+  commit: string,
+): RuleSourceLinks {
+  const repositoryLink = githubRepositoryUrl(source)
+  const encodedPath = repositoryRelativePath(path)
+  if (!(repositoryLink && encodedPath && commitId.test(commit))) {
+    return repositoryLink ? { repository: repositoryLink } : {}
   }
-  return `https://${host}/${path.map(encodeURIComponent).join('/')}`
+  const directory = `${repositoryLink}/tree/${commit}/${encodedPath}`
+  return {
+    repository: repositoryLink,
+    directory,
+    definition: `${repositoryLink}/blob/${commit}/${encodedPath}/rule.toml`,
+  }
 }

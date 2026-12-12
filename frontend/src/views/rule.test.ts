@@ -2,7 +2,9 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { RegisteredRule, RegisteredVersion } from '../api/client'
 import { CockpitApp } from '../components/app'
 import type { DataTable } from '../components/pb-data-table'
+import type { FactStrip } from '../components/pb-fact-strip'
 import type { RuleSetChip } from '../components/pb-rule-set-chip'
+import type { Tooltip } from '../components/pb-tooltip'
 import type { RuleView } from './rule'
 import type { RulesView } from './rules'
 
@@ -92,7 +94,7 @@ afterEach(() => {
 })
 
 // @verifies REQ-0015, REQ-0026.
-test('links each Rule Set for the selected version and the repository for a local version', async () => {
+test('links each Rule Set for the selected version and shows no membership for a local version', async () => {
   const sets = [
     {
       source: identity.source,
@@ -143,10 +145,7 @@ test('links each Rule Set for the selected version and the repository for a loca
   selector.dispatchEvent(new Event('change', { bubbles: true }))
   await app.updateComplete
   await view.updateComplete
-  const repository = root.querySelector<HTMLAnchorElement>('.memberships a')!
-  expect(repository.href).toBe('https://github.com/team/catalog%2Bmore')
-  expect(repository.textContent).toBe('catalog+more')
-  expect(root.querySelector('.memberships pb-rule-set-chip')).toBeNull()
+  expect(root.querySelector('.memberships')).toBeNull()
 })
 
 // @verifies REQ-0004, REQ-0025, REQ-0026.
@@ -195,12 +194,22 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(root.querySelector('h1')?.classList.contains('assistive')).toBe(false)
   expect(
     [...root.children].slice(0, 4).map((element) => element.localName),
-  ).toEqual(['h1', 'p', 'pb-fact-strip', 'dl'])
+  ).toEqual(['h1', 'p', 'pb-fact-strip', 'p'])
   expect(root.querySelector('.introduction')?.textContent).toBe(markup)
   const facts = root.querySelector('pb-fact-strip')!.shadowRoot!
   expect(
     [...facts.querySelectorAll('dt')].map((term) => term.textContent),
-  ).toEqual(['Kind', 'Blocking', 'Registered'])
+  ).toEqual([
+    'Kind',
+    'Blocking',
+    'Registered',
+    'Repository',
+    'Path',
+    'Definition',
+    'Rule ID',
+    'Commit',
+    'Digest',
+  ])
   expect(
     [...facts.querySelectorAll('pb-badge')].map((badge) => [
       badge.textContent,
@@ -213,22 +222,16 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(
     facts.querySelector('pb-time')?.shadowRoot?.querySelector('time')?.dateTime,
   ).toBe('2026-11-22T09:00:00Z')
-  expect(
-    [...root.querySelectorAll('.identity dt')].map((term) => [
-      term.textContent,
-      term.nextElementSibling?.textContent?.trim(),
-    ]),
-  ).toEqual([
-    ['Repository', 'catalog+more'],
-    ['Path', identity.path],
-    ['Rule ID', identity.id],
-  ])
-  expect(
-    root
-      .querySelector('.identity pb-tooltip')
-      ?.shadowRoot?.querySelector('[role=tooltip]')
-      ?.textContent?.trim(),
-  ).toBe(identity.source)
+  expect(root.querySelector('.identity, code, .memberships')).toBeNull()
+  const fact = (term: string) =>
+    [...facts.querySelectorAll('dt')].find((dt) => dt.textContent === term)!
+      .nextElementSibling!
+  expect(facts.querySelector('pb-external-link')).toBeNull()
+  expect(fact('Rule ID').textContent?.trim()).toBe(identity.id)
+  expect(fact('Repository').textContent).toContain('catalog+more')
+  expect(fact('Digest').querySelector<Tooltip>('pb-tooltip')!.description).toBe(
+    'second',
+  )
   const select = root.querySelector('select')!
   expect(select.labels?.[0]?.textContent?.trim().split(/\s+/u)[0]).toBe(
     'Version',
@@ -306,7 +309,16 @@ test('opens a registered rule and shows the newest version and switches to an ol
   ).toEqual(['check'])
   expect(
     [...facts.querySelectorAll('dt')].map((term) => term.textContent),
-  ).toEqual(['Kind', 'Registered'])
+  ).toEqual([
+    'Kind',
+    'Registered',
+    'Repository',
+    'Path',
+    'Definition',
+    'Rule ID',
+    'Commit',
+    'Digest',
+  ])
   const first = fields()
   expect(first).toMatchObject({
     Description: 'First version',
@@ -347,7 +359,16 @@ test('uses the local ID and omits absent optional fields for an unnamed check', 
   const facts = root.querySelector('pb-fact-strip')!.shadowRoot!
   expect(
     [...facts.querySelectorAll('dt')].map((term) => term.textContent),
-  ).toEqual(['Kind', 'Registered'])
+  ).toEqual([
+    'Kind',
+    'Registered',
+    'Repository',
+    'Path',
+    'Definition',
+    'Rule ID',
+    'Commit',
+    'Digest',
+  ])
 })
 
 // @verifies REQ-0026, REQ-0027.
@@ -404,4 +425,86 @@ test('shows an escaped notice and defaults to the newest when the requested vers
   expect(root.querySelector('select')?.value).toBe('1.10')
   expect(root.querySelectorAll('article')).toHaveLength(1)
   expect(root.querySelector('img, [onerror]')).toBeNull()
+})
+
+// @verifies REQ-0026.
+test('shows plain text without links for a source outside GitHub', async () => {
+  const other = { ...history[1]!, source: 'gitlab.com/team/catalog' }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json([other])))
+  const app = open(
+    `/rules/detail?${new URLSearchParams({ ...identity, source: other.source })}`,
+  )
+  await app.updateComplete
+  const view = app.shadowRoot!.querySelector<RuleView>('pb-rule')!
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector('pb-fact-strip')).not.toBeNull(),
+  )
+  const strip = view.shadowRoot!.querySelector<FactStrip>('pb-fact-strip')!
+  await strip.updateComplete
+  const facts = strip.shadowRoot!
+  expect(facts.querySelector('pb-external-link')).toBeNull()
+  expect(facts.textContent).toContain(identity.path)
+  expect(facts.textContent).toContain('rule.toml')
+  expect(
+    facts.querySelector('pb-commit-link')!.shadowRoot!.querySelector('a'),
+  ).toBeNull()
+})
+
+// @verifies REQ-0026.
+test('links the repository, directory and definition at the commit of the selected version', async () => {
+  const source = 'github.com/team/catalog'
+  const path = 'checks/shell&tools'
+  const versions = history.map((version) => ({ ...version, source, path }))
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(versions)))
+  const app = open(
+    `/rules/detail?${new URLSearchParams({ source, path, id: identity.id })}`,
+  )
+  await app.updateComplete
+  const view = app.shadowRoot!.querySelector<RuleView>('pb-rule')!
+  const root = view.shadowRoot!
+  await vi.waitFor(() =>
+    expect(root.querySelector('pb-fact-strip')).not.toBeNull(),
+  )
+  const strip = root.querySelector<FactStrip>('pb-fact-strip')!
+  await strip.updateComplete
+  const links = () =>
+    [...strip.shadowRoot!.querySelectorAll('pb-external-link')].map((link) => {
+      const anchor = link.shadowRoot!.querySelector('a')!
+      return [anchor.href, anchor.target, anchor.getAttribute('aria-label')]
+    })
+  const commitLink = () =>
+    strip
+      .shadowRoot!.querySelector('pb-commit-link')!
+      .shadowRoot!.querySelector('a')!.href
+  const base = 'https://github.com/team/catalog'
+  const encoded = 'checks/shell%26tools'
+  const latest = 'b'.repeat(40)
+  expect(links().map(([href]) => href)).toEqual([
+    base,
+    `${base}/tree/${latest}/${encoded}`,
+    `${base}/blob/${latest}/${encoded}/rule.toml`,
+  ])
+  for (const [, target, label] of links()) {
+    expect(target).toBe('_blank')
+    expect(label).toMatch(/GitHub.*new tab/u)
+  }
+  expect(commitLink()).toBe(`${base}/commit/${latest}`)
+
+  const select = root.querySelector('select')!
+  select.value = '1.2'
+  select.dispatchEvent(new Event('change', { bubbles: true }))
+  await app.updateComplete
+  await view.updateComplete
+  await strip.updateComplete
+  const older = 'a'.repeat(40)
+  expect(links().map(([href]) => href)).toEqual([
+    base,
+    `${base}/tree/${older}/${encoded}`,
+    `${base}/blob/${older}/${encoded}/rule.toml`,
+  ])
+  expect(commitLink()).toBe(`${base}/commit/${older}`)
+  expect(
+    [...strip.shadowRoot!.querySelectorAll<Tooltip>('pb-tooltip')].at(-1)!
+      .description,
+  ).toBe('first')
 })

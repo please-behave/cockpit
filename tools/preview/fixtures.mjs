@@ -158,6 +158,15 @@ const rules = [
       name: `Sample rule ${number}`,
     })
   }),
+  rule('check', 'checks/c++&tools', 'encoded-path', ['1.0'], {
+    name: 'Rule in a path that needs encoding',
+    description: 'Its directory and definition links encode each path segment.',
+  }),
+  rule('check', 'checks/external', 'external-source', ['1.0'], {
+    source: 'gitlab.com/please-behave/rules',
+    name: 'Rule from a source outside GitHub',
+    description: 'Its repository, path and commit appear without links.',
+  }),
 ]
 
 function rule(
@@ -189,8 +198,8 @@ function rule(
 rules.find(([first]) => first.id === 'indentation-style')[0].description =
   'Rejects tabulator characters in source files.'
 
-const identity = (path, id, version) => ({
-  source: ruleSource,
+const identity = (path, id, version, source = ruleSource) => ({
+  source,
   path,
   id,
   ...(version ? { version } : {}),
@@ -2027,6 +2036,8 @@ export const reviewTargets = {
       'rule-with-a-very-long-identifier-that-needs-to-wrap-on-narrow-screens',
     ),
   )}`,
+  ruleEncoded: `/v1/rules/detail?${new URLSearchParams(identity('checks/c++&tools', 'encoded-path'))}`,
+  ruleExternal: `/v1/rules/detail?${new URLSearchParams(identity('checks/external', 'external-source', undefined, 'gitlab.com/please-behave/rules'))}`,
   ruleMissing: `/v1/rules/detail?${new URLSearchParams(missingRule)}`,
   ruleSet: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/baseline', 'baseline'))}`,
 }

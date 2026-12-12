@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { commitUrl, githubRepositoryUrl } from './commit-link'
+import { commitUrl, githubRepositoryUrl, ruleSourceLinks } from './commit-link'
 
 // @verifies REQ-0020.
 test.each([
@@ -41,4 +41,52 @@ test.each([
 test('builds no link for a commit that is not a hexadecimal id', () => {
   expect(commitUrl('github.com/acme/widget', '../../x')).toBeUndefined()
   expect(commitUrl('github.com/acme/widget', '')).toBeUndefined()
+})
+
+const commit = 'abc1234'
+const directory = `https://github.com/acme/widget/tree/${commit}`
+
+// @verifies REQ-0026.
+test('builds the repository, directory and definition links of a rule', () => {
+  expect(
+    ruleSourceLinks('github.com/acme/widget', 'checks/a&b+c', commit),
+  ).toEqual({
+    repository: 'https://github.com/acme/widget',
+    directory: `${directory}/checks/a%26b%2Bc`,
+    definition: `https://github.com/acme/widget/blob/${commit}/checks/a%26b%2Bc/rule.toml`,
+  })
+})
+
+// @verifies REQ-0026.
+test.each([
+  '',
+  '/checks',
+  'checks/',
+  'a//b',
+  'a/../b',
+  '.',
+  'a/./b',
+  'a b',
+  'a%2Fb',
+  'a?b',
+  'a#b',
+  'a\\b',
+])('links only the repository for the path %j', (path) => {
+  expect(ruleSourceLinks('github.com/acme/widget', path, commit)).toEqual({
+    repository: 'https://github.com/acme/widget',
+  })
+})
+
+// @verifies REQ-0026.
+test('links only the repository for a commit that is not hexadecimal', () => {
+  expect(ruleSourceLinks('github.com/acme/widget', 'checks', '../x')).toEqual({
+    repository: 'https://github.com/acme/widget',
+  })
+})
+
+// @verifies REQ-0026.
+test('builds no link for a source outside GitHub', () => {
+  expect(ruleSourceLinks('gitlab.com/acme/widget', 'checks', commit)).toEqual(
+    {},
+  )
 })

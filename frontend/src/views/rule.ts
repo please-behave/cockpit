@@ -1,14 +1,17 @@
 import { css, html, nothing, type CSSResult } from 'lit'
 import { registeredVersions, type RegisteredVersion } from '../api/client'
-import { repositoryUrl } from '../commit-link'
+import { ruleSourceLinks } from '../commit-link'
 import '../components/pb-badge'
+import '../components/pb-commit-link'
+import '../components/pb-external-link'
 import '../components/pb-fact-strip'
+import type { Fact } from '../components/pb-fact-strip'
 import { versionedName } from '../components/pb-rule-set-chip'
-import { shortName } from '../components/pb-short-name'
 import '../components/pb-time'
 import '../components/pb-tooltip'
 import '../components/pb-widget'
 import type { Widget } from '../components/pb-widget'
+import { repositoryReference } from '../components/repository-reference'
 import {
   blockingExplanations,
   explainValue,
@@ -37,6 +40,14 @@ const knowledgeFields = {
   references: 'References',
 } as const
 
+const digestPrefix = 7
+
+/** Keeps the scheme and the start of the hash; the tooltip holds the full value. */
+function shortDigest(digest: string) {
+  const cut = digest.lastIndexOf(':') + 1
+  return digest.slice(0, cut + digestPrefix)
+}
+
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined
 }
@@ -59,7 +70,13 @@ function knowledgeEntries(key: string, value: unknown) {
       const reason =
         key === 'conditions' ? text(item.rationale) : text(item.owner)
       return [
-        html`<li>${statement}${reason ? html`<div>${key === 'out_of_scope' ? 'Rule ' : ''}${reason}</div>` : nothing}</li>`,
+        html`<li>
+          ${statement}${
+            reason
+              ? html`<div>${key === 'out_of_scope' ? 'Rule ' : ''}${reason}</div>`
+              : nothing
+          }
+        </li>`,
       ]
     }
     const entry = text(item)
@@ -79,13 +96,81 @@ function knowledgeDocument(knowledge: Record<string, unknown> | undefined) {
       return []
     }
     return [
-      html`<div><dt>${label}</dt>
-      <dd class="plain-text">${paragraph ?? html`<ul>${entries}</ul>`}</dd></div>`,
+      html`<div>
+        <dt>${label}</dt>
+        <dd class="plain-text">
+          ${
+            paragraph ??
+            html`<ul>
+            ${entries}
+          </ul>`
+          }
+        </dd>
+      </div>`,
     ]
   })
   return sections.length > 0
-    ? html`<h3>Knowledge</h3><dl class="knowledge definitions meta-terms">${sections}</dl>`
+    ? html`<h3>Knowledge</h3>
+        <dl class="knowledge definitions meta-terms">${sections}</dl>`
     : nothing
+}
+
+function provenance(version: RegisteredVersion): Fact[] {
+  const { source, path, id, commit, digest } = version
+  const links = ruleSourceLinks(source, path, commit)
+  const shortCommit = Array.from(commit).slice(0, 7).join('')
+  return [
+    {
+      term: 'Repository',
+      description: html`${repositoryReference(source)}${
+        links.repository
+          ? html` <pb-external-link
+            .href=${links.repository}
+            text="GitHub"
+            .description=${`Repository ${source}`}
+          ></pb-external-link>`
+          : nothing
+      }`,
+    },
+    {
+      term: 'Path',
+      description: links.directory
+        ? html`<pb-external-link
+            .href=${links.directory}
+            .text=${path}
+            .description=${`Directory ${path} at commit ${shortCommit}`}
+          ></pb-external-link>`
+        : path,
+    },
+    {
+      term: 'Definition',
+      description: links.definition
+        ? html`<pb-external-link
+            .href=${links.definition}
+            text="rule.toml"
+            .description=${`rule.toml at commit ${shortCommit}`}
+          ></pb-external-link>`
+        : 'rule.toml',
+    },
+    { term: 'Rule ID', description: id },
+    {
+      term: 'Commit',
+      description: html`<pb-commit-link
+        github-only
+        .repository=${source}
+        .commit=${commit}
+      ></pb-commit-link>`,
+    },
+    {
+      term: 'Digest',
+      description: html`<pb-tooltip
+        text-value
+        .description=${digest}
+        .visibleText=${shortDigest(digest)}
+        >${shortDigest(digest)}</pb-tooltip
+      >`,
+    },
+  ]
 }
 
 export class RuleView extends CockpitView<RegisteredVersion[]> {
@@ -98,60 +183,70 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
     CockpitView.styles as CSSResult,
     versionSelectorStyles,
     css`
-    @layer components {
-      pb-widget { margin-block: var(--space-4); }
-      h3 { margin-block: 0; }
-      article > dl:first-child { margin-block-start: 0; }
-      dl { margin-block: var(--space-4); }
-      dl:last-child { margin-block-end: 0; }
-      dl > div + div { margin-block-start: var(--space-3); }
-      dd { margin-inline-start: 0; }
-      ul { margin-block: 0; padding-inline-start: var(--space-4); }
-      @media (min-width: 40rem) {
-        .knowledge > div {
-          display: grid;
-          grid-template-columns: 9rem minmax(0, 1fr);
-          column-gap: var(--space-4);
-          align-items: baseline;
+      @layer components {
+        pb-widget {
+          margin-block: var(--space-4);
+        }
+        h3 {
+          margin-block: 0;
+        }
+        article > dl:first-child {
+          margin-block-start: 0;
+        }
+        dl {
+          margin-block: var(--space-4);
+        }
+        dl:last-child {
+          margin-block-end: 0;
+        }
+        dl > div + div {
+          margin-block-start: var(--space-3);
+        }
+        dd {
+          margin-inline-start: 0;
+        }
+        ul {
+          margin-block: 0;
+          padding-inline-start: var(--space-4);
+        }
+        @media (min-width: 40rem) {
+          .knowledge > div {
+            display: grid;
+            grid-template-columns: 9rem minmax(0, 1fr);
+            column-gap: var(--space-4);
+            align-items: baseline;
+          }
+        }
+
+        .plain-text {
+          white-space: pre-wrap;
+        }
+        .prompt {
+          margin-block-start: var(--space-1);
+          padding: var(--space-3);
+        }
+        .introduction {
+          overflow-wrap: anywhere;
+        }
+        pb-fact-strip {
+          margin-block-start: var(--space-4);
+        }
+
+        .memberships {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-2);
+        }
+
+        .memberships dd {
+          display: flex;
+          flex-wrap: wrap;
+          gap: var(--space-2);
+          min-inline-size: 0;
         }
       }
-
-      .plain-text { white-space: pre-wrap; }
-      .prompt {
-        margin-block-start: var(--space-1);
-        padding: var(--space-3);
-      }
-      .introduction { overflow-wrap: anywhere; }
-      pb-fact-strip { margin-block-start: var(--space-4); }
-
-      .identity {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-3) var(--space-6);
-        overflow-wrap: anywhere;
-      }
-
-      .memberships {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-2);
-      }
-
-      .memberships dd {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-2);
-        min-inline-size: 0;
-      }
-
-      .identity > div {
-        flex: 1 1 10rem;
-        min-inline-size: 0;
-        margin: 0;
-      }
-    }
-  `,
+    `,
   ]
 
   declare search: string
@@ -193,32 +288,40 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
     const requested = this.requestedVersion
     return html`
       ${selected ? this.summary(selected) : nothing}
-      <p>${
-        this.origin
-          ? html`<a href=${this.origin.attestationPath} @click=${followHistoryBack}>Back to attestation</a>`
-          : html`<a data-route href="/rules">Back to registered rules</a>`
-      }</p>
+      <p>
+        ${
+          this.origin
+            ? html`<a
+              href=${this.origin.attestationPath}
+              @click=${followHistoryBack}
+              >Back to attestation</a
+            >`
+            : html`<a data-route href="/rules">Back to registered rules</a>`
+        }
+      </p>
       ${
         selected && versions
           ? html`
-        ${
-          requested !== null && selected.version !== requested
-            ? html`<p>Version <code>${requested}</code> is unavailable.</p>`
-            : nothing
-        }
-        ${versionSelector(this, versions, selected)}
-        ${this.version(selected, requested, selected === latest)}
-      `
+            ${
+              requested !== null && selected.version !== requested
+                ? html`<p>Version <code>${requested}</code> is unavailable.</p>`
+                : nothing
+            }
+            ${versionSelector(this, versions, selected)}
+            ${this.version(selected, requested, selected === latest)}
+          `
           : nothing
       }
     `
   }
 
   private summary(version: RegisteredVersion) {
-    const facts = [
+    const facts: Fact[] = [
       {
         term: 'Kind',
-        description: html`<pb-badge tone=${version.kind}>${version.kind}</pb-badge>`,
+        description: html`<pb-badge tone=${version.kind}
+          >${version.kind}</pb-badge
+        >`,
       },
     ]
     if (version.kind === 'review') {
@@ -227,48 +330,43 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
         description: this.blockingBadge(version.blocking),
       })
     }
-    facts.push({
-      term: 'Registered',
-      description: html`<pb-time .value=${version.registered_at}></pb-time>`,
-    })
+    facts.push(
+      {
+        term: 'Registered',
+        description: html`<pb-time .value=${version.registered_at}></pb-time>`,
+      },
+      ...provenance(version),
+    )
 
     return html`
-      ${version.description ? html`<p class="introduction plain-text">${version.description}</p>` : nothing}
+      ${
+        version.description
+          ? html`<p class="introduction plain-text">${version.description}</p>`
+          : nothing
+      }
       <pb-fact-strip .items=${facts}></pb-fact-strip>
-      <dl class="identity definitions meta">
-        <div><dt>Repository</dt><dd>
-          <pb-tooltip text-value hint .description=${version.source} .visibleText=${shortName(version.source)}><code>${shortName(version.source)}</code></pb-tooltip>
-        </dd></div>
-        <div><dt>Path</dt><dd><code>${version.path}</code></dd></div>
-        <div><dt>Rule ID</dt><dd><code>${version.id}</code></dd></div>
-      </dl>
       ${this.memberships(version)}
     `
   }
 
   private memberships(version: RegisteredVersion) {
     const sets = version.rule_sets ?? []
-    const repository = repositoryUrl(version.source)
+    if (sets.length === 0) {
+      return nothing
+    }
     return html`
       <dl class="memberships definitions">
         <dt>Part of</dt>
-        <dd>${
-          sets.length > 0
-            ? sets.map(
-                (set) => html`
-          <pb-rule-set-chip .label=${versionedName(set.name || set.id, set.version)}
-            .href=${ruleSetPath(set, set.version)}></pb-rule-set-chip>
-        `,
-              )
-            : html`<pb-badge>${
-                repository
-                  ? html`<pb-tooltip text-value external-trigger .description=${version.source}
-            .visibleText=${shortName(version.source)}>
-            <a href=${repository} aria-label=${version.source}>${shortName(version.source)}</a>
-          </pb-tooltip>`
-                  : version.source
-              }</pb-badge>`
-        }</dd>
+        <dd>
+          ${sets.map(
+            (set) => html`
+              <pb-rule-set-chip
+                .label=${versionedName(set.name || set.id, set.version)}
+                .href=${ruleSetPath(set, set.version)}
+              ></pb-rule-set-chip>
+            `,
+          )}
+        </dd>
       </dl>
     `
   }
@@ -276,7 +374,9 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
   private blockingBadge(blocking: boolean | undefined) {
     const label = blocking ? 'Blocking' : 'Non-blocking'
     return explainValue(
-      html`<pb-badge tone=${blocking ? 'blocking' : 'neutral'}>${label}</pb-badge>`,
+      html`<pb-badge tone=${blocking ? 'blocking' : 'neutral'}
+        >${label}</pb-badge
+      >`,
       blockingExplanations,
       label,
     )
@@ -288,22 +388,60 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
     latest: boolean,
   ) {
     return html`
-      <pb-widget .heading=${`Version ${version.version}`} ?accent=${latest}
-        ?data-requested-version=${version.version === requested}>
+      <pb-widget
+        .heading=${`Version ${version.version}`}
+        ?accent=${latest}
+        ?data-requested-version=${version.version === requested}
+      >
         ${latest ? html`<pb-badge slot="metadata">Latest</pb-badge>` : nothing}
         <article>
           <dl class="definitions">
-            ${version.name ? html`<div><dt>Name</dt><dd class="plain-text">${versionedName(version.name, version.version)}</dd></div>` : nothing}
-            <div><dt>Kind</dt><dd><pb-badge tone=${version.kind}>${version.kind}</pb-badge></dd></div>
-            <div><dt>Registered</dt><dd><pb-time .value=${version.registered_at}></pb-time></dd></div>
-            ${version.owner === undefined ? nothing : html`<div><dt>Owner</dt><dd class="plain-text">${version.owner}</dd></div>`}
-            ${version.description ? html`<div><dt>Description</dt><dd class="plain-text">${version.description}</dd></div>` : nothing}
+            ${
+              version.name
+                ? html`<div>
+                  <dt>Name</dt>
+                  <dd class="plain-text">
+                    ${versionedName(version.name, version.version)}
+                  </dd>
+                </div>`
+                : nothing
+            }
+            <div>
+              <dt>Kind</dt>
+              <dd><pb-badge tone=${version.kind}>${version.kind}</pb-badge></dd>
+            </div>
+            <div>
+              <dt>Registered</dt>
+              <dd><pb-time .value=${version.registered_at}></pb-time></dd>
+            </div>
+            ${
+              version.owner === undefined
+                ? nothing
+                : html`<div>
+                  <dt>Owner</dt>
+                  <dd class="plain-text">${version.owner}</dd>
+                </div>`
+            }
+            ${
+              version.description
+                ? html`<div>
+                  <dt>Description</dt>
+                  <dd class="plain-text">${version.description}</dd>
+                </div>`
+                : nothing
+            }
             ${
               version.kind === 'review'
                 ? html`
-              <div><dt>Blocking</dt><dd>${this.blockingBadge(version.blocking)}</dd></div>
-              <div><dt>Prompt</dt><dd class="prompt panel plain-text">${version.prompt}</dd></div>
-            `
+                  <div>
+                    <dt>Blocking</dt>
+                    <dd>${this.blockingBadge(version.blocking)}</dd>
+                  </div>
+                  <div>
+                    <dt>Prompt</dt>
+                    <dd class="prompt panel plain-text">${version.prompt}</dd>
+                  </div>
+                `
                 : nothing
             }
           </dl>

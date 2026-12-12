@@ -1,5 +1,6 @@
 import { css, html, LitElement, type TemplateResult } from 'lit'
 import { linkStyles } from '../styles/links'
+import { repositoryReferenceStyles } from './repository-reference'
 
 export interface Fact {
   term: string | TemplateResult
@@ -11,6 +12,7 @@ export class FactStrip extends LitElement {
 
   static override styles = css`
     ${linkStyles}
+    ${repositoryReferenceStyles}
 
     @layer components {
       :host {
