@@ -7,7 +7,11 @@ description: >-
   deployment are. The table shows one row per repository returned by CON-0014
   and uses that response alone. It links the shortened name under REQ-0017 to
   the repository page under REQ-0033. The status uses the dashboard health
-  derivation of REQ-0019. The latest release shows the reported version and
+  derivation of REQ-0019. The last evidence column follows the status and shows
+  the relative time at which the ledger received the repository's newest
+  attestation at check across all commits, labeled as reported, with the exact
+  local time in an accessible popup, or a dash when the repository has no such
+  evidence. The latest release shows the reported version and
   links to that release. The latest deployment shows its target name with
   the owner and full name available in a tooltip.
   Both show the relative receipt time after the value on the same line, so
@@ -15,8 +19,8 @@ description: >-
   so that its end stays visible. Missing releases or deployments are marked with
   a dash. The table follows REQ-0018 and is initially sorted alphabetically
   by the displayed name with the canonical name breaking ties. Viewers can
-  sort by repository name, status severity, release receipt time or deployment
-  receipt time. The view requests the overview with archived repositories
+  sort by repository name, status severity, last evidence time, release receipt
+  time or deployment receipt time. The view requests the overview with archived repositories
   included. The shared filter bar of REQ-0036 searches the repository name as
   the viewer types in the browser over the loaded overview and offers the
   filters status, health, organization, monitoring and archived. Status matches

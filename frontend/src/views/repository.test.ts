@@ -274,17 +274,17 @@ test('shows each current target with its release or commit and reported evidence
   ).toBe(true)
 
   const [, missingRelease] = rows
-  expect(missingRelease!.cells[2]!.textContent?.trim()).toMatch(
+  expect(missingRelease!.cells[3]!.textContent?.trim()).toMatch(
     /^unrecorded-<img/u,
   )
-  expect(missingRelease!.cells[2]!.querySelector('a, img')).toBeNull()
+  expect(missingRelease!.cells[3]!.querySelector('a, img')).toBeNull()
   expect(missingRelease!.querySelector('pb-rule-set-summary')).toHaveProperty(
     'sets',
     [],
   )
   const [, , missingEvidence] = rows
   const commit =
-    missingEvidence!.cells[2]!.querySelector<CommitLink>('pb-commit-link')!
+    missingEvidence!.cells[3]!.querySelector<CommitLink>('pb-commit-link')!
   await commit.updateComplete
   expect(commit.commit).toBe('9'.repeat(40))
   expect(commit.shadowRoot?.querySelector('code')?.textContent).toBe('9999999')

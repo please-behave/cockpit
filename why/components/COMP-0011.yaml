@@ -19,6 +19,7 @@ files:
   - frontend/src/views/releases.ts
   - frontend/src/views/repositories.ts
   - frontend/src/views/repository.ts
+  - frontend/src/views/sender.ts
 depends_on:
   - COMP-0005
   - COMP-0006

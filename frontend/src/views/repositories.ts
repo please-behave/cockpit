@@ -35,6 +35,7 @@ interface RepositoryRow extends DataTableRow {
   organization: string
   archived: boolean
   statusRank: number
+  evidenceAt: number
   releasedAt: number
   deployedAt: number
 }
@@ -46,7 +47,7 @@ function compareNames(left: RepositoryRow, right: RepositoryRow) {
 const columns: DataTableColumn<RepositoryRow>[] = [
   {
     label: 'Repository',
-    share: 38,
+    share: 30,
     compare: compareNames,
     sorted: 'ascending',
   },
@@ -57,13 +58,18 @@ const columns: DataTableColumn<RepositoryRow>[] = [
     filterKey: 'status',
   },
   {
+    label: 'Last evidence reported',
+    share: 18,
+    compare: (a, b) => a.evidenceAt - b.evidenceAt,
+  },
+  {
     label: 'Latest release',
-    share: 24,
+    share: 20,
     compare: (a, b) => a.releasedAt - b.releasedAt,
   },
   {
     label: 'Latest deployment',
-    share: 24,
+    share: 18,
     compare: (a, b) => a.deployedAt - b.deployedAt,
   },
 ]
@@ -156,11 +162,17 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
       status: { value: entry.state, label: stateLabels[entry.state] },
     },
     statusRank: status.rank,
+    evidenceAt: receiptTime(
+      entry.last_evidence_at ? { received_at: entry.last_evidence_at } : null,
+    ),
     releasedAt: receiptTime(release),
     deployedAt: receiptTime(deployment),
     cells: [
       repositoryReference(repository, { showOwner: false }),
       html`<pb-status-pill .status=${status.outcome}></pb-status-pill>`,
+      entry.last_evidence_at
+        ? html`<pb-relative-time .value=${entry.last_evidence_at}></pb-relative-time>`
+        : '—',
       release
         ? stamp(
             html`<pb-tooltip text-value external-trigger .description=${release.version}>

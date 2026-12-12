@@ -76,7 +76,7 @@ test.each([
   [
     'deployment version link',
     repositoryDeploymentTable([deployment]),
-    2,
+    3,
     release.version,
   ],
   [
@@ -84,7 +84,7 @@ test.each([
     repositoryDeploymentTable([
       { ...deployment, state: 'release_not_recorded', commit: null },
     ]),
-    2,
+    3,
     release.version,
   ],
   [

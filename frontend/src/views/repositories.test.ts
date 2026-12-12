@@ -4,6 +4,7 @@ import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview, RepositoryOverviewEntry } from '../api/client'
 import type { DataTable } from '../components/pb-data-table'
 import type { FilterBar } from '../components/pb-filter-bar'
+import type { RelativeTime } from '../components/pb-relative-time'
 import { NeedsAttention } from '../components/pb-needs-attention'
 import { RepositoryMap } from '../components/pb-repository-map'
 import { ownerName } from '../components/pb-short-name'
@@ -47,6 +48,8 @@ test('lists all overview entries in name order and sorts within the same data', 
     initialNames.toSorted((a, b) => a.localeCompare(b)),
   )
   expect(rows()).toHaveLength(listed.length)
+  expect(listed.some((entry) => entry.last_evidence_at)).toBe(true)
+  expect(listed.some((entry) => !entry.last_evidence_at)).toBe(true)
   for (const entry of listed) {
     const row = rows().find(
       (row) =>
@@ -57,20 +60,28 @@ test('lists all overview entries in name order and sorts within the same data', 
       repositoryPath(entry.repository),
     )
     expect(row.querySelector('.repository-prefix')).toBeNull()
+    const evidence = row.cells[2]!
+    if (entry.last_evidence_at) {
+      expect(
+        evidence.querySelector<RelativeTime>('pb-relative-time')!.value,
+      ).toBe(entry.last_evidence_at)
+    } else {
+      expect(evidence.textContent).toBe('—')
+    }
     if (entry.latest_release) {
-      expect(row.cells[2]!.querySelector('a')?.getAttribute('href')).toBe(
+      expect(row.cells[3]!.querySelector('a')?.getAttribute('href')).toBe(
         releasePath(entry.repository, entry.latest_release.version),
       )
     } else {
-      expect(row.cells[2]!.textContent).toBe('—')
+      expect(row.cells[3]!.textContent).toBe('—')
     }
     expect(
       (
-        row.cells[3]!.querySelector('.stamp-value') ?? row.cells[3]!
+        row.cells[4]!.querySelector('.stamp-value') ?? row.cells[4]!
       ).textContent?.trim(),
     ).toBe(entry.latest_deployment?.name ?? '—')
     if (entry.latest_deployment) {
-      expect(row.cells[3]!.querySelector('br')).toBeNull()
+      expect(row.cells[4]!.querySelector('br')).toBeNull()
     }
   }
 
@@ -78,6 +89,7 @@ test('lists all overview entries in name order and sorts within the same data', 
   expect(buttons.map((button) => button.textContent?.trim())).toEqual([
     'Repository',
     'Status',
+    'Last evidence reported',
     'Latest release',
     'Latest deployment',
   ])
@@ -94,8 +106,9 @@ test('lists all overview entries in name order and sorts within the same data', 
   expect([...new Set(statuses())]).toEqual(['FAIL', 'WARN', 'NOT_RUN', 'PASS'])
 
   for (const [index, fact] of [
-    [2, 'latest_release'],
-    [3, 'latest_deployment'],
+    [2, 'last_evidence_at'],
+    [3, 'latest_release'],
+    [4, 'latest_deployment'],
   ] as const) {
     buttons[index]!.click()
     await table().updateComplete
@@ -104,7 +117,8 @@ test('lists all overview entries in name order and sorts within the same data', 
       const entry = overview.repositories.find(
         (entry) => entry.repository === repository,
       )!
-      const date = entry[fact]?.received_at
+      const value = entry[fact]
+      const date = typeof value === 'string' ? value : value?.received_at
       return date ? Date.parse(date) : Number.MIN_SAFE_INTEGER
     })
     expect(received).toEqual(received.toSorted((a, b) => a - b))

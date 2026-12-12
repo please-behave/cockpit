@@ -6,12 +6,18 @@ const visibleText = /\S/u
 /** Query each open root once, without mixing selectors across shadow boundaries. */
 export function queryDeep(root, selector) {
   const matches = [...root.querySelectorAll(selector)]
+  const nested = []
   if (root.shadowRoot) {
-    matches.push(...queryDeep(root.shadowRoot, selector))
+    nested.push(root.shadowRoot)
   }
   for (const element of root.querySelectorAll('*')) {
     if (element.shadowRoot) {
-      matches.push(...queryDeep(element.shadowRoot, selector))
+      nested.push(element.shadowRoot)
+    }
+  }
+  for (const shadowRoot of nested) {
+    for (const match of queryDeep(shadowRoot, selector)) {
+      matches.push(match)
     }
   }
   return matches

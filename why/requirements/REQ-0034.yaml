@@ -20,7 +20,13 @@ description: >-
   including "No evidence" for a known commit without evidence, or
   "Release not recorded" for an unresolved version, each with text and an icon.
   The row identity and evidence are the first two columns and fit without
-  horizontal scrolling at 320 and 640 CSS pixels. Cells in each row share a
+  horizontal scrolling at 320 and 640 CSS pixels. The Sender column follows
+  them and shows the sender as plain text with its authentication method, using
+  the labels and the API key presentation of REQ-0032: for an API key, the
+  warning status and an icon, with the statement that the sender is self-asserted
+  and the key is not bound to the repository as its explanation in a popup. The
+  filters of the shared filter bar include the authentication method, and the
+  sender cell offers a filter button for it. Cells in each row share a
   baseline. A Rule Set summary shows the number of completed Rule Sets
   and opens a preview with a linked "Name · major.minor" chip for each set's
   bound version.

@@ -23,6 +23,7 @@ import {
   targetKey,
   targetLabel,
 } from './deployment-table'
+import { authMethodLabels } from './sender'
 
 type GroupBy = 'target' | 'repository'
 
@@ -63,6 +64,12 @@ function deploymentFilters(entries: Deployment[]): FilterField[] {
       ),
     },
     { key: 'evidence', fixed: statuses, label: outcomeLabel },
+    {
+      key: 'authentication',
+      fixed: Object.keys(authMethodLabels),
+      label: (value) =>
+        authMethodLabels[value as keyof typeof authMethodLabels] ?? value,
+    },
   ]
 }
 
@@ -197,6 +204,7 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
     const targets = filterValues(chips, 'target')
     const repositories = filterValues(chips, 'repository')
     const evidence = filterValues(chips, 'evidence')
+    const authentication = filterValues(chips, 'authentication')
     const terms = searchTerms(query)
     const hasSelection =
       this.groupBy !== 'target' || chips.length > 0 || terms.length > 0
@@ -206,6 +214,7 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
           matchesFilter(targets, targetKey(entry.target)) &&
           matchesFilter(repositories, entry.repository) &&
           matchesFilter(evidence, evidenceStatus(entry)) &&
+          matchesFilter(authentication, entry.auth_method) &&
           (terms.length === 0 || matchesDeployment(terms, entry)),
       )
       .sort(

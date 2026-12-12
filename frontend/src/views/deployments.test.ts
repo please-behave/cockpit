@@ -7,6 +7,7 @@ import type { CommitLink } from '../components/pb-commit-link'
 import type { DataTable } from '../components/pb-data-table'
 import type { FilterBar } from '../components/pb-filter-bar'
 import type { RelativeTime } from '../components/pb-relative-time'
+import type { Tooltip } from '../components/pb-tooltip'
 import type { RuleSetChip } from '../components/pb-rule-set-chip'
 import type { RuleSetSummary } from '../components/pb-rule-set-summary'
 import type { StatusPill } from '../components/pb-status-pill'
@@ -85,6 +86,7 @@ test('shows all pages grouped by target with the worst evidence first', async ()
   ).toEqual([
     'Repository',
     'Evidence',
+    'Sender',
     'Version or commit',
     'Reported',
     'Completed Rule Sets',
@@ -122,14 +124,14 @@ test('shows all pages grouped by target with the worst evidence first', async ()
     ),
   ).toBe(true)
   expect(
-    rows(root).some((row) => row.cells[2]!.textContent!.includes('<img')),
+    rows(root).some((row) => row.cells[3]!.textContent!.includes('<img')),
   ).toBe(true)
   expect(grid.querySelector('img')).toBeNull()
   const pass = group!.rows[group!.rows.length - 1]
   expect(pass!.cells[0]!.querySelector('a')?.getAttribute('href')).toBe(
     repositoryPath(repository),
   )
-  expect(pass!.cells[2]!.querySelector('a')?.getAttribute('href')).toBe(
+  expect(pass!.cells[3]!.querySelector('a')?.getAttribute('href')).toBe(
     releasePath(repository, '2.0'),
   )
   const summary = pass!.querySelector<RuleSetSummary>('pb-rule-set-summary')!
@@ -157,13 +159,13 @@ test('shows all pages grouped by target with the worst evidence first', async ()
     commit.commit.slice(0, 7),
   )
   const missing = rows(root).find(
-    (row) => row.cells[2]!.textContent?.trim() === 'v3.0',
+    (row) => row.cells[3]!.textContent?.trim() === 'v3.0',
   )!
   expect(missing.querySelector('pb-status-pill')).toHaveProperty(
     'status',
     'release not recorded',
   )
-  expect(missing.cells[2]!.querySelector('a')).toBeNull()
+  expect(missing.cells[3]!.querySelector('a')).toBeNull()
   expect(missing.querySelector('pb-rule-set-summary')).toHaveProperty(
     'sets',
     [],
@@ -184,6 +186,46 @@ test('shows all pages grouped by target with the worst evidence first', async ()
       pill.shadowRoot?.querySelector('pb-icon')?.getAttribute('name'),
     ).toBe(icon)
   }
+})
+
+test('shows the sender with its authentication method and explains an API key', async () => {
+  mockPreview()
+  const { root } = await open()
+  await vi.waitFor(() =>
+    expect(rows(root)).toHaveLength(fixtureCounts.deployments),
+  )
+  const senders = rows(root).map((row) => row.cells[2]!)
+  const oidc = senders.find((cell) =>
+    cell.textContent!.includes('GitHub OIDC'),
+  )!
+  expect(oidc.querySelector('pb-status-pill')).toBeNull()
+  const apiKey = senders.find((cell) => cell.querySelector('pb-tooltip'))!
+  expect(apiKey.querySelector('pb-status-pill')).toHaveProperty(
+    'status',
+    'API key',
+  )
+  const tooltip = apiKey.querySelector<Tooltip>('pb-tooltip')!
+  await tooltip.updateComplete
+  expect(
+    tooltip.shadowRoot!.querySelector('[role="tooltip"]')?.textContent?.trim(),
+  ).toBe(
+    'The sender is self-asserted: an API key is not bound to the repository.',
+  )
+  expect(senders.every((cell) => cell.textContent!.trim() !== '')).toBe(true)
+})
+
+test('filters deployments by authentication method', async () => {
+  mockPreview()
+  const { root } = await open('?authentication=api_key')
+  await vi.waitFor(() => expect(rows(root).length).toBeGreaterThan(0))
+  expect(
+    rows(root).every(
+      (row) =>
+        row.cells[2]!.querySelector<StatusPill>('pb-status-pill')?.status ===
+        'API key',
+    ),
+  ).toBe(true)
+  expect(rows(root).length).toBeLessThan(fixtureCounts.deployments)
 })
 
 // @verifies REQ-0036.

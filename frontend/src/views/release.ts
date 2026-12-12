@@ -1,5 +1,5 @@
 import { css, html, nothing, type CSSResult } from 'lit'
-import { getRelease, type AuthMethod, type ReleaseDetail } from '../api/client'
+import { getRelease, type ReleaseDetail } from '../api/client'
 import '../components/pb-commit-link'
 import '../components/pb-key-value'
 import '../components/pb-status-pill'
@@ -12,23 +12,7 @@ import { versionedName } from '../components/pb-rule-set-chip'
 import '../components/pb-widget'
 import { CockpitView } from './cockpit-view'
 import { repositoryPath, rulePath, ruleSetPath } from './router'
-
-const methods: Record<AuthMethod, string> = {
-  api_key: 'API key',
-  github_oidc: 'GitHub OIDC',
-}
-
-function sender({ sender: identity, auth_method }: ReleaseDetail) {
-  return html`
-    <div>${identity}</div>
-    ${
-      auth_method === 'api_key'
-        ? html`<div><pb-status-pill status="API key"></pb-status-pill></div>
-        <div>The sender is self-asserted: an API key is not bound to the repository.</div>`
-        : html`<div>${methods[auth_method]}</div>`
-    }
-  `
-}
+import { senderDetail } from './sender'
 
 function ruleSets({ rule_sets }: NonNullable<ReleaseDetail['evidence']>) {
   if (rule_sets.length === 0) {
@@ -136,7 +120,10 @@ export class ReleaseView extends CockpitView<ReleaseDetail> {
             term: 'Reported',
             description: html`<pb-relative-time .value=${release.received_at}></pb-relative-time>`,
           },
-          { term: 'Sender', description: sender(release) },
+          {
+            term: 'Sender',
+            description: senderDetail(release.sender, release.auth_method),
+          },
         ]
       : []
     return html`

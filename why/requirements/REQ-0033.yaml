@@ -23,7 +23,8 @@ description: >-
   The Deployments section reads all pages of current deployments through
   CON-0013 filtered by the exact canonical name. Its table shows one row per
   target owner and name, using the reference, release link when recorded, receipt
-  time, reported evidence status and Rule Set summary of REQ-0034.
+  time, reported evidence status, sender with its authentication method and Rule
+  Set summary of REQ-0034.
   Rows needing attention appear first and healthy rows are muted. The section
   shows the first ten rows. When more than ten exist, a "See all deployments"
   link below the table opens the Deployments tab filtered to this repository.

@@ -17,6 +17,7 @@ import '../components/pb-rule-set-summary'
 import { outcomeLabel } from '../components/pb-status-pill'
 import '../components/pb-tooltip'
 import { releasePath } from './router'
+import { authMethodLabels, compareAuthMethods, senderCell } from './sender'
 
 export const statuses = [
   'ERROR',
@@ -76,13 +77,21 @@ type DeploymentRow = DataTableRow & { entry: Deployment }
 const facts: DataTableColumn<DeploymentRow>[] = [
   {
     label: 'Evidence',
-    share: 14,
+    share: 12,
     filterKey: 'evidence',
     compare: (a, b) => compareEvidence(a.entry, b.entry),
   },
   {
+    label: 'Sender',
+    share: 14,
+    filterKey: 'authentication',
+    compare: (a, b) =>
+      compareAuthMethods(a.entry.auth_method, b.entry.auth_method) ||
+      a.entry.sender.localeCompare(b.entry.sender),
+  },
+  {
     label: 'Version or commit',
-    share: 20,
+    share: 18,
     compare: (a, b) => compareDeploymentReference(a.entry, b.entry),
   },
   {
@@ -93,7 +102,7 @@ const facts: DataTableColumn<DeploymentRow>[] = [
   },
   {
     label: 'Completed Rule Sets',
-    share: 14,
+    share: 12,
     compare: (a, b) =>
       compareRuleSets(
         a.entry.evidence?.completed_rule_sets ?? [],
@@ -106,7 +115,7 @@ const columns: Record<Identity, DataTableColumn<DeploymentRow>[]> = {
   repository: [
     {
       label: 'Repository',
-      share: 40,
+      share: 32,
       filterKey: 'repository',
       compare: (a, b) => a.entry.repository.localeCompare(b.entry.repository),
     },
@@ -115,7 +124,7 @@ const columns: Record<Identity, DataTableColumn<DeploymentRow>[]> = {
   target: [
     {
       label: 'Target',
-      share: 40,
+      share: 32,
       filterKey: 'target',
       compare: (a, b) => compareTargets(a.entry, b.entry),
     },
@@ -160,6 +169,10 @@ function deploymentRow(
             },
             repository: { value: entry.repository },
             evidence: { value: status, label: outcomeLabel(status) },
+            authentication: {
+              value: entry.auth_method,
+              label: authMethodLabels[entry.auth_method],
+            },
           },
         }
       : {}),
@@ -168,6 +181,7 @@ function deploymentRow(
         ? textWithPreview(targetLabel(entry.target))
         : repositoryReference(entry.repository),
       html`<pb-status-pill .status=${evidenceStatus(entry)}></pb-status-pill>`,
+      senderCell(entry.sender, entry.auth_method),
       deploymentReference(entry),
       html`<pb-relative-time .value=${entry.received_at}></pb-relative-time>`,
       html`<pb-rule-set-summary .sets=${entry.evidence?.completed_rule_sets ?? []}></pb-rule-set-summary>`,
