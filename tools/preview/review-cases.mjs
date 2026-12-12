@@ -188,6 +188,13 @@ const cases = [
     'Direct and linked attestation entries and their rule result rows',
   ],
   [
+    'Commit detail (verification)',
+    reviewTargets.commitVerification.slice(3),
+    'pb-commit',
+    tableRows,
+    'Rule result rows that are verified, unregistered and mismatching',
+  ],
+  [
     'Commit detail (unknown)',
     reviewTargets.commitUnknown.slice(3),
     'pb-commit',

@@ -521,6 +521,38 @@ details.set(directCommitAttestation.id, {
   results: directCommitEntry.results,
 })
 
+const verificationCommitId = sha('d')
+const verificationCommitEntry = {
+  repository: commitRepository,
+  commit: verificationCommitId,
+  points: ['check'],
+  overall: 'PASS',
+  results: [
+    verifiedResults[0],
+    mismatchedResult,
+    result(
+      'run-6',
+      'check',
+      'PASS',
+      {
+        source: commitRepository,
+        path: 'checks/unknown',
+        id: 'unregistered-rule',
+      },
+      { status: 'unverified', reason: 'unregistered' },
+    ),
+  ],
+}
+const verificationCommitAttestation = summarize(
+  verificationCommitEntry,
+  uuid(total + 2),
+  now,
+)
+details.set(verificationCommitAttestation.id, {
+  ...verificationCommitAttestation,
+  results: verificationCommitEntry.results,
+})
+
 function commitDetail(params) {
   const repository = params.get('repository')
   const commit = params.get('commit')
@@ -533,7 +565,11 @@ function commitDetail(params) {
   ) {
     return code(400, 'invalid_query')
   }
-  const matches = [directCommitAttestation, ...history].filter(
+  const matches = [
+    directCommitAttestation,
+    verificationCommitAttestation,
+    ...history,
+  ].filter(
     (entry) =>
       entry.repository === repository &&
       (entry.commit === commit || entry.linked_commit === commit),
@@ -2050,6 +2086,7 @@ export const reviewTargets = {
   repositoryNeverIntegrated: `?${new URLSearchParams({ repository: 'github.com/acme/no-records' })}`,
   repositoryArchived: `?${new URLSearchParams({ repository: archivedRepository })}`,
   commit: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: commitId })}`,
+  commitVerification: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: verificationCommitId })}`,
   commitUnknown: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: sha('f') })}`,
   release: `/v1/releases/detail?${new URLSearchParams({ repository: releaseRepository, version: '2.0' })}`,
   attestation: `/v1/attestations/${uuid(130)}`,

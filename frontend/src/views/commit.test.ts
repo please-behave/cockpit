@@ -3,6 +3,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { respond, reviewTargets } from '../../../tools/preview/fixtures.mjs'
 import type { CommitAttestation } from '../api/client'
 import { CockpitApp } from '../components/app'
+import type { StatusPill } from '../components/pb-status-pill'
+import { verificationExplanations } from '../components/value-explanations'
 import { repositoryPath } from './router'
 
 const target = reviewTargets.commit
@@ -78,7 +80,7 @@ test('reads the commit and shows verified links, all attestations and all result
     [...table.querySelectorAll('thead th')].map((cell) =>
       cell.textContent?.trim(),
     ),
-  ).toEqual(['Rule', 'Kind', 'Status'])
+  ).toEqual(['Rule', 'Kind', 'Status', 'Verification'])
   expect(table.querySelectorAll('tbody tr:has(td)')).toHaveLength(
     attestations.reduce(
       (count, attestation) => count + attestation.results.length,
@@ -87,6 +89,34 @@ test('reads the commit and shows verified links, all attestations and all result
   )
   expect(table.textContent).toContain('review')
   expect(table.textContent).toContain('check')
+})
+
+test('shows the verification of every result with its explanation', async () => {
+  const { root } = await open(reviewTargets.commitVerification.slice(3))
+  const table = root.querySelector('pb-data-table')!.shadowRoot!
+  const rows = [...table.querySelectorAll('tbody tr:has(td)')]
+  const verification = rows.map((row) => row.querySelectorAll('td')[2]!)
+  const pills = verification.map(
+    (cell) => cell.querySelector<StatusPill>('pb-status-pill')!,
+  )
+  await Promise.all(pills.map((pill) => pill.updateComplete))
+  expect(
+    pills.map(
+      (pill) =>
+        pill.shadowRoot!.querySelector('.pill span:last-child')?.textContent,
+    ),
+  ).toEqual(['Verified', 'Unverified', 'Unverified'])
+  expect(
+    verification.map(
+      (cell) =>
+        (cell.querySelector('pb-tooltip') as { description?: string })
+          .description,
+    ),
+  ).toEqual([
+    verificationExplanations.verified,
+    verificationExplanations.mismatch,
+    verificationExplanations.unregistered,
+  ])
 })
 
 test('shows an empty state and no evidence links for an unknown commit', async () => {

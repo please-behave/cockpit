@@ -27,6 +27,7 @@ export const reviewTargets: {
   repositoryIgnored: string
   repositoryArchived: string
   commit: string
+  commitVerification: string
   commitUnknown: string
   release: string
   releaseFilters: string

@@ -10,10 +10,7 @@ import {
   registeredRuleSetVersions,
 } from '../api/client'
 import '../components/pb-commit-link'
-import type {
-  DataTableColumn,
-  DataTableGroup,
-} from '../components/pb-data-table'
+import type { DataTableGroup } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-fact-strip'
 import { shortName } from '../components/pb-short-name'
@@ -27,7 +24,6 @@ import '../components/pb-tooltip'
 import {
   explainValue,
   overallExplanations,
-  verificationExplanations,
 } from '../components/value-explanations'
 import {
   contextLabel,
@@ -37,7 +33,6 @@ import {
   senderLabel,
 } from '../reported-attestation'
 import {
-  type Result,
   type ResultRow,
   resultColumns,
   resultRow,
@@ -46,25 +41,7 @@ import {
 import { CockpitView } from './cockpit-view'
 import { followHistoryBack, ruleSetPath } from './router'
 
-const columns: DataTableColumn<ResultRow>[] = [
-  ...resultColumns(52, 14, 17),
-  {
-    label: 'Verification',
-    share: 17,
-    compare: (a, b) =>
-      a.result.verification.status.localeCompare(b.result.verification.status),
-  },
-]
-
-function verificationCell(verification: Result['verification']) {
-  const verified = verification.status === 'verified'
-  const label = verified ? 'Verified' : 'Unverified'
-  return explainValue(
-    html`<pb-status-pill .status=${label}></pb-status-pill>`,
-    verificationExplanations,
-    verified ? 'verified' : verification.reason,
-  )
-}
+const columns = resultColumns(52, 14, 17, 17)
 
 type ResultGroup = DataTableGroup<ResultRow> & { rows: ResultRow[] }
 
@@ -120,7 +97,6 @@ function resultGroups({ attestation, sets }: Detail): ResultGroup[] {
         ? local
         : unassigned
     const row = resultRow(result, index)
-    row.cells = [...row.cells, verificationCell(result.verification)]
     for (const group of memberships ?? [fallback]) {
       group.rows.push(row)
     }

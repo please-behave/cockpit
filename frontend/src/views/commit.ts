@@ -16,7 +16,7 @@ import { resultColumns, resultRow } from './attestation-results'
 import { CockpitView } from './cockpit-view'
 import { type CommitOrigin, followHistoryBack, routeFor } from './router'
 
-const columns = resultColumns(64, 18, 18)
+const columns = resultColumns(50, 14, 17, 19)
 
 function link({ id, received_at }: CommitAttestation) {
   return html`<pb-time .href=${`/attestations/${encodeURIComponent(id)}`} .value=${received_at}></pb-time>`

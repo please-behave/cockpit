@@ -10,6 +10,7 @@ import {
   explainValue,
   kindExplanations,
   statusExplanations,
+  verificationExplanations,
 } from '../components/value-explanations'
 import { rulePath } from './router'
 
@@ -20,6 +21,7 @@ export function resultColumns(
   rule: number,
   kind: number,
   status: number,
+  verification: number,
 ): DataTableColumn<ResultRow>[] {
   return [
     {
@@ -38,6 +40,14 @@ export function resultColumns(
       label: 'Status',
       share: status,
       compare: (a, b) => a.result.status.localeCompare(b.result.status),
+    },
+    {
+      label: 'Verification',
+      share: verification,
+      compare: (a, b) =>
+        a.result.verification.status.localeCompare(
+          b.result.verification.status,
+        ),
     },
   ]
 }
@@ -94,6 +104,15 @@ function ruleCell(result: Result) {
     : value
 }
 
+function verificationCell({ verification }: Result) {
+  const verified = verification.status === 'verified'
+  return explainValue(
+    html`<pb-status-pill .status=${verified ? 'Verified' : 'Unverified'}></pb-status-pill>`,
+    verificationExplanations,
+    verified ? 'verified' : verification.reason,
+  )
+}
+
 export function resultRow(result: Result, index: number): ResultRow {
   return {
     result,
@@ -110,6 +129,7 @@ export function resultRow(result: Result, index: number): ResultRow {
         statusExplanations,
         result.status,
       ),
+      verificationCell(result),
     ],
   }
 }
