@@ -651,6 +651,14 @@ const failedBaseline = {
   ],
 }
 
+const unregisteredBaseline = {
+  repository: 'github.com/acme/legacy-baseline',
+  version: '0.8',
+  registered: false,
+  complete: false,
+  non_passing_members: [],
+}
+
 function setVersion(registration, memberRules, description, knowledge) {
   return {
     ...registration,
@@ -1428,7 +1436,7 @@ function setCompliance(params, adoptionPreview) {
     path === baselineSet.path &&
     id === baselineSet.id
   ) {
-    bindings.push(failedBaseline)
+    bindings.push(failedBaseline, unregisteredBaseline)
     if (adoptionPreview) {
       // The same repository applies two versions, only one of which it meets.
       bindings.push({

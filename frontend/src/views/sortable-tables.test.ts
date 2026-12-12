@@ -1,6 +1,6 @@
 // @verifies REQ-0018.
 import { afterEach, expect, test, vi } from 'vitest'
-import { respond } from '../../../tools/preview/fixtures.mjs'
+import { respond, reviewTargets } from '../../../tools/preview/fixtures.mjs'
 import { CockpitApp } from '../components/app'
 import type { DataTable } from '../components/pb-data-table'
 
@@ -38,11 +38,15 @@ async function tableAt(path: string, tag: string, name?: string) {
   return table as unknown as DataTable
 }
 
+const baselinePage = `/rule-sets/detail${reviewTargets.ruleSet.slice(reviewTargets.ruleSet.indexOf('?'))}`
 const complete: [string, string, string?][] = [
   ['/releases', 'pb-releases'],
   ['/deployments', 'pb-deployments'],
   ['/rules', 'pb-rules', 'rule-sets'],
   ['/rules', 'pb-rules', 'registered-rules'],
+  [`${baselinePage}`, 'pb-rule-set', 'rule-set-adoption'],
+  [`${baselinePage}`, 'pb-rule-set', 'rule-set-repositories'],
+  [`${baselinePage}`, 'pb-rule-set', 'rule-set-members'],
 ]
 
 test.each(complete)(

@@ -447,8 +447,8 @@ const cases = [
     'Rule Set detail',
     reviewTargets.ruleSet.slice(3),
     'pb-rule-set',
-    `${tableRows}, .repositories > li`,
-    'Member rule rows and repository entries',
+    tableRows,
+    'Adoption, repository and member rows',
   ],
   ['Sign in', '/sign-in', '.sign-in-card', '.sign-in-link', 'Sign-in action'],
   [

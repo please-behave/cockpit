@@ -1,7 +1,11 @@
 import type { RegisteredRule } from '../api/client'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 
-type RuleRow = DataTableRow & { shown: RegisteredRule }
+type ShownRule = Pick<
+  RegisteredRule,
+  'id' | 'name' | 'version' | 'kind' | 'owner' | 'description'
+>
+type RuleRow = DataTableRow & { shown: ShownRule }
 
 const ruleColumn: DataTableColumn<RuleRow> = {
   label: 'Rule',
@@ -29,16 +33,18 @@ const descriptionColumn: DataTableColumn<RuleRow> = {
   compare: (a, b) =>
     (a.shown.description ?? '').localeCompare(b.shown.description ?? ''),
 }
+const kindColumn: DataTableColumn<RuleRow> = {
+  label: 'Kind',
+  share: 9,
+  compare: (a, b) => a.shown.kind.localeCompare(b.shown.kind),
+}
 export type RegistryRuleRow = RuleRow & { setNames: string }
+export type MemberRuleRow = RuleRow & { role: string }
 
 export const registryRuleColumns: readonly DataTableColumn<RegistryRuleRow>[] =
   [
     { ...ruleColumn, share: 25 },
-    {
-      label: 'Kind',
-      share: 9,
-      compare: (a, b) => a.shown.kind.localeCompare(b.shown.kind),
-    },
+    kindColumn,
     { ...ownerColumn, share: 15 },
     { ...descriptionColumn, share: 26 },
     {
@@ -49,3 +55,18 @@ export const registryRuleColumns: readonly DataTableColumn<RegistryRuleRow>[] =
       compare: (a, b) => a.setNames.localeCompare(b.setNames),
     },
   ]
+
+/** The rule columns of the Rules view, with the role in place of the Rule Sets. */
+export const memberRuleColumns: readonly DataTableColumn<MemberRuleRow>[] = [
+  { ...ruleColumn, share: 25 },
+  kindColumn,
+  { ...ownerColumn, share: 15 },
+  { ...descriptionColumn, share: 26 },
+  {
+    label: 'Role',
+    part: 'member-role',
+    share: 25,
+    overflow: 'wrap',
+    compare: (a, b) => a.role.localeCompare(b.role),
+  },
+]

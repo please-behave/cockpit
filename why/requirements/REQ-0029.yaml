@@ -2,30 +2,53 @@ id: REQ-0029
 name: Registered Rule Set Detail
 area: registry
 description: >-
-  The Rules view links each registered Rule Set to its detail page. The page
-  reads CON-0009 and uses "Name · major.minor" as its headline, using the set
-  ID when the selected version has no display name. It shows the description
-  when present and defaults to the newest version. When several versions are
-  registered, it offers a native Version dropdown
-  in descending numeric order that marks the newest as Latest. The version
-  query parameter selects the version on open. Selecting a version replaces
-  the current history entry. An unavailable version prompts a notice and
-  falls back to the newest. The page shows the selected version's knowledge,
-  including purpose, audience, commonality, admission criteria, and reasons
-  for its execution points. The Members table links every registered member
-  to that rule's registered version with the label "Name · major.minor" and
-  shows the member's role when known.
-  The table can be sorted by rule or role under REQ-0018. Missing or unfamiliar
-  knowledge fields do not prevent the detail from rendering. The
-  page also shows each current repository binding reported by CON-0008,
-  with its bound version, completeness at check and each non-passing rule's
-  status and a link labeled "Name · major.minor" to the registered rule version. Completeness and rule status
-  follow REQ-0016. The bindings remain visible when viewing historical
-  versions. The page follows REQ-0015 and renders registered text as escaped
-  plain text.
+  The page answers who uses a Rule Set, in which version, who meets it and
+  which rule most often holds repositories back. The Rules view links each
+  registered Rule Set to its detail page. The page reads CON-0009 and uses
+  "Name · major.minor" as its headline, using the set ID when the selected
+  version has no display name. It shows the description when present and
+  defaults to the newest version. An unavailable version prompts a notice and
+  falls back to the newest. Registered text is shown as escaped plain text
+  under REQ-0015.
+
+
+  Adoption by version comes first. It reads the bindings of CON-0008, which
+  reports one entry per repository and bound version for the newest attestation
+  at check. A table has one row per bound version, newest first: the version
+  as "Name · major.minor" linked to that version of the page, the number of
+  repositories using it, the number meeting it, and the rule that holds back
+  most of them with the number of repositories it holds back, linked as
+  "Name · major.minor" to that registered rule version. A repository meets a
+  version when its entry is complete; a rule holds a repository back when it
+  is among the entry's non-passing members. A bound version that is not
+  registered says so and is not linked. The row of the selected version is
+  marked. The read has no history, so the table describes the current
+  bindings only.
+
+
+  Repositories follow in one table of every current binding, whichever version
+  is selected: the repository reference of REQ-0017, the bound version,
+  Complete or Incomplete under REQ-0016, and each non-passing rule with its
+  status and a link labeled "Name · major.minor" to the registered rule
+  version. Incomplete repositories come first. The table can be sorted under
+  REQ-0018 and offers the shared filter bar of REQ-0036 with a repository
+  search and the bound version as a filter key. Filters narrow this table only.
+
+
+  Members and knowledge of the selected version come last. When several
+  versions are registered, a native Version dropdown in descending numeric
+  order marks the newest as Latest; the version query parameter selects the
+  version on open, and selecting a version replaces the current history entry.
+  The Members table shows the rule columns of the Rules view with the
+  member's role when known and links every member to that rule's registered
+  version. It can be sorted under REQ-0018. The knowledge, including purpose,
+  audience, commonality, admission criteria and reasons for its execution
+  points, uses the presentation of the knowledge on the rule detail. Missing
+  or unfamiliar knowledge fields do not prevent the page from rendering.
 rationale: >-
-  Viewers can understand why a Rule Set exists, see its registered membership,
-  and identify which repositories meet it and which rules need attention.
+  Viewers can see how far a Rule Set is adopted in each version, which
+  repositories meet it and which rules need attention, and then understand why
+  the set exists and what it contains.
 decisions:
   - DEC-0001
   - DEC-0005

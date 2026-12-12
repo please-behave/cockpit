@@ -1,4 +1,4 @@
-import { css, html, nothing, type CSSResult } from 'lit'
+import { css, html, nothing, type CSSResult, type TemplateResult } from 'lit'
 import { registeredVersions, type RegisteredVersion } from '../api/client'
 import { ruleSourceLinks } from '../commit-link'
 import '../components/pb-badge'
@@ -17,6 +17,7 @@ import {
   explainValue,
 } from '../components/value-explanations'
 import { CockpitView } from './cockpit-view'
+import { knowledgeDocument, knowledgeStyles } from './knowledge'
 import {
   followHistoryBack,
   ruleSetPath,
@@ -52,11 +53,14 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined
 }
 
-function knowledgeEntries(key: string, value: unknown) {
+function knowledgeEntries(
+  key: string,
+  value: unknown,
+): (string | TemplateResult)[] {
   if (!Array.isArray(value)) {
     return []
   }
-  return value.flatMap((item) => {
+  return value.flatMap((item): (string | TemplateResult)[] => {
     if (key === 'conditions' || key === 'out_of_scope') {
       if (!item || typeof item !== 'object') {
         return []
@@ -70,49 +74,29 @@ function knowledgeEntries(key: string, value: unknown) {
       const reason =
         key === 'conditions' ? text(item.rationale) : text(item.owner)
       return [
-        html`<li>
-          ${statement}${
-            reason
-              ? html`<div>${key === 'out_of_scope' ? 'Rule ' : ''}${reason}</div>`
-              : nothing
-          }
-        </li>`,
+        html`${statement}${
+          reason
+            ? html`<div>${key === 'out_of_scope' ? 'Rule ' : ''}${reason}</div>`
+            : nothing
+        }`,
       ]
     }
     const entry = text(item)
-    return entry ? [html`<li>${entry}</li>`] : []
+    return entry ? [entry] : []
   })
 }
 
-function knowledgeDocument(knowledge: Record<string, unknown> | undefined) {
+function ruleKnowledge(knowledge: Record<string, unknown> | undefined) {
   if (!knowledge) {
     return nothing
   }
-  const sections = Object.entries(knowledgeFields).flatMap(([key, label]) => {
-    const value = knowledge[key]
-    const paragraph = text(value)
-    const entries = knowledgeEntries(key, value)
-    if (!paragraph && entries.length === 0) {
-      return []
-    }
-    return [
-      html`<div>
-        <dt>${label}</dt>
-        <dd class="plain-text">
-          ${
-            paragraph ??
-            html`<ul>
-            ${entries}
-          </ul>`
-          }
-        </dd>
-      </div>`,
-    ]
-  })
-  return sections.length > 0
-    ? html`<h3>Knowledge</h3>
-        <dl class="knowledge definitions meta-terms">${sections}</dl>`
-    : nothing
+  return knowledgeDocument(
+    Object.entries(knowledgeFields).map(([key, label]) => ({
+      label,
+      paragraph: text(knowledge[key]),
+      items: knowledgeEntries(key, knowledge[key]),
+    })),
+  )
 }
 
 function provenance(version: RegisteredVersion): Fact[] {
@@ -182,6 +166,7 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
   static override styles = [
     CockpitView.styles as CSSResult,
     versionSelectorStyles,
+    knowledgeStyles,
     css`
       @layer components {
         pb-widget {
@@ -209,15 +194,6 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
           margin-block: 0;
           padding-inline-start: var(--space-4);
         }
-        @media (min-width: 40rem) {
-          .knowledge > div {
-            display: grid;
-            grid-template-columns: 9rem minmax(0, 1fr);
-            column-gap: var(--space-4);
-            align-items: baseline;
-          }
-        }
-
         .plain-text {
           white-space: pre-wrap;
         }
@@ -445,7 +421,7 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
                 : nothing
             }
           </dl>
-          ${knowledgeDocument(version.knowledge)}
+          ${ruleKnowledge(version.knowledge)}
         </article>
       </pb-widget>
     `

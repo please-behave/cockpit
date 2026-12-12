@@ -56,6 +56,7 @@ const versions: RegisteredRuleSetVersion[] = [
     },
   },
 ]
+const failing = `github.com/team/failing-${markup}`
 const compliance: RuleSetCompliance[] = [
   {
     repository: 'github.com/team/passing',
@@ -65,11 +66,18 @@ const compliance: RuleSetCompliance[] = [
     non_passing_members: [],
   },
   {
-    repository: `github.com/team/failing-${markup}`,
+    repository: failing,
     version: '1.2',
     registered: true,
     complete: false,
     non_passing_members: [{ ...member, version: '1.1', status: 'WARN' }],
+  },
+  {
+    repository: 'github.com/team/also-failing',
+    version: '1.2',
+    registered: true,
+    complete: false,
+    non_passing_members: [{ ...member, version: '1.1', status: 'FAIL' }],
   },
   {
     repository: 'github.com/team/unknown',
@@ -79,6 +87,31 @@ const compliance: RuleSetCompliance[] = [
     non_passing_members: [],
   },
 ]
+const memberRule = {
+  ...member,
+  name: 'Shell syntax',
+  kind: 'check',
+  owner: `Owner ${markup}`,
+  description: `Rule ${markup}`,
+  commit: 'c',
+  registered_at: '2026-11-20T09:00:00Z',
+}
+
+/** Version, using, meeting and the most common blocker, as the compliance entries give them. */
+function expectedAdoption() {
+  const bound = [...new Set(compliance.map(({ version }) => version))]
+  bound.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+  return bound.map((version) => {
+    const entries = compliance.filter((entry) => entry.version === version)
+    const blockers = entries.flatMap((entry) => entry.non_passing_members)
+    return {
+      version,
+      using: entries.length,
+      meeting: entries.filter((entry) => entry.complete).length,
+      blockers: blockers.length,
+    }
+  })
+}
 
 function open(path: string) {
   const summary: RegisteredRuleSet = {
@@ -95,6 +128,12 @@ function open(path: string) {
     }
     if (url === `/v1/rule-sets/compliance?${query}`) {
       return Response.json(compliance)
+    }
+    if (
+      url ===
+      `/v1/rules/detail?${new URLSearchParams({ source: member.source, path: member.path, id: member.id })}`
+    ) {
+      return Response.json([memberRule])
     }
     if (url === '/v1/rule-sets?limit=100&include_archived=true') {
       return Response.json([summary])
@@ -130,8 +169,18 @@ async function detail(app: CockpitApp) {
   return app.shadowRoot!.querySelector('pb-rule-set')!.shadowRoot!
 }
 
+function rows(view: ParentNode, name: string) {
+  const table = view.querySelector(`pb-data-table[name="${name}"]`)!.shadowRoot!
+  return [...table.querySelectorAll('tbody tr')].map((row) => ({
+    row,
+    cells: [...row.querySelectorAll('th, td')].map((cell) =>
+      cell.textContent!.replace(/\s+/gu, ' ').trim(),
+    ),
+  }))
+}
+
 // @verifies REQ-0004, REQ-0015, REQ-0025, REQ-0029.
-test('opens a Rule Set from Rules, escapes registered text, and shows exact member and compliance versions', async () => {
+test('opens a Rule Set from Rules, escapes registered text, and leads with adoption by version', async () => {
   const { app, fetch } = open('/rules')
   const link = () =>
     app.shadowRoot
@@ -151,14 +200,69 @@ test('opens a Rule Set from Rules, escapes registered text, and shows exact memb
   ).toBe('page')
   expect(view.querySelector('h1')?.textContent).toBe(`${markup} · 1.10`)
   expect(view.querySelector('img')).toBeNull()
-  const knowledge = view.querySelector('pb-key-value')!.shadowRoot!
-  expect(knowledge.querySelector('img')).toBeNull()
   expect(view.textContent).toContain(`Description ${markup}`)
-  expect(view.textContent).toContain('Version is unregistered.')
-  const repositories = view.querySelector(
-    'section[aria-labelledby="repositories"]',
-  )!
-  expect(repositories.querySelector('pb-section > h2')?.id).toBe('repositories')
+  expect(
+    [...view.querySelectorAll('h2')].map((heading) => heading.textContent),
+  ).toEqual(['Adoption by version', 'Repositories at check'])
+  expect(view.querySelector('pb-key-value')).toBeNull()
+  expect(view.querySelector('pb-widget .binding, .repositories')).toBeNull()
+
+  const adoption = rows(view, 'rule-set-adoption')
+  const expected = expectedAdoption()
+  expect(adoption).toHaveLength(expected.length)
+  for (const [
+    index,
+    { version, using, meeting, blockers },
+  ] of expected.entries()) {
+    const { cells } = adoption[index]!
+    expect(cells[0]).toContain(`· ${version}`)
+    expect(cells.slice(1, 3)).toEqual([String(using), String(meeting)])
+    expect(cells[4]).toBe(blockers > 0 ? String(blockers) : '—')
+  }
+  expect(
+    adoption.map(
+      ({ row }) => row.querySelector('a')?.getAttribute('href') ?? null,
+    ),
+  ).toEqual([null, ruleSetPath(identity, '1.10'), ruleSetPath(identity, '1.2')])
+  expect(adoption[0]!.cells[0]).toContain('Unregistered')
+  expect(adoption[1]!.cells[0]).toContain('Selected')
+  expect(adoption[2]!.cells[0]).not.toContain('Selected')
+  expect(adoption[2]!.cells[3]).toBe('syntax · 1.1')
+  expect(adoption[2]!.row.querySelectorAll('a')[1]!.getAttribute('href')).toBe(
+    rulePath(member, '1.1'),
+  )
+
+  const repositories = rows(view, 'rule-set-repositories')
+  expect(
+    repositories.map(
+      ({ row }) =>
+        (row.querySelector('pb-status-pill') as unknown as { status: string })
+          .status,
+    ),
+  ).toEqual(['Incomplete', 'Incomplete', 'Incomplete', 'Complete'])
+  expect(repositories.map(({ cells }) => cells[1])).toEqual([
+    '1.2',
+    '1.2',
+    '2.0 Unregistered',
+    '1.10',
+  ])
+  expect(repositories[1]!.cells[0]).toContain(failing.split('/').at(-1))
+  expect(repositories[1]!.cells[3]).toContain('syntax · 1.1')
+  expect(
+    repositories[1]!.row.querySelector('td:last-child pb-status-pill'),
+  ).toHaveProperty('status', 'WARN')
+  expect(repositories[1]!.row.querySelector('img')).toBeNull()
+
+  const members = view.querySelector('article pb-data-table')!.shadowRoot!
+  expect(members.querySelector('img')).toBeNull()
+  expect(members.textContent).toContain(`Role ${markup}`)
+  expect(members.textContent).toContain(`Owner ${markup}`)
+  expect(members.querySelector('tbody a')!.getAttribute('href')).toBe(
+    rulePath(member, '1.3'),
+  )
+  expect(members.querySelectorAll('thead button')).toHaveLength(5)
+  const knowledge = view.querySelector('dl.knowledge')!
+  expect(knowledge.querySelector('img')).toBeNull()
   for (const content of [
     `Purpose ${markup}`,
     'Build repositories',
@@ -168,32 +272,6 @@ test('opens a Rule Set from Rules, escapes registered text, and shows exact memb
   ]) {
     expect(knowledge.textContent).toContain(content)
   }
-  const members = view.querySelector('article pb-data-table')!.shadowRoot!
-  expect(members.textContent).toContain(`Role ${markup}`)
-  expect(members.querySelector('img')).toBeNull()
-  expect(members.querySelector('tbody a')!.getAttribute('href')).toBe(
-    rulePath(member, '1.3'),
-  )
-  expect(members.querySelectorAll('thead button')).toHaveLength(2)
-  const failing = view.querySelector('.non-passing')!
-  expect(failing.querySelector('a')!.getAttribute('href')).toBe(
-    rulePath(member, '1.1'),
-  )
-  expect(
-    failing.querySelector('pb-status-pill')!.shadowRoot?.textContent,
-  ).toContain('Warn')
-  const binding = failing.closest('pb-widget')!
-  expect(binding.shadowRoot?.querySelector('h3')?.textContent).toBe(
-    `github.com/team/failing-${markup}`,
-  )
-  expect(binding.textContent).toContain('Version 1.2')
-  expect(
-    binding.querySelector('[slot="metadata"] pb-status-pill'),
-  ).toHaveProperty('status', 'Incomplete')
-  expect(view.querySelector('.repositories li pb-status-pill')).toHaveProperty(
-    'status',
-    'Complete',
-  )
 
   const select = view.querySelector('select')!
   expect([...select.options].map((option) => option.value)).toEqual([
@@ -213,12 +291,31 @@ test('opens a Rule Set from Rules, escapes registered text, and shows exact memb
   expect(window.history.length).toBe(length)
   expect(fetch).toHaveBeenCalledTimes(requests)
   expect(view.textContent).toContain('Original set')
-  expect(knowledge.textContent).toContain('Original purpose')
-  expect(knowledge.textContent).not.toContain('Admission criteria')
-  expect(knowledge.textContent).not.toContain(`Purpose ${markup}`)
-  expect(view.querySelector('.non-passing a')!.getAttribute('href')).toBe(
-    rulePath(member, '1.1'),
+  expect(view.querySelector('dl.knowledge')!.textContent).toContain(
+    'Original purpose',
   )
+  expect(view.querySelector('dl.knowledge')!.textContent).not.toContain(
+    'Admission criteria',
+  )
+  expect(rows(view, 'rule-set-adoption')).toHaveLength(expected.length)
+  expect(rows(view, 'rule-set-adoption')[2]!.cells[0]).toContain('Selected')
+  expect(rows(view, 'rule-set-repositories')).toHaveLength(compliance.length)
+})
+
+// @verifies REQ-0029.
+test('filters the repositories by bound version without narrowing the adoption table', async () => {
+  const { app } = open(`${ruleSetPath(identity, '1.10')}&bound=1.2&q=also`)
+  const view = await detail(app)
+  await vi.waitFor(() =>
+    expect(rows(view, 'rule-set-repositories')).toHaveLength(1),
+  )
+  expect(rows(view, 'rule-set-repositories')[0]!.cells[0]).toContain(
+    'also-failing',
+  )
+  expect(rows(view, 'rule-set-adoption')).toHaveLength(
+    expectedAdoption().length,
+  )
+  expect(view.querySelector('h1')?.textContent).toBe(`${markup} · 1.10`)
 })
 
 // @verifies REQ-0029.
@@ -226,9 +323,9 @@ test('supports historical deep links and falls back from an unavailable version'
   const { app } = open(ruleSetPath(identity, '1.2'))
   const historical = await detail(app)
   expect(historical.querySelector('select')!.value).toBe('1.2')
-  expect(
-    historical.querySelector('pb-key-value')!.shadowRoot!.textContent,
-  ).toContain('Original purpose')
+  expect(historical.querySelector('dl.knowledge')!.textContent).toContain(
+    'Original purpose',
+  )
 
   app.remove()
   const { app: fallback } = open(ruleSetPath(identity, '9.0'))

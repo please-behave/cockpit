@@ -142,7 +142,7 @@ export class CockpitApp extends LitElement {
         @version-change=${this.selectVersion}
         .origin=${typeof this.origin === 'object' && 'attestationPath' in this.origin ? this.origin : undefined}></pb-rule>`
       case 'rule-set':
-        return html`<pb-rule-set .search=${route.search} .requestedVersion=${route.version}
+        return html`<pb-rule-set .search=${route.search} .query=${route.query} .requestedVersion=${route.version}
         @version-change=${this.selectVersion}></pb-rule-set>`
       default:
         return html`<pb-not-found></pb-not-found>`

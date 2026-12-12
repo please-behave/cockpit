@@ -13,7 +13,14 @@ export type Route =
   | { view: 'detail'; id: string }
   | { view: 'commit'; repository: string; commit: string }
   | { view: 'rules'; search: string }
-  | { view: 'rule' | 'rule-set'; search: string; version: string | null }
+  | { view: 'rule'; search: string; version: string | null }
+  | {
+      view: 'rule-set'
+      search: string
+      version: string | null
+      /** The whole query, which carries the page filters beside the identity. */
+      query: string
+    }
   | { view: 'not-found' }
 
 export interface AttestationOrigin {
@@ -184,10 +191,17 @@ export function routeFor(location: string): Route {
     const identity = new URLSearchParams(search)
     const version = identity.get('version')
     identity.delete('version')
+    if (path === routePatterns.rule) {
+      return { view: 'rule', search: identity.toString(), version }
+    }
+    for (const key of ruleSetFilterKeys) {
+      identity.delete(key)
+    }
     return {
-      view: path === routePatterns.rule ? 'rule' : 'rule-set',
+      view: 'rule-set',
       search: identity.toString(),
       version,
+      query: search,
     }
   }
   const detail = routePatterns.attestation.exec(path)?.groups?.id
@@ -203,6 +217,9 @@ export function routeFor(location: string): Route {
   }
   return { view: 'not-found' }
 }
+
+/** Page filters of the Rule Set detail; they are not part of its identity. */
+export const ruleSetFilterKeys = ['q', 'bound']
 
 export function rulePath(identity: RuleIdentity, version?: string): string {
   return registryPath('/rules/detail', identity, version)

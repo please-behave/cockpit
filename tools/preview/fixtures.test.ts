@@ -638,6 +638,12 @@ test('serves Rule Sets, latest rule memberships and current repository complianc
           non_passing_members: [expect.objectContaining({ status: 'WARN' })],
         }),
         expect.objectContaining({
+          repository: 'github.com/acme/legacy-baseline',
+          complete: false,
+          registered: false,
+          version: '0.8',
+        }),
+        expect.objectContaining({
           repository: 'github.com/acme/pending',
           complete: true,
           version: '0.9',
