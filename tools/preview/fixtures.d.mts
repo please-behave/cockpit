@@ -44,6 +44,8 @@ export const reviewTargets: {
   advisoryReview: string
   rule: string
   ruleLong: string
+  ruleVersions: string
+  ruleFiles: string
   ruleMissing: string
   ruleSet: string
 }

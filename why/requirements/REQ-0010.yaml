@@ -22,7 +22,7 @@ description: >-
   It follows REQ-0015 and shows a table of results with their kinds, statuses
   and verification. In reported binding order, each Rule Set group has a
   header row whose heading links to the bound version. The heading reads
-  "Name · major.minor" with a muted version and no capsule. The full label
+  "Name · version" with a muted version and no capsule. The full label
   remains available to assistive technology and wraps within the header.
   The view reads CON-0009 for the bound versions
   and matches results by source, path, rule ID and version. Results appear in
@@ -39,7 +39,7 @@ description: >-
   version show the link described by REQ-0027. Other results show the plain
   local rule ID, or the run-scoped result ID when no rule identity was
   reported. The result row shows the rule label on one line where it fits,
-  with the reported version appended as "Name · major.minor" when available.
+  with the reported version appended as "Name · version" when available.
   A short teaser of the description from CON-0002 appears in a popup when
   available. Bound Rule Set heading links show a popup when a binding
   has a description. Teasers are plain text and end with an ellipsis when

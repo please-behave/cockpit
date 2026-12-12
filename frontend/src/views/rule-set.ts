@@ -28,6 +28,7 @@ import '../components/pb-status-pill'
 import '../components/pb-time'
 import '../components/pb-widget'
 import { repositoryReference } from '../components/repository-reference'
+import { compareVersions, newestVersion } from '../version-order'
 import { CockpitView } from './cockpit-view'
 import { knowledgeDocument, knowledgeStyles } from './knowledge'
 import { memberRuleColumns, type MemberRuleRow } from './rule-columns'
@@ -124,9 +125,6 @@ function ruleSetKnowledge(knowledge: Record<string, unknown> = {}) {
 const ruleKey = ({ source, path, id }: RuleIdentity) =>
   JSON.stringify([source, path, id])
 
-const compareVersions = (left: string, right: string) =>
-  left.localeCompare(right, undefined, { numeric: true })
-
 function memberRows(
   version: RegisteredRuleSetVersion,
   rules: Map<string, RegisteredVersion[]>,
@@ -193,7 +191,7 @@ function adoptionRows(
   const registered = new Map(
     detail.versions.map((version) => [version.version, version]),
   )
-  const newest = detail.versions.at(-1)
+  const newest = newestVersion(detail.versions)
   const bound = [...new Set(detail.bindings.map(({ version }) => version))]
   return bound
     .sort((a, b) => compareVersions(b, a))
@@ -479,7 +477,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
   }
 
   private version(data: RuleSetDetail, selected: RegisteredRuleSetVersion) {
-    const latest = selected === data.versions.at(-1)
+    const latest = selected === newestVersion(data.versions)
     const members = memberRows(selected, data.rules)
     return html`
       ${versionSelector(this, data.versions, selected)}

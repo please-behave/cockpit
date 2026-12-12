@@ -1,5 +1,6 @@
 import { css, html, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
+import { compareVersions, newestVersion } from '../version-order'
 
 interface Version {
   version: string
@@ -32,7 +33,7 @@ export function selectedVersion<T extends Version>(
 ) {
   return (
     versions?.find((version) => version.version === requested) ??
-    versions?.at(-1)
+    newestVersion(versions)
   )
 }
 
@@ -44,7 +45,7 @@ export function versionSelector(
   if (versions.length < 2) {
     return nothing
   }
-  const latest = versions.at(-1)
+  const latest = newestVersion(versions)
   return html`<label class="version-field">
     Version
     <select @change=${(event: Event) => {
@@ -55,7 +56,7 @@ export function versionSelector(
     }}>
       ${versions
         .slice()
-        .reverse()
+        .sort((a, b) => compareVersions(b.version, a.version))
         .map((version) => {
           const date = new Date(version.registered_at)
           const time = Number.isNaN(date.getTime())

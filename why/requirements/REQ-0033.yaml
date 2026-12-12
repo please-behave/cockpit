@@ -12,7 +12,7 @@ description: >-
   completed sets from CON-0006,
   as a wrapping row of capsules without bullets. Each capsule is a link to
   its bound version in REQ-0029 and shows the display name as
-  "Name · major.minor" without an underline. A capsule stays on one line and
+  "Name · version" without an underline. A capsule stays on one line and
   shortens a long name with an ellipsis; the full name is in its popup.
   It explains when there are no completed sets. Its Local rules section follows
   and lists the rules registered with this repository as their source that

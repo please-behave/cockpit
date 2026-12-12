@@ -13,6 +13,7 @@ must_not:
 files:
   - frontend/src/components/pb-rule-set-chip.ts
   - frontend/src/components/pb-rule-set-summary.ts
+  - frontend/src/version-order.ts
   - frontend/src/views/knowledge.ts
   - frontend/src/views/registry-version.ts
   - frontend/src/views/rule-set.ts

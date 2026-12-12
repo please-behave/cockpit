@@ -5,7 +5,7 @@ description: >-
   The page answers who uses a Rule Set, in which version, who meets it and
   which rule most often holds repositories back. The Rules view links each
   registered Rule Set to its detail page. The page reads CON-0009 and uses
-  "Name · major.minor" as its headline, using the set ID when the selected
+  "Name · version" as its headline, using the set ID when the selected
   version has no display name. It shows the description when present and
   defaults to the newest version. An unavailable version prompts a notice and
   falls back to the newest. Registered text is shown as escaped plain text
@@ -15,10 +15,10 @@ description: >-
   Adoption by version comes first. It reads the bindings of CON-0008, which
   reports one entry per repository and bound version for the newest attestation
   at check. A table has one row per bound version, newest first: the version
-  as "Name · major.minor" linked to that version of the page, the number of
+  as "Name · version" linked to that version of the page, the number of
   repositories using it, the number meeting it, and the rule that holds back
   most of them with the number of repositories it holds back, linked as
-  "Name · major.minor" to that registered rule version. A repository meets a
+  "Name · version" to that registered rule version. A repository meets a
   version when its entry is complete; a rule holds a repository back when it
   is among the entry's non-passing members. A bound version that is not
   registered says so and is not linked. The row of the selected version is
@@ -29,7 +29,7 @@ description: >-
   Repositories follow in one table of every current binding, whichever version
   is selected: the repository reference of REQ-0017, the bound version,
   Complete or Incomplete under REQ-0016, and each non-passing rule with its
-  status and a link labeled "Name · major.minor" to the registered rule
+  status and a link labeled "Name · version" to the registered rule
   version. Incomplete repositories come first. The table can be sorted under
   REQ-0018 and offers the shared filter bar of REQ-0036 with a repository
   search and the bound version as a filter key. Filters narrow this table only.

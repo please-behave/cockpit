@@ -28,7 +28,7 @@ description: >-
   filters of the shared filter bar include the authentication method, and the
   sender cell offers a filter button for it. Cells in each row share a
   baseline. A Rule Set summary shows the number of completed Rule Sets
-  and opens a preview with a linked "Name · major.minor" chip for each set's
+  and opens a preview with a linked "Name · version" chip for each set's
   bound version.
   Viewers can group by target (the default) or repository and use REQ-0036 to
   search target, repository, version, commit and evidence text and combine

@@ -320,12 +320,12 @@ test.each(['light', 'dark'])(
       [
         'An AI reviewer evaluates the supplied evidence against a prompt. Its verdict is probabilistic.',
         'The rule ran and reported that its requirements were not met.',
-        'The reported rule identity and version match a ledger registration, and their digests are equal.',
+        'The reported rule identity and version match a ledger registration under the same digest scheme, and their digests are equal. The registered rule files ran; this is not a reproducible outcome.',
       ],
       [
         'An integrity result reports whether the conditions needed for trustworthy run evidence held.',
         'The rule did not complete, so no verdict is available.',
-        'The ledger could not verify the rule. Its identity, version or digest was missing, or no matching version was registered.',
+        'The ledger could not verify the rule. Its identity, version or digest was missing, no matching version was registered, or the registration uses another digest scheme.',
       ],
       [
         'A check runs a command and determines the outcome from its exit status.',
@@ -335,12 +335,12 @@ test.each(['light', 'dark'])(
       [
         'An AI reviewer evaluates the supplied evidence against a prompt. Its verdict is probabilistic.',
         'The rule reported an advisory problem that did not block overall success.',
-        'The ledger could not verify the rule. Its identity, version or digest was missing, or no matching version was registered.',
+        'The ledger could not verify the rule. Its identity, version or digest was missing, no matching version was registered, or the registration uses another digest scheme.',
       ],
       [
         'An AI reviewer evaluates the supplied evidence against a prompt. Its verdict is probabilistic.',
         'The rule ran and reported success.',
-        'The reported rule identity and version match a ledger registration, and their digests are equal.',
+        'The reported rule identity and version match a ledger registration under the same digest scheme, and their digests are equal. The registered rule files ran; this is not a reproducible outcome.',
       ],
     ]
     for (const [index, row] of rows.entries()) {

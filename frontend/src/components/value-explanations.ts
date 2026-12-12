@@ -31,9 +31,9 @@ export const statusExplanations = {
 
 export const verificationExplanations = {
   verified:
-    'The reported rule identity and version match a ledger registration, and their digests are equal.',
+    'The reported rule identity and version match a ledger registration under the same digest scheme, and their digests are equal. The registered rule files ran; this is not a reproducible outcome.',
   unregistered:
-    'The ledger could not verify the rule. Its identity, version or digest was missing, or no matching version was registered.',
+    'The ledger could not verify the rule. Its identity, version or digest was missing, no matching version was registered, or the registration uses another digest scheme.',
   mismatch:
     'The ledger could not verify the rule. The identity and version match a registration, but the reported and registered digests differ.',
 } satisfies Record<

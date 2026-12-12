@@ -36,25 +36,25 @@ export const knowledgeStyles = css`
 `
 
 /** The knowledge of a registered rule or Rule Set; sections without content are left out. */
-export function knowledgeDocument(sections: readonly KnowledgeSection[]) {
+export function knowledgeDocument(
+  sections: readonly KnowledgeSection[],
+  heading = 'Knowledge',
+) {
   const shown = sections.flatMap(({ label, paragraph, items = [] }) => {
     if (!paragraph && items.length === 0) {
       return []
     }
+    const body =
+      paragraph ?? html`<ul>${items.map((item) => html`<li>${item}</li>`)}</ul>`
     return [
       html`<div>
         <dt>${label}</dt>
-        <dd class="plain-text">
-          ${
-            paragraph ??
-            html`<ul>${items.map((item) => html`<li>${item}</li>`)}</ul>`
-          }
-        </dd>
+        <dd class="plain-text">${body}</dd>
       </div>`,
     ]
   })
   return shown.length > 0
-    ? html`<h3>Knowledge</h3>
+    ? html`<h3>${heading}</h3>
         <dl class="knowledge definitions meta-terms">${shown}</dl>`
     : nothing
 }

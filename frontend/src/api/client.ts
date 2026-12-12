@@ -226,8 +226,15 @@ export interface RuleSetCompliance {
   })[]
 }
 
+/** Maps a file path to its registered hash. */
+export type FileManifest = Record<string, string>
+
 export type RegisteredVersion = Registration & {
   knowledge?: Record<string, unknown>
+  /** The parsed rule.toml and both manifests exist only for versions registered under the v2 digest. */
+  definition?: Record<string, unknown>
+  files?: FileManifest
+  shared_files?: FileManifest
   digest: string
   commit: string
   registered_at: string

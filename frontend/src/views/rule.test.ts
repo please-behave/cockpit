@@ -535,3 +535,74 @@ test('links the repository, directory and definition at the commit of the select
       .description,
   ).toBe('first')
 })
+
+// @verifies REQ-0026 with the version decision of please-behave/why#96.
+test('marks the highest version as Latest even when it was registered earlier, and lists versions in descending order', async () => {
+  const versions = ['2.0', '1.10.1', '1.9.5', '1.10'].map((version, index) => ({
+    ...history[0]!,
+    version,
+    registered_at: `2026-11-2${index}T09:00:00Z`,
+  }))
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(versions)))
+  const app = open(`/rules/detail?${new URLSearchParams(identity)}`)
+  await app.updateComplete
+  const root = app.shadowRoot!.querySelector<RuleView>('pb-rule')!.shadowRoot!
+  await vi.waitFor(() =>
+    expect(root.querySelector('h1')?.textContent).toContain('2.0'),
+  )
+  const options = [...root.querySelectorAll('option')].map(
+    (option) => option.textContent ?? '',
+  )
+  expect(options.map((option) => option.split(' · ')[0])).toEqual([
+    '2.0',
+    '1.10.1',
+    '1.10',
+    '1.9.5',
+  ])
+  expect(options.filter((option) => option.endsWith('Latest'))).toHaveLength(1)
+  expect(options[0]).toContain('Latest')
+  expect(root.querySelector('pb-widget')?.getAttribute('heading')).toBeNull()
+  expect(root.querySelector('pb-widget pb-badge')?.textContent).toBe('Latest')
+})
+
+// @verifies REQ-0026.
+test('shows the registered definition and both file manifests as escaped plain text', async () => {
+  const version = {
+    ...history[0]!,
+    version: '1.4.2',
+    definition: { run: markup },
+    files: { [`checks/${markup}.toml`]: 'abc' },
+    shared_files: { 'shared/common.toml': 'def' },
+  }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json([version])))
+  const app = open(`/rules/detail?${new URLSearchParams(identity)}`)
+  await app.updateComplete
+  const root = app.shadowRoot!.querySelector<RuleView>('pb-rule')!.shadowRoot!
+  await vi.waitFor(() =>
+    expect(root.querySelector('h1')?.textContent).toContain('1.4.2'),
+  )
+  const sections = Object.fromEntries(
+    [...root.querySelectorAll('.knowledge > div')].map((entry) => [
+      entry.querySelector('dt')?.textContent,
+      entry.querySelector('dd')?.textContent ?? '',
+    ]),
+  )
+  expect(sections.Definition).toContain(markup)
+  expect(sections.Files).toContain(`checks/${markup}.toml  abc`)
+  expect(sections['Shared files']).toContain('shared/common.toml  def')
+  expect(root.querySelector('article img')).toBeNull()
+  expect(root.textContent).not.toContain('predates file coverage')
+})
+
+// @verifies REQ-0026.
+test('says that a version registered under v1 predates file coverage', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json([history[0]])))
+  const app = open(`/rules/detail?${new URLSearchParams(identity)}`)
+  await app.updateComplete
+  const root = app.shadowRoot!.querySelector<RuleView>('pb-rule')!.shadowRoot!
+  await vi.waitFor(() =>
+    expect(root.querySelector('article')?.textContent).toContain(
+      "This version's registration predates file coverage.",
+    ),
+  )
+})

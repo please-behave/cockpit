@@ -1,5 +1,9 @@
 import { css, html, nothing, type CSSResult, type TemplateResult } from 'lit'
-import { registeredVersions, type RegisteredVersion } from '../api/client'
+import {
+  registeredVersions,
+  type FileManifest,
+  type RegisteredVersion,
+} from '../api/client'
 import { ruleSourceLinks } from '../commit-link'
 import '../components/pb-badge'
 import '../components/pb-commit-link'
@@ -16,6 +20,7 @@ import {
   blockingExplanations,
   explainValue,
 } from '../components/value-explanations'
+import { newestVersion } from '../version-order'
 import { CockpitView } from './cockpit-view'
 import { knowledgeDocument, knowledgeStyles } from './knowledge'
 import {
@@ -96,6 +101,30 @@ function ruleKnowledge(knowledge: Record<string, unknown> | undefined) {
       paragraph: text(knowledge[key]),
       items: knowledgeEntries(key, knowledge[key]),
     })),
+  )
+}
+
+function manifestEntries(manifest: FileManifest | undefined) {
+  return Object.entries(manifest ?? {}).map(
+    ([path, hash]) => `${path}  ${hash}`,
+  )
+}
+
+function registeredFiles(version: RegisteredVersion) {
+  const { definition, files, shared_files } = version
+  if (!(definition || files || shared_files)) {
+    return html`<p>This version's registration predates file coverage.</p>`
+  }
+  return knowledgeDocument(
+    [
+      {
+        label: 'Definition',
+        paragraph: definition ? JSON.stringify(definition, null, 2) : undefined,
+      },
+      { label: 'Files', items: manifestEntries(files) },
+      { label: 'Shared files', items: manifestEntries(shared_files) },
+    ],
+    'Registered files',
   )
 }
 
@@ -196,6 +225,7 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
         }
         .plain-text {
           white-space: pre-wrap;
+          overflow-wrap: anywhere;
         }
         .prompt {
           margin-block-start: var(--space-1);
@@ -260,7 +290,7 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
 
   protected override content(versions?: RegisteredVersion[]) {
     const selected = selectedVersion(versions, this.requestedVersion)
-    const latest = versions?.at(-1)
+    const latest = newestVersion(versions)
     const requested = this.requestedVersion
     return html`
       ${selected ? this.summary(selected) : nothing}
@@ -422,6 +452,7 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
             }
           </dl>
           ${ruleKnowledge(version.knowledge)}
+          ${registeredFiles(version)}
         </article>
       </pb-widget>
     `

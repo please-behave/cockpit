@@ -186,7 +186,40 @@ const rules = [
     name: 'Rule from a source outside GitHub',
     description: 'Its repository, path and commit appear without links.',
   }),
+  // Registered under the v1 digest: no definition or manifest.
+  rule(
+    'check',
+    'checks/versions',
+    'three-part-versions',
+    ['1.9.5', '1.10', '1.10.1'],
+    {
+      name: 'Three-part versions',
+      description: 'Versions of two and three parts order numerically.',
+    },
+  ),
+  rule('check', 'checks/registered', 'registered-files', ['1.0', '1.1.0'], {
+    name: 'Registered files',
+    description:
+      'Registered under the v2 digest with its definition and file manifest.',
+    definition: {
+      name: 'Registered files',
+      run: 'cargo clippy --all-targets',
+      markup: '<img src=x onerror=alert(1)>',
+    },
+    files: {
+      'lint.toml': 'a'.repeat(64),
+      'scripts/run-with-a-very-long-file-name-that-has-to-wrap-on-narrow-screens/verify-all-the-registered-files.sh':
+        'b'.repeat(64),
+    },
+    shared_files: { 'shared/common.toml': 'c'.repeat(64) },
+  }),
 ]
+
+for (const version of rules.find(
+  ([first]) => first.id === 'registered-files',
+)) {
+  version.digest = version.digest.replace('v1:', 'v2:')
+}
 
 function rule(
   kind,
@@ -2108,6 +2141,8 @@ export const reviewTargets = {
     ),
   )}`,
   ruleEncoded: `/v1/rules/detail?${new URLSearchParams(identity('checks/c++&tools', 'encoded-path'))}`,
+  ruleVersions: `/v1/rules/detail?${new URLSearchParams(identity('checks/versions', 'three-part-versions'))}`,
+  ruleFiles: `/v1/rules/detail?${new URLSearchParams(identity('checks/registered', 'registered-files'))}`,
   ruleExternal: `/v1/rules/detail?${new URLSearchParams(identity('checks/external', 'external-source', undefined, 'gitlab.com/please-behave/rules'))}`,
   ruleMissing: `/v1/rules/detail?${new URLSearchParams(missingRule)}`,
   ruleSet: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/baseline', 'baseline'))}`,

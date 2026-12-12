@@ -15,6 +15,7 @@ import type {
   Summary,
 } from '../../frontend/src/api/client'
 import { repositoryHealth } from '../../frontend/src/repository-health'
+import { compareVersions } from '../../frontend/src/version-order'
 import {
   fixtureTargets,
   respond,
@@ -63,7 +64,9 @@ function expectRule(rule: RegisteredRule | RegisteredVersion) {
   expect([rule.source, rule.path, rule.id]).toSatisfy((values: string[]) =>
     values.every((value) => isString(value) && value),
   )
-  expect(rule.version).toMatch(/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u)
+  expect(rule.version).toMatch(
+    /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*))?$/u,
+  )
   expect(['check', 'review']).toContain(rule.kind)
   for (const optional of [rule.name, rule.description, rule.owner]) {
     expect(optional === undefined || isString(optional)).toBe(true)
@@ -505,7 +508,7 @@ test('serves registered rules and their versions in the client shape', () => {
           ),
         ).toBe(true)
       }
-      expect(version.digest).toMatch(/^v1:sha256:[0-9a-f]{64}$/u)
+      expect(version.digest).toMatch(/^v[12]:sha256:[0-9a-f]{64}$/u)
       expect(version.commit).toMatch(/^[0-9a-f]{40}$/u)
       expect(Number.isNaN(Date.parse(version.registered_at))).toBe(false)
       if (version.kind === 'review') {
@@ -516,12 +519,8 @@ test('serves registered rules and their versions in the client shape', () => {
         expect(version).not.toHaveProperty('prompt')
       }
     }
-    expect(
-      versions.map((version) => Number(version.version.replace('.', ''))),
-    ).toEqual(
-      versions
-        .map((version) => Number(version.version.replace('.', '')))
-        .toSorted((a, b) => a - b),
+    expect(versions.map((version) => version.version)).toEqual(
+      versions.map((version) => version.version).toSorted(compareVersions),
     )
   }
   expect(longest).toBeGreaterThan(2)

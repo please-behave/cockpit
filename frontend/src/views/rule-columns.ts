@@ -2,6 +2,7 @@ import { html } from 'lit'
 import type { RegisteredRule } from '../api/client'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import { versionedName } from '../components/pb-rule-set-chip'
+import { compareVersions } from '../version-order'
 import { rulePath } from './router'
 
 type ShownRule = Pick<
@@ -17,9 +18,7 @@ const ruleColumn: DataTableColumn<RuleRow> = {
   overflow: 'wrap',
   compare: (a, b) =>
     (a.shown.name || a.shown.id).localeCompare(b.shown.name || b.shown.id) ||
-    a.shown.version.localeCompare(b.shown.version, undefined, {
-      numeric: true,
-    }),
+    compareVersions(a.shown.version, b.shown.version),
 }
 const ownerColumn: DataTableColumn<RuleRow> = {
   label: 'Owner',
@@ -43,7 +42,7 @@ const kindColumn: DataTableColumn<RuleRow> = {
 }
 export type LocalRuleRow = RuleRow
 
-/** The linked "Name · major.minor" of a rule version. */
+/** The linked "Name · version" of a rule version. */
 export function ruleLink(shown: ShownRule, href: string) {
   return html`<a data-route href=${href}>${versionedName(shown.name || shown.id, shown.version)}</a>`
 }

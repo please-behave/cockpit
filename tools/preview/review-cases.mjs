@@ -410,6 +410,20 @@ const cases = [
     'Version facts with long values',
   ],
   [
+    'Rule detail (three-part versions)',
+    reviewTargets.ruleVersions.slice(3),
+    'pb-rule',
+    'article dl > div:has(> dt)',
+    'Version facts of a rule registered without file coverage',
+  ],
+  [
+    'Rule detail (registered files)',
+    reviewTargets.ruleFiles.slice(3),
+    'pb-rule',
+    'article dl > div:has(> dt)',
+    'Version facts with definition and file manifest',
+  ],
+  [
     'Rule detail (missing)',
     reviewTargets.ruleMissing.slice(3),
     'pb-rule',

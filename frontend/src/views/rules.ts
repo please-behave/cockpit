@@ -26,6 +26,7 @@ import {
   archivedExplanations,
   explainValue,
 } from '../components/value-explanations'
+import { compareVersions } from '../version-order'
 import { CockpitView } from './cockpit-view'
 import {
   registryRuleColumns,
@@ -163,16 +164,6 @@ function ruleKey({ source, path, id }: RegisteredRule) {
   return JSON.stringify([source, path, id])
 }
 
-function versionOrder(version: string) {
-  return version.split('.').map(Number)
-}
-
-function newer(left: string, right: string) {
-  const [leftMajor = 0, leftMinor = 0] = versionOrder(left)
-  const [rightMajor = 0, rightMinor = 0] = versionOrder(right)
-  return leftMajor - rightMajor || leftMinor - rightMinor
-}
-
 function setKey({
   source,
   path,
@@ -204,7 +195,7 @@ function matchRule(
     }
     if (
       found.version !== rule.version &&
-      (!older || newer(found.version, older.version) > 0)
+      (!older || compareVersions(found.version, older.version) > 0)
     ) {
       older = found
     }
@@ -235,7 +226,7 @@ function matchSetMember(
     const hit = matchRule(rule, remaining, matches)
     if (hit) {
       matchingSets.add(key)
-      if (!shown || newer(hit.version, shown.version) > 0) {
+      if (!shown || compareVersions(hit.version, shown.version) > 0) {
         shown = hit
       }
     }

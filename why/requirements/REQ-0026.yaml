@@ -5,7 +5,7 @@ description: >-
   The Rules view answers which Rule Sets and rules are registered, in which
   versions, and how widely each Rule Set is adopted. It reads all pages of
   CON-0004 and CON-0007 with archived entries included. The Rule Sets table
-  comes first. Each set links to its detail as "Name · major.minor" and shows
+  comes first. Each set links to its detail as "Name · version" and shows
   the numbers of repositories using and meeting it at check, its member
   count and its description. A repository uses a set if CON-0008 reports
   an entry for it and meets it if any of its entries is complete. Each
@@ -68,7 +68,16 @@ description: >-
   the build. The version widget renders the reported owner as escaped plain text that
   wraps without truncation and omits the field when the owner is absent.
   A review prompt has
-  its own block and preserves line breaks. The detail displays
+  its own block and preserves line breaks. The version is displayed as
+  registered, in two or three parts under why:DEC-0039, wherever it appears.
+  Versions compare numerically by three parts with a missing part as zero,
+  so 1.2 and 1.2.0 are equal. The Version dropdown, the Latest badge and
+  every other comparison use that order, and the newest version is the
+  highest one, whatever its registration time. For the selected version, a
+  Registered files block shows the registered definition and the file
+  manifest as escaped plain text: each file's path and hash, with shared
+  files marked as such. A version registered without them, under the v1
+  digest, instead says that its registration predates file coverage. The detail displays
   known knowledge fields including purpose, problem, value, conditions and
   their reasons, success criteria, out of scope, limitations, placement and
   references. On wide screens, small muted labels sit beside the knowledge
@@ -94,5 +103,6 @@ decisions:
   - why:DEC-0014
   - why:DEC-0015
   - why:DEC-0016
+  - why:DEC-0039
   - why:DEC-0019
   - DEC-0026
