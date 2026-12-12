@@ -24,7 +24,7 @@ missing_panics_doc = "allow" # Panics are denied by lint, so the remaining ones 
 
 [dependencies]
 anyhow = "1"
-axum = { version = "0.8", default-features = false, features = ["http1", "query", "tokio"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "matched-path", "query", "tokio"] }
 axum-extra = { version = "0.12", default-features = false, features = ["cookie-private"] }
 jsonschema = { version = "0.64.0", default-features = false }
 oauth2 = { version = "5", default-features = false, features = ["timing-resistant-secret-traits"] }
@@ -35,5 +35,5 @@ serde_json = "=1.0.157"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
 tower-http = { version = "0.7", features = ["set-header"] }
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["json"] }
-uuid = "1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+uuid = { version = "1", features = ["v7"] }

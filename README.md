@@ -205,4 +205,6 @@ Browser clients can use the [session-protected JSON read API](why/contracts/brow
 
 `GET /healthz` checks liveness. `GET /readyz` confirms the service has loaded
 valid configuration and stays available during ledger outages. Startup errors
-and service logs are written as JSON to stderr.
+and service logs are written as JSON to stderr. Set `COCKPIT_LOG` to a
+[tracing filter directive](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives)
+to change the log level; it defaults to `info`, and an unparsable value stops the start.

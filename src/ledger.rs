@@ -3,13 +3,30 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 use anyhow::{Context, Result, anyhow, ensure};
 use axum::body::Bytes;
 use jsonschema::{Retrieve, Uri, Validator};
-use reqwest::{Client, Response, StatusCode, Url, redirect::Policy};
+use reqwest::{Client, RequestBuilder, Response, StatusCode, Url, redirect::Policy};
 use rust_embed::RustEmbed;
 use serde::Deserialize;
 use serde_json::Value;
+use uuid::Uuid;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+
+tokio::task_local! {
+    static REQUEST_ID: Uuid;
+}
+
+/// Runs `future` so that every ledger request it makes carries `request_id` in `X-Request-Id`.
+pub async fn with_request_id<F: Future>(request_id: Uuid, future: F) -> F::Output {
+    REQUEST_ID.scope(request_id, future).await
+}
+
+fn correlated(request: RequestBuilder) -> RequestBuilder {
+    match REQUEST_ID.try_get() {
+        Ok(request_id) => request.header("x-request-id", request_id.to_string()),
+        Err(_) => request,
+    }
+}
 
 #[derive(Clone)]
 pub struct LedgerClient {
@@ -300,19 +317,17 @@ impl LedgerClient {
         let mut url = self.base_url.clone();
         url.set_path(path);
 
-        let response = self
-            .client
-            .post(url)
-            .json(&body)
+        let response = correlated(self.client.post(url).json(&body))
             .send()
             .await
             .map_err(|error| {
+                // The reqwest error may contain a URL. Log only the failure class.
                 let reason = if error.is_timeout() {
                     "timeout"
                 } else {
-                    "request"
+                    "request_failed"
                 };
-                tracing::warn!(reason, "Ledger write failed");
+                tracing::warn!(reason, "ledger write failed");
                 WriteError::Unavailable
             })?;
         match response.status() {
@@ -321,7 +336,7 @@ impl LedgerClient {
             StatusCode::NOT_FOUND => Err(WriteError::RepositoryNotFound),
             StatusCode::FORBIDDEN => Err(WriteError::NotAdministrator),
             status => {
-                tracing::warn!(status = status.as_u16(), "Unexpected ledger status");
+                tracing::warn!(ledger_status = status.as_u16(), "unexpected ledger status");
                 Err(WriteError::Unavailable)
             }
         }
@@ -333,11 +348,11 @@ impl LedgerClient {
             serde_json::from_slice::<Value>(body),
         ) {
             (Some(schema), Ok(response)) if schema.is_valid(&response) => return Ok(()),
-            (Some(_), Ok(_)) => "schema mismatch",
-            (Some(_), Err(_)) => "invalid json",
-            (None, _) => "missing schema",
+            (Some(_), Ok(_)) => "schema_mismatch",
+            (Some(_), Err(_)) => "invalid_json",
+            (None, _) => "missing_schema",
         };
-        tracing::warn!(reason, contract = endpoint.contract(), "Ledger read failed");
+        tracing::warn!(reason, contract = endpoint.contract(), "ledger read failed");
         Err(ReadError::Unavailable)
     }
 
@@ -382,20 +397,14 @@ impl LedgerClient {
         if let Endpoint::Attestation(id) = endpoint {
             url.path_segments_mut()
                 .map_err(|()| {
-                    tracing::warn!(
-                        reason = "ledger URL cannot have path segments",
-                        "Ledger read failed"
-                    );
+                    tracing::warn!(reason = "invalid_ledger_url", "ledger read failed");
                     ReadError::Unavailable
                 })?
                 .push(id);
         }
         url.set_query(without_scope_parameters(query).as_deref());
 
-        let response = self
-            .client
-            .get(url)
-            .header("x-viewer-id", viewer)
+        let response = correlated(self.client.get(url).header("x-viewer-id", viewer))
             .send()
             .await
             .map_err(|error| {
@@ -403,9 +412,9 @@ impl LedgerClient {
                 let reason = if error.is_timeout() {
                     "timeout"
                 } else {
-                    "request"
+                    "request_failed"
                 };
-                tracing::warn!(reason, "Ledger read failed");
+                tracing::warn!(reason, "ledger read failed");
                 ReadError::Unavailable
             })?;
 
@@ -440,7 +449,7 @@ impl LedgerClient {
             }
             (StatusCode::NOT_FOUND, Endpoint::RuleSetVersions) => Err(ReadError::RuleSetNotFound),
             (status, _) => {
-                tracing::warn!(status = status.as_u16(), "Unexpected ledger status");
+                tracing::warn!(ledger_status = status.as_u16(), "unexpected ledger status");
                 Err(ReadError::Unavailable)
             }
         }
@@ -469,9 +478,9 @@ async fn response_body(response: Response) -> Result<Bytes, ReadError> {
         let reason = if error.is_timeout() {
             "timeout"
         } else {
-            "response body"
+            "response_body_failed"
         };
-        tracing::warn!(reason, "Ledger read failed");
+        tracing::warn!(reason, "ledger read failed");
         ReadError::Unavailable
     })
 }

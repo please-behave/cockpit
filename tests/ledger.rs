@@ -1,19 +1,24 @@
-// @verifies REQ-0002, REQ-0024, REQ-0043.
+// @verifies REQ-0002, REQ-0024, REQ-0043, REQ-0045.
+
+#[path = "support/logs.rs"]
+mod logs;
 
 use std::{
     future::pending,
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
 use axum::{
     Router,
     extract::{Path, RawQuery},
-    http::{StatusCode, header},
-    routing::get,
+    http::{HeaderMap, StatusCode, header},
+    routing::{get, post},
 };
-use cockpit::ledger::{LedgerClient, ReadError};
+use cockpit::ledger::{LedgerClient, Monitoring, ReadError, WriteError, with_request_id};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
+use uuid::Uuid;
 
 const ID: &str = "00000000-0000-0000-0000-000000000001";
 const OTHER_ID: &str = "00000000-0000-0000-0000-000000000002";
@@ -333,4 +338,132 @@ async fn viewer_sign_in_eligibility_names_the_viewer_and_validates_the_answer() 
         client.viewer_may_sign_in(9).await,
         Err(ReadError::Unavailable)
     );
+}
+
+#[tokio::test]
+async fn every_ledger_request_of_a_scope_carries_its_request_id() {
+    type Seen = Arc<Mutex<Vec<(&'static str, Option<String>)>>>;
+    fn record(seen: &Seen, route: &'static str, headers: &HeaderMap) {
+        let id = headers
+            .get("x-request-id")
+            .map(|value| value.to_str().unwrap().to_owned());
+        seen.lock().unwrap().push((route, id));
+    }
+    let seen = Seen::default();
+    let (reads, writes, access) = (seen.clone(), seen.clone(), seen.clone());
+    let router = Router::new()
+        .route(
+            "/v1/attestations/latest",
+            get(move |headers: HeaderMap| async move {
+                record(&reads, "read", &headers);
+                "[]"
+            }),
+        )
+        .route(
+            "/v1/repositories/monitoring/clear",
+            post(move |headers: HeaderMap| async move {
+                record(&writes, "write", &headers);
+                StatusCode::NO_CONTENT
+            }),
+        )
+        .route(
+            "/v1/viewer/access",
+            get(move |headers: HeaderMap| async move {
+                record(&access, "access", &headers);
+                json!({"eligible": true}).to_string()
+            }),
+        );
+    let (ledger, _mock) = mock_ledger(router).await;
+    let id = Uuid::now_v7();
+
+    with_request_id(id, async {
+        ledger.latest_response("42").await.unwrap();
+        ledger
+            .write_monitoring("a/b/c", ("42", "Viewer"), Monitoring::Clear)
+            .await
+            .unwrap();
+        assert!(ledger.viewer_may_sign_in(42).await.unwrap());
+    })
+    .await;
+    ledger.latest_response("42").await.unwrap();
+
+    let id = Some(id.to_string());
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [
+            ("read", id.clone()),
+            ("write", id.clone()),
+            ("access", id),
+            ("read", None),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn failed_reads_log_a_short_message_and_a_reason_code() {
+    logs::capture();
+    let router = Router::new()
+        .route("/v1/attestations/latest", get(|| async { "not json" }))
+        .route("/v1/rules", get(|| async { "{}" }))
+        .route(
+            "/v1/rule-sets",
+            get(|| async { (StatusCode::BAD_GATEWAY, "synthetic upstream error") }),
+        );
+    let (ledger, _mock) = mock_ledger(router).await;
+    let unreachable = LedgerClient::new("http://127.0.0.1:1").unwrap();
+
+    for result in [
+        ledger.latest_response("42").await,
+        ledger.rules_response("42", None).await,
+        ledger.rule_sets_response("42", None).await,
+        unreachable.latest_response("42").await,
+    ] {
+        assert_eq!(result, Err(ReadError::Unavailable));
+    }
+
+    let lines = logs::with_message("ledger read failed");
+    let reasons: Vec<_> = lines.iter().map(|line| line["reason"].clone()).collect();
+    assert_eq!(
+        reasons,
+        ["invalid_json", "schema_mismatch", "request_failed"]
+    );
+    let unexpected = logs::with_message("unexpected ledger status");
+    assert_eq!(unexpected.len(), 1);
+    assert_eq!(unexpected[0]["ledger_status"], 502);
+    assert!(unexpected[0].get("status").is_none());
+    assert!(
+        lines
+            .iter()
+            .chain(&unexpected)
+            .all(|line| line["level"] == "WARN")
+    );
+    assert!(!logs::text().contains("synthetic upstream error"));
+    assert!(!logs::text().contains("127.0.0.1"));
+}
+
+#[tokio::test]
+async fn failed_writes_log_a_short_message_and_a_reason_code() {
+    logs::capture();
+    let router = Router::new().route(
+        "/v1/repositories/monitoring/clear",
+        post(|| async { StatusCode::BAD_GATEWAY }),
+    );
+    let (ledger, _mock) = mock_ledger(router).await;
+    let unreachable = LedgerClient::new("http://127.0.0.1:1").unwrap();
+
+    for client in [&ledger, &unreachable] {
+        assert_eq!(
+            client
+                .write_monitoring("a/b/c", ("42", "Viewer"), Monitoring::Clear)
+                .await,
+            Err(WriteError::Unavailable)
+        );
+    }
+
+    let failed = logs::with_message("ledger write failed");
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0]["reason"], "request_failed");
+    let unexpected = logs::with_message("unexpected ledger status");
+    assert_eq!(unexpected.len(), 1);
+    assert_eq!(unexpected[0]["ledger_status"], 502);
 }

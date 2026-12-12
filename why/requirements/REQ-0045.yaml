@@ -1,0 +1,17 @@
+id: REQ-0045
+name: Request Line and Forwarded Request ID
+area: operations
+description: >-
+  The cockpit gives every inbound request a request ID and logs one line per
+  completed request with the matched route pattern, the status it answered and
+  the duration in milliseconds, at the level of the status. The line and every
+  line written while the request is handled carry the ID as span.request_id.
+  The cockpit sends the same ID in the request header X-Request-Id on every
+  request it makes to the ledger and does not return it to the browser. The
+  health and readiness probes and the assets are not logged. No log line names
+  a user, a query, a concrete path, a token or a session value.
+rationale: >-
+  An operator can tie a failed page to the ledger call behind it and find slow
+  or failing routes without any user data in the logs.
+decisions:
+  - why:DEC-0038

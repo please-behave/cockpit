@@ -1,4 +1,4 @@
-// @verifies REQ-0001, REQ-0004, REQ-0005, REQ-0008, REQ-0014.
+// @verifies REQ-0001, REQ-0004, REQ-0005, REQ-0008, REQ-0014, REQ-0045.
 
 mod support;
 
@@ -70,9 +70,26 @@ fn startup_rejects_invalid_configuration_with_json_diagnostics() {
         let stderr = String::from_utf8(output.stderr).expect("UTF-8 logs");
         let log: Value = serde_json::from_str(&stderr).expect("JSON log");
         assert_eq!(log["level"], "ERROR");
-        assert!(log["fields"]["error"].as_str().unwrap().contains(setting));
+        assert_eq!(log["message"], "cockpit stopped");
+        assert!(log["error"].as_str().unwrap().contains(setting));
         assert!(!stderr.contains("synthetic-secret"));
     }
+}
+
+#[test]
+fn startup_rejects_an_unparsable_log_filter() {
+    let output = support::command()
+        .envs(support::AUTH_SETTINGS)
+        .env("COCKPIT_LEDGER_URL", "http://127.0.0.1:8080")
+        .env("COCKPIT_LOG", "cockpit=synthetic-secret")
+        .output()
+        .expect("run cockpit");
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    let log: Value = serde_json::from_str(&stderr).expect("one startup error");
+    assert_eq!(log["level"], "ERROR");
+    assert!(log["error"].as_str().unwrap().contains("COCKPIT_LOG"));
+    assert!(!stderr.contains("synthetic-secret"));
 }
 
 #[test]
@@ -100,7 +117,7 @@ fn startup_requires_valid_github_configuration() {
             let stderr = String::from_utf8(output.stderr).unwrap();
             let log: Value = serde_json::from_str(&stderr).expect("one startup error");
             assert_eq!(log["level"], "ERROR");
-            assert!(log["fields"]["error"].as_str().unwrap().contains(setting));
+            assert!(log["error"].as_str().unwrap().contains(setting));
             assert!(!stderr.contains("synthetic-secret"));
             assert!(!stderr.contains("syntheticsecret"));
         }
@@ -145,16 +162,17 @@ async fn public_routes_and_protective_headers_work_without_a_responding_ledger()
     let stderr = cockpit.0.stderr.take().unwrap();
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
-        let mut line = String::new();
-        BufReader::new(stderr).read_line(&mut line).unwrap();
-        let _ = sender.send(line);
+        for line in BufReader::new(stderr).lines() {
+            let _ = sender.send(line.unwrap());
+        }
     });
     let line = receiver
         .recv_timeout(Duration::from_secs(10))
         .expect("startup log");
     let log: Value = serde_json::from_str(&line).expect("JSON startup log");
     assert_eq!(log["level"], "INFO");
-    let address: SocketAddr = log["fields"]["address"].as_str().unwrap().parse().unwrap();
+    assert_eq!(log["message"], "cockpit listening");
+    let address: SocketAddr = log["address"].as_str().unwrap().parse().unwrap();
 
     let client = Client::builder()
         .redirect(reqwest::redirect::Policy::none())
@@ -220,6 +238,16 @@ async fn public_routes_and_protective_headers_work_without_a_responding_ledger()
         assert!(body.contains(text));
         assert!(!body.contains("<script"));
     }
+
+    let line = receiver
+        .recv_timeout(Duration::from_secs(5))
+        .expect("request line");
+    let request: Value = serde_json::from_str(&line).expect("JSON request line");
+    assert_eq!(request["message"], "request completed");
+    assert_eq!(request["status"], 303);
+    assert!(request.get("route").is_none());
+    assert!(request["span"]["request_id"].is_string());
+    assert!(receiver.recv_timeout(Duration::from_millis(200)).is_err());
 }
 
 async fn assert_frontend_assets(client: &Client, address: SocketAddr) {

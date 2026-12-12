@@ -276,7 +276,7 @@ async fn callback(
         );
     };
     let Ok((id, name)) = auth.github_viewer(query.code, verifier).await else {
-        tracing::warn!("GitHub sign-in failed");
+        tracing::warn!("github sign-in failed");
         return (
             jar,
             (StatusCode::BAD_GATEWAY, "GitHub sign-in failed.").into_response(),

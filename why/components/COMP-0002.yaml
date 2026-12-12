@@ -5,6 +5,7 @@ scope:
   - "Sends authenticated read requests to the ledger and validates each response against the released schema of its contract."
   - "Pages through ledger collections where the browser API needs complete results."
   - "Names the viewer of the session in the viewer header of every request and drops request parameters that name a viewer or an actor."
+  - "Sends the request ID of the inbound request in the header X-Request-Id of every request it makes to the ledger."
   - "Asks the ledger whether a viewer may sign in, naming the viewer in the viewer header."
   - "Forwards a repository monitoring write to the ledger's internal route as the signed-in viewer."
   - "Classifies a failed connection, timeout or unexpected response as an unavailable ledger."
@@ -30,3 +31,4 @@ requirements:
   - REQ-0040
   - REQ-0043
   - REQ-0044
+  - REQ-0045

@@ -3,7 +3,7 @@ name: Service Entry
 purpose: "Starts the cockpit process from validated configuration."
 scope:
   - "Reads and validates the environment configuration before listening."
-  - "Initializes structured JSON logging."
+  - "Initializes structured JSON logging at the level configured in COCKPIT_LOG."
   - "Wires the sign-in, ledger client and web modules into one running service."
 out_of_scope:
   - description: "Handling requests."
@@ -22,3 +22,4 @@ requirements:
   - REQ-0001
   - REQ-0005
   - REQ-0008
+  - REQ-0045

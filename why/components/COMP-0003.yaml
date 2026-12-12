@@ -6,6 +6,7 @@ scope:
   - "Exposes the browser read API behind the viewer session and maps ledger outcomes to its documented errors."
   - "Exposes the repository monitoring write behind the viewer session and the same-origin check."
   - "Sets the Content-Security-Policy, protective and cache headers on every response."
+  - "Gives every request but the probes and assets a request ID and logs one line when it completes."
   - "Answers the health and readiness probes."
 out_of_scope:
   - description: "Establishing the session and authorization rules."
@@ -40,3 +41,4 @@ requirements:
   - REQ-0040
   - REQ-0041
   - REQ-0044
+  - REQ-0045

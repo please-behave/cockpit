@@ -1,5 +1,8 @@
 // @verifies REQ-0040, REQ-0043, REQ-0041, REQ-0004, REQ-0006, REQ-0007, REQ-0011, REQ-0012, REQ-0013,
-// @verifies REQ-0014, REQ-0015, REQ-0024, REQ-0025, REQ-0028, REQ-0031, REQ-0032.
+// @verifies REQ-0014, REQ-0015, REQ-0024, REQ-0025, REQ-0028, REQ-0031, REQ-0032, REQ-0045.
+
+#[path = "support/logs.rs"]
+mod logs;
 
 #[path = "support/auth_settings.rs"]
 mod support;
@@ -29,6 +32,7 @@ use oauth2::{PkceCodeChallenge, PkceCodeVerifier};
 use reqwest::{Client, Response, Url};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
+use uuid::Uuid;
 
 const STATE: &str = "__Host-cockpit-state";
 const SESSION: &str = "__Host-cockpit-session";
@@ -2095,4 +2099,187 @@ async fn monitoring_writes_map_ledger_outcomes_to_browser_errors() {
         "method_not_allowed",
     )
     .await;
+}
+
+fn request_lines() -> Vec<Value> {
+    logs::with_message("request completed")
+}
+
+fn request_id_of(line: &Value) -> Uuid {
+    let id = Uuid::parse_str(line["span"]["request_id"].as_str().unwrap()).unwrap();
+    assert_eq!(id.get_version_num(), 7);
+    id
+}
+
+#[tokio::test]
+async fn the_request_id_reaches_the_ledger_and_the_log_lines_of_its_request() {
+    type Seen = Arc<Mutex<Vec<(&'static str, String)>>>;
+    fn record(seen: &Seen, route: &'static str, headers: &HeaderMap) {
+        let id = headers["x-request-id"].to_str().unwrap().to_owned();
+        seen.lock().unwrap().push((route, id));
+    }
+    let seen = Seen::default();
+    let (access, reads, writes) = (seen.clone(), seen.clone(), seen.clone());
+    logs::capture();
+    let site = TestSite::start_with_raw_ledger(
+        Router::new()
+            .route(
+                "/v1/viewer/access",
+                get(move |headers: HeaderMap| async move {
+                    record(&access, "/sign-in/callback", &headers);
+                    eligible(true)
+                }),
+            )
+            .route(
+                API_LIST,
+                get(move |headers: HeaderMap| async move {
+                    record(&reads, API_LIST, &headers);
+                    "[]"
+                }),
+            )
+            .route(
+                API_MONITORING_CLEAR,
+                post(move |headers: HeaderMap| async move {
+                    record(&writes, API_MONITORING_CLEAR, &headers);
+                    StatusCode::NO_CONTENT
+                }),
+            ),
+    )
+    .await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+    site.get(API_LIST)
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    site.get(API_LIST)
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    let response = write(
+        &site,
+        API_MONITORING_CLEAR,
+        Some(&session),
+        Some("same-origin"),
+        &json!({"repository": REPOSITORY}),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+
+    let seen = seen.lock().unwrap().clone();
+    let routes: Vec<_> = seen.iter().map(|(route, _)| *route).collect();
+    assert_eq!(
+        routes,
+        [
+            "/sign-in/callback",
+            API_LIST,
+            API_LIST,
+            API_MONITORING_CLEAR
+        ]
+    );
+    let sent: Vec<_> = seen.iter().map(|(_, id)| id.clone()).collect();
+    for (index, id) in sent.iter().enumerate() {
+        assert!(!sent[..index].contains(id), "request IDs repeat");
+    }
+    for (route, id) in &seen {
+        let lines: Vec<_> = request_lines()
+            .into_iter()
+            .filter(|line| line["span"]["request_id"] == id.as_str())
+            .collect();
+        assert_eq!(lines.len(), 1, "one request line for {route}");
+        assert_eq!(lines[0]["route"], *route);
+        assert_eq!(request_id_of(&lines[0]).to_string(), *id);
+    }
+}
+
+#[tokio::test]
+async fn the_request_line_names_route_status_and_duration_and_nothing_else() {
+    logs::capture();
+    let site = TestSite::start_with_ledger(
+        Router::new().route(API_LIST, get(|| async { StatusCode::BAD_GATEWAY })),
+    )
+    .await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+    let before = request_lines().len();
+
+    let failed = site
+        .get("/v1/attestations?limit=5&synthetic-query=secret")
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(failed.status(), StatusCode::SERVICE_UNAVAILABLE);
+    site.get(API_DETAIL)
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    site.get("/synthetic-page/segment?synthetic-query=secret")
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+
+    let lines = &request_lines()[before..];
+    assert_eq!(lines.len(), 3);
+    assert_eq!(lines[0]["route"], API_LIST);
+    assert_eq!(lines[0]["status"], 503);
+    assert_eq!(lines[0]["level"], "WARN");
+    assert_eq!(lines[1]["route"], "/v1/attestations/{id}");
+    assert_eq!(lines[2]["status"], 200);
+    assert_eq!(lines[2]["level"], "INFO");
+    assert!(lines[2].get("route").is_none());
+    for line in lines {
+        assert!(line["duration_ms"].is_u64());
+        request_id_of(line);
+    }
+    let text = logs::text();
+    for forbidden in [
+        "synthetic-query",
+        "synthetic-page",
+        "00000000-0000-0000-0000-000000000001",
+        "same-login",
+        "Allowed Viewer",
+        "synthetic-token",
+        &session,
+    ] {
+        assert!(!text.contains(forbidden), "{forbidden} was logged");
+    }
+    let session_value = session.split_once('=').unwrap().1;
+    assert!(!text.contains(session_value));
+}
+
+#[tokio::test]
+async fn probes_and_assets_log_nothing() {
+    logs::capture();
+    let site = TestSite::start().await;
+    for path in [
+        "/healthz",
+        "/readyz",
+        "/assets/unknown.js",
+        "/assets/",
+        "/assets",
+    ] {
+        site.get(path).send().await.unwrap();
+    }
+    assert_eq!(logs::text(), "");
+}
+
+#[tokio::test]
+async fn a_failed_sign_in_is_logged_without_the_identity() {
+    logs::capture();
+    let site = TestSite::start().await;
+    let response = site.sign_in("unknown").await;
+    assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+
+    let failed = logs::with_message("github sign-in failed");
+    assert_eq!(failed.len(), 1);
+    assert_eq!(failed[0]["level"], "WARN");
+    let line = request_lines().pop().unwrap();
+    assert_eq!(line["route"], "/sign-in/callback");
+    assert_eq!(line["status"], 502);
+    assert_eq!(line["level"], "WARN");
+    assert_eq!(request_id_of(&line), request_id_of(&failed[0]),);
+    assert!(!logs::text().contains("synthetic-token"));
 }
