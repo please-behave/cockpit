@@ -14,7 +14,7 @@ registration of that version. Older ledgers can omit the field.
 When present, `rule_sets` lists the set identities and versions that contain
 that rule version, as reported by the ledger.
 
-The [session, headers and errors](latest.md#session-headers-and-errors) apply.
+The [session, headers and errors](session.md#session-headers-and-errors) apply.
 
 | Status | JSON body | Meaning |
 | --- | --- | --- |

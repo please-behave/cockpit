@@ -9,4 +9,4 @@ The ledger omits repositories without completed sets and returns an empty array
 when no repositories qualify. Cockpit validates the response and preserves the
 ledger's fields, values and order. Treat every stored value as untrusted text.
 
-The [session, headers and errors](latest.md#session-headers-and-errors) apply.
+The [session, headers and errors](session.md#session-headers-and-errors) apply.

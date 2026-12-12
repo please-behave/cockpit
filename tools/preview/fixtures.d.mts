@@ -19,6 +19,7 @@ export const reviewTargets: {
   navigation: string
   repository: string
   repositoryHooks: string
+  repositoryPoints: string
   repositoryLong: string
   repositoryOtherHost: string
   repositoryLenient: string
@@ -51,7 +52,7 @@ export const reviewTargets: {
 }
 
 export const fixtureTargets: {
-  latest: string
+  newestByPoint: string[]
   repositoryOverview: string
   repositoryMap: string
   completedRuleSets: string

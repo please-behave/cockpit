@@ -7,6 +7,7 @@ import {
 } from '../../../tools/preview/fixtures.mjs'
 import type {
   Deployment,
+  PointSummary,
   RegisteredRule,
   RepositoryRuleSets,
   Summary,
@@ -31,6 +32,31 @@ import { releasePath, repositoryPath, routeFor, ruleSetPath } from './router'
 import type { RepositoryView } from './repository'
 
 const repository = 'github.com/acme/return-navigation'
+
+const newestPath = (name: string) =>
+  `/v1/attestations/newest-by-point?${new URLSearchParams({ repository: name })}`
+
+function overviewTable(root: ShadowRoot) {
+  return root.querySelector<DataTable>(
+    'pb-data-table[name="repository-execution-points"]',
+  )!
+}
+
+function overviewGroups(table: DataTable) {
+  return (table.groups ?? []).map((group) => ({
+    key: group.key,
+    runs: group.rows.map(
+      (row) => (row as unknown as { summary: PointSummary }).summary,
+    ),
+    contexts: group.rows.map((row) => row.cells[0]),
+  }))
+}
+
+function groupHeadings(table: DataTable) {
+  return [...table.shadowRoot!.querySelectorAll('th[scope="rowgroup"]')].map(
+    (cell) => cell.textContent?.replace(/\s+/gu, ' ').trim(),
+  )
+}
 
 const originalShowModal = HTMLDialogElement.prototype.showModal
 const originalClose = HTMLDialogElement.prototype.close
@@ -167,13 +193,14 @@ test.each([
       root.querySelector('[aria-labelledby="releases"] .see-all'),
     ).toBeNull()
 
-    const [latest, history] = root.querySelectorAll<DataTable>(
+    const [overview, history] = root.querySelectorAll<DataTable>(
       '[aria-labelledby="attestations"] pb-data-table',
     )
-    expect(latest!.label).toBe('Latest by execution point and context')
-    expect(latest!.rows.map((row) => row.cells[3])).toEqual([
-      'pre-push, commit-msg',
-      'check',
+    expect(overview!.label).toBe('Execution points')
+    expect(overviewGroups(overview!).map((group) => group.key)).toEqual([
+      'point:pre-push',
+      'point:check',
+      'point:commit-msg',
     ])
     expect(history!.label).toBe('Recent attestations')
     expect(history!.shadowRoot?.querySelectorAll('thead button')).toHaveLength(
@@ -212,7 +239,7 @@ test.each([
       targets.filter((target) => !target.startsWith('/v1/rules?')),
     ).toEqual([
       '/v1/releases?limit=11&repository=github.com%2Facme%2Freturn-navigation',
-      '/v1/attestations/latest',
+      newestPath(repository),
       filteredHistory,
       filteredDeployments,
       '/v1/repositories/completed-rule-sets',
@@ -421,57 +448,113 @@ test('shows an empty Deployments section as one muted line without a link', asyn
   expect(section.querySelector('a, pb-empty-state')).toBeNull()
 })
 
-test('shows every overlapping execution-point combination separately', async () => {
-  const { root } = await open(repositoryPath('github.com/acme/widget'))
-  const latest = root.querySelector<DataTable>('pb-data-table')!
-  const links = [...latest.shadowRoot!.querySelectorAll('tbody tr')].map(
-    (row) => [
-      row.querySelector('th')?.textContent,
+test('shows every reported context of an execution point as its own row', async () => {
+  const widget = 'github.com/acme/widget'
+  const { root } = await open(repositoryPath(widget))
+  const overview = overviewTable(root)
+  await overview.updateComplete
+  const entries = respond(newestPath(widget))!.body as PointSummary[]
+  const release = overviewGroups(overview).find(
+    (group) => group.key === 'point:release',
+  )!
+  const releaseEntries = entries.filter(
+    (entry) => entry.execution_point === 'release',
+  )
+  expect(release.runs.map((run) => run.id)).toEqual(
+    releaseEntries.map((entry) => entry.id),
+  )
+  expect(release.contexts).toEqual(
+    releaseEntries.map((entry) => entry.context ?? 'No context'),
+  )
+  const links = [...overview.shadowRoot!.querySelectorAll('tbody tr')]
+    .filter((row) => row.querySelector('td'))
+    .map((row) =>
       row
         .querySelector('pb-relative-time')
         ?.shadowRoot?.querySelector('a')
         ?.getAttribute('href'),
-    ],
-  )
-  expect(links).toEqual([
-    ['deploy', '/attestations/00000000-0000-4000-8000-000000000082'],
-    ['build', '/attestations/00000000-0000-4000-8000-000000000081'],
-    ['release, deploy', '/attestations/00000000-0000-4000-8000-000000000080'],
-    ['pre-push', '/attestations/00000000-0000-4000-8000-00000000007d'],
-    ['release', '/attestations/00000000-0000-4000-8000-00000000007a'],
-    ['release', '/attestations/00000000-0000-4000-8000-000000000079'],
-    ['release', '/attestations/00000000-0000-4000-8000-000000000078'],
-  ])
-  expect(latest.rows.slice(4).map((row) => row.cells[5])).toEqual([
-    'JDK 17',
-    'JDK 21',
-    'JDK 25',
-  ])
-  const executionPoints = [
-    ...latest.shadowRoot!.querySelectorAll<HTMLButtonElement>('thead button'),
-  ].find((button) => button.textContent?.trim() === 'Execution point')!
-  executionPoints.click()
-  await latest.updateComplete
-  expect(executionPoints.closest('th')?.getAttribute('aria-sort')).toBe(
-    'ascending',
-  )
-  expect(
-    [...latest.shadowRoot!.querySelectorAll('tbody th')].map(
-      (cell) => cell.textContent,
+    )
+  expect(links).toEqual(
+    overviewGroups(overview).flatMap((group) =>
+      group.runs.map((run) => `/attestations/${run.id}`),
     ),
-  ).toEqual([
-    'build',
-    'deploy',
-    'pre-push',
-    'release',
-    'release',
-    'release',
-    'release, deploy',
-  ])
+  )
   expect(
     root.querySelector('[aria-labelledby="releases"] p.muted')?.textContent,
   ).toBe('No releases have been recorded for this repository.')
   expect(root.querySelector('a[href="/releases"]')).toBeNull()
+})
+
+// @verifies REQ-0033.
+test('groups the newest runs by execution point in lifecycle order with the age of each point', async () => {
+  const { root } = await open(
+    `/repositories/detail${reviewTargets.repositoryPoints}`,
+  )
+  const name = new URLSearchParams(reviewTargets.repositoryPoints).get(
+    'repository',
+  )!
+  const entries = respond(newestPath(name))!.body as PointSummary[]
+  const overview = overviewTable(root)
+  await overview.updateComplete
+  const groups = overviewGroups(overview)
+  expect(groups.map((group) => group.key)).toEqual([
+    'point:pre-commit',
+    'point:pre-push',
+    'point:check',
+    'point:build',
+    'none',
+  ])
+  expect(groupHeadings(overview)).toEqual([
+    'pre-commit · Last run',
+    'pre-push · Last run',
+    'check · Last run',
+    'build · Last run',
+    'No execution point · Last run',
+  ])
+  expect(groups.flatMap((group) => group.runs).length).toBe(entries.length)
+  const lastRuns = [
+    ...overview.shadowRoot!.querySelectorAll<RelativeTime>(
+      'th[scope="rowgroup"] pb-relative-time',
+    ),
+  ].map((time) => time.value)
+  expect(lastRuns).toEqual(
+    groups.map((group) =>
+      group.runs
+        .map((run) => run.received_at)
+        .sort()
+        .at(-1),
+    ),
+  )
+  const [preCommit] = groups[0]!.runs
+  expect(preCommit!.commit).toBeUndefined()
+  expect(Date.parse(lastRuns[1]!) - Date.parse(lastRuns[0]!)).toBeGreaterThan(
+    21 * 24 * 60 * 60_000,
+  )
+  const build = groups.find((group) => group.key === 'point:build')!
+  expect(build.contexts).toEqual(['Linux', 'macOS'])
+  expect(new Set(build.runs.map((run) => run.overall)).size).toBe(2)
+  const shared = groups.find((group) => group.key === 'point:pre-push')!
+    .runs[0]!
+  expect(shared.execution_points.length).toBeGreaterThan(1)
+  expect(build.runs.map((run) => run.id)).toContain(shared.id)
+  expect(groups.at(-1)!.contexts).toEqual(['No context'])
+
+  const overall = [
+    ...overview.shadowRoot!.querySelectorAll<HTMLButtonElement>('thead button'),
+  ].find((button) => button.textContent?.trim() === 'Overall')!
+  const buildOrder = () =>
+    [
+      ...overview.shadowRoot!.querySelectorAll<HTMLTableSectionElement>(
+        'tbody',
+      ),
+    ][3]!.querySelectorAll('pb-status-pill')
+  overall.click()
+  await overview.updateComplete
+  expect(groupHeadings(overview)[0]).toBe('pre-commit · Last run')
+  expect([...buildOrder()].map((pill) => (pill as StatusPill).status)).toEqual([
+    'FAIL',
+    'PASS',
+  ])
 })
 
 // @verifies REQ-0033.
@@ -514,16 +597,22 @@ test('shows hook-point attestations with sender and agent beside the passing che
     'e'.repeat(40),
   )
   expect(unlinked?.cells[1]?.textContent?.trim()).toBe('')
-  expect(latest!.rows.map((row) => row.cells[3])).not.toContain('pre-commit')
+  const preCommit = overviewGroups(latest!).find(
+    (group) => group.key === 'point:pre-commit',
+  )!
+  expect(preCommit.runs.map((run) => run.commit)).toEqual([undefined])
+  const preCommitCommit = latest!
+    .shadowRoot!.querySelectorAll('tbody')[0]!
+    .querySelector<CommitLink>('pb-commit-link')
+  expect(preCommitCommit?.commit).toBe('e'.repeat(40))
 })
 
-test('shows the latest attestation without execution points', async () => {
+test('shows the newest attestation without execution points in its own group', async () => {
   const { root } = await open(repositoryPath('github.com/acme/gadget'))
-  expect(
-    root.querySelector<DataTable>(
-      '[aria-labelledby="attestations"] pb-data-table',
-    )!.rows[0]!.cells[3],
-  ).toBe('No execution point')
+  const overview = overviewTable(root)
+  await overview.updateComplete
+  expect(groupHeadings(overview)).toEqual(['No execution point · Last run'])
+  expect(overviewGroups(overview)[0]!.contexts).toEqual(['No context'])
 })
 
 test.each([
@@ -562,7 +651,7 @@ test('links the long canonical GitHub path', async () => {
 })
 
 test('leaves repository names from other hosts and names with markup as plain text', async () => {
-  const summaries = respond('/v1/attestations/latest')!.body as Summary[]
+  const summaries = respond('/v1/attestations?limit=200')!.body as Summary[]
   const markup = summaries.find((summary) =>
     summary.repository.includes('<img'),
   )!.repository
@@ -894,7 +983,7 @@ test('lists attestations in ledger order without attention order or muting', asy
     '[aria-labelledby="attestations"] pb-data-table',
   )
   const statuses = (table: DataTable) =>
-    [...table.shadowRoot!.querySelectorAll('tbody tr')].map(
+    [...table.shadowRoot!.querySelectorAll('tbody tr:has(td)')].map(
       (row) => row.querySelector<StatusPill>('pb-status-pill')!.status,
     )
   expect(statuses(recent!).slice(0, 4)).toEqual([

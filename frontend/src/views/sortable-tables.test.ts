@@ -47,6 +47,11 @@ const complete: [string, string, string?][] = [
   [`${baselinePage}`, 'pb-rule-set', 'rule-set-adoption'],
   [`${baselinePage}`, 'pb-rule-set', 'rule-set-repositories'],
   [`${baselinePage}`, 'pb-rule-set', 'rule-set-members'],
+  [
+    `/repositories/detail${reviewTargets.repositoryPoints}`,
+    'pb-repository',
+    'repository-execution-points',
+  ],
 ]
 
 test.each(complete)(
@@ -60,6 +65,35 @@ test.each(complete)(
     }
   },
 )
+
+test('sorting the execution point overview keeps every group in lifecycle order', async () => {
+  const table = await tableAt(
+    `/repositories/detail${reviewTargets.repositoryPoints}`,
+    'pb-repository',
+    'repository-execution-points',
+  )
+  const groups = () =>
+    [...table.shadowRoot!.querySelectorAll('tbody')].map((group) => [
+      group.querySelector('th[scope="rowgroup"]')?.textContent?.trim(),
+      [...group.querySelectorAll('th[scope="row"]')].map((cell) =>
+        cell.textContent?.trim(),
+      ),
+    ])
+  const initial = groups()
+  for (const button of table.shadowRoot!.querySelectorAll<HTMLButtonElement>(
+    'thead button',
+  )) {
+    button.click()
+    await table.updateComplete
+    const sorted = groups()
+    expect(sorted.map(([heading]) => heading)).toEqual(
+      initial.map(([heading]) => heading),
+    )
+    expect(sorted.map(([, rows]) => [...rows!].sort())).toEqual(
+      initial.map(([, rows]) => [...rows!].sort()),
+    )
+  }
+})
 
 test('sorting the releases keeps every row and flips with a second activation', async () => {
   const table = await tableAt('/releases', 'pb-releases')

@@ -12,5 +12,5 @@ any more. Cockpit forwards `include_archived` with `limit` and `before` as in
 Build the next cursor from the last Rule Set summary's identity, version and
 scan. Use the Rule Set scan for Rule Set pages.
 
-The [session, headers and errors](latest.md#session-headers-and-errors) apply.
+The [session, headers and errors](session.md#session-headers-and-errors) apply.
 A rejected query returns HTTP 400 with `{"code":"invalid_query"}`.

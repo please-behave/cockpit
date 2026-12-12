@@ -4,10 +4,10 @@ import {
   attestationPage,
   completedRuleSets,
   deployments,
-  latestAttestations,
+  newestByExecutionPoint,
   readRegistryPages,
   registeredRules,
-  type LatestSummary,
+  type PointSummary,
   repositoryOverview,
   repositoryReleases,
   writeMonitoring,
@@ -21,7 +21,10 @@ import {
 import { githubRepositoryUrl } from '../commit-link'
 import '../components/pb-badge'
 import '../components/pb-commit-link'
-import type { DataTableColumn } from '../components/pb-data-table'
+import type {
+  DataTableColumn,
+  DataTableGroup,
+} from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-icon'
 import {
@@ -76,10 +79,8 @@ const attestationColumns = [
   { label: contextLabel, share: 20 },
 ] as const satisfies readonly DataTableColumn[]
 
-const executionPointColumn = 3
-
 type AttestationRow = ReturnType<typeof attestationRow>
-const latestColumns: DataTableColumn<AttestationRow>[] = [
+const recentColumns: DataTableColumn<AttestationRow>[] = [
   {
     ...attestationColumns[0],
     compare: (a, b) =>
@@ -106,6 +107,36 @@ const latestColumns: DataTableColumn<AttestationRow>[] = [
     ...attestationColumns[5],
     compare: (a, b) => a.cells[5].localeCompare(b.cells[5]),
   },
+]
+
+const lifecycle = ['pre-commit', 'pre-push', 'check']
+const noContext = 'No context'
+
+type PointRow = ReturnType<typeof pointRow>
+const byText = (index: 0 | 4) => (a: PointRow, b: PointRow) =>
+  a.cells[index].localeCompare(b.cells[index])
+const pointColumns: DataTableColumn<PointRow>[] = [
+  { label: contextLabel, share: 24, compare: byText(0) },
+  {
+    label: 'Reported',
+    share: 16,
+    compare: (a, b) =>
+      Date.parse(a.summary.received_at) - Date.parse(b.summary.received_at),
+  },
+  {
+    label: 'Commit',
+    share: 14,
+    compare: (a, b) =>
+      (attestationCommit(a.summary) ?? '').localeCompare(
+        attestationCommit(b.summary) ?? '',
+      ),
+  },
+  {
+    label: 'Overall',
+    share: 14,
+    compare: (a, b) => a.summary.overall.localeCompare(b.summary.overall),
+  },
+  { label: senderLabel, share: 32, compare: byText(4) },
 ]
 
 type Monitoring = RepositoryOverviewEntry['monitoring']
@@ -136,27 +167,86 @@ interface RepositoryData {
   deployments: Deployment[]
   completedSets: CompletedRuleSet[]
   localRules: RegisteredRule[]
-  heads: LatestSummary[]
+  points: PointSummary[]
   recent: Summary[]
 }
 
 function attestationRow(summary: Summary) {
-  const commit = attestationCommit(summary)
   return {
     key: summary.id,
     summary,
     cells: [
-      html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
-        .value=${summary.received_at}></pb-relative-time>`,
-      commit
-        ? html`<pb-commit-link .repository=${summary.repository} .commit=${commit}></pb-commit-link>`
-        : '',
+      reportedTime(summary),
+      commitCell(summary),
       html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
       reportedExecutionPoint(summary),
       reportedSender(summary),
       summary.context ?? '',
     ] as const,
   }
+}
+
+function reportedTime(summary: Summary) {
+  return html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
+    .value=${summary.received_at}></pb-relative-time>`
+}
+
+function commitCell(summary: Summary) {
+  const commit = attestationCommit(summary)
+  return commit
+    ? html`<pb-commit-link .repository=${summary.repository} .commit=${commit}></pb-commit-link>`
+    : ''
+}
+
+function pointRow(summary: PointSummary) {
+  return {
+    key: JSON.stringify([
+      summary.execution_point ?? null,
+      summary.context ?? null,
+    ]),
+    summary,
+    cells: [
+      summary.context ?? noContext,
+      reportedTime(summary),
+      commitCell(summary),
+      html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
+      reportedSender(summary),
+    ] as const,
+  }
+}
+
+function lifecycleRank(point: string | undefined) {
+  if (point === undefined) {
+    return lifecycle.length + 1
+  }
+  const rank = lifecycle.indexOf(point)
+  return rank < 0 ? lifecycle.length : rank
+}
+
+function pointGroups(entries: PointSummary[]): DataTableGroup<PointRow>[] {
+  const byPoint = new Map<string | undefined, PointSummary[]>()
+  for (const entry of entries) {
+    const runs = byPoint.get(entry.execution_point) ?? []
+    byPoint.set(entry.execution_point, [...runs, entry])
+  }
+  return [...byPoint]
+    .sort(
+      ([a], [b]) =>
+        lifecycleRank(a) - lifecycleRank(b) || (a ?? '').localeCompare(b ?? ''),
+    )
+    .map(([point, runs]) => {
+      const newest = runs.reduce((left, right) =>
+        Date.parse(right.received_at) > Date.parse(left.received_at)
+          ? right
+          : left,
+      )
+      return {
+        key: point === undefined ? 'none' : `point:${point}`,
+        heading: html`${point ?? 'No execution point'} · Last run
+          <pb-relative-time .value=${newest.received_at}></pb-relative-time>`,
+        rows: runs.map(pointRow),
+      }
+    })
 }
 
 function seeAll(label: string, path: string, repository: string) {
@@ -278,10 +368,10 @@ export class RepositoryView extends CockpitView<RepositoryData> {
 
   protected override async read(signal: AbortSignal): Promise<RepositoryData> {
     const { repository } = this
-    const [recorded, latest, recent, current, completed, overview, registered] =
+    const [recorded, points, recent, current, completed, overview, registered] =
       await Promise.all([
         repositoryReleases(repository, visibleRows + 1, signal),
-        latestAttestations(signal),
+        newestByExecutionPoint(repository, signal),
         attestationPage({ limit: visibleRows + 1, repository }, signal),
         deployments(signal, repository),
         completedRuleSets(signal),
@@ -300,7 +390,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       releases: recorded,
       deployments: current,
       recent,
-      heads: latest.filter((summary) => summary.repository === repository),
+      points,
       localRules: registered.filter(
         (rule) =>
           rule.source === repository &&
@@ -520,24 +610,24 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       }`
   }
 
-  private attestations({ heads, recent }: RepositoryData) {
-    if (heads.length === 0 && recent.length === 0) {
+  private attestations({ points, recent }: RepositoryData) {
+    if (points.length === 0 && recent.length === 0) {
       return html`<p class="muted">No attestations have been reported for this repository.</p>`
     }
     return html`
       ${
-        heads.length > 0
-          ? html`<pb-data-table label="Latest by execution point and context"
-        name="repository-attestations"
-        .columns=${latestColumns} .rows=${heads.map(attestationRow)}
-        row-header-column=${executionPointColumn}></pb-data-table>`
+        points.length > 0
+          ? html`<pb-data-table label="Execution points"
+        name="repository-execution-points"
+        .columns=${pointColumns} .groups=${pointGroups(points)}
+        row-header-column="0"></pb-data-table>`
           : nothing
       }
       ${
         recent.length > 0
           ? html`<pb-data-table label="Recent attestations"
         name="repository-attestations"
-        .columns=${latestColumns}
+        .columns=${recentColumns}
         .rows=${recent.slice(0, visibleRows).map(attestationRow)}></pb-data-table>
         ${
           recent.length > visibleRows

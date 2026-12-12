@@ -288,6 +288,13 @@ const cases = [
     'Repository rows including linked and unlinked hook runs in Recent attestations',
   ],
   [
+    'Repository (execution points)',
+    `/repositories/detail${reviewTargets.repositoryPoints}`,
+    'pb-repository',
+    repositoryEntries,
+    'Execution point groups with a pre-commit point silent for weeks, two contexts, a shared attestation and runs without an execution point',
+  ],
+  [
     'Repository (release history address)',
     `/releases/repository${reviewTargets.repository}`,
     'pb-repository',

@@ -1,14 +1,7 @@
-# Latest attestations
+# Session, headers and errors
 
-Cockpit serves this API to browsers on its own origin. The compatibility
+Cockpit serves the browser API to browsers on its own origin. The compatibility
 version is recorded in [api.yaml](api.yaml) and appears in the path.
-
-`GET /v1/attestations/latest` returns HTTP 200 and the JSON array reported by
-the ledger under `ledger:CON-0002`. [latest.schema.json](latest.schema.json)
-defines the summary array. There is one summary per repository,
-execution-point and context combination, in ledger order. An empty ledger returns an empty
-array. Fields and values are preserved as reported. Every summary has a
-`commit`, because the ledger considers only attestations with a commit.
 
 ## Session, headers and errors
 

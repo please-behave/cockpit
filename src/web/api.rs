@@ -24,7 +24,7 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
         .route("/v1/repositories/monitoring", post(set_monitoring))
         .route("/v1/repositories/monitoring/clear", post(clear_monitoring))
         .route("/v1/attestations", get(list))
-        .route("/v1/attestations/latest", get(latest))
+        .route("/v1/attestations/newest-by-point", get(newest_by_point))
         .route("/v1/repositories/overview", get(repository_overview))
         .route(
             "/v1/repositories/completed-rule-sets",
@@ -154,11 +154,14 @@ async fn clear_monitoring(
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-async fn latest(
+async fn newest_by_point(
     State(ledger): State<LedgerClient>,
     Extension(viewer): Extension<Viewer>,
+    RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
-    let body = ledger.latest_response(&viewer.id).await?;
+    let body = ledger
+        .newest_by_point_response(&viewer.id, query.as_deref())
+        .await?;
     Ok(json_response(StatusCode::OK, body))
 }
 

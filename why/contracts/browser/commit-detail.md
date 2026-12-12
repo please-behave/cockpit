@@ -9,4 +9,4 @@ link to the commit. An unmatched pair returns an empty array. See the
 
 URL-encode the repository identity and use the full 40- or 64-digit
 hexadecimal commit ID. A query rejected by the ledger returns HTTP 400 with `{"code":"invalid_query"}`.
-The [session, headers and errors](latest.md#session-headers-and-errors) apply.
+The [session, headers and errors](session.md#session-headers-and-errors) apply.

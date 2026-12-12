@@ -37,7 +37,7 @@ use uuid::Uuid;
 const STATE: &str = "__Host-cockpit-state";
 const SESSION: &str = "__Host-cockpit-session";
 const ATTESTATION: &str = "00000000-0000-0000-0000-000000000001";
-const API_LATEST: &str = "/v1/attestations/latest";
+const API_NEWEST: &str = "/v1/attestations/newest-by-point";
 const API_LIST: &str = "/v1/attestations";
 const API_DETAIL: &str = "/v1/attestations/00000000-0000-0000-0000-000000000001";
 const API_COMPLETED_SETS: &str = "/v1/repositories/completed-rule-sets";
@@ -72,10 +72,7 @@ struct TestSite {
 
 impl TestSite {
     async fn start() -> Self {
-        Self::start_with_ledger(
-            Router::new().route("/v1/attestations/latest", get(|| async { "[]" })),
-        )
-        .await
+        Self::start_with_ledger(Router::new().route(API_NEWEST, get(|| async { "[]" }))).await
     }
 
     async fn start_with_ledger(ledger_router: Router) -> Self {
@@ -442,7 +439,7 @@ async fn only_live_untampered_sessions_grant_access() {
         assert_eq!(response.status(), StatusCode::SEE_OTHER);
         assert_eq!(location(&response), "/sign-in");
     }
-    for path in [API_LATEST, API_LIST, API_DETAIL] {
+    for path in [API_NEWEST, API_LIST, API_DETAIL] {
         let response = site.get(path).send().await.unwrap();
         assert_api_error(response, StatusCode::UNAUTHORIZED, "unauthorized").await;
     }
@@ -1064,7 +1061,7 @@ async fn browser_api_preserves_ledger_json_and_distinguishes_identifier_errors()
     let ledger_detail = detail.clone();
     let site = TestSite::start_with_ledger(
         Router::new()
-            .route(API_LATEST, get(move || async { ledger_latest }))
+            .route(API_NEWEST, get(move || async { ledger_latest }))
             .route(
                 "/v1/attestations/{id}",
                 get(move |Path(id): Path<String>| async move {
@@ -1080,7 +1077,7 @@ async fn browser_api_preserves_ledger_json_and_distinguishes_identifier_errors()
     )
     .await;
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
-    for (path, body) in [(API_LATEST, latest), (API_DETAIL, detail)] {
+    for (path, body) in [(API_NEWEST, latest), (API_DETAIL, detail)] {
         let response = site
             .get(path)
             .header(header::COOKIE, &session)
@@ -1111,7 +1108,7 @@ async fn browser_api_preserves_ledger_json_and_distinguishes_identifier_errors()
 
     let response = site
         .client
-        .post(format!("{}{API_LATEST}", site.cockpit.origin))
+        .post(format!("{}{API_NEWEST}", site.cockpit.origin))
         .header(header::COOKIE, &session)
         .send()
         .await
@@ -1128,7 +1125,7 @@ async fn browser_api_preserves_ledger_json_and_distinguishes_identifier_errors()
 async fn browser_api_hides_ledger_failures() {
     let site = TestSite::start_with_ledger(
         Router::new()
-            .route(API_LATEST, get(pending::<&'static str>))
+            .route(API_NEWEST, get(pending::<&'static str>))
             .route(
                 API_DETAIL,
                 get(|| async { r#"{"upstream":"unexpected shape"}"# }),
@@ -1142,13 +1139,13 @@ async fn browser_api_hides_ledger_failures() {
     let unreachable = TestSite::start_cockpit(&site.github, "http://127.0.0.1:0").await;
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
     let urls = [
-        format!("{}{API_LATEST}", unreachable.origin),
+        format!("{}{API_NEWEST}", unreachable.origin),
         format!("{}{API_DETAIL}", site.cockpit.origin),
         format!(
             "{}/v1/attestations/00000000-0000-0000-0000-000000000002",
             site.cockpit.origin
         ),
-        format!("{}{API_LATEST}", site.cockpit.origin),
+        format!("{}{API_NEWEST}", site.cockpit.origin),
     ];
     for url in urls {
         let response = site

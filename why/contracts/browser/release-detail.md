@@ -14,4 +14,4 @@ present the evidence as reported.
 | 400 | `{"code":"invalid_query"}` | The ledger rejected the query. |
 | 404 | `{"code":"release_not_found"}` | The repository and version do not identify a recorded release. |
 
-The [session, headers and errors](latest.md#session-headers-and-errors) apply.
+The [session, headers and errors](session.md#session-headers-and-errors) apply.

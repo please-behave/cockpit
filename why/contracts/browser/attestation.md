@@ -32,7 +32,7 @@ of whether its digest matches the result. Both kinds of description are passed
 through in full, omitted when the matching registration has no description or
 is absent, and must be rendered as untrusted text.
 
-The [session, headers and errors](latest.md#session-headers-and-errors) apply
+The [session, headers and errors](session.md#session-headers-and-errors) apply
 to this endpoint. An authorized request can also receive these responses.
 
 | Status | JSON body | Meaning |

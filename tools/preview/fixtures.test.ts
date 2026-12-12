@@ -12,6 +12,7 @@ import type {
   RepositoryOverview,
   RepositoryRuleSets,
   RuleSetCompliance,
+  PointSummary,
   Summary,
 } from '../../frontend/src/api/client'
 import { repositoryHealth } from '../../frontend/src/repository-health'
@@ -73,15 +74,111 @@ function expectRule(rule: RegisteredRule | RegisteredVersion) {
   }
 }
 
-test('serves latest summaries in the client shape', () => {
-  const latest = body<Summary[]>(fixtureTargets.latest)
-  expect(latest.length).toBeGreaterThan(1)
-  latest.forEach(expectSummary)
-  expect(new Set(latest.map((summary) => summary.overall))).toEqual(
+const newestByPoint = () =>
+  fixtureTargets.newestByPoint.flatMap((target) => body<PointSummary[]>(target))
+const allHistory = () => body<Summary[]>(`${fixtureTargets.history}?limit=200`)
+
+test('serves the newest run per execution point and context in the client shape', () => {
+  const newest = newestByPoint()
+  newest.forEach(expectSummary)
+  expect(new Set(newest.map((summary) => summary.overall))).toEqual(
     new Set(['PASS', 'FAIL', 'ERROR']),
   )
-  const points = Map.groupBy(latest, (summary) => summary.repository)
-  expect([...points.values()].some((tiles) => tiles.length > 1)).toBe(true)
+  for (const summary of newest) {
+    if (summary.execution_point === undefined) {
+      expect(summary.execution_points).toEqual([])
+    } else {
+      expect(summary.execution_points).toContain(summary.execution_point)
+    }
+  }
+  const combinations = newest.map((summary) =>
+    JSON.stringify([
+      summary.repository,
+      summary.execution_point ?? null,
+      summary.context ?? null,
+    ]),
+  )
+  expect(new Set(combinations).size).toBe(combinations.length)
+  for (const target of fixtureTargets.newestByPoint) {
+    const entries = body<PointSummary[]>(target)
+    const repository = new URL(
+      target,
+      'http://preview.invalid',
+    ).searchParams.get('repository')
+    const newestOfEach = new Map<string, string>()
+    for (const summary of allHistory().filter(
+      (entry) => entry.repository === repository,
+    )) {
+      const points =
+        summary.execution_points.length > 0 ? summary.execution_points : [null]
+      for (const point of points) {
+        const key = JSON.stringify([point, summary.context ?? null])
+        if (!newestOfEach.has(key)) {
+          newestOfEach.set(key, summary.id)
+        }
+      }
+    }
+    expect(
+      new Map(
+        entries.map((summary) => [
+          JSON.stringify([
+            summary.execution_point ?? null,
+            summary.context ?? null,
+          ]),
+          summary.id,
+        ]),
+      ),
+    ).toEqual(newestOfEach)
+  }
+  for (const query of [
+    '',
+    '?repository=',
+    '?repository=a&repository=b',
+    '?repository=a&limit=1',
+  ]) {
+    expect(respond(`/v1/attestations/newest-by-point${query}`)).toMatchObject({
+      status: 400,
+      body: { code: 'invalid_query' },
+    })
+  }
+})
+
+test('serves a repository whose hook points report in several contexts and stopped weeks ago', () => {
+  const repository = new URLSearchParams(reviewTargets.repositoryPoints).get(
+    'repository',
+  )!
+  const entries = body<PointSummary[]>(
+    `/v1/attestations/newest-by-point?${new URLSearchParams({ repository })}`,
+  )
+  const age = (summary: PointSummary) =>
+    Date.parse(allHistory()[0]!.received_at) - Date.parse(summary.received_at)
+  const week = 7 * 24 * 60 * 60_000
+  const preCommit = entries.filter(
+    (summary) => summary.execution_point === 'pre-commit',
+  )
+  expect(preCommit.length).toBeGreaterThan(0)
+  expect(
+    preCommit.every((summary) => !summary.commit && age(summary) > 3 * week),
+  ).toBe(true)
+  expect(
+    entries.some(
+      (summary) =>
+        summary.execution_point !== 'pre-commit' && age(summary) < week,
+    ),
+  ).toBe(true)
+  const contexts = Map.groupBy(entries, (summary) => summary.execution_point)
+  expect(
+    [...contexts.values()].some(
+      (runs) =>
+        new Set(runs.map((run) => run.context)).size > 1 &&
+        new Set(runs.map((run) => run.overall)).size > 1,
+    ),
+  ).toBe(true)
+  const byId = Map.groupBy(entries, (summary) => summary.id)
+  expect([...byId.values()].some((runs) => runs.length > 1)).toBe(true)
+  expect(entries.some((summary) => summary.execution_point === undefined)).toBe(
+    true,
+  )
 })
 
 test('serves hook-point attestations with and without a commit and an agent', () => {
@@ -102,10 +199,6 @@ test('serves hook-point attestations with and without a commit and an agent', ()
   expect(reported.some((summary) => summary.overall === 'FAIL')).toBe(true)
   expect(
     reported.every((summary) => !('commit' in summary) || summary.commit),
-  ).toBe(true)
-  const latest = body<Summary[]>(fixtureTargets.latest)
-  expect(
-    latest.every((summary) => summary.commit && !('linked_commit' in summary)),
   ).toBe(true)
   const withoutReportedCommit = reported.filter((entry) => !entry.commit)
   expect(withoutReportedCommit.some((summary) => summary.linked_commit)).toBe(
@@ -236,15 +329,6 @@ test('keeps the dashboard and the overview unchanged by release attestations wit
     )
     expect(entry?.latest_check?.id).not.toBe(summary.id)
   }
-  const latest = body<Summary[]>(fixtureTargets.latest)
-  const combinations = latest.map((summary) =>
-    JSON.stringify([
-      summary.repository,
-      summary.execution_points,
-      summary.context ?? null,
-    ]),
-  )
-  expect(new Set(combinations).size).toBe(combinations.length)
 })
 
 test('serves archived and monitored repositories only as the overview requests them', () => {
@@ -276,7 +360,7 @@ test('serves archived and monitored repositories only as the overview requests t
 
 test.each([
   fixtureTargets.repositoryOverview,
-  fixtureTargets.latest,
+  fixtureTargets.newestByPoint[0]!,
   fixtureTargets.history,
   fixtureTargets.releases,
   fixtureTargets.deployments,
@@ -421,7 +505,7 @@ test('serves every attestation in the client shape with matching counts', () => 
   )
   expect(mixed.find((item) => item.id === 'run-6')).not.toHaveProperty('name')
   expect(mixed.find((item) => item.id === 'run-9')?.name).toContain('<img')
-  const scrollable = body<Summary[]>(fixtureTargets.latest).find(
+  const scrollable = allHistory().find(
     (summary) =>
       summary.repository === 'github.com/acme/return-navigation' &&
       summary.execution_points.includes('check'),
@@ -439,7 +523,7 @@ test('serves every attestation in the client shape with matching counts', () => 
     id: 'design-review',
     version: '2.0',
   })
-  const factStrip = body<Summary[]>(fixtureTargets.latest).find((summary) =>
+  const factStrip = allHistory().find((summary) =>
     summary.repository.endsWith('/fact-strip'),
   )!
   expect(factStrip.repository.length).toBeGreaterThan(70)

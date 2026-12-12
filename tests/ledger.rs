@@ -88,24 +88,24 @@ fn attestation_ledger(body: String) -> Router {
 
 #[tokio::test]
 async fn forwards_valid_responses_with_the_reported_bytes() {
-    let latest = format!(
+    let newest = format!(
         "[ {}, {} ]",
         summary(ID, "org/<reported>"),
         summary(OTHER_ID, "org/second")
     );
     let detail = attestation(&json!({"status": "verified"})).to_string();
     let router = attestation_ledger(detail.clone()).route(
-        "/v1/attestations/latest",
+        "/v1/attestations/newest-by-point",
         get({
-            let latest = latest.clone();
-            move || async move { latest }
+            let newest = newest.clone();
+            move || async move { newest }
         }),
     );
     let (ledger, _mock) = mock_ledger(router).await;
 
     assert_eq!(
-        ledger.latest_response("42").await.unwrap(),
-        latest.as_bytes()
+        ledger.newest_by_point_response("42", None).await.unwrap(),
+        newest.as_bytes()
     );
     assert_eq!(
         ledger.attestation_response("42", ID).await.unwrap(),
@@ -115,7 +115,14 @@ async fn forwards_valid_responses_with_the_reported_bytes() {
         ledger.attestation_response("42", OTHER_ID).await,
         Err(ReadError::NotFound)
     );
-    for id in ["bad", "fake/../../latest", "?", "latest", ".."] {
+    for id in [
+        "bad",
+        "fake/../../latest",
+        "?",
+        "latest",
+        "newest-by-point",
+        "..",
+    ] {
         assert_eq!(
             ledger.attestation_response("42", id).await,
             Err(ReadError::InvalidId)
@@ -152,7 +159,7 @@ async fn rejects_missing_or_invalid_verification() {
 #[tokio::test]
 async fn rejects_responses_that_violate_the_schema_of_their_contract() {
     let mut missing_field = summary(ID, "org/second");
-    missing_field.as_object_mut().unwrap().remove("commit");
+    missing_field.as_object_mut().unwrap().remove("sender");
     let mut wrong_type = summary(ID, "org/second");
     wrong_type["warn_count"] = json!("1");
     for body in [
@@ -162,7 +169,7 @@ async fn rejects_responses_that_violate_the_schema_of_their_contract() {
         "[".to_owned(),
     ] {
         let router = Router::new().route(
-            "/v1/attestations/latest",
+            "/v1/attestations/newest-by-point",
             get(move || {
                 let body = body.clone();
                 async move { body }
@@ -170,7 +177,7 @@ async fn rejects_responses_that_violate_the_schema_of_their_contract() {
         );
         let (ledger, _mock) = mock_ledger(router).await;
         assert_eq!(
-            ledger.latest_response("42").await,
+            ledger.newest_by_point_response("42", None).await,
             Err(ReadError::Unavailable)
         );
     }
@@ -210,17 +217,22 @@ async fn forwards_hook_run_links_in_history_and_detail() {
 }
 
 #[tokio::test]
-async fn accepts_an_empty_latest_list() {
-    let (ledger, _mock) =
-        mock_ledger(Router::new().route("/v1/attestations/latest", get(|| async { "[]" }))).await;
-    assert_eq!(ledger.latest_response("42").await.unwrap(), "[]".as_bytes());
+async fn accepts_an_empty_newest_by_point_list() {
+    let (ledger, _mock) = mock_ledger(
+        Router::new().route("/v1/attestations/newest-by-point", get(|| async { "[]" })),
+    )
+    .await;
+    assert_eq!(
+        ledger.newest_by_point_response("42", None).await.unwrap(),
+        "[]".as_bytes()
+    );
 }
 
 #[tokio::test]
 async fn redirects_and_invalid_payloads_are_ledger_failures() {
     let router = Router::new()
         .route(
-            "/v1/attestations/latest",
+            "/v1/attestations/newest-by-point",
             get(|| async {
                 (
                     StatusCode::TEMPORARY_REDIRECT,
@@ -235,7 +247,7 @@ async fn redirects_and_invalid_payloads_are_ledger_failures() {
         );
     let (ledger, _mock) = mock_ledger(router).await;
     assert_eq!(
-        ledger.latest_response("42").await,
+        ledger.newest_by_point_response("42", None).await,
         Err(ReadError::Unavailable)
     );
     assert_eq!(
@@ -246,12 +258,57 @@ async fn redirects_and_invalid_payloads_are_ledger_failures() {
 
 #[tokio::test]
 async fn ledger_read_has_a_request_deadline() {
-    let router = Router::new().route("/v1/attestations/latest", get(pending::<&'static str>));
+    let router = Router::new().route(
+        "/v1/attestations/newest-by-point",
+        get(pending::<&'static str>),
+    );
     let (ledger, _mock) = mock_ledger(router).await;
     let start = Instant::now();
-    let result = tokio::time::timeout(Duration::from_secs(10), ledger.latest_response("42")).await;
+    let result = tokio::time::timeout(
+        Duration::from_secs(10),
+        ledger.newest_by_point_response("42", None),
+    )
+    .await;
     assert_eq!(result.unwrap(), Err(ReadError::Unavailable));
     assert!(start.elapsed() >= Duration::from_secs(4));
+}
+
+#[tokio::test]
+async fn reads_the_newest_run_per_execution_point_with_the_repository_query() {
+    const QUERY: &str = "repository=github.com%2Forg%2Fsecond";
+    let mut pre_commit = summary(ID, "github.com/org/second");
+    pre_commit.as_object_mut().unwrap().remove("commit");
+    pre_commit["execution_points"] = json!(["pre-commit"]);
+    pre_commit["execution_point"] = json!("pre-commit");
+    let mut unnamed = summary(OTHER_ID, "github.com/org/second");
+    unnamed["execution_points"] = json!([]);
+    let body = json!([unnamed, pre_commit]).to_string();
+    let served = body.clone();
+    let router = Router::new().route(
+        "/v1/attestations/newest-by-point",
+        get(move |RawQuery(query): RawQuery| {
+            let served = served.clone();
+            async move {
+                if query.as_deref() == Some(QUERY) {
+                    (StatusCode::OK, served)
+                } else {
+                    (StatusCode::BAD_REQUEST, String::new())
+                }
+            }
+        }),
+    );
+    let (ledger, _mock) = mock_ledger(router).await;
+    assert_eq!(
+        ledger
+            .newest_by_point_response("42", Some(QUERY))
+            .await
+            .unwrap(),
+        body.as_bytes()
+    );
+    assert_eq!(
+        ledger.newest_by_point_response("42", None).await,
+        Err(ReadError::InvalidQuery)
+    );
 }
 
 #[tokio::test]
@@ -353,7 +410,7 @@ async fn every_ledger_request_of_a_scope_carries_its_request_id() {
     let (reads, writes, access) = (seen.clone(), seen.clone(), seen.clone());
     let router = Router::new()
         .route(
-            "/v1/attestations/latest",
+            "/v1/attestations/newest-by-point",
             get(move |headers: HeaderMap| async move {
                 record(&reads, "read", &headers);
                 "[]"
@@ -377,7 +434,7 @@ async fn every_ledger_request_of_a_scope_carries_its_request_id() {
     let id = Uuid::now_v7();
 
     with_request_id(id, async {
-        ledger.latest_response("42").await.unwrap();
+        ledger.newest_by_point_response("42", None).await.unwrap();
         ledger
             .write_monitoring("a/b/c", ("42", "Viewer"), Monitoring::Clear)
             .await
@@ -385,7 +442,7 @@ async fn every_ledger_request_of_a_scope_carries_its_request_id() {
         assert!(ledger.viewer_may_sign_in(42).await.unwrap());
     })
     .await;
-    ledger.latest_response("42").await.unwrap();
+    ledger.newest_by_point_response("42", None).await.unwrap();
 
     let id = Some(id.to_string());
     assert_eq!(
@@ -403,7 +460,10 @@ async fn every_ledger_request_of_a_scope_carries_its_request_id() {
 async fn failed_reads_log_a_short_message_and_a_reason_code() {
     logs::capture();
     let router = Router::new()
-        .route("/v1/attestations/latest", get(|| async { "not json" }))
+        .route(
+            "/v1/attestations/newest-by-point",
+            get(|| async { "not json" }),
+        )
         .route("/v1/rules", get(|| async { "{}" }))
         .route(
             "/v1/rule-sets",
@@ -413,10 +473,10 @@ async fn failed_reads_log_a_short_message_and_a_reason_code() {
     let unreachable = LedgerClient::new("http://127.0.0.1:1").unwrap();
 
     for result in [
-        ledger.latest_response("42").await,
+        ledger.newest_by_point_response("42", None).await,
         ledger.rules_response("42", None).await,
         ledger.rule_sets_response("42", None).await,
-        unreachable.latest_response("42").await,
+        unreachable.newest_by_point_response("42", None).await,
     ] {
         assert_eq!(result, Err(ReadError::Unavailable));
     }

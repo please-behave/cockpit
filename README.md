@@ -201,7 +201,7 @@ Open `/sign-in` to sign in with GitHub. See the
 [Cockpit guide](https://github.com/please-behave/docs/blob/main/src/cockpit.md)
 for the dashboard and evidence views.
 
-Browser clients can use the [session-protected JSON read API](why/contracts/browser/latest.md).
+Browser clients can use the [session-protected JSON read API](why/contracts/browser/session.md).
 
 `GET /healthz` checks liveness. `GET /readyz` confirms the service has loaded
 valid configuration and stays available during ledger outages. Startup errors

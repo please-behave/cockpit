@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   attestationPage,
   getAttestation,
-  latestAttestations,
+  newestByExecutionPoint,
   repositoryOverview,
 } from './client'
 
@@ -30,7 +30,9 @@ test('reads the same-origin contracts and encodes the detail segment', async () 
   await expect(
     repositoryOverview(signal, { includeArchived: true }),
   ).resolves.toEqual(overview)
-  await expect(latestAttestations(signal)).resolves.toEqual([body])
+  await expect(
+    newestByExecutionPoint('github.com/a/b', signal),
+  ).resolves.toEqual([body])
   await expect(getAttestation('a/b?#', signal)).resolves.toEqual(body)
   const options = expect.objectContaining({
     mode: 'same-origin',
@@ -44,7 +46,11 @@ test('reads the same-origin contracts and encodes the detail segment', async () 
     '/v1/repositories/overview?include_archived=true',
     options,
   )
-  expect(fetch).toHaveBeenNthCalledWith(3, '/v1/attestations/latest', options)
+  expect(fetch).toHaveBeenNthCalledWith(
+    3,
+    '/v1/attestations/newest-by-point?repository=github.com%2Fa%2Fb',
+    options,
+  )
   expect(fetch).toHaveBeenNthCalledWith(
     4,
     '/v1/attestations/a%2Fb%3F%23',
@@ -87,7 +93,7 @@ test('redirects to sign-in when the session expires', async () => {
   )
 
   await expect(
-    latestAttestations(new AbortController().signal),
+    newestByExecutionPoint('github.com/a/b', new AbortController().signal),
   ).rejects.toMatchObject({
     code: 'unauthorized',
   })
@@ -97,7 +103,7 @@ test('redirects to sign-in when the session expires', async () => {
 test('rejects identifiers that would resolve to another endpoint', async () => {
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)
-  for (const id of ['', '.', '..', 'latest']) {
+  for (const id of ['', '.', '..', 'newest-by-point']) {
     await expect(
       getAttestation(id, new AbortController().signal),
     ).rejects.toMatchObject({
@@ -123,7 +129,7 @@ test('passes cancellation to fetch and leaves no pending timeout', async () => {
   const fetch = blockedFetch()
   vi.stubGlobal('fetch', fetch)
   const request = new AbortController()
-  const result = latestAttestations(request.signal)
+  const result = newestByExecutionPoint('github.com/a/b', request.signal)
   request.abort()
 
   await expect(result).rejects.toMatchObject({ name: 'AbortError' })
@@ -136,7 +142,7 @@ test('aborts the request at the deadline and reports a timeout', async () => {
   const fetch = blockedFetch()
   vi.stubGlobal('fetch', fetch)
   const result = expect(
-    latestAttestations(new AbortController().signal),
+    newestByExecutionPoint('github.com/a/b', new AbortController().signal),
   ).rejects.toMatchObject({
     code: 'timeout',
   })

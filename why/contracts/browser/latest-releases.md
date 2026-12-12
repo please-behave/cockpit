@@ -11,5 +11,5 @@ The [shared release filters](release-history.md#filters) apply. The latest
 read also accepts repeatable `repository` values that match exact stored
 repository identities.
 
-The [session, headers and errors](latest.md#session-headers-and-errors) apply.
+The [session, headers and errors](session.md#session-headers-and-errors) apply.
 A rejected query returns HTTP 400 with `{"code":"invalid_query"}`.

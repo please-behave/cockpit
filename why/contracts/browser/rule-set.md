@@ -11,7 +11,7 @@ defines the response. Cockpit preserves the ledger's fields, values and order.
 Registered text is untrusted. The view reads repository bindings separately
 through CON-0008.
 
-The [session, headers and errors](latest.md#session-headers-and-errors) apply.
+The [session, headers and errors](session.md#session-headers-and-errors) apply.
 
 | Status | JSON body | Meaning |
 | --- | --- | --- |

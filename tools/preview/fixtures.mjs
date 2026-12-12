@@ -534,6 +534,78 @@ for (let number = total; number >= 1; number -= 1) {
   details.set(summary.id, { ...summary, results: entry.results })
 }
 
+// Older than every generated history entry, so appending keeps the newest-first order.
+const pointRepository = 'github.com/acme/hook-drift'
+const day = 24 * 60
+const pointRuns = [
+  [['pre-push', 'build'], 'PASS', 3 * day, { context: 'Linux' }],
+  [['build'], 'FAIL', 3 * day + 30, { context: 'macOS', sender: 'MacBook' }],
+  [['check'], 'PASS', 3 * day + 60, {}],
+  [[], 'ERROR', 4 * day, {}],
+  [
+    ['pre-commit'],
+    'PASS',
+    26 * day,
+    { sender: 'MacBook', agent: 'Claude', linkedCommit: sha('7') },
+  ],
+  [['pre-commit'], 'FAIL', 27 * day, { sender: 'workstation-ben' }],
+]
+pointRuns.forEach(([points, overall, minutesAgo, reported], index) => {
+  const entry = {
+    repository: pointRepository,
+    points,
+    overall,
+    results: overall === 'PASS' ? verifiedResults : mixedResults,
+    commit: points.includes('pre-commit') ? undefined : sha(String(index + 1)),
+    ...reported,
+  }
+  // Below every generated identifier, in the same newest-first order.
+  const id = `00000000-0000-4000-7fff-${(4095 - index).toString(16).padStart(12, '0')}`
+  const summary = summarize(entry, id, now - minutesAgo * 60_000)
+  history.push(summary)
+  details.set(id, { ...summary, results: entry.results })
+})
+
+const absentFirst = (left, right) =>
+  left === right
+    ? 0
+    : left === undefined
+      ? -1
+      : right === undefined || left > right
+        ? 1
+        : -1
+
+function newestByPoint(params, entries = history) {
+  const repository = params.get('repository')
+  if (params.size !== 1 || !repository || repository.includes('\0')) {
+    return code(400, 'invalid_query')
+  }
+  const combinations = new Map()
+  for (const summary of entries) {
+    if (summary.repository !== repository) {
+      continue
+    }
+    const points = summary.execution_points
+    for (const point of points.length > 0 ? points : [undefined]) {
+      const key = JSON.stringify([point ?? null, summary.context ?? null])
+      if (!combinations.has(key)) {
+        combinations.set(key, {
+          ...summary,
+          ...(point !== undefined && { execution_point: point }),
+        })
+      }
+    }
+  }
+  return json(
+    200,
+    [...combinations.values()].sort(
+      (left, right) =>
+        absentFirst(left.execution_point, right.execution_point) ||
+        absentFirst(left.context, right.context),
+    ),
+  )
+}
+
 const commitRepository = 'github.com/acme/widget'
 const commitId = sha('e')
 const fullCommitId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu
@@ -1854,6 +1926,8 @@ function volumeResponse(pathname, searchParams, { options, invalid }) {
     '/v1/repositories/completed-rule-sets': () =>
       json(200, data.completedRuleSets),
     '/v1/attestations': () => attestations(searchParams, data.attestations),
+    '/v1/attestations/newest-by-point': () =>
+      newestByPoint(searchParams, data.attestations),
     '/v1/releases/latest': () =>
       releasePage(searchParams, true, data.releases, data.latestReleases),
     '/v1/releases': () =>
@@ -1870,7 +1944,7 @@ function volumeResponse(pathname, searchParams, { options, invalid }) {
 const refreshReads = new Set([
   '/v1/repositories/overview',
   '/v1/attestations',
-  '/v1/attestations/latest',
+  '/v1/attestations/newest-by-point',
   '/v1/releases/latest',
   '/v1/deployments',
   '/v1/rules',
@@ -1988,13 +2062,11 @@ function fixtureResponse({ pathname, searchParams }) {
     }
     return overviewResponse(searchParams, repositoryOverview)
   }
-  if (
-    pathname === '/v1/attestations/latest' ||
-    pathname === '/v1/attestations'
-  ) {
-    return pathname.endsWith('/latest')
-      ? json(200, latest)
-      : attestations(searchParams)
+  if (pathname === '/v1/attestations/newest-by-point') {
+    return newestByPoint(searchParams)
+  }
+  if (pathname === '/v1/attestations') {
+    return attestations(searchParams)
   }
   if (pathname === '/v1/releases/latest' || pathname === '/v1/releases') {
     return releasePage(searchParams, pathname.endsWith('/latest'))
@@ -2051,7 +2123,10 @@ function fixtureResponse({ pathname, searchParams }) {
 }
 
 export const fixtureTargets = {
-  latest: '/v1/attestations/latest',
+  newestByPoint: [...new Set(history.map((summary) => summary.repository))].map(
+    (repository) =>
+      `/v1/attestations/newest-by-point?${new URLSearchParams({ repository })}`,
+  ),
   repositoryOverview: '/v1/repositories/overview',
   repositoryMap: '/v1/repositories/overview?preview=repository-map',
   completedRuleSets: '/v1/repositories/completed-rule-sets',
@@ -2114,6 +2189,7 @@ export const reviewTargets = {
   navigation: `/deployments?${new URLSearchParams({ preview: 'navigation' })}`,
   repository: `?${new URLSearchParams({ repository: releaseRepository })}`,
   repositoryHooks: `?${new URLSearchParams({ repository: 'github.com/acme/widget' })}`,
+  repositoryPoints: `?${new URLSearchParams({ repository: pointRepository })}`,
   repositoryLong: `?${new URLSearchParams({ repository: `github.com/${longOwner}/${longName}` })}`,
   repositoryOtherHost: `?${new URLSearchParams({ repository: 'gitlab.com/acme/elsewhere' })}`,
   repositoryLenient: `?${new URLSearchParams({ repository: 'github.com/acme/stale-sync' })}`,

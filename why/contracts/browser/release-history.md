@@ -26,5 +26,5 @@ parameters must all match. Cockpit forwards the query unchanged, and the ledger
 applies filters before the page limit. See `ledger:CON-0018` for the parameter
 limits. The history read requires a single `repository`.
 
-The [session, headers and errors](latest.md#session-headers-and-errors) apply.
+The [session, headers and errors](session.md#session-headers-and-errors) apply.
 A rejected query returns HTTP 400 with `{"code":"invalid_query"}`.

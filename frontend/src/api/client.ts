@@ -368,12 +368,18 @@ export async function writeMonitoring(
   )
 }
 
-export type LatestSummary = Summary & { commit: string }
+/** The newest attestation of one execution point and context; no `execution_point` for attestations without one. */
+export type PointSummary = Summary & { execution_point?: string }
 
-export function latestAttestations(
+export function newestByExecutionPoint(
+  repository: string,
   signal: AbortSignal,
-): Promise<LatestSummary[]> {
-  return read('/v1/attestations/latest', signal)
+): Promise<PointSummary[]> {
+  return read(
+    `/v1/attestations/newest-by-point?${new URLSearchParams({ repository })}`,
+    signal,
+    'invalid_query',
+  )
 }
 
 export function repositoryOverview(
@@ -560,7 +566,7 @@ export async function getAttestation(
   signal: AbortSignal,
 ): Promise<Attestation> {
   // These segments resolve to a different endpoint instead of reaching the identifier handler.
-  if (['', '.', '..', 'latest'].includes(id)) {
+  if (['', '.', '..', 'newest-by-point'].includes(id)) {
     throw new ApiError('invalid_identifier')
   }
 

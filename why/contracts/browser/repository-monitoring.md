@@ -16,7 +16,7 @@ history; repeating a request is idempotent as defined by the ledger.
 
 ## Session, headers and errors
 
-The [session, headers and errors](latest.md#session-headers-and-errors) apply,
+The [session, headers and errors](session.md#session-headers-and-errors) apply,
 with these additions. A write also requires `Sec-Fetch-Site: same-origin`
 (REQ-0041).
 

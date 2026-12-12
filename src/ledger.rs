@@ -112,7 +112,7 @@ pub enum Monitoring<'a> {
 
 #[derive(Clone, Copy)]
 enum Endpoint<'a> {
-    Latest,
+    NewestByPoint,
     RepositoryOverview,
     CompletedRuleSets,
     List,
@@ -134,7 +134,7 @@ impl Endpoint<'_> {
     // The ledger contract whose schema the response must satisfy.
     fn contract(self) -> &'static str {
         match self {
-            Self::Latest => "CON-0002",
+            Self::NewestByPoint => "CON-0030",
             Self::Attestation(_) => "CON-0003",
             Self::List => "CON-0004",
             Self::Rules => "CON-0007",
@@ -183,8 +183,12 @@ impl LedgerClient {
         })
     }
 
-    pub async fn latest_response(&self, viewer: &str) -> Result<Bytes, ReadError> {
-        self.read(Endpoint::Latest, None, viewer).await
+    pub async fn newest_by_point_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::NewestByPoint, query, viewer).await
     }
 
     pub async fn repository_overview_response(
@@ -208,7 +212,7 @@ impl LedgerClient {
     }
 
     pub async fn attestation_response(&self, viewer: &str, id: &str) -> Result<Bytes, ReadError> {
-        if matches!(id, "" | "." | ".." | "latest") {
+        if matches!(id, "" | "." | ".." | "latest" | "newest-by-point") {
             return Err(ReadError::InvalidId);
         }
         self.read(Endpoint::Attestation(id), None, viewer).await
@@ -378,7 +382,7 @@ impl LedgerClient {
     ) -> Result<Bytes, ReadError> {
         let mut url = self.base_url.clone();
         url.set_path(match endpoint {
-            Endpoint::Latest => "/v1/attestations/latest",
+            Endpoint::NewestByPoint => "/v1/attestations/newest-by-point",
             Endpoint::RepositoryOverview => "/v1/repositories/overview",
             Endpoint::CompletedRuleSets => "/v1/repositories/completed-rule-sets",
             Endpoint::List | Endpoint::Attestation(_) => "/v1/attestations",
@@ -428,6 +432,7 @@ impl LedgerClient {
             (
                 StatusCode::BAD_REQUEST,
                 Endpoint::List
+                | Endpoint::NewestByPoint
                 | Endpoint::RepositoryOverview
                 | Endpoint::Rules
                 | Endpoint::RuleSets

@@ -31,7 +31,7 @@ reader pages by passing the identifier of the last summary it received as
 `before` and retaining the same filters when present. A page
 with fewer summaries than `limit` is the last one.
 
-The [session, headers and errors](latest.md#session-headers-and-errors) apply
+The [session, headers and errors](session.md#session-headers-and-errors) apply
 to this endpoint. An authorized request can also receive this response.
 
 | Status | JSON body | Meaning |
