@@ -765,7 +765,7 @@ async fn browser_rule_set_reads_require_sessions_and_preserve_ledger_responses()
             "knowledge": stored_knowledge(),
             "members": [{
                 "source": "github.com/team/rules+more", "path": "checks/shell", "id": "syntax",
-                "version": "1.3", "digest": format!("v1:sha256:{}", "c".repeat(64)), "enabled": true
+                "version": "1.3", "digest": format!("v2:sha256:{}", "c".repeat(64)), "enabled": true
             }]
         }
     ])
