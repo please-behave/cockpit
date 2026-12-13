@@ -10,7 +10,11 @@ import {
   type RepositoryHealth,
 } from '../repository-health'
 import { linkStyles } from '../styles/links'
-import { repositoryListPath } from '../views/router'
+import {
+  policiesPath,
+  repositoryListPath,
+  repositoryOwner,
+} from '../views/router'
 import './pb-repo-chip'
 import { outcomeLabel } from './pb-status-pill'
 import type { SectionLink } from './pb-section'
@@ -22,6 +26,7 @@ interface Organization {
   counts: Record<DashboardHealth, number>
   worstRank: number
   matching: RepositoryOverviewEntry[]
+  policies: Map<string, string>
 }
 
 const statuses = countedHealths
@@ -50,8 +55,13 @@ function groupRepositories(
         },
         worstRank: rank,
         matching: [],
+        policies: new Map(),
       }
       groups.set(name, group)
+    }
+    const owner = repositoryOwner(entry.repository, entry.platform)
+    if (owner) {
+      group.policies.set(policiesPath(owner), owner.host)
     }
     group.counts[health] += 1
     group.worstRank = Math.min(group.worstRank, rank)
@@ -72,6 +82,42 @@ function compareChips(
     compareText(shortName(left.repository), shortName(right.repository)) ||
     compareText(left.platform ?? '', right.platform ?? '')
   )
+}
+
+function organizationHeading(group: Organization, showCounts: boolean) {
+  if (!(group.name || showCounts)) {
+    return nothing
+  }
+  const policies = [...group.policies]
+  const [first] = policies
+  const link =
+    policies.length === 1 && first
+      ? { href: first[0], label: 'Policies' }
+      : undefined
+  return html`
+    <pb-section .link=${link}>
+      <h3 slot="heading">${group.name || 'No organization'}</h3>
+      ${
+        showCounts
+          ? html`<p slot="count" class="counts">
+        ${statuses.map((status) => html`<span>${group.counts[status]} ${outcomeLabel(healthStatuses[status].outcome)}</span>`)}
+        ${group.counts.exception > 0 ? html`<span class="muted">${group.counts.exception} ${group.counts.exception === 1 ? 'Exception' : 'Exceptions'}</span>` : nothing}
+      </p>`
+          : nothing
+      }
+      ${
+        link
+          ? nothing
+          : policies.map(
+              ([href, host]) => html`
+        <a slot="metadata" data-route href=${href}
+           aria-label=${`Policies for ${group.name} on ${host}`}>
+          Policies on ${host}
+        </a>`,
+            )
+      }
+    </pb-section>
+  `
 }
 
 export class RepositoryMap extends LitElement {
@@ -154,23 +200,7 @@ export class RepositoryMap extends LitElement {
               (group) => group.name,
               (group) => html`
               <section>
-                ${
-                  group.name || showCounts
-                    ? html`
-                  <pb-section>
-                    <h3 slot="heading">${group.name || 'No organization'}</h3>
-                    ${
-                      showCounts
-                        ? html`<p slot="count" class="counts">
-                      ${statuses.map((status) => html`<span>${group.counts[status]} ${outcomeLabel(healthStatuses[status].outcome)}</span>`)}
-                      ${group.counts.exception > 0 ? html`<span class="muted">${group.counts.exception} ${group.counts.exception === 1 ? 'Exception' : 'Exceptions'}</span>` : nothing}
-                    </p>`
-                        : nothing
-                    }
-                  </pb-section>
-                `
-                    : nothing
-                }
+                ${organizationHeading(group, showCounts)}
                 <ul role="list">
                   ${repeat(
                     group.matching.sort(compareChips).slice(0, chipLimit),

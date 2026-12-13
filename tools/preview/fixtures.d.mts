@@ -3,6 +3,16 @@ export function respond(
 ):
   | { status: number; body: unknown; delay?: number; expectedError?: string }
   | undefined
+export function createPolicyFixture(): (
+  url: URL,
+  method?: string,
+  body?: unknown,
+) => { status: number; body: unknown } | undefined
+export const policyOwners: {
+  administrator: string
+  viewer: string
+  empty: string
+}
 export const fixtureCounts: {
   readonly latestReleases: number
   readonly deployments: number
@@ -11,6 +21,9 @@ export const readOnlyRepository: string
 export const statusPillLabels: readonly string[]
 
 export const reviewTargets: {
+  policies: string
+  policiesViewer: string
+  policiesEmpty: string
   deploymentFilters: string
   rulesAdoption: string
   ruleFilters: string

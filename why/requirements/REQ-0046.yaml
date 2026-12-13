@@ -1,0 +1,19 @@
+id: REQ-0046
+name: Organization Policies and Binding History
+area: operations
+description: >-
+  The organization policies page answers which policies apply to an owner, who
+  bound them and when, the highest registered version, and how the bindings changed. The page is reachable where
+  the owner appears. A viewer with access to the owner sees the bindings and
+  their history from CON-0018. Each binding identifies the repository, branch
+  and directory and links to policy.toml on the code host at the bound branch.
+  It shows the actor, binding time and the highest registered version with its
+  registration time, or says that it has not been registered yet. The page
+  shows bound and unbound events newest first, with actor and time, and lets
+  the viewer load older events. It handles an empty binding list.
+rationale: >-
+  A viewer can see which policy sources the owner follows and trace changes
+  to those bindings.
+decisions:
+  - why:DEC-0037
+  - why:DEC-0044

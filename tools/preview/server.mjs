@@ -2,9 +2,10 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
-import { respond } from './fixtures.mjs'
+import { createPolicyFixture, respond } from './fixtures.mjs'
 import { viewManifest } from './review-cases.mjs'
 
+const policyFixture = createPolicyFixture()
 const dist = join(import.meta.dirname, '../../dist/preview')
 const types = {
   '.js': 'text/javascript',
@@ -99,6 +100,31 @@ function selectPreviewFixture(url, referer) {
   }
 }
 
+async function servePolicyWrite(request, response, url) {
+  const chunks = []
+  for await (const chunk of request) {
+    chunks.push(chunk)
+  }
+  let body
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString())
+  } catch {
+    return send(
+      response,
+      400,
+      'application/json',
+      '{"code":"invalid_policy_binding"}',
+    )
+  }
+  const result = policyFixture(url, 'POST', body)
+  return send(
+    response,
+    result.status,
+    'application/json',
+    result.body === null ? undefined : JSON.stringify(result.body),
+  )
+}
+
 async function serve(request, response) {
   const url = new URL(request.url, `http://${host}`)
   const { pathname } = url
@@ -127,9 +153,16 @@ async function serve(request, response) {
     return response.end()
   }
 
+  if (
+    request.method === 'POST' &&
+    ['/v1/policy-bindings', '/v1/policy-bindings/remove'].includes(pathname)
+  ) {
+    return servePolicyWrite(request, response, url)
+  }
+
   // The views use real API addresses. Their preview pages choose the fixtures.
   selectPreviewFixture(url, request.headers.referer)
-  const fixture = respond(url)
+  const fixture = policyFixture(url) ?? respond(url)
   if (fixture) {
     if (fixture.delay) {
       await setTimeout(fixture.delay)

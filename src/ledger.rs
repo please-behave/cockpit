@@ -100,6 +100,8 @@ pub enum ReadError {
 pub enum WriteError {
     Invalid,
     RepositoryNotFound,
+    InvalidPolicyBinding,
+    PolicyBindingLimit,
     NotAdministrator,
     Unavailable,
 }
@@ -108,6 +110,35 @@ pub enum WriteError {
 pub enum Monitoring<'a> {
     Set { mode: &'a str, note: &'a str },
     Clear,
+}
+
+#[derive(Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolicyBinding {
+    owner: PolicyOwner,
+    policy: PolicySource,
+}
+
+#[derive(Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct PolicyOwner {
+    platform: String,
+    host: String,
+    owner: String,
+}
+
+#[derive(Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+struct PolicySource {
+    source: String,
+    path: String,
+    r#ref: String,
+}
+
+#[derive(Clone, Copy)]
+pub enum BindingAction {
+    Bind,
+    Unbind,
 }
 
 #[derive(Clone, Copy)]
@@ -128,6 +159,7 @@ enum Endpoint<'a> {
     CommitDetail,
     Deployments,
     ViewerAccess,
+    PolicyBindings,
 }
 
 impl Endpoint<'_> {
@@ -150,6 +182,7 @@ impl Endpoint<'_> {
             Self::RepositoryOverview => "CON-0024",
             Self::CommitDetail => "CON-0026",
             Self::ViewerAccess => "CON-0028",
+            Self::PolicyBindings => "CON-0036",
         }
     }
 }
@@ -197,6 +230,14 @@ impl LedgerClient {
         query: Option<&str>,
     ) -> Result<Bytes, ReadError> {
         self.read(Endpoint::RepositoryOverview, query, viewer).await
+    }
+
+    pub async fn policy_bindings_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::PolicyBindings, query, viewer).await
     }
 
     pub async fn completed_rule_sets_response(&self, viewer: &str) -> Result<Bytes, ReadError> {
@@ -318,32 +359,69 @@ impl LedgerClient {
             }
             Monitoring::Clear => "/v1/repositories/monitoring/clear",
         };
-        let mut url = self.base_url.clone();
-        url.set_path(path);
-
-        let response = correlated(self.client.post(url).json(&body))
-            .send()
-            .await
-            .map_err(|error| {
-                // The reqwest error may contain a URL. Log only the failure class.
-                let reason = if error.is_timeout() {
-                    "timeout"
-                } else {
-                    "request_failed"
-                };
-                tracing::warn!(reason, "ledger write failed");
-                WriteError::Unavailable
-            })?;
-        match response.status() {
+        match self.post_write(path, actor.0, &body).await? {
             StatusCode::NO_CONTENT => Ok(()),
             StatusCode::BAD_REQUEST => Err(WriteError::Invalid),
             StatusCode::NOT_FOUND => Err(WriteError::RepositoryNotFound),
             StatusCode::FORBIDDEN => Err(WriteError::NotAdministrator),
-            status => {
-                tracing::warn!(ledger_status = status.as_u16(), "unexpected ledger status");
-                Err(WriteError::Unavailable)
-            }
+            status => Err(unexpected_write_status(status)),
         }
+    }
+
+    pub async fn write_policy_binding(
+        &self,
+        binding: &PolicyBinding,
+        actor: (&str, &str),
+        action: BindingAction,
+    ) -> Result<(), WriteError> {
+        let path = match action {
+            BindingAction::Bind => "/v1/policy-bindings",
+            BindingAction::Unbind => "/v1/policy-bindings/remove",
+        };
+        let body = serde_json::json!({
+            "sender": "cockpit",
+            "owner": binding.owner,
+            "policy": binding.policy,
+            "actor": actor.0,
+            "actor_name": actor.1,
+        });
+        match self.post_write(path, actor.0, &body).await? {
+            StatusCode::NO_CONTENT => Ok(()),
+            StatusCode::BAD_REQUEST => Err(WriteError::InvalidPolicyBinding),
+            StatusCode::FORBIDDEN => Err(WriteError::NotAdministrator),
+            StatusCode::CONFLICT => Err(WriteError::PolicyBindingLimit),
+            status => Err(unexpected_write_status(status)),
+        }
+    }
+
+    async fn post_write(
+        &self,
+        path: &str,
+        viewer: &str,
+        body: &Value,
+    ) -> Result<StatusCode, WriteError> {
+        let mut url = self.base_url.clone();
+        url.set_path(path);
+
+        let response = correlated(
+            self.client
+                .post(url)
+                .header("x-viewer-id", viewer)
+                .json(body),
+        )
+        .send()
+        .await
+        .map_err(|error| {
+            // The reqwest error may contain a URL. Log only the failure class.
+            let reason = if error.is_timeout() {
+                "timeout"
+            } else {
+                "request_failed"
+            };
+            tracing::warn!(reason, "ledger write failed");
+            WriteError::Unavailable
+        })?;
+        Ok(response.status())
     }
 
     fn validate(&self, endpoint: Endpoint<'_>, body: &[u8]) -> Result<(), ReadError> {
@@ -397,6 +475,7 @@ impl LedgerClient {
             Endpoint::CommitDetail => "/v1/commits/detail",
             Endpoint::Deployments => "/v1/deployments",
             Endpoint::ViewerAccess => "/v1/viewer/access",
+            Endpoint::PolicyBindings => "/v1/policy-bindings",
         });
         if let Endpoint::Attestation(id) = endpoint {
             url.path_segments_mut()
@@ -441,7 +520,8 @@ impl LedgerClient {
                 | Endpoint::ReleaseHistory
                 | Endpoint::ReleaseDetail
                 | Endpoint::CommitDetail
-                | Endpoint::Deployments,
+                | Endpoint::Deployments
+                | Endpoint::PolicyBindings,
             ) => Err(ReadError::InvalidQuery),
             (StatusCode::NOT_FOUND, Endpoint::ReleaseDetail) => Err(ReadError::ReleaseNotFound),
             (StatusCode::NOT_FOUND, Endpoint::Attestation(_)) => Err(ReadError::NotFound),
@@ -459,6 +539,11 @@ impl LedgerClient {
             }
         }
     }
+}
+
+fn unexpected_write_status(status: StatusCode) -> WriteError {
+    tracing::warn!(ledger_status = status.as_u16(), "unexpected ledger status");
+    WriteError::Unavailable
 }
 
 // The viewer is named only by the session, in a header. A parameter that

@@ -59,6 +59,7 @@ import {
   targetLabel,
 } from './deployment-table'
 import { releaseTable } from './releases'
+import { policiesPath, repositoryOwner } from './router'
 import { localRuleColumns, localRuleRow } from './rule-columns'
 import {
   attestationCommit,
@@ -425,7 +426,12 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   protected override content(data?: RepositoryData) {
+    const owner = repositoryOwner(
+      this.repository,
+      data?.entry?.platform ?? null,
+    )
     return html`
+      ${owner ? html`<a data-route href=${policiesPath(owner)}>Organization policies</a>` : nothing}
       <section aria-labelledby="completed-rule-sets">
         <h2 id="completed-rule-sets">Completed Rule Sets</h2>
         ${data ? this.ruleSets(data.completedSets) : nothing}

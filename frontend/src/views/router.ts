@@ -1,4 +1,4 @@
-import type { RuleIdentity } from '../api/client'
+import type { PolicyOwner, RuleIdentity } from '../api/client'
 import type { FilterChange } from '../components/filter-state'
 import type { DashboardHealth } from '../repository-health'
 
@@ -9,6 +9,7 @@ export type Route =
   | { view: 'releases'; search: string }
   | { view: 'deployments'; search: string }
   | { view: 'repository'; repository: string }
+  | { view: 'policies'; owner: PolicyOwner }
   | { view: 'release'; repository: string; version: string }
   | { view: 'detail'; id: string }
   | { view: 'commit'; repository: string; commit: string }
@@ -78,6 +79,21 @@ export function repositoryPath(repository: string) {
   return `/repositories/detail?${new URLSearchParams({ repository })}`
 }
 
+export function policiesPath({ platform, host, owner }: PolicyOwner) {
+  return `${routePatterns.policies}?${new URLSearchParams({ platform, host, owner })}`
+}
+
+export function repositoryOwner(
+  repository: string,
+  platform: string | null,
+): PolicyOwner | undefined {
+  const [host, owner, name, extra] = repository.split('/')
+  if (!(platform && host && owner && name) || extra !== undefined) {
+    return
+  }
+  return { platform, host, owner }
+}
+
 export const noOrganization = '/'
 
 export function repositoryListPath(
@@ -130,6 +146,7 @@ export const routePatterns = {
   releases: '/releases',
   deployments: '/deployments',
   repository: '/repositories/detail',
+  policies: '/organizations/policies',
   repositoryReleaseHistory: '/releases/repository',
   release: '/releases/detail',
   commit: '/commits/detail',
@@ -151,6 +168,15 @@ export function routeFor(location: string): Route {
   }
   if (path === routePatterns.repositories) {
     return { view: 'repositories', search }
+  }
+  if (path === routePatterns.policies) {
+    const params = new URLSearchParams(search)
+    const platform = params.get('platform')
+    const host = params.get('host')
+    const owner = params.get('owner')
+    if (platform && host && owner && params.size === 3) {
+      return { view: 'policies', owner: { platform, host, owner } }
+    }
   }
   if (path === routePatterns.releases) {
     return { view: 'releases', search }

@@ -1952,6 +1952,152 @@ const refreshReads = new Set([
   '/v1/rule-sets/compliance',
 ])
 
+const policyApi = '/v1/policy-bindings'
+const policyBranch = /^refs\/heads\/\S+$/u
+export const policyOwners = {
+  administrator: 'acme',
+  viewer: 'policy-viewer',
+  empty: 'policy-empty',
+}
+
+const policySource = {
+  source: 'github.com/acme/governance',
+  ref: 'refs/heads/governance/main',
+  path: 'policies/release checks',
+}
+const pendingPolicy = { ...policySource, ref: 'refs/heads/main', path: '.' }
+const formerPolicy = { ...policySource, path: 'policies/legacy' }
+const policyHistory = [
+  {
+    id: '4',
+    event: 'bound',
+    policy: pendingPolicy,
+    actor: '1002',
+    actor_name: 'Jamie Patel',
+    occurred_at: '2026-10-04T10:00:00Z',
+  },
+  {
+    id: '3',
+    event: 'unbound',
+    policy: formerPolicy,
+    actor: '1002',
+    actor_name: 'Jamie Patel',
+    occurred_at: '2026-10-03T10:00:00Z',
+  },
+  {
+    id: '2',
+    event: 'bound',
+    policy: policySource,
+    actor: '1001',
+    actor_name: 'Morgan Lee',
+    occurred_at: '2026-10-02T10:00:00Z',
+  },
+  {
+    id: '1',
+    event: 'bound',
+    policy: formerPolicy,
+    actor: '1001',
+    actor_name: 'Morgan Lee',
+    occurred_at: '2026-10-01T10:00:00Z',
+  },
+]
+const policyKey = ({ source, path, ref }) => JSON.stringify([source, path, ref])
+const policyRegistration = {
+  version: '2.1',
+  commit: sha('a'),
+  registered_at: '2026-10-05T10:00:00Z',
+}
+
+export function createPolicyFixture() {
+  const events = new Map([
+    [policyOwners.administrator, [...policyHistory]],
+    [policyOwners.viewer, [...policyHistory]],
+    [policyOwners.empty, []],
+  ])
+  return (url, method = 'GET', body = null) => {
+    if (method === 'GET' && url.pathname === policyApi) {
+      const owner = url.searchParams.get('owner')
+      const history =
+        url.searchParams.get('host') === 'github.com' &&
+        url.searchParams.get('platform') === 'github'
+          ? (events.get(owner) ?? [])
+          : []
+      const latest = new Map()
+      for (const { id: _id, event, ...entry } of history) {
+        const key = policyKey(entry.policy)
+        if (!latest.has(key)) {
+          latest.set(
+            key,
+            event === 'unbound'
+              ? null
+              : {
+                  ...entry,
+                  registration:
+                    key === policyKey(policySource) ? policyRegistration : null,
+                },
+          )
+        }
+      }
+      const before = url.searchParams.get('before')
+      const cursor = before
+        ? history.findIndex((entry) => entry.id === before)
+        : -1
+      const older = before && cursor === -1 ? [] : history.slice(cursor + 1)
+      const limit = Number(url.searchParams.get('limit') ?? 100)
+      const page = older.slice(0, limit)
+      return json(200, {
+        bindings: [...latest.entries()]
+          .sort(([left], [right]) => left.localeCompare(right))
+          .flatMap(([, entry]) => (entry ? [entry] : [])),
+        history: page,
+        next_before:
+          older.length > page.length ? (page.at(-1)?.id ?? null) : null,
+        viewer_administers_owner:
+          owner === policyOwners.administrator && history === events.get(owner),
+      })
+    }
+    if (
+      method !== 'POST' ||
+      ![policyApi, `${policyApi}/remove`].includes(url.pathname)
+    ) {
+      return
+    }
+    const { owner, policy } = body ?? {}
+    if (
+      owner?.owner !== policyOwners.administrator ||
+      owner.host !== 'github.com' ||
+      owner.platform !== 'github'
+    ) {
+      return code(403, 'not_administrator')
+    }
+    const { source = '', ref = '', path = '' } = policy ?? {}
+    const validSource =
+      source.startsWith('github.com/') && policyBranch.test(ref)
+    const validDirectory = path.length > 0 && !path.split('/').includes('..')
+    if (!(validSource && validDirectory)) {
+      return code(400, 'invalid_policy_binding')
+    }
+    const history = events.get(owner.owner)
+    const previous = history.find(
+      (entry) => policyKey(entry.policy) === policyKey(policy),
+    )
+    const event = url.pathname.endsWith('/remove') ? 'unbound' : 'bound'
+    if ((previous?.event === 'bound') !== (event === 'bound')) {
+      history.unshift({
+        id: String(Number(history[0]?.id ?? 0) + 1),
+        event,
+        policy,
+        actor: '42',
+        actor_name: 'Preview Administrator',
+        occurred_at: new Date().toISOString(),
+      })
+    }
+    return json(204, null)
+  }
+}
+
+const policyFixture = createPolicyFixture()
+
 /** Answers a read API request path with the status and JSON body of the fixture, or undefined for other paths. */
 export function respond(target) {
   const url = new URL(target, 'http://preview.invalid')
@@ -1961,7 +2107,7 @@ export function respond(target) {
   if (slow) {
     url.searchParams.delete('preview')
   }
-  const response = fixtureResponse(url)
+  const response = policyFixture(url) ?? fixtureResponse(url)
   return slow && response ? { ...response, delay: 750 } : response
 }
 
@@ -2156,7 +2302,13 @@ export const fixtureTargets = {
 }
 
 // Use populated detail cases, including the repository with evidence in every section.
+const policiesPage = (owner) =>
+  `/organizations/policies?${new URLSearchParams({ platform: 'github', host: 'github.com', owner })}`
+
 export const reviewTargets = {
+  policies: policiesPage(policyOwners.administrator),
+  policiesViewer: policiesPage(policyOwners.viewer),
+  policiesEmpty: policiesPage(policyOwners.empty),
   releaseFilters: `/releases?${new URLSearchParams([
     ['repository', 'github.com/acme/missing-evidence'],
     ['repository', 'github.com/acme/failing-evidence'],

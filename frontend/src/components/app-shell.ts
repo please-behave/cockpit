@@ -289,7 +289,7 @@ export class CockpitAppShell extends LitElement {
               <img class="logo-dark" src=${logoDark} alt="">
             </pb-nav-tab>
             <div class="sections">
-              <pb-nav-tab href="/repositories" label="Repositories" .active=${this.currentView === 'repositories' || this.currentView === 'repository'}>
+              <pb-nav-tab href="/repositories" label="Repositories" .active=${['repositories', 'repository', 'policies'].includes(this.currentView)}>
                 <pb-icon name="repositories"></pb-icon>
               </pb-nav-tab>
               <pb-nav-tab href="/attestations" label="Attestations" .active=${this.currentView === 'history' || this.currentView === 'detail'}>

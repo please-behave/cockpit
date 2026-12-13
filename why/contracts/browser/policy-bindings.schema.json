@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Organization policy bindings",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "bindings",
+    "history",
+    "next_before",
+    "viewer_administers_owner"
+  ],
+  "properties": {
+    "bindings": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/binding" }
+    },
+    "history": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/event" }
+    },
+    "next_before": {
+      "anyOf": [
+        { "$ref": "#/$defs/eventId" },
+        { "type": "null" }
+      ]
+    },
+    "viewer_administers_owner": { "type": "boolean" }
+  },
+  "$defs": {
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "path",
+        "ref"
+      ],
+      "properties": {
+        "source": { "type": "string" },
+        "path": { "type": "string" },
+        "ref": { "type": "string" }
+      }
+    },
+    "eventId": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]{0,18}(?![\\s\\S])"
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy",
+        "actor",
+        "actor_name",
+        "occurred_at",
+        "registration"
+      ],
+      "properties": {
+        "policy": { "$ref": "#/$defs/policy" },
+        "actor": { "type": "string" },
+        "actor_name": { "type": "string" },
+        "occurred_at": { "type": "string", "format": "date-time" },
+        "registration": {
+          "anyOf": [
+            { "$ref": "#/$defs/registration" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "registration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "commit",
+        "registered_at"
+      ],
+      "properties": {
+        "version": { "type": "string" },
+        "commit": { "type": "string" },
+        "registered_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "policy",
+        "actor",
+        "actor_name",
+        "occurred_at",
+        "event"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/eventId" },
+        "policy": { "$ref": "#/$defs/policy" },
+        "actor": { "type": "string" },
+        "actor_name": { "type": "string" },
+        "occurred_at": { "type": "string", "format": "date-time" },
+        "event": {
+          "enum": [
+            "bound",
+            "unbound"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -2280,3 +2280,157 @@ async fn a_failed_sign_in_is_logged_without_the_identity() {
     assert_eq!(request_id_of(&line), request_id_of(&failed[0]),);
     assert!(!logs::text().contains("synthetic-token"));
 }
+
+const API_POLICIES: &str = "/v1/policy-bindings";
+const API_UNBIND: &str = "/v1/policy-bindings/remove";
+const POLICY_QUERY: &str = "platform=github&host=github.com&owner=acme&before=19";
+
+fn policy_binding() -> Value {
+    json!({
+        "owner": {"platform": "github", "host": "github.com", "owner": "acme"},
+        "policy": {"source": "github.com/acme/governance", "path": ".", "ref": "refs/heads/main"}
+    })
+}
+
+// @verifies REQ-0044, REQ-0046.
+#[tokio::test]
+async fn policy_bindings_forward_paging_under_the_session_viewer() {
+    let ledger = Router::new().route(
+        API_POLICIES,
+        get(|headers: HeaderMap, RawQuery(query): RawQuery| async move {
+            assert_eq!(headers["x-viewer-id"], "42");
+            assert_eq!(query.as_deref(), Some(POLICY_QUERY));
+            let body = json!({
+                "bindings": [],
+                "history": [{
+                    "id": "17",
+                    "policy": policy_binding()["policy"],
+                    "event": "unbound",
+                    "actor": "42",
+                    "actor_name": "Allowed Viewer",
+                    "occurred_at": "2026-10-04T10:00:00Z"
+                }],
+                "next_before": "17",
+                "viewer_administers_owner": false
+            });
+            (
+                [(header::CONTENT_TYPE, "application/json")],
+                body.to_string(),
+            )
+        }),
+    );
+    let site = TestSite::start_with_ledger(ledger).await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+    let response = site
+        .get(&format!("{API_POLICIES}?{POLICY_QUERY}&viewer=1"))
+        .header(header::COOKIE, session)
+        .header("x-viewer-id", "1")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let response: Value = serde_json::from_str(&response.text().await.unwrap()).unwrap();
+    assert_eq!(response["history"][0]["event"], "unbound");
+    assert_eq!(response["next_before"], "17");
+    assert_eq!(response["viewer_administers_owner"], false);
+}
+
+// @verifies REQ-0041, REQ-0047.
+#[tokio::test]
+async fn binding_writes_take_the_actor_from_the_same_origin_session() {
+    async fn record(headers: HeaderMap, body: Bytes) -> StatusCode {
+        let body: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(headers["x-viewer-id"], "42");
+        let mut expected = policy_binding();
+        expected["sender"] = json!("cockpit");
+        expected["actor"] = json!("42");
+        expected["actor_name"] = json!("Allowed Viewer");
+        assert_eq!(body, expected);
+        StatusCode::NO_CONTENT
+    }
+    let ledger = Router::new()
+        .route(API_POLICIES, post(record))
+        .route(API_UNBIND, post(record));
+    let site = TestSite::start_with_ledger(ledger).await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+
+    for path in [API_POLICIES, API_UNBIND] {
+        let body = policy_binding();
+        assert_api_error(
+            write(&site, path, None, Some("same-origin"), &body).await,
+            StatusCode::UNAUTHORIZED,
+            "unauthorized",
+        )
+        .await;
+        assert_api_error(
+            write(&site, path, Some(&session), Some("cross-site"), &body).await,
+            StatusCode::FORBIDDEN,
+            "forbidden",
+        )
+        .await;
+        let mut forged = body.clone();
+        forged["actor"] = json!("1");
+        assert_api_error(
+            write(&site, path, Some(&session), Some("same-origin"), &forged).await,
+            StatusCode::BAD_REQUEST,
+            "invalid_policy_binding",
+        )
+        .await;
+        assert_eq!(
+            write(&site, path, Some(&session), Some("same-origin"), &body)
+                .await
+                .status(),
+            StatusCode::NO_CONTENT
+        );
+    }
+}
+
+// @verifies REQ-0047.
+#[tokio::test]
+async fn policy_binding_writes_map_ledger_validation_and_authorization_outcomes() {
+    let ledger = Router::new()
+        .route(
+            API_POLICIES,
+            post(|body: Bytes| async move {
+                let body: Value = serde_json::from_slice(&body).unwrap();
+                match body["policy"]["path"].as_str() {
+                    Some("../bad") => StatusCode::BAD_REQUEST,
+                    _ => StatusCode::CONFLICT,
+                }
+            }),
+        )
+        .route(API_UNBIND, post(|| async { StatusCode::FORBIDDEN }));
+    let site = TestSite::start_with_ledger(ledger).await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+
+    let body = policy_binding();
+    let mut invalid = body.clone();
+    invalid["policy"]["path"] = json!("../bad");
+    for (path, body, status, code) in [
+        (
+            API_POLICIES,
+            &invalid,
+            StatusCode::BAD_REQUEST,
+            "invalid_policy_binding",
+        ),
+        (
+            API_POLICIES,
+            &body,
+            StatusCode::CONFLICT,
+            "policy_binding_limit",
+        ),
+        (
+            API_UNBIND,
+            &body,
+            StatusCode::FORBIDDEN,
+            "not_administrator",
+        ),
+    ] {
+        assert_api_error(
+            write(&site, path, Some(&session), Some("same-origin"), body).await,
+            status,
+            code,
+        )
+        .await;
+    }
+}

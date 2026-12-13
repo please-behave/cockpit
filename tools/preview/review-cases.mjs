@@ -6,6 +6,19 @@ const dashboardEntries =
   'pb-stat-tile, li:has(> .reason, > .fact), li:has(> pb-repo-chip)'
 const repositoryEntries = `.rule-sets > li, ${tableRows}`
 
+/** @type {[string, string, string, string, string][]} */
+const policyCases = Object.entries({
+  Policies: reviewTargets.policies,
+  'Policies (viewer)': reviewTargets.policiesViewer,
+  'Policies (empty)': reviewTargets.policiesEmpty,
+}).map(([name, path]) => [
+  name,
+  path,
+  'pb-policies',
+  path === reviewTargets.policiesEmpty ? 'section > p' : '.entries > li',
+  'Active policy bindings and binding history',
+])
+
 // A heavy case renders thousands of entries, so the review sheet measures its frames one at a time.
 // Select the primary entries in every route and fixture state, including open shadow roots.
 /** @type {[string, string, string, string, string, boolean?][]} */
@@ -316,6 +329,7 @@ const cases = [
     'Attestation rows and a canonical repository path for another host',
   ],
   ...monitoringCases,
+  ...policyCases,
   [
     'Release detail',
     reviewTargets.release.slice(3),

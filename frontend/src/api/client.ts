@@ -52,6 +52,45 @@ export interface RepositoryOverviewEntry {
   viewer_administers: boolean
 }
 
+export interface PolicyOwner {
+  platform: string
+  host: string
+  owner: string
+}
+
+export interface PolicySource {
+  source: string
+  path: string
+  ref: string
+}
+
+interface PolicyActor {
+  policy: PolicySource
+  actor: string
+  actor_name: string
+  occurred_at: string
+}
+
+export interface PolicyBinding extends PolicyActor {
+  registration: {
+    version: string
+    commit: string
+    registered_at: string
+  } | null
+}
+
+export interface PolicyBindingEvent extends PolicyActor {
+  id: string
+  event: 'bound' | 'unbound'
+}
+
+export interface PolicyBindings {
+  bindings: PolicyBinding[]
+  history: PolicyBindingEvent[]
+  next_before: string | null
+  viewer_administers_owner: boolean
+}
+
 export interface Summary {
   id: string
   received_at: string
@@ -257,6 +296,8 @@ type ApiErrorCode =
   | 'invalid_identifier'
   | 'invalid_query'
   | 'invalid_monitoring'
+  | 'invalid_policy_binding'
+  | 'policy_binding_limit'
   | 'repository_not_found'
   | 'forbidden'
   | 'invalid_rule_identity'
@@ -278,14 +319,15 @@ const requestTimeout = 10_000
 
 interface Exchange {
   badRequest: Extract<ApiErrorCode, `invalid_${string}`>
-  notFound: Extract<ApiErrorCode, `${string}_not_found`>
+  notFound?: Extract<ApiErrorCode, `${string}_not_found`>
+  conflict?: 'policy_binding_limit'
   init?: RequestInit
 }
 
 async function send(
   path: string,
   signal: AbortSignal,
-  { badRequest, notFound, init }: Exchange,
+  { badRequest, notFound, conflict, init }: Exchange,
 ): Promise<Response> {
   const deadline = new AbortController()
   const timeout = window.setTimeout(() => deadline.abort(), requestTimeout)
@@ -310,8 +352,11 @@ async function send(
       if (response.status === 403) {
         throw new ApiError('forbidden')
       }
-      if (response.status === 404) {
+      if (response.status === 404 && notFound) {
         throw new ApiError(notFound)
+      }
+      if (response.status === 409 && conflict) {
+        throw new ApiError(conflict)
       }
       const code = errorCodes[response.status as keyof typeof errorCodes]
       throw new ApiError(code ?? 'request_failed')
@@ -389,6 +434,40 @@ export function repositoryOverview(
   return read(
     `/v1/repositories/overview${includeArchived ? '?include_archived=true' : ''}`,
     signal,
+  )
+}
+
+export function policyBindings(
+  owner: PolicyOwner,
+  signal: AbortSignal,
+  before?: string,
+): Promise<PolicyBindings> {
+  const { platform, host, owner: name } = owner
+  const query = new URLSearchParams({ platform, host, owner: name })
+  if (before) {
+    query.set('before', before)
+  }
+  return read(`/v1/policy-bindings?${query}`, signal, 'invalid_query')
+}
+
+export async function writePolicyBinding(
+  owner: PolicyOwner,
+  policy: PolicySource,
+  action: 'bind' | 'unbind',
+  signal: AbortSignal,
+): Promise<void> {
+  await send(
+    `/v1/policy-bindings${action === 'unbind' ? '/remove' : ''}`,
+    signal,
+    {
+      badRequest: 'invalid_policy_binding',
+      conflict: 'policy_binding_limit',
+      init: {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ owner, policy }),
+      },
+    },
   )
 }
 

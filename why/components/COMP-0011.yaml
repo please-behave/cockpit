@@ -5,6 +5,7 @@ scope:
   - "Lists releases by repository and shows one release."
   - "Lists current deployments grouped by target or repository."
   - "Lists repositories and shows one repository with its completed rule sets and releases."
+  - "Shows and maintains organization policy bindings and their history."
   - "Shows and edits a repository's monitoring and archived state."
 out_of_scope:
   - description: "Dashboard overview of repositories."
@@ -13,6 +14,7 @@ must_not:
   - "Show an unrecorded release as linked."
   - "Infer a deployment that the ledger did not report."
 files:
+  - frontend/src/views/policies.ts
   - frontend/src/views/deployment-table.ts
   - frontend/src/views/deployments.ts
   - frontend/src/views/release.ts
@@ -36,3 +38,5 @@ requirements:
   - REQ-0039
   - REQ-0042
   - REQ-0044
+  - REQ-0046
+  - REQ-0047

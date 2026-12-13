@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Organization policy binding write",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "owner",
+    "policy"
+  ],
+  "properties": {
+    "owner": { "$ref": "#/$defs/owner" },
+    "policy": { "$ref": "#/$defs/policy" }
+  },
+  "$defs": {
+    "owner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "platform",
+        "host",
+        "owner"
+      ],
+      "properties": {
+        "platform": { "type": "string" },
+        "host": { "type": "string" },
+        "owner": { "type": "string" }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "path",
+        "ref"
+      ],
+      "properties": {
+        "source": { "type": "string" },
+        "path": { "type": "string" },
+        "ref": { "type": "string" }
+      }
+    }
+  }
+}

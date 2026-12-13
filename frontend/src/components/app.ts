@@ -7,6 +7,7 @@ import '../views/detail'
 import '../views/deployments'
 import '../views/history'
 import '../views/not-found'
+import '../views/policies'
 import '../views/release'
 import '../views/releases'
 import '../views/repositories'
@@ -125,6 +126,8 @@ export class CockpitApp extends LitElement {
         return html`<pb-releases .search=${route.search}></pb-releases>`
       case 'repositories':
         return html`<pb-repositories .search=${route.search}></pb-repositories>`
+      case 'policies':
+        return html`<pb-policies .owner=${route.owner}></pb-policies>`
       case 'repository':
         return (
           this.restored ??

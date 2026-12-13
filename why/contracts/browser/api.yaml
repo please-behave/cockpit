@@ -82,3 +82,13 @@ contracts:
     document: newest-by-point.md
     schema: newest-by-point.schema.json
     requirements: [REQ-0011, REQ-0012, REQ-0013, REQ-0033]
+  - id: CON-0018
+    name: Organization Policy Bindings
+    document: policy-bindings.md
+    schema: policy-bindings.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0044, REQ-0046]
+  - id: CON-0019
+    name: Organization Policy Binding Writes
+    document: policy-binding-write.md
+    schema: policy-binding-write.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0041, REQ-0047]

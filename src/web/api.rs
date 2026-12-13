@@ -1,7 +1,7 @@
 use axum::{
     Router,
     body::Bytes,
-    extract::{Extension, Path, RawQuery, Request, State, rejection::PathRejection},
+    extract::{Extension, FromRequest, Path, RawQuery, Request, State, rejection::PathRejection},
     http::{HeaderMap, Method, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -14,7 +14,7 @@ use serde::Deserialize;
 
 use crate::{
     auth::{Auth, Viewer},
-    ledger::{LedgerClient, Monitoring, ReadError, WriteError},
+    ledger::{BindingAction, LedgerClient, Monitoring, PolicyBinding, ReadError, WriteError},
 };
 
 const MAX_NOTE_CHARS: usize = 1000;
@@ -23,6 +23,11 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
     Router::new()
         .route("/v1/repositories/monitoring", post(set_monitoring))
         .route("/v1/repositories/monitoring/clear", post(clear_monitoring))
+        .route(
+            "/v1/policy-bindings",
+            get(policy_bindings).post(bind_policy),
+        )
+        .route("/v1/policy-bindings/remove", post(unbind_policy))
         .route("/v1/attestations", get(list))
         .route("/v1/attestations/newest-by-point", get(newest_by_point))
         .route("/v1/repositories/overview", get(repository_overview))
@@ -150,6 +155,51 @@ async fn clear_monitoring(
             (&viewer.id, &viewer.name),
             Monitoring::Clear,
         )
+        .await?;
+    Ok(StatusCode::NO_CONTENT.into_response())
+}
+
+async fn policy_bindings(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger
+        .policy_bindings_response(&viewer.id, query.as_deref())
+        .await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn bind_policy(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    request: Request,
+) -> Result<Response, ApiError> {
+    change_policy_binding(ledger, viewer, request, BindingAction::Bind).await
+}
+
+async fn unbind_policy(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    request: Request,
+) -> Result<Response, ApiError> {
+    change_policy_binding(ledger, viewer, request, BindingAction::Unbind).await
+}
+
+async fn change_policy_binding(
+    ledger: LedgerClient,
+    viewer: Viewer,
+    request: Request,
+    action: BindingAction,
+) -> Result<Response, ApiError> {
+    require_same_origin(request.headers())?;
+    let body = Bytes::from_request(request, &ledger)
+        .await
+        .map_err(|_| WriteError::InvalidPolicyBinding)?;
+    let binding: PolicyBinding =
+        serde_json::from_slice(&body).map_err(|_| WriteError::InvalidPolicyBinding)?;
+    ledger
+        .write_policy_binding(&binding, (&viewer.id, &viewer.name), action)
         .await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -339,6 +389,13 @@ impl IntoResponse for ApiError {
             Self::Forbidden => (StatusCode::FORBIDDEN, r#"{"code":"forbidden"}"#),
             Self::LedgerWrite(WriteError::Invalid) => {
                 (StatusCode::BAD_REQUEST, r#"{"code":"invalid_monitoring"}"#)
+            }
+            Self::LedgerWrite(WriteError::InvalidPolicyBinding) => (
+                StatusCode::BAD_REQUEST,
+                r#"{"code":"invalid_policy_binding"}"#,
+            ),
+            Self::LedgerWrite(WriteError::PolicyBindingLimit) => {
+                (StatusCode::CONFLICT, r#"{"code":"policy_binding_limit"}"#)
             }
             Self::LedgerWrite(WriteError::NotAdministrator) => {
                 (StatusCode::FORBIDDEN, r#"{"code":"not_administrator"}"#)

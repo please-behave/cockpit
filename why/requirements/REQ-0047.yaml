@@ -1,0 +1,17 @@
+id: REQ-0047
+name: Organization Policy Binding Maintenance
+area: operations
+description: >-
+  The organization policies page answers how an administrator adds or removes
+  a policy binding. It offers binding by repository, branch and directory
+  and removal with confirmation only when CON-0018 reports that the viewer
+  administers the owner. It displays the validation or binding-limit outcome
+  reported by CON-0019, reports lost administration access, and reloads the
+  bindings and history after success. The write uses the authenticated
+  viewer's identity, follows REQ-0041, and is authorized by the ledger.
+rationale: >-
+  Organization administrators can choose the policy sources that apply to
+  their owner while the policies themselves stay in code.
+decisions:
+  - why:DEC-0037
+  - why:DEC-0044
