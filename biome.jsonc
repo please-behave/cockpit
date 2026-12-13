@@ -150,7 +150,7 @@
       }
     },
     {
-      "includes": [".please/checks/**/*.test.mjs"],
+      "includes": [".please/rules/checks/**/*.test.mjs"],
       "linter": {
         "rules": {
           "style": {
@@ -162,8 +162,8 @@
     },
     {
       "includes": [
-        ".please/checks/frontend-colors/check.mjs",
-        ".please/checks/frontend-safe-dom/check.mjs"
+        ".please/rules/checks/frontend-colors/check.mjs",
+        ".please/rules/checks/frontend-safe-dom/check.mjs"
       ],
       "linter": {
         "rules": {
@@ -429,7 +429,7 @@
       }
     },
     {
-      "includes": ["tools/preview/server.mjs", ".please/checks/**/check.mjs"],
+      "includes": ["tools/preview/server.mjs", ".please/rules/checks/**/check.mjs"],
       "linter": {
         "rules": {
           "suspicious": {

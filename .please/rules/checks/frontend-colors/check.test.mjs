@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 
 const check = fileURLToPath(new URL('./check.mjs', import.meta.url))
 const frontend = createRequire(
-  new URL('../../../frontend/package.json', import.meta.url),
+  new URL('../../../../frontend/package.json', import.meta.url),
 )
 const { parse } = frontend('postcss')
 
@@ -79,7 +79,7 @@ function luminance(value) {
 // Verifies REQ-0015 using the shared palette from why:DEC-0028.
 test('declared token pairings meet the shared contrast minimums in both themes and use system colors when forced', () => {
   const path = new URL(
-    '../../../frontend/src/styles/tokens.css',
+    '../../../../frontend/src/styles/tokens.css',
     import.meta.url,
   )
   const stylesheet = parse(readFileSync(path, 'utf8'))
@@ -134,7 +134,7 @@ test('declared token pairings meet the shared contrast minimums in both themes a
   })
 
   const darkLogo = readFileSync(
-    new URL('../../../frontend/brand/logo-dark.svg', import.meta.url),
+    new URL('../../../../frontend/brand/logo-dark.svg', import.meta.url),
     'utf8',
   )
   const darkLogoOutline = darkLogo.match(/stroke="(?<color>#[\da-f]{6})"/iu)

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const frontend = createRequire(
-  new URL('../../../frontend/package.json', import.meta.url),
+  new URL('../../../../frontend/package.json', import.meta.url),
 )
 const { parseSync, Visitor } = await import(frontend.resolve('vite'))
 const unsafeHtmlImport = /^lit(?:-html)?\/directives\/unsafe-html(?:\.js)?$/u

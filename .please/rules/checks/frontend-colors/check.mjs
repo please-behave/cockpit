@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
 const frontend = createRequire(
-  new URL('../../../frontend/package.json', import.meta.url),
+  new URL('../../../../frontend/package.json', import.meta.url),
 )
 const { parse } = frontend('postcss')
 const { transform } = frontend('lightningcss')
