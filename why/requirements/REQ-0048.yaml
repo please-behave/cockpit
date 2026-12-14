@@ -1,0 +1,29 @@
+id: REQ-0048
+name: Required Rule Sets on the Repository Page
+area: operations
+description: >-
+  The Policy section of the repository page of REQ-0033 answers what applies
+  to this repository from when, and what it does not meet yet. It reads the
+  repository's required Rule Sets from CON-0020 for every repository,
+  including an ignored one of REQ-0042. The Required Rule Sets table has one
+  row for each Rule Set with a minimum in force: the Rule Set as a link to its
+  page, the minimum version, the day it came into force, the policy source
+  with its version, the bound version and the outcome. The source links to
+  policy.toml on the code host at the bound branch under REQ-0046 and shows
+  plain text when the value is not a verified link target. The outcome is
+  Met, Failing, Outdated, Missing or No evidence, as a word and not only by
+  color; a failing Rule Set names its non-passing members with their version
+  and status. Announced stages follow in their own table, one row for each
+  stage with the Rule Set, the date, the minimum version and whether the
+  repository is Ready or Not ready for it. A Rule Set that only a stage
+  requires appears there and not in the first table. A repository without any
+  binding policy shows one muted line that says no policy applies. Dynamic
+  text is escaped under REQ-0004. The browser read keeps the ledger's fields,
+  values and order and follows REQ-0012 and REQ-0013.
+rationale: >-
+  Owners see which required Rule Sets apply to a repository, since when, and
+  what is missing to meet them before the next stage takes effect.
+decisions:
+  - DEC-0001
+  - DEC-0011
+  - why:DEC-0037

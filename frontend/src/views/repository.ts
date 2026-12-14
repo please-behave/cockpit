@@ -6,6 +6,7 @@ import {
   deployments,
   newestByExecutionPoint,
   readRegistryPages,
+  repositoryPolicy,
   registeredRules,
   type PointSummary,
   repositoryOverview,
@@ -13,6 +14,7 @@ import {
   writeMonitoring,
   type CompletedRuleSet,
   type RegisteredRule,
+  type RequiredSet,
   type Deployment,
   type ReleaseSummary,
   type RepositoryOverviewEntry,
@@ -59,6 +61,7 @@ import {
   targetLabel,
 } from './deployment-table'
 import { releaseTable } from './releases'
+import { policySection } from './repository-policy'
 import { policiesPath, repositoryOwner } from './router'
 import { localRuleColumns, localRuleRow } from './rule-columns'
 import {
@@ -167,6 +170,7 @@ interface RepositoryData {
   releases: ReleaseSummary[]
   deployments: Deployment[]
   completedSets: CompletedRuleSet[]
+  policy: RequiredSet[]
   localRules: RegisteredRule[]
   points: PointSummary[]
   recent: Summary[]
@@ -369,16 +373,25 @@ export class RepositoryView extends CockpitView<RepositoryData> {
 
   protected override async read(signal: AbortSignal): Promise<RepositoryData> {
     const { repository } = this
-    const [recorded, points, recent, current, completed, overview, registered] =
-      await Promise.all([
-        repositoryReleases(repository, visibleRows + 1, signal),
-        newestByExecutionPoint(repository, signal),
-        attestationPage({ limit: visibleRows + 1, repository }, signal),
-        deployments(signal, repository),
-        completedRuleSets(signal),
-        repositoryOverview(signal, { includeArchived: true }),
-        readRegistryPages(registeredRules, signal),
-      ])
+    const [
+      recorded,
+      points,
+      recent,
+      current,
+      completed,
+      overview,
+      registered,
+      policy,
+    ] = await Promise.all([
+      repositoryReleases(repository, visibleRows + 1, signal),
+      newestByExecutionPoint(repository, signal),
+      attestationPage({ limit: visibleRows + 1, repository }, signal),
+      deployments(signal, repository),
+      completedRuleSets(signal),
+      repositoryOverview(signal, { includeArchived: true }),
+      readRegistryPages(registeredRules, signal),
+      repositoryPolicy(repository, signal),
+    ])
     current.sort(
       (a, b) =>
         compareEvidence(a, b) ||
@@ -400,6 +413,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       ),
       completedSets:
         completed.find((entry) => entry.repository === repository)?.sets ?? [],
+      policy: policy.sets,
     }
   }
 
@@ -435,6 +449,10 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       <section aria-labelledby="completed-rule-sets">
         <h2 id="completed-rule-sets">Completed Rule Sets</h2>
         ${data ? this.ruleSets(data.completedSets) : nothing}
+      </section>
+      <section aria-labelledby="policy">
+        <h2 id="policy">Policy</h2>
+        ${data ? policySection(data.policy) : nothing}
       </section>
       <section aria-labelledby="local-rules">
         <h2 id="local-rules">Local rules</h2>

@@ -14,7 +14,8 @@ description: >-
   its bound version in REQ-0029 and shows the display name as
   "Name · version" without an underline. A capsule stays on one line and
   shortens a long name with an ellipsis; the full name is in its popup.
-  It explains when there are no completed sets. Its Local rules section follows
+  It explains when there are no completed sets. Its Policy section follows
+  REQ-0048. Its Local rules section follows
   and lists the rules registered with this repository as their source that
   belong to no Rule Set and are not archived, in one table with the
   Rule, Kind, Owner and Description columns of the Rules view in REQ-0026.

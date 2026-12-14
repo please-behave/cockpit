@@ -1,4 +1,4 @@
-// @verifies REQ-0030, REQ-0033, REQ-0042.
+// @verifies REQ-0030, REQ-0033, REQ-0042, REQ-0048.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   readOnlyRepository,
@@ -139,6 +139,7 @@ test.each([
     ).toEqual([
       'Monitoring',
       'Completed Rule Sets',
+      'Policy',
       'Local rules',
       'Releases',
       'Deployments',
@@ -244,6 +245,7 @@ test.each([
       filteredDeployments,
       '/v1/repositories/completed-rule-sets',
       '/v1/repositories/overview?include_archived=true',
+      `/v1/repositories/policy?${new URLSearchParams({ repository })}`,
       `${filteredDeployments}&before=${firstPage.at(-1)!.id}`,
     ])
   },
@@ -1026,4 +1028,81 @@ test('states the suppressed finding of an exception next to the Monitoring fact'
   const lenient = await open(monitoringPath('stale-sync'))
   expect(lenient.root.querySelector('#suppressed-finding')).toBeNull()
   lenient.app.remove()
+})
+
+function policyTable(root: ShadowRoot, name: string) {
+  return root.querySelector<DataTable>(`pb-data-table[name="${name}"]`)
+}
+
+async function tableRows(table: DataTable) {
+  await table.updateComplete
+  return [...table.shadowRoot!.querySelectorAll('tbody tr')].map((row) =>
+    [...row.querySelectorAll('th, td')].map((cell) =>
+      collapse(cell.textContent),
+    ),
+  )
+}
+
+// @verifies REQ-0048.
+test('shows each required set with its minimum, source, bound version and outcome', async () => {
+  const { root, fetch } = await open(repositoryPath(repository))
+  expect(fetch).toHaveBeenCalledWith(
+    `/v1/repositories/policy?${new URLSearchParams({ repository })}`,
+    expect.anything(),
+  )
+  const table = policyTable(root, 'required-rule-sets')!
+  const rows = await tableRows(table)
+  expect(rows.map(([set, , , , , outcome]) => [set, outcome])).toEqual([
+    ['baseline', 'Met'],
+    ['security', 'Outdated'],
+    ['release', 'Failing: lint 1.1 FAIL, audit 1.0 ERROR'],
+    ['<img src=x onerror=alert(1)>', 'Missing'],
+    ['documentation', 'No evidence'],
+  ])
+  expect(rows[0]).toEqual([
+    'baseline',
+    '2.0',
+    '2026-12-01',
+    'github.com/acme/governance/policies/release checks/policy.toml · version 3',
+    '2.1',
+    'Met',
+  ])
+  expect(table.shadowRoot!.querySelector('img')).toBeNull()
+  const link = table.shadowRoot!.querySelector<HTMLAnchorElement>(
+    'tbody tr:first-child td a',
+  )!
+  expect(link.getAttribute('href')).toBe(
+    'https://github.com/acme/governance/blob/refs/heads/governance/main/policies/release%20checks/policy.toml',
+  )
+})
+
+// @verifies REQ-0048.
+test('lists announced stages with their readiness, including a set that is not yet required', async () => {
+  const { root } = await open(repositoryPath(repository))
+  expect(await tableRows(policyTable(root, 'announced-stages')!)).toEqual([
+    ['baseline', '2027-01-01', '3.0', 'Ready'],
+    ['baseline', '2027-04-01', '4.0', 'Not ready'],
+    ['upcoming', '2027-02-01', '1.0', 'Not ready'],
+  ])
+  const required = await tableRows(policyTable(root, 'required-rule-sets')!)
+  expect(required.some(([set]) => set === 'upcoming')).toBe(false)
+})
+
+// @verifies REQ-0048.
+test('states that no policy applies to a repository without bindings', async () => {
+  const { root } = await open(repositoryPath('github.com/acme/widget'))
+  const section = root.querySelector('[aria-labelledby="policy"]')!
+  expect(collapse(section.querySelector('p.muted')!.textContent)).toBe(
+    'No policy applies to this repository.',
+  )
+  expect(section.querySelector('pb-data-table')).toBeNull()
+})
+
+// @verifies REQ-0048.
+test('still shows the policy state of an ignored repository', async () => {
+  const { root } = await open(monitoringPath('never-synced'))
+  expect(collapse(monitoringSection(root).textContent)).toContain('Ignored')
+  expect(
+    await tableRows(policyTable(root, 'required-rule-sets')!),
+  ).toHaveLength(1)
 })

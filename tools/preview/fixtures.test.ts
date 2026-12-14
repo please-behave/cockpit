@@ -1528,3 +1528,18 @@ test('generates the default volume without noticeable delay', () => {
   ).toHaveLength(200)
   expect(performance.now() - started).toBeLessThan(2000)
 })
+
+// @verifies REQ-0048.
+test('serves required sets for bound repositories and none for the others', () => {
+  const [full, ignored] = fixtureTargets.repositoryPolicies.map(
+    (target) => body<{ sets: { outcome: string | null }[] }>(target).sets,
+  )
+  expect(new Set(full!.map((set) => set.outcome))).toEqual(
+    new Set(['met', 'outdated', 'failing', 'missing', 'no_evidence', null]),
+  )
+  expect(ignored).toHaveLength(1)
+  expect(
+    body<{ sets: unknown[] }>('/v1/repositories/policy?repository=x/y/z'),
+  ).toEqual({ sets: [] })
+  expect(respond('/v1/repositories/policy')!.status).toBe(400)
+})

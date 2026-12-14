@@ -69,6 +69,7 @@ export const fixtureTargets: {
   repositoryOverview: string
   repositoryMap: string
   completedRuleSets: string
+  repositoryPolicies: string[]
   history: string
   releases: string
   deployments: string

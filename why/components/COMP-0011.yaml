@@ -7,6 +7,7 @@ scope:
   - "Lists repositories and shows one repository with its completed rule sets and releases."
   - "Shows and maintains organization policy bindings and their history."
   - "Shows and edits a repository's monitoring and archived state."
+  - "Shows the required Rule Sets and announced stages of a repository."
 out_of_scope:
   - description: "Dashboard overview of repositories."
     owner: COMP-0009
@@ -21,6 +22,7 @@ files:
   - frontend/src/views/releases.ts
   - frontend/src/views/repositories.ts
   - frontend/src/views/repository.ts
+  - frontend/src/views/repository-policy.ts
   - frontend/src/views/sender.ts
 depends_on:
   - COMP-0005
@@ -40,3 +42,4 @@ requirements:
   - REQ-0044
   - REQ-0046
   - REQ-0047
+  - REQ-0048

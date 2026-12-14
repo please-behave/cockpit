@@ -471,6 +471,42 @@ export async function writePolicyBinding(
   )
 }
 
+export type PolicyOutcome =
+  | 'no_evidence'
+  | 'missing'
+  | 'outdated'
+  | 'failing'
+  | 'met'
+
+export interface RequiredSet {
+  set: { source: string; path: string; id: string }
+  minimum: {
+    version: string
+    date: string
+    policy: PolicySource & { version: string }
+    assignment: number
+  } | null
+  bound_version: string | null
+  outcome: PolicyOutcome | null
+  non_passing_members: (RuleIdentity & { version: string; status: string })[]
+  announced: { date: string; minimum_version: string; ready: boolean }[]
+}
+
+export interface RepositoryPolicy {
+  sets: RequiredSet[]
+}
+
+export function repositoryPolicy(
+  repository: string,
+  signal: AbortSignal,
+): Promise<RepositoryPolicy> {
+  return read(
+    `/v1/repositories/policy?${new URLSearchParams({ repository })}`,
+    signal,
+    'invalid_query',
+  )
+}
+
 export function completedRuleSets(
   signal: AbortSignal,
 ): Promise<RepositoryRuleSets[]> {

@@ -55,7 +55,7 @@ function policyUrl({ source, ref, path }: PolicySource) {
   return `https://${host}/${encodedOwner}/${encodedRepository}/blob/${file.join('/')}/policy.toml`
 }
 
-function sourceLink(policy: PolicySource) {
+export function sourceLink(policy: PolicySource) {
   const href = policyUrl(policy)
   const file = policyFile(policy)
   return href ? html`<a href=${href}>${file}</a>` : file

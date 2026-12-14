@@ -2002,6 +2002,85 @@ const policyHistory = [
   },
 ]
 const policyKey = ({ source, path, ref }) => JSON.stringify([source, path, ref])
+
+const requiredPolicy = (version, ref = policySource.ref) => ({
+  ...policySource,
+  ref,
+  version,
+})
+const requiredSet = (id, rest) => ({
+  set: { source: ruleSource, path: `sets/${id}`, id },
+  minimum: null,
+  bound_version: null,
+  outcome: null,
+  non_passing_members: [],
+  announced: [],
+  ...rest,
+})
+const inForce = (version, date, policyVersion = '3') => ({
+  version,
+  date,
+  policy: requiredPolicy(policyVersion),
+  assignment: 0,
+})
+const untrustedSetId = '<img src=x onerror=alert(1)>'
+const requiredSetFixtures = {
+  [releaseRepository]: [
+    requiredSet('baseline', {
+      minimum: inForce('2.0', '2026-12-01'),
+      bound_version: '2.1',
+      outcome: 'met',
+      announced: [
+        { date: '2027-01-01', minimum_version: '3.0', ready: true },
+        { date: '2027-04-01', minimum_version: '4.0', ready: false },
+      ],
+    }),
+    requiredSet('security', {
+      minimum: inForce('1.5', '2026-11-01'),
+      bound_version: '1.2',
+      outcome: 'outdated',
+    }),
+    requiredSet('release', {
+      minimum: inForce('2.0', '2026-10-15'),
+      bound_version: '2.0',
+      outcome: 'failing',
+      non_passing_members: [
+        {
+          source: ruleSource,
+          path: 'checks/lint',
+          id: 'lint',
+          version: '1.1',
+          status: 'FAIL',
+        },
+        {
+          source: ruleSource,
+          path: 'checks/audit',
+          id: 'audit',
+          version: '1.0',
+          status: 'ERROR',
+        },
+      ],
+    }),
+    requiredSet(untrustedSetId, {
+      minimum: inForce('1.0', '2026-09-01', '2'),
+      outcome: 'missing',
+    }),
+    requiredSet('documentation', {
+      minimum: inForce('1.0', '2026-09-01'),
+      outcome: 'no_evidence',
+    }),
+    requiredSet('upcoming', {
+      announced: [{ date: '2027-02-01', minimum_version: '1.0', ready: false }],
+    }),
+  ],
+  'github.com/acme/never-synced': [
+    requiredSet('baseline', {
+      minimum: inForce('2.0', '2026-12-01'),
+      bound_version: '2.0',
+      outcome: 'met',
+    }),
+  ],
+}
 const policyRegistration = {
   version: '2.1',
   commit: sha('a'),
@@ -2257,6 +2336,12 @@ function fixtureResponse({ pathname, searchParams }) {
   if (pathname === '/v1/repositories/completed-rule-sets') {
     return json(200, completedRuleSets)
   }
+  if (pathname === '/v1/repositories/policy') {
+    const repository = searchParams.get('repository')
+    return repository
+      ? json(200, { sets: requiredSetFixtures[repository] ?? [] })
+      : code(400, 'invalid_query')
+  }
   if (pathname === '/v1/rules/detail') {
     return ruleDetail(searchParams)
   }
@@ -2276,6 +2361,10 @@ export const fixtureTargets = {
   repositoryOverview: '/v1/repositories/overview',
   repositoryMap: '/v1/repositories/overview?preview=repository-map',
   completedRuleSets: '/v1/repositories/completed-rule-sets',
+  repositoryPolicies: Object.keys(requiredSetFixtures).map(
+    (repository) =>
+      `/v1/repositories/policy?${new URLSearchParams({ repository })}`,
+  ),
   history: '/v1/attestations',
   releases: '/v1/releases/latest',
   deployments: '/v1/deployments',
