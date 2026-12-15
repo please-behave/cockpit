@@ -77,6 +77,17 @@ function outcomesCell(policy: PolicyCompliance, entry: PolicyAssignment) {
   )}`
 }
 
+const noBreak = '\u00a0'
+
+function nextStage({
+  minimum_version,
+  date,
+  ready,
+  not_ready,
+}: NonNullable<PolicyAssignment['next']>) {
+  return `${minimum_version} from ${date}: ${ready}${noBreak}ready, ${not_ready}${noBreak}not${noBreak}ready`
+}
+
 function assignmentRow(policy: PolicyCompliance, entry: PolicyAssignment) {
   const { stage, next } = entry
   return {
@@ -87,9 +98,7 @@ function assignmentRow(policy: PolicyCompliance, entry: PolicyAssignment) {
       stage ? `${stage.minimum_version} since ${stage.date}` : 'None yet',
       String(entry.repositories),
       outcomesCell(policy, entry),
-      next
-        ? `${next.minimum_version} from ${next.date}: ${next.ready} ready, ${next.not_ready} not ready`
-        : 'None announced',
+      next ? nextStage(next) : 'None announced',
     ] as const,
   }
 }

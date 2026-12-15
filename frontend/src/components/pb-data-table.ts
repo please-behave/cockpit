@@ -229,6 +229,8 @@ export class DataTable<
         vertical-align: baseline;
       }
 
+      tbody :is(td, th) { vertical-align: top; }
+
       caption, thead th, th[scope='rowgroup'] {
         font-weight: var(--weight-semibold);
       }

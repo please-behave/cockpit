@@ -110,11 +110,12 @@ fills `<script type="application/json" id="measurements-json">` with every
 measured number: one entry per view, width and theme with the table metrics
 and the height of the page header (the headline row of a view, else its
 heading), the width of each data table column and its tallest row, how many of
-its column dividers do not answer a pointer on both sides, the failed frame
-count and the console message counts. Its `failures` list names only the
+its column dividers do not answer a pointer on both sides, how many of its
+body rows have content outside the row or content pushed down by a taller
+neighbour cell, the failed frame count and the console message counts. Its `failures` list names only the
 entries that need a look, each with view, width, theme and reason: a failed
 frame, a page header that collapsed or grew past its limit, unreachable
-dividers, an unexpected console message. A run without problems has an empty
+dividers, table rows whose content leaves the row or sits below the top of its cell, an unexpected console message. A run without problems has an empty
 list. Wait once for the marker, then read `failures` first and the rest of the
 JSON only when needed. Without a tab in the foreground, run the sheet headless
 against the running preview. Set `PREVIEW_PORT` to the port in the printed

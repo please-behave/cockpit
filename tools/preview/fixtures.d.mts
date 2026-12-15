@@ -12,6 +12,7 @@ export const policyOwners: {
   administrator: string
   viewer: string
   empty: string
+  large: string
 }
 export const fixtureCounts: {
   readonly latestReleases: number
@@ -24,6 +25,7 @@ export const reviewTargets: {
   policies: string
   policiesViewer: string
   policiesEmpty: string
+  policiesLarge: string
   deploymentFilters: string
   rulesAdoption: string
   ruleFilters: string

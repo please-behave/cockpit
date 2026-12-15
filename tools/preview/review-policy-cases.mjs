@@ -18,6 +18,13 @@ export const policyCases = [
     'Active policy bindings, assignment and class rows of the compliance summary, and binding history',
   ]),
   [
+    'Policies (ten assignments)',
+    reviewTargets.policiesLarge,
+    'pb-policies',
+    tableRows,
+    'A bound policy with ten assignments, long Rule Set names and readiness counts for the next stage',
+  ],
+  [
     'Repository (waived)',
     `/repositories/detail${reviewTargets.repositoryWaived}`,
     'pb-repository',

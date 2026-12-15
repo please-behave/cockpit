@@ -262,6 +262,9 @@ test('shows the counts per outcome with filtered list links and the readiness pe
   expect(row[5]).toBe(
     `${next.minimum_version} from ${next.date}: ${next.ready} ready, ${next.not_ready} not ready`,
   )
+  expect(rows[inForce]!.cells[5]!.textContent).toContain(
+    `${next.ready}\u00a0ready, ${next.not_ready}\u00a0not\u00a0ready`,
+  )
   expect(rows[inForce]!.cells[5]!.querySelector('a')).toBeNull()
 
   const links = [...rows[inForce]!.cells[4]!.querySelectorAll('a')]

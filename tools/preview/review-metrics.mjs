@@ -170,6 +170,68 @@ function dividerReach(root) {
   return { count: dividers.length, unreachable: unreachable.length }
 }
 
+const verticalTolerance = 1
+/** A cell pushed down by less than most of a line is the baseline alignment of mixed content. */
+const pushedDownLines = 0.75
+
+/** Top and bottom edge of the rendered content of a cell; null for a cell without any. */
+function contentExtent(cell) {
+  const range = cell.ownerDocument.createRange()
+  range.selectNodeContents(cell)
+  const rects = [...(range.getClientRects?.() ?? [])].filter(
+    ({ height }) => height > 0,
+  )
+  return rects.length === 0
+    ? null
+    : {
+        top: Math.min(...rects.map(({ top }) => top)),
+        bottom: Math.max(...rects.map(({ bottom }) => bottom)),
+      }
+}
+
+/**
+ * Body rows whose content leaves the row vertically, and rows with a cell whose content starts below
+ * its own padding. The first is a row that is too short for its content and overlaps its neighbour;
+ * the second is a short value that hangs beside the last line of a wrapped one instead of starting at
+ * the top of the row.
+ */
+function verticalDefects(rows) {
+  let overflowing = 0
+  let pushedDown = 0
+  for (const row of rows) {
+    const { top, bottom } = row.getBoundingClientRect()
+    const cells = [...row.children].flatMap((cell) => {
+      const extent = contentExtent(cell)
+      return extent ? [{ cell, ...extent }] : []
+    })
+    if (
+      cells.some(
+        (entry) =>
+          entry.top < top - verticalTolerance ||
+          entry.bottom > bottom + verticalTolerance,
+      )
+    ) {
+      overflowing += 1
+    }
+    if (
+      cells.some(({ cell, top: contentTop }) => {
+        const style = cell.ownerDocument.defaultView.getComputedStyle(cell)
+        const line =
+          Number.parseFloat(style.lineHeight) ||
+          Number.parseFloat(style.fontSize)
+        const padding = Number.parseFloat(style.paddingTop) || 0
+        return (
+          contentTop - cell.getBoundingClientRect().top - padding >
+          pushedDownLines * line
+        )
+      })
+    ) {
+      pushedDown += 1
+    }
+  }
+  return { overflowing, pushedDown }
+}
+
 /** Column widths and the tallest body row of every data table, whose cells live in shadow roots. */
 function measureTables(document) {
   return queryDeep(document.body, 'pb-data-table').map((element) => {
@@ -177,14 +239,14 @@ function measureTables(document) {
     const columnWidths = [...(root?.querySelectorAll('thead th') ?? [])].map(
       (cell) => round(cell.getBoundingClientRect().width),
     )
-    const heights = [...(root?.querySelectorAll('tbody tr') ?? [])].map(
-      (row) => row.getBoundingClientRect().height,
-    )
+    const bodyRows = [...(root?.querySelectorAll('tbody tr') ?? [])]
+    const heights = bodyRows.map((row) => row.getBoundingClientRect().height)
     const dividers = root ? dividerReach(root) : { count: 0, unreachable: 0 }
     return {
       label: root?.querySelector('caption')?.textContent.trim() ?? '',
       columns: columnWidths,
       maxRowHeight: round(Math.max(0, ...heights)),
+      rows: verticalDefects(bodyRows),
       dividers,
     }
   })
@@ -256,7 +318,17 @@ export function failures(measurements, unexpectedMessages = []) {
     if (headline === 0 || headline > limit) {
       add(`page header ${headline} px, limit ${limit} px`)
     }
-    for (const { label, dividers } of tables) {
+    for (const { label, dividers, rows } of tables) {
+      if (rows?.overflowing > 0) {
+        add(
+          `${rows.overflowing} rows with content outside the row in table ${label}`,
+        )
+      }
+      if (rows?.pushedDown > 0) {
+        add(
+          `${rows.pushedDown} rows with content pushed below the top of its cell in table ${label}`,
+        )
+      }
       if (dividers.unreachable > 0) {
         add(`${dividers.unreachable} unreachable dividers in table ${label}`)
       }

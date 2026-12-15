@@ -1559,6 +1559,13 @@ test('serves a policy summary in the ledger shape with filterable assignment cou
   const [policy, ...rest] = summary(policyOwners.administrator)
   expect(rest).toEqual([])
   expect(summary(policyOwners.empty)).toEqual([])
+  const [large] = summary(policyOwners.large)
+  expect(large!.assignments).toHaveLength(10)
+  for (const assignment of large!.assignments) {
+    expect(assignment.next!.ready + assignment.next!.not_ready).toBeGreaterThan(
+      0,
+    )
+  }
   expect(respond('/v1/policy-bindings/summary')!.status).toBe(400)
   for (const entry of policy!.classes) {
     expect(isCount(entry.members)).toBe(true)

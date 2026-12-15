@@ -494,6 +494,7 @@ test('measures column widths and the tallest row of a data table in its shadow r
       label: 'Rules',
       columns: [120.46, 80],
       maxRowHeight: 48.33,
+      rows: { overflowing: 0, pushedDown: 0 },
       dividers: { count: 0, unreachable: 0 },
     },
   ])
@@ -594,6 +595,23 @@ test('lists only failures, including a page header that grows or collapses', () 
   ).toEqual([
     [1440, '1 unreachable dividers in table Rules'],
     [320, 'frame failed: Frame did not load'],
+  ])
+  expect(
+    failures([
+      {
+        ...clean,
+        tables: [
+          {
+            label: 'Assignments',
+            rows: { overflowing: 2, pushedDown: 3 },
+            dividers: { count: 0, unreachable: 0 },
+          },
+        ],
+      },
+    ]).map(({ reason }) => reason),
+  ).toEqual([
+    '2 rows with content outside the row in table Assignments',
+    '3 rows with content pushed below the top of its cell in table Assignments',
   ])
   const unexpected = {
     view: 'Releases',

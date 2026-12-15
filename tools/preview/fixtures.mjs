@@ -2113,6 +2113,7 @@ export const policyOwners = {
   administrator: 'acme',
   viewer: 'policy-viewer',
   empty: 'policy-empty',
+  large: 'policy-large',
 }
 
 const policySource = {
@@ -2351,11 +2352,49 @@ const policySummaryFixture = {
   ],
 }
 
+const largeSetIds = [
+  'releasable-open-source-software',
+  'baseline',
+  'security',
+  'supply-chain-provenance-attestation',
+  'licensing',
+  'documentation',
+  'accessibility',
+  'releasable-container-images',
+  'dependency-hygiene',
+  'incident-readiness',
+]
+const largePolicyFixture = {
+  ...policySummaryFixture,
+  assignments: largeSetIds.map((id, position) => ({
+    position,
+    set: summarySet(id),
+    classes: ['all'],
+    stage: { date: '2026-12-01', minimum_version: '2.0' },
+    repositories: 16,
+    outcomes: {
+      no_evidence: 1,
+      missing: 1,
+      outdated: 2,
+      failing: 1,
+      waived: 1,
+      met: 10,
+    },
+    next: {
+      date: '2027-01-01',
+      minimum_version: '3.16',
+      ready: 7,
+      not_ready: 9,
+    },
+  })),
+}
+
 export function createPolicyFixture() {
   const events = new Map([
     [policyOwners.administrator, [...policyHistory]],
     [policyOwners.viewer, [...policyHistory]],
     [policyOwners.empty, []],
+    [policyOwners.large, [...policyHistory]],
   ])
   return (url, method = 'GET', body = null) => {
     if (method === 'GET' && url.pathname === `${policyApi}/summary`) {
@@ -2371,7 +2410,13 @@ export function createPolicyFixture() {
       }
       return json(200, {
         policies:
-          (events.get(owner) ?? []).length > 0 ? [policySummaryFixture] : [],
+          (events.get(owner) ?? []).length > 0
+            ? [
+                owner === policyOwners.large
+                  ? largePolicyFixture
+                  : policySummaryFixture,
+              ]
+            : [],
       })
     }
     if (method === 'GET' && url.pathname === policyApi) {
@@ -2679,6 +2724,7 @@ export const reviewTargets = {
   policies: policiesPage(policyOwners.administrator),
   policiesViewer: policiesPage(policyOwners.viewer),
   policiesEmpty: policiesPage(policyOwners.empty),
+  policiesLarge: policiesPage(policyOwners.large),
   releaseFilters: `/releases?${new URLSearchParams([
     ['repository', 'github.com/acme/missing-evidence'],
     ['repository', 'github.com/acme/failing-evidence'],
