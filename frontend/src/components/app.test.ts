@@ -8,6 +8,7 @@ import {
   repositoryOverview,
   type RepositoryOverview,
 } from '../api/client'
+import { dashboardHealth } from '../repository-health'
 import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
 import { CockpitApp } from './app'
 import type { DetailView } from '../views/detail'
@@ -459,8 +460,12 @@ test('follows and clears a status filter on the same dashboard without reading a
   const chipCount = () =>
     map.shadowRoot!.querySelectorAll('pb-repo-chip').length
 
+  const failedChips = overview.repositories.filter(
+    (entry) =>
+      entry.monitoring !== 'ignored' && dashboardHealth(entry) === 'failed',
+  ).length
   failed.click()
-  await vi.waitFor(() => expect(chipCount()).toBe(4))
+  await vi.waitFor(() => expect(chipCount()).toBe(failedChips))
   expect(window.location.search).toBe('?status=failed')
   expect(failed.getAttribute('aria-current')).toBe('true')
 
@@ -479,7 +484,7 @@ test('follows and clears a status filter on the same dashboard without reading a
   expect(repositoryOverview).toHaveBeenCalledTimes(1)
 
   window.history.back()
-  await vi.waitFor(() => expect(chipCount()).toBe(4))
+  await vi.waitFor(() => expect(chipCount()).toBe(failedChips))
   expect(app.shadowRoot!.querySelector('pb-dashboard')).toBe(view)
   expect(repositoryOverview).toHaveBeenCalledTimes(1)
 })

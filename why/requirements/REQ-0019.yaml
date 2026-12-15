@@ -26,10 +26,13 @@ description: >-
   in both themes and forced colors, with every status conveyed in text.
 
   Health is unknown (status-not-run) when the ledger state is unknown.
-  Otherwise FAIL or ERROR verdicts and never integrated repositories are
-  failed (status-failed). For the remaining repositories, current and pending
+  Otherwise FAIL or ERROR verdicts, never integrated repositories and policy
+  findings are failed (status-failed). For the remaining repositories, current and pending
   are passed (status-passed) and overdue is warning (status-warning) before
-  the last configured step and failed at the last step. The verdict is the
+  the last configured step and failed at the last step. A policy finding is an
+  outcome other than met in the entry's policy summary of CON-0014, which the
+  ledger computes for the stages in force (why:DEC-0045); announced stages
+  are no findings. The verdict is the
   overall result of the newest attestation containing check. Attestations of other
   execution points change no count, verdict, health or Needs attention row. The overview
   includes repositories without attestations and the ledger excludes archived
@@ -44,7 +47,8 @@ description: >-
   head counts as passed, since a pending head is no finding in any mode, and
   an overdue head makes the repository an exception: a lenient repository
   whose only finding is its overdue head, which the monitoring mode
-  suppresses. An exception is no Pass, appears in no Needs attention row
+  suppresses. Lenient monitoring does not suppress a policy finding, so a
+  lenient repository with one counts as failed and is no exception. An exception is no Pass, appears in no Needs attention row
   and carries no status colour. The four health counts plus the exceptions
   add up to the repositories the dashboard shows. The health counts, the
   exceptions, their previews, Needs attention, the Repository map and the
@@ -79,7 +83,11 @@ description: >-
   the one-line repository reference, which truncates as needed. Unknown health
   explains that the evidence status is unknown. Never integrated repositories
   show that state. Otherwise a reported FAIL or ERROR takes precedence over
-  an overdue step and supplies the outcome shown before the repository.
+  a policy finding and an overdue step and supplies the outcome shown before
+  the repository. A policy finding that takes precedence over an overdue step
+  is the reason, shown as "Policy: " and the identifier and outcome of the
+  first unmet Rule Set (no evidence, missing, outdated or failing), followed by
+  "and N more" for further unmet sets.
   The reason shows the shortened commit and relative ledger receipt time
   labeled "Reported", separated by a middle dot. Overdue health without a failing verdict
   shows the reached and total configured steps. When no repository needs
@@ -160,3 +168,4 @@ decisions:
   - why:DEC-0029
   - why:DEC-0031
   - why:DEC-0032
+  - why:DEC-0045

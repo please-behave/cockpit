@@ -4,6 +4,7 @@ import type { RepositoryOverview, RepositoryOverviewEntry } from '../api/client'
 import {
   compareBySeverity,
   dashboardHealth,
+  hasPolicyFinding,
   repositoryHealth,
 } from '../repository-health'
 import { repositoryPath } from '../views/router'
@@ -13,9 +14,11 @@ import type { RelativeTime } from './pb-relative-time'
 import type { Widget } from './pb-widget'
 
 const { repositoryOverview } = fixtureTargets
-const { repositories } = respond(
-  `${repositoryOverview}?preview=needs-attention`,
-)!.body as RepositoryOverview
+const withPolicy = (
+  respond(`${repositoryOverview}?preview=needs-attention`)!
+    .body as RepositoryOverview
+).repositories
+const repositories = withPolicy.filter((entry) => !hasPolicyFinding(entry))
 const fixture = (name: string) =>
   repositories.find((entry) => entry.repository.endsWith(`/${name}`))!
 const failedCheck = repositories.find(
@@ -202,4 +205,45 @@ test('renders markup in the organization and repository name as text', async () 
     '<img src=owner>/',
   )
   expect(root.querySelector('img')).toBeNull()
+})
+
+// @verifies REQ-0019. The policy reason shows when it is the repository's finding.
+test.each([
+  ['missing', 'Policy: security missing'],
+  ['outdated', 'Policy: security outdated and 1 more'],
+  ['failing', 'Policy: baseline failing'],
+  ['no-evidence', 'Policy: security no evidence'],
+  ['lenient', 'Policy: security missing'],
+] as const)(
+  'names the %s policy reason with a failed outcome',
+  async (name, reason) => {
+    const policy = withPolicy.find(({ repository }) =>
+      repository.endsWith(`/policy-${name}`),
+    )!
+    const root = await mount([policy])
+    expect(text(root.querySelector('.reason'))).toBe(reason)
+    expect(root.querySelector('.title pb-status-pill')).toHaveProperty(
+      'status',
+      'FAIL',
+    )
+  },
+)
+
+test('lists no repository that meets its policy', async () => {
+  const met = withPolicy.find(({ repository }) =>
+    repository.endsWith('/policy-met'),
+  )!
+  const root = await mount([met])
+  expect(root.querySelector('li')).toBeNull()
+})
+
+test('prefers a reported failure over the policy reason', async () => {
+  const policy = withPolicy.find(({ repository }) =>
+    repository.endsWith('/policy-missing'),
+  )!
+  const root = await mount([
+    { ...policy, latest_check: { ...policy.latest_check!, overall: 'FAIL' } },
+  ])
+  expect(text(root.querySelector('.reason'))).toContain('Reported')
+  expect(text(root.querySelector('.reason'))).not.toContain('Policy')
 })

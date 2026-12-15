@@ -7,7 +7,11 @@ The ledger supplies the oldest covering sync completion, repository states
 (the [state table](https://github.com/please-behave/ledger/blob/main/why/contracts/read/repository-overview.md#heartbeat-and-status)),
 observed heads and latest reported checks. Every entry carries `archived` and
 the `monitoring` mode with its metadata and `viewer_administers`, whether the
-signed-in viewer administers the repository (REQ-0044). The optional `include_archived` query
+signed-in viewer administers the repository (REQ-0044). An entry may carry
+`policy`, the ledger's summary against the governance policies bound to its
+owner: `null` when no Rule Set is in force, otherwise the worst `outcome` and
+the `reasons` (Rule Set and outcome) of each required set that is not met. The
+Cockpit preserves it unchanged and does not compute it (why:DEC-0045). The optional `include_archived` query
 parameter is forwarded unchanged: archived repositories appear only when it is
 `true`, and the ledger rejects a malformed value. A rejected query returns HTTP
 400 with `{"code":"invalid_query"}`. An empty inventory without attestations

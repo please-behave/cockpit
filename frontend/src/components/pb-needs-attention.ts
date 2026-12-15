@@ -6,6 +6,8 @@ import {
   compareBySeverity,
   healthStatuses,
   dashboardHealth,
+  hasPolicyFinding,
+  policyFinding,
   stateLabels,
   type DashboardHealth,
 } from '../repository-health'
@@ -34,6 +36,9 @@ function attentionReason(entry: RepositoryOverviewEntry) {
   if (check?.overall === 'FAIL' || check?.overall === 'ERROR') {
     return html`<pb-commit-link .repository=${entry.repository} .commit=${check.commit}></pb-commit-link> · Reported <pb-relative-time
       .value=${check.received_at}></pb-relative-time>`
+  }
+  if (hasPolicyFinding(entry)) {
+    return policyFinding(entry)
   }
   return html`${stateLabels.overdue} (step ${entry.overdue_step} of ${entry.overdue_steps})`
 }

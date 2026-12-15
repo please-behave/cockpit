@@ -23,11 +23,13 @@ description: >-
   time or deployment receipt time. The view requests the overview with archived repositories
   included. The shared filter bar of REQ-0036 searches the repository name as
   the viewer types in the browser over the loaded overview and offers the
-  filters status, health, organization, monitoring and archived. Status matches
+  filters status, health, policy, organization, monitoring and archived. Status matches
   the derived state of the ledger's status ladder. Health matches failed, warning,
   not-run, exception or passed using the dashboard derivation of REQ-0019,
-  where the exception is defined. Ignored repositories match no health
-  value. Organization matches the owner segment
+  where the exception is defined. Policy matches "Violates a stage in force", a policy finding of REQ-0019, or
+  "Meets all", a policy summary without one, from the entry's policy summary; a
+  repository with no Rule Set in force matches neither. Ignored repositories
+  match no health or policy value. Organization matches the owner segment
   of the repository identifier and offers values from the loaded overview,
   including "No organization" when an entry has no owner. Monitoring matches
   the mode full, lenient or ignored, and archived matches true or false.

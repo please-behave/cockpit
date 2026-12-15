@@ -21,8 +21,11 @@ import {
   dashboardHealth,
   healthStatuses,
   monitoringLabels,
+  policyState,
+  policyStates,
   stateLabels,
   type DashboardHealth,
+  type PolicyState,
 } from '../repository-health'
 import { CockpitView } from './cockpit-view'
 import { noOrganization, releasePath } from './router'
@@ -32,6 +35,7 @@ interface RepositoryRow extends DataTableRow {
   state: RepositoryOverviewEntry['state']
   monitoring: RepositoryOverviewEntry['monitoring']
   health: DashboardHealth
+  policy: PolicyState | undefined
   organization: string
   archived: boolean
   statusRank: number
@@ -89,6 +93,11 @@ const filterFields: FilterField[] = [
         : value,
   },
   {
+    key: 'policy',
+    fixed: Object.keys(policyStates),
+    label: (value) => policyStates[value as PolicyState] ?? value,
+  },
+  {
     key: 'organization',
     label: (value) => (value === noOrganization ? 'No organization' : value),
   },
@@ -107,6 +116,7 @@ function filterRows(rows: RepositoryRow[], search: string) {
   const monitoring = filterValues(chips, 'monitoring')
   const archived = filterValues(chips, 'archived')
   const health = filterValues(chips, 'health')
+  const policy = filterValues(chips, 'policy')
   const organization = filterValues(chips, 'organization')
   const terms = searchTerms(query)
   return rows.filter(
@@ -116,6 +126,10 @@ function filterRows(rows: RepositoryRow[], search: string) {
       matchesFilter(archived, String(row.archived)) &&
       (health.length === 0 ||
         (row.monitoring !== 'ignored' && health.includes(row.health))) &&
+      (policy.length === 0 ||
+        (row.monitoring !== 'ignored' &&
+          row.policy !== undefined &&
+          policy.includes(row.policy))) &&
       matchesFilter(organization, row.organization) &&
       terms.every((term) => row.key.toLowerCase().includes(term)),
   )
@@ -156,6 +170,7 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
     state: entry.state,
     monitoring: entry.monitoring,
     health,
+    policy: policyState(entry),
     organization: ownerName(repository) || noOrganization,
     archived: entry.archived,
     filters: {

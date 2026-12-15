@@ -3,8 +3,11 @@ import { fixtureTargets, respond } from '../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview, RepositoryOverviewEntry } from './api/client'
 import {
   dashboardHealth,
+  hasPolicyFinding,
   healthExplanation,
   isException,
+  policyFinding,
+  policyState,
   suppressedFinding,
   repositoryHealth,
   stateExplanations,
@@ -176,4 +179,53 @@ test('counts only a lenient overdue head without a failing verdict as an excepti
   expect(suppressedFinding(exceptions[0]!)).toBe(
     `Suppressed finding: Overdue (step ${exceptions[0]!.overdue_step} of ${exceptions[0]!.overdue_steps}).`,
   )
+})
+
+const policyEntry = (name: string) =>
+  overview.repositories.find(({ repository }) =>
+    repository.endsWith(`/policy-${name}`),
+  )!
+
+// @verifies REQ-0019. A policy outcome other than met is a finding that no monitoring mode suppresses.
+test.each([
+  ['met', 'passed', undefined],
+  ['missing', 'failed', 'Policy: security missing'],
+  ['outdated', 'failed', 'Policy: security outdated and 1 more'],
+  ['failing', 'failed', 'Policy: baseline failing'],
+  ['no-evidence', 'failed', 'Policy: security no evidence'],
+] as const)('counts the %s policy outcome as %s', (name, expected, finding) => {
+  const policy = policyEntry(name)
+  expect(repositoryHealth(policy)).toBe(expected)
+  expect(dashboardHealth(policy)).toBe(expected)
+  expect(hasPolicyFinding(policy)).toBe(finding !== undefined)
+  expect(policyFinding(policy)).toBe(finding ?? '')
+})
+
+test('keeps a lenient repository with a policy finding failed instead of an exception', () => {
+  const lenient = policyEntry('lenient')
+  expect(lenient.monitoring).toBe('lenient')
+  expect(lenient.state).toBe('overdue')
+  expect(isException(lenient)).toBe(false)
+  expect(dashboardHealth(lenient)).toBe('failed')
+  expect(
+    dashboardHealth({ ...lenient, policy: { outcome: 'met', reasons: [] } }),
+  ).toBe('exception')
+})
+
+test('keeps unknown health ahead of a policy finding and explains the policy reason', () => {
+  const missing = policyEntry('missing')
+  expect(repositoryHealth({ ...missing, state: 'unknown' })).toBe('not-run')
+  expect(healthExplanation(missing)).toBe('Policy: security missing.')
+  expect(
+    healthExplanation({
+      ...missing,
+      latest_check: { ...missing.latest_check!, overall: 'FAIL' },
+    }),
+  ).toBe('The latest check failed or reported an error.')
+})
+
+test('states the policy state of a repository with a Rule Set in force', () => {
+  expect(policyState(policyEntry('met'))).toBe('meets')
+  expect(policyState(policyEntry('missing'))).toBe('violates')
+  expect(policyState(entry)).toBeUndefined()
 })

@@ -1,4 +1,4 @@
-import type { RepositoryOverviewEntry } from './api/client'
+import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
 import type { IconName } from './components/icons'
 
 export type RepositoryHealth = 'passed' | 'warning' | 'failed' | 'not-run'
@@ -10,13 +10,62 @@ function reportsFailure(entry: RepositoryOverviewEntry): boolean {
   )
 }
 
+const policyOutcomeLabels = {
+  no_evidence: 'no evidence',
+  missing: 'missing',
+  outdated: 'outdated',
+  failing: 'failing',
+} satisfies Record<Exclude<PolicyOutcome, 'met'>, string>
+
+/** The sets a stage in force requires and the repository does not meet; the ledger computes them. */
+function policyReasons(
+  entry: RepositoryOverviewEntry,
+): NonNullable<RepositoryOverviewEntry['policy']>['reasons'] {
+  return entry.policy?.reasons ?? []
+}
+
+export function hasPolicyFinding(entry: RepositoryOverviewEntry): boolean {
+  return policyReasons(entry).length > 0
+}
+
+/** The first unmet set and its outcome, for example "Policy: security missing". */
+export function policyFinding(entry: RepositoryOverviewEntry): string {
+  const [first, ...more] = policyReasons(entry)
+  if (first === undefined) {
+    return ''
+  }
+  const text = `Policy: ${first.set.id} ${policyOutcomeLabels[first.outcome]}`
+  return more.length > 0 ? `${text} and ${more.length} more` : text
+}
+
+export const policyStates = {
+  violates: 'Violates a stage in force',
+  meets: 'Meets all',
+} as const
+
+export type PolicyState = keyof typeof policyStates
+
+/** Policy state for the repository list; a repository with no Rule Set in force has none. */
+export function policyState(
+  entry: RepositoryOverviewEntry,
+): PolicyState | undefined {
+  if (!entry.policy) {
+    return undefined
+  }
+  return hasPolicyFinding(entry) ? 'violates' : 'meets'
+}
+
 export function repositoryHealth(
   entry: RepositoryOverviewEntry,
 ): RepositoryHealth {
   if (entry.state === 'unknown') {
     return 'not-run'
   }
-  if (entry.state === 'never_integrated' || reportsFailure(entry)) {
+  if (
+    entry.state === 'never_integrated' ||
+    reportsFailure(entry) ||
+    hasPolicyFinding(entry)
+  ) {
     return 'failed'
   }
   if (entry.state === 'overdue') {
@@ -33,14 +82,15 @@ export const countedHealths: readonly RepositoryHealth[] = [
   'passed',
 ]
 
-/** An exception is a finding that lenient monitoring suppresses: the head is overdue and no verdict reports a failure. */
+/** An exception is a finding that lenient monitoring suppresses: the head is overdue and no verdict or policy reports a failure. */
 export type DashboardHealth = RepositoryHealth | 'exception'
 
 export function isException(entry: RepositoryOverviewEntry): boolean {
   return (
     entry.monitoring === 'lenient' &&
     entry.state === 'overdue' &&
-    !reportsFailure(entry)
+    !reportsFailure(entry) &&
+    !hasPolicyFinding(entry)
   )
 }
 
@@ -123,8 +173,11 @@ export function healthExplanation(entry: RepositoryOverviewEntry): string {
     if (entry.state === 'never_integrated') {
       return stateExplanations.never_integrated
     }
-    return reportsFailure(entry)
-      ? 'The latest check failed or reported an error.'
+    if (reportsFailure(entry)) {
+      return 'The latest check failed or reported an error.'
+    }
+    return hasPolicyFinding(entry)
+      ? `${policyFinding(entry)}.`
       : `${stateExplanations.overdue} This is the last grace period step.`
   }
   if (health === 'warning') {

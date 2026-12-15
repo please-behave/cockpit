@@ -15,7 +15,10 @@ import type {
   PointSummary,
   Summary,
 } from '../../frontend/src/api/client'
-import { repositoryHealth } from '../../frontend/src/repository-health'
+import {
+  hasPolicyFinding,
+  repositoryHealth,
+} from '../../frontend/src/repository-health'
 import { compareVersions } from '../../frontend/src/version-order'
 import {
   fixtureTargets,
@@ -1074,7 +1077,8 @@ test('serves status tile fixtures for empty, truncated and escaped previews', ()
   })
   expect(
     statTiles.repositories.filter(
-      (entry) => repositoryHealth(entry) === 'failed',
+      (entry) =>
+        repositoryHealth(entry) === 'failed' && !hasPolicyFinding(entry),
     ),
   ).toHaveLength(4)
   expect(

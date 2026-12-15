@@ -75,8 +75,13 @@ test('exposes the current filter and shows the first three names on keyboard foc
   const description = root.getElementById(
     link.getAttribute('aria-describedby')!,
   )!
-  const preview =
-    'github.com/acme/gadget, github.com/acme/no-records, github.com/acme/overdue-final and 1 more'
+  const failed = overview.repositories.filter(
+    (entry) => repositoryHealth(entry) === 'failed',
+  )
+  const preview = `${failed
+    .slice(0, 3)
+    .map(({ repository }) => repository)
+    .join(', ')} and ${failed.length - 3} more`
   expect(link.getAttribute('aria-current')).toBe('true')
   expect(link.querySelector('.active-label')?.textContent).toBe(
     'Current filter',

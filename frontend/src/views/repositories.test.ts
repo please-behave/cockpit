@@ -312,6 +312,28 @@ test.each([
     (entry: RepositoryOverviewEntry) => entry.monitoring === 'ignored',
   ],
   [
+    '?policy=violates',
+    (entry: RepositoryOverviewEntry) =>
+      entry.monitoring !== 'ignored' &&
+      !entry.archived &&
+      (entry.policy?.reasons.length ?? 0) > 0,
+  ],
+  [
+    '?policy=meets',
+    (entry: RepositoryOverviewEntry) =>
+      entry.monitoring !== 'ignored' &&
+      !entry.archived &&
+      entry.policy?.reasons.length === 0,
+  ],
+  [
+    '?policy=violates&policy=meets',
+    (entry: RepositoryOverviewEntry) =>
+      entry.monitoring !== 'ignored' &&
+      !entry.archived &&
+      entry.policy !== undefined &&
+      entry.policy !== null,
+  ],
+  [
     '?q=WIDGET',
     (entry: RepositoryOverviewEntry) =>
       entry.repository.includes('widget') && !entry.archived,
@@ -323,6 +345,18 @@ test.each([
     .map((entry) => entry.repository)
   expect(expected).not.toHaveLength(0)
   expect(names().toSorted()).toEqual(expected.toSorted())
+})
+
+// @verifies REQ-0039. A repository with no Rule Set in force and an ignored one match no policy state.
+test('lists the policy fixtures under their policy state', async () => {
+  const names = async (search: string) =>
+    (await listed(search)).names().toSorted()
+  const named = (...ids: string[]) =>
+    ids.map((id) => `github.com/acme/policy-${id}`).toSorted()
+  expect(await names('?policy=violates')).toEqual(
+    named('missing', 'outdated', 'failing', 'no-evidence', 'lenient'),
+  )
+  expect(await names('?policy=meets')).toEqual(named('met'))
 })
 
 test('explains an empty filtered result and offers status filters from cells', async () => {

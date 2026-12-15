@@ -1622,6 +1622,8 @@ export const readOnlyRepository = 'github.com/acme/no-records'
 const monitoringModes = {
   'github.com/acme/never-synced': 'ignored',
   'github.com/acme/stale-sync': 'lenient',
+  'github.com/acme/policy-lenient': 'lenient',
+  'github.com/acme/policy-ignored': 'ignored',
   [archivedRepository]: 'ignored',
   ...Object.fromEntries(
     ['pending', 'overdue', 'fail', 'error', 'never'].map((name) => [
@@ -1629,6 +1631,40 @@ const monitoringModes = {
       'lenient',
     ]),
   ),
+}
+const policyReason = (id, outcome) => ({
+  set: { source: ruleSource, path: `sets/${id}`, id },
+  outcome,
+})
+const policySummaries = {
+  'github.com/acme/policy-met': { outcome: 'met', reasons: [] },
+  'github.com/acme/policy-missing': {
+    outcome: 'missing',
+    reasons: [policyReason('security', 'missing')],
+  },
+  'github.com/acme/policy-outdated': {
+    outcome: 'outdated',
+    reasons: [
+      policyReason('security', 'outdated'),
+      policyReason('licensing', 'failing'),
+    ],
+  },
+  'github.com/acme/policy-failing': {
+    outcome: 'failing',
+    reasons: [policyReason('baseline', 'failing')],
+  },
+  'github.com/acme/policy-no-evidence': {
+    outcome: 'no_evidence',
+    reasons: [policyReason('security', 'no_evidence')],
+  },
+  'github.com/acme/policy-lenient': {
+    outcome: 'missing',
+    reasons: [policyReason('security', 'missing')],
+  },
+  'github.com/acme/policy-ignored': {
+    outcome: 'missing',
+    reasons: [policyReason('security', 'missing')],
+  },
 }
 const repositoryFixtures = [
   ['github.com/acme/return-navigation', 'current', 'PASS'],
@@ -1649,6 +1685,13 @@ const repositoryFixtures = [
   ],
   [completedRuleSets[0].repository, 'current', 'PASS'],
   [archivedRepository, 'current', 'PASS'],
+  ['github.com/acme/policy-met', 'current', 'PASS'],
+  ['github.com/acme/policy-missing', 'current', 'PASS'],
+  ['github.com/acme/policy-outdated', 'pending', 'PASS'],
+  ['github.com/acme/policy-failing', 'current', 'PASS'],
+  ['github.com/acme/policy-no-evidence', 'current'],
+  ['github.com/acme/policy-lenient', 'overdue', 'PASS', 4],
+  ['github.com/acme/policy-ignored', 'current', 'PASS'],
 ]
 
 function repositoryEntry([repository, state, overall, step], index) {
@@ -1693,6 +1736,7 @@ function repositoryEntry([repository, state, overall, step], index) {
     platform: managed ? 'github' : null,
     archived: repository === archivedRepository,
     viewer_administers: repository !== readOnlyRepository,
+    policy: policySummaries[repository] ?? null,
     state,
     heartbeat_completed_at: heartbeatCompletedAt,
     status_token: {
@@ -1738,6 +1782,8 @@ function repositoryEntry([repository, state, overall, step], index) {
       : null,
   }
 }
+
+const withoutPolicyFinding = (entry) => !entry.policy?.reasons.length
 
 const repositoryOverview = {
   heartbeat: {
@@ -1799,6 +1845,7 @@ const dashboardOverviews = {
     heartbeat: { completed_at: oldestSync, stale: false },
     repositories: repositoryOverview.repositories.filter(
       (entry) =>
+        withoutPolicyFinding(entry) &&
         entry.latest_check?.overall === 'PASS' &&
         (entry.state === 'current' || entry.state === 'pending'),
     ),
@@ -2268,6 +2315,7 @@ function fixtureResponse({ pathname, searchParams }) {
         ...repositoryOverview,
         repositories: repositoryOverview.repositories.filter(
           (entry) =>
+            withoutPolicyFinding(entry) &&
             entry.latest_check?.overall === 'PASS' &&
             (entry.state === 'current' || entry.state === 'pending'),
         ),

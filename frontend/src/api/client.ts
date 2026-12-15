@@ -50,6 +50,13 @@ export interface RepositoryOverviewEntry {
   monitoring_set_by_name: string | null
   monitoring_set_at: string | null
   viewer_administers: boolean
+  policy?: {
+    outcome: PolicyOutcome
+    reasons: {
+      set: { source: string; path: string; id: string }
+      outcome: Exclude<PolicyOutcome, 'met'>
+    }[]
+  } | null
 }
 
 export interface PolicyOwner {
