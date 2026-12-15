@@ -18,6 +18,13 @@ export const policyCases = [
     'Active policy bindings, assignment and class rows of the compliance summary, and binding history',
   ]),
   [
+    'Repository (waived)',
+    `/repositories/detail${reviewTargets.repositoryWaived}`,
+    'pb-repository',
+    tableRows,
+    'Required Rule Sets and table rows of a repository with an expired and two waived sets, each waiver with its reason, expiry and readiness for the expiry',
+  ],
+  [
     'Repositories (assignment)',
     reviewTargets.repositoryAssignment,
     'pb-repositories',

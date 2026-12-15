@@ -15,17 +15,28 @@ const policyOutcomeLabels = {
   missing: 'missing',
   outdated: 'outdated',
   failing: 'failing',
+  waived: 'waived',
 } satisfies Record<Exclude<PolicyOutcome, 'met'>, string>
 
-/** The sets a stage in force requires and the repository does not meet; the ledger computes them. */
-function policyReasons(
-  entry: RepositoryOverviewEntry,
-): NonNullable<RepositoryOverviewEntry['policy']>['reasons'] {
-  return entry.policy?.reasons ?? []
+type PolicyReason = NonNullable<
+  RepositoryOverviewEntry['policy']
+>['reasons'][number]
+
+/** The sets a stage in force requires and the repository does not meet, except waived ones; the ledger computes them. */
+function policyReasons(entry: RepositoryOverviewEntry): PolicyReason[] {
+  return (entry.policy?.reasons ?? []).filter(
+    ({ outcome }) => outcome !== 'waived',
+  )
 }
 
 export function hasPolicyFinding(entry: RepositoryOverviewEntry): boolean {
   return policyReasons(entry).length > 0
+}
+
+function hasWaiver(entry: RepositoryOverviewEntry): boolean {
+  return (entry.policy?.reasons ?? []).some(
+    ({ outcome }) => outcome === 'waived',
+  )
 }
 
 /** The first unmet set and its outcome, for example "Policy: security missing". */
@@ -40,6 +51,7 @@ export function policyFinding(entry: RepositoryOverviewEntry): string {
 
 export const policyStates = {
   violates: 'Violates a stage in force',
+  waived: 'Waived, no violation',
   meets: 'Meets all',
 } as const
 
@@ -52,7 +64,10 @@ export function policyState(
   if (!entry.policy) {
     return undefined
   }
-  return hasPolicyFinding(entry) ? 'violates' : 'meets'
+  if (hasPolicyFinding(entry)) {
+    return 'violates'
+  }
+  return hasWaiver(entry) ? 'waived' : 'meets'
 }
 
 export function repositoryHealth(

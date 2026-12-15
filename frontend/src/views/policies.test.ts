@@ -271,10 +271,12 @@ test('shows the counts per outcome with filtered list links and the readiness pe
     `${outcomes.outdated} Outdated`,
     `${outcomes.missing} Missing`,
     `${outcomes.no_evidence} No evidence`,
+    `${outcomes.waived} Waived`,
   ])
   const failing = new URL(links[1]!.href)
   expect(failing.pathname).toBe('/repositories')
   expect(failing.searchParams.get('outcome')).toBe('failing')
+  expect(new URL(links[5]!.href).searchParams.get('outcome')).toBe('waived')
   expect(JSON.parse(failing.searchParams.get('assignment')!)).toEqual([
     policy!.source,
     policy!.path,

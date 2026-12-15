@@ -1059,6 +1059,23 @@ test('shows each required set with its minimum, source, bound version and outcom
     ['<img src=x onerror=alert(1)>', 'Missing'],
     ['documentation', 'No evidence'],
   ])
+  const waived = (await open(repositoryPath('github.com/acme/policy-waived')))
+    .root
+  expect(
+    (await tableRows(policyTable(waived, 'required-rule-sets')!)).map(
+      ([set, , , , , outcome]) => [set, outcome],
+    ),
+  ).toEqual([
+    ['retention', 'Missing'],
+    [
+      'licensing',
+      'Waived: Vendored component is replaced in the next quarter. Expires 2027-01-31, not ready for the stage then in force',
+    ],
+    [
+      'privacy',
+      'Waived: Covered by the audit of the parent project. Expires 2027-06-30, ready for the stage then in force',
+    ],
+  ])
   expect(rows[0]).toEqual([
     'baseline',
     '2.0',

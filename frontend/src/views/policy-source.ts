@@ -11,6 +11,7 @@ export const outcomeLabels: Record<PolicyOutcome, string> = {
   outdated: 'Outdated',
   missing: 'Missing',
   no_evidence: 'No evidence',
+  waived: 'Waived',
 }
 
 function policyFile(policy: PolicySource) {

@@ -1632,9 +1632,10 @@ const monitoringModes = {
     ]),
   ),
 }
-const policyReason = (id, outcome) => ({
+const policyReason = (id, outcome, waiver) => ({
   set: { source: ruleSource, path: `sets/${id}`, id },
   outcome,
+  ...waiver,
 })
 const policySummaries = {
   'github.com/acme/policy-met': { outcome: 'met', reasons: [] },
@@ -1656,6 +1657,15 @@ const policySummaries = {
   'github.com/acme/policy-no-evidence': {
     outcome: 'no_evidence',
     reasons: [policyReason('security', 'no_evidence')],
+  },
+  'github.com/acme/policy-waived': {
+    outcome: 'waived',
+    reasons: [
+      policyReason('security', 'waived', {
+        reason: 'Migration to the new scanner is in progress',
+        expires: '2027-01-31',
+      }),
+    ],
   },
   'github.com/acme/policy-lenient': {
     outcome: 'missing',
@@ -1690,6 +1700,7 @@ const repositoryFixtures = [
   ['github.com/acme/policy-outdated', 'pending', 'PASS'],
   ['github.com/acme/policy-failing', 'current', 'PASS'],
   ['github.com/acme/policy-no-evidence', 'current'],
+  ['github.com/acme/policy-waived', 'current', 'PASS'],
   ['github.com/acme/policy-lenient', 'overdue', 'PASS', 4],
   ['github.com/acme/policy-ignored', 'current', 'PASS'],
 ]
@@ -1783,7 +1794,8 @@ function repositoryEntry([repository, state, overall, step], index) {
   }
 }
 
-const withoutPolicyFinding = (entry) => !entry.policy?.reasons.length
+const withoutPolicyFinding = (entry) =>
+  !entry.policy?.reasons.some(({ outcome }) => outcome !== 'waived')
 
 const repositoryOverview = {
   heartbeat: {
@@ -1916,9 +1928,14 @@ function overviewResponse(searchParams, overview) {
     (named.length > 0 && named.length < assignmentParameters.length) ||
     (outcome !== null &&
       (named.length === 0 ||
-        !['no_evidence', 'missing', 'outdated', 'failing', 'met'].includes(
-          outcome,
-        )))
+        ![
+          'no_evidence',
+          'missing',
+          'outdated',
+          'failing',
+          'waived',
+          'met',
+        ].includes(outcome)))
   ) {
     return code(400, 'invalid_query')
   }
@@ -2111,6 +2128,7 @@ const requiredSet = (id, rest) => ({
   bound_version: null,
   outcome: null,
   non_passing_members: [],
+  waiver: null,
   announced: [],
   ...rest,
 })
@@ -2177,6 +2195,35 @@ const requiredSetFixtures = {
       outcome: 'met',
     }),
   ],
+  'github.com/acme/policy-waived': [
+    // A waiver that expired on 2026-12-01 no longer applies: the set shows its outcome again.
+    requiredSet('retention', {
+      minimum: inForce('1.0', '2026-10-01'),
+      outcome: 'missing',
+    }),
+    requiredSet('licensing', {
+      minimum: inForce('1.0', '2026-11-15'),
+      bound_version: '0.9',
+      outcome: 'waived',
+      waiver: {
+        reason: 'Vendored component is replaced in the next quarter',
+        expires: '2027-01-31',
+        policy: requiredPolicy('3'),
+        ready: false,
+      },
+    }),
+    requiredSet('privacy', {
+      minimum: inForce('1.0', '2026-12-01'),
+      bound_version: '1.0',
+      outcome: 'waived',
+      waiver: {
+        reason: 'Covered by the audit of the parent project',
+        expires: '2027-06-30',
+        policy: requiredPolicy('3'),
+        ready: true,
+      },
+    }),
+  ],
 }
 const policyRegistration = {
   version: '2.1',
@@ -2202,7 +2249,14 @@ const policySummaryFixture = {
       classes: ['all'],
       stage: { date: '2026-12-01', minimum_version: '2.0' },
       repositories: 9,
-      outcomes: { no_evidence: 1, missing: 1, outdated: 2, failing: 1, met: 4 },
+      outcomes: {
+        no_evidence: 1,
+        missing: 1,
+        outdated: 2,
+        failing: 1,
+        waived: 1,
+        met: 3,
+      },
       next: {
         date: '2027-01-01',
         minimum_version: '3.0',
@@ -2216,7 +2270,14 @@ const policySummaryFixture = {
       classes: ['services', 'critical'],
       stage: { date: '2026-11-01', minimum_version: '1.5' },
       repositories: 6,
-      outcomes: { no_evidence: 0, missing: 0, outdated: 1, failing: 0, met: 5 },
+      outcomes: {
+        no_evidence: 0,
+        missing: 0,
+        outdated: 1,
+        failing: 0,
+        waived: 0,
+        met: 5,
+      },
       next: null,
     },
     {
@@ -2611,6 +2672,7 @@ export const reviewTargets = {
   repositoryLenient: `?${new URLSearchParams({ repository: 'github.com/acme/stale-sync' })}`,
   repositoryException: `?${new URLSearchParams({ repository: 'github.com/acme/lenient-overdue' })}`,
   repositoryIgnored: `?${new URLSearchParams({ repository: 'github.com/acme/never-synced' })}`,
+  repositoryWaived: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waived' })}`,
   repositoryPending: `?${new URLSearchParams({ repository: 'github.com/acme/pending' })}`,
   repositoryNeverIntegrated: `?${new URLSearchParams({ repository: 'github.com/acme/no-records' })}`,
   repositoryArchived: `?${new URLSearchParams({ repository: archivedRepository })}`,

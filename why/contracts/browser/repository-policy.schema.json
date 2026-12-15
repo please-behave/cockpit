@@ -48,6 +48,7 @@
         "bound_version",
         "outcome",
         "non_passing_members",
+        "waiver",
         "announced"
       ],
       "properties": {
@@ -124,6 +125,7 @@
                 "missing",
                 "outdated",
                 "failing",
+                "waived",
                 "met"
               ]
             }
@@ -159,6 +161,58 @@
               }
             }
           }
+        },
+        "waiver": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "reason",
+                "expires",
+                "policy",
+                "ready"
+              ],
+              "properties": {
+                "reason": {
+                  "type": "string"
+                },
+                "expires": {
+                  "$ref": "#/$defs/date"
+                },
+                "policy": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "source",
+                    "path",
+                    "ref",
+                    "version"
+                  ],
+                  "properties": {
+                    "source": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "ref": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "ready": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
         },
         "announced": {
           "type": "array",

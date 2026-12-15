@@ -10,7 +10,8 @@ the `monitoring` mode with its metadata and `viewer_administers`, whether the
 signed-in viewer administers the repository (REQ-0044). An entry may carry
 `policy`, the ledger's summary against the governance policies bound to its
 owner: `null` when no Rule Set is in force, otherwise the worst `outcome` and
-the `reasons` (Rule Set and outcome) of each required set that is not met. The
+the `reasons` (Rule Set and outcome) of each required set that is not met; a
+waived set also carries its `reason` and `expires` date and is no finding. The
 Cockpit preserves it unchanged and does not compute it (why:DEC-0045). The optional `include_archived` query
 parameter is forwarded unchanged: archived repositories appear only when it is
 `true`, and the ledger rejects a malformed value. The optional

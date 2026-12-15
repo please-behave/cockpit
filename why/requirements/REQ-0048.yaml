@@ -11,9 +11,11 @@ description: >-
   with its version, the bound version and the outcome. The source links to
   policy.toml on the code host at the bound branch under REQ-0046 and shows
   plain text when the value is not a verified link target. The outcome is
-  Met, Failing, Outdated, Missing or No evidence, as a word and not only by
+  Met, Failing, Outdated, Missing, No evidence or Waived, as a word and not only by
   color; a failing Rule Set names its non-passing members with their version
-  and status. Announced stages follow in their own table, one row for each
+  and status. A waived Rule Set shows its reason, the date the waiver expires
+  and whether the repository is ready for the stage then in force. A waiver
+  that has expired is no longer reported and the set shows its outcome again. Announced stages follow in their own table, one row for each
   stage with the Rule Set, the date, the minimum version and whether the
   repository is Ready or Not ready for it. A Rule Set that only a stage
   requires appears there and not in the first table. A repository without any
@@ -27,3 +29,4 @@ decisions:
   - DEC-0001
   - DEC-0011
   - why:DEC-0037
+  - why:DEC-0046

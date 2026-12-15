@@ -55,6 +55,9 @@ export interface RepositoryOverviewEntry {
     reasons: {
       set: { source: string; path: string; id: string }
       outcome: Exclude<PolicyOutcome, 'met'>
+      /** Present for a waived set only. */
+      reason?: string
+      expires?: string
     }[]
   } | null
 }
@@ -511,6 +514,7 @@ export type PolicyOutcome =
   | 'missing'
   | 'outdated'
   | 'failing'
+  | 'waived'
   | 'met'
 
 export interface PolicyClass {
@@ -568,6 +572,12 @@ export interface RequiredSet {
   bound_version: string | null
   outcome: PolicyOutcome | null
   non_passing_members: (RuleIdentity & { version: string; status: string })[]
+  waiver: {
+    reason: string
+    expires: string
+    policy: PolicySource & { version: string }
+    ready: boolean
+  } | null
   announced: { date: string; minimum_version: string; ready: boolean }[]
 }
 

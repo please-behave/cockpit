@@ -32,7 +32,8 @@ description: >-
   the last configured step and failed at the last step. A policy finding is an
   outcome other than met in the entry's policy summary of CON-0014, which the
   ledger computes for the stages in force (why:DEC-0045); announced stages
-  are no findings. The verdict is the
+  are no findings, and neither is a waived Rule Set (why:DEC-0046), which shows
+  neither in the health counts nor in Needs attention. The verdict is the
   overall result of the newest attestation containing check. Attestations of other
   execution points change no count, verdict, health or Needs attention row. The overview
   includes repositories without attestations and the ledger excludes archived
@@ -86,7 +87,8 @@ description: >-
   a policy finding and an overdue step and supplies the outcome shown before
   the repository. A policy finding that takes precedence over an overdue step
   is the reason, shown as "Policy: " and the identifier and outcome of the
-  first unmet Rule Set (no evidence, missing, outdated or failing), followed by
+  first unmet Rule Set (no evidence, missing, outdated or failing; never a
+  waived one), followed by
   "and N more" for further unmet sets.
   The reason shows the shortened commit and relative ledger receipt time
   labeled "Reported", separated by a middle dot. Overdue health without a failing verdict
@@ -169,3 +171,4 @@ decisions:
   - why:DEC-0031
   - why:DEC-0032
   - why:DEC-0045
+  - why:DEC-0046

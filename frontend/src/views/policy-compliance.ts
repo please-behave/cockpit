@@ -16,6 +16,7 @@ const outcomeOrder: PolicyOutcome[] = [
   'outdated',
   'missing',
   'no_evidence',
+  'waived',
 ]
 
 const classTypes: Record<PolicyClass['type'], string> = {

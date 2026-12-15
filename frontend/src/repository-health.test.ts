@@ -201,6 +201,32 @@ test.each([
   expect(policyFinding(policy)).toBe(finding ?? '')
 })
 
+// @verifies REQ-0019. A waived Rule Set is no finding, but another unmet set still is.
+test('counts a waived policy outcome as no finding', () => {
+  const waived = policyEntry('waived')
+  expect(waived.policy?.reasons.map(({ outcome }) => outcome)).toEqual([
+    'waived',
+  ])
+  expect(repositoryHealth(waived)).toBe('passed')
+  expect(dashboardHealth(waived)).toBe('passed')
+  expect(hasPolicyFinding(waived)).toBe(false)
+  expect(policyFinding(waived)).toBe('')
+  expect(policyState(waived)).toBe('waived')
+
+  const [waiver] = waived.policy!.reasons
+  const failing = {
+    ...waived,
+    policy: {
+      outcome: 'failing' as const,
+      reasons: [waiver!, { ...policyEntry('failing').policy!.reasons[0]! }],
+    },
+  }
+  expect(hasPolicyFinding(failing)).toBe(true)
+  expect(policyFinding(failing)).toBe('Policy: baseline failing')
+  expect(repositoryHealth(failing)).toBe('failed')
+  expect(policyState(failing)).toBe('violates')
+})
+
 test('keeps a lenient repository with a policy finding failed instead of an exception', () => {
   const lenient = policyEntry('lenient')
   expect(lenient.monitoring).toBe('lenient')

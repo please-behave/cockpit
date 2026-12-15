@@ -4,7 +4,8 @@
 of one repository](repository-policy.schema.json) from `ledger:CON-0037`. The
 `repository` parameter is the canonical repository name. Each entry names a
 Rule Set, the minimum version in force with its date and the policy it comes
-from, the bound version, the outcome with its non-passing members and the
+from, the bound version, the outcome with its non-passing members, its waiver
+(reason, expiry date, policy and readiness for the expiry, or `null`) and the
 announced stages with their readiness. A Rule Set that only an announced stage
 requires has no minimum, bound version or outcome.
 

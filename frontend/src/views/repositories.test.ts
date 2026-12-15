@@ -320,7 +320,8 @@ test.each([
     (entry: RepositoryOverviewEntry) =>
       entry.monitoring !== 'ignored' &&
       !entry.archived &&
-      (entry.policy?.reasons.length ?? 0) > 0,
+      entry.policy?.reasons.some(({ outcome }) => outcome !== 'waived') ===
+        true,
   ],
   [
     '?policy=meets',
@@ -330,12 +331,19 @@ test.each([
       entry.policy?.reasons.length === 0,
   ],
   [
+    '?policy=waived',
+    (entry: RepositoryOverviewEntry) =>
+      entry.policy?.reasons.length === 1 &&
+      entry.policy.reasons[0]?.outcome === 'waived',
+  ],
+  [
     '?policy=violates&policy=meets',
     (entry: RepositoryOverviewEntry) =>
       entry.monitoring !== 'ignored' &&
       !entry.archived &&
       entry.policy !== undefined &&
-      entry.policy !== null,
+      entry.policy !== null &&
+      entry.policy.outcome !== 'waived',
   ],
   [
     '?q=WIDGET',
@@ -361,6 +369,7 @@ test('lists the policy fixtures under their policy state', async () => {
     named('missing', 'outdated', 'failing', 'no-evidence', 'lenient'),
   )
   expect(await names('?policy=meets')).toEqual(named('met'))
+  expect(await names('?policy=waived')).toEqual(named('waived'))
 })
 
 // @verifies REQ-0039, REQ-0049.

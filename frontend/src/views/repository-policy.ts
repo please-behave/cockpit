@@ -29,6 +29,10 @@ function setLink(set: RequiredSet['set']) {
 }
 
 function outcomeCell(entry: RequiredSet) {
+  const { waiver } = entry
+  if (waiver !== null) {
+    return `${outcomeLabels.waived}: ${waiver.reason}. Expires ${waiver.expires}, ${waiver.ready ? 'ready' : 'not ready'} for the stage then in force`
+  }
   if (entry.outcome === null) {
     return 'Not yet in force'
   }

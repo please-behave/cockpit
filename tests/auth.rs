@@ -734,7 +734,7 @@ async fn browser_repository_policy_preserves_the_ledger_response_and_maps_errors
             }
         },
         "bound_version": "1.0", "outcome": "outdated", "non_passing_members": [],
-        "announced": [{"date": "2027-01-01", "minimum_version": "3.0", "ready": false}]
+        "waiver": null, "announced": [{"date": "2027-01-01", "minimum_version": "3.0", "ready": false}]
     }]})
     .to_string();
     let malformed = r#"{"sets":[{"outcome":"met"}]}"#;
@@ -808,7 +808,7 @@ async fn browser_policy_summary_preserves_the_ledger_response_and_maps_errors() 
             "classes": ["all", "services"],
             "stage": {"date": "2026-12-01", "minimum_version": "2.0"},
             "repositories": 4,
-            "outcomes": {"no_evidence": 1, "missing": 0, "outdated": 1, "failing": 0, "met": 2},
+            "outcomes": {"no_evidence": 1, "missing": 0, "outdated": 1, "failing": 0, "waived": 0, "met": 2},
             "next": {"date": "2027-01-01", "minimum_version": "3.0", "ready": 1, "not_ready": 3}
         }]
     }]})
