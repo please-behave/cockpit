@@ -578,7 +578,7 @@ test('places view controls in the toolbar', async () => {
 })
 
 // @verifies REQ-0020.
-test('ages the text without a request and reads once per 5 minutes while visible', async () => {
+test('ages the text without a request and reads once per 5\u00a0minutes while visible', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   const { shell } = await mountAt('/')
   await vi.waitFor(() => expect(status(shell)).not.toBeNull())
@@ -588,7 +588,7 @@ test('ages the text without a request and reads once per 5 minutes while visible
   expect(repositoryOverview).toHaveBeenCalledTimes(1)
 
   await vi.advanceTimersByTimeAsync(60_000)
-  await vi.waitFor(() => expect(text()).toBe('Updated 1 minute ago'))
+  await vi.waitFor(() => expect(text()).toBe('Updated 1\u00a0minute\u00a0ago'))
   expect(repositoryOverview).toHaveBeenCalledTimes(1)
 
   await vi.advanceTimersByTimeAsync(240_000)

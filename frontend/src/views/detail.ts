@@ -1,3 +1,4 @@
+import { versionedMarkup } from '../line-breaks'
 import { type CSSResult, css, html, nothing } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import {
@@ -67,7 +68,7 @@ function resultGroups({ attestation, sets }: Detail): ResultGroup[] {
   const groups = sets.map(({ binding, registration }) => {
     const description = teaser(binding.description)
     const link = html`<a data-route href=${ruleSetPath(binding, binding.version)}
-      aria-description=${ifDefined(description)}>${registration?.name || binding.id} <span class="muted">· ${binding.version}</span></a>`
+      aria-description=${ifDefined(description)}>${versionedMarkup(registration?.name || binding.id, binding.version)}</a>`
     const group: ResultGroup = {
       key: versionKey(binding),
       heading: description

@@ -187,7 +187,9 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
       ?.querySelector('pb-rules')
       ?.shadowRoot?.querySelector('pb-data-table[name="rule-sets"]')
       ?.shadowRoot?.querySelector<HTMLAnchorElement>('tbody a')
-  await vi.waitFor(() => expect(link()?.textContent).toBe(`${markup} · 1.10`))
+  await vi.waitFor(() =>
+    expect(link()?.textContent).toBe(`${markup}\u00a0·\u00a01.10`),
+  )
   expect(link()!.getAttribute('href')).toBe(ruleSetPath(identity, '1.10'))
   link()!.click()
   const view = await detail(app)
@@ -198,7 +200,9 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
       .shadowRoot!.querySelector('a')!
       .getAttribute('aria-current'),
   ).toBe('page')
-  expect(view.querySelector('h1')?.textContent).toBe(`${markup} · 1.10`)
+  expect(view.querySelector('h1')?.textContent).toBe(
+    `${markup}\u00a0·\u00a01.10`,
+  )
   expect(view.querySelector('img')).toBeNull()
   expect(view.textContent).toContain(`Description ${markup}`)
   expect(
@@ -285,7 +289,9 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
   select.value = '1.2'
   select.dispatchEvent(new Event('change'))
   await vi.waitFor(() =>
-    expect(view.querySelector('h1')?.textContent).toBe(`${identity.id} · 1.2`),
+    expect(view.querySelector('h1')?.textContent).toBe(
+      `${identity.id}\u00a0·\u00a01.2`,
+    ),
   )
   expect(window.location.search).toBe(`?${query}&version=1.2`)
   expect(window.history.length).toBe(length)
@@ -315,7 +321,9 @@ test('filters the repositories by bound version without narrowing the adoption t
   expect(rows(view, 'rule-set-adoption')).toHaveLength(
     expectedAdoption().length,
   )
-  expect(view.querySelector('h1')?.textContent).toBe(`${markup} · 1.10`)
+  expect(view.querySelector('h1')?.textContent).toBe(
+    `${markup}\u00a0·\u00a01.10`,
+  )
 })
 
 // @verifies REQ-0029.

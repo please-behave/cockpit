@@ -120,6 +120,59 @@ function wraps(entry, styleFor) {
   return [...lines.values()].some(spansLines)
 }
 
+/**
+ * Values that belong together: a number with its word or unit, a date in full and a name with its
+ * version after a middle dot. A line may break between such units, not inside one.
+ */
+const units = [
+  /\d(?:[\d.,:]*\d)?[ ]+\p{L}[\p{L}'-]*/gu,
+  /\d{4}-\d{2}-\d{2}(?:T[\d:]+Z)?/gu,
+  /[\p{L}\d][\p{L}\d._-]*[ ]·[ ]\d[\d.]*/gu,
+]
+
+function textRoots(root) {
+  return [
+    root,
+    ...queryDeep(root, '*').flatMap((element) => element.shadowRoot ?? []),
+  ]
+}
+
+function lineCount(range) {
+  const tops = [...(range.getClientRects?.() ?? [])]
+    .filter(({ height }) => height > 0)
+    .map(({ top }) => Math.round(top))
+  return new Set(tops).size
+}
+
+/** Text of the values that a line break splits, one entry per split value. */
+function brokenValues(document, styleFor) {
+  const broken = []
+  const roots = new Set(textRoots(document.body))
+  for (const root of roots) {
+    const walker = document.createTreeWalker(root, 4)
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement
+      if (
+        !parent ||
+        ['hidden', 'collapse'].includes(styleFor(parent).visibility)
+      ) {
+        continue
+      }
+      for (const unit of units) {
+        for (const match of node.data.matchAll(unit)) {
+          const range = document.createRange()
+          range.setStart(node, match.index)
+          range.setEnd(node, match.index + match[0].length)
+          if (lineCount(range) > 1) {
+            broken.push(match[0])
+          }
+        }
+      }
+    }
+  }
+  return broken
+}
+
 /** Largest horizontal scroll distance in the page or any nested scroll region. */
 function horizontalOverflow(document, styleFor) {
   const page = document.documentElement
@@ -290,6 +343,7 @@ export function measure(document, entries, root) {
     headline: headlineHeight(root),
     wrapped: rendered.filter((entry) => wraps(entry, styleFor)).length,
     overflow: horizontalOverflow(document, styleFor),
+    brokenValues: brokenValues(document, styleFor),
     tables: measureTables(document),
   }
 }
@@ -307,6 +361,7 @@ export function failures(measurements, unexpectedMessages = []) {
     theme,
     error,
     headline,
+    brokenValues: split = [],
     tables = [],
   } of measurements) {
     const add = (reason) => problems.push({ view, width, theme, reason })
@@ -317,6 +372,11 @@ export function failures(measurements, unexpectedMessages = []) {
     const limit = headlineLimits[view] ?? headlineLimit
     if (headline === 0 || headline > limit) {
       add(`page header ${headline} px, limit ${limit} px`)
+    }
+    if (split.length > 0) {
+      add(
+        `${split.length} values broken across lines, for example ${[...new Set(split)].slice(0, 3).join(' | ')}`,
+      )
     }
     for (const { label, dividers, rows } of tables) {
       if (rows?.overflowing > 0) {

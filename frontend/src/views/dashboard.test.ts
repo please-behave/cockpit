@@ -145,7 +145,7 @@ test('retains full health counts and previews when all dashboard caps apply', as
       .shadowRoot!
   expect(attention.querySelectorAll('li')).toHaveLength(10)
   expect(attention.querySelector('p > a')?.textContent).toBe(
-    `and ${entries.length - countHealth(entries, 'passed') - countHealth(entries, 'exception') - 10} more`,
+    `and ${entries.length - countHealth(entries, 'passed') - countHealth(entries, 'exception') - 10}\u00a0more`,
   )
   const mapRoot = map(view).shadowRoot!
   expect(mapRoot.querySelectorAll('.organizations > section')).toHaveLength(10)
@@ -168,7 +168,7 @@ test('retains full health counts and previews when all dashboard caps apply', as
         `${matching
           .slice(0, 3)
           .map(({ repository }) => repository)
-          .join(', ')} and ${matching.length - 3} more`,
+          .join(', ')} and ${matching.length - 3}\u00a0more`,
       )
     }
   }
@@ -493,8 +493,8 @@ test.each([
 
 // @verifies REQ-0019.
 test.each([
-  ['', true, '2 days ago'],
-  ['?preview=dashboard-clear', false, '25 minutes ago'],
+  ['', true, '2\u00a0days\u00a0ago'],
+  ['?preview=dashboard-clear', false, '25\u00a0minutes\u00a0ago'],
 ] as const)(
   'shows the completed sync time for fixture %j',
   async (query, stale, relative) => {
@@ -587,7 +587,7 @@ function setVisibility(state: 'visible' | 'hidden') {
 }
 
 // @verifies REQ-0020.
-test('refreshes every 5 minutes while visible, keeps focus and the active filter on a keyed map chip', async () => {
+test('refreshes every 5\u00a0minutes while visible, keeps focus and the active filter on a keyed map chip', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   const reports = [entry('a/one'), entry('a/two')]
   overview.mockResolvedValue(repositories(...reports))
@@ -667,7 +667,7 @@ test('review previews read initially and on demand with automatic refresh suspen
   }
 })
 
-test('does nothing while hidden and refreshes when shown after more than 5 minutes', async () => {
+test('does nothing while hidden and refreshes when shown after more than 5\u00a0minutes', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   overview.mockResolvedValue(repositories(entry('a/one')))
   await mount()

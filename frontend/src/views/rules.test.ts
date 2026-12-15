@@ -52,8 +52,8 @@ const release = {
   name: 'Release',
   member_count: 1,
 }
-const baselineLabel = `${baseline.name} · 2.0`
-const releaseLabel = 'Release · 2.0'
+const baselineLabel = `${baseline.name}\u00a0·\u00a02.0`
+const releaseLabel = 'Release\u00a0·\u00a02.0'
 const review: RegisteredRule = {
   source,
   path: 'rules/review',
@@ -341,7 +341,7 @@ test('counts distinct using and meeting repositories from the preview fixture', 
     ]),
   )
   expect(await labels(root)).toEqual(
-    expected.map(({ set }) => `${set.name} · ${set.version}`),
+    expected.map(({ set }) => `${set.name}\u00a0·\u00a0${set.version}`),
   )
   expect(
     expected.some(({ using, meeting }) => using > meeting && meeting > 0),
@@ -419,7 +419,9 @@ test('continues both registries independently and searches across page and rende
   expect(setsTable(root)!.rows).toHaveLength(pageOneSets.length + 1)
   expect(rulesTable(root)!.rows).toHaveLength(pageOneRules.length + 1)
   await edit(view, filterRoot(root)!.querySelector('input')!, 'zebra')
-  expect(await labels(root)).toEqual([`Zebra set · ${laterSet.version}`])
+  expect(await labels(root)).toEqual([
+    `Zebra set\u00a0·\u00a0${laterSet.version}`,
+  ])
   expect(ids(root)).toEqual([laterRule.id])
   const calls = fetch.mock.calls.map(
     ([path]) => new URL(path, window.location.origin),

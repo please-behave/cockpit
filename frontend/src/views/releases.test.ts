@@ -118,9 +118,9 @@ test('lists the latest releases across pages with attention first and escapes st
     ...summary.shadowRoot!.querySelectorAll<RuleSetChip>('pb-rule-set-chip'),
   ]
   expect(chips.map((chip) => chip.label)).toEqual([
-    expect.stringMatching(/^Repository baseline · [0-9]+\.[0-9]+$/u),
+    expect.stringMatching(/^Repository baseline\u00a0·\u00a0[0-9]+\.[0-9]+$/u),
     expect.stringMatching(
-      /Security and release readiness.* · [0-9]+\.[0-9]+$/u,
+      /Security and release readiness.*\u00a0·\u00a0[0-9]+\.[0-9]+$/u,
     ),
   ])
   expect(chips.map((chip) => chip.href)).toEqual(

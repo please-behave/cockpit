@@ -2,6 +2,7 @@ import { css } from 'lit'
 
 export const textStyles = css`
   @layer components {
+    .nowrap { white-space: nowrap; }
     .muted { color: var(--text-muted); }
     .meta { color: var(--text-muted); font-size: var(--type-meta); line-height: var(--line-meta); }
     .regular { font-weight: normal; }

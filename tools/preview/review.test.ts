@@ -275,6 +275,7 @@ test('measures nested scroll overflow through shadow roots and accounts for vert
       headline: null,
       wrapped: 1,
       overflow: 290,
+      brokenValues: [],
       tables: [],
     })
     scroll.remove()
@@ -526,6 +527,34 @@ test('reports dividers that answer a pointer on only one side of their line', ()
 })
 
 // Verifies REQ-0035.
+test('reports a number, a date and a versioned name that a line break splits', () => {
+  const page = document.implementation.createHTMLDocument()
+  const paragraph = page.createElement('p')
+  paragraph.textContent =
+    'Ready: 7 ready, until 2027-01-01 and Safety check · 1.2 and 9\u00a0not\u00a0ready'
+  page.body.append(paragraph)
+  Object.defineProperty(page, 'defaultView', { value: window })
+  const rects = (...tops: number[]) =>
+    tops.map((top) => ({ top, height: 20 }) as DOMRect)
+  const split = new Set(['7 ready', '2027-01-01', 'check · 1.2'])
+  const original = Range.prototype.getClientRects
+  Range.prototype.getClientRects = function (this: Range) {
+    return (split.has(this.toString())
+      ? rects(10, 30)
+      : rects(10)) as unknown as DOMRectList
+  }
+  try {
+    expect(measure(page, []).brokenValues).toEqual([
+      '7 ready',
+      '2027-01-01',
+      'check · 1.2',
+    ])
+  } finally {
+    Range.prototype.getClientRects = original
+  }
+})
+
+// Verifies REQ-0035.
 test('publishes the measurements as JSON and flips the ready marker', () => {
   const report = showConsole(
     document.createElement('p'),
@@ -612,6 +641,17 @@ test('lists only failures, including a page header that grows or collapses', () 
   ).toEqual([
     '2 rows with content outside the row in table Assignments',
     '3 rows with content pushed below the top of its cell in table Assignments',
+  ])
+  expect(
+    failures([
+      { ...clean, brokenValues: ['7 ready', '7 ready', '2027-01-01'] },
+    ]),
+  ).toEqual([
+    {
+      ...frame,
+      width: 1440,
+      reason: '3 values broken across lines, for example 7 ready | 2027-01-01',
+    },
   ])
   const unexpected = {
     view: 'Releases',

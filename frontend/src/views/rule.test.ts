@@ -140,7 +140,7 @@ test('links each Rule Set for the selected version and shows no membership for a
   for (const [index, chip] of chips.entries()) {
     const { source, path, id, version, name } = sets[index]!
     const link = chip.shadowRoot!.querySelector('a')!
-    expect(link.textContent).toBe(`${name} · ${version}`)
+    expect(link.textContent).toBe(`${name}\u00a0·\u00a0${version}`)
     expect(chip.shadowRoot!.querySelector('img')).toBeNull()
     const url = new URL(link.href)
     expect(url.pathname).toBe('/rule-sets/detail')
@@ -205,8 +205,12 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(
     rows.map((row) => row.querySelector('[part="rule-owner"]')?.textContent),
   ).toEqual([ownerMarkup, '—'])
-  expect(rows[1]!.querySelector('a')?.textContent).toBe('unnamed · 1.10')
-  expect(rows[0]!.querySelector('a')?.textContent).toBe(`${markup} · 1.10`)
+  expect(rows[1]!.querySelector('a')?.textContent).toBe(
+    'unnamed\u00a0·\u00a01.10',
+  )
+  expect(rows[0]!.querySelector('a')?.textContent).toBe(
+    `${markup}\u00a0·\u00a01.10`,
+  )
   expect(table.querySelector('b, img, [onerror]')).toBeNull()
   rows[0]!.querySelector('a')!.click()
   await app.updateComplete
@@ -216,7 +220,9 @@ test('opens a registered rule and shows the newest version and switches to an ol
   await vi.waitFor(() =>
     expect(root.querySelectorAll('article')).toHaveLength(1),
   )
-  expect(root.querySelector('h1')?.textContent).toBe(`${markup} · 1.10`)
+  expect(root.querySelector('h1')?.textContent).toBe(
+    `${markup}\u00a0·\u00a01.10`,
+  )
   expect(root.querySelector('h1')?.classList.contains('assistive')).toBe(false)
   expect(
     [...root.children].slice(0, 4).map((element) => element.localName),
@@ -323,8 +329,10 @@ test('opens a registered rule and shows the newest version and switches to an ol
 
   expect(new URLSearchParams(window.location.search).get('version')).toBe('1.2')
   expect(root.activeElement).toBe(select)
-  expect(root.querySelector('h1')?.textContent).toBe('Original check · 1.2')
-  expect(document.title).toBe('Original check · 1.2 | Please Behave')
+  expect(root.querySelector('h1')?.textContent).toBe(
+    'Original check\u00a0·\u00a01.2',
+  )
+  expect(document.title).toBe('Original check\u00a0·\u00a01.2 | Please Behave')
   expect(root.querySelectorAll('article')).toHaveLength(1)
   expect(widget.shadowRoot?.querySelector('h2')?.textContent).toBe(
     'Version 1.2',
@@ -376,7 +384,9 @@ test('uses the local ID and omits absent optional fields for an unnamed check', 
   await app.updateComplete
   const root = app.shadowRoot!.querySelector<RuleView>('pb-rule')!.shadowRoot!
   await vi.waitFor(() =>
-    expect(root.querySelector('h1')?.textContent).toBe(`${identity.id} · 1.2`),
+    expect(root.querySelector('h1')?.textContent).toBe(
+      `${identity.id}\u00a0·\u00a01.2`,
+    ),
   )
   expect(root.querySelector('.introduction')).toBeNull()
   expect(root.querySelector('select')).toBeNull()
@@ -422,7 +432,9 @@ test('deep links to the selected version without changing the ledger query', asy
       ),
     )
     expect(scrollIntoView).toHaveBeenCalledOnce()
-    expect(root.querySelector('h1')?.textContent).toBe('Original check · 1.2')
+    expect(root.querySelector('h1')?.textContent).toBe(
+      'Original check\u00a0·\u00a01.2',
+    )
     expect(root.querySelectorAll('article')).toHaveLength(1)
     expect(root.querySelector('select')?.value).toBe('1.2')
     expect(fetch.mock.calls[0]![0]).not.toContain('version=')

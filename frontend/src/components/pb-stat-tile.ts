@@ -5,6 +5,7 @@ import {
   dashboardHealth,
   type DashboardHealth,
 } from '../repository-health'
+import { counted } from '../line-breaks'
 import { linkStyles } from '../styles/links'
 import './pb-icon'
 import { outcomeLabel } from './pb-status-pill'
@@ -112,7 +113,8 @@ export class StatTile extends LitElement {
       .map((entry) => entry.repository)
       .join(', ')
     const remaining = count - previewLimit
-    const preview = remaining > 0 ? `${names} and ${remaining} more` : names
+    const preview =
+      remaining > 0 ? `${names} and ${counted(remaining, 'more')}` : names
     return html`
       <pb-tooltip external-trigger .description=${preview}>
         ${link}

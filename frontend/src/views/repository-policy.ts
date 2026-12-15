@@ -2,6 +2,7 @@ import { html, nothing } from 'lit'
 import type { RequiredSet } from '../api/client'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
+import { keepTogether } from '../line-breaks'
 import { outcomeLabels, sourceLink } from './policy-source'
 import { ruleSetPath } from './router'
 
@@ -31,7 +32,9 @@ function setLink(set: RequiredSet['set']) {
 function outcomeCell(entry: RequiredSet) {
   const { waiver } = entry
   if (waiver !== null) {
-    return `${outcomeLabels.waived}: ${waiver.reason}. Expires ${waiver.expires}, ${waiver.ready ? 'ready' : 'not ready'} for the stage then in force`
+    return keepTogether(
+      `${outcomeLabels.waived}: ${waiver.reason}. Expires ${waiver.expires}, ${waiver.ready ? 'ready' : 'not ready'} for the stage then in force`,
+    )
   }
   if (entry.outcome === null) {
     return 'Not yet in force'
@@ -40,7 +43,7 @@ function outcomeCell(entry: RequiredSet) {
     ({ id, version, status }) => `${id} ${version} ${status}`,
   )
   return members.length > 0
-    ? `${outcomeLabels[entry.outcome]}: ${members.join(', ')}`
+    ? keepTogether(`${outcomeLabels[entry.outcome]}: ${members.join(', ')}`)
     : outcomeLabels[entry.outcome]
 }
 
@@ -53,7 +56,7 @@ function requiredRow(entry: RequiredSet) {
       minimum?.version ?? '',
       minimum?.date ?? '',
       minimum
-        ? html`${sourceLink(minimum.policy)} · version ${minimum.policy.version}`
+        ? html`${sourceLink(minimum.policy)} · ${keepTogether(`version ${minimum.policy.version}`)}`
         : '',
       entry.bound_version ?? '',
       outcomeCell(entry),

@@ -13,13 +13,13 @@ afterEach(() => {
 })
 
 // @verifies REQ-0020.
-test('offers 10 seconds, 30 seconds, 1 minute, 2 minutes and 5 minutes, with 5 minutes as the default', () => {
+test('offers 10\u00a0seconds, 30\u00a0seconds, 1\u00a0minute, 2\u00a0minutes and 5\u00a0minutes, with 5\u00a0minutes as the default', () => {
   expect(refreshIntervals.map(refreshIntervalLabel)).toEqual([
-    '10 seconds',
-    '30 seconds',
-    '1 minute',
-    '2 minutes',
-    '5 minutes',
+    '10\u00a0seconds',
+    '30\u00a0seconds',
+    '1\u00a0minute',
+    '2\u00a0minutes',
+    '5\u00a0minutes',
   ])
   expect(defaultRefreshInterval).toBe(300_000)
   expect(storedRefreshInterval()).toBe(300_000)

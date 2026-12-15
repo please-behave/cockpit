@@ -12,6 +12,7 @@ import type {
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-relative-time'
+import { counted } from '../line-breaks'
 import { repositoryReference } from '../components/repository-reference'
 import '../components/pb-rule-set-summary'
 import { outcomeLabel } from '../components/pb-status-pill'
@@ -211,7 +212,7 @@ export function groupedDeploymentTable(
       key,
       heading: html`<span class="group-summary">
         <pb-status-pill .status=${status}></pb-status-pill> ·
-        <span class="group-count">${count} of ${rows.length} <span
+        <span class="group-count">${counted(count, 'of')} ${rows.length} <span
           class="group-unit">${rows.length === 1 ? 'deployment' : 'deployments'}</span></span> ·
         ${name}
       </span>`,

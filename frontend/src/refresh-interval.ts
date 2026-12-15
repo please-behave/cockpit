@@ -1,3 +1,5 @@
+import { counted } from './line-breaks'
+
 const storageKey = 'cockpit-refresh-interval'
 
 export const refreshIntervals = [
@@ -8,10 +10,10 @@ export const defaultRefreshInterval = 300_000
 export function refreshIntervalLabel(interval: number): string {
   const seconds = interval / 1000
   if (seconds < 60) {
-    return `${seconds} seconds`
+    return counted(seconds, 'seconds')
   }
   const minutes = seconds / 60
-  return minutes === 1 ? '1 minute' : `${minutes} minutes`
+  return counted(minutes, minutes === 1 ? 'minute' : 'minutes')
 }
 
 export function isRefreshInterval(value: unknown): value is number {

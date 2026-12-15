@@ -1,5 +1,6 @@
 import { css, html, nothing } from 'lit'
 import type { RepositoryOverviewEntry } from '../api/client'
+import { counted } from '../line-breaks'
 import { stateLabels } from '../repository-health'
 import { releasePath } from '../views/router'
 import './pb-commit-link'
@@ -50,12 +51,12 @@ export function repositoryEvidence(entry: RepositoryOverviewEntry) {
         ? html`
       <span class="meta ${status_token}">${stateLabels[state]}${
         state === 'overdue'
-          ? html` (step ${entry.overdue_step} of ${entry.overdue_steps})`
+          ? html` (step ${counted(entry.overdue_step, 'of')} ${entry.overdue_steps})`
           : nothing
       }
         · head <pb-commit-link .repository=${repository} .commit=${head.commit}></pb-commit-link>
         · awaiting evidence for <pb-relative-time duration .value=${pendingSince}></pb-relative-time>
-        · ${entry.observed_heads_since_evidence} observed ${entry.observed_heads_since_evidence === 1 ? 'head' : 'heads'} since evidence${managedLabel}</span>`
+        · ${counted(entry.observed_heads_since_evidence, `observed ${entry.observed_heads_since_evidence === 1 ? 'head' : 'heads'} since evidence`)}${managedLabel}</span>`
         : html`<span class="meta">${stateLabels[state]}${managedLabel}</span>`
     }
     ${

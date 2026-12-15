@@ -1,4 +1,5 @@
 import { css, html, LitElement } from 'lit'
+import { counted } from '../line-breaks'
 import { linkStyles } from '../styles/links'
 import { describeTime } from './pb-time'
 import './pb-tooltip'
@@ -18,7 +19,7 @@ export function relativeTime(then: Date, now: Date, duration = false): string {
   for (const [size, unit] of units) {
     if (seconds >= size) {
       const count = Math.floor(seconds / size)
-      return `${count} ${unit}${count === 1 ? '' : 's'}${duration ? '' : ' ago'}`
+      return `${counted(count, `${unit}${count === 1 ? '' : 's'}${duration ? '' : ' ago'}`)}`
     }
   }
   return duration ? 'less than a minute' : 'just now'

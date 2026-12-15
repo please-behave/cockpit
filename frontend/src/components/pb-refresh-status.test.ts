@@ -15,10 +15,10 @@ const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000)
 test.each([
   [0, 'Updated a few seconds ago'],
   [59, 'Updated a few seconds ago'],
-  [60, 'Updated 1 minute ago'],
-  [119, 'Updated 1 minute ago'],
-  [120, 'Updated 2 minutes ago'],
-  [3600, 'Updated 1 hour ago'],
+  [60, 'Updated 1\u00a0minute\u00a0ago'],
+  [119, 'Updated 1\u00a0minute\u00a0ago'],
+  [120, 'Updated 2\u00a0minutes\u00a0ago'],
+  [3600, 'Updated 1\u00a0hour\u00a0ago'],
 ])('describes %i seconds as "%s"', async (seconds, expected) => {
   vi.useFakeTimers({ toFake: ['Date'], now })
   const status = await mount(ago(seconds))
@@ -56,7 +56,7 @@ test('shows the age with the exact time, a named button, and no live region', as
 })
 
 // @verifies REQ-0020.
-test('updates the text every 10 seconds without a request and stops when removed', async () => {
+test('updates the text every 10\u00a0seconds without a request and stops when removed', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   const status = await mount(new Date())
   const text = () => status.shadowRoot!.querySelector('time')!.textContent
@@ -64,7 +64,7 @@ test('updates the text every 10 seconds without a request and stops when removed
 
   await vi.advanceTimersByTimeAsync(60_000)
   await status.updateComplete
-  expect(text()).toBe('Updated 1 minute ago')
+  expect(text()).toBe('Updated 1\u00a0minute\u00a0ago')
 
   status.remove()
   expect(vi.getTimerCount()).toBe(0)
@@ -102,14 +102,20 @@ test('names the interval menu, lists the intervals and exposes the current value
   const menu = select(status)
   expect(menu.getAttribute('aria-label')).toBe('Refresh interval')
   expect([...menu.options].map((option) => option.textContent!.trim())).toEqual(
-    ['10 seconds', '30 seconds', '1 minute', '2 minutes', '5 minutes'],
+    [
+      '10\u00a0seconds',
+      '30\u00a0seconds',
+      '1\u00a0minute',
+      '2\u00a0minutes',
+      '5\u00a0minutes',
+    ],
   )
   expect(menu.value).toBe('120000')
-  expect(menu.selectedOptions[0]!.textContent!.trim()).toBe('2 minutes')
+  expect(menu.selectedOptions[0]!.textContent!.trim()).toBe('2\u00a0minutes')
 })
 
 // @verifies REQ-0020.
-test('defaults to 5 minutes', async () => {
+test('defaults to 5\u00a0minutes', async () => {
   expect(select(await mount(new Date())).value).toBe('300000')
 })
 

@@ -9,6 +9,7 @@ import {
   type DashboardHealth,
   type RepositoryHealth,
 } from '../repository-health'
+import { counted } from '../line-breaks'
 import { linkStyles } from '../styles/links'
 import {
   policiesPath,
@@ -214,7 +215,7 @@ export class RepositoryMap extends LitElement {
                 </ul>
                 ${
                   group.matching.length > chipLimit
-                    ? html`<p><a data-route href=${repositoryListPath(health, group.name)}>and ${group.matching.length - chipLimit} more</a></p>`
+                    ? html`<p><a data-route href=${repositoryListPath(health, group.name)}>and ${counted(group.matching.length - chipLimit, 'more')}</a></p>`
                     : nothing
                 }
               </section>
@@ -223,7 +224,7 @@ export class RepositoryMap extends LitElement {
           </div>
           ${
             remainingOrganizations > 0
-              ? html`<p><a data-route href=${repositoryListPath(health)}>and ${remainingOrganizations} more organizations</a></p>`
+              ? html`<p><a data-route href=${repositoryListPath(health)}>and ${counted(remainingOrganizations, 'more organizations')}</a></p>`
               : nothing
           }
         `

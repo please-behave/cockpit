@@ -86,7 +86,7 @@ test('shows the count and links each escaped name to its bound version', async (
     links.map((link) => [link.textContent, link.getAttribute('href')]),
   ).toEqual(
     [baseline, security].map((set) => [
-      `${set.name} · ${set.version}`,
+      `${set.name}\u00a0·\u00a0${set.version}`,
       ruleSetPath(set, set.version),
     ]),
   )

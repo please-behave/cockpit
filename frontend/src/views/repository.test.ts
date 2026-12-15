@@ -282,7 +282,7 @@ test('lists only this repository’s completed sets with links to their bound ve
   expect(chips).toHaveLength(3)
   expect(chips.map((chip) => [chip.label, chip.href])).toEqual(
     sets.map((set) => [
-      `${set.name} · ${set.version}`,
+      `${set.name}\u00a0·\u00a0${set.version}`,
       ruleSetPath(set, set.version),
     ]),
   )
@@ -419,7 +419,7 @@ test('lists exactly the repository’s non-archived rules that belong to no Rule
   ).toEqual(['Rule', 'Kind', 'Owner', 'Description'])
   const rows = [...cells.querySelectorAll('tbody tr')]
   expect(rows.map((row) => row.querySelector('a')?.textContent)).toEqual(
-    shown.map((rule) => `${rule.name} · ${rule.version}`),
+    shown.map((rule) => `${rule.name}\u00a0·\u00a0${rule.version}`),
   )
   const link = new URL(rows[0]!.querySelector('a')!.href)
   expect(link.pathname).toBe('/rules/detail')

@@ -25,6 +25,7 @@ import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
 import '../components/pb-relative-time'
+import { counted } from '../line-breaks'
 import { ownerName, shortName } from '../components/pb-short-name'
 import { outcomeLabel } from '../components/pb-status-pill'
 import { repositoryReference } from '../components/repository-reference'
@@ -127,7 +128,7 @@ const filterFields: FilterField[] = [
     label: (value) => {
       const assignment = parseAssignment(value)
       return assignment
-        ? `${assignment.position + 1} of ${policyLabel(assignment.policy)}`
+        ? `${counted(assignment.position + 1, 'of')} ${policyLabel(assignment.policy)}`
         : value
     },
   },

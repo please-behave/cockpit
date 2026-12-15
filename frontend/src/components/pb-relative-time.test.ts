@@ -16,13 +16,13 @@ test.each([
   [0, 'just now'],
   [59, 'just now'],
   [-30, 'just now'],
-  [60, '1 minute ago'],
-  [300, '5 minutes ago'],
-  [3599, '59 minutes ago'],
-  [3600, '1 hour ago'],
-  [3 * 3600, '3 hours ago'],
-  [86_400, '1 day ago'],
-  [2 * 86_400, '2 days ago'],
+  [60, '1\u00a0minute\u00a0ago'],
+  [300, '5\u00a0minutes\u00a0ago'],
+  [3599, '59\u00a0minutes\u00a0ago'],
+  [3600, '1\u00a0hour\u00a0ago'],
+  [3 * 3600, '3\u00a0hours\u00a0ago'],
+  [86_400, '1\u00a0day\u00a0ago'],
+  [2 * 86_400, '2\u00a0days\u00a0ago'],
 ])('describes %i seconds as %s', (seconds, expected) => {
   expect(relativeTime(ago(seconds), now)).toBe(expected)
 })
@@ -45,7 +45,7 @@ test('keeps the text current without new data and stops when removed', async () 
   expect(tooltip.hint).toBe(false)
 
   await vi.advanceTimersByTimeAsync(60_000)
-  expect(read().textContent).toBe('1 minute ago')
+  expect(read().textContent).toBe('1\u00a0minute\u00a0ago')
 
   element.remove()
   expect(vi.getTimerCount()).toBe(0)

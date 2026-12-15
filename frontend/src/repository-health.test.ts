@@ -129,7 +129,7 @@ test.each([
     'overdue',
     3,
     'PASS',
-    `${stateExplanations.overdue} Grace period step 3 of 4.`,
+    `${stateExplanations.overdue} Grace period step 3\u00a0of 4.`,
   ],
   [
     'overdue',
@@ -178,7 +178,7 @@ test('counts only a lenient overdue head without a failing verdict as an excepti
     true,
   )
   expect(suppressedFinding(exceptions[0]!)).toBe(
-    `Suppressed finding: Overdue (step ${exceptions[0]!.overdue_step} of ${exceptions[0]!.overdue_steps}).`,
+    `Suppressed finding: Overdue (step ${exceptions[0]!.overdue_step}\u00a0of ${exceptions[0]!.overdue_steps}).`,
   )
 })
 
@@ -191,7 +191,7 @@ const policyEntry = (name: string) =>
 test.each([
   ['met', 'passed', undefined],
   ['missing', 'failed', 'Policy: security missing'],
-  ['outdated', 'failed', 'Policy: security outdated and 1 more'],
+  ['outdated', 'failed', 'Policy: security outdated and 1\u00a0more'],
   ['failing', 'failed', 'Policy: baseline failing'],
   ['no-evidence', 'failed', 'Policy: security no evidence'],
 ] as const)('counts the %s policy outcome as %s', (name, expected, finding) => {
@@ -262,7 +262,11 @@ const inDays = (days: number) =>
 
 // @verifies REQ-0019. A hint is no finding: health and the policy state stay as they are.
 test.each([
-  ['stage-soon', 'Stage takes effect on', ': baseline outdated and 1 more'],
+  [
+    'stage-soon',
+    'Stage takes effect on',
+    ': baseline outdated and 1\u00a0more',
+  ],
   ['waiver-soon', 'Waiver expires on', ': security failing'],
   ['stage-later', undefined, ''],
   ['stage-ready', undefined, ''],
@@ -277,7 +281,7 @@ test.each([
   expect(hasPolicyFinding(fixture)).toBe(false)
 })
 
-// @verifies REQ-0019. The window covers 30 days after today, UTC.
+// @verifies REQ-0019. The window covers 30\u00a0days after today, UTC.
 test.each([
   [-1, false],
   [0, true],

@@ -82,6 +82,11 @@ description: >-
   an inset focus ring using system colors. In both themes and in forced-colors
   mode, normal text pairings meet 4.5:1 and meaningful boundaries meet 3:1
   under WCAG 2.2 AA.
+  A line breaks only between the units of a displayed text, never inside one:
+  a count stays on one line with its label, a duration or step number with
+  its word, a name with its version after the middle dot and a date in full.
+  The formatters of counts, relative times, intervals and versioned names
+  apply this centrally, so views do not repeat it.
   Interface icons use shared SVG artwork and inherit the surrounding text
   color. Icons paired with text are hidden from assistive technology.
   Standalone icons expose an accessible name.

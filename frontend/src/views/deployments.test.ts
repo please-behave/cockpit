@@ -100,7 +100,7 @@ test('shows all pages grouped by target with the worst evidence first', async ()
     'status',
     'ERROR',
   )
-  expect(heading.textContent).toContain('1 of 4 deployments')
+  expect(heading.textContent).toContain('1\u00a0of 4 deployments')
   expect(
     [...group!.querySelectorAll('td pb-status-pill')].map(
       (pill) => (pill as StatusPill).status,

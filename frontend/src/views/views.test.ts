@@ -238,20 +238,20 @@ test.each(['light', 'dark'])(
       ),
     ).toEqual(['FAIL', 'NOT_RUN', 'PASS', 'WARN', 'PASS'])
     expect(rows.map((row) => row.cells[0]!.textContent?.trim())).toEqual([
-      `${registeredName} · 1.2`,
+      `${registeredName}\u00a0·\u00a01.2`,
       'a/rule',
-      'Earlier review · 2.0',
-      'review · 3.0',
-      'review · 1.0',
+      'Earlier review\u00a0·\u00a02.0',
+      'review\u00a0·\u00a03.0',
+      'review\u00a0·\u00a01.0',
     ])
     expect(
       rows.map((row) => row.cells[0]!.querySelector('a')?.textContent),
     ).toEqual([
-      `${registeredName} · 1.2`,
+      `${registeredName}\u00a0·\u00a01.2`,
       undefined,
-      'Earlier review · 2.0',
+      'Earlier review\u00a0·\u00a02.0',
       undefined,
-      'review · 1.0',
+      'review\u00a0·\u00a01.0',
     ])
     const triggers = rows.map((row) =>
       row.cells[0]!.querySelector<HTMLElement>('[aria-description]'),
@@ -492,13 +492,13 @@ test('groups results by the exact bound versions, preserving both binding and re
   ]
   expect(table.querySelector('pb-rule-set-chip')).toBeNull()
   expect(links.map((link) => link.textContent)).toEqual([
-    `${longName} · 2.0`,
-    '<b>First</b> · 1.0',
-    'missing · 1.0',
+    `${longName}\u00a0·\u00a02.0`,
+    '<b>First</b>\u00a0·\u00a01.0',
+    'missing\u00a0·\u00a01.0',
   ])
   expect(
     links.map((link) => link.querySelector('.muted')?.textContent),
-  ).toEqual(['· 2.0', '· 1.0', '· 1.0'])
+  ).toEqual(['·\u00a02.0', '·\u00a01.0', '·\u00a01.0'])
   expect(links[1]!.querySelector('b')).toBeNull()
   expect(links.map((link) => link.getAttribute('aria-description'))).toEqual([
     null,
@@ -558,11 +558,15 @@ test('groups results by the exact bound versions, preserving both binding and re
       ),
     ),
   ).toEqual([
-    ['License · 1.0'],
-    ['Build · 1.0', 'License · 1.0'],
+    ['License\u00a0·\u00a01.0'],
+    ['Build\u00a0·\u00a01.0', 'License\u00a0·\u00a01.0'],
     [],
-    ['Local · 1.0'],
-    ['Wrong path · 1.0', 'Wrong version · 3.0', 'Run identifier'],
+    ['Local\u00a0·\u00a01.0'],
+    [
+      'Wrong path\u00a0·\u00a01.0',
+      'Wrong version\u00a0·\u00a03.0',
+      'Run identifier',
+    ],
   ])
 })
 

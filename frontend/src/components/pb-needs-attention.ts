@@ -11,6 +11,7 @@ import {
   stateLabels,
   type DashboardHealth,
 } from '../repository-health'
+import { counted } from '../line-breaks'
 import { textStyles } from '../styles/text'
 import { repositoryListPath } from '../views/router'
 import './pb-commit-link'
@@ -40,7 +41,7 @@ function attentionReason(entry: RepositoryOverviewEntry) {
   if (hasPolicyFinding(entry)) {
     return policyFinding(entry)
   }
-  return html`${stateLabels.overdue} (step ${entry.overdue_step} of ${entry.overdue_steps})`
+  return html`${stateLabels.overdue} (step ${counted(entry.overdue_step, 'of')} ${entry.overdue_steps})`
 }
 
 export class NeedsAttention extends LitElement {
@@ -126,10 +127,10 @@ export class NeedsAttention extends LitElement {
               },
             )}
           </ul>
-          ${remaining > 0 ? html`<p><a data-route href=${repositoryListPath(attentionHealth)}>and ${remaining} more</a></p>` : ''}
+          ${remaining > 0 ? html`<p><a data-route href=${repositoryListPath(attentionHealth)}>and ${counted(remaining, 'more')}</a></p>` : ''}
         `
             : html`
-          <p>No repositories need attention. ${count} ${count === 1 ? 'repository' : 'repositories'} checked.</p>
+          <p>No repositories need attention. ${counted(count, count === 1 ? 'repository' : 'repositories')} checked.</p>
         `
         }
       </pb-widget>

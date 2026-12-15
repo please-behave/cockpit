@@ -89,8 +89,10 @@ test('shows a complete release with its commit, sender, evidence link and Rule S
       (chip) => chip.label,
     ),
   ).toEqual([
-    'Repository baseline · 1.0',
-    expect.stringMatching(/^Security and release readiness .+ · 2\.0$/u),
+    'Repository baseline\u00a0·\u00a01.0',
+    expect.stringMatching(
+      /^Security and release readiness .+\u00a0·\u00a02\.0$/u,
+    ),
   ])
   expect(root.querySelector('.non-passing')).toBeNull()
 })

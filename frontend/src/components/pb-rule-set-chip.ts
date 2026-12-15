@@ -1,8 +1,9 @@
 import { css, html, LitElement } from 'lit'
+import { versioned } from '../line-breaks'
 import './pb-tooltip'
 
 export function versionedName(name: string, version?: string) {
-  return version ? `${name} · ${version}` : name
+  return versioned(name, version)
 }
 
 export const ruleSetChipStyles = css`

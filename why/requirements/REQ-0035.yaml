@@ -20,10 +20,11 @@ description: >-
   widths and tallest row of each data table, how many of its column dividers
   do not answer a pointer on both sides of their line, how many of its body
   rows have content outside the row or content pushed down by a taller
-  neighbour cell, the height of the page header, failed frames and the console message counts. The document also
+  neighbour cell, the values that a line break splits between a number and its
+  word, a name and its version or inside a date, the height of the page header, failed frames and the console message counts. The document also
   lists only the failures: failed frames, a page header that collapsed or
   grew past its limit, unreachable dividers, table rows whose content leaves
-  the row or sits below the top of its cell, and unexpected console messages,
+  the row or sits below the top of its cell, values split across lines, and unexpected console messages,
   each with its view, width and theme; the list is empty without failures. A
   query parameter limits the measurement to named views or fixture cases, and
   the measurements and the ready marker then describe that subset. The same

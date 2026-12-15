@@ -81,7 +81,7 @@ test('exposes the current filter and shows the first three names on keyboard foc
   const preview = `${failed
     .slice(0, 3)
     .map(({ repository }) => repository)
-    .join(', ')} and ${failed.length - 3} more`
+    .join(', ')} and ${failed.length - 3}\u00a0more`
   expect(link.getAttribute('aria-current')).toBe('true')
   expect(link.querySelector('.active-label')?.textContent).toBe(
     'Current filter',

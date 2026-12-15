@@ -7,6 +7,7 @@ import type {
 } from '../api/client'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
+import { counted, keepTogether } from '../line-breaks'
 import { outcomeLabels, sourceLink } from './policy-source'
 import { assignmentListPath, ruleSetPath } from './router'
 
@@ -46,7 +47,7 @@ function classNote({ type, members, unknown = 0 }: PolicyClass) {
     ...(members === 0 ? ['Empty: no repository belongs to it'] : []),
     ...(type === 'attribute' && unknown > 0
       ? [
-          `Properties unknown for ${unknown} ${unknown === 1 ? 'repository' : 'repositories'}`,
+          `Properties unknown for ${counted(unknown, unknown === 1 ? 'repository' : 'repositories')}`,
         ]
       : []),
   ]
@@ -73,11 +74,9 @@ function outcomesCell(policy: PolicyCompliance, entry: PolicyAssignment) {
   return html`${outcomeOrder.map(
     (outcome, index) =>
       html`${index > 0 ? ' · ' : nothing}<a data-route
-        href=${assignmentListPath(policy, entry.position, outcome)}>${outcomes[outcome]} ${outcomeLabels[outcome]}</a>`,
+        href=${assignmentListPath(policy, entry.position, outcome)}>${counted(outcomes[outcome], outcomeLabels[outcome])}</a>`,
   )}`
 }
-
-const noBreak = '\u00a0'
 
 function nextStage({
   minimum_version,
@@ -85,7 +84,9 @@ function nextStage({
   ready,
   not_ready,
 }: NonNullable<PolicyAssignment['next']>) {
-  return `${minimum_version} from ${date}: ${ready}${noBreak}ready, ${not_ready}${noBreak}not${noBreak}ready`
+  return keepTogether(
+    `${minimum_version} from ${date}: ${counted(ready, 'ready')}, ${counted(not_ready, 'not ready')}`,
+  )
 }
 
 function assignmentRow(policy: PolicyCompliance, entry: PolicyAssignment) {
@@ -95,7 +96,9 @@ function assignmentRow(policy: PolicyCompliance, entry: PolicyAssignment) {
     cells: [
       html`<a data-route href=${ruleSetPath(entry.set)}>${entry.set.id}</a>`,
       entry.classes.join(', '),
-      stage ? `${stage.minimum_version} since ${stage.date}` : 'None yet',
+      stage
+        ? keepTogether(`${stage.minimum_version} since ${stage.date}`)
+        : 'None yet',
       String(entry.repositories),
       outcomesCell(policy, entry),
       next ? nextStage(next) : 'None announced',
@@ -112,7 +115,7 @@ export function complianceSection(policies: PolicyCompliance[]) {
       policy,
       index,
     ) => html`<section class="policy" aria-labelledby=${`policy-${index}`}>
-      <h3 id=${`policy-${index}`}>${sourceLink(policy)} · version ${policy.version}</h3>
+      <h3 id=${`policy-${index}`}>${sourceLink(policy)} · ${keepTogether(`version ${policy.version}`)}</h3>
       ${
         policy.assignments.length > 0
           ? html`<pb-data-table label="Assignments" name="policy-assignments"

@@ -161,7 +161,7 @@ test('caps sorted sections and their chips while retaining full section counts',
       .slice(0, 24),
   )
   const sectionLink = sections[0]!.querySelector<HTMLAnchorElement>('a')!
-  expect(sectionLink.textContent).toBe(`and ${acme.length - 24} more`)
+  expect(sectionLink.textContent).toBe(`and ${acme.length - 24}\u00a0more`)
   expect(new URL(sectionLink.href).searchParams.get('organization')).toBe(
     'acme',
   )
@@ -172,7 +172,7 @@ test('caps sorted sections and their chips while retaining full section counts',
     ),
   ).toBe(acme.length)
   expect(root.querySelector('pb-widget > p > a')?.textContent).toBe(
-    `and ${owners.size - 10} more organizations`,
+    `and ${owners.size - 10}\u00a0more\u00a0organizations`,
   )
 })
 
@@ -230,15 +230,15 @@ test('marks an exception with a neutral indicator and explains the suppressed fi
     'EXCEPTION',
   )
   expect(root.querySelector('.preview')!.textContent).toMatch(
-    /Suppressed finding: Overdue \(step 4 of 4\)\. Note: Not part of the release process/u,
+    /Suppressed finding: Overdue \(step 4\u00a0of 4\)\. Note: Not part of the release process/u,
   )
 })
 
 test.each([
   ['gadget', 'cross', 'Fail', 'Current', 'ERROR'],
   ['no-records', 'cross', 'Fail', 'Never integrated', 'No evidence'],
-  ['overdue-final', 'cross', 'Fail', 'Overdue (step 4 of 4)', 'PASS'],
-  ['widget', 'warning', 'Warn', 'Overdue (step 1 of 4)', 'PASS'],
+  ['overdue-final', 'cross', 'Fail', 'Overdue (step 4\u00a0of 4)', 'PASS'],
+  ['widget', 'warning', 'Warn', 'Overdue (step 1\u00a0of 4)', 'PASS'],
   ['never-synced', 'circle', 'Not run', 'Unknown', 'No evidence'],
   ['elsewhere', 'circle', 'Not run', 'Unknown · Not managed', 'PASS'],
   ['pending', 'check', 'Pass', 'Pending', undefined],
@@ -314,7 +314,7 @@ test('shows reported evidence, waiting details and completed Rule Sets when pres
   )!
   expect(chips.map((chip) => [chip.label, chip.href])).toEqual(
     sets.map((set) => [
-      `${set.name} · ${set.version}`,
+      `${set.name}\u00a0·\u00a0${set.version}`,
       ruleSetPath(set, set.version),
     ]),
   )
@@ -335,7 +335,9 @@ test('shows reported evidence, waiting details and completed Rule Sets when pres
   const { preview: waiting } = await mountChip('widget')
   const report = fixture('widget')
   expect(waiting.querySelector('pb-rule-set-chip')).toBeNull()
-  expect(waiting.textContent).toContain('2 observed heads since evidence')
+  expect(waiting.textContent).toContain(
+    '2\u00a0observed\u00a0heads\u00a0since\u00a0evidence',
+  )
   expect(
     waiting.querySelector<CommitLink>('.status-warning pb-commit-link')?.commit,
   ).toBe(report.head!.commit)

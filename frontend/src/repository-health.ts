@@ -1,3 +1,4 @@
+import { counted } from './line-breaks'
 import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
 import type { IconName } from './components/icons'
 
@@ -48,7 +49,7 @@ export function policyFinding(entry: RepositoryOverviewEntry): string {
     return ''
   }
   const text = `Policy: ${first.set.id} ${policyOutcomeLabels[first.outcome]}`
-  return more.length > 0 ? `${text} and ${more.length} more` : text
+  return more.length > 0 ? `${text} and ${counted(more.length, 'more')}` : text
 }
 
 const hintWindowDays = 30
@@ -79,7 +80,7 @@ export function policyHint(
     ({ outcome, expires }) => outcome === 'waived' && expires === next.date,
   )
   const text = `${expiry ? 'Waiver expires' : 'Stage takes effect'} on ${next.date}: ${first.set.id} ${policyOutcomeLabels[first.outcome]}`
-  return more.length > 0 ? `${text} and ${more.length} more` : text
+  return more.length > 0 ? `${text} and ${counted(more.length, 'more')}` : text
 }
 
 export const policyStates = {
@@ -162,7 +163,7 @@ export const healthStatuses = {
 
 /** What a lenient repository's suppressed finding says, for previews and the repository page. */
 export function suppressedFinding(entry: RepositoryOverviewEntry): string {
-  return `Suppressed finding: ${stateLabels.overdue} (step ${entry.overdue_step} of ${entry.overdue_steps}).`
+  return `Suppressed finding: ${stateLabels.overdue} (step ${counted(entry.overdue_step, 'of')} ${entry.overdue_steps}).`
 }
 
 export const stateLabels = {
@@ -229,7 +230,7 @@ export function healthExplanation(entry: RepositoryOverviewEntry): string {
       : `${stateExplanations.overdue} This is the last grace period step.`
   }
   if (health === 'warning') {
-    return `${stateExplanations.overdue} Grace period step ${entry.overdue_step} of ${entry.overdue_steps}.`
+    return `${stateExplanations.overdue} Grace period step ${counted(entry.overdue_step, 'of')} ${entry.overdue_steps}.`
   }
   return entry.state === 'pending'
     ? stateExplanations.pending
