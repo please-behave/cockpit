@@ -247,8 +247,9 @@ function rule(
 }
 
 // Only the first version mentions tabulators, so a search finds it through an older version.
-rules.find(([first]) => first.id === 'indentation-style')[0].description =
-  'Rejects tabulator characters in source files.'
+// The Rules view lists only rules that belong to a Rule Set, so the rule has to be a member of one.
+rules.find(([first]) => first.id === 'design-review')[0].description =
+  'A reviewer rejects tabulator characters in the changed files.'
 
 const identity = (path, id, version, source = ruleSource) => ({
   source,

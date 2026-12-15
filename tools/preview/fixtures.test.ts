@@ -679,7 +679,7 @@ test('serves archived Rule Sets and rules and searches every registered rule ver
   const search = (term: string) =>
     body<RegisteredRule[]>(everything(fixtureTargets.rules, { q: term }))
   expect(search('TABULATOR')).toMatchObject([
-    { id: 'indentation-style', version: '1.0', latest_version: '2.0' },
+    { id: 'design-review', version: '1.0', latest_version: '2.0' },
   ])
   const newest = search('indentation')
   expect(newest).toMatchObject([{ id: 'indentation-style', version: '2.0' }])
