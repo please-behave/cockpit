@@ -10,8 +10,9 @@ description: >-
   table has one row per assignment in policy order: the Rule Set as a link to
   its page, the classes, the stage in force with its minimum version and date
   or that none is in force yet, the number of repositories in scope, the
-  counts per outcome Met, Failing, Outdated, Missing, No evidence and Waived, and the
-  next announced stage with its minimum version and date and how many
+  counts per outcome Met, Failing, Outdated, Missing, No evidence and Waived
+  (the repositories whose unexpired waiver of why:DEC-0046 replaces the
+  outcome of the stage in force), and the next announced stage with its minimum version and date and how many
   repositories are ready and not ready for it. Each outcome count links to the
   repository list of REQ-0039 filtered by that assignment and outcome. The
   readiness counts carry no link, since the list offers no readiness filter.

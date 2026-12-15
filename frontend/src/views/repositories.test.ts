@@ -426,6 +426,45 @@ test('reads the overview of one assignment and outcome from the ledger and reloa
   await vi.waitFor(() => expect(names().length).toBeGreaterThan(scoped.length))
 })
 
+// @verifies REQ-0039. Waived is an outcome of the assignment filter and is forwarded to the ledger.
+test('forwards the waived outcome of an assignment to the ledger', async () => {
+  const fetch = vi.fn(async (target: string) =>
+    Response.json(respond(target)!.body),
+  )
+  vi.stubGlobal('fetch', fetch)
+  const { search } = new URL(
+    reviewTargets.repositoryAssignment,
+    location.origin,
+  )
+  const filter = new URLSearchParams(search)
+  filter.set('outcome', 'waived')
+  const [source, path, ref, position] = JSON.parse(filter.get('assignment')!)
+  const view = new RepositoriesView()
+  view.search = `?${filter}`
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(fetch).toHaveBeenCalledWith(
+      `/v1/repositories/overview?${new URLSearchParams({
+        include_archived: 'true',
+        policy_source: source,
+        policy_path: path,
+        policy_ref: ref,
+        assignment: String(position),
+        outcome: 'waived',
+      })}`,
+      expect.anything(),
+    ),
+  )
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector('pb-filter-bar')).not.toBeNull(),
+  )
+  const bar = view.shadowRoot!.querySelector<FilterBar>('pb-filter-bar')!
+  await bar.updateComplete
+  expect(bar.shadowRoot!.textContent!.replace(/\s+/gu, ' ')).toContain(
+    'outcome: Waived',
+  )
+})
+
 test('explains an empty filtered result and offers status filters from cells', async () => {
   const { view, names } = await listed('?q=no-such-repository')
   expect(names()).toEqual([])

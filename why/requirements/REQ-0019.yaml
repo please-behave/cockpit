@@ -25,6 +25,19 @@ description: >-
   the refresh control described in REQ-0020. The dashboard follows REQ-0015
   in both themes and forced colors, with every status conveyed in text.
 
+  A waiver applies until the day before its expiry date; from that date on
+  the ledger evaluates the Rule Set without it (why:DEC-0046). On the
+  repository page of REQ-0033 the Health detail adds a second line, "Hint, no
+  finding: " followed by the hint and a full stop, when the entry's
+  policy_next of CON-0014 is dated from today through the 30th day after it
+  (UTC days), its outcome is neither met nor waived and it lists an unmet set,
+  never a waived one. The hint reads "Stage takes effect on " and the date,
+  or "Waiver expires on " and the date when a waived Rule Set of the entry's
+  current summary expires on that date, then a colon, the identifier and
+  outcome of the first unmet set and "and N more" for further unmet sets. A
+  hint is no finding: it changes no health, count, policy state or Needs
+  attention row.
+
   Health is unknown (status-not-run) when the ledger state is unknown.
   Otherwise FAIL or ERROR verdicts, never integrated repositories and policy
   findings are failed (status-failed). For the remaining repositories, current and pending

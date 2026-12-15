@@ -23,7 +23,7 @@ parameters of the
 [policy assignment filter](https://github.com/please-behave/ledger/blob/main/why/contracts/read/repository-overview.md#policy-assignment-filter)
 are forwarded unchanged as well: the ledger then returns only the
 repositories in the scope of that assignment of CON-0021, narrowed to one
-outcome when `outcome` is given. A rejected query returns HTTP
+outcome when `outcome` is given, among them `waived`. A rejected query returns HTTP
 400 with `{"code":"invalid_query"}`. An empty inventory without attestations
 returns an empty `repositories` array.
 

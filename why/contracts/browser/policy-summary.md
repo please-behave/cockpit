@@ -6,7 +6,8 @@ binds from `ledger:CON-0038`. Each policy lists its classes with their member
 counts, and an attribute class also the number of repositories whose
 properties are unknown. Each assignment names its Rule Set, its classes, the
 stage in force, the number of repositories in its scope, their counts per
-outcome against that stage and the readiness counts for the next stage.
+outcome against that stage (`waived` counts the repositories whose unexpired
+waiver replaces the outcome) and the readiness counts for the next stage.
 
 An unknown or invisible owner and an owner without bindings return an empty
 `policies` list. A malformed query returns HTTP 400 with
