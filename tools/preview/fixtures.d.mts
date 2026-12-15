@@ -40,6 +40,9 @@ export const reviewTargets: {
   repositoryPending: string
   repositoryNeverIntegrated: string
   repositoryIgnored: string
+  repositoryStageSoon: string
+  repositoryWaiverSoon: string
+  repositoryStageLater: string
   repositoryWaived: string
   repositoryArchived: string
   commit: string

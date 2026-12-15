@@ -22,11 +22,13 @@ type PolicyReason = NonNullable<
   RepositoryOverviewEntry['policy']
 >['reasons'][number]
 
+function unwaived(reasons: readonly PolicyReason[]): PolicyReason[] {
+  return reasons.filter(({ outcome }) => outcome !== 'waived')
+}
+
 /** The sets a stage in force requires and the repository does not meet, except waived ones; the ledger computes them. */
 function policyReasons(entry: RepositoryOverviewEntry): PolicyReason[] {
-  return (entry.policy?.reasons ?? []).filter(
-    ({ outcome }) => outcome !== 'waived',
-  )
+  return unwaived(entry.policy?.reasons ?? [])
 }
 
 export function hasPolicyFinding(entry: RepositoryOverviewEntry): boolean {
@@ -46,6 +48,37 @@ export function policyFinding(entry: RepositoryOverviewEntry): string {
     return ''
   }
   const text = `Policy: ${first.set.id} ${policyOutcomeLabels[first.outcome]}`
+  return more.length > 0 ? `${text} and ${more.length} more` : text
+}
+
+const hintWindowDays = 30
+
+/**
+ * A hint, no finding, at a stage or waiver expiry within 30 days that the repository is not ready for (why:DEC-0046).
+ * Dates are UTC days; the ledger reports only changes after the day of its read.
+ */
+export function policyHint(
+  entry: RepositoryOverviewEntry,
+  now: Date,
+): string | undefined {
+  const next = entry.policy_next
+  if (!next || next.outcome === 'met' || next.outcome === 'waived') {
+    return undefined
+  }
+  const today = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+  )
+  const days = (Date.parse(next.date) - today) / 86_400_000
+  const [first, ...more] = unwaived(next.reasons)
+  if (first === undefined || days < 0 || days > hintWindowDays) {
+    return undefined
+  }
+  const expiry = (entry.policy?.reasons ?? []).some(
+    ({ outcome, expires }) => outcome === 'waived' && expires === next.date,
+  )
+  const text = `${expiry ? 'Waiver expires' : 'Stage takes effect'} on ${next.date}: ${first.set.id} ${policyOutcomeLabels[first.outcome]}`
   return more.length > 0 ? `${text} and ${more.length} more` : text
 }
 

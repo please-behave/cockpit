@@ -1123,3 +1123,25 @@ test('still shows the policy state of an ignored repository', async () => {
     await tableRows(policyTable(root, 'required-rule-sets')!),
   ).toHaveLength(1)
 })
+
+// @verifies REQ-0019.
+test.each([
+  ['policy-stage-soon', 'Hint, no finding: Stage takes effect on'],
+  ['policy-waiver-soon', 'Hint, no finding: Waiver expires on'],
+  ['policy-stage-later', undefined],
+  ['policy-stage-ready', undefined],
+] as const)(
+  'shows the policy hint of %s in the health explanation',
+  async (name, hint) => {
+    const { root } = await open(repositoryPath(`github.com/acme/${name}`))
+    const text = collapse(root.querySelector('#policy-hint')?.textContent ?? '')
+    if (hint) {
+      expect(text).toContain(hint)
+    } else {
+      expect(root.querySelector('#policy-hint')).toBeNull()
+    }
+    expect(collapse(monitoringSection(root).textContent)).toContain(
+      'The latest check passed.',
+    )
+  },
+)

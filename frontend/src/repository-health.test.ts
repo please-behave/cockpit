@@ -7,6 +7,7 @@ import {
   healthExplanation,
   isException,
   policyFinding,
+  policyHint,
   policyState,
   suppressedFinding,
   repositoryHealth,
@@ -254,4 +255,67 @@ test('states the policy state of a repository with a Rule Set in force', () => {
   expect(policyState(policyEntry('met'))).toBe('meets')
   expect(policyState(policyEntry('missing'))).toBe('violates')
   expect(policyState(entry)).toBeUndefined()
+})
+
+const inDays = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+
+// @verifies REQ-0019. A hint is no finding: health and the policy state stay as they are.
+test.each([
+  ['stage-soon', 'Stage takes effect on', ': baseline outdated and 1 more'],
+  ['waiver-soon', 'Waiver expires on', ': security failing'],
+  ['stage-later', undefined, ''],
+  ['stage-ready', undefined, ''],
+  ['met', undefined, ''],
+] as const)('hints at the upcoming change of %s', (name, start, end) => {
+  const fixture = overview.repositories.find(
+    (repository) => repository.repository === `github.com/acme/policy-${name}`,
+  )!
+  const hint = policyHint(fixture, new Date())
+  expect(hint).toBe(start && `${start} ${fixture.policy_next?.date}${end}`)
+  expect(repositoryHealth(fixture)).toBe('passed')
+  expect(hasPolicyFinding(fixture)).toBe(false)
+})
+
+// @verifies REQ-0019. The window covers 30 days after today, UTC.
+test.each([
+  [-1, false],
+  [0, true],
+  [30, true],
+  [31, false],
+] as const)('hints at a change %i days ahead: %s', (days, hinted) => {
+  const next = {
+    date: inDays(days),
+    outcome: 'missing' as const,
+    reasons: [
+      {
+        set: { source: 'source', path: 'sets/security', id: 'security' },
+        outcome: 'missing' as const,
+      },
+    ],
+  }
+  expect(
+    policyHint({ ...entry, policy_next: next }, new Date()) !== undefined,
+  ).toBe(hinted)
+})
+
+// @verifies REQ-0019. A waived set is no reason and a waived outcome is no hint.
+test('hints at no change that is waived or lists no unmet set', () => {
+  const next = {
+    date: inDays(5),
+    outcome: 'waived' as const,
+    reasons: [],
+  }
+  expect(
+    policyHint({ ...entry, policy_next: next }, new Date()),
+  ).toBeUndefined()
+  expect(
+    policyHint(
+      { ...entry, policy_next: { ...next, outcome: 'missing' } },
+      new Date(),
+    ),
+  ).toBeUndefined()
+  expect(
+    policyHint({ ...entry, policy_next: null }, new Date()),
+  ).toBeUndefined()
 })

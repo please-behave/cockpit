@@ -6,6 +6,17 @@ export interface RepositoryOverview {
   repositories: RepositoryOverviewEntry[]
 }
 
+interface PolicySnapshot {
+  outcome: PolicyOutcome
+  reasons: {
+    set: { source: string; path: string; id: string }
+    outcome: Exclude<PolicyOutcome, 'met'>
+    /** Present for a waived set only. */
+    reason?: string
+    expires?: string
+  }[]
+}
+
 export interface RepositoryOverviewEntry {
   repository: string
   platform: string | null
@@ -50,16 +61,9 @@ export interface RepositoryOverviewEntry {
   monitoring_set_by_name: string | null
   monitoring_set_at: string | null
   viewer_administers: boolean
-  policy?: {
-    outcome: PolicyOutcome
-    reasons: {
-      set: { source: string; path: string; id: string }
-      outcome: Exclude<PolicyOutcome, 'met'>
-      /** Present for a waived set only. */
-      reason?: string
-      expires?: string
-    }[]
-  } | null
+  policy?: PolicySnapshot | null
+  /** The next change of the summary, also when `policy` is null. */
+  policy_next?: (PolicySnapshot & { date: string }) | null
 }
 
 export interface PolicyOwner {

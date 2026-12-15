@@ -1632,6 +1632,8 @@ const monitoringModes = {
     ]),
   ),
 }
+const daysAhead = (days) =>
+  new Date(overviewNow + days * 86_400_000).toISOString().slice(0, 10)
 const policyReason = (id, outcome, waiver) => ({
   set: { source: ruleSource, path: `sets/${id}`, id },
   outcome,
@@ -1667,6 +1669,15 @@ const policySummaries = {
       }),
     ],
   },
+  'github.com/acme/policy-waiver-soon': {
+    outcome: 'waived',
+    reasons: [
+      policyReason('security', 'waived', {
+        reason: 'The scanner is replaced next month',
+        expires: daysAhead(20),
+      }),
+    ],
+  },
   'github.com/acme/policy-lenient': {
     outcome: 'missing',
     reasons: [policyReason('security', 'missing')],
@@ -1674,6 +1685,31 @@ const policySummaries = {
   'github.com/acme/policy-ignored': {
     outcome: 'missing',
     reasons: [policyReason('security', 'missing')],
+  },
+}
+const policyNexts = {
+  'github.com/acme/policy-stage-soon': {
+    date: daysAhead(10),
+    outcome: 'outdated',
+    reasons: [
+      policyReason('baseline', 'outdated'),
+      policyReason('licensing', 'missing'),
+    ],
+  },
+  'github.com/acme/policy-waiver-soon': {
+    date: daysAhead(20),
+    outcome: 'failing',
+    reasons: [policyReason('security', 'failing')],
+  },
+  'github.com/acme/policy-stage-later': {
+    date: daysAhead(45),
+    outcome: 'missing',
+    reasons: [policyReason('baseline', 'missing')],
+  },
+  'github.com/acme/policy-stage-ready': {
+    date: daysAhead(10),
+    outcome: 'met',
+    reasons: [],
   },
 }
 const repositoryFixtures = [
@@ -1701,6 +1737,10 @@ const repositoryFixtures = [
   ['github.com/acme/policy-failing', 'current', 'PASS'],
   ['github.com/acme/policy-no-evidence', 'current'],
   ['github.com/acme/policy-waived', 'current', 'PASS'],
+  ['github.com/acme/policy-stage-soon', 'current', 'PASS'],
+  ['github.com/acme/policy-waiver-soon', 'current', 'PASS'],
+  ['github.com/acme/policy-stage-later', 'current', 'PASS'],
+  ['github.com/acme/policy-stage-ready', 'current', 'PASS'],
   ['github.com/acme/policy-lenient', 'overdue', 'PASS', 4],
   ['github.com/acme/policy-ignored', 'current', 'PASS'],
 ]
@@ -1748,6 +1788,7 @@ function repositoryEntry([repository, state, overall, step], index) {
     archived: repository === archivedRepository,
     viewer_administers: repository !== readOnlyRepository,
     policy: policySummaries[repository] ?? null,
+    policy_next: policyNexts[repository] ?? null,
     state,
     heartbeat_completed_at: heartbeatCompletedAt,
     status_token: {
@@ -2193,6 +2234,19 @@ const requiredSetFixtures = {
       minimum: inForce('2.0', '2026-12-01'),
       bound_version: '2.0',
       outcome: 'met',
+    }),
+  ],
+  'github.com/acme/policy-waiver-soon': [
+    requiredSet('security', {
+      minimum: inForce('1.0', '2026-10-01'),
+      bound_version: '0.9',
+      outcome: 'waived',
+      waiver: {
+        reason: 'The scanner is replaced next month',
+        expires: daysAhead(20),
+        policy: requiredPolicy('3'),
+        ready: false,
+      },
     }),
   ],
   'github.com/acme/policy-waived': [
@@ -2672,6 +2726,9 @@ export const reviewTargets = {
   repositoryLenient: `?${new URLSearchParams({ repository: 'github.com/acme/stale-sync' })}`,
   repositoryException: `?${new URLSearchParams({ repository: 'github.com/acme/lenient-overdue' })}`,
   repositoryIgnored: `?${new URLSearchParams({ repository: 'github.com/acme/never-synced' })}`,
+  repositoryStageSoon: `?${new URLSearchParams({ repository: 'github.com/acme/policy-stage-soon' })}`,
+  repositoryWaiverSoon: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waiver-soon' })}`,
+  repositoryStageLater: `?${new URLSearchParams({ repository: 'github.com/acme/policy-stage-later' })}`,
   repositoryWaived: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waived' })}`,
   repositoryPending: `?${new URLSearchParams({ repository: 'github.com/acme/pending' })}`,
   repositoryNeverIntegrated: `?${new URLSearchParams({ repository: 'github.com/acme/no-records' })}`,

@@ -11,8 +11,11 @@ signed-in viewer administers the repository (REQ-0044). An entry may carry
 `policy`, the ledger's summary against the governance policies bound to its
 owner: `null` when no Rule Set is in force, otherwise the worst `outcome` and
 the `reasons` (Rule Set and outcome) of each required set that is not met; a
-waived set also carries its `reason` and `expires` date and is no finding. The
-Cockpit preserves it unchanged and does not compute it (why:DEC-0045). The optional `include_archived` query
+waived set also carries its `reason` and `expires` date and is no finding. An
+entry may also carry `policy_next`, the next change of that summary with its
+`date`, `outcome` and `reasons`, also when `policy` is `null`; the repository
+page hints at it under REQ-0019. The Cockpit preserves both unchanged and does
+not compute them (why:DEC-0045). The optional `include_archived` query
 parameter is forwarded unchanged: archived repositories appear only when it is
 `true`, and the ledger rejects a malformed value. The optional
 `policy_source`, `policy_path`, `policy_ref`, `assignment` and `outcome`

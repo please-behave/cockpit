@@ -369,7 +369,7 @@ test('lists the policy fixtures under their policy state', async () => {
     named('missing', 'outdated', 'failing', 'no-evidence', 'lenient'),
   )
   expect(await names('?policy=meets')).toEqual(named('met'))
-  expect(await names('?policy=waived')).toEqual(named('waived'))
+  expect(await names('?policy=waived')).toEqual(named('waived', 'waiver-soon'))
 })
 
 // @verifies REQ-0039, REQ-0049.

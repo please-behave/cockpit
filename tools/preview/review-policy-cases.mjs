@@ -25,6 +25,13 @@ export const policyCases = [
     'Required Rule Sets and table rows of a repository with an expired and two waived sets, each waiver with its reason, expiry and readiness for the expiry',
   ],
   [
+    'Repository (policy hint)',
+    `/repositories/detail${reviewTargets.repositoryWaiverSoon}`,
+    'pb-repository',
+    tableRows,
+    'Health explanation with the hint at a waiver expiring within 30 days',
+  ],
+  [
     'Repositories (assignment)',
     reviewTargets.repositoryAssignment,
     'pb-repositories',

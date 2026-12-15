@@ -42,6 +42,7 @@ import '../components/pb-time'
 import '../components/pb-fact-chip'
 import {
   healthExplanation,
+  policyHint,
   healthStatuses,
   monitoringExplanations,
   monitoringIcons,
@@ -477,6 +478,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     const status = healthStatuses[repositoryHealth(entry)]
     const stateIcon = stateIcons[entry.state]
     const monitoringIcon = monitoringIcons[entry.monitoring]
+    const hint = policyHint(entry, new Date())
     const saved = this.outcome?.kind === 'saved'
     return html`
       <section class="monitoring" aria-labelledby="monitoring">
@@ -484,6 +486,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         <pb-fact-chip label="Health">
           <pb-status-pill .status=${status.outcome}></pb-status-pill>
           <p slot="detail">${healthExplanation(entry)}</p>
+          ${hint ? html`<p slot="detail" id="policy-hint" class="note muted">Hint, no finding: ${hint}.</p>` : nothing}
         </pb-fact-chip>
         <pb-fact-chip label="Evidence">
           ${stateIcon ? html`<pb-icon name=${stateIcon}></pb-icon>` : nothing}${stateLabels[entry.state]}
