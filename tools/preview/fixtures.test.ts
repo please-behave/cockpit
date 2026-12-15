@@ -13,6 +13,7 @@ import type {
   RepositoryRuleSets,
   RuleSetCompliance,
   PointSummary,
+  PolicyCompliance,
   Summary,
 } from '../../frontend/src/api/client'
 import {
@@ -22,6 +23,7 @@ import {
 import { compareVersions } from '../../frontend/src/version-order'
 import {
   fixtureTargets,
+  policyOwners,
   respond,
   reviewTargets,
   statusPillLabels,
@@ -1546,4 +1548,43 @@ test('serves required sets for bound repositories and none for the others', () =
     body<{ sets: unknown[] }>('/v1/repositories/policy?repository=x/y/z'),
   ).toEqual({ sets: [] })
   expect(respond('/v1/repositories/policy')!.status).toBe(400)
+})
+
+// @verifies REQ-0049.
+test('serves a policy summary in the ledger shape with filterable assignment counts', () => {
+  const summary = (owner: string) =>
+    body<{ policies: PolicyCompliance[] }>(
+      `/v1/policy-bindings/summary?${new URLSearchParams({ platform: 'github', host: 'github.com', owner })}`,
+    ).policies
+  const [policy, ...rest] = summary(policyOwners.administrator)
+  expect(rest).toEqual([])
+  expect(summary(policyOwners.empty)).toEqual([])
+  expect(respond('/v1/policy-bindings/summary')!.status).toBe(400)
+  for (const entry of policy!.classes) {
+    expect(isCount(entry.members)).toBe(true)
+    expect(entry.unknown === undefined).toBe(entry.type !== 'attribute')
+  }
+  for (const assignment of policy!.assignments) {
+    expect(assignment.outcomes === null).toBe(assignment.stage === null)
+    const query = new URLSearchParams({
+      policy_source: policy!.source,
+      policy_path: policy!.path,
+      policy_ref: policy!.ref,
+      assignment: String(assignment.position),
+    })
+    const scope = (outcome?: string) =>
+      body<RepositoryOverview>(
+        `/v1/repositories/overview?${query}${outcome ? `&outcome=${outcome}` : ''}`,
+      ).repositories
+    expect(scope()).toHaveLength(assignment.repositories)
+    for (const [outcome, count] of Object.entries(assignment.outcomes ?? {})) {
+      expect(scope(outcome)).toHaveLength(count)
+    }
+  }
+  expect(
+    respond(
+      `/v1/repositories/overview?policy_source=${encodeURIComponent(policy!.source)}`,
+    )!.status,
+  ).toBe(400)
+  expect(respond('/v1/repositories/overview?outcome=met')!.status).toBe(400)
 })

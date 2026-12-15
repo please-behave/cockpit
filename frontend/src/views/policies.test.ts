@@ -5,6 +5,7 @@ import {
   respond,
   reviewTargets,
 } from '../../../tools/preview/fixtures.mjs'
+import type { PolicySummary } from '../api/client'
 import { CockpitApp } from '../components/app'
 
 const originalShowModal = HTMLDialogElement.prototype.showModal
@@ -210,4 +211,117 @@ test('opens the organization policy page from the dashboard repository map', asy
   expect(root.querySelector('h1')?.textContent).toBe(
     `Policies for ${policyOwners.administrator}`,
   )
+})
+
+const summaryTarget = (owner: string) =>
+  `/v1/policy-bindings/summary?${new URLSearchParams({ platform: 'github', host: 'github.com', owner })}`
+
+async function tableRows(root: ShadowRoot, name: string) {
+  const table = root.querySelector<HTMLElement>(
+    `pb-data-table[name="${name}"]`,
+  )!
+  return vi.waitFor(() => {
+    const rows = [
+      ...(table.shadowRoot?.querySelectorAll<HTMLTableRowElement>('tbody tr') ??
+        []),
+    ]
+    expect(rows.length).toBeGreaterThan(0)
+    return rows
+  })
+}
+
+const cells = (row: HTMLTableRowElement) =>
+  [...row.cells].map((cell) => text(cell))
+
+// @verifies REQ-0049.
+test('shows the counts per outcome with filtered list links and the readiness per assignment', async () => {
+  const { app } = await open(reviewTargets.policiesViewer)
+  const root = await policies(app)
+  const {
+    policies: [policy],
+  } = respond(summaryTarget(policyOwners.viewer))!.body as PolicySummary
+  const section = root.querySelector('[aria-labelledby="compliance-heading"]')!
+  expect(text(section.querySelector('h3'))).toBe(
+    `${policy!.source}/${policy!.path}/policy.toml · version ${policy!.version}`,
+  )
+  const rows = await tableRows(root, 'policy-assignments')
+  expect(rows).toHaveLength(policy!.assignments.length)
+
+  const inForce = policy!.assignments.findIndex(
+    (entry) => entry.outcomes !== null && entry.next !== null,
+  )
+  const assignment = policy!.assignments[inForce]!
+  const outcomes = assignment.outcomes!
+  const stage = assignment.stage!
+  const next = assignment.next!
+  const row = cells(rows[inForce]!)
+  expect(row[0]).toBe(assignment.set.id)
+  expect(row[1]).toBe(assignment.classes.join(', '))
+  expect(row[2]).toBe(`${stage.minimum_version} since ${stage.date}`)
+  expect(row[3]).toBe(String(assignment.repositories))
+  expect(row[5]).toBe(
+    `${next.minimum_version} from ${next.date}: ${next.ready} ready, ${next.not_ready} not ready`,
+  )
+  expect(rows[inForce]!.cells[5]!.querySelector('a')).toBeNull()
+
+  const links = [...rows[inForce]!.cells[4]!.querySelectorAll('a')]
+  expect(links.map((link) => text(link))).toEqual([
+    `${outcomes.met} Met`,
+    `${outcomes.failing} Failing`,
+    `${outcomes.outdated} Outdated`,
+    `${outcomes.missing} Missing`,
+    `${outcomes.no_evidence} No evidence`,
+  ])
+  const failing = new URL(links[1]!.href)
+  expect(failing.pathname).toBe('/repositories')
+  expect(failing.searchParams.get('outcome')).toBe('failing')
+  expect(JSON.parse(failing.searchParams.get('assignment')!)).toEqual([
+    policy!.source,
+    policy!.path,
+    policy!.ref,
+    assignment.position,
+  ])
+
+  const pending = policy!.assignments.findIndex((entry) => entry.stage === null)
+  const pendingRow = cells(rows[pending]!)
+  expect(pendingRow[2]).toBe('None yet')
+  expect(pendingRow[4]).toBe('No stage in force')
+  expect(rows[pending]!.cells[0]!.querySelector('img')).toBeNull()
+  expect(
+    cells(
+      rows[policy!.assignments.findIndex((entry) => entry.next === null)]!,
+    )[5],
+  ).toBe('None announced')
+})
+
+// @verifies REQ-0049.
+test('flags empty classes and attribute classes with unknown properties', async () => {
+  const { app } = await open(reviewTargets.policies)
+  const root = await policies(app)
+  const {
+    policies: [policy],
+  } = respond(summaryTarget(policyOwners.administrator))!.body as PolicySummary
+  const rows = (await tableRows(root, 'policy-classes')).map(cells)
+  expect(rows.map((row) => row[0])).toEqual(
+    policy!.classes.map((entry) => entry.id),
+  )
+  for (const [index, entry] of policy!.classes.entries()) {
+    const note = rows[index]![3] ?? ''
+    expect(rows[index]![2]).toBe(String(entry.members))
+    expect(note.includes('Empty')).toBe(entry.members === 0)
+    expect(note.includes(`Properties unknown for ${entry.unknown}`)).toBe(
+      (entry.unknown ?? 0) > 0,
+    )
+  }
+  expect(policy!.classes.some((entry) => entry.members === 0)).toBe(true)
+  expect(policy!.classes.some((entry) => (entry.unknown ?? 0) > 0)).toBe(true)
+})
+
+// @verifies REQ-0049.
+test('explains an owner without a registered bound policy', async () => {
+  const { app } = await open(reviewTargets.policiesEmpty)
+  const root = await policies(app)
+  expect(
+    text(root.querySelector('[aria-labelledby="compliance-heading"]')),
+  ).toContain('No registered policy is bound to this organization.')
 })

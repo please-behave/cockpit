@@ -1,4 +1,10 @@
-import type { PolicyOwner, RuleIdentity } from '../api/client'
+import type {
+  AssignmentFilter,
+  PolicyOutcome,
+  PolicyOwner,
+  PolicySource,
+  RuleIdentity,
+} from '../api/client'
 import type { FilterChange } from '../components/filter-state'
 import type { DashboardHealth } from '../repository-health'
 
@@ -129,6 +135,44 @@ export function repositoryListPath(
     }
   }
   return `${routePatterns.repositories}?${params}`
+}
+
+/** Encodes an assignment as the value of the repository list's assignment filter. */
+export function assignmentValue(
+  { source, path, ref }: PolicySource,
+  position: number,
+) {
+  return JSON.stringify([source, path, ref, position])
+}
+
+export function parseAssignment(value: string): AssignmentFilter | undefined {
+  try {
+    const parsed: unknown = JSON.parse(value)
+    if (Array.isArray(parsed) && parsed.length === 4) {
+      const [source, path, ref, position] = parsed
+      if (
+        [source, path, ref].every((part) => typeof part === 'string' && part) &&
+        Number.isSafeInteger(position) &&
+        position >= 0
+      ) {
+        return { policy: { source, path, ref }, position }
+      }
+    }
+  } catch {
+    // A hand-edited value that is not JSON names no assignment.
+  }
+  return undefined
+}
+
+export function assignmentListPath(
+  policy: PolicySource,
+  position: number,
+  outcome: PolicyOutcome,
+) {
+  return `${routePatterns.repositories}?${new URLSearchParams({
+    assignment: assignmentValue(policy, position),
+    outcome,
+  })}`
 }
 
 export function releasePath(repository: string, version: string) {

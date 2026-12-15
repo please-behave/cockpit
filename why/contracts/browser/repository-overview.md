@@ -13,7 +13,13 @@ owner: `null` when no Rule Set is in force, otherwise the worst `outcome` and
 the `reasons` (Rule Set and outcome) of each required set that is not met. The
 Cockpit preserves it unchanged and does not compute it (why:DEC-0045). The optional `include_archived` query
 parameter is forwarded unchanged: archived repositories appear only when it is
-`true`, and the ledger rejects a malformed value. A rejected query returns HTTP
+`true`, and the ledger rejects a malformed value. The optional
+`policy_source`, `policy_path`, `policy_ref`, `assignment` and `outcome`
+parameters of the
+[policy assignment filter](https://github.com/please-behave/ledger/blob/main/why/contracts/read/repository-overview.md#policy-assignment-filter)
+are forwarded unchanged as well: the ledger then returns only the
+repositories in the scope of that assignment of CON-0021, narrowed to one
+outcome when `outcome` is given. A rejected query returns HTTP
 400 with `{"code":"invalid_query"}`. An empty inventory without attestations
 returns an empty `repositories` array.
 

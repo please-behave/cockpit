@@ -434,13 +434,41 @@ export function newestByExecutionPoint(
   )
 }
 
+/** Names an assignment of the policy compliance summary, optionally with one outcome. */
+export interface AssignmentFilter {
+  policy: PolicySource
+  position: number
+  outcome?: PolicyOutcome
+}
+
 export function repositoryOverview(
   signal: AbortSignal,
-  { includeArchived = false } = {},
+  {
+    includeArchived = false,
+    assignment,
+  }: {
+    includeArchived?: boolean
+    assignment?: AssignmentFilter | undefined
+  } = {},
 ): Promise<RepositoryOverview> {
+  const query = new URLSearchParams()
+  if (includeArchived) {
+    query.set('include_archived', 'true')
+  }
+  if (assignment) {
+    const { policy, position, outcome } = assignment
+    query.set('policy_source', policy.source)
+    query.set('policy_path', policy.path)
+    query.set('policy_ref', policy.ref)
+    query.set('assignment', String(position))
+    if (outcome) {
+      query.set('outcome', outcome)
+    }
+  }
   return read(
-    `/v1/repositories/overview${includeArchived ? '?include_archived=true' : ''}`,
+    `/v1/repositories/overview${query.size > 0 ? `?${query}` : ''}`,
     signal,
+    'invalid_query',
   )
 }
 
@@ -484,6 +512,50 @@ export type PolicyOutcome =
   | 'outdated'
   | 'failing'
   | 'met'
+
+export interface PolicyClass {
+  id: string
+  type: 'all' | 'attribute' | 'repositories'
+  members: number
+  unknown?: number
+}
+
+export interface PolicyAssignment {
+  position: number
+  set: { source: string; path: string; id: string }
+  classes: string[]
+  stage: { date: string; minimum_version: string } | null
+  repositories: number
+  outcomes: Record<PolicyOutcome, number> | null
+  next: {
+    date: string
+    minimum_version: string
+    ready: number
+    not_ready: number
+  } | null
+}
+
+export interface PolicyCompliance extends PolicySource {
+  version: string
+  classes: PolicyClass[]
+  assignments: PolicyAssignment[]
+}
+
+export interface PolicySummary {
+  policies: PolicyCompliance[]
+}
+
+export function policySummary(
+  owner: PolicyOwner,
+  signal: AbortSignal,
+): Promise<PolicySummary> {
+  const { platform, host, owner: name } = owner
+  return read(
+    `/v1/policy-bindings/summary?${new URLSearchParams({ platform, host, owner: name })}`,
+    signal,
+    'invalid_query',
+  )
+}
 
 export interface RequiredSet {
   set: { source: string; path: string; id: string }

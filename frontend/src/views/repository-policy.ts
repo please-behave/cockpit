@@ -1,17 +1,9 @@
 import { html, nothing } from 'lit'
-import type { PolicyOutcome, RequiredSet } from '../api/client'
+import type { RequiredSet } from '../api/client'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
-import { sourceLink } from './policies'
+import { outcomeLabels, sourceLink } from './policy-source'
 import { ruleSetPath } from './router'
-
-const outcomeLabels: Record<PolicyOutcome, string> = {
-  met: 'Met',
-  failing: 'Failing',
-  outdated: 'Outdated',
-  missing: 'Missing',
-  no_evidence: 'No evidence',
-}
 
 const requiredColumns: DataTableColumn[] = [
   { label: 'Rule Set', share: 16, overflow: 'wrap' },

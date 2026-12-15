@@ -3,20 +3,21 @@ import { repeat } from 'lit/directives/repeat.js'
 import {
   ApiError,
   policyBindings,
+  policySummary,
   writePolicyBinding,
   type PolicyBinding,
   type PolicyBindingEvent,
   type PolicyBindings,
+  type PolicyCompliance,
   type PolicyOwner,
   type PolicySource,
 } from '../api/client'
 import '../components/pb-relative-time'
 import { dialogStyles } from '../styles/dialog'
 import { CockpitView } from './cockpit-view'
+import { complianceSection } from './policy-compliance'
+import { branchPrefix, policyLabel, sourceLink } from './policy-source'
 
-const branchPrefix = 'refs/heads/'
-const codeHost =
-  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/iu
 const failures: Partial<Record<ApiError['code'], string>> = {
   invalid_policy_binding:
     'The ledger rejected this policy source. Check the repository, branch and directory.',
@@ -26,48 +27,15 @@ const failures: Partial<Record<ApiError['code'], string>> = {
     'Only administrators of this organization can change its policy bindings.',
 }
 
-function policyFile(policy: PolicySource) {
-  return `${policy.source}/${policy.path === '.' ? '' : `${policy.path}/`}policy.toml`
-}
-
-function policyLabel(policy: PolicySource) {
-  return `${policyFile(policy)} on ${policy.ref.slice(branchPrefix.length)}`
-}
-
-function policyUrl({ source, ref, path }: PolicySource) {
-  const [host = '', owner = '', repository = '', extra] = source.split('/')
-  const segments = [
-    owner,
-    repository,
-    ...ref.split('/'),
-    ...(path === '.' ? [] : path.split('/')),
-  ]
-  if (
-    !codeHost.test(host) ||
-    extra !== undefined ||
-    !ref.startsWith(branchPrefix) ||
-    segments.some((segment) => !segment || segment === '.' || segment === '..')
-  ) {
-    return
-  }
-  const [encodedOwner, encodedRepository, ...file] =
-    segments.map(encodeURIComponent)
-  return `https://${host}/${encodedOwner}/${encodedRepository}/blob/${file.join('/')}/policy.toml`
-}
-
-export function sourceLink(policy: PolicySource) {
-  const href = policyUrl(policy)
-  const file = policyFile(policy)
-  return href ? html`<a href=${href}>${file}</a>` : file
-}
-
 function policyKey({ source, path, ref }: PolicySource) {
   return JSON.stringify([source, path, ref])
 }
 
 type Change = { action: 'bind' } | { action: 'unbind'; policy: PolicySource }
 
-export class PoliciesView extends CockpitView<PolicyBindings> {
+type PoliciesData = PolicyBindings & { compliance: PolicyCompliance[] }
+
+export class PoliciesView extends CockpitView<PoliciesData> {
   static override properties = {
     owner: { attribute: false },
     change: { state: true },
@@ -118,6 +86,9 @@ export class PoliciesView extends CockpitView<PolicyBindings> {
         }
 
         input { min-inline-size: 0; }
+
+        .policy h3 { overflow-wrap: anywhere; }
+        .policy pb-data-table + pb-data-table { margin-block-start: var(--space-3); }
         form h2, form p { margin-block: 0; }
       }
     `,
@@ -145,15 +116,18 @@ export class PoliciesView extends CockpitView<PolicyBindings> {
   }
 
   protected override async read(signal: AbortSignal) {
-    const data = await policyBindings(this.owner, signal)
+    const [bindings, summary] = await Promise.all([
+      policyBindings(this.owner, signal),
+      policySummary(this.owner, signal),
+    ])
     if (!signal.aborted) {
       this.older = undefined
       this.paginationError = undefined
     }
-    return data
+    return { ...bindings, compliance: summary.policies }
   }
 
-  protected override headingExtra(data?: PolicyBindings) {
+  protected override headingExtra(data?: PoliciesData) {
     return data?.viewer_administers_owner
       ? html`<button id="bind-policy" type="button" aria-haspopup="dialog"
           ?disabled=${this.saving || this.paging}
@@ -161,7 +135,7 @@ export class PoliciesView extends CockpitView<PolicyBindings> {
       : nothing
   }
 
-  protected override content(data?: PolicyBindings) {
+  protected override content(data?: PoliciesData) {
     if (!data) {
       return html`${nothing}`
     }
@@ -182,6 +156,10 @@ export class PoliciesView extends CockpitView<PolicyBindings> {
             </ul>`
             : html`<p>No policies are bound to this organization.</p>`
         }
+      </section>
+      <section aria-labelledby="compliance-heading">
+        <h2 id="compliance-heading">Compliance</h2>
+        ${complianceSection(data.compliance)}
       </section>
       <section aria-labelledby="history-heading">
         <h2 id="history-heading">Binding history</h2>

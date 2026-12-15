@@ -1,0 +1,32 @@
+id: REQ-0049
+name: Compliance per Assignment on the Organization Policies Page
+area: operations
+description: >-
+  The Compliance section of the organization policies page of REQ-0047
+  answers which repositories meet each Rule Set that the owner's policies
+  assign and which lag behind or are not ready for the next stage. It reads
+  CON-0021 for the owner and shows each bound, registered policy with its
+  source under REQ-0046 and the version the summary evaluates. The Assignments
+  table has one row per assignment in policy order: the Rule Set as a link to
+  its page, the classes, the stage in force with its minimum version and date
+  or that none is in force yet, the number of repositories in scope, the
+  counts per outcome Met, Failing, Outdated, Missing and No evidence, and the
+  next announced stage with its minimum version and date and how many
+  repositories are ready and not ready for it. Each outcome count links to the
+  repository list of REQ-0039 filtered by that assignment and outcome. The
+  readiness counts carry no link, since the list offers no readiness filter.
+  The Classes table lists each class with its type and member count and flags
+  an empty class and an attribute class with repositories whose properties
+  are unknown, with their number. An owner without a registered bound policy
+  shows one muted line. Dynamic text is escaped under REQ-0004. The browser
+  read keeps the ledger's fields, values and order and follows REQ-0012 and
+  REQ-0013.
+rationale: >-
+  Administrators see which repositories meet a required Rule Set and which
+  lag behind or are not ready for the next stage, without opening each
+  repository, and notice classes that select no repository or cannot be
+  evaluated.
+decisions:
+  - DEC-0001
+  - why:DEC-0037
+  - why:DEC-0045

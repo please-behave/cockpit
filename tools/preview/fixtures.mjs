@@ -1870,13 +1870,63 @@ const dashboardOverviews = {
   },
 }
 
+const assignmentParameters = [
+  'policy_source',
+  'policy_path',
+  'policy_ref',
+  'assignment',
+]
+
+// Answers the assignment filter with as many active fixture repositories as the summary counts.
+function assignmentScope(searchParams, repositories) {
+  const [source, path, ref, position] = assignmentParameters.map((name) =>
+    searchParams.get(name),
+  )
+  const assignment = policySummaryFixture.assignments.find(
+    (entry) =>
+      String(entry.position) === position &&
+      policySummaryFixture.source === source &&
+      policySummaryFixture.path === path &&
+      policySummaryFixture.ref === ref,
+  )
+  const scope = repositories
+    .filter((entry) => !entry.archived)
+    .slice(0, assignment?.repositories ?? 0)
+  const outcome = searchParams.get('outcome')
+  if (outcome === null || !assignment?.outcomes) {
+    return outcome === null ? scope : []
+  }
+  const counts = Object.entries(assignment.outcomes)
+  const start = counts
+    .slice(
+      0,
+      counts.findIndex(([name]) => name === outcome),
+    )
+    .reduce((total, [, count]) => total + count, 0)
+  return scope.slice(start, start + assignment.outcomes[outcome])
+}
+
 function overviewResponse(searchParams, overview) {
   const includeArchived = searchParams.get('include_archived')
+  const named = assignmentParameters.filter((name) => searchParams.has(name))
+  const outcome = searchParams.get('outcome')
   if (
-    includeArchived !== null &&
-    !['true', 'false'].includes(includeArchived)
+    (includeArchived !== null &&
+      !['true', 'false'].includes(includeArchived)) ||
+    (named.length > 0 && named.length < assignmentParameters.length) ||
+    (outcome !== null &&
+      (named.length === 0 ||
+        !['no_evidence', 'missing', 'outdated', 'failing', 'met'].includes(
+          outcome,
+        )))
   ) {
     return code(400, 'invalid_query')
+  }
+  if (named.length > 0) {
+    return json(200, {
+      ...overview,
+      repositories: assignmentScope(searchParams, overview.repositories),
+    })
   }
   return json(
     200,
@@ -2134,6 +2184,58 @@ const policyRegistration = {
   registered_at: '2026-10-05T10:00:00Z',
 }
 
+const summarySet = (id) => ({ source: ruleSource, path: `sets/${id}`, id })
+const policySummaryFixture = {
+  ...policySource,
+  version: policyRegistration.version,
+  classes: [
+    { id: 'all', type: 'all', members: 9 },
+    { id: 'critical', type: 'repositories', members: 3 },
+    { id: 'retired', type: 'repositories', members: 0 },
+    { id: 'services', type: 'attribute', members: 4, unknown: 2 },
+    { id: 'tooling', type: 'attribute', members: 0, unknown: 2 },
+  ],
+  assignments: [
+    {
+      position: 0,
+      set: summarySet('baseline'),
+      classes: ['all'],
+      stage: { date: '2026-12-01', minimum_version: '2.0' },
+      repositories: 9,
+      outcomes: { no_evidence: 1, missing: 1, outdated: 2, failing: 1, met: 4 },
+      next: {
+        date: '2027-01-01',
+        minimum_version: '3.0',
+        ready: 5,
+        not_ready: 4,
+      },
+    },
+    {
+      position: 1,
+      set: summarySet('security'),
+      classes: ['services', 'critical'],
+      stage: { date: '2026-11-01', minimum_version: '1.5' },
+      repositories: 6,
+      outcomes: { no_evidence: 0, missing: 0, outdated: 1, failing: 0, met: 5 },
+      next: null,
+    },
+    {
+      position: 2,
+      set: summarySet(untrustedSetId),
+      classes: ['tooling', 'retired'],
+      stage: null,
+      repositories: 0,
+      outcomes: null,
+      next: {
+        date: '2027-02-01',
+        minimum_version: '1.0',
+        ready: 0,
+        not_ready: 0,
+      },
+    },
+  ],
+}
+
 export function createPolicyFixture() {
   const events = new Map([
     [policyOwners.administrator, [...policyHistory]],
@@ -2141,6 +2243,22 @@ export function createPolicyFixture() {
     [policyOwners.empty, []],
   ])
   return (url, method = 'GET', body = null) => {
+    if (method === 'GET' && url.pathname === `${policyApi}/summary`) {
+      const owner = url.searchParams.get('owner')
+      if (
+        !(
+          owner &&
+          url.searchParams.get('host') &&
+          url.searchParams.get('platform')
+        )
+      ) {
+        return code(400, 'invalid_query')
+      }
+      return json(200, {
+        policies:
+          (events.get(owner) ?? []).length > 0 ? [policySummaryFixture] : [],
+      })
+    }
     if (method === 'GET' && url.pathname === policyApi) {
       const owner = url.searchParams.get('owner')
       const history =
@@ -2462,6 +2580,15 @@ export const reviewTargets = {
     ['archived', ''],
   ])}`,
   repositoriesNoMatch: '/repositories?monitoring=lenient&status=pending',
+  repositoryAssignment: `/repositories?${new URLSearchParams({
+    assignment: JSON.stringify([
+      policySource.source,
+      policySource.path,
+      policySource.ref,
+      0,
+    ]),
+    outcome: 'outdated',
+  })}`,
   deploymentFilters: `/deployments?${new URLSearchParams([
     ['target', JSON.stringify([deployOwner, 'staging'])],
     [

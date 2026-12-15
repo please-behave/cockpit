@@ -49,6 +49,7 @@ export const reviewTargets: {
   releasesNoMatch: string
   repositoryFilters: string
   repositoriesNoMatch: string
+  repositoryAssignment: string
   attestation: string
   attestationPassed: string
   attestationError: string

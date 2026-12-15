@@ -1,5 +1,17 @@
-import { css, html, nothing, type CSSResult, type TemplateResult } from 'lit'
-import { repositoryOverview, type RepositoryOverviewEntry } from '../api/client'
+import {
+  css,
+  html,
+  nothing,
+  type CSSResult,
+  type PropertyValues,
+  type TemplateResult,
+} from 'lit'
+import {
+  repositoryOverview,
+  type AssignmentFilter,
+  type PolicyOutcome,
+  type RepositoryOverviewEntry,
+} from '../api/client'
 import {
   dispatchAddedFilter,
   filterValues,
@@ -28,7 +40,8 @@ import {
   type PolicyState,
 } from '../repository-health'
 import { CockpitView } from './cockpit-view'
-import { noOrganization, releasePath } from './router'
+import { outcomeLabels, policyLabel } from './policy-source'
+import { noOrganization, parseAssignment, releasePath } from './router'
 
 interface RepositoryRow extends DataTableRow {
   name: string
@@ -108,7 +121,37 @@ const filterFields: FilterField[] = [
       monitoringLabels[value as keyof typeof monitoringLabels] ?? value,
   },
   { key: 'archived', fixed: ['true', 'false'], preset: ['false'], max: 1 },
+  {
+    key: 'assignment',
+    max: 1,
+    label: (value) => {
+      const assignment = parseAssignment(value)
+      return assignment
+        ? `${assignment.position + 1} of ${policyLabel(assignment.policy)}`
+        : value
+    },
+  },
+  {
+    key: 'outcome',
+    fixed: Object.keys(outcomeLabels),
+    max: 1,
+    label: (value) => outcomeLabels[value as PolicyOutcome] ?? value,
+  },
 ]
+
+/** The assignment filter that the ledger applies when it reads the overview. */
+function assignmentFilter(search: string): AssignmentFilter | undefined {
+  const { chips } = readFilters(search, filterFields)
+  const [value] = filterValues(chips, 'assignment')
+  const assignment = value === undefined ? undefined : parseAssignment(value)
+  if (!assignment) {
+    return
+  }
+  const [outcome] = filterValues(chips, 'outcome')
+  return Object.hasOwn(outcomeLabels, outcome ?? '')
+    ? { ...assignment, outcome: outcome as PolicyOutcome }
+    : assignment
+}
 
 function filterRows(rows: RepositoryRow[], search: string) {
   const { chips, query } = readFilters(search, filterFields)
@@ -232,9 +275,22 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
     return 'Repositories'
   }
 
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    if (
+      changed.has('search') &&
+      changed.get('search') !== undefined &&
+      JSON.stringify(assignmentFilter(changed.get('search') ?? '')) !==
+        JSON.stringify(assignmentFilter(this.search ?? ''))
+    ) {
+      void this.load()
+    }
+  }
+
   protected override async read(signal: AbortSignal) {
     const { repositories } = await repositoryOverview(signal, {
       includeArchived: true,
+      assignment: assignmentFilter(this.search ?? ''),
     })
     return repositories.map(repositoryRow).sort(compareNames)
   }
@@ -243,11 +299,11 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
     if (rows === undefined) {
       return html`${nothing}`
     }
-    if (rows.length === 0) {
+    const search = this.search ?? ''
+    if (rows.length === 0 && !assignmentFilter(search)) {
       return html`<pb-empty-state heading="No repositories"
         message="The repository overview is empty."></pb-empty-state>`
     }
-    const search = this.search ?? ''
     const matching = filterRows(rows, search)
     const organizations = [
       ...new Set(rows.map(({ organization }) => organization)),

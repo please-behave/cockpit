@@ -1,6 +1,10 @@
 // @verifies REQ-0039 and REQ-0036.
 import { afterEach, expect, test, vi } from 'vitest'
-import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
+import {
+  fixtureTargets,
+  respond,
+  reviewTargets,
+} from '../../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview, RepositoryOverviewEntry } from '../api/client'
 import type { DataTable } from '../components/pb-data-table'
 import type { FilterBar } from '../components/pb-filter-bar'
@@ -357,6 +361,60 @@ test('lists the policy fixtures under their policy state', async () => {
     named('missing', 'outdated', 'failing', 'no-evidence', 'lenient'),
   )
   expect(await names('?policy=meets')).toEqual(named('met'))
+})
+
+// @verifies REQ-0039, REQ-0049.
+test('reads the overview of one assignment and outcome from the ledger and reloads without it', async () => {
+  const fetch = vi.fn(async (target: string) =>
+    Response.json(respond(target)!.body),
+  )
+  vi.stubGlobal('fetch', fetch)
+  const { search } = new URL(
+    reviewTargets.repositoryAssignment,
+    location.origin,
+  )
+  const filter = new URLSearchParams(search)
+  const [source, path, ref, position] = JSON.parse(filter.get('assignment')!)
+  const view = new RepositoriesView()
+  view.search = search
+  document.body.append(view)
+  const names = () =>
+    [
+      ...(view.shadowRoot
+        ?.querySelector('pb-data-table')
+        ?.shadowRoot?.querySelectorAll('tbody th a') ?? []),
+    ].map((link) => link.getAttribute('aria-label')!)
+  const query = new URLSearchParams({
+    include_archived: 'true',
+    policy_source: source,
+    policy_path: path,
+    policy_ref: ref,
+    assignment: String(position),
+    outcome: filter.get('outcome')!,
+  })
+  const scoped = (
+    respond(`/v1/repositories/overview?${query}`)!.body as RepositoryOverview
+  ).repositories.map((entry) => entry.repository)
+  expect(scoped.length).toBeGreaterThan(0)
+  await vi.waitFor(() => expect(names().toSorted()).toEqual(scoped.toSorted()))
+  expect(fetch).toHaveBeenCalledWith(
+    `/v1/repositories/overview?${query}`,
+    expect.anything(),
+  )
+  const bar = view.shadowRoot!.querySelector<FilterBar>('pb-filter-bar')!
+  await bar.updateComplete
+  const chips = bar.shadowRoot!.textContent!.replace(/\s+/gu, ' ')
+  expect(chips).toContain(`assignment: ${position + 1} of ${source}/`)
+  expect(chips).toContain('outcome: Outdated')
+
+  view.search = '?assignment=not-json&outcome=met'
+  await vi.waitFor(() =>
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/v1/repositories/overview?include_archived=true',
+      expect.anything(),
+    ),
+  )
+  await vi.waitFor(() => expect(names().length).toBeGreaterThan(scoped.length))
 })
 
 test('explains an empty filtered result and offers status filters from cells', async () => {

@@ -8,6 +8,7 @@ scope:
   - "Shows and maintains organization policy bindings and their history."
   - "Shows and edits a repository's monitoring and archived state."
   - "Shows the required Rule Sets and announced stages of a repository."
+  - "Shows the compliance per policy assignment of an organization."
 out_of_scope:
   - description: "Dashboard overview of repositories."
     owner: COMP-0009
@@ -16,6 +17,8 @@ must_not:
   - "Infer a deployment that the ledger did not report."
 files:
   - frontend/src/views/policies.ts
+  - frontend/src/views/policy-compliance.ts
+  - frontend/src/views/policy-source.ts
   - frontend/src/views/deployment-table.ts
   - frontend/src/views/deployments.ts
   - frontend/src/views/release.ts
@@ -43,3 +46,4 @@ requirements:
   - REQ-0046
   - REQ-0047
   - REQ-0048
+  - REQ-0049

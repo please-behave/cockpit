@@ -74,10 +74,14 @@ test('the manifest covers every router pattern with a working fixture address', 
   for (const { path, selector } of viewManifest) {
     const route = routeFor(path)
     if (route.view === 'repositories') {
-      const { search } = new URL(path, 'http://preview.invalid')
-      expect(respond(`/v1/repositories/overview${search}`)?.status, path).toBe(
-        selector === 'pb-error-state' ? 503 : 200,
-      )
+      const { searchParams } = new URL(path, 'http://preview.invalid')
+      // The view translates its assignment filter into the ledger's parameters.
+      searchParams.delete('assignment')
+      searchParams.delete('outcome')
+      expect(
+        respond(`/v1/repositories/overview?${searchParams}`)?.status,
+        path,
+      ).toBe(selector === 'pb-error-state' ? 503 : 200)
     }
     if (
       route.view === 'detail' ||

@@ -791,6 +791,85 @@ async fn browser_repository_policy_preserves_the_ledger_response_and_maps_errors
     }
 }
 
+// @verifies REQ-0049.
+#[tokio::test]
+async fn browser_policy_summary_preserves_the_ledger_response_and_maps_errors() {
+    const QUERY: &str = "platform=github&host=github.com&owner=acme";
+    let body = json!({"policies": [{
+        "source": "github.com/acme/governance", "path": ".",
+        "ref": "refs/heads/main", "version": "<b>3</b>",
+        "classes": [
+            {"id": "all", "type": "all", "members": 4},
+            {"id": "services", "type": "attribute", "members": 0, "unknown": 2}
+        ],
+        "assignments": [{
+            "position": 0,
+            "set": {"source": "github.com/acme/rules", "path": "sets/baseline", "id": "baseline"},
+            "classes": ["all", "services"],
+            "stage": {"date": "2026-12-01", "minimum_version": "2.0"},
+            "repositories": 4,
+            "outcomes": {"no_evidence": 1, "missing": 0, "outdated": 1, "failing": 0, "met": 2},
+            "next": {"date": "2027-01-01", "minimum_version": "3.0", "ready": 1, "not_ready": 3}
+        }]
+    }]})
+    .to_string();
+    let malformed =
+        r#"{"policies":[{"classes":[{"id":"services","type":"attribute","members":0}]}]}"#;
+    let upstream = body.clone();
+    let site = TestSite::start_with_ledger(Router::new().route(
+        "/v1/policy-bindings/summary",
+        get(move |RawQuery(query): RawQuery| async move {
+            match query.as_deref() {
+                Some(QUERY) => (StatusCode::OK, upstream),
+                Some("platform=github&host=github.com&owner=broken") => {
+                    (StatusCode::OK, malformed.to_owned())
+                }
+                _ => (StatusCode::BAD_REQUEST, String::new()),
+            }
+        }),
+    ))
+    .await;
+    let path = format!("/v1/policy-bindings/summary?{QUERY}");
+
+    assert_api_error(
+        site.get(&path).send().await.unwrap(),
+        StatusCode::UNAUTHORIZED,
+        "unauthorized",
+    )
+    .await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+    let response = site
+        .get(&path)
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_api_headers(&response);
+    assert_eq!(response.text().await.unwrap(), body);
+
+    for (path, status, code) in [
+        (
+            "/v1/policy-bindings/summary",
+            StatusCode::BAD_REQUEST,
+            "invalid_query",
+        ),
+        (
+            "/v1/policy-bindings/summary?platform=github&host=github.com&owner=broken",
+            StatusCode::SERVICE_UNAVAILABLE,
+            "ledger_unavailable",
+        ),
+    ] {
+        let response = site
+            .get(path)
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap();
+        assert_api_error(response, status, code).await;
+    }
+}
+
 fn stored_knowledge() -> Value {
     json!({
         "purpose": "<b>Stored text</b>", "audience": "Maintainers", "commonality": "Shell",

@@ -160,6 +160,7 @@ enum Endpoint<'a> {
     Deployments,
     ViewerAccess,
     PolicyBindings,
+    PolicySummary,
     RepositoryPolicy,
 }
 
@@ -184,6 +185,7 @@ impl Endpoint<'_> {
             Self::CommitDetail => "CON-0026",
             Self::ViewerAccess => "CON-0028",
             Self::PolicyBindings => "CON-0036",
+            Self::PolicySummary => "CON-0038",
             Self::RepositoryPolicy => "CON-0037",
         }
     }
@@ -240,6 +242,14 @@ impl LedgerClient {
         query: Option<&str>,
     ) -> Result<Bytes, ReadError> {
         self.read(Endpoint::PolicyBindings, query, viewer).await
+    }
+
+    pub async fn policy_summary_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::PolicySummary, query, viewer).await
     }
 
     pub async fn repository_policy_response(
@@ -486,6 +496,7 @@ impl LedgerClient {
             Endpoint::Deployments => "/v1/deployments",
             Endpoint::ViewerAccess => "/v1/viewer/access",
             Endpoint::PolicyBindings => "/v1/policy-bindings",
+            Endpoint::PolicySummary => "/v1/policy-bindings/summary",
             Endpoint::RepositoryPolicy => "/v1/repositories/policy",
         });
         if let Endpoint::Attestation(id) = endpoint {
@@ -533,6 +544,7 @@ impl LedgerClient {
                 | Endpoint::CommitDetail
                 | Endpoint::Deployments
                 | Endpoint::PolicyBindings
+                | Endpoint::PolicySummary
                 | Endpoint::RepositoryPolicy,
             ) => Err(ReadError::InvalidQuery),
             (StatusCode::NOT_FOUND, Endpoint::ReleaseDetail) => Err(ReadError::ReleaseNotFound),

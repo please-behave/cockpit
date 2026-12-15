@@ -28,6 +28,7 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
             get(policy_bindings).post(bind_policy),
         )
         .route("/v1/policy-bindings/remove", post(unbind_policy))
+        .route("/v1/policy-bindings/summary", get(policy_summary))
         .route("/v1/attestations", get(list))
         .route("/v1/attestations/newest-by-point", get(newest_by_point))
         .route("/v1/repositories/overview", get(repository_overview))
@@ -167,6 +168,17 @@ async fn policy_bindings(
 ) -> Result<Response, ApiError> {
     let body = ledger
         .policy_bindings_response(&viewer.id, query.as_deref())
+        .await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn policy_summary(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger
+        .policy_summary_response(&viewer.id, query.as_deref())
         .await?;
     Ok(json_response(StatusCode::OK, body))
 }

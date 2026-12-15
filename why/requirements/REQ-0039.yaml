@@ -23,7 +23,8 @@ description: >-
   time or deployment receipt time. The view requests the overview with archived repositories
   included. The shared filter bar of REQ-0036 searches the repository name as
   the viewer types in the browser over the loaded overview and offers the
-  filters status, health, policy, organization, monitoring and archived. Status matches
+  filters status, health, policy, organization, monitoring, archived,
+  assignment and outcome. Status matches
   the derived state of the ledger's status ladder. Health matches failed, warning,
   not-run, exception or passed using the dashboard derivation of REQ-0019,
   where the exception is defined. Policy matches "Violates a stage in force", a policy finding of REQ-0019, or
@@ -33,6 +34,14 @@ description: >-
   of the repository identifier and offers values from the loaded overview,
   including "No organization" when an entry has no owner. Monitoring matches
   the mode full, lenient or ignored, and archived matches true or false.
+  The assignment filter names one assignment of a bound policy by its policy
+  source and position, shown as the assignment number and the policy source;
+  the outcome filter (Met, Failing, Outdated, Missing or No evidence) narrows
+  it. Both are applied by the ledger: with a valid assignment the view requests
+  the overview with that assignment and outcome under CON-0014 and reads it
+  again when either changes, and the other filters apply on top. A value that
+  names no assignment is ignored. The outcome links of REQ-0049 open the list
+  with both filters.
   Archived is preset to false, so
   archived repositories are hidden until the viewer removes that chip, which
   the URL restores on reload. Repositories with monitoring ignored stay in
