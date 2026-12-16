@@ -8,27 +8,39 @@ description: >-
   github.com/<owner>/<name> value under DEC-0011 links to that repository in
   a new tab, with the external-link icon and an accessible name that announces
   the new tab. Other values appear as plain text. The full name wraps within
-  the available width. Its Completed Rule Sets section lists the repository's
-  completed sets from CON-0006,
-  as a wrapping row of capsules without bullets. Each capsule is a link to
-  its bound version in REQ-0029 and shows the display name as
-  "Name · version" without an underline. A capsule stays on one line and
-  shortens a long name with an ellipsis; the full name is in its popup.
-  It explains when there are no completed sets. Its Policy section follows
-  REQ-0048, which also places the only link to the organization policies page
-  of REQ-0046; none sits in the header or between it and the first section. Its Local rules section follows
-  and lists the rules registered with this repository as their source that
-  belong to no Rule Set and are not archived, in one table with the
-  Rule, Kind and Description columns of the Rules view in REQ-0026; the owner
-  is always this repository and not repeated.
-  It reads all pages of CON-0004 and selects the rules by the canonical
-  repository name. The table can be sorted by every column under REQ-0018.
-  Without local rules the section shows one muted line that says so. Its Releases
-  section lists that repository's ten newest releases under REQ-0030 through
-  CON-0011. When more than ten exist, a "See all releases" link below the table
-  opens the Releases tab filtered to this repository.
-  Existing /releases/repository addresses open the same repository page.
-  Its header, with the status chips and the Archived chip, follows REQ-0042.
+  the available width. Existing /releases/repository addresses open the same
+  repository page. Its header, with the status chips and the Archived chip,
+  follows REQ-0042 and answers whether the repository is in order and why not.
+  Eight sections follow the header, each with one heading and in this reading
+  order, which holds at every width and for assistive technology: Policy
+  answers what this repository must meet and what it does not meet yet;
+  Announced stages, what comes next and whether the repository is ready for
+  it; Execution points, which points report and when each last reported;
+  Releases, what was released recently and with which evidence; Deployments,
+  what runs where; Recent attestations, what happened run by run; Completed
+  Rule Sets, which Rule Sets the repository follows; Local rules, which rules
+  of its own it has. A table caption that repeats its section heading is
+  visually hidden and keeps naming the table for assistive technology.
+  The Policy and Announced stages sections follow REQ-0048, which also places
+  the only link to the organization policies page of REQ-0046 at the end of
+  the Policy section; none sits in the header or between it and the first
+  section.
+  The Execution points section is an overview from CON-0017: one table grouped
+  by execution point, with a group for every execution point the repository
+  reported and one for attestations without an execution point when present.
+  An attestation with several execution points counts for each of them. The
+  groups follow the lifecycle: pre-commit, pre-push, check, then the other
+  points in alphabetical order, then the group without an execution point, so
+  a point that stopped reporting keeps its place and shows the age of its last
+  run. A group heading names the execution point, or "No execution point", and
+  shows the relative time of the newest run across its contexts. A group has
+  one row per reported context, labeled "No context" when none was reported,
+  with the newest run of that point and context: its relative time labeled
+  Reported, its overall status, its commit and its sender. Runs without a
+  commit, such as pre-commit runs, take part.
+  The Releases section lists that repository's ten newest releases under
+  REQ-0030 through CON-0011. When more than ten exist, a "See all releases"
+  link below the table opens the Releases tab filtered to this repository.
   The Deployments section reads all pages of current deployments through
   CON-0013 filtered by the exact canonical name. Its table shows one row per
   target owner and name, with the target in the shortened form of REQ-0017 and
@@ -38,45 +50,48 @@ description: >-
   Rows needing attention appear first and healthy rows are muted. The section
   shows the first ten rows. When more than ten exist, a "See all deployments"
   link below the table opens the Deployments tab filtered to this repository.
-  The Attestations section starts with an execution point overview from
-  CON-0017: one table grouped by execution point, with a group for every
-  execution point the repository reported and one for attestations without an
-  execution point when present. An attestation with several execution points
-  counts for each of them. The groups follow the lifecycle: pre-commit,
-  pre-push, check, then the other points in alphabetical order, then the group
-  without an execution point, so a point that stopped reporting keeps its
-  place and shows the age of its last run. A group heading names the execution
-  point, or "No execution point", and shows the relative time of the newest
-  run across its contexts. A group has one row per reported context, labeled
-  "No context" when none was reported, with the newest run of that point and
-  context: its relative time labeled Reported, its overall status, its commit
-  and its sender. Runs without a commit, such as pre-commit runs, take part.
-  Below it, the ten newest attestations of the repository come through
-  CON-0003, filtered by the exact canonical name and in ledger order,
-  including attestations of the Git-hook execution points. Neither table
-  orders rows by attention or mutes passing rows. When more than ten
-  attestations exist, a "See all attestations" link below the recent table
-  opens the attestation list filtered to this repository, where its status
-  filter applies. The recent table's columns are Reported, Commit, Overall,
-  "Execution point", Sender and Context, in that order and without a
-  Repository column (why:DEC-0034). In both tables, Reported is the relative
-  time with exact local time in a popup and links to the attestation detail,
-  commit cells and the Sender value follow REQ-0021, and the context is
-  escaped plain text, empty in the recent table when none was reported. A
-  failing hook point sits beside a passing check and changes neither the
-  health nor the verdict of the repository. A section without records shows
-  one muted line that says so, without a panel, and no link to the list of all
-  records. The page uses the wide measure of the lists. Long names wrap within
-  the available width or show their full value in a tooltip. All sections
-  follow REQ-0004, REQ-0015 and REQ-0016. The attestation tables keep the
-  time, commit and status on one line and follow REQ-0018 for scrolling. The
-  execution point overview can be sorted by every column under REQ-0018;
-  sorting orders the rows within each group and keeps the order of the groups.
-  The recent attestations table can be sorted by reported time, commit,
-  overall status, execution point, the displayed sender value or context under
-  REQ-0018 and keeps ledger order until a viewer sorts. The deployments table
+  The Recent attestations section lists the ten newest attestations of the
+  repository through CON-0003, filtered by the exact canonical name and in
+  ledger order, including attestations of the Git-hook execution points.
+  Neither attestation table orders rows by attention or mutes passing rows.
+  When more than ten attestations exist, a "See all attestations" link below
+  the recent table opens the attestation list filtered to this repository,
+  where its status filter applies. The recent table's columns are Reported,
+  Commit, Overall, "Execution point", Sender and Context, in that order and
+  without a Repository column (why:DEC-0034). In both attestation tables,
+  Reported is the relative time with exact local time in a popup and links to
+  the attestation detail, commit cells and the Sender value follow REQ-0021,
+  and the context is escaped plain text, empty in the recent table when none
+  was reported. A failing hook point sits beside a passing check and changes
+  neither the health nor the verdict of the repository.
+  The Completed Rule Sets section lists the repository's completed sets from
+  CON-0006 as a wrapping row of capsules without bullets. Each capsule is a
+  link to its bound version in REQ-0029 and shows the display name as
+  "Name · version" without an underline. A capsule stays on one line and
+  shortens a long name with an ellipsis; the full name is in its popup.
+  The Local rules section lists the rules registered with this repository as
+  their source that belong to no Rule Set and are not archived, in one table
+  with the Rule, Kind and Description columns of the Rules view in REQ-0026;
+  the owner is always this repository and not repeated. It reads all pages of
+  CON-0004 and selects the rules by the canonical repository name. The table
   can be sorted by every column under REQ-0018.
-rationale: Viewers can see a repository's reported runs, releases and deployment targets from a single address.
+  A section without records shows one muted line that says so, without a
+  panel, and no link to the list of all records. The page uses the wide
+  measure of the lists. Long names wrap within the available width or show
+  their full value in a tooltip. All sections follow REQ-0004, REQ-0015 and
+  REQ-0016. The attestation tables keep the time, commit and status on one
+  line and follow REQ-0018 for scrolling. The execution point overview can be
+  sorted by every column under REQ-0018; sorting orders the rows within each
+  group and keeps the order of the groups. The recent attestations table can
+  be sorted by reported time, commit, overall status, execution point, the
+  displayed sender value or context under REQ-0018 and keeps ledger order
+  until a viewer sorts. The deployments table can be sorted by every column
+  under REQ-0018.
+rationale: >-
+  Viewers can see a repository's reported runs, releases and deployment
+  targets from a single address, and read first what the repository must
+  meet and what comes next, then what it reported, released and deployed,
+  and last what it follows.
 decisions:
   - DEC-0001
   - DEC-0002

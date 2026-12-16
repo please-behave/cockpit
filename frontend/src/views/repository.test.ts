@@ -18,6 +18,7 @@ import { CockpitApp } from '../components/app'
 import type { CommitLink } from '../components/pb-commit-link'
 import type { CalendarDate } from '../components/pb-date'
 import type { Tooltip } from '../components/pb-tooltip'
+import { Widget } from '../components/pb-widget'
 import type { DataTable } from '../components/pb-data-table'
 import type { RelativeTime } from '../components/pb-relative-time'
 import {
@@ -110,9 +111,7 @@ async function open(
   const view = app.shadowRoot!.querySelector('pb-repository')!
   await vi.waitFor(() =>
     expect(
-      view.shadowRoot!.querySelector(
-        '[aria-labelledby="releases"] :is(pb-data-table, p.muted)',
-      ),
+      view.shadowRoot!.querySelector('#releases :is(pb-data-table, p.muted)'),
     ).not.toBeNull(),
   )
   return { app, root: view.shadowRoot!, fetch }
@@ -136,22 +135,27 @@ test.each([
     expect(link.querySelector('pb-icon')?.getAttribute('name')).toBe(
       'external-link',
     )
+    expect(root.querySelector('section > h2')?.textContent).toBe('Monitoring')
     expect(
-      [...root.querySelectorAll('section > h2')].map(
-        (heading) => heading.textContent,
+      [...root.querySelectorAll<HTMLElement>('.cards > *')].map((section) =>
+        section instanceof Widget
+          ? section.heading
+          : section.querySelector('h2')?.textContent,
       ),
     ).toEqual([
-      'Monitoring',
-      'Completed Rule Sets',
       'Policy',
-      'Local rules',
+      'Announced stages',
+      'Execution points',
       'Releases',
       'Deployments',
-      'Attestations',
+      'Recent attestations',
+      'Completed Rule Sets',
+      'Local rules',
     ])
-    const table = root.querySelector<DataTable>(
-      '[aria-labelledby="releases"] pb-data-table',
-    )!
+    for (const table of root.querySelectorAll<DataTable>('pb-data-table')) {
+      expect(table.hideCaption).toBe(true)
+    }
+    const table = root.querySelector<DataTable>('#releases pb-data-table')!
     await table.updateComplete
     expect(table.label).toBe('Release history')
     expect(
@@ -195,13 +199,12 @@ test.each([
     expect(commit.shadowRoot?.querySelector('code')?.textContent).toBe(
       commit.commit.slice(0, 7),
     )
-    expect(
-      root.querySelector('[aria-labelledby="releases"] .see-all'),
-    ).toBeNull()
+    expect(root.querySelector('#releases .see-all')).toBeNull()
 
-    const [overview, history] = root.querySelectorAll<DataTable>(
-      '[aria-labelledby="attestations"] pb-data-table',
-    )
+    const [overview, history] = [
+      overviewTable(root),
+      root.querySelector<DataTable>('#recent-attestations pb-data-table')!,
+    ]
     expect(overview!.label).toBe('Execution points')
     expect(overviewGroups(overview!).map((group) => group.key)).toEqual([
       'point:pre-push',
@@ -222,7 +225,7 @@ test.each([
     )
     expect(all).toHaveLength(11)
     const seeAll = root.querySelector<HTMLAnchorElement>(
-      '[aria-labelledby="attestations"] .see-all a',
+      '#recent-attestations .see-all a',
     )!
     expect(seeAll.textContent).toBe('See all attestations')
     expect(seeAll.getAttribute('href')).toBe(
@@ -258,9 +261,7 @@ test.each([
 
 test('lists only this repository’s completed sets with links to their bound versions', async () => {
   const { root } = await open(repositoryPath(repository))
-  const list = root.querySelector(
-    '[aria-labelledby="completed-rule-sets"] ul.rule-sets.row',
-  )!
+  const list = root.querySelector('#completed-rule-sets ul.rule-sets.row')!
   const chips = [
     ...list.querySelectorAll<RuleSetChip>('li > pb-rule-set-chip:not([wrap])'),
   ]
@@ -295,7 +296,7 @@ test('lists only this repository’s completed sets with links to their bound ve
 
 test('shows each current target with its release or commit and reported evidence', async () => {
   const { app, root } = await open(repositoryPath(repository))
-  const section = root.querySelector('section[aria-labelledby="deployments"]')!
+  const section = root.querySelector('#deployments')!
   const table = section.querySelector<DataTable>('pb-data-table')!
   await table.updateComplete
   expect(table.shadowRoot!.querySelectorAll('tbody tr')).toHaveLength(10)
@@ -365,7 +366,7 @@ const longHistory = 'github.com/acme/long-history'
 test('limits releases and deployments to ten rows with a link to each filtered list', async () => {
   const { root } = await open(repositoryPath(longHistory))
   const sections = ['releases', 'deployments'].map((name) => {
-    const section = root.querySelector(`section[aria-labelledby="${name}"]`)!
+    const section = root.querySelector(`#${name}`)!
     return {
       table: section.querySelector<DataTable>('pb-data-table')!,
       link: section.querySelector<HTMLAnchorElement>('p.see-all a')!,
@@ -385,9 +386,7 @@ test('limits releases and deployments to ten rows with a link to each filtered l
     ['See all releases', `/releases?${filter}`],
     ['See all deployments', `/deployments?${filter}`],
   ])
-  expect(
-    root.querySelector('section[aria-labelledby="deployments"] button'),
-  ).toBeNull()
+  expect(root.querySelector('#deployments button')).toBeNull()
 })
 
 function localRulesOf(source: string) {
@@ -411,7 +410,7 @@ test('lists exactly the repository’s non-archived rules that belong to no Rule
   const { shown, archived } = localRulesOf(repository)
   expect(shown.length).toBeGreaterThan(1)
   expect(archived.length).toBeGreaterThan(0)
-  const section = root.querySelector('[aria-labelledby="local-rules"]')!
+  const section = root.querySelector('#local-rules')!
   const table = section.querySelector<DataTable>('pb-data-table')!
   await table.updateComplete
   expect(table.label).toBe('Local rules')
@@ -438,7 +437,7 @@ test('explains in one muted line when a repository has no local rules', async ()
   const other = 'github.com/acme/widget'
   expect(localRulesOf(other).shown).toEqual([])
   const { root } = await open(repositoryPath(other))
-  const section = root.querySelector('[aria-labelledby="local-rules"]')!
+  const section = root.querySelector('#local-rules')!
   expect(section.querySelector('pb-data-table')).toBeNull()
   expect(section.querySelector('p.muted')?.textContent).toBe(
     'This repository has no local rules.',
@@ -447,7 +446,7 @@ test('explains in one muted line when a repository has no local rules', async ()
 
 test('shows an empty Deployments section as one muted line without a link', async () => {
   const { root } = await open(repositoryPath('github.com/acme/widget'))
-  const section = root.querySelector('section[aria-labelledby="deployments"]')!
+  const section = root.querySelector('#deployments')!
   expect(section.querySelector('p.muted')?.textContent).toBe(
     'No deployments have been recorded for this repository.',
   )
@@ -485,9 +484,9 @@ test('shows every reported context of an execution point as its own row', async 
       group.runs.map((run) => `/attestations/${run.id}`),
     ),
   )
-  expect(
-    root.querySelector('[aria-labelledby="releases"] p.muted')?.textContent,
-  ).toBe('No releases have been recorded for this repository.')
+  expect(root.querySelector('#releases p.muted')?.textContent).toBe(
+    'No releases have been recorded for this repository.',
+  )
   expect(root.querySelector('a[href="/releases"]')).toBeNull()
 })
 
@@ -566,9 +565,10 @@ test('groups the newest runs by execution point in lifecycle order with the age 
 // @verifies REQ-0033.
 test('shows hook-point attestations with sender and agent beside the passing check', async () => {
   const { root } = await open(repositoryPath('github.com/acme/widget'))
-  const [latest, recent] = root.querySelectorAll<DataTable>(
-    '[aria-labelledby="attestations"] pb-data-table',
-  )
+  const [latest, recent] = [
+    overviewTable(root),
+    root.querySelector<DataTable>('#recent-attestations pb-data-table')!,
+  ]
   const headings = [...recent!.shadowRoot!.querySelectorAll('thead th')].map(
     (cell) => cell.textContent?.trim(),
   )
@@ -622,7 +622,14 @@ test('shows the newest attestation without execution points in its own group', a
 })
 
 test.each([
-  ['github.com/acme/missing-evidence', ['No attestations have been reported']],
+  [
+    'github.com/acme/missing-evidence',
+    [
+      'No stage is announced',
+      'No execution point has reported',
+      'No attestations have been reported',
+    ],
+  ],
   [
     'github.com/acme/no-records',
     [
@@ -990,9 +997,10 @@ test('offers the monitoring controls only to an administrator of the repository'
 // @verifies REQ-0033.
 test('lists attestations in ledger order without attention order or muting', async () => {
   const { root } = await open(repositoryPath('github.com/acme/recovered'))
-  const [latest, recent] = root.querySelectorAll<DataTable>(
-    '[aria-labelledby="attestations"] pb-data-table',
-  )
+  const [latest, recent] = [
+    overviewTable(root),
+    root.querySelector<DataTable>('#recent-attestations pb-data-table')!,
+  ]
   const statuses = (table: DataTable) =>
     [...table.shadowRoot!.querySelectorAll('tbody tr:has(td)')].map(
       (row) => row.querySelector<StatusPill>('pb-status-pill')!.status,
@@ -1007,17 +1015,13 @@ test('lists attestations in ledger order without attention order or muting', asy
   for (const table of [latest!, recent!]) {
     expect(table.shadowRoot!.querySelector('tr.muted')).toBeNull()
   }
-  expect(
-    root.querySelector('[aria-labelledby="attestations"] .show-all'),
-  ).toBeNull()
+  expect(root.querySelector('#recent-attestations .show-all')).toBeNull()
 })
 
 // @verifies REQ-0033.
 test('shows no link to all attestations when ten or fewer exist', async () => {
   const { root } = await open(repositoryPath('github.com/acme/gadget'))
-  expect(
-    root.querySelector('[aria-labelledby="attestations"] .see-all'),
-  ).toBeNull()
+  expect(root.querySelector('#recent-attestations .see-all')).toBeNull()
 })
 
 // @verifies REQ-0042.
@@ -1180,7 +1184,7 @@ test('lists announced stages with their readiness, including a set that is not y
 // @verifies REQ-0048.
 test('states that no policy applies to a repository without bindings', async () => {
   const { root } = await open(repositoryPath('github.com/acme/widget'))
-  const section = root.querySelector('[aria-labelledby="policy"]')!
+  const section = root.querySelector('#policy')!
   expect(collapse(section.querySelector('p.muted')!.textContent)).toBe(
     'No policy applies to this repository.',
   )
@@ -1203,8 +1207,8 @@ test('ends the Policy section with the only link to the policies of an owner wit
   expect(links[0]!.getAttribute('href')).toBe(
     '/organizations/policies?platform=github&host=github.com&owner=acme',
   )
-  expect(links[0]!.closest('[aria-labelledby="policy"]')).not.toBeNull()
-  expect(links[0]!.closest('section')!.lastElementChild).toBe(
+  expect(links[0]!.closest('#policy')).not.toBeNull()
+  expect(links[0]!.closest('#policy')!.lastElementChild).toBe(
     links[0]!.parentElement,
   )
 })
@@ -1212,25 +1216,23 @@ test('ends the Policy section with the only link to the policies of an owner wit
 // @verifies REQ-0046, REQ-0048.
 test('links no policies page for an owner without a policy and an unprivileged viewer', async () => {
   const { root } = await open(repositoryPath(unpolicedRepository))
-  expect(
-    collapse(
-      root.querySelector('[aria-labelledby="policy"] p.muted')!.textContent,
-    ),
-  ).toBe('No policy applies to this repository.')
+  expect(collapse(root.querySelector('#policy p.muted')!.textContent)).toBe(
+    'No policy applies to this repository.',
+  )
   expect(policiesLinks(root)).toEqual([])
 })
 
 // @verifies REQ-0046, REQ-0048.
 test('links the policies page below the empty Policy section for an administrator of the owner', async () => {
   const { root } = await open(repositoryPath(unpolicedAdministeredRepository))
-  const section = root.querySelector('[aria-labelledby="policy"]')!
+  const section = root.querySelector('#policy')!
   expect(collapse(section.querySelector('p.muted')!.textContent)).toBe(
     'No policy applies to this repository.',
   )
   expect(
     policiesLinks(root).map((link) => [
       collapse(link.textContent),
-      link.closest('[aria-labelledby="policy"]'),
+      link.closest('#policy'),
     ]),
   ).toEqual([['Policies of unpolicied-admin', section]])
 })
@@ -1239,7 +1241,7 @@ test('links the policies page below the empty Policy section for an administrato
 test('places no policies link outside the sections', async () => {
   const { root } = await open(repositoryPath(repository))
   expect(
-    policiesLinks(root).every((link) => link.closest('section') !== null),
+    policiesLinks(root).every((link) => link.closest('.cards > *') !== null),
   ).toBe(true)
   expect(
     [...root.querySelectorAll('a')].some((link) =>

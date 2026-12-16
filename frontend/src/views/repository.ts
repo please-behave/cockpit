@@ -23,10 +23,6 @@ import {
 import { githubRepositoryUrl } from '../commit-link'
 import '../components/pb-badge'
 import '../components/pb-commit-link'
-import type {
-  DataTableColumn,
-  DataTableGroup,
-} from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-icon'
 import {
@@ -39,6 +35,7 @@ import { dialogStyles } from '../styles/dialog'
 import '../components/pb-status-pill'
 import '../components/pb-relative-time'
 import '../components/pb-time'
+import '../components/pb-widget'
 import '../components/pb-fact-chip'
 import {
   healthExplanation,
@@ -65,88 +62,17 @@ import {
   targetLabel,
 } from './deployment-table'
 import { releaseTable } from './releases'
-import { policySection } from './repository-policy'
+import { announcedStages, policySection } from './repository-policy'
+import {
+  card,
+  executionPoints,
+  recentAttestations,
+  seeAll,
+  visibleRows,
+} from './repository-sections'
 import type { SectionLink } from '../components/pb-section'
 import { repositoryPoliciesLink } from './policy-link'
 import { localRuleColumns, localRuleRow } from './rule-columns'
-import {
-  attestationCommit,
-  contextLabel,
-  executionPointLabel,
-  reportedExecutionPoint,
-  reportedSender,
-  senderLabel,
-} from '../reported-attestation'
-
-const visibleRows = 10
-const attestationColumns = [
-  { label: 'Reported', share: 14 },
-  { label: 'Commit', share: 12 },
-  { label: 'Overall', share: 10 },
-  { label: executionPointLabel, share: 22, overflow: 'wrap' },
-  { label: senderLabel, share: 22 },
-  { label: contextLabel, share: 20 },
-] as const satisfies readonly DataTableColumn[]
-
-type AttestationRow = ReturnType<typeof attestationRow>
-const recentColumns: DataTableColumn<AttestationRow>[] = [
-  {
-    ...attestationColumns[0],
-    compare: (a, b) =>
-      Date.parse(a.summary.received_at) - Date.parse(b.summary.received_at),
-  },
-  {
-    ...attestationColumns[1],
-    compare: (a, b) =>
-      (a.summary.commit ?? '').localeCompare(b.summary.commit ?? ''),
-  },
-  {
-    ...attestationColumns[2],
-    compare: (a, b) => a.summary.overall.localeCompare(b.summary.overall),
-  },
-  {
-    ...attestationColumns[3],
-    compare: (a, b) => a.cells[3].localeCompare(b.cells[3]),
-  },
-  {
-    ...attestationColumns[4],
-    compare: (a, b) => a.cells[4].localeCompare(b.cells[4]),
-  },
-  {
-    ...attestationColumns[5],
-    compare: (a, b) => a.cells[5].localeCompare(b.cells[5]),
-  },
-]
-
-const lifecycle = ['pre-commit', 'pre-push', 'check']
-const noContext = 'No context'
-
-type PointRow = ReturnType<typeof pointRow>
-const byText = (index: 0 | 4) => (a: PointRow, b: PointRow) =>
-  a.cells[index].localeCompare(b.cells[index])
-const pointColumns: DataTableColumn<PointRow>[] = [
-  { label: contextLabel, share: 24, compare: byText(0) },
-  {
-    label: 'Reported',
-    share: 16,
-    compare: (a, b) =>
-      Date.parse(a.summary.received_at) - Date.parse(b.summary.received_at),
-  },
-  {
-    label: 'Commit',
-    share: 14,
-    compare: (a, b) =>
-      (attestationCommit(a.summary) ?? '').localeCompare(
-        attestationCommit(b.summary) ?? '',
-      ),
-  },
-  {
-    label: 'Overall',
-    share: 14,
-    compare: (a, b) => a.summary.overall.localeCompare(b.summary.overall),
-  },
-  { label: senderLabel, share: 32, compare: byText(4) },
-]
 
 type Monitoring = RepositoryOverviewEntry['monitoring']
 
@@ -182,89 +108,6 @@ interface RepositoryData {
   recent: Summary[]
 }
 
-function attestationRow(summary: Summary) {
-  return {
-    key: summary.id,
-    summary,
-    cells: [
-      reportedTime(summary),
-      commitCell(summary),
-      html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
-      reportedExecutionPoint(summary),
-      reportedSender(summary),
-      summary.context ?? '',
-    ] as const,
-  }
-}
-
-function reportedTime(summary: Summary) {
-  return html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
-    .value=${summary.received_at}></pb-relative-time>`
-}
-
-function commitCell(summary: Summary) {
-  const commit = attestationCommit(summary)
-  return commit
-    ? html`<pb-commit-link .repository=${summary.repository} .commit=${commit}></pb-commit-link>`
-    : ''
-}
-
-function pointRow(summary: PointSummary) {
-  return {
-    key: JSON.stringify([
-      summary.execution_point ?? null,
-      summary.context ?? null,
-    ]),
-    summary,
-    cells: [
-      summary.context ?? noContext,
-      reportedTime(summary),
-      commitCell(summary),
-      html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
-      reportedSender(summary),
-    ] as const,
-  }
-}
-
-function lifecycleRank(point: string | undefined) {
-  if (point === undefined) {
-    return lifecycle.length + 1
-  }
-  const rank = lifecycle.indexOf(point)
-  return rank < 0 ? lifecycle.length : rank
-}
-
-function pointGroups(entries: PointSummary[]): DataTableGroup<PointRow>[] {
-  const byPoint = new Map<string | undefined, PointSummary[]>()
-  for (const entry of entries) {
-    const runs = byPoint.get(entry.execution_point) ?? []
-    byPoint.set(entry.execution_point, [...runs, entry])
-  }
-  return [...byPoint]
-    .sort(
-      ([a], [b]) =>
-        lifecycleRank(a) - lifecycleRank(b) || (a ?? '').localeCompare(b ?? ''),
-    )
-    .map(([point, runs]) => {
-      const newest = runs.reduce((left, right) =>
-        Date.parse(right.received_at) > Date.parse(left.received_at)
-          ? right
-          : left,
-      )
-      return {
-        key: point === undefined ? 'none' : `point:${point}`,
-        heading: html`${point ?? 'No execution point'} · Last run
-          <pb-relative-time .value=${newest.received_at}></pb-relative-time>`,
-        rows: runs.map(pointRow),
-      }
-    })
-}
-
-function seeAll(label: string, path: string, repository: string) {
-  const query = new URLSearchParams({ repository })
-  return html`<p class="see-all"><a data-route href=${`${path}?${query}`}>${label}</a></p>`
-}
-
 function releaseHistory(entries: ReleaseSummary[], repository: string) {
   return entries.length > 0
     ? html`${releaseTable(entries.slice(0, visibleRows), 'Release history')}
@@ -273,15 +116,15 @@ function releaseHistory(entries: ReleaseSummary[], repository: string) {
           ? seeAll('See all releases', '/releases', repository)
           : nothing
       }`
-    : html`<p class="muted">No releases have been recorded for this repository.</p>`
+    : undefined
 }
 
 function localRuleTable(rules: RegisteredRule[]) {
   return rules.length > 0
-    ? html`<pb-data-table label="Local rules" name="local-rules"
+    ? html`<pb-data-table label="Local rules" name="local-rules" hide-caption
         .columns=${localRuleColumns} .rows=${rules.map(localRuleRow)}
         row-header-column="0"></pb-data-table>`
-    : html`<p class="muted">This repository has no local rules.</p>`
+    : undefined
 }
 
 function suppressedNote(entry: RepositoryOverviewEntry) {
@@ -317,9 +160,21 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     css`
     @layer components {
       .canonical { margin: 0; overflow-wrap: anywhere; }
-      section { margin-block-start: var(--space-6); }
+      .cards {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+        gap: var(--space-4);
+        margin-block-start: var(--space-6);
+      }
       h2 { margin-block: 0 var(--space-2); }
-      pb-data-table + pb-data-table { margin-block-start: var(--space-4); }
+      .cards > * { grid-column: 1 / -1; }
+      @media (min-width: 80rem) {
+        .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+        .cards > .half { grid-column: span 3; }
+        .cards > .third { grid-column: span 2; }
+        .cards > .two-thirds { grid-column: span 4; }
+      }
       .headline {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto auto;
@@ -452,32 +307,79 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   protected override content(data?: RepositoryData) {
-    return html`
-      <section aria-labelledby="completed-rule-sets">
-        <h2 id="completed-rule-sets">Completed Rule Sets</h2>
-        ${data ? this.ruleSets(data.completedSets) : nothing}
-      </section>
-      <section aria-labelledby="policy">
-        <h2 id="policy">Policy</h2>
-        ${data ? policySection(data.policy, data.policiesLink) : nothing}
-      </section>
-      <section aria-labelledby="local-rules">
-        <h2 id="local-rules">Local rules</h2>
-        ${data ? localRuleTable(data.localRules) : nothing}
-      </section>
-      <section aria-labelledby="releases">
-        <h2 id="releases">Releases</h2>
-        ${data ? releaseHistory(data.releases, this.repository) : nothing}
-      </section>
-      <section aria-labelledby="deployments">
-        <h2 id="deployments">Deployments</h2>
-        ${data ? this.currentDeployments(data.deployments) : nothing}
-      </section>
-      <section aria-labelledby="attestations">
-        <h2 id="attestations">Attestations</h2>
-        ${data ? this.attestations(data) : nothing}
-      </section>
-    `
+    if (!data) {
+      return html``
+    }
+    const { repository } = this
+    const policy = policySection(data.policy, data.policiesLink)
+    return html`<div class="cards">
+      ${card(
+        { id: 'policy', heading: 'Policy', empty: policy },
+        data.policy.length > 0 ? policy : undefined,
+      )}
+      ${card(
+        {
+          id: 'announced-stages',
+          heading: 'Announced stages',
+          empty: 'No stage is announced for this repository.',
+        },
+        announcedStages(data.policy),
+      )}
+      ${card(
+        {
+          id: 'execution-points',
+          heading: 'Execution points',
+          empty: 'No execution point has reported for this repository.',
+          span: 'half',
+        },
+        executionPoints(data.points),
+      )}
+      ${card(
+        {
+          id: 'releases',
+          heading: 'Releases',
+          empty: 'No releases have been recorded for this repository.',
+          span: 'half',
+        },
+        releaseHistory(data.releases, repository),
+      )}
+      ${card(
+        {
+          id: 'deployments',
+          heading: 'Deployments',
+          empty: 'No deployments have been recorded for this repository.',
+        },
+        this.currentDeployments(data.deployments),
+      )}
+      ${card(
+        {
+          id: 'recent-attestations',
+          heading: 'Recent attestations',
+          empty: 'No attestations have been reported for this repository.',
+        },
+        recentAttestations(data.recent, repository),
+      )}
+      ${card(
+        {
+          id: 'completed-rule-sets',
+          heading: 'Completed Rule Sets',
+          empty: 'No completed Rule Sets.',
+          span: 'third',
+        },
+        data.completedSets.length > 0
+          ? completedRuleSetChips(data.completedSets, 'row')
+          : undefined,
+      )}
+      ${card(
+        {
+          id: 'local-rules',
+          heading: 'Local rules',
+          empty: 'This repository has no local rules.',
+          span: 'two-thirds',
+        },
+        localRuleTable(data.localRules),
+      )}
+    </div>`
   }
 
   private monitoring(entry: RepositoryOverviewEntry) {
@@ -627,15 +529,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     }
   }
 
-  private ruleSets(sets: CompletedRuleSet[]) {
-    return sets.length > 0
-      ? completedRuleSetChips(sets, 'row')
-      : html`<p class="muted">No completed Rule Sets.</p>`
-  }
-
   private currentDeployments(entries: Deployment[]) {
     if (entries.length === 0) {
-      return html`<p class="muted">No deployments have been recorded for this repository.</p>`
+      return
     }
     return html`${repositoryDeploymentTable(
       entries.slice(0, visibleRows),
@@ -646,35 +542,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
           ? seeAll('See all deployments', '/deployments', this.repository)
           : nothing
       }`
-  }
-
-  private attestations({ points, recent }: RepositoryData) {
-    if (points.length === 0 && recent.length === 0) {
-      return html`<p class="muted">No attestations have been reported for this repository.</p>`
-    }
-    return html`
-      ${
-        points.length > 0
-          ? html`<pb-data-table label="Execution points"
-        name="repository-execution-points"
-        .columns=${pointColumns} .groups=${pointGroups(points)}
-        row-header-column="0"></pb-data-table>`
-          : nothing
-      }
-      ${
-        recent.length > 0
-          ? html`<pb-data-table label="Recent attestations"
-        name="repository-attestations"
-        .columns=${recentColumns}
-        .rows=${recent.slice(0, visibleRows).map(attestationRow)}></pb-data-table>
-        ${
-          recent.length > visibleRows
-            ? seeAll('See all attestations', '/attestations', this.repository)
-            : nothing
-        }`
-          : nothing
-      }
-    `
   }
 }
 

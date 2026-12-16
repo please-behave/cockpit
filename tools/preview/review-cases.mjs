@@ -316,6 +316,13 @@ const cases = [
     repositoryEntries,
     'Attestation rows and a canonical repository path for another host',
   ],
+  [
+    'Repository (some sections)',
+    `/repositories/detail${reviewTargets.repositorySomeSections}`,
+    'pb-repository',
+    `${repositoryEntries}, section > p.muted`,
+    'Cards beside the muted lines of sections without records: releases and deployments without execution points or attestations',
+  ],
   ...monitoringCases,
   ...policyCases,
   [

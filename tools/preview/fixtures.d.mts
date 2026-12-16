@@ -39,6 +39,7 @@ export const reviewTargets: {
   repositoryPoints: string
   repositoryLong: string
   repositoryOtherHost: string
+  repositorySomeSections: string
   repositoryLenient: string
   repositoryException: string
   repositoryPending: string

@@ -20,13 +20,15 @@ description: >-
   color; a failing Rule Set names its non-passing members with their version
   and status. A waived Rule Set shows its reason, the date the waiver expires
   and whether the repository is ready for the stage then in force. A waiver
-  that has expired is no longer reported and the set shows its outcome again. Announced stages follow in their own table, one row for each
-  stage with the columns Stage, From and Ready. Stage is the Rule Set with its
+  that has expired is no longer reported and the set shows its outcome again.
+  The Announced stages section follows the Policy section with its own
+  table, one row for each stage with the columns Stage, From and Ready. Stage is the Rule Set with its
   minimum version as "Name · version", linked to the Rule Set. From is the
   date the stage takes effect. Ready shows whether the repository is ready for
   it, as the words Ready, subdued, and Not ready. A Rule Set that only a stage
   requires appears there and not in the first table. A repository without any
-  binding policy shows one muted line that says no policy applies. The
+  binding policy shows one muted line that says no policy applies, and
+  Announced stages one muted line that says no stage is announced. The Policy
   section ends with a section link "Policies of" and the owner to the
   organization policies page of REQ-0046, shown under the link rule of that
   requirement, so also below the line that says no policy applies when the

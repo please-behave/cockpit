@@ -116,6 +116,7 @@ test('the manifest covers every router pattern with a working fixture address', 
         reviewTargets.repositoryNeverIntegrated,
         reviewTargets.repositoryArchived,
         reviewTargets.repositoryUnpolicedAdministered,
+        reviewTargets.repositorySomeSections,
       ].some((target) => path.endsWith(target))
       if (!monitoringOnly) {
         expect(respond(`/v1/attestations?${query}`)?.body, path).not.toEqual([])

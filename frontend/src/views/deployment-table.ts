@@ -243,6 +243,6 @@ export function repositoryDeploymentTable(
   entries: readonly Deployment[],
   muted: (entry: Deployment) => boolean = () => false,
 ) {
-  return html`<pb-data-table label="Current deployments" name="deployments-target" .columns=${columns.target}
+  return html`<pb-data-table label="Current deployments" name="deployments-target" hide-caption .columns=${columns.target}
     .rows=${entries.map((entry) => ({ ...deploymentRow(entry, 'target'), muted: muted(entry) }))} row-header-column="0"></pb-data-table>`
 }

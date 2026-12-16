@@ -27,6 +27,7 @@ files:
   - frontend/src/views/repositories.ts
   - frontend/src/views/repository.ts
   - frontend/src/views/repository-policy.ts
+  - frontend/src/views/repository-sections.ts
   - frontend/src/views/sender.ts
 depends_on:
   - COMP-0005

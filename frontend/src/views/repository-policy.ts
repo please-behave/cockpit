@@ -83,24 +83,25 @@ function policiesLink(link?: SectionLink) {
 }
 
 export function policySection(sets: RequiredSet[], link?: SectionLink) {
-  if (sets.length === 0) {
-    return html`<p class="muted">No policy applies to this repository.</p>${policiesLink(link)}`
-  }
-  const stages = stageRows(sets)
   const inForce = sets.filter((entry) => entry.minimum !== null)
   return html`${
     inForce.length > 0
-      ? html`<pb-data-table label="Required Rule Sets" name="required-rule-sets"
+      ? html`<pb-data-table label="Required Rule Sets" name="required-rule-sets" hide-caption
         .columns=${requiredColumns} .rows=${inForce.map(requiredRow)}
         row-header-column="0"></pb-data-table>`
-      : html`<p class="muted">No Rule Set is required yet.</p>`
-  }
-    ${
-      stages.length > 0
-        ? html`<h3>Announced stages</h3>
-        <pb-data-table label="Announced stages" name="announced-stages"
+      : html`<p class="muted">${
+          sets.length > 0
+            ? 'No Rule Set is required yet.'
+            : 'No policy applies to this repository.'
+        }</p>`
+  }${policiesLink(link)}`
+}
+
+export function announcedStages(sets: RequiredSet[]) {
+  const stages = stageRows(sets)
+  return stages.length > 0
+    ? html`<pb-data-table label="Announced stages" name="announced-stages" hide-caption
         .columns=${stageColumns} .rows=${stages}
         row-header-column="0"></pb-data-table>`
-        : nothing
-    }${policiesLink(link)}`
+    : undefined
 }

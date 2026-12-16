@@ -167,7 +167,7 @@ export function releaseTable(
         : 'No release has been recorded for this repository.'
     }></pb-empty-state>`
   }
-  return html`<pb-data-table .label=${label} .name=${overview ? 'release-overview' : 'release-history'} ?hide-caption=${overview} .columns=${overview ? overviewColumns : historyColumns}
+  return html`<pb-data-table .label=${label} .name=${overview ? 'release-overview' : 'release-history'} hide-caption .columns=${overview ? overviewColumns : historyColumns}
     .rows=${entries.map((entry) => releaseRow(entry, overview, history))} row-header-column="0"></pb-data-table>`
 }
 
