@@ -1,5 +1,10 @@
 import { type CSSResult, css, html, nothing } from 'lit'
-import { type CommitAttestation, getCommitDetail } from '../api/client'
+import {
+  type CommitAttestation,
+  type CommitPush,
+  getCommitDetail,
+  getCommitPushes,
+} from '../api/client'
 import { commitUrl } from '../commit-link'
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
@@ -13,6 +18,7 @@ import {
 } from '../components/repository-reference'
 import { reportedExecutionPoint } from '../reported-attestation'
 import { resultColumns, resultRow } from './attestation-results'
+import { commitPushes } from './commit-pushes'
 import { CockpitView } from './cockpit-view'
 import { type CommitOrigin, followHistoryBack, routeFor } from './router'
 
@@ -51,7 +57,12 @@ function attestationsByPoint(attestations: CommitAttestation[]) {
   return groups.values()
 }
 
-export class CommitView extends CockpitView<CommitAttestation[]> {
+interface CommitEvidence {
+  attestations: CommitAttestation[]
+  pushes: CommitPush[]
+}
+
+export class CommitView extends CockpitView<CommitEvidence> {
   static override properties = {
     repository: { attribute: false },
     commit: { attribute: false },
@@ -66,6 +77,8 @@ export class CommitView extends CockpitView<CommitAttestation[]> {
         :host { overflow-wrap: anywhere; }
         .execution-points h3 { margin-block-end: 0; }
         .execution-points ul { margin-block-start: var(--space-1); }
+        .push h3 { margin-block-end: 0; }
+        .push :is(ol, ul) { margin-block-start: var(--space-1); }
       }
     `,
   ]
@@ -74,18 +87,22 @@ export class CommitView extends CockpitView<CommitAttestation[]> {
   declare commit: string
   declare origin?: CommitOrigin
 
-  protected override read(signal: AbortSignal) {
-    return getCommitDetail(this.repository, this.commit, signal)
+  protected override async read(signal: AbortSignal) {
+    const [attestations, pushes] = await Promise.all([
+      getCommitDetail(this.repository, this.commit, signal),
+      getCommitPushes(this.repository, this.commit, signal),
+    ])
+    return { attestations, pushes }
   }
 
   protected override heading() {
     return 'Commit'
   }
 
-  protected override content(attestations?: CommitAttestation[]) {
+  protected override content(evidence?: CommitEvidence) {
     return html`
       ${this.backLink()}
-      ${attestations ? this.evidence(attestations) : nothing}
+      ${evidence ? this.evidence(evidence) : nothing}
     `
   }
 
@@ -105,7 +122,7 @@ export class CommitView extends CockpitView<CommitAttestation[]> {
     return html`<p><a href=${from} @click=${followHistoryBack}>Back to ${label}</a></p>`
   }
 
-  private evidence(attestations: CommitAttestation[]) {
+  private evidence({ attestations, pushes }: CommitEvidence) {
     const verified =
       commitUrl(this.repository, this.commit) &&
       attestations.some(
@@ -130,11 +147,12 @@ export class CommitView extends CockpitView<CommitAttestation[]> {
     ]
     return html`
       <pb-fact-strip .items=${facts}></pb-fact-strip>
+      ${commitPushes(this.repository, this.commit, pushes)}
       ${
-        attestations.length === 0
-          ? html`<pb-empty-state heading="Commit not found"
+        attestations.length > 0
+          ? this.attestations(attestations)
+          : html`<pb-empty-state heading=${pushes.length > 0 ? 'No attestations' : 'Commit not found'}
             message="No attestations match this repository and commit."></pb-empty-state>`
-          : this.attestations(attestations)
       }
     `
   }

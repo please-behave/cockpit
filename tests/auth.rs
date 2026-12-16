@@ -1698,6 +1698,95 @@ async fn browser_commit_detail_requires_session_and_validates_released_schema() 
     }
 }
 
+// @verifies REQ-0012, REQ-0013, REQ-0050.
+#[tokio::test]
+async fn browser_commit_pushes_require_session_and_validate_released_schema() {
+    let commit = "a".repeat(40);
+    let query = format!("repository=github.com%2Fteam%2Fapp&commit={commit}");
+    let body = json!([{
+        "received_at": "2026-12-01T10:00:00Z",
+        "sender": "workstation <b>ada</b>",
+        "truncated": null,
+        "pre_push": {
+            "id": "5f7ff5b5-1c85-4c80-bd0d-f9b0a38fdc6a",
+            "execution_points": ["pre-push"],
+            "overall": "PASS"
+        },
+        "ref_updates": [{
+            "ref": "refs/heads/main", "old": null, "new": commit,
+            "check": null
+        }],
+        "commits": [{
+            "commit": commit,
+            "runs": [{ "execution_point": "pre-commit", "count": 2, "not_passed": 1 }]
+        }]
+    }])
+    .to_string();
+    let upstream = body.clone();
+    let path = format!("/v1/commits/pushes?{query}");
+    let site = TestSite::start_with_ledger(Router::new().route(
+        "/v1/commits/pushes",
+        get(move |RawQuery(actual): RawQuery| async move {
+            match actual.as_deref() {
+                Some(actual) if actual == query => (StatusCode::OK, upstream),
+                Some(actual) if actual.starts_with("repository=unknown&commit=") => {
+                    (StatusCode::OK, "[]".into())
+                }
+                Some(actual) if actual.starts_with("repository=broken&commit=") => {
+                    (StatusCode::OK, r#"[{"received_at":"x"}]"#.into())
+                }
+                _ => (StatusCode::BAD_REQUEST, String::new()),
+            }
+        }),
+    ))
+    .await;
+    assert_api_error(
+        site.get(&path).send().await.unwrap(),
+        StatusCode::UNAUTHORIZED,
+        "unauthorized",
+    )
+    .await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+
+    for (path, expected) in [
+        (path, body.as_str()),
+        (
+            format!("/v1/commits/pushes?repository=unknown&commit={commit}"),
+            "[]",
+        ),
+    ] {
+        let response = site
+            .get(&path)
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_api_headers(&response);
+        assert_eq!(response.text().await.unwrap(), expected);
+    }
+    for (path, status, code) in [
+        (
+            format!("/v1/commits/pushes?repository=broken&commit={commit}"),
+            StatusCode::SERVICE_UNAVAILABLE,
+            "ledger_unavailable",
+        ),
+        (
+            "/v1/commits/pushes?repository=unknown".into(),
+            StatusCode::BAD_REQUEST,
+            "invalid_query",
+        ),
+    ] {
+        let response = site
+            .get(&path)
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap();
+        assert_api_error(response, status, code).await;
+    }
+}
+
 // @verifies REQ-0012, REQ-0013, REQ-0034.
 #[tokio::test]
 async fn browser_deployment_reads_require_session_and_preserve_ledger_pages() {

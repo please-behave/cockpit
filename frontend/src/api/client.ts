@@ -756,6 +756,34 @@ export function getCommitDetail(
   return read(`/v1/commits/detail?${query}`, signal, 'invalid_commit')
 }
 
+/** A push record states which commits a pre-push run sent out, not that the remote accepted them. */
+export interface CommitPush {
+  received_at: string
+  sender: string
+  /** Null for records whose truncation is unknown. */
+  truncated: boolean | null
+  pre_push: { id: string; execution_points: string[]; overall: Overall } | null
+  ref_updates: {
+    ref: string
+    old: string | null
+    new: string
+    check: { id: string; overall: Overall } | null
+  }[]
+  commits: {
+    commit: string
+    runs: { execution_point: string; count: number; not_passed: number }[]
+  }[]
+}
+
+export function getCommitPushes(
+  repository: string,
+  commit: string,
+  signal: AbortSignal,
+): Promise<CommitPush[]> {
+  const query = new URLSearchParams({ repository, commit })
+  return read(`/v1/commits/pushes?${query}`, signal, 'invalid_commit')
+}
+
 export function getRelease(
   repository: string,
   version: string,

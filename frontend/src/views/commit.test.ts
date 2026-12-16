@@ -1,7 +1,7 @@
-// @verifies REQ-0037, REQ-0038.
+// @verifies REQ-0037, REQ-0038, REQ-0050.
 import { afterEach, expect, test, vi } from 'vitest'
 import { respond, reviewTargets } from '../../../tools/preview/fixtures.mjs'
-import type { CommitAttestation } from '../api/client'
+import type { CommitAttestation, CommitPush } from '../api/client'
 import { CockpitApp } from '../components/app'
 import type { StatusPill } from '../components/pb-status-pill'
 import { verificationExplanations } from '../components/value-explanations'
@@ -23,7 +23,9 @@ afterEach(() => {
 
 async function open(page: string, origin?: string, data?: CommitAttestation[]) {
   const fetch = vi.fn(async (url: string) =>
-    Response.json(data ?? respond(url)!.body),
+    Response.json(
+      data && url.startsWith('/v1/commits/detail?') ? data : respond(url)!.body,
+    ),
   )
   vi.stubGlobal('fetch', fetch)
   window.history.replaceState(
@@ -49,13 +51,21 @@ async function open(page: string, origin?: string, data?: CommitAttestation[]) {
 
 test('reads the commit and shows verified links, all attestations and all results', async () => {
   const { root, facts, fetch } = await open(path)
-  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
     target,
-    expect.objectContaining({
-      credentials: 'same-origin',
-      mode: 'same-origin',
-    }),
-  )
+    `/v1/commits/pushes?${params}`,
+  ])
+  for (const [, init] of fetch.mock.calls as unknown as [
+    string,
+    RequestInit,
+  ][]) {
+    expect(init).toEqual(
+      expect.objectContaining({
+        credentials: 'same-origin',
+        mode: 'same-origin',
+      }),
+    )
+  }
   const github = facts
     .querySelector('pb-commit-link')!
     .shadowRoot!.querySelector('a')!
@@ -195,4 +205,169 @@ test('tells attestations of one execution point apart by their escaped context',
   expect(items[0]).toContain('· JDK 21')
   expect(items[1]).toContain(`· ${markup}`)
   expect(root.querySelector('img')).toBeNull()
+})
+
+const pushedPath = reviewTargets.commitPushed.slice(3)
+const pushedCommit = new URLSearchParams(pushedPath.split('?')[1]).get(
+  'commit',
+)!
+const pushes = respond(
+  `/v1/commits/pushes?${new URLSearchParams({ repository, commit: pushedCommit })}`,
+)!.body as CommitPush[]
+
+function pushSections(root: ShadowRoot) {
+  return [...root.querySelectorAll<HTMLElement>('section.push')]
+}
+
+function commitLinks(section: Element) {
+  return [...section.querySelectorAll('pb-commit-link')].map(
+    (link) =>
+      link.shadowRoot!.querySelector('a[data-route]')?.getAttribute('href') ??
+      null,
+  )
+}
+
+test('shows no push section for a commit without push records', async () => {
+  const { root } = await open(path)
+  expect(pushSections(root)).toEqual([])
+  expect(root.textContent).not.toContain('pre-push run')
+})
+
+test('shows every push of the commit newest first, above the attestations, without claiming acceptance', async () => {
+  const { root } = await open(pushedPath)
+  const sections = pushSections(root)
+  expect(sections).toHaveLength(pushes.length)
+  expect(pushes.length).toBeGreaterThan(1)
+  expect(
+    sections.every(
+      (section) =>
+        section.compareDocumentPosition(
+          root.querySelector('.execution-points')!,
+        ) === Node.DOCUMENT_POSITION_FOLLOWING,
+    ),
+  ).toBe(true)
+  sections.forEach((section, index) => {
+    const text = (section.textContent ?? '').replace(/\s+/gu, ' ')
+    expect(text).toContain('Outgoing commits of a pre-push run by')
+    expect(text).toContain('Reported')
+    expect(text).toContain('Whether the remote accepted them is not recorded')
+    expect(text).not.toMatch(/\baccepted by\b/u)
+    expect(text).toContain(pushes[index]!.sender)
+    expect(
+      (section.querySelector('pb-relative-time') as { value?: string }).value,
+    ).toBe(pushes[index]!.received_at)
+  })
+})
+
+test('lists the outgoing commits in push order, marks the current one and links the others', async () => {
+  const { root } = await open(pushedPath)
+  pushSections(root).forEach((section, index) => {
+    const push = pushes[index]!
+    const items = [...section.querySelectorAll('ol > li')]
+    expect(items).toHaveLength(push.commits.length)
+    const current = push.commits.findIndex(
+      ({ commit }) => commit === pushedCommit,
+    )
+    expect(items.map((item) => item.getAttribute('aria-current'))).toEqual(
+      push.commits.map((_, at) => (at === current ? 'true' : null)),
+    )
+    expect(items[current]!.textContent).toContain('(this commit)')
+    expect(items[current]!.querySelector('pb-commit-link')).toBeNull()
+    const others = push.commits.filter(({ commit }) => commit !== pushedCommit)
+    expect(
+      items
+        .filter((_, at) => at !== current)
+        .map((item) => commitLinks(item)[0]),
+    ).toEqual(
+      others.map(
+        ({ commit }) =>
+          `/commits/detail?${new URLSearchParams({ repository, commit })}`,
+      ),
+    )
+  })
+})
+
+test('shows the run counts per execution point with the runs that did not pass', async () => {
+  const { root } = await open(pushedPath)
+  const [newest] = pushSections(root)
+  const push = pushes[0]!
+  const items = [...newest!.querySelectorAll('ol > li')].map((item) =>
+    item.textContent!.replace(/\s+/gu, ' '),
+  )
+  push.commits.forEach(({ runs }, index) => {
+    if (runs.length === 0) {
+      expect(items[index]).toContain('no linked runs')
+    }
+    for (const { execution_point, count, not_passed } of runs) {
+      expect(items[index]).toContain(
+        `${execution_point}: ${count} ${count === 1 ? 'run' : 'runs'}`,
+      )
+      expect(items[index]!.includes(`${not_passed} not passed`)).toBe(
+        not_passed > 0,
+      )
+    }
+  })
+  expect(
+    push.commits.some(({ runs }) => runs.some((run) => run.not_passed > 0)),
+  ).toBe(true)
+})
+
+test('links the pre-push run and the check at each tip, or says that there is none', async () => {
+  const { root } = await open(pushedPath)
+  pushSections(root).forEach((section, index) => {
+    const push = pushes[index]!
+    const prePush = [...section.querySelectorAll('p > a')].find(
+      (link) => link.textContent === 'Pre-push run',
+    )
+    if (push.pre_push) {
+      expect(prePush?.getAttribute('href')).toBe(
+        `/attestations/${push.pre_push.id}`,
+      )
+    } else {
+      expect(prePush).toBeUndefined()
+      expect(section.textContent).toContain('No pre-push run was reported')
+    }
+    const updates = [...section.querySelectorAll('ul > li')]
+    expect(updates).toHaveLength(push.ref_updates.length)
+    push.ref_updates.forEach((update, at) => {
+      const item = updates[at]!
+      expect(item.querySelector('code')?.textContent).toBe(update.ref)
+      const checkLink = item.querySelector(':scope > a')
+      if (update.check) {
+        expect(checkLink?.getAttribute('href')).toBe(
+          `/attestations/${update.check.id}`,
+        )
+        expect(
+          (item.querySelector('pb-status-pill') as StatusPill).status,
+        ).toBe(update.check.overall)
+      } else {
+        expect(checkLink).toBeNull()
+        expect(item.textContent).toContain('no check yet')
+      }
+    })
+  })
+  expect(pushes.some((push) => push.pre_push === null)).toBe(true)
+  expect(
+    pushes.some((push) => push.ref_updates.some(({ check }) => check === null)),
+  ).toBe(true)
+})
+
+test('notes a truncated record only when the record says so', async () => {
+  const { root } = await open(pushedPath)
+  const note = 'more outgoing commits than this record lists'
+  pushSections(root).forEach((section, index) => {
+    expect(section.textContent?.includes(note)).toBe(
+      pushes[index]!.truncated === true,
+    )
+  })
+  expect(pushes.some((push) => push.truncated)).toBe(true)
+})
+
+test('shows the push of a commit that has no attestations of its own', async () => {
+  const { root } = await open(reviewTargets.commitPushedOnce.slice(3))
+  expect(pushSections(root)).toHaveLength(1)
+  expect(root.querySelector('pb-empty-state')).toHaveProperty(
+    'heading',
+    'No attestations',
+  )
 })

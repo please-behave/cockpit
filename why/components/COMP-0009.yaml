@@ -5,7 +5,7 @@ scope:
   - "Lists the latest attestations and the repository dashboard with its refresh."
   - "Loads attestation history incrementally."
   - "Shows one attestation with its rules, verification and linked registered versions."
-  - "Shows the attestations and results associated with a commit."
+  - "Shows the attestations and results associated with a commit and the pushes that sent it out."
   - "Provides the base class that all views share for loading and error states."
 out_of_scope:
   - description: "Rule and rule set pages."
@@ -29,6 +29,7 @@ files:
   - frontend/src/repository-map-preview.ts
   - frontend/src/views/cockpit-view.ts
   - frontend/src/views/attestation-results.ts
+  - frontend/src/views/commit-pushes.ts
   - frontend/src/views/commit.ts
   - frontend/src/views/dashboard.ts
   - frontend/src/views/detail.ts

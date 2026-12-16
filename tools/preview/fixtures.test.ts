@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import type {
   Attestation,
   CommitAttestation,
+  CommitPush,
   Deployment,
   RegisteredRule,
   RegisteredRuleSet,
@@ -947,6 +948,64 @@ test('serves commit detail with direct and linked attestation results', () => {
   expect(body<CommitAttestation[]>(reviewTargets.commitUnknown)).toEqual([])
   expect(
     respond('/v1/commits/detail?repository=x&commit=malformed')?.status,
+  ).toBe(400)
+})
+
+test('serves the push records of a commit in the client shape', () => {
+  const objectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu
+  const detail = new URL(reviewTargets.commitPushed, 'https://preview.example')
+  const commit = detail.searchParams.get('commit')!
+  const pushes = body<CommitPush[]>(`/v1/commits/pushes${detail.search}`)
+  expect(pushes.length).toBeGreaterThan(1)
+  expect(pushes.length).toBeLessThanOrEqual(3)
+  expect(pushes.map(({ received_at }) => received_at)).toEqual(
+    pushes
+      .map(({ received_at }) => received_at)
+      .toSorted()
+      .reverse(),
+  )
+  for (const push of pushes) {
+    expect(isString(push.received_at) && isString(push.sender)).toBe(true)
+    expect([true, false, null]).toContain(push.truncated)
+    expect(push.commits.some((entry) => entry.commit === commit)).toBe(true)
+    for (const entry of push.commits) {
+      expect(entry.commit).toMatch(objectId)
+      for (const run of entry.runs) {
+        expect(run.count).toBeGreaterThan(0)
+        expect(isCount(run.not_passed)).toBe(true)
+        expect(run.not_passed).toBeLessThanOrEqual(run.count)
+      }
+    }
+    expect(push.ref_updates.length).toBeGreaterThan(0)
+    for (const update of push.ref_updates) {
+      expect(update.new).toMatch(objectId)
+      if (update.check) {
+        expect(
+          body<Attestation>(`/v1/attestations/${update.check.id}`),
+        ).toMatchObject({
+          commit: update.new,
+          overall: update.check.overall,
+        })
+      }
+    }
+    if (push.pre_push) {
+      expect(
+        body<Attestation>(`/v1/attestations/${push.pre_push.id}`),
+      ).toMatchObject({
+        execution_points: push.pre_push.execution_points,
+        overall: push.pre_push.overall,
+      })
+    }
+  }
+  expect(pushes.some((push) => push.pre_push === null)).toBe(true)
+  expect(pushes.some((push) => push.truncated === true)).toBe(true)
+  expect(
+    body<CommitPush[]>(
+      `/v1/commits/pushes?${new URL(reviewTargets.commitUnknown, 'https://preview.example').search.slice(1)}`,
+    ),
+  ).toEqual([])
+  expect(
+    respond('/v1/commits/pushes?repository=x&commit=malformed')?.status,
   ).toBe(400)
 })
 

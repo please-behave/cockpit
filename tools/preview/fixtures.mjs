@@ -659,6 +659,130 @@ details.set(verificationCommitAttestation.id, {
   results: verificationCommitEntry.results,
 })
 
+// A commit pushed twice: the newest push carries the pre-push run and failed local runs, the older one
+// has no pre-push run, was truncated and updated a second reference whose tip has no check yet.
+const pushCommitId = `c0ffee${'0'.repeat(34)}`
+const pushedCommit = (prefix) => `${prefix}${'1'.repeat(40 - prefix.length)}`
+const pushTipEntry = {
+  repository: commitRepository,
+  commit: pushCommitId,
+  points: ['check'],
+  overall: 'PASS',
+  results: verifiedResults,
+}
+const pushTipAttestation = summarize(pushTipEntry, uuid(10_001), now)
+const prePushEntry = {
+  repository: commitRepository,
+  commit: pushCommitId,
+  points: ['pre-push'],
+  overall: 'PASS',
+  results: verifiedResults.slice(0, 1),
+  sender: 'MacBook',
+}
+const prePushAttestation = summarize(
+  prePushEntry,
+  uuid(10_002),
+  now - 60 * 60 * 1000,
+)
+for (const [attestation, entry] of [
+  [pushTipAttestation, pushTipEntry],
+  [prePushAttestation, prePushEntry],
+]) {
+  details.set(attestation.id, { ...attestation, results: entry.results })
+}
+const pushRecords = [
+  {
+    received_at: new Date(now - 60 * 60 * 1000).toISOString(),
+    sender: 'MacBook',
+    truncated: false,
+    pre_push: {
+      id: prePushAttestation.id,
+      execution_points: prePushAttestation.execution_points,
+      overall: prePushAttestation.overall,
+    },
+    ref_updates: [
+      {
+        ref: 'refs/heads/main',
+        old: sha('9'),
+        new: pushCommitId,
+        check: { id: pushTipAttestation.id, overall: 'PASS' },
+      },
+    ],
+    commits: [
+      {
+        commit: pushedCommit('a1'),
+        runs: [
+          { execution_point: 'commit-msg', count: 1, not_passed: 0 },
+          { execution_point: 'pre-commit', count: 3, not_passed: 2 },
+        ],
+      },
+      {
+        commit: pushedCommit('b2'),
+        runs: [{ execution_point: 'pre-commit', count: 1, not_passed: 1 }],
+      },
+      { commit: pushedCommit('c3'), runs: [] },
+      {
+        commit: pushCommitId,
+        runs: [
+          { execution_point: 'commit-msg', count: 1, not_passed: 0 },
+          { execution_point: 'pre-commit', count: 1, not_passed: 0 },
+        ],
+      },
+    ],
+  },
+  {
+    received_at: new Date(now - 26 * 60 * 60 * 1000).toISOString(),
+    sender: 'MacBook',
+    truncated: true,
+    pre_push: null,
+    ref_updates: [
+      {
+        ref: 'refs/heads/main',
+        old: sha('9'),
+        new: pushCommitId,
+        check: { id: pushTipAttestation.id, overall: 'PASS' },
+      },
+      {
+        ref: 'refs/heads/topic/very-long-branch-name-that-has-to-wrap-on-narrow-screens',
+        old: null,
+        new: pushedCommit('d4'),
+        check: null,
+      },
+    ],
+    commits: [
+      {
+        commit: pushCommitId,
+        runs: [{ execution_point: 'pre-commit', count: 1, not_passed: 1 }],
+      },
+      { commit: pushedCommit('d4'), runs: [] },
+    ],
+  },
+]
+
+function commitPushes(params) {
+  const repository = params.get('repository')
+  const commit = params.get('commit')
+  if (
+    params.size !== 2 ||
+    !repository ||
+    repository.includes('\0') ||
+    !commit ||
+    !fullCommitId.test(commit)
+  ) {
+    return code(400, 'invalid_query')
+  }
+  return json(
+    200,
+    repository.toLowerCase() === commitRepository
+      ? pushRecords
+          .filter((record) =>
+            record.commits.some((entry) => entry.commit === commit),
+          )
+          .slice(0, 3)
+      : [],
+  )
+}
+
 function commitDetail(params) {
   const repository = params.get('repository')
   const commit = params.get('commit')
@@ -674,6 +798,8 @@ function commitDetail(params) {
   const matches = [
     directCommitAttestation,
     verificationCommitAttestation,
+    pushTipAttestation,
+    prePushAttestation,
     ...history,
   ].filter(
     (entry) =>
@@ -2648,6 +2774,9 @@ function fixtureResponse({ pathname, searchParams }) {
   if (pathname === '/v1/commits/detail') {
     return commitDetail(searchParams)
   }
+  if (pathname === '/v1/commits/pushes') {
+    return commitPushes(searchParams)
+  }
   if (pathname === '/v1/releases/detail') {
     return releaseDetail(searchParams)
   }
@@ -2808,6 +2937,8 @@ export const reviewTargets = {
   commit: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: commitId })}`,
   commitVerification: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: verificationCommitId })}`,
   commitUnknown: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: sha('f') })}`,
+  commitPushed: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: pushCommitId })}`,
+  commitPushedOnce: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: pushedCommit('a1') })}`,
   release: `/v1/releases/detail?${new URLSearchParams({ repository: releaseRepository, version: '2.0' })}`,
   attestation: `/v1/attestations/${uuid(130)}`,
   attestationPassed: fixtureTargets.details[1],

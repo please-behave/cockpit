@@ -102,3 +102,8 @@ contracts:
     document: policy-summary.md
     schema: policy-summary.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0049]
+  - id: CON-0022
+    name: Commit Pushes
+    document: commit-pushes.md
+    schema: commit-pushes.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0037, REQ-0050]

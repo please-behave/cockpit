@@ -196,6 +196,13 @@ const cases = [
     'Rule result rows that are verified, unregistered and mismatching',
   ],
   [
+    'Commit detail (pushes)',
+    reviewTargets.commitPushed.slice(3),
+    'pb-commit',
+    `.push li, .execution-points li, ${tableRows}`,
+    'Two push records with outgoing commits and reference updates, direct attestation entries and their rule result rows',
+  ],
+  [
     'Commit detail (unknown)',
     reviewTargets.commitUnknown.slice(3),
     'pb-commit',

@@ -1,0 +1,15 @@
+id: REQ-0050
+name: Browser Commit Push Read
+area: attestations
+description: >-
+  Cockpit serves the same-origin authenticated read of the push records that
+  contain a commit under CON-0022. It forwards the query to ledger:CON-0040,
+  validates the successful response against the released schema and forwards
+  its bytes unchanged. The read follows REQ-0012 and REQ-0013.
+rationale: >-
+  The commit page can show the push that sent a commit out, with the pre-push
+  run and the check at the pushed tip, through the cockpit origin.
+decisions:
+  - DEC-0001
+  - DEC-0023
+  - why:DEC-0047

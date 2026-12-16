@@ -11,16 +11,25 @@ description: >-
   their reported execution points, link each to its detail, add the reported
   context as escaped plain text to each link and show every result
   with the same rule, kind, status and verification presentation as REQ-0010,
-  so unverified results can be found on this page. A run with
+  so unverified results can be found on this page. Above the attestations,
+  a Push section for each push record of CON-0022, newest first, names the
+  sender and the received time and labels its commits as the outgoing commits
+  of a pre-push run, without stating that the remote accepted them. It lists
+  the outgoing commits in push order, marks the current commit and links each
+  other commit by DEC-0011, with the run count per execution point and how
+  many did not pass. It links the pre-push run to its detail or notes that
+  none was reported, shows each reference update with its new tip and the
+  check at the tip linked to its detail or "no check yet", and notes a record
+  that was truncated. Without a push record the section is absent. A run with
   neither a reported nor a linked commit has no commit detail link. An unmatched
-  pair shows an empty state. There is no separate navigation tab. An origin in
+  pair without push records shows an empty state. There is no separate navigation tab. An origin in
   the Attestations or repository views keeps its tab active and the return link
   follows browser history, including after reload. A direct open uses the
   Attestations tab and returns to the attestations list.
 rationale: >-
   Viewers can inspect the evidence for one commit, including local hook runs
-  linked to the commit after it was created.
+  linked to the commit after it was created and the pushes that sent it out.
 decisions:
   - DEC-0011
-  - why:DEC-0031
   - why:DEC-0034
+  - why:DEC-0047

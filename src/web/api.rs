@@ -47,6 +47,7 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
         .route("/v1/releases", get(release_history))
         .route("/v1/releases/detail", get(release_detail))
         .route("/v1/commits/detail", get(commit_detail))
+        .route("/v1/commits/pushes", get(commit_pushes))
         .route("/v1/deployments", get(deployments))
         .method_not_allowed_fallback(|| async { ApiError::MethodNotAllowed })
         .with_state(ledger)
@@ -371,6 +372,17 @@ async fn commit_detail(
 ) -> Result<Response, ApiError> {
     let body = ledger
         .commit_detail_response(&viewer.id, query.as_deref())
+        .await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn commit_pushes(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger
+        .commit_pushes_response(&viewer.id, query.as_deref())
         .await?;
     Ok(json_response(StatusCode::OK, body))
 }

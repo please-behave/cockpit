@@ -55,6 +55,8 @@ export const reviewTargets: {
   commit: string
   commitVerification: string
   commitUnknown: string
+  commitPushed: string
+  commitPushedOnce: string
   release: string
   releaseFilters: string
   releasesNoMatch: string
