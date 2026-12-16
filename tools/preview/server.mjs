@@ -17,6 +17,7 @@ const pages = new Map([
   ['/preview/repository-map', 'repository-map-preview.html'],
   ['/preview/needs-attention', 'needs-attention-preview.html'],
   ['/preview/status-pill', 'status-pill-preview.html'],
+  ['/preview/charts', 'charts-preview.html'],
 ])
 const reviewFiles = new Map([
   ['/preview/review', ['review.html', 'text/html; charset=utf-8']],

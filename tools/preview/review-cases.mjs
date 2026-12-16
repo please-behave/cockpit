@@ -483,6 +483,7 @@ const cases = [
     'All-clear message',
   ],
   ['Status pills', '/preview/status-pill', 'main', tableRows, 'Status labels'],
+  ['Charts', '/preview/charts', 'main', 'h2 ~ *', 'Charts with their tables'],
   [
     'Page not found',
     '/preview/unknown-page',

@@ -1,0 +1,56 @@
+import { html, render } from 'lit'
+import { chartFixtures } from '../../tools/preview/fixtures.mjs'
+import './components/pb-interval-timeline'
+import './components/pb-ranked-bars'
+import './components/pb-time-series'
+
+const { timeSeries, rankedBars, intervalTimeline } = chartFixtures
+
+const sections = [
+  [
+    'Time series',
+    [
+      timeSeries.typical,
+      timeSeries.line,
+      timeSeries.empty,
+      timeSeries.dense,
+    ].map(
+      (
+        chart,
+      ) => html`<pb-time-series .heading=${chart.heading} .start=${chart.start} .end=${chart.end}
+      .series=${chart.series} ?stacked=${chart.stacked} .forecastFrom=${chart.forecastFrom}
+      .valueLabel=${chart.valueLabel}></pb-time-series>`,
+    ),
+  ],
+  [
+    'Ranked bars',
+    [rankedBars.typical, rankedBars.empty, rankedBars.dense].map(
+      (
+        chart,
+      ) => html`<pb-ranked-bars .heading=${chart.heading} .items=${chart.items}
+      .labelHeading=${chart.labelHeading} .valueHeading=${chart.valueHeading}></pb-ranked-bars>`,
+    ),
+  ],
+  [
+    'Interval timeline',
+    [
+      intervalTimeline.typical,
+      intervalTimeline.empty,
+      intervalTimeline.dense,
+    ].map(
+      (
+        chart,
+      ) => html`<pb-interval-timeline .heading=${chart.heading} .start=${chart.start} .end=${chart.end}
+      .rows=${chart.rows} .labelHeading=${chart.labelHeading}></pb-interval-timeline>`,
+    ),
+  ],
+] as const
+
+render(
+  sections.map(
+    ([heading, charts]) =>
+      html`<section><h2>${heading}</h2>${charts}</section>`,
+  ),
+  document.querySelector('main')!,
+  { renderBefore: null },
+)

@@ -22,7 +22,9 @@ import {
   repositoryHealth,
 } from '../../frontend/src/repository-health'
 import { compareVersions } from '../../frontend/src/version-order'
+import { periodDays } from '../../frontend/src/charts'
 import {
+  chartFixtures,
   fixtureTargets,
   policyOwners,
   respond,
@@ -1681,4 +1683,27 @@ test('serves a policy summary in the ledger shape with filterable assignment cou
     )!.status,
   ).toBe(400)
   expect(respond('/v1/repositories/overview?outcome=met')!.status).toBe(400)
+})
+
+test('chart fixtures hold one value per day and cover typical, empty and dense data', () => {
+  const { timeSeries, rankedBars, intervalTimeline } = chartFixtures
+  for (const chart of Object.values(timeSeries)) {
+    const days = periodDays(chart.start, chart.end).length
+    for (const series of chart.series) {
+      expect(series.values).toHaveLength(days)
+    }
+  }
+  expect(timeSeries.empty.series).toEqual([])
+  expect(rankedBars.empty.items).toEqual([])
+  expect(intervalTimeline.empty.rows).toEqual([])
+  expect(
+    periodDays(timeSeries.dense.start, timeSeries.dense.end).length,
+  ).toBeGreaterThan(60)
+  expect(rankedBars.dense.items.length).toBeGreaterThan(20)
+  expect(intervalTimeline.dense.rows.length).toBeGreaterThan(20)
+  expect(
+    intervalTimeline.typical.rows
+      .flatMap((row) => row.intervals)
+      .some((interval) => interval.end === undefined),
+  ).toBe(true)
 })

@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => ({
               'repository-map-preview.html',
               'needs-attention-preview.html',
               'status-pill-preview.html',
+              'charts-preview.html',
             ]
           : ['index.html', 'sign-in.html'],
     },

@@ -1,0 +1,28 @@
+id: REQ-0051
+name: Shared Chart Components
+area: cockpit
+description: >-
+  Reports draw their charts with three shared components that follow the chart
+  display forms of the interface principles. A time series shows a quantity
+  per UTC day as lines, or as stacked areas when the parts add up to a whole,
+  with a labeled value axis, a day axis whose ticks fall on whole UTC days and
+  name the month at the first tick and at each month change, and a forecast
+  part drawn distinctly from the recorded part. Ranked bars sort the items by
+  value in descending order, with the label at the start of each bar, linked
+  where the item has a page, and the number at its end, in one palette token
+  unless a bar carries an outcome. An interval timeline gives each object a
+  row and each interval a segment on a shared day axis, in the token of its
+  state; an open interval reaches the end of the period with a marked end and
+  a forecast interval is drawn distinctly. Intervals are clipped to the
+  period. Each chart has a text title that states its question, hides its
+  drawing from assistive technology and comes with a table of the same data,
+  so that no value depends on color or hover. A chart without data shows its
+  title and a message instead. Colors come from design tokens, so both themes
+  and the print view apply, and the drawing fits the available width down to
+  320 CSS pixels and at 200 percent zoom.
+rationale: >-
+  The reports of why:DEC-0048 read the same way everywhere and stay usable
+  without the drawing.
+decisions:
+  - DEC-0019
+  - why:DEC-0048

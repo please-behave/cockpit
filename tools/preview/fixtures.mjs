@@ -3051,3 +3051,208 @@ export const statusPillLabels = [
   'API key',
   'FUTURE_STATUS_WITH_A_LONG_REPORTED_VALUE_THAT_NEEDS_TO_WRAP_IN_NARROW_COLUMNS',
 ]
+
+const chartDay = (offset) =>
+  new Date(Date.UTC(2026, 10, 20 + offset)).toISOString().slice(0, 10)
+
+/** A repeatable value between 0 and `range`, so dense chart fixtures stay stable. */
+const chartNoise = (seed, range) => Math.abs((seed * 7919) % 104_729) % range
+
+const denseRepositories = Array.from(
+  { length: 24 },
+  (_, index) => `github.com/acme/service-${String(index + 1).padStart(2, '0')}`,
+)
+
+/** Chart data in the shape of the chart components, with typical, empty and dense cases. */
+export const chartFixtures = {
+  timeSeries: {
+    typical: {
+      heading: 'Is compliance improving?',
+      start: chartDay(0),
+      end: chartDay(20),
+      forecastFrom: chartDay(17),
+      valueLabel: 'Repositories',
+      stacked: true,
+      series: [
+        ['met', 'Met', 'passed', (day) => 8 + Math.floor(day / 3)],
+        [
+          'failing',
+          'Failing',
+          'failed',
+          (day) => Math.max(1, 6 - Math.floor(day / 4)),
+        ],
+        ['exempt', 'Exempt', 'allowed', (day) => (day > 9 ? 2 : 1)],
+        ['no-evidence', 'No evidence', 'not-run', (day) => (day < 5 ? 3 : 1)],
+      ].map(([key, label, tone, value]) => ({
+        key,
+        label,
+        tone,
+        values: Array.from({ length: 21 }, (_, day) => value(day)),
+      })),
+    },
+    line: {
+      heading: 'How many hook runs did not pass?',
+      start: chartDay(0),
+      end: chartDay(13),
+      valueLabel: 'Runs',
+      stacked: false,
+      series: [
+        {
+          key: 'pre-commit',
+          label: 'pre-commit',
+          tone: 'warning',
+          values: [4, 6, 3, 8, 5, 2, 0, 1, 7, 9, 4, 3, 2, 5],
+        },
+        {
+          key: 'pre-push',
+          label: 'pre-push',
+          tone: 'failed',
+          values: [1, 0, 2, 1, 3, 0, 0, 0, 2, 1, 1, 0, 0, 1],
+        },
+      ],
+    },
+    empty: {
+      heading: 'Is compliance improving?',
+      start: chartDay(0),
+      end: chartDay(20),
+      valueLabel: 'Repositories',
+      stacked: true,
+      series: [],
+    },
+    dense: {
+      heading: 'Is compliance improving over the quarter?',
+      start: chartDay(0),
+      end: chartDay(89),
+      forecastFrom: chartDay(80),
+      valueLabel: 'Repositories',
+      stacked: true,
+      series: [
+        ['met', 'Met', 'passed', 900],
+        ['failing', 'Failing', 'failed', 140],
+        ['exempt', 'Exempt', 'allowed', 40],
+        ['no-evidence', 'No evidence', 'not-run', 60],
+      ].map(([key, label, tone, range], index) => ({
+        key,
+        label,
+        tone,
+        values: Array.from(
+          { length: 90 },
+          (_, day) => range / 2 + chartNoise(day * 4 + index + 1, range / 2),
+        ),
+      })),
+    },
+  },
+  rankedBars: {
+    typical: {
+      heading: 'Which rules fail most often?',
+      labelHeading: 'Rule',
+      valueHeading: 'Failures',
+      items: [
+        ['format', 'format · 2.1', 42],
+        ['lint', 'lint · 3.0', 87],
+        ['tests', 'tests · 1.4', 15],
+        ['licenses', 'licenses · 1.0', 3],
+        ['secrets', 'secrets · 4.2', 0],
+      ].map(([key, label, value]) => ({
+        key,
+        label,
+        href: `/rules/detail?rule=${key}`,
+        value,
+      })),
+    },
+    empty: {
+      heading: 'Which rules fail most often?',
+      labelHeading: 'Rule',
+      valueHeading: 'Failures',
+      items: [],
+    },
+    dense: {
+      heading: 'Which repositories have the most hook runs that did not pass?',
+      labelHeading: 'Repository',
+      valueHeading: 'Runs not passed',
+      items: denseRepositories.map((repository, index) => ({
+        key: repository,
+        label: repository,
+        href: `/repositories/detail?repository=${repository}`,
+        value: chartNoise(index + 3, 12_000),
+      })),
+    },
+  },
+  intervalTimeline: {
+    typical: {
+      heading: 'Since when does a repository fail?',
+      labelHeading: 'Repository',
+      start: chartDay(0),
+      end: chartDay(29),
+      rows: [
+        {
+          key: 'api',
+          label: 'github.com/acme/api',
+          href: '/repositories/detail?repository=github.com/acme/api',
+          intervals: [
+            {
+              start: chartDay(-5),
+              end: chartDay(4),
+              state: 'Failing',
+              tone: 'failed',
+            },
+            { start: chartDay(12), state: 'Failing', tone: 'failed' },
+          ],
+        },
+        {
+          key: 'web',
+          label: 'github.com/acme/web',
+          href: '/repositories/detail?repository=github.com/acme/web',
+          intervals: [
+            {
+              start: chartDay(3),
+              end: chartDay(10),
+              state: 'Exempt',
+              tone: 'allowed',
+            },
+            {
+              start: chartDay(26),
+              state: 'Failing',
+              tone: 'failed',
+              forecast: true,
+            },
+          ],
+        },
+        {
+          key: 'docs',
+          label: 'github.com/acme/docs',
+          intervals: [],
+        },
+      ],
+    },
+    empty: {
+      heading: 'Since when does a repository fail?',
+      labelHeading: 'Repository',
+      start: chartDay(0),
+      end: chartDay(29),
+      rows: [],
+    },
+    dense: {
+      heading: 'Which repositories were exempt this quarter?',
+      labelHeading: 'Repository',
+      start: chartDay(0),
+      end: chartDay(89),
+      rows: denseRepositories.map((repository, index) => ({
+        key: repository,
+        label: repository,
+        intervals: [0, 1, 2].map((part) => {
+          const start = part * 30 + chartNoise(index * 3 + part + 1, 12)
+          const length = 2 + chartNoise(index * 5 + part + 2, 14)
+          const open = part === 2 && index % 3 === 0
+          return {
+            start: chartDay(start),
+            ...(open ? {} : { end: chartDay(start + length) }),
+            state: part === 1 ? 'Waived' : 'Lenient',
+            tone: part === 1 ? 'warning' : 'allowed',
+            ...(part === 2 && index % 4 === 1 ? { forecast: true } : {}),
+          }
+        }),
+      })),
+    },
+  },
+}

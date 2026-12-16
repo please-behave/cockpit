@@ -9,6 +9,16 @@
   ],
   "ignoreIssues": {
     // tools/preview/review.test.ts lies outside this npm package and asserts that the review manifest covers every pattern.
-    "src/views/router.ts": ["exports"]
-  }
+    "src/views/router.ts": ["exports"],
+    // The shared chart components have no view until the report pages (please-behave/cockpit#404) use them; remove this entry then.
+    "src/{charts,components/chart-element,components/pb-interval-timeline,components/pb-ranked-bars,components/pb-time-series}.ts": [
+      "files"
+    ]
+  },
+  "ignoreDependencies": [
+    // Scales and ticks of the chart components, unused in production until please-behave/cockpit#404.
+    "d3-scale",
+    // Stacks and paths of the chart components, unused in production until please-behave/cockpit#404.
+    "d3-shape"
+  ]
 }

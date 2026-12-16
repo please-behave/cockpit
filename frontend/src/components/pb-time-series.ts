@@ -1,0 +1,223 @@
+import { css, html, svg } from 'lit'
+import { area, line } from 'd3-shape'
+import {
+  columnShares,
+  dayScale,
+  dayTicks,
+  formatValue,
+  periodDays,
+  stackSeries,
+  utcDay,
+  valueScale,
+  type Series,
+} from '../charts'
+import type { DataTableColumn, DataTableRow } from './pb-data-table'
+import { dateMarkup } from './pb-date'
+import {
+  ChartElement,
+  characterWidth,
+  dayAxis,
+  legend,
+  rootFontSize,
+  tickCount,
+  type LegendEntry,
+} from './chart-element'
+
+/** A quantity per UTC day as lines, or as stacked areas when the parts add up to a whole. */
+export class TimeSeries extends ChartElement {
+  static override properties = {
+    ...ChartElement.properties,
+    start: { type: String },
+    end: { type: String },
+    series: { attribute: false },
+    stacked: { type: Boolean },
+    forecastFrom: { type: String, attribute: 'forecast-from' },
+    valueLabel: { type: String, attribute: 'value-label' },
+  }
+
+  static override styles = [
+    ChartElement.styles,
+    css`
+      @layer components {
+        .line {
+          fill: none;
+          stroke: var(--tone);
+          stroke-width: 2;
+          stroke-linejoin: round;
+        }
+
+        .point { fill: var(--tone); }
+        .area { fill: var(--tone); fill-opacity: 0.85; }
+        .area.forecast { fill-opacity: 0.35; }
+        .line.forecast { stroke-dasharray: 5 4; }
+
+        .forecast-mark {
+          stroke: var(--text-muted);
+          stroke-dasharray: 3 3;
+        }
+      }
+    `,
+  ]
+
+  /** First calendar date of the period. */
+  declare start: string
+  /** Last calendar date of the period, included. */
+  declare end: string
+  declare series: readonly Series[]
+  declare stacked: boolean
+  /** First day that holds forecast values, if any. */
+  declare forecastFrom?: string
+  /** Names the quantity on the value axis, such as "Repositories". */
+  declare valueLabel: string
+
+  constructor() {
+    super()
+    this.start = ''
+    this.end = ''
+    this.series = []
+    this.stacked = false
+    this.valueLabel = ''
+  }
+
+  private get days() {
+    return this.start && this.end ? periodDays(this.start, this.end) : []
+  }
+
+  /** Index of the first forecast day, or the day count without forecast. */
+  private forecastIndex(days: readonly string[]) {
+    const index = this.forecastFrom ? days.indexOf(this.forecastFrom) : -1
+    return index === -1 ? days.length : index
+  }
+
+  protected override get empty() {
+    return this.days.length === 0 || this.series.length === 0
+  }
+
+  private legendEntries(): LegendEntry[] {
+    const entries: LegendEntry[] = this.series.map(({ label, tone }) => ({
+      label,
+      tone,
+    }))
+    if (this.forecastIndex(this.days) < this.days.length) {
+      entries.push({ label: 'Forecast', tone: 'not-run', forecast: true })
+    }
+    return entries
+  }
+
+  protected override renderChart() {
+    const { width } = this
+    const rem = rootFontSize()
+    const { days } = this
+    const forecast = this.forecastIndex(days)
+    const layers = this.stacked
+      ? stackSeries(this.series, days.length)
+      : this.series.map((entry) =>
+          days.map((_, day): [number, number] => [0, entry.values[day] ?? 0]),
+        )
+    const maximum = Math.max(0, ...layers.flat().map(([, upper]) => upper))
+    const plotHeight = rem * 12
+    const top = rem * 1.5
+    const bottom = top + plotHeight
+    const y = valueScale(maximum, [bottom, top])
+    const valueTicks = y.ticks(4)
+    const labelWidth =
+      Math.max(...valueTicks.map((tick) => formatValue(tick).length)) *
+      characterWidth *
+      rem *
+      0.75
+    const left = labelWidth + rem * 0.75
+    const right = width - rem
+    const scale = dayScale(this.start, this.end, [left, right])
+    const x = (day: string) => scale(utcDay(day))
+    const ticks = dayTicks(this.start, this.end, tickCount(right - left, rem))
+    const height = bottom + rem * 3
+    const segments = [
+      ...(forecast > 0 ? [{ from: 0, to: forecast - 1, forecast: false }] : []),
+      ...(forecast < days.length
+        ? [
+            {
+              from: Math.max(forecast - 1, 0),
+              to: days.length - 1,
+              forecast: true,
+            },
+          ]
+        : []),
+    ]
+    const marks = layers.map((layer, index) => {
+      const tone = this.series[index]?.tone ?? 'neutral'
+      return segments.map(({ from, to, forecast: isForecast }) => {
+        const indices = days.map((_, day) => day).slice(from, to + 1)
+        const path = this.stacked
+          ? area<number>()
+              .x((day) => x(days[day] ?? this.start))
+              .y0((day) => y(layer[day]?.[0] ?? 0))
+              .y1((day) => y(layer[day]?.[1] ?? 0))(indices)
+          : line<number>()
+              .x((day) => x(days[day] ?? this.start))
+              .y((day) => y(layer[day]?.[1] ?? 0))(indices)
+        const kind = this.stacked ? 'area' : 'line'
+        return svg`<path class="${kind} tone-${tone} ${isForecast ? 'forecast' : ''}" d=${path ?? ''}></path>`
+      })
+    })
+    const points =
+      days.length === 1 && !this.stacked
+        ? layers.map(
+            (layer, index) =>
+              svg`<circle class="point tone-${this.series[index]?.tone ?? 'neutral'}" cx=${x(this.start)} cy=${y(layer[0]?.[1] ?? 0)} r=${rem * 0.25}></circle>`,
+          )
+        : []
+    // The forecast part starts where the recorded part ends, so the mark sits on the last recorded day.
+    const forecastDay =
+      forecast < days.length ? days[Math.max(forecast - 1, 0)] : undefined
+    return html`${legend(this.legendEntries())}<svg aria-hidden="true" width=${width} height=${height} viewBox="0 0 ${width} ${height}">
+      <text x="0" y=${rem * 0.75}>${this.valueLabel}</text>
+      ${valueTicks.map(
+        (tick) => svg`
+          <line class="grid" x1=${left} x2=${right} y1=${y(tick)} y2=${y(tick)}></line>
+          <text x=${left - rem * 0.5} y=${y(tick)} dy="0.35em" text-anchor="end">${formatValue(tick)}</text>`,
+      )}
+      ${dayAxis({ ticks, x, range: [left, right], top, bottom, rem })}
+      ${marks}
+      ${points}
+      ${
+        forecastDay
+          ? svg`<line class="forecast-mark" x1=${x(forecastDay)} x2=${x(forecastDay)} y1=${top - rem * 0.5} y2=${bottom}></line>
+            ${
+              right - x(forecastDay) < rem * 4.5
+                ? svg`<text x=${right} y=${top - rem * 0.25} text-anchor="end">Forecast</text>`
+                : svg`<text x=${x(forecastDay) + rem * 0.25} y=${top - rem * 0.25}>Forecast</text>`
+            }`
+          : ''
+      }
+      <line class="axis" x1=${left} x2=${right} y1=${bottom} y2=${bottom}></line>
+      <text x=${right} y=${bottom + rem * 2.4} text-anchor="end">Day (UTC)</text>
+    </svg>`
+  }
+
+  protected override renderTable() {
+    const { days } = this
+    const forecast = this.forecastIndex(days)
+    const hasForecast = forecast < days.length
+    const valueColumns = this.series.length + (hasForecast ? 1 : 0)
+    const [dayShare = 100, ...shares] = columnShares(25, valueColumns)
+    const columns: DataTableColumn[] = [
+      { label: 'Day', share: dayShare, overflow: 'wrap' },
+      ...this.series.map((entry, index) => ({
+        label: entry.label,
+        share: shares[index] ?? 0,
+      })),
+      ...(hasForecast ? [{ label: 'Kind', share: shares.at(-1) ?? 0 }] : []),
+    ]
+    const rows: DataTableRow[] = days.map((day, index) => ({
+      key: day,
+      cells: [
+        dateMarkup(day),
+        ...this.series.map((entry) => formatValue(entry.values[index] ?? 0)),
+        ...(hasForecast ? [index < forecast ? 'Recorded' : 'Forecast'] : []),
+      ],
+    }))
+    return this.dataTable(columns, rows)
+  }
+}
+
+customElements.define('pb-time-series', TimeSeries)

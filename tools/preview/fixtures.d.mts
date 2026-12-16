@@ -1,3 +1,5 @@
+import type { Interval, RankedItem, Series } from '../../frontend/src/charts'
+
 export function respond(
   target: string,
 ):
@@ -96,4 +98,37 @@ export const fixtureTargets: {
   ruleSetCompliance: string[]
   details: string[]
   ruleDetails: string[]
+}
+
+interface ChartCases<Case> {
+  typical: Case
+  empty: Case
+  dense: Case
+}
+
+interface TimeSeriesCase {
+  heading: string
+  start: string
+  end: string
+  forecastFrom?: string
+  valueLabel: string
+  stacked: boolean
+  series: Series[]
+}
+
+export const chartFixtures: {
+  timeSeries: ChartCases<TimeSeriesCase> & { line: TimeSeriesCase }
+  rankedBars: ChartCases<{
+    heading: string
+    labelHeading: string
+    valueHeading: string
+    items: RankedItem[]
+  }>
+  intervalTimeline: ChartCases<{
+    heading: string
+    labelHeading: string
+    start: string
+    end: string
+    rows: { key: string; label: string; href?: string; intervals: Interval[] }[]
+  }>
 }
