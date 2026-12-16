@@ -7,6 +7,7 @@ import type {
 } from '../api/client'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
+import { dateMarkup } from '../components/pb-date'
 import { counted, keepTogether } from '../line-breaks'
 import { outcomeLabels, sourceLink } from './policy-source'
 import { assignmentListPath, ruleSetPath } from './router'
@@ -84,9 +85,7 @@ function nextStage({
   ready,
   not_ready,
 }: NonNullable<PolicyAssignment['next']>) {
-  return keepTogether(
-    `${minimum_version} from ${date}: ${counted(ready, 'ready')}, ${counted(not_ready, 'not ready')}`,
-  )
+  return html`${keepTogether(`${minimum_version} ·`)} ${dateMarkup(date)}${keepTogether(`: ${counted(ready, 'ready')}, ${counted(not_ready, 'not ready')}`)}`
 }
 
 function assignmentRow(policy: PolicyCompliance, entry: PolicyAssignment) {
@@ -97,7 +96,7 @@ function assignmentRow(policy: PolicyCompliance, entry: PolicyAssignment) {
       html`<a data-route href=${ruleSetPath(entry.set)}>${entry.set.id}</a>`,
       entry.classes.join(', '),
       stage
-        ? keepTogether(`${stage.minimum_version} since ${stage.date}`)
+        ? html`${keepTogether(`${stage.minimum_version} ·`)} ${dateMarkup(stage.date)}`
         : 'None yet',
       String(entry.repositories),
       outcomesCell(policy, entry),

@@ -16,6 +16,8 @@ import type {
 } from '../api/client'
 import { CockpitApp } from '../components/app'
 import type { CommitLink } from '../components/pb-commit-link'
+import type { CalendarDate } from '../components/pb-date'
+import type { Tooltip } from '../components/pb-tooltip'
 import type { DataTable } from '../components/pb-data-table'
 import type { RelativeTime } from '../components/pb-relative-time'
 import {
@@ -171,6 +173,7 @@ test.each([
       '1.11',
       '1.9',
       '1.8',
+      '1.7.0-release-candidate-2026.09.14-build.4711+retention-audit-hotfix',
     ])
     expect(versions[0]!.getAttribute('href')).toBe(
       releasePath(repository, '2.0'),
@@ -179,13 +182,13 @@ test.each([
       rows.map(
         (row) => row.querySelector<StatusPill>('pb-status-pill')!.status,
       ),
-    ).toEqual(['PASS', 'ERROR', 'PASS', 'No evidence'])
+    ).toEqual(['PASS', 'ERROR', 'PASS', 'No evidence', 'No evidence'])
     expect(
       rows.map(
         (row) =>
           row.querySelector<RuleSetSummary>('pb-rule-set-summary')!.sets.length,
       ),
-    ).toEqual([2, 0, 0, 0])
+    ).toEqual([2, 0, 0, 0, 0])
     const commit = rows[0]!.querySelector<CommitLink>('td pb-commit-link')!
     await commit.updateComplete
     expect(commit.commit).toMatch(/^[0-9a-f]{40}$/u)
@@ -302,7 +305,7 @@ test('shows each current target with its release or commit and reported evidence
   ]
   const headings = rows.map((row) => row.cells[0]!.textContent?.trim())
   expect(new Set(headings).size).toBe(rows.length)
-  expect(headings).toContain('github.com/acme/infrastructure · production')
+  expect(headings).toContain('infrastructure · production')
   expect(
     new Set(
       rows.map(
@@ -310,7 +313,7 @@ test('shows each current target with its release or commit and reported evidence
       ),
     ),
   ).toEqual(new Set(['ERROR', 'release not recorded', 'No evidence', 'PASS']))
-  expect(headings[0]).toBe('github.com/acme/infrastructure · rollback')
+  expect(headings[0]).toBe('infrastructure · rollback')
   const exceptions = rows.filter(
     (row) => row.querySelector<StatusPill>('pb-status-pill')?.status !== 'PASS',
   )
@@ -341,8 +344,7 @@ test('shows each current target with its release or commit and reported evidence
     [],
   )
 
-  const production =
-    rows[headings.indexOf('github.com/acme/infrastructure · production')]
+  const production = rows[headings.indexOf('infrastructure · production')]
   const version = production!.querySelector('a')!
   expect(version.textContent).toBe('2.0')
   expect(version.getAttribute('href')).toBe(releasePath(repository, '2.0'))
@@ -418,7 +420,7 @@ test('lists exactly the repository’s non-archived rules that belong to no Rule
     [...cells.querySelectorAll('thead button')].map((button) =>
       button.textContent?.trim(),
     ),
-  ).toEqual(['Rule', 'Kind', 'Owner', 'Description'])
+  ).toEqual(['Rule', 'Kind', 'Description'])
   const rows = [...cells.querySelectorAll('tbody tr')]
   expect(rows.map((row) => row.querySelector('a')?.textContent)).toEqual(
     shown.map((rule) => `${rule.name}\u00a0·\u00a0${rule.version}`),
@@ -723,7 +725,7 @@ function chips(root: ShadowRoot) {
           ),
           icon: chip.querySelector('pb-icon')?.getAttribute('name'),
           detail: [...chip.querySelectorAll('[slot="detail"]')].map((element) =>
-            collapse(element.textContent),
+            collapse(shownText(element)),
           ),
         } satisfies Chip,
       ],
@@ -1041,11 +1043,32 @@ function policyTable(root: ShadowRoot, name: string) {
   return root.querySelector<DataTable>(`pb-data-table[name="${name}"]`)
 }
 
+/** The text a viewer reads: a calendar date shows as its relative value, not its popup. */
+function shownText(node: Node): string {
+  if (node instanceof Element && node.localName === 'pb-date') {
+    return node.shadowRoot!.querySelector('time')?.textContent ?? ''
+  }
+  return [...node.childNodes]
+    .map((child) =>
+      child.nodeType === Node.TEXT_NODE ? child.textContent : shownText(child),
+    )
+    .join('')
+}
+
+async function datesRendered(root: ParentNode) {
+  await Promise.all(
+    [...root.querySelectorAll<CalendarDate>('pb-date')].map(
+      (date) => date.updateComplete,
+    ),
+  )
+}
+
 async function tableRows(table: DataTable) {
   await table.updateComplete
+  await datesRendered(table.shadowRoot!)
   return [...table.shadowRoot!.querySelectorAll('tbody tr')].map((row) =>
     [...row.querySelectorAll('th, td')].map((cell) =>
-      collapse(cell.textContent),
+      collapse(shownText(cell)),
     ),
   )
 }
@@ -1059,7 +1082,7 @@ test('shows each required set with its minimum, source, bound version and outcom
   )
   const table = policyTable(root, 'required-rule-sets')!
   const rows = await tableRows(table)
-  expect(rows.map(([set, , , , , outcome]) => [set, outcome])).toEqual([
+  expect(rows.map(([set, outcome]) => [set, outcome])).toEqual([
     ['baseline', 'Met'],
     ['security', 'Outdated'],
     ['release', 'Failing: lint 1.1 FAIL, audit 1.0 ERROR'],
@@ -1070,27 +1093,49 @@ test('shows each required set with its minimum, source, bound version and outcom
     .root
   expect(
     (await tableRows(policyTable(waived, 'required-rule-sets')!)).map(
-      ([set, , , , , outcome]) => [set, outcome],
+      ([set, outcome]) => [set, outcome],
     ),
   ).toEqual([
     ['retention', 'Missing'],
     [
       'licensing',
-      'Waived: Vendored component is replaced in the next quarter. Expires 2027-01-31, not ready for the stage then in force',
+      'Waived: Vendored component is replaced in the next quarter. Expires in 46 days, not ready for the stage then in force',
     ],
     [
       'privacy',
-      'Waived: Covered by the audit of the parent project. Expires 2027-06-30, ready for the stage then in force',
+      'Waived: Covered by the audit of the parent project. Expires in 196 days, ready for the stage then in force',
     ],
   ])
-  expect(rows[0]).toEqual([
-    'baseline',
-    '2.0',
-    '2026-12-01',
-    'github.com/acme/governance/policies/release checks/policy.toml · version 3',
-    '2.1',
-    'Met',
+  expect(table.columns.map(({ label }) => label)).toEqual([
+    'Rule Set',
+    'Outcome',
+    'Bound',
+    'Minimum',
+    'In force since',
+    'Source',
   ])
+  expect(table.columns.reduce((sum, { share }) => sum + share, 0)).toBe(100)
+  expect(rows).toContainEqual([
+    'baseline',
+    'Met',
+    '2.1',
+    '2.0',
+    '15 days ago',
+    'acme/governance · version 3',
+  ])
+  expect(rows.map(([, , , , since]) => since)).toEqual([
+    '15 days ago',
+    '45 days ago',
+    'yesterday',
+    '106 days ago',
+    'today',
+  ])
+  const source = table.shadowRoot!.querySelector<Tooltip>(
+    'tbody tr:first-child td:last-child pb-tooltip',
+  )!
+  expect(source.description).toBe(
+    'github.com/acme/governance/policies/release checks/policy.toml on governance/main',
+  )
   expect(table.shadowRoot!.querySelector('img')).toBeNull()
   const link = table.shadowRoot!.querySelector<HTMLAnchorElement>(
     'tbody tr:first-child td a',
@@ -1104,10 +1149,30 @@ test('shows each required set with its minimum, source, bound version and outcom
 test('lists announced stages with their readiness, including a set that is not yet required', async () => {
   const { root } = await open(repositoryPath(repository))
   expect(await tableRows(policyTable(root, 'announced-stages')!)).toEqual([
-    ['baseline', '2027-01-01', '3.0', 'Ready'],
-    ['baseline', '2027-04-01', '4.0', 'Not ready'],
-    ['upcoming', '2027-02-01', '1.0', 'Not ready'],
+    ['baseline · 3.0', 'in 16 days', 'Ready'],
+    ['baseline · 4.0', 'in 106 days', 'Not ready'],
+    ['upcoming · 1.0', 'tomorrow', 'Not ready'],
   ])
+  const table = policyTable(root, 'announced-stages')!
+  expect(table.columns.map(({ label }) => label)).toEqual([
+    'Stage',
+    'From',
+    'Ready',
+  ])
+  expect(table.columns.reduce((sum, { share }) => sum + share, 0)).toBe(100)
+  const [stage] = table.shadowRoot!.querySelectorAll<HTMLAnchorElement>(
+    'tbody tr:first-child a',
+  )
+  expect(stage!.getAttribute('href')).toBe(
+    ruleSetPath({
+      source: 'github.com/please-behave/rules',
+      path: 'sets/baseline',
+      id: 'baseline',
+    }),
+  )
+  expect(
+    table.shadowRoot!.querySelector('tbody tr:first-child .muted')?.textContent,
+  ).toBe('Ready')
   const required = await tableRows(policyTable(root, 'required-rule-sets')!)
   expect(required.some(([set]) => set === 'upcoming')).toBe(false)
 })
@@ -1195,26 +1260,26 @@ test('still shows the policy state of an ignored repository', async () => {
 // @verifies REQ-0042, REQ-0019. A hint is no finding and shows in the Policy chip, not in the Health detail.
 test.each([
   ['policy-missing', 'Not met', 'cross', 'Policy: security missing.'],
-  ['policy-stage-soon', 'At risk', 'warning', 'Stage takes effect on'],
-  ['policy-waiver-soon', 'At risk', 'warning', 'Waiver expires on'],
+  ['policy-stage-soon', 'At risk', 'warning', 'Stage takes effect in 10 days'],
+  ['policy-waiver-soon', 'At risk', 'warning', 'Waiver expires in 20 days'],
   [
     'policy-waived',
     'Waived',
     'sliders',
-    '1 Rule Set waived, the earliest waiver expires on 2027-01-31.',
+    '1 Rule Set waived, the earliest waiver expires in 46 days.',
   ],
   ['policy-met', 'Met', undefined, 'Every required Rule Set is met.'],
   [
     'policy-stage-ready',
     'None',
     undefined,
-    'No policy stage is in force; the first stage takes effect on',
+    'No policy stage is in force; the first stage takes effect in 10 days.',
   ],
   [
     'policy-stage-later',
     'None',
     undefined,
-    'No policy stage is in force; the first stage takes effect on',
+    'No policy stage is in force; the first stage takes effect in 45 days.',
   ],
   ['archived', 'None', undefined, 'No policy stage is in force.'],
 ] as const)(

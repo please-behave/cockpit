@@ -19,7 +19,8 @@ description: >-
   of REQ-0046; none sits in the header or between it and the first section. Its Local rules section follows
   and lists the rules registered with this repository as their source that
   belong to no Rule Set and are not archived, in one table with the
-  Rule, Kind, Owner and Description columns of the Rules view in REQ-0026.
+  Rule, Kind and Description columns of the Rules view in REQ-0026; the owner
+  is always this repository and not repeated.
   It reads all pages of CON-0004 and selects the rules by the canonical
   repository name. The table can be sorted by every column under REQ-0018.
   Without local rules the section shows one muted line that says so. Its Releases
@@ -30,7 +31,8 @@ description: >-
   Its header, with the status chips and the Archived chip, follows REQ-0042.
   The Deployments section reads all pages of current deployments through
   CON-0013 filtered by the exact canonical name. Its table shows one row per
-  target owner and name, using the reference, release link when recorded, receipt
+  target owner and name, with the target in the shortened form of REQ-0017 and
+  its full name in a popup, using the reference, release link when recorded, receipt
   time, reported evidence status, sender with its authentication method and Rule
   Set summary of REQ-0034.
   Rows needing attention appear first and healthy rows are muted. The section

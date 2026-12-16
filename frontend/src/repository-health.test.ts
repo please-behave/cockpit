@@ -1,6 +1,8 @@
+import { render } from 'lit'
 import { expect, test } from 'vitest'
 import { fixtureTargets, respond } from '../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview, RepositoryOverviewEntry } from './api/client'
+import type { CalendarDate } from './components/pb-date'
 import {
   dashboardHealth,
   hasPolicyFinding,
@@ -259,11 +261,21 @@ test('states the policy state of a repository with a Rule Set in force', () => {
 })
 
 /** The hint of REQ-0019 as the detail of the At risk chip. */
-function hinted(changed: RepositoryOverviewEntry) {
+async function hinted(changed: RepositoryOverviewEntry) {
   const now = new Date()
-  return policyChipValue(changed, now) === 'at-risk'
-    ? policyChipDetail(changed, now).slice(0, -1)
-    : undefined
+  if (policyChipValue(changed, now) !== 'at-risk') {
+    return
+  }
+  const host = document.createElement('div')
+  document.body.append(host)
+  render(policyChipDetail(changed, now), host)
+  const dates = [...host.querySelectorAll<CalendarDate>('pb-date')]
+  await Promise.all(dates.map((date) => date.updateComplete))
+  for (const date of dates) {
+    date.replaceWith(date.shadowRoot!.querySelector('time')!.textContent!)
+  }
+  host.remove()
+  return host.textContent.slice(0, -1)
 }
 
 const inDays = (days: number) =>
@@ -273,19 +285,19 @@ const inDays = (days: number) =>
 test.each([
   [
     'stage-soon',
-    'Stage takes effect on',
+    'Stage takes effect in\u00a010\u00a0days',
     ': baseline outdated and 1\u00a0more',
   ],
-  ['waiver-soon', 'Waiver expires on', ': security failing'],
+  ['waiver-soon', 'Waiver expires in\u00a020\u00a0days', ': security failing'],
   ['stage-later', undefined, ''],
   ['stage-ready', undefined, ''],
   ['met', undefined, ''],
-] as const)('hints at the upcoming change of %s', (name, start, end) => {
+] as const)('hints at the upcoming change of %s', async (name, start, end) => {
   const fixture = overview.repositories.find(
     (repository) => repository.repository === `github.com/acme/policy-${name}`,
   )!
-  const hint = hinted(fixture)
-  expect(hint).toBe(start && `${start} ${fixture.policy_next?.date}${end}`)
+  const hint = await hinted(fixture)
+  expect(hint).toBe(start && `${start}${end}`)
   expect(repositoryHealth(fixture)).toBe('passed')
   expect(hasPolicyFinding(fixture)).toBe(false)
 })
@@ -296,7 +308,7 @@ test.each([
   [0, true],
   [30, true],
   [31, false],
-] as const)('hints at a change %i days ahead: %s', (days, isHinted) => {
+] as const)('hints at a change %i days ahead: %s', async (days, isHinted) => {
   const next = {
     date: inDays(days),
     outcome: 'missing' as const,
@@ -308,22 +320,22 @@ test.each([
     ],
   }
   expect(
-    hinted({ ...entry, policy: null, policy_next: next }) !== undefined,
+    (await hinted({ ...entry, policy: null, policy_next: next })) !== undefined,
   ).toBe(isHinted)
 })
 
 // @verifies REQ-0019. A waived set is no reason and a waived outcome is no hint.
-test('hints at no change that is waived or lists no unmet set', () => {
+test('hints at no change that is waived or lists no unmet set', async () => {
   const next = {
     date: inDays(5),
     outcome: 'waived' as const,
     reasons: [],
   }
-  expect(hinted({ ...entry, policy_next: next })).toBeUndefined()
+  expect(await hinted({ ...entry, policy_next: next })).toBeUndefined()
   expect(
-    hinted({ ...entry, policy_next: { ...next, outcome: 'missing' } }),
+    await hinted({ ...entry, policy_next: { ...next, outcome: 'missing' } }),
   ).toBeUndefined()
-  expect(hinted({ ...entry, policy_next: null })).toBeUndefined()
+  expect(await hinted({ ...entry, policy_next: null })).toBeUndefined()
 })
 
 const unmet = {

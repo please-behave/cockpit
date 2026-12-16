@@ -6,25 +6,32 @@ description: >-
   to this repository from when, and what it does not meet yet. It reads the
   repository's required Rule Sets from CON-0020 for every repository,
   including an ignored one of REQ-0042. The Required Rule Sets table has one
-  row for each Rule Set with a minimum in force: the Rule Set as a link to its
-  page, the minimum version, the day it came into force, the policy source
-  with its version, the bound version and the outcome. The source links to
-  policy.toml on the code host at the bound branch under REQ-0046 and shows
-  plain text when the value is not a verified link target. The outcome is
+  row for each Rule Set with a minimum in force, with the columns Rule Set,
+  Outcome, Bound, Minimum, In force since and Source in this order: the Rule Set
+  as a link to its page, the outcome, the bound version, the minimum version, the
+  day it came into force and the policy source with its version. In force since
+  and the other calendar dates of this section follow the display form of
+  calendar dates of REQ-0015. The source shows the policy repository as
+  organization/repository and the policy version, as in "acme/governance ·
+  version 3". It links to policy.toml on the code host at the bound branch under
+  REQ-0046, shows plain text when the value is not a verified link target and
+  gives the full path of the file in its popup. The outcome is
   Met, Failing, Outdated, Missing, No evidence or Waived, as a word and not only by
   color; a failing Rule Set names its non-passing members with their version
   and status. A waived Rule Set shows its reason, the date the waiver expires
   and whether the repository is ready for the stage then in force. A waiver
   that has expired is no longer reported and the set shows its outcome again. Announced stages follow in their own table, one row for each
-  stage with the Rule Set, the date, the minimum version and whether the
-  repository is Ready or Not ready for it. A Rule Set that only a stage
+  stage with the columns Stage, From and Ready. Stage is the Rule Set with its
+  minimum version as "Name · version", linked to the Rule Set. From is the
+  date the stage takes effect. Ready shows whether the repository is ready for
+  it, as the words Ready, subdued, and Not ready. A Rule Set that only a stage
   requires appears there and not in the first table. A repository without any
   binding policy shows one muted line that says no policy applies. The
   section ends with a section link "Policies of" and the owner to the
   organization policies page of REQ-0046, shown under the link rule of that
   requirement, so also below the line that says no policy applies when the
-  viewer administers the owner. Dynamic
-  text is escaped under REQ-0004. The browser read keeps the ledger's fields,
+  viewer administers the owner. The shares of each table add up to 100 under REQ-0018.
+  Dynamic text is escaped under REQ-0004. The browser read keeps the ledger's fields,
   values and order and follows REQ-0012 and REQ-0013.
 rationale: >-
   Owners see which required Rule Sets apply to a repository, since when, and

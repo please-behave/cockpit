@@ -71,11 +71,11 @@ const overviewColumns: DataTableColumn<ReleaseRow>[] = [
 ]
 
 const historyColumns: DataTableColumn<ReleaseRow>[] = [
-  releaseColumn('Version', 36, compareVersion),
-  releaseColumn('Commit', 14, (a, b) => a.commit.localeCompare(b.commit)),
-  releaseColumn('Reported', 16, compareReported),
-  releaseColumn('Evidence', 14, compareReleaseEvidence),
-  releaseColumn('Completed Rule Sets', 20, compareReleaseRuleSets),
+  releaseColumn('Version', 20, compareVersion),
+  releaseColumn('Commit', 16, (a, b) => a.commit.localeCompare(b.commit)),
+  releaseColumn('Reported', 20, compareReported),
+  releaseColumn('Evidence', 16, compareReleaseEvidence),
+  releaseColumn('Completed Rule Sets', 28, compareReleaseRuleSets),
 ]
 
 // The ledger bounds each repeatable filter and each text value.

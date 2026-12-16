@@ -26,6 +26,8 @@ description: >-
   release detail page of REQ-0032. History rows show the version, the first
   seven characters of the commit, the "Reported" time, the evidence status and
   the completed Rule Set summary. The repository reference follows REQ-0017.
+  The Version column of the history table has a share that fits typical
+  versions; a longer version truncates and shows its full value in a popup.
   Viewers can sort the releases table and the history table by every column
   under REQ-0018.
   Version links expose their full labels in a tooltip when clipped. A shortened commit exposes its full value

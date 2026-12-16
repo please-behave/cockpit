@@ -14,7 +14,9 @@ description: >-
   values expose their full text in a tooltip when shortened or clipped, following
   REQ-0016.
   The target identity includes the owner and name, shown in the group header
-  when grouped by target and in the row when grouped by repository. Each row
+  when grouped by target and in the row when grouped by repository. In a row
+  the target shows in the shortened form of REQ-0017, the part of the owner
+  after its last slash and the name, with the full owner and name in a popup. Each row
   shows relative ledger receipt time labeled "Reported", with the exact local
   time in an accessible popup. Evidence uses the outcome wording of REQ-0016,
   including "No evidence" for a known commit without evidence, or

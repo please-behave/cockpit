@@ -48,10 +48,9 @@ export function ruleLink(shown: ShownRule, href: string) {
 }
 
 export const localRuleColumns: readonly DataTableColumn<LocalRuleRow>[] = [
-  { ...ruleColumn, share: 30 },
-  kindColumn,
-  { ...ownerColumn, share: 20 },
-  { ...descriptionColumn, share: 41 },
+  { ...ruleColumn, share: 32 },
+  { ...kindColumn, share: 10 },
+  { ...descriptionColumn, share: 58 },
 ]
 
 export function localRuleRow(rule: RegisteredRule): LocalRuleRow {
@@ -62,7 +61,6 @@ export function localRuleRow(rule: RegisteredRule): LocalRuleRow {
     cells: [
       ruleLink(rule, href),
       html`<pb-badge tone=${rule.kind}>${rule.kind}</pb-badge>`,
-      rule.owner ?? '—',
       rule.description ?? '',
     ],
   }

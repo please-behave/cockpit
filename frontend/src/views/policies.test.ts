@@ -230,8 +230,17 @@ async function tableRows(root: ShadowRoot, name: string) {
   })
 }
 
+const shown = (node: Node): string =>
+  node instanceof Element && node.localName === 'pb-date'
+    ? (node.shadowRoot!.querySelector('time')?.textContent ?? '')
+    : [...node.childNodes]
+        .map((child) =>
+          child.nodeType === Node.TEXT_NODE ? child.textContent : shown(child),
+        )
+        .join('')
+
 const cells = (row: HTMLTableRowElement) =>
-  [...row.cells].map((cell) => text(cell))
+  [...row.cells].map((cell) => shown(cell).trim().replace(/\s+/gu, ' '))
 
 // @verifies REQ-0049.
 test('shows the counts per outcome with filtered list links and the readiness per assignment', async () => {
@@ -257,10 +266,10 @@ test('shows the counts per outcome with filtered list links and the readiness pe
   const row = cells(rows[inForce]!)
   expect(row[0]).toBe(assignment.set.id)
   expect(row[1]).toBe(assignment.classes.join(', '))
-  expect(row[2]).toBe(`${stage.minimum_version} since ${stage.date}`)
+  expect(row[2]).toBe(`${stage.minimum_version} · 15 days ago`)
   expect(row[3]).toBe(String(assignment.repositories))
   expect(row[5]).toBe(
-    `${next.minimum_version} from ${next.date}: ${next.ready} ready, ${next.not_ready} not ready`,
+    `${next.minimum_version} · in 16 days: ${next.ready} ready, ${next.not_ready} not ready`,
   )
   expect(rows[inForce]!.cells[5]!.textContent).toContain(
     `${next.ready}\u00a0ready, ${next.not_ready}\u00a0not\u00a0ready`,

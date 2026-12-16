@@ -37,7 +37,6 @@ import { shortName } from '../components/pb-short-name'
 import { iconControlStyles } from '../styles/controls'
 import { dialogStyles } from '../styles/dialog'
 import '../components/pb-status-pill'
-import { keepTogether } from '../line-breaks'
 import '../components/pb-relative-time'
 import '../components/pb-time'
 import '../components/pb-fact-chip'
@@ -502,7 +501,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         </pb-fact-chip>
         <pb-fact-chip label="Policy">
           ${policyIcon ? html`<pb-icon name=${policyIcon}></pb-icon>` : nothing}${policyChipLabels[policy]}
-          <p slot="detail" id="policy-detail">${keepTogether(policyChipDetail(entry, now))}</p>
+          <p slot="detail" id="policy-detail">${policyChipDetail(entry, now)}</p>
         </pb-fact-chip>
         <pb-fact-chip label="Monitoring">
           ${monitoringIcon ? html`<pb-icon name=${monitoringIcon}></pb-icon>` : nothing}${monitoringLabels[entry.monitoring]}

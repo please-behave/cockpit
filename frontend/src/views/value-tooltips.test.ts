@@ -87,12 +87,6 @@ test.each([
     3,
     release.version,
   ],
-  [
-    'deployment target',
-    repositoryDeploymentTable([deployment]),
-    0,
-    'github.com/acme/infra · production',
-  ],
 ] as const)(
   '%s reveals the full text only while clipped',
   async (_name, template, column, full) => {
@@ -163,4 +157,16 @@ test('shows the full repository when only the organization is clipped', async ()
   trigger.focus()
   expect(popup.hidden).toBe(false)
   expect(popup.textContent?.trim()).toBe(repository)
+})
+
+// @verifies REQ-0017, REQ-0033, REQ-0034.
+test('shows a deployment target in the shortened form with the full name in a popup', async () => {
+  const { tooltip, trigger, popup } = await valueIn(
+    repositoryDeploymentTable([deployment]),
+    0,
+  )
+  expect(tooltip.textContent?.trim()).toBe('infra · production')
+  trigger.focus()
+  expect(popup.hidden).toBe(false)
+  expect(popup.textContent?.trim()).toBe('github.com/acme/infra · production')
 })

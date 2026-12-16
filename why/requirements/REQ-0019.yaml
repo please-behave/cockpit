@@ -31,9 +31,10 @@ description: >-
   risk, with the hint and a full stop as its detail, instead of a line in the
   Health detail, when the entry's policy_next of CON-0014 is dated from today through the 30th day after it
   (UTC days), its outcome is neither met nor waived and it lists an unmet set,
-  never a waived one. The hint reads "Stage takes effect on " and the date,
-  or "Waiver expires on " and the date when a waived Rule Set of the entry's
-  current summary expires on that date, then a colon, the identifier and
+  never a waived one. The hint reads "Stage takes effect " and the date
+  relative to today, or "Waiver expires " and the relative date when a waived
+  Rule Set of the entry's current summary expires on that date, as in "Stage
+  takes effect in 10 days", then a colon, the identifier and
   outcome of the first unmet set and "and N more" for further unmet sets. A
   hint is no finding: it changes no health, count, policy state or Needs
   attention row.

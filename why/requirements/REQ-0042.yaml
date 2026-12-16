@@ -28,7 +28,8 @@ description: >-
   hint text of REQ-0019; for Waived the count of waived Rule Sets and the
   earliest expiry; for Met that every required Rule Set is met; for None that
   no policy stage is in force and, when policy_next exists, the day the first
-  stage takes effect. At risk is no finding and changes no health, count,
+  stage takes effect. Every date in the detail follows the display form of
+  calendar dates of REQ-0015. At risk is no finding and changes no health, count,
   policy filter or Needs attention row. For an
   exception of REQ-0019 the page states the suppressed finding next to the
   chips, with the overdue step and the monitoring note. The Evidence

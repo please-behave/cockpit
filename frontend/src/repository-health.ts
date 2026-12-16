@@ -1,4 +1,6 @@
-import { counted } from './line-breaks'
+import { html, type TemplateResult } from 'lit'
+import { counted, keepTogether } from './line-breaks'
+import { dateMarkup } from './components/pb-date'
 import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
 import type { IconName } from './components/icons'
 
@@ -54,6 +56,13 @@ export function policyFinding(entry: RepositoryOverviewEntry): string {
 
 const hintWindowDays = 30
 
+interface PolicyHint {
+  expiry: boolean
+  date: string
+  first: PolicyReason
+  more: number
+}
+
 /**
  * A hint, no finding, at a stage or waiver expiry within 30 days that the repository is not ready for (why:DEC-0046).
  * Dates are UTC days; the ledger reports only changes after the day of its read.
@@ -61,7 +70,7 @@ const hintWindowDays = 30
 function policyHint(
   entry: RepositoryOverviewEntry,
   now: Date,
-): string | undefined {
+): PolicyHint | undefined {
   const next = entry.policy_next
   if (!next || next.outcome === 'met' || next.outcome === 'waived') {
     return undefined
@@ -79,8 +88,12 @@ function policyHint(
   const expiry = (entry.policy?.reasons ?? []).some(
     ({ outcome, expires }) => outcome === 'waived' && expires === next.date,
   )
-  const text = `${expiry ? 'Waiver expires' : 'Stage takes effect'} on ${next.date}: ${first.set.id} ${policyOutcomeLabels[first.outcome]}`
-  return more.length > 0 ? `${text} and ${counted(more.length, 'more')}` : text
+  return { expiry, date: next.date, first, more: more.length }
+}
+
+/** A sentence around a calendar date, in which the date shows relative to today. */
+function dated(before: string, date: string, after: string): TemplateResult {
+  return html`${keepTogether(before)} ${dateMarkup(date)}${keepTogether(after)}`
 }
 
 export type PolicyChipValue = 'not-met' | 'at-risk' | 'waived' | 'met' | 'none'
@@ -125,30 +138,48 @@ export function policyChipValue(
   return hasWaiver(entry) ? 'waived' : 'met'
 }
 
+function hintDetail(hint: PolicyHint | undefined): TemplateResult {
+  if (hint === undefined) {
+    return html``
+  }
+  const { expiry, date, first, more } = hint
+  const rest = `: ${first.set.id} ${policyOutcomeLabels[first.outcome]}${more > 0 ? ` and ${counted(more, 'more')}` : ''}.`
+  return dated(expiry ? 'Waiver expires' : 'Stage takes effect', date, rest)
+}
+
 /** One sentence that explains the value of the Policy chip. */
 export function policyChipDetail(
   entry: RepositoryOverviewEntry,
   now: Date,
-): string {
+): TemplateResult {
   const value = policyChipValue(entry, now)
   switch (value) {
     case 'not-met':
-      return `${policyFinding(entry)}.`
+      return keepTogether(`${policyFinding(entry)}.`)
     case 'at-risk':
-      return `${policyHint(entry, now)}.`
+      return hintDetail(policyHint(entry, now))
     case 'waived': {
       const [earliest] = waivers(entry)
         .map(({ expires }) => expires)
         .filter((expires) => expires !== undefined)
         .sort(compareText)
       const count = waivers(entry).length
-      return `${counted(count, count === 1 ? 'Rule Set' : 'Rule Sets')} waived${earliest ? `, the earliest waiver expires on ${earliest}` : ''}.`
+      const waived = `${counted(count, count === 1 ? 'Rule Set' : 'Rule Sets')} waived`
+      return earliest
+        ? dated(`${waived}, the earliest waiver expires`, earliest, '.')
+        : keepTogether(`${waived}.`)
     }
     case 'met':
-      return 'Every required Rule Set is met.'
+      return html`Every required Rule Set is met.`
     default: {
       const first = entry.policy_next?.date
-      return `No policy stage is in force${first ? `; the first stage takes effect on ${first}` : ''}.`
+      return first
+        ? dated(
+            'No policy stage is in force; the first stage takes effect',
+            first,
+            '.',
+          )
+        : html`No policy stage is in force.`
     }
   }
 }

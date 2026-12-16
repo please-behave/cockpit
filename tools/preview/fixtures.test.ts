@@ -913,6 +913,7 @@ test('serves paged release summaries and repository history in the client shape'
     '1.11',
     '1.9',
     '1.8',
+    '1.7.0-release-candidate-2026.09.14-build.4711+retention-audit-hotfix',
   ])
   expect(history[0]!.evidence?.completed_rule_sets).toHaveLength(2)
   expect(history.at(-1)?.evidence).toBeNull()

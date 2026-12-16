@@ -1224,6 +1224,12 @@ const releaseFacts = [
   release(releaseRepository, '1.11', 8, 'ERROR'),
   release(releaseRepository, '1.9', 10, 'PASS'),
   release(releaseRepository, '1.8', 12, null),
+  release(
+    releaseRepository,
+    '1.7.0-release-candidate-2026.09.14-build.4711+retention-audit-hotfix',
+    14,
+    null,
+  ),
   release('github.com/acme/missing-evidence', '1.0', 2, null),
   release('github.com/acme/failing-evidence', '1.0', 3, 'FAIL'),
   release('github.com/acme/evidence-error', '1.0', 4, 'ERROR'),
@@ -1638,6 +1644,7 @@ const monitoringModes = {
 }
 const daysAhead = (days) =>
   new Date(overviewNow + days * 86_400_000).toISOString().slice(0, 10)
+const daysAgo = (days) => daysAhead(-days)
 const policyReason = (id, outcome, waiver) => ({
   set: { source: ruleSource, path: `sets/${id}`, id },
   outcome,
@@ -1679,7 +1686,7 @@ const policySummaries = {
     reasons: [
       policyReason('security', 'waived', {
         reason: 'Migration to the new scanner is in progress',
-        expires: '2027-01-31',
+        expires: daysAhead(46),
       }),
     ],
   },
@@ -2200,21 +2207,21 @@ const inForce = (version, date, policyVersion = '3') => ({
 const requiredSetFixtures = {
   [releaseRepository]: [
     requiredSet('baseline', {
-      minimum: inForce('2.0', '2026-12-01'),
+      minimum: inForce('2.0', daysAgo(15)),
       bound_version: '2.1',
       outcome: 'met',
       announced: [
-        { date: '2027-01-01', minimum_version: '3.0', ready: true },
-        { date: '2027-04-01', minimum_version: '4.0', ready: false },
+        { date: daysAhead(16), minimum_version: '3.0', ready: true },
+        { date: daysAhead(106), minimum_version: '4.0', ready: false },
       ],
     }),
     requiredSet('security', {
-      minimum: inForce('1.5', '2026-11-01'),
+      minimum: inForce('1.5', daysAgo(45)),
       bound_version: '1.2',
       outcome: 'outdated',
     }),
     requiredSet('release', {
-      minimum: inForce('2.0', '2026-10-15'),
+      minimum: inForce('2.0', daysAgo(1)),
       bound_version: '2.0',
       outcome: 'failing',
       non_passing_members: [
@@ -2235,27 +2242,27 @@ const requiredSetFixtures = {
       ],
     }),
     requiredSet(untrustedSetId, {
-      minimum: inForce('1.0', '2026-09-01', '2'),
+      minimum: inForce('1.0', daysAgo(106), '2'),
       outcome: 'missing',
     }),
     requiredSet('documentation', {
-      minimum: inForce('1.0', '2026-09-01'),
+      minimum: inForce('1.0', daysAhead(0)),
       outcome: 'no_evidence',
     }),
     requiredSet('upcoming', {
-      announced: [{ date: '2027-02-01', minimum_version: '1.0', ready: false }],
+      announced: [{ date: daysAhead(1), minimum_version: '1.0', ready: false }],
     }),
   ],
   'github.com/acme/never-synced': [
     requiredSet('baseline', {
-      minimum: inForce('2.0', '2026-12-01'),
+      minimum: inForce('2.0', daysAgo(15)),
       bound_version: '2.0',
       outcome: 'met',
     }),
   ],
   'github.com/acme/policy-waiver-soon': [
     requiredSet('security', {
-      minimum: inForce('1.0', '2026-10-01'),
+      minimum: inForce('1.0', daysAgo(76)),
       bound_version: '0.9',
       outcome: 'waived',
       waiver: {
@@ -2267,29 +2274,29 @@ const requiredSetFixtures = {
     }),
   ],
   'github.com/acme/policy-waived': [
-    // A waiver that expired on 2026-12-01 no longer applies: the set shows its outcome again.
+    // A waiver that has expired no longer applies: the set shows its outcome again.
     requiredSet('retention', {
-      minimum: inForce('1.0', '2026-10-01'),
+      minimum: inForce('1.0', daysAgo(76)),
       outcome: 'missing',
     }),
     requiredSet('licensing', {
-      minimum: inForce('1.0', '2026-11-15'),
+      minimum: inForce('1.0', daysAgo(31)),
       bound_version: '0.9',
       outcome: 'waived',
       waiver: {
         reason: 'Vendored component is replaced in the next quarter',
-        expires: '2027-01-31',
+        expires: daysAhead(46),
         policy: requiredPolicy('3'),
         ready: false,
       },
     }),
     requiredSet('privacy', {
-      minimum: inForce('1.0', '2026-12-01'),
+      minimum: inForce('1.0', daysAgo(15)),
       bound_version: '1.0',
       outcome: 'waived',
       waiver: {
         reason: 'Covered by the audit of the parent project',
-        expires: '2027-06-30',
+        expires: daysAhead(196),
         policy: requiredPolicy('3'),
         ready: true,
       },
@@ -2318,7 +2325,7 @@ const policySummaryFixture = {
       position: 0,
       set: summarySet('baseline'),
       classes: ['all'],
-      stage: { date: '2026-12-01', minimum_version: '2.0' },
+      stage: { date: daysAgo(15), minimum_version: '2.0' },
       repositories: 9,
       outcomes: {
         no_evidence: 1,
@@ -2329,7 +2336,7 @@ const policySummaryFixture = {
         met: 3,
       },
       next: {
-        date: '2027-01-01',
+        date: daysAhead(16),
         minimum_version: '3.0',
         ready: 5,
         not_ready: 4,
@@ -2339,7 +2346,7 @@ const policySummaryFixture = {
       position: 1,
       set: summarySet('security'),
       classes: ['services', 'critical'],
-      stage: { date: '2026-11-01', minimum_version: '1.5' },
+      stage: { date: daysAgo(45), minimum_version: '1.5' },
       repositories: 6,
       outcomes: {
         no_evidence: 0,
@@ -2359,7 +2366,7 @@ const policySummaryFixture = {
       repositories: 0,
       outcomes: null,
       next: {
-        date: '2027-02-01',
+        date: daysAhead(47),
         minimum_version: '1.0',
         ready: 0,
         not_ready: 0,
@@ -2386,7 +2393,7 @@ const largePolicyFixture = {
     position,
     set: summarySet(id),
     classes: ['all'],
-    stage: { date: '2026-12-01', minimum_version: '2.0' },
+    stage: { date: daysAgo(15), minimum_version: '2.0' },
     repositories: 16,
     outcomes: {
       no_evidence: 1,
@@ -2397,7 +2404,7 @@ const largePolicyFixture = {
       met: 10,
     },
     next: {
-      date: '2027-01-01',
+      date: daysAhead(16),
       minimum_version: '3.16',
       ready: 7,
       not_ready: 9,

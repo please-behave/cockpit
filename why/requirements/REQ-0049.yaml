@@ -9,7 +9,8 @@ description: >-
   source under REQ-0046 and the version the summary evaluates. The Assignments
   table has one row per assignment in policy order: the Rule Set as a link to
   its page, the classes, the stage in force with its minimum version and date
-  or that none is in force yet, the number of repositories in scope, the
+  or that none is in force yet, with each date in the display form of calendar
+  dates of REQ-0015, the number of repositories in scope, the
   counts per outcome Met, Failing, Outdated, Missing, No evidence and Waived
   (the repositories whose unexpired waiver of why:DEC-0046 replaces the
   outcome of the stage in force), and the next announced stage with its minimum version and date and how many

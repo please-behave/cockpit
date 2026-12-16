@@ -3,39 +3,37 @@ import type { RequiredSet } from '../api/client'
 import type { DataTableColumn } from '../components/pb-data-table'
 import type { SectionLink } from '../components/pb-section'
 import '../components/pb-data-table'
-import { keepTogether } from '../line-breaks'
-import { outcomeLabels, sourceLink } from './policy-source'
+import { dateMarkup } from '../components/pb-date'
+import { keepTogether, versioned } from '../line-breaks'
+import { outcomeLabels, policyRepositoryLink } from './policy-source'
 import { ruleSetPath } from './router'
 
 const requiredColumns: DataTableColumn[] = [
-  { label: 'Rule Set', share: 16, overflow: 'wrap' },
-  { label: 'Minimum', share: 9 },
-  { label: 'In force since', share: 13 },
-  { label: 'Source', share: 26, overflow: 'wrap' },
-  { label: 'Bound', share: 9 },
-  { label: 'Outcome', share: 27, overflow: 'wrap' },
+  { label: 'Rule Set', share: 17, overflow: 'wrap' },
+  { label: 'Outcome', share: 30, overflow: 'wrap' },
+  { label: 'Bound', share: 7 },
+  { label: 'Minimum', share: 8 },
+  { label: 'In force since', share: 10 },
+  { label: 'Source', share: 28, overflow: 'wrap' },
 ]
 
 const stageColumns: DataTableColumn[] = [
-  { label: 'Rule Set', share: 40, overflow: 'wrap' },
-  { label: 'From', share: 20 },
-  { label: 'Minimum', share: 20 },
-  { label: 'Ready', share: 20 },
+  { label: 'Stage', share: 82, overflow: 'wrap' },
+  { label: 'From', share: 10 },
+  { label: 'Ready', share: 8 },
 ]
 
 const setKey = ({ source, path, id }: RequiredSet['set']) =>
   JSON.stringify([source, path, id])
 
-function setLink(set: RequiredSet['set']) {
-  return html`<a data-route href=${ruleSetPath(set)}>${set.id}</a>`
+function setLink(set: RequiredSet['set'], version?: string) {
+  return html`<a data-route href=${ruleSetPath(set)}>${versioned(set.id, version)}</a>`
 }
 
 function outcomeCell(entry: RequiredSet) {
   const { waiver } = entry
   if (waiver !== null) {
-    return keepTogether(
-      `${outcomeLabels.waived}: ${waiver.reason}. Expires ${waiver.expires}, ${waiver.ready ? 'ready' : 'not ready'} for the stage then in force`,
-    )
+    return html`${keepTogether(`${outcomeLabels.waived}: ${waiver.reason}. Expires`)} ${dateMarkup(waiver.expires)}${keepTogether(`, ${waiver.ready ? 'ready' : 'not ready'} for the stage then in force`)}`
   }
   if (entry.outcome === null) {
     return 'Not yet in force'
@@ -54,13 +52,13 @@ function requiredRow(entry: RequiredSet) {
     key: setKey(entry.set),
     cells: [
       setLink(entry.set),
-      minimum?.version ?? '',
-      minimum?.date ?? '',
-      minimum
-        ? html`${sourceLink(minimum.policy)} · ${keepTogether(`version ${minimum.policy.version}`)}`
-        : '',
-      entry.bound_version ?? '',
       outcomeCell(entry),
+      entry.bound_version ?? '',
+      minimum?.version ?? '',
+      minimum ? dateMarkup(minimum.date) : '',
+      minimum
+        ? html`${policyRepositoryLink(minimum.policy)} · ${keepTogether(`version ${minimum.policy.version}`)}`
+        : '',
     ] as const,
   }
 }
@@ -70,10 +68,9 @@ function stageRows(sets: RequiredSet[]) {
     entry.announced.map((stage) => ({
       key: JSON.stringify([setKey(entry.set), stage.date]),
       cells: [
-        setLink(entry.set),
-        stage.date,
-        stage.minimum_version,
-        stage.ready ? 'Ready' : 'Not ready',
+        setLink(entry.set, stage.minimum_version),
+        dateMarkup(stage.date),
+        stage.ready ? html`<span class="muted">Ready</span>` : 'Not ready',
       ] as const,
     })),
   )

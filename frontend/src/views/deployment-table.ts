@@ -13,6 +13,7 @@ import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-relative-time'
 import { counted } from '../line-breaks'
+import { shortName } from '../components/pb-short-name'
 import { repositoryReference } from '../components/repository-reference'
 import '../components/pb-rule-set-summary'
 import { outcomeLabel } from '../components/pb-status-pill'
@@ -139,6 +140,14 @@ function textWithPreview(value: string) {
   </pb-tooltip>`
 }
 
+function targetCell(target: DeploymentTarget) {
+  const full = targetLabel(target)
+  const shortened = `${shortName(target.owner)} · ${target.name}`
+  return html`<pb-tooltip text-value .description=${full} .visibleText=${shortened}>
+    <span>${shortened}</span>
+  </pb-tooltip>`
+}
+
 function deploymentReference(entry: Deployment) {
   if (entry.state === 'release_not_recorded') {
     return textWithPreview(entry.version)
@@ -179,7 +188,7 @@ function deploymentRow(
       : {}),
     cells: [
       identity === 'target'
-        ? textWithPreview(targetLabel(entry.target))
+        ? targetCell(entry.target)
         : repositoryReference(entry.repository),
       html`<pb-status-pill .status=${evidenceStatus(entry)}></pb-status-pill>`,
       senderCell(entry.sender, entry.auth_method),
