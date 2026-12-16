@@ -279,7 +279,7 @@ const cases = [
     `/repositories/detail${reviewTargets.repository}`,
     'pb-repository',
     repositoryEntries,
-    'Rule Set chips and deployment, release and attestation rows, including Sender values',
+    'Policy chip Not met naming the first unmet Rule Set and three more, in agreement with the required Rule Sets, plus Rule Set chips and deployment, release and attestation rows, including Sender values',
   ],
   [
     'Repository (hook runs)',
@@ -300,7 +300,7 @@ const cases = [
     `/releases/repository${reviewTargets.repository}`,
     'pb-repository',
     repositoryEntries,
-    'Rule Set chips and deployment, release and attestation rows, including Sender values',
+    'Policy chip Not met naming the first unmet Rule Set and three more, in agreement with the required Rule Sets, plus Rule Set chips and deployment, release and attestation rows, including Sender values',
   ],
   [
     'Repository (long GitHub path)',

@@ -7,7 +7,8 @@ import {
   healthExplanation,
   isException,
   policyFinding,
-  policyHint,
+  policyChipDetail,
+  policyChipValue,
   policyState,
   suppressedFinding,
   repositoryHealth,
@@ -257,6 +258,14 @@ test('states the policy state of a repository with a Rule Set in force', () => {
   expect(policyState(entry)).toBeUndefined()
 })
 
+/** The hint of REQ-0019 as the detail of the At risk chip. */
+function hinted(changed: RepositoryOverviewEntry) {
+  const now = new Date()
+  return policyChipValue(changed, now) === 'at-risk'
+    ? policyChipDetail(changed, now).slice(0, -1)
+    : undefined
+}
+
 const inDays = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
 
@@ -275,7 +284,7 @@ test.each([
   const fixture = overview.repositories.find(
     (repository) => repository.repository === `github.com/acme/policy-${name}`,
   )!
-  const hint = policyHint(fixture, new Date())
+  const hint = hinted(fixture)
   expect(hint).toBe(start && `${start} ${fixture.policy_next?.date}${end}`)
   expect(repositoryHealth(fixture)).toBe('passed')
   expect(hasPolicyFinding(fixture)).toBe(false)
@@ -287,7 +296,7 @@ test.each([
   [0, true],
   [30, true],
   [31, false],
-] as const)('hints at a change %i days ahead: %s', (days, hinted) => {
+] as const)('hints at a change %i days ahead: %s', (days, isHinted) => {
   const next = {
     date: inDays(days),
     outcome: 'missing' as const,
@@ -299,8 +308,8 @@ test.each([
     ],
   }
   expect(
-    policyHint({ ...entry, policy_next: next }, new Date()) !== undefined,
-  ).toBe(hinted)
+    hinted({ ...entry, policy: null, policy_next: next }) !== undefined,
+  ).toBe(isHinted)
 })
 
 // @verifies REQ-0019. A waived set is no reason and a waived outcome is no hint.
@@ -310,16 +319,91 @@ test('hints at no change that is waived or lists no unmet set', () => {
     outcome: 'waived' as const,
     reasons: [],
   }
+  expect(hinted({ ...entry, policy_next: next })).toBeUndefined()
   expect(
-    policyHint({ ...entry, policy_next: next }, new Date()),
+    hinted({ ...entry, policy_next: { ...next, outcome: 'missing' } }),
   ).toBeUndefined()
-  expect(
-    policyHint(
-      { ...entry, policy_next: { ...next, outcome: 'missing' } },
-      new Date(),
-    ),
-  ).toBeUndefined()
-  expect(
-    policyHint({ ...entry, policy_next: null }, new Date()),
-  ).toBeUndefined()
+  expect(hinted({ ...entry, policy_next: null })).toBeUndefined()
+})
+
+const unmet = {
+  set: { source: 'source', path: 'sets/security', id: 'security' },
+  outcome: 'missing' as const,
+}
+const waivedReason = {
+  set: { source: 'source', path: 'sets/privacy', id: 'privacy' },
+  outcome: 'waived' as const,
+  expires: inDays(5),
+}
+const upcoming = {
+  date: inDays(5),
+  outcome: 'missing' as const,
+  reasons: [unmet],
+}
+
+// @verifies REQ-0042, REQ-0019. First match wins: Not met, At risk, Waived, Met, None.
+test.each([
+  [
+    'not-met over at-risk',
+    { policy: { outcome: 'missing', reasons: [unmet] }, policy_next: upcoming },
+    'not-met',
+  ],
+  [
+    'at-risk over waived',
+    {
+      policy: { outcome: 'waived', reasons: [waivedReason] },
+      policy_next: upcoming,
+    },
+    'at-risk',
+  ],
+  [
+    'an expiring waiver the repository is not ready for',
+    {
+      policy: { outcome: 'waived', reasons: [waivedReason] },
+      policy_next: { ...upcoming, date: waivedReason.expires },
+    },
+    'at-risk',
+  ],
+  [
+    'waived over met',
+    {
+      policy: { outcome: 'waived', reasons: [waivedReason] },
+      policy_next: null,
+    },
+    'waived',
+  ],
+  [
+    'met',
+    { policy: { outcome: 'met', reasons: [] }, policy_next: null },
+    'met',
+  ],
+  [
+    'none without a stage in force',
+    { policy: null, policy_next: null },
+    'none',
+  ],
+  [
+    'none for a stage beyond the window',
+    { policy: null, policy_next: { ...upcoming, date: inDays(45) } },
+    'none',
+  ],
+  [
+    'at-risk for a first stage within the window',
+    { policy: null, policy_next: upcoming },
+    'at-risk',
+  ],
+] as const)('derives the Policy chip value: %s', (_, change, value) => {
+  const changed = { ...entry, ...change } as RepositoryOverviewEntry
+  expect(policyChipValue(changed, new Date())).toBe(value)
+  expect(policyChipDetail(changed, new Date())).not.toBe('')
+})
+
+// @verifies REQ-0042, REQ-0019. The chip changes neither health nor the policy state.
+test('leaves health and the policy state of an at-risk repository as they are', () => {
+  const changed = { ...entry, policy: null, policy_next: upcoming }
+  expect(policyChipValue(changed, new Date())).toBe('at-risk')
+  expect(repositoryHealth(changed)).toBe(
+    repositoryHealth({ ...changed, policy_next: null }),
+  )
+  expect(policyState(changed)).toBeUndefined()
 })

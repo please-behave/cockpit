@@ -58,7 +58,7 @@ const hintWindowDays = 30
  * A hint, no finding, at a stage or waiver expiry within 30 days that the repository is not ready for (why:DEC-0046).
  * Dates are UTC days; the ledger reports only changes after the day of its read.
  */
-export function policyHint(
+function policyHint(
   entry: RepositoryOverviewEntry,
   now: Date,
 ): string | undefined {
@@ -81,6 +81,76 @@ export function policyHint(
   )
   const text = `${expiry ? 'Waiver expires' : 'Stage takes effect'} on ${next.date}: ${first.set.id} ${policyOutcomeLabels[first.outcome]}`
   return more.length > 0 ? `${text} and ${counted(more.length, 'more')}` : text
+}
+
+export type PolicyChipValue = 'not-met' | 'at-risk' | 'waived' | 'met' | 'none'
+
+export const policyChipLabels = {
+  'not-met': 'Not met',
+  'at-risk': 'At risk',
+  waived: 'Waived',
+  met: 'Met',
+  none: 'None',
+} satisfies Record<PolicyChipValue, string>
+
+/** Only a deviation from the default (Met and None) carries an icon. */
+export const policyChipIcons = {
+  'not-met': 'cross',
+  'at-risk': 'warning',
+  waived: 'sliders',
+  met: undefined,
+  none: undefined,
+} satisfies Record<PolicyChipValue, IconName | undefined>
+
+function waivers(entry: RepositoryOverviewEntry): PolicyReason[] {
+  return (entry.policy?.reasons ?? []).filter(
+    ({ outcome }) => outcome === 'waived',
+  )
+}
+
+/** The value of the Policy chip, first match wins; the hint of at-risk is no finding. */
+export function policyChipValue(
+  entry: RepositoryOverviewEntry,
+  now: Date,
+): PolicyChipValue {
+  if (hasPolicyFinding(entry)) {
+    return 'not-met'
+  }
+  if (policyHint(entry, now) !== undefined) {
+    return 'at-risk'
+  }
+  if (!entry.policy) {
+    return 'none'
+  }
+  return hasWaiver(entry) ? 'waived' : 'met'
+}
+
+/** One sentence that explains the value of the Policy chip. */
+export function policyChipDetail(
+  entry: RepositoryOverviewEntry,
+  now: Date,
+): string {
+  const value = policyChipValue(entry, now)
+  switch (value) {
+    case 'not-met':
+      return `${policyFinding(entry)}.`
+    case 'at-risk':
+      return `${policyHint(entry, now)}.`
+    case 'waived': {
+      const [earliest] = waivers(entry)
+        .map(({ expires }) => expires)
+        .filter((expires) => expires !== undefined)
+        .sort(compareText)
+      const count = waivers(entry).length
+      return `${counted(count, count === 1 ? 'Rule Set' : 'Rule Sets')} waived${earliest ? `, the earliest waiver expires on ${earliest}` : ''}.`
+    }
+    case 'met':
+      return 'Every required Rule Set is met.'
+    default: {
+      const first = entry.policy_next?.date
+      return `No policy stage is in force${first ? `; the first stage takes effect on ${first}` : ''}.`
+    }
+  }
 }
 
 export const policyStates = {

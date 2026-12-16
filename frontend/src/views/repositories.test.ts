@@ -366,7 +366,10 @@ test('lists the policy fixtures under their policy state', async () => {
   const named = (...ids: string[]) =>
     ids.map((id) => `github.com/acme/policy-${id}`).toSorted()
   expect(await names('?policy=violates')).toEqual(
-    named('missing', 'outdated', 'failing', 'no-evidence', 'lenient'),
+    [
+      ...named('missing', 'outdated', 'failing', 'no-evidence', 'lenient'),
+      'github.com/acme/return-navigation',
+    ].toSorted(),
   )
   expect(await names('?policy=meets')).toEqual(named('met'))
   expect(await names('?policy=waived')).toEqual(named('waived', 'waiver-soon'))

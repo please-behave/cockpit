@@ -43,7 +43,10 @@ import '../components/pb-time'
 import '../components/pb-fact-chip'
 import {
   healthExplanation,
-  policyHint,
+  policyChipDetail,
+  policyChipIcons,
+  policyChipLabels,
+  policyChipValue,
   healthStatuses,
   monitoringExplanations,
   monitoringIcons,
@@ -479,7 +482,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     const status = healthStatuses[repositoryHealth(entry)]
     const stateIcon = stateIcons[entry.state]
     const monitoringIcon = monitoringIcons[entry.monitoring]
-    const hint = policyHint(entry, new Date())
+    const now = new Date()
+    const policy = policyChipValue(entry, now)
+    const policyIcon = policyChipIcons[policy]
     const saved = this.outcome?.kind === 'saved'
     return html`
       <section class="monitoring" aria-labelledby="monitoring">
@@ -487,11 +492,14 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         <pb-fact-chip label="Health">
           <pb-status-pill .status=${status.outcome}></pb-status-pill>
           <p slot="detail">${healthExplanation(entry)}</p>
-          ${hint ? html`<p slot="detail" id="policy-hint" class="note muted">Hint, no finding: ${keepTogether(hint)}.</p>` : nothing}
         </pb-fact-chip>
         <pb-fact-chip label="Evidence">
           ${stateIcon ? html`<pb-icon name=${stateIcon}></pb-icon>` : nothing}${stateLabels[entry.state]}
           <p slot="detail">${stateExplanations[entry.state]}</p>
+        </pb-fact-chip>
+        <pb-fact-chip label="Policy">
+          ${policyIcon ? html`<pb-icon name=${policyIcon}></pb-icon>` : nothing}${policyChipLabels[policy]}
+          <p slot="detail" id="policy-detail">${keepTogether(policyChipDetail(entry, now))}</p>
         </pb-fact-chip>
         <pb-fact-chip label="Monitoring">
           ${monitoringIcon ? html`<pb-icon name=${monitoringIcon}></pb-icon>` : nothing}${monitoringLabels[entry.monitoring]}

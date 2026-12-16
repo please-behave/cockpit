@@ -1,4 +1,5 @@
 import { reviewTargets } from './fixtures.mjs'
+import { monitoringEntries as chips } from './review-monitoring-cases.mjs'
 
 const tableRows = 'tbody > tr:has(td)'
 
@@ -29,14 +30,35 @@ export const policyCases = [
     `/repositories/detail${reviewTargets.repositoryWaived}`,
     'pb-repository',
     tableRows,
-    'Required Rule Sets and table rows of a repository with an expired and two waived sets, each waiver with its reason, expiry and readiness for the expiry',
+    'Policy chip Waived with required Rule Sets and table rows of a repository with an expired and two waived sets, each waiver with its reason, expiry and readiness for the expiry',
   ],
   [
     'Repository (policy hint)',
     `/repositories/detail${reviewTargets.repositoryWaiverSoon}`,
     'pb-repository',
     tableRows,
-    'Health explanation with the hint at a waiver expiring within 30 days',
+    'Policy chip At risk with the hint at a waiver expiring within 30 days',
+  ],
+  [
+    'Repository (policy stage soon)',
+    `/repositories/detail${reviewTargets.repositoryStageSoon}`,
+    'pb-repository',
+    chips,
+    'Policy chip At risk with the hint at a stage taking effect within 30 days for a repository with no stage in force',
+  ],
+  [
+    'Repository (policy met)',
+    `/repositories/detail${reviewTargets.repositoryPolicyMet}`,
+    'pb-repository',
+    chips,
+    'Policy chip Met with every required Rule Set met',
+  ],
+  [
+    'Repository (policy none)',
+    `/repositories/detail${reviewTargets.repositoryStageLater}`,
+    'pb-repository',
+    chips,
+    'Policy chip None with the first stage more than 30 days ahead',
   ],
   [
     'Repositories (assignment)',

@@ -1640,7 +1640,17 @@ const policyReason = (id, outcome, waiver) => ({
   outcome,
   ...waiver,
 })
+const untrustedSetId = '<img src=x onerror=alert(1)>'
 const policySummaries = {
+  [releaseRepository]: {
+    outcome: 'failing',
+    reasons: [
+      policyReason('security', 'outdated'),
+      policyReason('release', 'failing'),
+      policyReason(untrustedSetId, 'missing'),
+      policyReason('documentation', 'no_evidence'),
+    ],
+  },
   'github.com/acme/policy-met': { outcome: 'met', reasons: [] },
   'github.com/acme/policy-missing': {
     outcome: 'missing',
@@ -2181,7 +2191,6 @@ const inForce = (version, date, policyVersion = '3') => ({
   policy: requiredPolicy(policyVersion),
   assignment: 0,
 })
-const untrustedSetId = '<img src=x onerror=alert(1)>'
 const requiredSetFixtures = {
   [releaseRepository]: [
     requiredSet('baseline', {
@@ -2775,6 +2784,7 @@ export const reviewTargets = {
   repositoryIgnored: `?${new URLSearchParams({ repository: 'github.com/acme/never-synced' })}`,
   repositoryStageSoon: `?${new URLSearchParams({ repository: 'github.com/acme/policy-stage-soon' })}`,
   repositoryWaiverSoon: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waiver-soon' })}`,
+  repositoryPolicyMet: `?${new URLSearchParams({ repository: 'github.com/acme/policy-met' })}`,
   repositoryStageLater: `?${new URLSearchParams({ repository: 'github.com/acme/policy-stage-later' })}`,
   repositoryWaived: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waived' })}`,
   repositoryPending: `?${new URLSearchParams({ repository: 'github.com/acme/pending' })}`,

@@ -726,7 +726,7 @@ function chips(root: ShadowRoot) {
         } satisfies Chip,
       ],
     ),
-  ) as Record<'Health' | 'Evidence' | 'Monitoring', Chip>
+  ) as Record<'Health' | 'Evidence' | 'Policy' | 'Monitoring', Chip>
 }
 
 function note(root: ShadowRoot) {
@@ -740,19 +740,24 @@ function edit(root: ShadowRoot) {
     .click()
 }
 
-test('shows Health, Evidence and Monitoring as chips with their details, and the note only when not monitored', async () => {
+test('shows Health, Evidence, Policy and Monitoring as chips with their details, and the note only when not monitored', async () => {
   const full = await open(repositoryPath(repository))
   const section = monitoringSection(full.root)
   expect(chips(full.root)).toEqual({
     Health: {
       value: '',
       icon: undefined,
-      detail: ['The latest check passed.'],
+      detail: ['Policy: security outdated and 3 more.'],
     },
     Evidence: {
       value: 'Current',
       icon: undefined,
       detail: [stateExplanations.current],
+    },
+    Policy: {
+      value: 'Not met',
+      icon: 'cross',
+      detail: ['Policy: security outdated and 3 more.'],
     },
     Monitoring: {
       value: 'Monitored',
@@ -761,7 +766,7 @@ test('shows Health, Evidence and Monitoring as chips with their details, and the
     },
   })
   expect(section.querySelector<StatusPill>('pb-status-pill')!.status).toBe(
-    'PASS',
+    'FAIL',
   )
   expect(note(full.root)).toBeUndefined()
   expect(section.querySelector('form')?.closest('dialog')).not.toBeNull()
@@ -1124,24 +1129,44 @@ test('still shows the policy state of an ignored repository', async () => {
   ).toHaveLength(1)
 })
 
-// @verifies REQ-0019.
+// @verifies REQ-0042, REQ-0019. A hint is no finding and shows in the Policy chip, not in the Health detail.
 test.each([
-  ['policy-stage-soon', 'Hint, no finding: Stage takes effect on'],
-  ['policy-waiver-soon', 'Hint, no finding: Waiver expires on'],
-  ['policy-stage-later', undefined],
-  ['policy-stage-ready', undefined],
+  ['policy-missing', 'Not met', 'cross', 'Policy: security missing.'],
+  ['policy-stage-soon', 'At risk', 'warning', 'Stage takes effect on'],
+  ['policy-waiver-soon', 'At risk', 'warning', 'Waiver expires on'],
+  [
+    'policy-waived',
+    'Waived',
+    'sliders',
+    '1 Rule Set waived, the earliest waiver expires on 2027-01-31.',
+  ],
+  ['policy-met', 'Met', undefined, 'Every required Rule Set is met.'],
+  [
+    'policy-stage-ready',
+    'None',
+    undefined,
+    'No policy stage is in force; the first stage takes effect on',
+  ],
+  [
+    'policy-stage-later',
+    'None',
+    undefined,
+    'No policy stage is in force; the first stage takes effect on',
+  ],
+  ['archived', 'None', undefined, 'No policy stage is in force.'],
 ] as const)(
-  'shows the policy hint of %s in the health explanation',
-  async (name, hint) => {
+  'shows the Policy chip of %s as %s with its detail',
+  async (name, value, icon, detail) => {
     const { root } = await open(repositoryPath(`github.com/acme/${name}`))
-    const text = collapse(root.querySelector('#policy-hint')?.textContent ?? '')
-    if (hint) {
-      expect(text).toContain(hint)
-    } else {
-      expect(root.querySelector('#policy-hint')).toBeNull()
-    }
-    expect(collapse(monitoringSection(root).textContent)).toContain(
-      'The latest check passed.',
+    const { Policy, Health } = chips(root)
+    expect(Policy.value).toBe(value)
+    expect(Policy.icon).toBe(icon)
+    expect(Policy.detail[0]).toContain(detail)
+    expect(root.querySelector('#policy-hint')).toBeNull()
+    expect(Health.detail).toEqual(
+      name === 'policy-missing'
+        ? ['Policy: security missing.']
+        : [expect.not.stringContaining('Hint')],
     )
   },
 )

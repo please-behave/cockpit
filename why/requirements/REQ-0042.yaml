@@ -5,15 +5,31 @@ description: >-
   The repository page of REQ-0033 reads the repository's entry from the
   overview of CON-0014 with archived repositories included. An archived
   repository shows an "Archived" chip next to the heading; other repositories
-  show none. The header shows three chips for every repository, each with
-  its label and value: Health with the derived status of REQ-0019, Evidence
-  with the state label of that status, and Monitoring with the setting
-  Monitored, Lenient or Ignored. The three kinds stay distinct and the state
-  label is unchanged for every setting. A value that deviates from the
-  default, which is every state but Current and every setting but Monitored,
-  carries an icon next to its label. Each chip opens a one-sentence detail
-  through the shared tooltip of REQ-0016 on hover, keyboard focus and click.
-  The Health detail names the reason for the derived status. For an
+  show none. The header shows four chips for every repository, each with
+  its label and value, in this order: Health with the derived status of
+  REQ-0019, Evidence with the state label of that status, Policy with the
+  policy state below, and Monitoring with the setting Monitored, Lenient or
+  Ignored. The four kinds stay distinct and the state label is unchanged for
+  every setting. A value that deviates from the default, which is every state
+  but Current, every policy state but Met and None, and every setting but
+  Monitored, carries an icon next to its label. Each chip opens a one-sentence
+  detail through the shared tooltip of REQ-0016 on hover, keyboard focus and
+  click. The Health detail names the reason for the derived status. The Policy
+  chip reads the policy and policy_next of the entry in CON-0014, the data
+  behind health, the policy hint and the policy filter of the repository list,
+  so the chips never contradict each other. Its value is the first match of:
+  Not met when the entry's policy outcome is neither met nor waived (a policy
+  finding of REQ-0019); At risk when the policy hint of REQ-0019 applies;
+  Waived when the outcome is waived; Met when it is met; None when the entry
+  has no policy, which includes an archived repository. Not met carries a
+  cross, At risk a warning symbol and Waived a sliders symbol. The Policy
+  detail names for Not met the first unmet Rule Set with its outcome and "and
+  N more", worded like the policy reason of Needs attention; for At risk the
+  hint text of REQ-0019; for Waived the count of waived Rule Sets and the
+  earliest expiry; for Met that every required Rule Set is met; for None that
+  no policy stage is in force and, when policy_next exists, the day the first
+  stage takes effect. At risk is no finding and changes no health, count,
+  policy filter or Needs attention row. For an
   exception of REQ-0019 the page states the suppressed finding next to the
   chips, with the overdue step and the monitoring note. The Evidence
   detail is the explanation of the state from the state table of CON-0014.
@@ -32,9 +48,10 @@ description: >-
   stored setting after it reads the overview again. It uses no inline script
   or style.
 rationale: >-
-  Operators see why a repository is not fully monitored and change it where
-  they look at the repository, while the status the ledger derives stays
-  visible.
+  The header answers whether the repository is in order and, if not, why:
+  operators see whether it meets the policies of its owner and why it is not
+  fully monitored, and change the monitoring where they look at the
+  repository, while the status the ledger derives stays visible.
 decisions:
   - DEC-0022
   - DEC-0027

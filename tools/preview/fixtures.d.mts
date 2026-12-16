@@ -44,6 +44,7 @@ export const reviewTargets: {
   repositoryIgnored: string
   repositoryStageSoon: string
   repositoryWaiverSoon: string
+  repositoryPolicyMet: string
   repositoryStageLater: string
   repositoryWaived: string
   repositoryArchived: string

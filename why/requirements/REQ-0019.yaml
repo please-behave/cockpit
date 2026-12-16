@@ -27,9 +27,9 @@ description: >-
 
   A waiver applies until the day before its expiry date; from that date on
   the ledger evaluates the Rule Set without it (why:DEC-0046). On the
-  repository page of REQ-0033 the Health detail adds a second line, "Hint, no
-  finding: " followed by the hint and a full stop, when the entry's
-  policy_next of CON-0014 is dated from today through the 30th day after it
+  repository page of REQ-0033 the Policy chip of REQ-0042 shows the value At
+  risk, with the hint and a full stop as its detail, instead of a line in the
+  Health detail, when the entry's policy_next of CON-0014 is dated from today through the 30th day after it
   (UTC days), its outcome is neither met nor waived and it lists an unmet set,
   never a waived one. The hint reads "Stage takes effect on " and the date,
   or "Waiver expires on " and the date when a waived Rule Set of the entry's

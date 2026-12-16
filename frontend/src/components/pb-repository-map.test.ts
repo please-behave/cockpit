@@ -105,6 +105,7 @@ test('groups the map by worst health, with a heading and counts for each organiz
     'github.com/acme/gadget',
     'github.com/acme/no-records',
     'github.com/acme/overdue-final',
+    'github.com/acme/return-navigation',
     'github.com/acme/widget',
     'gitlab.com/acme/elsewhere',
     'github.com/acme/never-synced',
@@ -113,7 +114,6 @@ test('groups the map by worst health, with a heading and counts for each organiz
       entry.repository.includes('long-repository-name-'),
     )!.repository,
     'github.com/acme/pending',
-    'github.com/acme/return-navigation',
     failed,
     `github.com/${markupOwner}/gadget`,
     repositories.find((entry) => entry.repository.startsWith('<b>'))!
@@ -242,7 +242,7 @@ test.each([
   ['never-synced', 'circle', 'Not run', 'Unknown', 'No evidence'],
   ['elsewhere', 'circle', 'Not run', 'Unknown · Not managed', 'PASS'],
   ['pending', 'check', 'Pass', 'Pending', undefined],
-  ['return-navigation', 'check', 'Pass', 'Current', undefined],
+  ['return-navigation', 'cross', 'Fail', 'Current', 'PASS'],
 ])(
   'shows the health symbol, accessible name and preview state for %s',
   async (name, icon, health, state, verdict) => {
