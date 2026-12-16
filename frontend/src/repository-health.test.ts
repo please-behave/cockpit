@@ -210,6 +210,7 @@ test('counts a waived policy outcome as no finding', () => {
   const waived = policyEntry('waived')
   expect(waived.policy?.reasons.map(({ outcome }) => outcome)).toEqual([
     'waived',
+    'waived',
   ])
   expect(repositoryHealth(waived)).toBe('passed')
   expect(dashboardHealth(waived)).toBe('passed')

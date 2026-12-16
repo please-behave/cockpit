@@ -1810,11 +1810,19 @@ const policySummaries = {
   'github.com/acme/policy-waived': {
     outcome: 'waived',
     reasons: [
-      policyReason('security', 'waived', {
-        reason: 'Migration to the new scanner is in progress',
+      policyReason('licensing', 'waived', {
+        reason: 'Vendored component is replaced in the next quarter',
         expires: daysAhead(46),
       }),
+      policyReason('privacy', 'waived', {
+        reason: 'Covered by the audit of the parent project',
+        expires: daysAhead(196),
+      }),
     ],
+  },
+  'github.com/acme/policy-waiver-expired': {
+    outcome: 'missing',
+    reasons: [policyReason('retention', 'missing')],
   },
   'github.com/acme/policy-waiver-soon': {
     outcome: 'waived',
@@ -1884,6 +1892,7 @@ const repositoryFixtures = [
   ['github.com/acme/policy-failing', 'current', 'PASS'],
   ['github.com/acme/policy-no-evidence', 'current'],
   ['github.com/acme/policy-waived', 'current', 'PASS'],
+  ['github.com/acme/policy-waiver-expired', 'current', 'PASS'],
   ['github.com/acme/policy-stage-soon', 'current', 'PASS'],
   ['github.com/acme/policy-waiver-soon', 'current', 'PASS'],
   ['github.com/acme/policy-stage-later', 'current', 'PASS'],
@@ -2330,7 +2339,7 @@ const inForce = (version, date, policyVersion = '3') => ({
   policy: requiredPolicy(policyVersion),
   assignment: 0,
 })
-const requiredSetFixtures = {
+const explicitRequiredSetFixtures = {
   [releaseRepository]: [
     requiredSet('baseline', {
       minimum: inForce('2.0', daysAgo(15)),
@@ -2399,12 +2408,14 @@ const requiredSetFixtures = {
       },
     }),
   ],
-  'github.com/acme/policy-waived': [
+  'github.com/acme/policy-waiver-expired': [
     // A waiver that has expired no longer applies: the set shows its outcome again.
     requiredSet('retention', {
       minimum: inForce('1.0', daysAgo(76)),
       outcome: 'missing',
     }),
+  ],
+  'github.com/acme/policy-waived': [
     requiredSet('licensing', {
       minimum: inForce('1.0', daysAgo(31)),
       bound_version: '0.9',
@@ -2428,6 +2439,63 @@ const requiredSetFixtures = {
       },
     }),
   ],
+}
+const announcedMinimum = '2.0'
+const derivedRequiredSets = (repository) => {
+  const sets = new Map()
+  const setOf = (id) => {
+    if (!sets.has(id)) {
+      sets.set(id, requiredSet(id, {}))
+    }
+    return sets.get(id)
+  }
+  const current = policySummaries[repository]
+  const next = policyNexts[repository]
+  for (const { set, outcome } of current?.reasons ?? []) {
+    Object.assign(setOf(set.id), {
+      minimum: inForce('1.0', daysAgo(30)),
+      bound_version: { outdated: '0.9', failing: '1.0' }[outcome] ?? null,
+      outcome,
+      non_passing_members:
+        outcome === 'failing'
+          ? [
+              {
+                source: ruleSource,
+                path: 'checks/lint',
+                id: 'lint',
+                version: '1.0',
+                status: 'FAIL',
+              },
+            ]
+          : [],
+    })
+  }
+  if (current?.outcome === 'met') {
+    Object.assign(setOf('baseline'), {
+      minimum: inForce('1.0', daysAgo(30)),
+      bound_version: '1.0',
+      outcome: 'met',
+    })
+  }
+  const announcedIds = next?.reasons.length
+    ? next.reasons.map(({ set }) => set.id)
+    : ['baseline']
+  for (const id of next ? announcedIds : []) {
+    setOf(id).announced.push({
+      date: next.date,
+      minimum_version: announcedMinimum,
+      ready: next.outcome === 'met',
+    })
+  }
+  return [...sets.values()]
+}
+const requiredSetFixtures = {
+  ...explicitRequiredSetFixtures,
+  ...Object.fromEntries(
+    [...Object.keys(policySummaries), ...Object.keys(policyNexts)]
+      .filter((repository) => !(repository in explicitRequiredSetFixtures))
+      .map((repository) => [repository, derivedRequiredSets(repository)]),
+  ),
 }
 const policyRegistration = {
   version: '2.1',
@@ -2931,6 +2999,7 @@ export const reviewTargets = {
   repositoryStageLater: `?${new URLSearchParams({ repository: 'github.com/acme/policy-stage-later' })}`,
   repositoryUnpolicedAdministered: `?${new URLSearchParams({ repository: unpolicedAdministeredRepository })}`,
   repositoryWaived: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waived' })}`,
+  repositoryWaiverExpired: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waiver-expired' })}`,
   repositoryPending: `?${new URLSearchParams({ repository: 'github.com/acme/pending' })}`,
   repositoryNeverIntegrated: `?${new URLSearchParams({ repository: 'github.com/acme/no-records' })}`,
   repositoryArchived: `?${new URLSearchParams({ repository: archivedRepository })}`,

@@ -44,7 +44,14 @@ export const policyCases = [
     `/repositories/detail${reviewTargets.repositoryWaived}`,
     'pb-repository',
     tableRows,
-    'Policy chip Waived with required Rule Sets and table rows of a repository with an expired and two waived sets, each waiver with its reason, expiry and readiness for the expiry',
+    'Policy chip Waived with required Rule Sets and table rows of a repository with two waived sets, each waiver with its reason, expiry and readiness for the expiry',
+  ],
+  [
+    'Repository (expired waiver)',
+    `/repositories/detail${reviewTargets.repositoryWaiverExpired}`,
+    'pb-repository',
+    tableRows,
+    'Policy chip Missing with a required Rule Set whose waiver has expired and no longer applies',
   ],
   [
     'Repository (policy hint)',

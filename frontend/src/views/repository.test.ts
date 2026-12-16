@@ -1100,7 +1100,6 @@ test('shows each required set with its minimum, source, bound version and outcom
       ([set, outcome]) => [set, outcome],
     ),
   ).toEqual([
-    ['retention', 'Missing'],
     [
       'licensing',
       'Waived: Vendored component is replaced in the next quarter. Expires in 46 days, not ready for the stage then in force',
@@ -1110,6 +1109,14 @@ test('shows each required set with its minimum, source, bound version and outcom
       'Waived: Covered by the audit of the parent project. Expires in 196 days, ready for the stage then in force',
     ],
   ])
+  const expired = (
+    await open(repositoryPath('github.com/acme/policy-waiver-expired'))
+  ).root
+  expect(
+    (await tableRows(policyTable(expired, 'required-rule-sets')!)).map(
+      ([set, outcome]) => [set, outcome],
+    ),
+  ).toEqual([['retention', 'Missing']])
   expect(table.columns.map(({ label }) => label)).toEqual([
     'Rule Set',
     'Outcome',
@@ -1268,7 +1275,7 @@ test.each([
     'policy-waived',
     'Waived',
     'sliders',
-    '1 Rule Set waived, the earliest waiver expires in 46 days.',
+    '2 Rule Sets waived, the earliest waiver expires in 46 days.',
   ],
   ['policy-met', 'Met', undefined, 'Every required Rule Set is met.'],
   [

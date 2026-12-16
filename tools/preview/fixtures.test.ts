@@ -1610,6 +1610,33 @@ test('serves required sets for bound repositories and none for the others', () =
   expect(respond('/v1/repositories/policy')!.status).toBe(400)
 })
 
+// @verifies REQ-0109.
+test('reports on the repository page the Rule Sets that the overview summary lists', () => {
+  const { repositories } = body<RepositoryOverview>(
+    fixtureTargets.repositoryOverview,
+  )
+  const withPolicy = repositories.filter(
+    ({ policy, policy_next }) => policy || policy_next,
+  )
+  expect(withPolicy.length).toBeGreaterThan(0)
+  for (const { repository, policy } of withPolicy) {
+    const { sets } = body<{
+      sets: {
+        set: { source: string; path: string; id: string }
+        outcome: string | null
+      }[]
+    }>(`/v1/repositories/policy?${new URLSearchParams({ repository })}`)
+    const unmet = sets
+      .filter(({ outcome }) => outcome !== null && outcome !== 'met')
+      .map(({ set, outcome }) => ({ set, outcome }))
+    const listed = (policy?.reasons ?? []).map(({ set, outcome }) => ({
+      set,
+      outcome,
+    }))
+    expect(unmet, repository).toEqual(listed)
+  }
+})
+
 // @verifies REQ-0049.
 test('serves a policy summary in the ledger shape with filterable assignment counts', () => {
   const summary = (owner: string) =>

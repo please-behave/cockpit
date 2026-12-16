@@ -332,9 +332,7 @@ test.each([
   ],
   [
     '?policy=waived',
-    (entry: RepositoryOverviewEntry) =>
-      entry.policy?.reasons.length === 1 &&
-      entry.policy.reasons[0]?.outcome === 'waived',
+    (entry: RepositoryOverviewEntry) => entry.policy?.outcome === 'waived',
   ],
   [
     '?policy=violates&policy=meets',
@@ -367,7 +365,14 @@ test('lists the policy fixtures under their policy state', async () => {
     ids.map((id) => `github.com/acme/policy-${id}`).toSorted()
   expect(await names('?policy=violates')).toEqual(
     [
-      ...named('missing', 'outdated', 'failing', 'no-evidence', 'lenient'),
+      ...named(
+        'missing',
+        'outdated',
+        'failing',
+        'no-evidence',
+        'lenient',
+        'waiver-expired',
+      ),
       'github.com/acme/return-navigation',
     ].toSorted(),
   )

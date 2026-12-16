@@ -51,6 +51,7 @@ export const reviewTargets: {
   repositoryStageLater: string
   repositoryUnpolicedAdministered: string
   repositoryWaived: string
+  repositoryWaiverExpired: string
   repositoryArchived: string
   commit: string
   commitVerification: string
