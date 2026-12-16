@@ -19,7 +19,11 @@ description: >-
   stage with the Rule Set, the date, the minimum version and whether the
   repository is Ready or Not ready for it. A Rule Set that only a stage
   requires appears there and not in the first table. A repository without any
-  binding policy shows one muted line that says no policy applies. Dynamic
+  binding policy shows one muted line that says no policy applies. The
+  section ends with a section link "Policies of" and the owner to the
+  organization policies page of REQ-0046, shown under the link rule of that
+  requirement, so also below the line that says no policy applies when the
+  viewer administers the owner. Dynamic
   text is escaped under REQ-0004. The browser read keeps the ledger's fields,
   values and order and follows REQ-0012 and REQ-0013.
 rationale: >-

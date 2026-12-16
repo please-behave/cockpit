@@ -1,5 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
+import {
+  fixtureTargets,
+  respond,
+  unpolicedAdministeredRepository,
+  unpolicedRepository,
+} from '../../../tools/preview/fixtures.mjs'
 import type {
   RepositoryOverview,
   RepositoryOverviewEntry,
@@ -86,7 +91,9 @@ test('groups the map by worst health, with a heading and counts for each organiz
   )!.repository
   const markupOwner = '<img src=x onerror=alert(1)>'
   expect(
-    [...root.querySelectorAll('h3')].map((heading) => heading.textContent),
+    [...root.querySelectorAll('h3')]
+      .map((heading) => heading.textContent)
+      .filter((name) => !name?.startsWith('unpolicied')),
   ).toEqual(['acme', failed.split('/').at(-2), markupOwner, 'b>'])
   expect(root.querySelector('h3 img')).toBeNull()
   expect(
@@ -214,6 +221,60 @@ test('names a single organization above its repository names without repeating h
       (chip) => !chip.shadowRoot!.querySelector('.repository-prefix'),
     ),
   ).toBe(true)
+})
+
+const sectionLink = (root: ShadowRoot, name: string) =>
+  [...root.querySelectorAll('pb-section')]
+    .find((section) => section.querySelector('h3')?.textContent === name)!
+    .shadowRoot!.querySelector<HTMLAnchorElement>('a')
+
+// @verifies REQ-0019, REQ-0046.
+test('links the policies page of an organization with a policy, or one the viewer administers', async () => {
+  const { root } = await mount()
+  const owner = (name: string) => sectionLink(root, name)
+  expect(owner('acme')?.getAttribute('href')).toBe(
+    '/organizations/policies?platform=github&host=github.com&owner=acme',
+  )
+  expect(owner('acme')?.textContent).toBe('Policies')
+  expect(owner('unpolicied-admin')?.getAttribute('href')).toBe(
+    '/organizations/policies?platform=github&host=github.com&owner=unpolicied-admin',
+  )
+})
+
+// @verifies REQ-0019, REQ-0046.
+test('shows no policies link for an organization without a policy and without administration', async () => {
+  const { root } = await mount()
+  expect(sectionLink(root, 'unpolicied')).toBeNull()
+  expect(
+    root.querySelector('a[href^="/organizations/policies"][slot="metadata"]'),
+  ).toBeNull()
+})
+
+// @verifies REQ-0019, REQ-0046.
+test('decides the policies link from entries the map hides', async () => {
+  const plain = repositories.find(
+    ({ repository }) => repository === unpolicedRepository,
+  )!
+  const hidden = {
+    ...plain,
+    repository: 'github.com/unpolicied/hidden',
+    monitoring: 'ignored' as const,
+    policy: { outcome: 'missing' as const, reasons: [] },
+  }
+  const map = new RepositoryMap()
+  map.repositories = [plain]
+  map.overview = [plain, hidden]
+  document.body.append(map)
+  await map.updateComplete
+  expect(
+    map
+      .shadowRoot!.querySelector('pb-section')!
+      .shadowRoot!.querySelector('a')
+      ?.getAttribute('href'),
+  ).toBe(
+    '/organizations/policies?platform=github&host=github.com&owner=unpolicied',
+  )
+  expect(unpolicedAdministeredRepository).toContain('unpolicied-admin')
 })
 
 // @verifies REQ-0019.

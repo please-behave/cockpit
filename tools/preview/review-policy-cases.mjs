@@ -26,6 +26,20 @@ export const policyCases = [
     'A bound policy with ten assignments, long Rule Set names and readiness counts for the next stage',
   ],
   [
+    'Dashboard (policy links)',
+    '/?status=passed',
+    'pb-dashboard',
+    'pb-section:has(> h3)',
+    'Organization sections of the repository map: the Policies link only for owners with a policy or an administrator, none for owners without',
+  ],
+  [
+    'Repository (no policy, administrator)',
+    `/repositories/detail${reviewTargets.repositoryUnpolicedAdministered}`,
+    'pb-repository',
+    'section > p',
+    'Policy section that says no policy applies, with the link to the organization policies page for an administrator of the owner',
+  ],
+  [
     'Repository (waived)',
     `/repositories/detail${reviewTargets.repositoryWaived}`,
     'pb-repository',

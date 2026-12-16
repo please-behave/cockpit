@@ -127,6 +127,11 @@ description: >-
   list under REQ-0039 filtered to that organization. When more sections remain,
   "and N more organizations" links to the repository list across organizations.
   Both links retain the map's health selection and exclude ignored repositories.
+  A section links the organization policies page of REQ-0046 as "Policies"
+  (as "Policies on" and the host when its owners sit on several hosts) only
+  for an owner that page is linked for under that requirement, judged by
+  every entry of the overview, also ignored repositories and those the map
+  hides.
   The current filter
   is visible and exposed to assistive
   technology. The map offers a link to clear it and explains when no

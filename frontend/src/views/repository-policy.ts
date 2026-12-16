@@ -1,6 +1,7 @@
 import { html, nothing } from 'lit'
 import type { RequiredSet } from '../api/client'
 import type { DataTableColumn } from '../components/pb-data-table'
+import type { SectionLink } from '../components/pb-section'
 import '../components/pb-data-table'
 import { keepTogether } from '../line-breaks'
 import { outcomeLabels, sourceLink } from './policy-source'
@@ -78,9 +79,15 @@ function stageRows(sets: RequiredSet[]) {
   )
 }
 
-export function policySection(sets: RequiredSet[]) {
+function policiesLink(link?: SectionLink) {
+  return link
+    ? html`<p class="see-all"><a data-route href=${link.href}>${link.label}</a></p>`
+    : nothing
+}
+
+export function policySection(sets: RequiredSet[], link?: SectionLink) {
   if (sets.length === 0) {
-    return html`<p class="muted">No policy applies to this repository.</p>`
+    return html`<p class="muted">No policy applies to this repository.</p>${policiesLink(link)}`
   }
   const stages = stageRows(sets)
   const inForce = sets.filter((entry) => entry.minimum !== null)
@@ -98,5 +105,5 @@ export function policySection(sets: RequiredSet[]) {
         .columns=${stageColumns} .rows=${stages}
         row-header-column="0"></pb-data-table>`
         : nothing
-    }`
+    }${policiesLink(link)}`
 }

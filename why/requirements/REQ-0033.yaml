@@ -15,7 +15,8 @@ description: >-
   "Name · version" without an underline. A capsule stays on one line and
   shortens a long name with an ellipsis; the full name is in its popup.
   It explains when there are no completed sets. Its Policy section follows
-  REQ-0048. Its Local rules section follows
+  REQ-0048, which also places the only link to the organization policies page
+  of REQ-0046; none sits in the header or between it and the first section. Its Local rules section follows
   and lists the rules registered with this repository as their source that
   belong to no Rule Set and are not archived, in one table with the
   Rule, Kind, Owner and Description columns of the Rules view in REQ-0026.

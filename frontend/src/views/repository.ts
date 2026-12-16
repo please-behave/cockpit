@@ -67,7 +67,8 @@ import {
 } from './deployment-table'
 import { releaseTable } from './releases'
 import { policySection } from './repository-policy'
-import { policiesPath, repositoryOwner } from './router'
+import type { SectionLink } from '../components/pb-section'
+import { repositoryPoliciesLink } from './policy-link'
 import { localRuleColumns, localRuleRow } from './rule-columns'
 import {
   attestationCommit,
@@ -172,6 +173,7 @@ interface MonitoringDraft {
 
 interface RepositoryData {
   entry: RepositoryOverviewEntry | undefined
+  policiesLink: SectionLink | undefined
   releases: ReleaseSummary[]
   deployments: Deployment[]
   completedSets: CompletedRuleSet[]
@@ -397,14 +399,20 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       readRegistryPages(registeredRules, signal),
       repositoryPolicy(repository, signal),
     ])
+    const own = overview.repositories.find(
+      (candidate) => candidate.repository === repository,
+    )
     current.sort(
       (a, b) =>
         compareEvidence(a, b) ||
         targetLabel(a.target).localeCompare(targetLabel(b.target)),
     )
     return {
-      entry: overview.repositories.find(
-        (entry) => entry.repository === repository,
+      entry: own,
+      policiesLink: repositoryPoliciesLink(
+        overview.repositories,
+        repository,
+        own?.platform ?? null,
       ),
       releases: recorded,
       deployments: current,
@@ -445,19 +453,14 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   protected override content(data?: RepositoryData) {
-    const owner = repositoryOwner(
-      this.repository,
-      data?.entry?.platform ?? null,
-    )
     return html`
-      ${owner ? html`<a data-route href=${policiesPath(owner)}>Organization policies</a>` : nothing}
       <section aria-labelledby="completed-rule-sets">
         <h2 id="completed-rule-sets">Completed Rule Sets</h2>
         ${data ? this.ruleSets(data.completedSets) : nothing}
       </section>
       <section aria-labelledby="policy">
         <h2 id="policy">Policy</h2>
-        ${data ? policySection(data.policy) : nothing}
+        ${data ? policySection(data.policy, data.policiesLink) : nothing}
       </section>
       <section aria-labelledby="local-rules">
         <h2 id="local-rules">Local rules</h2>

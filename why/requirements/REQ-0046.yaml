@@ -3,9 +3,15 @@ name: Organization Policies and Binding History
 area: operations
 description: >-
   The organization policies page answers which policies apply to an owner, who
-  bound them and when, the highest registered version, and how the bindings changed. The page is reachable where
-  the owner appears. A viewer with access to the owner sees the bindings and
-  their history from CON-0018. Each binding identifies the repository, branch
+  bound them and when, the highest registered version, and how the bindings changed. Every viewer who can see
+  a repository of the owner may read the page, which shows the bindings and
+  their history from CON-0018; only binding and unbinding need the viewer to
+  administer the owner (REQ-0047). Views link the page for an owner when at
+  least one repository of that owner in the overview of CON-0014 has a policy
+  or policy_next, or when the viewer administers the owner (the
+  viewer_administers_owner of any of its entries), so an administrator can
+  still bind the first policy. Otherwise they show no link; the page stays
+  readable at its address. Each binding identifies the repository, branch
   and directory and links to policy.toml on the code host at the bound branch.
   It shows the actor, binding time and the highest registered version with its
   registration time, or says that it has not been registered yet. The page

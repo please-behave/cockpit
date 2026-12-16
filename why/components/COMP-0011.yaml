@@ -18,6 +18,7 @@ must_not:
 files:
   - frontend/src/views/policies.ts
   - frontend/src/views/policy-compliance.ts
+  - frontend/src/views/policy-link.ts
   - frontend/src/views/policy-source.ts
   - frontend/src/views/deployment-table.ts
   - frontend/src/views/deployments.ts

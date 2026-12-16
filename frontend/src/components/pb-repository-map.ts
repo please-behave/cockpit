@@ -11,6 +11,7 @@ import {
 } from '../repository-health'
 import { counted } from '../line-breaks'
 import { linkStyles } from '../styles/links'
+import { linkedPolicyPaths } from '../views/policy-link'
 import {
   policiesPath,
   repositoryListPath,
@@ -36,6 +37,7 @@ const chipLimit = 24
 
 function groupRepositories(
   repositories: readonly RepositoryOverviewEntry[],
+  linked: ReadonlyMap<string, string>,
   filter?: RepositoryHealth,
 ) {
   const groups = new Map<string, Organization>()
@@ -61,8 +63,9 @@ function groupRepositories(
       groups.set(name, group)
     }
     const owner = repositoryOwner(entry.repository, entry.platform)
-    if (owner) {
-      group.policies.set(policiesPath(owner), owner.host)
+    const path = owner ? policiesPath(owner) : undefined
+    if (owner && path && linked.has(path)) {
+      group.policies.set(path, owner.host)
     }
     group.counts[health] += 1
     group.worstRank = Math.min(group.worstRank, rank)
@@ -124,6 +127,7 @@ function organizationHeading(group: Organization, showCounts: boolean) {
 export class RepositoryMap extends LitElement {
   static override properties = {
     repositories: { attribute: false },
+    overview: { attribute: false },
     setsByRepository: { attribute: false },
     link: { attribute: false },
     filter: { attribute: false },
@@ -170,6 +174,8 @@ export class RepositoryMap extends LitElement {
   declare link?: SectionLink
   declare filter?: RepositoryHealth
   declare repositories: readonly RepositoryOverviewEntry[]
+  /** Every overview entry, also those the map hides; decides where policies are linked. Defaults to the repositories. */
+  declare overview?: readonly RepositoryOverviewEntry[]
   declare setsByRepository: ReadonlyMap<string, readonly CompletedRuleSet[]>
 
   constructor() {
@@ -179,7 +185,11 @@ export class RepositoryMap extends LitElement {
   }
 
   override render() {
-    const groups = groupRepositories(this.repositories, this.filter)
+    const groups = groupRepositories(
+      this.repositories,
+      linkedPolicyPaths(this.overview ?? this.repositories),
+      this.filter,
+    )
     const showCounts = groups.size > 1
     const visible = [...groups.values()]
       .filter((group) => group.matching.length)

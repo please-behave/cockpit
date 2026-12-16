@@ -235,7 +235,7 @@ export class DashboardView extends CockpitView<DashboardData> {
         ${health}
         <pb-needs-attention .repositories=${repositories}></pb-needs-attention>
         <pb-activity-feed .entries=${activity} .failed=${activityFailed}></pb-activity-feed>
-        <pb-repository-map .repositories=${repositories} .filter=${filter} .setsByRepository=${setsByRepository}
+        <pb-repository-map .repositories=${repositories} .overview=${data.repositories} .filter=${filter} .setsByRepository=${setsByRepository}
           .link=${clearFilter}></pb-repository-map>
       </div>
     `

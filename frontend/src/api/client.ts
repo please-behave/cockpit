@@ -61,6 +61,7 @@ export interface RepositoryOverviewEntry {
   monitoring_set_by_name: string | null
   monitoring_set_at: string | null
   viewer_administers: boolean
+  viewer_administers_owner?: boolean
   policy?: PolicySnapshot | null
   /** The next change of the summary, also when `policy` is null. */
   policy_next?: (PolicySnapshot & { date: string }) | null

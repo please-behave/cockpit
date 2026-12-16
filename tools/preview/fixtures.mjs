@@ -1620,6 +1620,9 @@ const syncTime = new Date(overviewNow - 5 * 60_000).toISOString()
 const oldestSync = new Date(overviewNow - 25 * 60_000).toISOString()
 const archivedRepository = 'github.com/acme/archived'
 export const readOnlyRepository = 'github.com/acme/no-records'
+export const unpolicedRepository = 'github.com/unpolicied/service'
+export const unpolicedAdministeredRepository =
+  'github.com/unpolicied-admin/service'
 const monitoringModes = {
   'github.com/acme/never-synced': 'ignored',
   'github.com/acme/stale-sync': 'lenient',
@@ -1754,6 +1757,8 @@ const repositoryFixtures = [
   ['github.com/acme/policy-stage-ready', 'current', 'PASS'],
   ['github.com/acme/policy-lenient', 'overdue', 'PASS', 4],
   ['github.com/acme/policy-ignored', 'current', 'PASS'],
+  [unpolicedRepository, 'current', 'PASS'],
+  [unpolicedAdministeredRepository, 'current', 'PASS'],
 ]
 
 function repositoryEntry([repository, state, overall, step], index) {
@@ -1798,6 +1803,7 @@ function repositoryEntry([repository, state, overall, step], index) {
     platform: managed ? 'github' : null,
     archived: repository === archivedRepository,
     viewer_administers: repository !== readOnlyRepository,
+    viewer_administers_owner: repository === unpolicedAdministeredRepository,
     policy: policySummaries[repository] ?? null,
     policy_next: policyNexts[repository] ?? null,
     state,
@@ -2786,6 +2792,7 @@ export const reviewTargets = {
   repositoryWaiverSoon: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waiver-soon' })}`,
   repositoryPolicyMet: `?${new URLSearchParams({ repository: 'github.com/acme/policy-met' })}`,
   repositoryStageLater: `?${new URLSearchParams({ repository: 'github.com/acme/policy-stage-later' })}`,
+  repositoryUnpolicedAdministered: `?${new URLSearchParams({ repository: unpolicedAdministeredRepository })}`,
   repositoryWaived: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waived' })}`,
   repositoryPending: `?${new URLSearchParams({ repository: 'github.com/acme/pending' })}`,
   repositoryNeverIntegrated: `?${new URLSearchParams({ repository: 'github.com/acme/no-records' })}`,

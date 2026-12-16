@@ -8,6 +8,9 @@ The ledger supplies the oldest covering sync completion, repository states
 observed heads and latest reported checks. Every entry carries `archived` and
 the `monitoring` mode with its metadata and `viewer_administers`, whether the
 signed-in viewer administers the repository (REQ-0044). An entry may carry
+`viewer_administers_owner`, whether the viewer administers the owner of its
+repository; the Cockpit links the organization policies page for it under
+REQ-0046. An entry may carry
 `policy`, the ledger's summary against the governance policies bound to its
 owner: `null` when no Rule Set is in force, otherwise the worst `outcome` and
 the `reasons` (Rule Set and outcome) of each required set that is not met; a

@@ -4,6 +4,8 @@ import {
   readOnlyRepository,
   respond,
   reviewTargets,
+  unpolicedAdministeredRepository,
+  unpolicedRepository,
 } from '../../../tools/preview/fixtures.mjs'
 import type {
   Deployment,
@@ -1118,6 +1120,67 @@ test('states that no policy applies to a repository without bindings', async () 
     'No policy applies to this repository.',
   )
   expect(section.querySelector('pb-data-table')).toBeNull()
+})
+
+const policiesLinks = (root: ShadowRoot) => [
+  ...root.querySelectorAll<HTMLAnchorElement>(
+    'a[href^="/organizations/policies"]',
+  ),
+]
+
+// @verifies REQ-0046, REQ-0048.
+test('ends the Policy section with the only link to the policies of an owner with a policy', async () => {
+  const { root } = await open(repositoryPath(repository))
+  const links = policiesLinks(root)
+  expect(links.map((link) => collapse(link.textContent))).toEqual([
+    'Policies of acme',
+  ])
+  expect(links[0]!.getAttribute('href')).toBe(
+    '/organizations/policies?platform=github&host=github.com&owner=acme',
+  )
+  expect(links[0]!.closest('[aria-labelledby="policy"]')).not.toBeNull()
+  expect(links[0]!.closest('section')!.lastElementChild).toBe(
+    links[0]!.parentElement,
+  )
+})
+
+// @verifies REQ-0046, REQ-0048.
+test('links no policies page for an owner without a policy and an unprivileged viewer', async () => {
+  const { root } = await open(repositoryPath(unpolicedRepository))
+  expect(
+    collapse(
+      root.querySelector('[aria-labelledby="policy"] p.muted')!.textContent,
+    ),
+  ).toBe('No policy applies to this repository.')
+  expect(policiesLinks(root)).toEqual([])
+})
+
+// @verifies REQ-0046, REQ-0048.
+test('links the policies page below the empty Policy section for an administrator of the owner', async () => {
+  const { root } = await open(repositoryPath(unpolicedAdministeredRepository))
+  const section = root.querySelector('[aria-labelledby="policy"]')!
+  expect(collapse(section.querySelector('p.muted')!.textContent)).toBe(
+    'No policy applies to this repository.',
+  )
+  expect(
+    policiesLinks(root).map((link) => [
+      collapse(link.textContent),
+      link.closest('[aria-labelledby="policy"]'),
+    ]),
+  ).toEqual([['Policies of unpolicied-admin', section]])
+})
+
+// @verifies REQ-0033.
+test('places no policies link outside the sections', async () => {
+  const { root } = await open(repositoryPath(repository))
+  expect(
+    policiesLinks(root).every((link) => link.closest('section') !== null),
+  ).toBe(true)
+  expect(
+    [...root.querySelectorAll('a')].some((link) =>
+      link.textContent?.includes('Organization policies'),
+    ),
+  ).toBe(false)
 })
 
 // @verifies REQ-0048.
