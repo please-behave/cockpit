@@ -69,6 +69,9 @@ export async function withMeasurementFrame(parent, frame, work) {
   }
 }
 
+/** Tables adapt their column widths a frame after they are first laid out. */
+const layoutSettled = () => new Promise((resolve) => setTimeout(resolve, 250))
+
 async function measureFrame(frame, reviewCase, theme, sample) {
   const document = frame.contentDocument
   if (!document || document.URL === 'about:blank') {
@@ -84,6 +87,7 @@ async function measureFrame(frame, reviewCase, theme, sample) {
       const entries = queryDeep(root, reviewCase.selector)
       if (entries.length > 0) {
         await document.fonts.ready
+        await layoutSettled()
         const metrics = measure(document, entries, root)
         if (!sample) {
           return { metrics }

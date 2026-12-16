@@ -39,20 +39,21 @@ function isProportions(value: unknown, count: number): value is number[] {
 }
 
 /**
- * Keeps the proportions and raises every column that would fall below the
- * minimum to it, taking the width from the wider columns in proportion.
+ * Keeps the proportions and raises every column that would fall below its
+ * minimum width to it, taking the width from the wider columns in proportion.
  * Returns null when the minimums alone fill the container.
  */
 export function effectiveProportions(
   proportions: readonly number[],
   width: number,
-  minimum: number,
+  minimums: readonly number[],
 ) {
   if (width <= 0) {
     return proportions
   }
-  const floor = minimum / width
-  if (floor * proportions.length >= 1) {
+  const floors = minimums.map((minimum) => minimum / width)
+  const floorOf = (index: number) => floors[index] ?? 0
+  if (floors.reduce((sum, floor) => sum + floor, 0) >= 1) {
     return null
   }
   const pinned = new Set<number>()
@@ -61,14 +62,14 @@ export function effectiveProportions(
       (sum, part, index) => (pinned.has(index) ? sum : sum + part),
       0,
     )
-    const room = 1 - pinned.size * floor
+    const room = [...pinned].reduce((left, index) => left - floorOf(index), 1)
     return proportions.map((part, index) =>
-      pinned.has(index) ? floor : (part * room) / free,
+      pinned.has(index) ? floorOf(index) : (part * room) / free,
     )
   }
   const narrow = (widths: number[]) =>
     widths.flatMap((part, index) =>
-      !pinned.has(index) && part < floor ? [index] : [],
+      !pinned.has(index) && part < floorOf(index) ? [index] : [],
     )
   let result = spread()
   for (let below = narrow(result); below.length > 0; below = narrow(result)) {

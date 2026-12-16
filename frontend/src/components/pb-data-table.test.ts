@@ -362,3 +362,62 @@ test('keeps the proportions per name and falls back to equal shares when the dec
   expect(proportionRules(uneven)).toMatch(/column-0 \{ inline-size: 50%/u)
   window.localStorage.clear()
 })
+
+function wrappingTable() {
+  const table = named()
+  table.columns = [
+    { label: 'Name', share: 50 },
+    { label: 'Source', share: 30, overflow: 'wrap' },
+    { label: 'Notes', share: 20 },
+  ]
+  table.rows = [{ key: 'a', cells: ['A', 'B', 'C'] }]
+  return table
+}
+
+// @verifies REQ-0018.
+test('stops a divider at about twelve characters for a wrapping column and at three for a truncating one', async () => {
+  window.localStorage.clear()
+  const table = wrappingTable()
+  document.body.append(table)
+  await table.updateComplete
+  vi.spyOn(
+    table.shadowRoot!.querySelector('table')!,
+    'getBoundingClientRect',
+  ).mockReturnValue({ width: 1000 } as DOMRect)
+  const [first, second] = [...dividersOf(table)]
+  first!.setPointerCapture = vi.fn()
+  second!.setPointerCapture = vi.fn()
+
+  first!.dispatchEvent(
+    new PointerEvent('pointerdown', { clientX: 500, cancelable: true }),
+  )
+  first!.dispatchEvent(new PointerEvent('pointermove', { clientX: 900 }))
+  await table.updateComplete
+  expect(proportionRules(table)).toMatch(/column-1 \{ inline-size: 12%/u)
+  first!.dispatchEvent(new PointerEvent('pointerup', { clientX: 900 }))
+
+  second!.dispatchEvent(
+    new PointerEvent('pointerdown', { clientX: 900, cancelable: true }),
+  )
+  second!.dispatchEvent(new PointerEvent('pointermove', { clientX: 1500 }))
+  await table.updateComplete
+  expect(proportionRules(table)).toMatch(/column-2 \{ inline-size: 4\.8%/u)
+  expect(proportionRules(table)).toMatch(/column-1 \{ inline-size: 27\.2%/u)
+  vi.restoreAllMocks()
+  window.localStorage.clear()
+})
+
+// @verifies REQ-0018.
+test('falls back to the defaults when stored proportions undercut the minimum of a wrapping column', async () => {
+  window.localStorage.setItem('cockpit-columns-sample', '[0.6,0.05,0.35]')
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    width: 1000,
+  } as DOMRect)
+  const table = wrappingTable()
+  document.body.append(table)
+  await table.updateComplete
+  await table.updateComplete
+  expect(proportionRules(table)).toMatch(/column-1 \{ inline-size: 30%/u)
+  vi.restoreAllMocks()
+  window.localStorage.clear()
+})

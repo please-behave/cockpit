@@ -48,19 +48,27 @@ test('falls back when storage fails', () => {
 })
 
 test('keeps the proportions while every column fits the minimum', () => {
-  expect(effectiveProportions([0.5, 0.3, 0.2], 1000, 48)).toEqual([
+  expect(effectiveProportions([0.5, 0.3, 0.2], 1000, [48, 48, 48])).toEqual([
     0.5, 0.3, 0.2,
   ])
-  expect(effectiveProportions([0.5, 0.5], 0, 48)).toEqual([0.5, 0.5])
+  expect(effectiveProportions([0.5, 0.5], 0, [48, 48])).toEqual([0.5, 0.5])
 })
 
 test('raises narrow columns to the minimum and takes the width from the others in proportion', () => {
-  const result = effectiveProportions([0.6, 0.3, 0.1], 300, 60)!
+  const result = effectiveProportions([0.6, 0.3, 0.1], 300, [60, 60, 60])!
   expect(result[2]).toBeCloseTo(0.2)
   expect(result[0]! / result[1]!).toBeCloseTo(2)
   expect(result.reduce((sum, part) => sum + part, 0)).toBeCloseTo(1)
 })
 
 test('reports that the table scrolls once the minimums fill the container', () => {
-  expect(effectiveProportions([0.5, 0.3, 0.2], 144, 48)).toBeNull()
+  expect(effectiveProportions([0.5, 0.3, 0.2], 144, [48, 48, 48])).toBeNull()
+})
+
+test('raises a wrapping column to its larger minimum and scrolls when the mixed minimums fill the container', () => {
+  const result = effectiveProportions([0.7, 0.2, 0.1], 400, [48, 120, 48])!
+  expect(result[1]).toBeCloseTo(0.3)
+  expect(result[2]).toBeCloseTo(0.12)
+  expect(result.reduce((sum, part) => sum + part, 0)).toBeCloseTo(1)
+  expect(effectiveProportions([0.4, 0.3, 0.3], 200, [48, 120, 48])).toBeNull()
 })

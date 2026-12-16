@@ -9,18 +9,19 @@ description: >-
   which is the default, or it wraps. A table shows a divider on every boundary
   between two neighbouring columns and keeps its width. Dragging a divider or
   moving it with the arrow keys makes one column grow by exactly the width its
-  neighbour loses, until the neighbour reaches a minimum of about three visible
-  characters. The divider is a focusable separator that exposes the two columns
+  neighbour loses, until the neighbour reaches its minimum: about three visible
+  characters for a truncating column and about twelve for a wrapping column, so
+  that wrapped values break at word or path boundaries instead of per character. The divider is a focusable separator that exposes the two columns
   it sits between and its current value, and viewers reach it from either side
   of its visible line. Widths are held as proportions of the table width. When
-  the width narrows, the proportions are kept and values are truncated down to
-  that minimum for every column. Short values are not held back at their natural
-  width. When the minimums of all columns exceed the available width, the table
+  the width narrows, the proportions are kept and every column gives way down
+  to its minimum, truncating values in truncating columns. Short values are not held back at their natural
+  width. When the minimums of all columns together exceed the available width, the table
   scrolls horizontally within its own region. A table has a name that decides
   its storage key, and tables that show the same columns share one name and one
   set of proportions. The browser keeps the proportions in its local storage
   under that name and applies them on the next visit only when they match the
-  number of columns, add up to the table width and respect the minimum;
+  number of columns, add up to the table width and respect the minimum of every column;
   otherwise the default shares apply without an error. In the rules table of the
   detail view, the rule column wraps its content. Data tables use the density
   and subtle dividers of REQ-0015. The page handles vertical scrolling. Column

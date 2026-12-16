@@ -37,7 +37,10 @@ export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
 }
 
 /** About three characters plus the cell padding. */
-const minimumColumnWidth = 48
+const truncatingMinimumWidth = 48
+
+/** About twelve characters plus the cell padding, so a wrapping value breaks at word or path boundaries. */
+const wrappingMinimumWidth = 120
 
 export interface DataTableColumn<Row extends DataTableRow = DataTableRow> {
   label: string
@@ -494,17 +497,18 @@ export class DataTable<
     ) {
       this.loadProportions()
     }
+    const minimums = this.minimumWidths()
     const squeezed = effectiveProportions(
       this.proportions,
       this.regionWidth,
-      minimumColumnWidth,
+      minimums,
     )
-    const effective =
-      squeezed ?? this.proportions.map(() => 1 / this.proportions.length)
+    const total = minimums.reduce((sum, width) => sum + width, 0)
+    const effective = squeezed ?? minimums.map((width) => width / total)
     const scrolls = squeezed === null
     this.widthSheet.replaceSync(
       [
-        `table { --table-minimum-width: ${scrolls ? this.columns.length * minimumColumnWidth : 0}px }`,
+        `table { --table-minimum-width: ${scrolls ? total : 0}px }`,
         ...effective.map(
           (part, index) =>
             `.column-${index} { inline-size: ${(part * 100).toFixed(4)}% }`,
@@ -536,11 +540,19 @@ export class DataTable<
     )
   }
 
-  private minimumShare() {
+  private minimumWidths() {
+    return this.columns.map((column) =>
+      column.overflow === 'wrap'
+        ? wrappingMinimumWidth
+        : truncatingMinimumWidth,
+    )
+  }
+
+  private minimumShares() {
     const width = this.tableWidth()
-    return width > 0
-      ? Math.min(minimumColumnWidth / width, 1 / this.proportions.length)
-      : 0
+    return this.minimumWidths().map((minimum) =>
+      width > 0 ? minimum / width : 0,
+    )
   }
 
   protected override updated() {
@@ -548,11 +560,10 @@ export class DataTable<
   }
 
   private discardStoredBelowMinimum() {
-    const minimum = this.minimumShare()
+    const minimums = this.minimumShares()
     if (
       this.restoredProportions &&
-      minimum > 0 &&
-      this.proportions.some((part) => part < minimum - 0.001)
+      this.proportions.some((part, index) => part < minimums[index]! - 0.001)
     ) {
       this.proportions = this.defaultProportions()
       this.restoredProportions = false
@@ -561,12 +572,12 @@ export class DataTable<
   }
 
   private moveBoundary(index: number, delta: number, base: number[]) {
-    const minimum = this.minimumShare()
+    const minimums = this.minimumShares()
     const left = base[index]!
     const right = base[index + 1]!
     const moved = Math.max(
-      Math.min(0, minimum - left),
-      Math.min(Math.max(0, right - minimum), delta),
+      Math.min(0, minimums[index]! - left),
+      Math.min(Math.max(0, right - minimums[index + 1]!), delta),
     )
     const next = [...base]
     next[index] = left + moved
@@ -601,7 +612,7 @@ export class DataTable<
     if (!next) {
       return nothing
     }
-    const minimum = this.minimumShare()
+    const minimums = this.minimumShares()
     const [left, right] = [
       this.proportions[index]!,
       this.proportions[index + 1]!,
@@ -609,8 +620,8 @@ export class DataTable<
     const percent = (share: number) => Math.round(share * 100)
     return html`<pb-column-divider
       .label=${`Resize boundary between ${columns[index]!.label} and ${next.label}`}
-      .value=${percent(left)} .minimum=${percent(minimum)}
-      .maximum=${percent(left + right - minimum)}
+      .value=${percent(left)} .minimum=${percent(minimums[index]!)}
+      .maximum=${percent(left + right - minimums[index + 1]!)}
       @divider-drag=${(event: CustomEvent<ColumnDividerDrag>) => this.dragBoundary(index, event.detail)}
       @divider-step=${(event: CustomEvent<ColumnDividerStep>) => this.stepBoundary(index, event.detail)}></pb-column-divider>`
   }
