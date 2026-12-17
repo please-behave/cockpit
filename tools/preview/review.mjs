@@ -69,8 +69,50 @@ export async function withMeasurementFrame(parent, frame, work) {
   }
 }
 
-/** Tables adapt their column widths a frame after they are first laid out. */
-const layoutSettled = () => new Promise((resolve) => setTimeout(resolve, 250))
+const settleRounds = 30
+
+/**
+ * Measure until two measurements two animation frames apart agree. Tables adapt their column widths
+ * in an animation frame after a resize, so a fixed wait measures whatever state the frame is in.
+ */
+export async function settledMeasurement(
+  measureOnce,
+  twoFrames,
+  rounds = settleRounds,
+) {
+  let previous = measureOnce()
+  for (let round = 0; round < rounds; round += 1) {
+    await twoFrames()
+    const current = measureOnce()
+    if (JSON.stringify(current) === JSON.stringify(previous)) {
+      return current
+    }
+    previous = current
+  }
+  throw new Error(`Layout did not settle within ${rounds} measurements`)
+}
+
+const frameTimeout = 5000
+
+/**
+ * Resolve in a task after the second animation frame, when the callbacks and resize observers that
+ * ran in that frame are done: a table adapts its columns in a later callback of the same frame.
+ * A frame that renders nothing, as in a backgrounded tab, fails instead of stalling the queue.
+ */
+function twoAnimationFrames(view) {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(
+      () => reject(new Error('Frame rendered no animation frame')),
+      frameTimeout,
+    )
+    view.requestAnimationFrame(() =>
+      view.requestAnimationFrame(() => {
+        clearTimeout(timeout)
+        setTimeout(resolve)
+      }),
+    )
+  })
+}
 
 async function measureFrame(frame, reviewCase, theme, sample) {
   const document = frame.contentDocument
@@ -87,8 +129,10 @@ async function measureFrame(frame, reviewCase, theme, sample) {
       const entries = queryDeep(root, reviewCase.selector)
       if (entries.length > 0) {
         await document.fonts.ready
-        await layoutSettled()
-        const metrics = measure(document, entries, root)
+        const metrics = await settledMeasurement(
+          () => measure(document, queryDeep(root, reviewCase.selector), root),
+          () => twoAnimationFrames(frame.contentWindow),
+        )
         if (!sample) {
           return { metrics }
         }
@@ -445,5 +489,6 @@ async function showReview() {
 if (status) {
   showReview().catch((error) => {
     status.textContent = error.message
+    document.documentElement.dataset.reviewError = error.message
   })
 }

@@ -12,10 +12,11 @@ import {
   publishMeasurements,
   runMeasurements,
   selectCases,
+  settledMeasurement,
   showConsole,
   withMeasurementFrame,
 } from './review.mjs'
-import { extractMeasurements } from './review-json.mjs'
+import { sheetResult } from './review-json.mjs'
 import {
   failures,
   fullyVisible,
@@ -729,9 +730,38 @@ test('selects the case of a name and every fixture case of the view of that name
 })
 
 // Verifies REQ-0035.
-test('reads the published measurements from the dumped page', () => {
-  const html =
-    '<html><body><script type="application/json" id="measurements-json">{"total":1,"failures":[]}</script></body></html>'
-  expect(extractMeasurements(html)).toEqual({ total: 1, failures: [] })
-  expect(() => extractMeasurements('<html></html>')).toThrow('did not finish')
+test('reads the measurements of a finished sheet and the reason of a stopped one', () => {
+  expect(sheetResult({ ready: false })).toBeUndefined()
+  expect(
+    sheetResult({ ready: true, json: '{"total":1,"failures":[]}' }),
+  ).toEqual({ total: 1, failures: [] })
+  expect(() =>
+    sheetResult({ ready: false, error: 'Unknown view: Dashbord' }),
+  ).toThrow('The sheet stopped: Unknown view: Dashbord')
+})
+
+test('measures until two measurements two frames apart agree', async () => {
+  const layouts = [{ columns: [80, 43] }, { columns: [48, 120] }]
+  let frames = 0
+  const measureOnce = () => structuredClone(layouts[Math.min(frames, 1)])
+  await expect(
+    settledMeasurement(measureOnce, async () => {
+      frames += 1
+    }),
+  ).resolves.toEqual({ columns: [48, 120] })
+  expect(frames).toBe(2)
+})
+
+test('fails a frame whose layout never settles instead of returning a number', async () => {
+  let frames = 0
+  await expect(
+    settledMeasurement(
+      () => ({ overflow: frames % 2 }),
+      async () => {
+        frames += 1
+      },
+      5,
+    ),
+  ).rejects.toThrow('Layout did not settle within 5 measurements')
+  expect(frames).toBe(5)
 })

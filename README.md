@@ -102,7 +102,12 @@ Open `/preview/review` to see every fixture view in light and dark at widths of
 entries fit in the initial 900-pixel viewport, header and toolbar heights,
 how many rendered entries have wrapped text, and the largest horizontal scroll
 distance in the page or any nested scroll region. Each view lists the entries
-it counts. The sheet releases each measurement frame when it finishes. Keep the review tab in the foreground while it measures: a browser that backgrounds the tab stalls the queue.
+it counts. The sheet measures a frame until two measurements two animation
+frames apart agree, so the numbers do not depend on how busy the browser is; a
+frame whose layout does not settle is listed as failed instead. The sheet
+releases each measurement frame when it finishes. Keep the review tab in the
+foreground while it measures: a browser that backgrounds the tab renders no
+animation frames, and those frames fail.
 Add `view=` parameters to measure a subset, for example
 `/preview/review?view=Repository&view=Releases`. A name selects the case of that
 name and every fixture case of the view of that name, as listed in
@@ -131,7 +136,10 @@ PREVIEW_PORT=54321 CHROME=/path/to/chrome node tools/preview/review-json.mjs Rep
 ```
 
 The names are optional and select a subset; the run waits at most
-`REVIEW_BUDGET_MS` (default 600,000) of the page's own time. Select a width and
+`REVIEW_BUDGET_MS` (default 600,000) milliseconds and ends with the sheet's
+message when the sheet stops, for example on an unknown name. Two runs of one
+build print the same JSON, and a subset prints the same numbers as a full run
+for its cases. Select a width and
 theme under a case to reopen its preview in a scrollable frame. The 640-pixel width
 represents 200% zoom in a 1280-pixel window. Compare in the same browser with
 the same settings and fixture data.
