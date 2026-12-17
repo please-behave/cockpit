@@ -91,7 +91,7 @@ function policyHint(
   return { expiry, date: next.date, first, more: more.length }
 }
 
-/** A sentence around a calendar date, in which the date shows relative to today. */
+/** A sentence around a calendar date, in which the date shows in full. */
 function dated(before: string, date: string, after: string): TemplateResult {
   return html`${keepTogether(before)} ${dateMarkup(date)}${keepTogether(after)}`
 }

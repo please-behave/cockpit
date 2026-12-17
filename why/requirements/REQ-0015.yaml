@@ -88,12 +88,15 @@ description: >-
   The formatters of counts, relative times, intervals and versioned names
   apply this centrally, so views do not repeat it.
   A calendar date without a time of day, such as the day a policy stage takes
-  effect or a waiver expires, shows relative to today in whole days as
-  "today", "tomorrow", "yesterday", "in 16 days" or "16 days ago", on one
-  line, and the full date in the viewer's locale in a popup. The day is
+  effect or a waiver expires, shows in full in the viewer's locale on one
+  line, and its distance from today in whole days in a popup as "today",
+  "tomorrow", "yesterday", "in 16 days" or "16 days ago". The day is
   compared in UTC, the zone in which policy stages and waivers are defined
-  (why:DEC-0046). One shared component renders every calendar date of the
-  cockpit, next to the relative time of timestamps.
+  (why:DEC-0046). In reports, charts and chart tables a date shows in full
+  without a popup and without a distance from today, because they compare
+  days with each other; a chart axis may shorten it. One shared component
+  renders every calendar date of the cockpit, next to the relative time of
+  timestamps, which stays relative to now.
   Interface icons use shared SVG artwork and inherit the surrounding text
   color. Icons paired with text are hidden from assistive technology.
   Standalone icons expose an accessible name.

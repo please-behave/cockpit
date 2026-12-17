@@ -12,7 +12,7 @@ import {
   type Series,
 } from '../charts'
 import type { DataTableColumn, DataTableRow } from './pb-data-table'
-import { dateMarkup } from './pb-date'
+import { reportDateMarkup } from './pb-date'
 import {
   ChartElement,
   characterWidth,
@@ -211,7 +211,7 @@ export class TimeSeries extends ChartElement {
     const rows: DataTableRow[] = days.map((day, index) => ({
       key: day,
       cells: [
-        dateMarkup(day),
+        reportDateMarkup(day),
         ...this.series.map((entry) => formatValue(entry.values[index] ?? 0)),
         ...(hasForecast ? [index < forecast ? 'Recorded' : 'Forecast'] : []),
       ],

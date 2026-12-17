@@ -7,6 +7,7 @@ import {
 } from '../../../tools/preview/fixtures.mjs'
 import type { PolicySummary } from '../api/client'
 import { CockpitApp } from '../components/app'
+import { collapsedDateIn } from '../../../tools/preview/fixture-days.mjs'
 
 const originalShowModal = HTMLDialogElement.prototype.showModal
 const originalClose = HTMLDialogElement.prototype.close
@@ -266,10 +267,10 @@ test('shows the counts per outcome with filtered list links and the readiness pe
   const row = cells(rows[inForce]!)
   expect(row[0]).toBe(assignment.set.id)
   expect(row[1]).toBe(assignment.classes.join(', '))
-  expect(row[2]).toBe(`${stage.minimum_version} · 15 days ago`)
+  expect(row[2]).toBe(`${stage.minimum_version} · ${collapsedDateIn(-15)}`)
   expect(row[3]).toBe(String(assignment.repositories))
   expect(row[5]).toBe(
-    `${next.minimum_version} · in 16 days: ${next.ready} ready, ${next.not_ready} not ready`,
+    `${next.minimum_version} · ${collapsedDateIn(16)}: ${next.ready} ready, ${next.not_ready} not ready`,
   )
   expect(rows[inForce]!.cells[5]!.textContent).toContain(
     `${next.ready}\u00a0ready, ${next.not_ready}\u00a0not\u00a0ready`,

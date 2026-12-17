@@ -13,7 +13,9 @@
     // The shared chart components have no view until the report pages (please-behave/cockpit#404) use them; remove this entry then.
     "src/{charts,components/chart-element,components/pb-interval-timeline,components/pb-ranked-bars,components/pb-time-series}.ts": [
       "files"
-    ]
+    ],
+    // Used only by the chart components until please-behave/cockpit#404; remove this entry then.
+    "src/components/pb-date.ts": ["exports"]
   },
   "ignoreDependencies": [
     // Scales and ticks of the chart components, unused in production until please-behave/cockpit#404.

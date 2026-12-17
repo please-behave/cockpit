@@ -36,6 +36,7 @@ import {
 } from '../repository-health'
 import { releasePath, repositoryPath, routeFor, ruleSetPath } from './router'
 import type { RepositoryView } from './repository'
+import { collapsedDateIn } from '../../../tools/preview/fixture-days.mjs'
 
 const repository = 'github.com/acme/return-navigation'
 
@@ -1051,7 +1052,7 @@ function policyTable(root: ShadowRoot, name: string) {
   return root.querySelector<DataTable>(`pb-data-table[name="${name}"]`)
 }
 
-/** The text a viewer reads: a calendar date shows as its relative value, not its popup. */
+/** The text a viewer reads: a calendar date shows in full, not its popup. */
 function shownText(node: Node): string {
   if (node instanceof Element && node.localName === 'pb-date') {
     return node.shadowRoot!.querySelector('time')?.textContent ?? ''
@@ -1107,11 +1108,11 @@ test('shows each required set with its minimum, source, bound version and outcom
   ).toEqual([
     [
       'licensing',
-      'Waived: Vendored component is replaced in the next quarter. Expires in 46 days, not ready for the stage then in force',
+      `Waived: Vendored component is replaced in the next quarter. Expires ${collapsedDateIn(46)}, not ready for the stage then in force`,
     ],
     [
       'privacy',
-      'Waived: Covered by the audit of the parent project. Expires in 196 days, ready for the stage then in force',
+      `Waived: Covered by the audit of the parent project. Expires ${collapsedDateIn(196)}, ready for the stage then in force`,
     ],
   ])
   const expired = (
@@ -1135,18 +1136,18 @@ test('shows each required set with its minimum, source, bound version and outcom
   expect(rows).toContainEqual([
     'baseline',
     'Met',
-    '15 days ago',
+    collapsedDateIn(-15),
     '2.1',
     '2.0',
-    '15 days ago',
+    collapsedDateIn(-15),
     'acme/governance · version 3',
   ])
   expect(rows.map(([, , , , , since]) => since)).toEqual([
-    '15 days ago',
-    '45 days ago',
-    'yesterday',
-    '106 days ago',
-    'today',
+    collapsedDateIn(-15),
+    collapsedDateIn(-45),
+    collapsedDateIn(-1),
+    collapsedDateIn(-106),
+    collapsedDateIn(0),
   ])
   const source = table.shadowRoot!.querySelector<Tooltip>(
     'tbody tr:first-child td:last-child pb-tooltip',
@@ -1167,9 +1168,9 @@ test('shows each required set with its minimum, source, bound version and outcom
 test('lists announced stages with their readiness, including a set that is not yet required', async () => {
   const { root } = await open(repositoryPath(repository))
   expect(await tableRows(policyTable(root, 'announced-stages')!)).toEqual([
-    ['baseline · 3.0', 'in 16 days', 'Ready'],
-    ['baseline · 4.0', 'in 106 days', 'Not ready'],
-    ['upcoming · 1.0', 'tomorrow', 'Not ready'],
+    ['baseline · 3.0', collapsedDateIn(16), 'Ready'],
+    ['baseline · 4.0', collapsedDateIn(106), 'Not ready'],
+    ['upcoming · 1.0', collapsedDateIn(1), 'Not ready'],
   ])
   const table = policyTable(root, 'announced-stages')!
   expect(table.columns.map(({ label }) => label)).toEqual([
@@ -1276,26 +1277,36 @@ test('still shows the policy state of an ignored repository', async () => {
 // @verifies REQ-0042, REQ-0019. A hint is no finding and shows in the Policy chip, not in the Health detail.
 test.each([
   ['policy-missing', 'Not met', 'cross', 'Policy: security missing.'],
-  ['policy-stage-soon', 'At risk', 'warning', 'Stage takes effect in 10 days'],
-  ['policy-waiver-soon', 'At risk', 'warning', 'Waiver expires in 20 days'],
+  [
+    'policy-stage-soon',
+    'At risk',
+    'warning',
+    `Stage takes effect ${collapsedDateIn(10)}`,
+  ],
+  [
+    'policy-waiver-soon',
+    'At risk',
+    'warning',
+    `Waiver expires ${collapsedDateIn(20)}`,
+  ],
   [
     'policy-waived',
     'Waived',
     'sliders',
-    '2 Rule Sets waived, the earliest waiver expires in 46 days.',
+    `2 Rule Sets waived, the earliest waiver expires ${collapsedDateIn(46)}.`,
   ],
   ['policy-met', 'Met', undefined, 'Every required Rule Set is met.'],
   [
     'policy-stage-ready',
     'None',
     undefined,
-    'No policy stage is in force; the first stage takes effect in 10 days.',
+    `No policy stage is in force; the first stage takes effect ${collapsedDateIn(10)}.`,
   ],
   [
     'policy-stage-later',
     'None',
     undefined,
-    'No policy stage is in force; the first stage takes effect in 45 days.',
+    `No policy stage is in force; the first stage takes effect ${collapsedDateIn(45)}.`,
   ],
   ['archived', 'None', undefined, 'No policy stage is in force.'],
 ] as const)(

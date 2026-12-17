@@ -1,3 +1,4 @@
+import { render } from 'lit'
 import { afterEach, expect, test } from 'vitest'
 import type { DataTable } from './pb-data-table'
 import { IntervalTimeline } from './pb-interval-timeline'
@@ -227,4 +228,22 @@ test('tables the intervals inside the period', async () => {
   expect(
     [...root.querySelectorAll('.legend li')].map((entry) => entry.textContent),
   ).toEqual(['Failing', 'Forecast'])
+})
+
+// @verifies REQ-0051. Chart tables show dates in full, without a distance from today.
+test('shows the dates of the chart tables as plain dates', async () => {
+  const dates = async (chart: TimeSeries | IntervalTimeline) => {
+    const host = document.createElement('div')
+    const { rows } = table(await show(chart))
+    render(
+      rows.flatMap((row) => row.cells),
+      host,
+    )
+    return [...host.querySelectorAll('pb-date')]
+  }
+  for (const chart of [timeSeries(false), timeline()]) {
+    const found = await dates(chart)
+    expect(found.length).toBeGreaterThan(0)
+    expect(found.every((date) => date.hasAttribute('plain'))).toBe(true)
+  }
 })

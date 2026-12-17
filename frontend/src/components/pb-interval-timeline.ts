@@ -9,7 +9,7 @@ import {
   type Interval,
 } from '../charts'
 import type { DataTableColumn, DataTableRow } from './pb-data-table'
-import { dateMarkup } from './pb-date'
+import { reportDateMarkup } from './pb-date'
 import {
   ChartElement,
   dayAxis,
@@ -172,8 +172,8 @@ export class IntervalTimeline extends ChartElement {
         cells: [
           name,
           interval.state,
-          dateMarkup(interval.start),
-          interval.end === undefined ? 'Open' : dateMarkup(interval.end),
+          reportDateMarkup(interval.start),
+          interval.end === undefined ? 'Open' : reportDateMarkup(interval.end),
           interval.forecast ? 'Forecast' : 'Recorded',
         ],
       }))

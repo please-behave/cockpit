@@ -18,6 +18,7 @@ import {
   stateLabels,
   type RepositoryHealth,
 } from './repository-health'
+import { fullDateIn } from '../../tools/preview/fixture-days.mjs'
 
 const overview = respond(fixtureTargets.repositoryOverview)!
   .body as RepositoryOverview
@@ -286,10 +287,10 @@ const inDays = (days: number) =>
 test.each([
   [
     'stage-soon',
-    'Stage takes effect in\u00a010\u00a0days',
+    `Stage takes effect ${fullDateIn(10)}`,
     ': baseline outdated and 1\u00a0more',
   ],
-  ['waiver-soon', 'Waiver expires in\u00a020\u00a0days', ': security failing'],
+  ['waiver-soon', `Waiver expires ${fullDateIn(20)}`, ': security failing'],
   ['stage-later', undefined, ''],
   ['stage-ready', undefined, ''],
   ['met', undefined, ''],
