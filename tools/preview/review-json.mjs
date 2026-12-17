@@ -47,6 +47,11 @@ async function connect(address) {
   })
   const pending = new Map()
   let lastId = 0
+  socket.addEventListener('close', () => {
+    for (const call of pending.values()) {
+      call.reject(new Error('The browser closed the connection'))
+    }
+  })
   socket.addEventListener('message', ({ data }) => {
     const { id, result, error } = JSON.parse(data)
     const call = pending.get(id)
@@ -68,7 +73,7 @@ async function connect(address) {
     })
 }
 
-async function readSheet(send, address, budgetMs) {
+async function readSheet(send, address, budgetMs, signal) {
   const { targetId } = await send('Target.createTarget', { url: address })
   const { sessionId } = await send('Target.attachToTarget', {
     targetId,
@@ -76,6 +81,7 @@ async function readSheet(send, address, budgetMs) {
   })
   const deadline = Date.now() + budgetMs
   while (Date.now() < deadline) {
+    signal?.throwIfAborted()
     const { result } = await send(
       'Runtime.evaluate',
       { expression: sheetState, returnByValue: true },
@@ -85,7 +91,7 @@ async function readSheet(send, address, budgetMs) {
     if (measurements) {
       return measurements
     }
-    await sleep(250)
+    await sleep(250, undefined, { signal })
   }
   throw new Error(`The sheet did not finish within ${budgetMs} ms`)
 }
@@ -95,7 +101,7 @@ async function readSheet(send, address, budgetMs) {
  * real time: under a virtual time budget timers pass without rendered frames, so layouts that
  * settle in an animation frame were measured in a different state on every run.
  */
-export async function runSheet(browser, address, budgetMs) {
+export async function runSheet(browser, address, budgetMs, signal) {
   const profile = await mkdtemp(join(tmpdir(), 'cockpit-review-'))
   const chrome = spawn(
     browser,
@@ -114,25 +120,10 @@ export async function runSheet(browser, address, budgetMs) {
   const exited = new Promise((resolve) => chrome.once('exit', resolve))
   try {
     const send = await connect(await debuggerAddress(chrome))
-    return await readSheet(send, address, budgetMs)
+    return await readSheet(send, address, budgetMs, signal)
   } finally {
     chrome.kill()
     await exited
     await rm(profile, { recursive: true, force: true, maxRetries: 5 })
   }
-}
-
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const browser = process.env.CHROME
-  if (!browser) {
-    throw new Error('Set CHROME to a Chrome or Chromium executable')
-  }
-  const port = process.env.PREVIEW_PORT ?? '8090'
-  const query = new URLSearchParams(
-    process.argv.slice(2).map((view) => ['view', view]),
-  )
-  const address = `http://127.0.0.1:${port}/preview/review?${query}`
-  const budget = Number(process.env.REVIEW_BUDGET_MS ?? 600_000)
-  const measurements = await runSheet(browser, address, budget)
-  process.stdout.write(`${JSON.stringify(measurements)}\n`)
 }

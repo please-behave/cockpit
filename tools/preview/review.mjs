@@ -149,7 +149,8 @@ async function measureFrame(frame, reviewCase, theme, sample) {
   throw new Error('Fixture entries did not render')
 }
 
-function addCase(reviewCase, index, inventories, reportMessage, openPreview) {
+function addCase(reviewCase, index, measured, sheet) {
+  const { inventories, reportMessage, openPreview } = sheet
   const { name, path, entries, heavy } = reviewCase
   const id = `view-${index + 1}`
   const section = add(views, 'section')
@@ -170,8 +171,13 @@ function addCase(reviewCase, index, inventories, reportMessage, openPreview) {
       add(label, 'a', name).href = `#${id}`
     }
     add(row, 'th', width).scope = 'row'
-    return themes.map((theme) => {
-      const cells = columns.map(() => add(row, 'td', '…'))
+    return themes.flatMap((theme) => {
+      const selected =
+        measured.widths.includes(width) && measured.themes.includes(theme)
+      const cells = columns.map(() => add(row, 'td', selected ? '…' : '–'))
+      if (!selected) {
+        return []
+      }
       const title = `${name}, ${width} pixels, ${theme}`
       const button = add(frames, 'button', `${width} px · ${theme}`)
       button.type = 'button'
@@ -379,24 +385,71 @@ export function publishMeasurements(
 
 const fixtureSuffix = / \(.*\)$/u
 
-/** A name selects the case of that name and every fixture case of the view of that name. */
-export function selectCases(cases, names) {
-  if (names.length === 0) {
+/**
+ * A view name selects the case of that name and every fixture case of the view of that name; a case
+ * name selects exactly that case. Without names every case is selected.
+ */
+export function selectCases(cases, names, exact = []) {
+  if (names.length === 0 && exact.length === 0) {
     return { selected: cases, unknown: [] }
   }
-  const baseName = (name) => name.replace(fixtureSuffix, '').toLowerCase()
-  const matches = (reviewCase, name) =>
-    [reviewCase.name, baseName(reviewCase.name)].some(
-      (candidate) => candidate.toLowerCase() === name.toLowerCase(),
-    )
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase()
+  const inView = (reviewCase, name) =>
+    same(reviewCase.name, name) ||
+    same(reviewCase.name.replace(fixtureSuffix, ''), name)
+  const isCase = (reviewCase, name) => same(reviewCase.name, name)
   return {
-    selected: cases.filter((reviewCase) =>
-      names.some((name) => matches(reviewCase, name)),
+    selected: cases.filter(
+      (reviewCase) =>
+        names.some((name) => inView(reviewCase, name)) ||
+        exact.some((name) => isCase(reviewCase, name)),
     ),
-    unknown: names.filter(
-      (name) => !cases.some((reviewCase) => matches(reviewCase, name)),
-    ),
+    unknown: [
+      ...names.filter(
+        (name) => !cases.some((reviewCase) => inView(reviewCase, name)),
+      ),
+      ...exact.filter(
+        (name) => !cases.some((reviewCase) => isCase(reviewCase, name)),
+      ),
+    ],
   }
+}
+
+/** The widths and themes to measure: all of them, or the ones the parameters name. */
+export function selectFrames(parameters) {
+  const pick = (name, valid) => {
+    const chosen = parameters.getAll(name)
+    const unknown = chosen.filter(
+      (value) => !valid.some((candidate) => String(candidate) === value),
+    )
+    if (unknown.length > 0) {
+      throw new Error(
+        `Unknown ${name}: ${unknown.join(', ')}. Valid: ${valid.join(', ')}`,
+      )
+    }
+    return chosen.length > 0
+      ? valid.filter((candidate) => chosen.includes(String(candidate)))
+      : valid
+  }
+  return { widths: pick('width', widths), themes: pick('theme', themes) }
+}
+
+/**
+ * The cases and frames the address selects. An unknown name stops the sheet with the valid names,
+ * unless the address asks to skip it: a base revision does not have the cases added after it.
+ */
+export function selection(cases, parameters) {
+  const { selected, unknown } = selectCases(
+    cases,
+    parameters.getAll('view'),
+    parameters.getAll('case'),
+  )
+  if (unknown.length > 0 && parameters.get('unknown') !== 'skip') {
+    throw new Error(
+      `Unknown view or case: ${unknown.join(', ')}. Valid: ${cases.map(({ name }) => name).join(', ')}`,
+    )
+  }
+  return { cases: selected, ...selectFrames(parameters) }
 }
 
 async function showReview() {
@@ -412,13 +465,10 @@ async function showReview() {
   if (!response.ok) {
     throw new Error('Preview cases unavailable')
   }
-  const { selected: cases, unknown } = selectCases(
+  const { cases, ...frames } = selection(
     await response.json(),
-    new URLSearchParams(location.search).getAll('view'),
+    new URLSearchParams(location.search),
   )
-  if (unknown.length > 0) {
-    throw new Error(`Unknown view: ${unknown.join(', ')}`)
-  }
   const metrics = document.querySelector('#metrics')
   for (const theme of themes) {
     for (const [, label] of columns) {
@@ -458,7 +508,11 @@ async function showReview() {
 
   const inventories = []
   const jobs = cases.flatMap((reviewCase, index) =>
-    addCase(reviewCase, index, inventories, reportMessage, openPreview),
+    addCase(reviewCase, index, frames, {
+      inventories,
+      reportMessage,
+      openPreview,
+    }),
   )
   const failed = await runMeasurements(
     jobs,

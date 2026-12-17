@@ -12,11 +12,13 @@ import {
   publishMeasurements,
   runMeasurements,
   selectCases,
+  selection,
   settledMeasurement,
   showConsole,
   withMeasurementFrame,
 } from './review.mjs'
 import { sheetResult } from './review-json.mjs'
+import { differences, sheetAddress } from './review-run.mjs'
 import {
   failures,
   fullyVisible,
@@ -764,4 +766,103 @@ test('fails a frame whose layout never settles instead of returning a number', a
     ),
   ).rejects.toThrow('Layout did not settle within 5 measurements')
   expect(frames).toBe(5)
+})
+
+const selectable = [
+  { name: 'Dashboard' },
+  { name: 'Dashboard (large)' },
+  { name: 'Releases' },
+]
+
+test('selects exactly one case by its name and limits the widths and themes', () => {
+  expect(selectCases(selectable, [], ['dashboard']).selected).toEqual([
+    selectable[0],
+  ])
+  expect(selectCases(selectable, [], ['Dashboard (lar']).unknown).toEqual([
+    'Dashboard (lar',
+  ])
+  expect(
+    selection(
+      selectable,
+      new URLSearchParams('case=Releases&width=320&theme=dark'),
+    ),
+  ).toEqual({ cases: [selectable[2]], widths: [320], themes: ['dark'] })
+  expect(selection(selectable, new URLSearchParams())).toEqual({
+    cases: selectable,
+    widths: [1440, 1024, 640, 320],
+    themes: ['light', 'dark'],
+  })
+})
+
+test('stops on an unknown name, width or theme and lists the valid ones', () => {
+  expect(() =>
+    selection(selectable, new URLSearchParams('view=Dashbord')),
+  ).toThrow(
+    'Unknown view or case: Dashbord. Valid: Dashboard, Dashboard (large), Releases',
+  )
+  expect(() => selection(selectable, new URLSearchParams('width=300'))).toThrow(
+    'Unknown width: 300. Valid: 1440, 1024, 640, 320',
+  )
+  expect(() =>
+    selection(selectable, new URLSearchParams('theme=sepia')),
+  ).toThrow('Unknown theme: sepia. Valid: light, dark')
+})
+
+test('measures no case for a name the base revision does not have yet', () => {
+  const address = sheetAddress(
+    'http://127.0.0.1:1',
+    { views: ['Reports'], cases: ['Releases'], widths: ['320'], themes: [] },
+    true,
+  )
+  expect(address).toBe(
+    'http://127.0.0.1:1/preview/review?view=Reports&case=Releases&width=320&unknown=skip',
+  )
+  const { cases } = selection(
+    selectable,
+    new URL(address.replace('case=Releases', 'case=Report')).searchParams,
+  )
+  expect(cases).toEqual([])
+})
+
+test('reports the metrics that differ between two runs and the frames only one of them has', () => {
+  const frame = { width: 320, theme: 'light' }
+  const before = [
+    {
+      view: 'Rules',
+      ...frame,
+      visible: 6,
+      overflow: 0,
+      tables: [{ columns: [80] }],
+    },
+    { view: 'Releases', ...frame, visible: 4 },
+    { view: 'Removed', ...frame, visible: 1 },
+  ]
+  const after = [
+    {
+      view: 'Rules',
+      ...frame,
+      visible: 6,
+      overflow: 240,
+      tables: [{ columns: [48] }],
+      height: 900,
+    },
+    { view: 'Releases', ...frame, visible: 4 },
+    { view: 'Added', ...frame, visible: 2 },
+  ]
+  expect(differences(before, after)).toEqual([
+    {
+      view: 'Rules',
+      ...frame,
+      changes: {
+        overflow: { before: 0, after: 240 },
+        tables: {
+          before: [{ columns: [80] }],
+          after: [{ columns: [48] }],
+        },
+        height: { before: undefined, after: 900 },
+      },
+    },
+    { view: 'Added', ...frame, added: true },
+    { view: 'Removed', ...frame, removed: true },
+  ])
 })

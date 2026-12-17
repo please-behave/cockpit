@@ -40,6 +40,10 @@ run = "npm --prefix frontend run build"
 description = "Serve the built frontend with fixture data, without a ledger or sign-in"
 run = ["npm --prefix frontend run build -- --mode preview", "node tools/preview/server.mjs"]
 
+[tasks.review]
+description = "Measure the review sheet headless against a fresh preview, with --base REF also against that revision"
+run = "node tools/preview/review-run.mjs"
+
 [tasks.format]
 description = "Format Rust, JavaScript and TypeScript sources"
 run = [

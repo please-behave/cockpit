@@ -86,9 +86,9 @@ PREVIEW_PORT=0 mise run preview
 ```
 
 Wait for `Preview with fixture data at ...` in that run's output and use the
-printed address for the check. A script that starts the preview must launch it
-in its own process group and terminate that group on exit, including on failure
-or interruption.
+printed address for the check. To measure the review sheet from a script, use
+`mise run review` (below) instead of starting the preview yourself: it stops
+the preview it starts, including on failure or interruption.
 
 `tools/preview/` answers the read API with fixtures for every view, including
 repository health states, several execution points, verified and unverified
@@ -108,11 +108,14 @@ frame whose layout does not settle is listed as failed instead. The sheet
 releases each measurement frame when it finishes. Keep the review tab in the
 foreground while it measures: a browser that backgrounds the tab renders no
 animation frames, and those frames fail.
-Add `view=` parameters to measure a subset, for example
-`/preview/review?view=Repository&view=Releases`. A name selects the case of that
-name and every fixture case of the view of that name, as listed in
-`/preview/review-cases.json`; an unknown name stops the sheet. Without the
-parameter the sheet measures everything.
+Parameters measure a subset, for example
+`/preview/review?view=Repository&view=Releases` or
+`/preview/review?case=Rules&width=320&theme=light`. A `view=` name selects the
+case of that name and every fixture case of the view of that name, a `case=`
+name exactly one case, both as listed in `/preview/review-cases.json`.
+`width=` and `theme=` limit the frames of the selected cases. An unknown name,
+width or theme stops the sheet with the valid values. Without parameters the
+sheet measures everything.
 When the batch is complete, the page sets `data-review-ready="true"` on `<html>` and
 fills `<script type="application/json" id="measurements-json">` with every
 measured number: one entry per view, width and theme with the table metrics
@@ -126,20 +129,36 @@ entries that need a look, each with view, width, theme and reason: a failed
 frame, a page header that collapsed or grew past its limit, unreachable
 dividers, table rows whose content leaves the row or sits below the top of its cell, values split across lines, an unexpected console message. A run without problems has an empty
 list. Wait once for the marker, then read `failures` first and the rest of the
-JSON only when needed. Without a tab in the foreground, run the sheet headless
-against the running preview. Set `PREVIEW_PORT` to the port in the printed
-address (54321 in this example) and `CHROME` to a Chrome or Chromium executable.
-The command prints the JSON to stdout:
+JSON only when needed.
+
+`mise run review` does all of this in one command and needs no tab in the
+foreground: it builds the preview, starts it on a free port in its own process
+group, runs the sheet in a headless browser, prints the JSON to stdout and
+stops what it started, also on failure or interruption. Set `CHROME` to a
+Chrome or Chromium executable. Names select views, `--case`, `--width` and
+`--theme` work like the parameters of the same name:
 
 ```sh
-PREVIEW_PORT=54321 CHROME=/path/to/chrome node tools/preview/review-json.mjs Repository Releases
+CHROME=/path/to/chrome mise run review -- Repository Releases
+CHROME=/path/to/chrome mise run review -- --case Rules --width 320 --theme light
 ```
 
-The names are optional and select a subset; the run waits at most
+With `--base REF` the task also measures that revision and prints
+`differences` ahead of the `before` and `after` runs: per view, width and theme
+the metrics that changed, each with its value before and after, and the frames
+that only one of the two runs has (`added`, `removed`):
+
+```sh
+CHROME=/path/to/chrome mise run review -- --base HEAD~1 Repository
+```
+
+It builds the revision in a temporary Git worktree, which it removes again,
+with the installed `frontend/node_modules` and with the sheet of the working
+tree, so that both runs measure the same way. A selected name the revision
+does not have yet measures nothing there. Each run waits at most
 `REVIEW_BUDGET_MS` (default 600,000) milliseconds and ends with the sheet's
-message when the sheet stops, for example on an unknown name. Two runs of one
-build print the same JSON, and a subset prints the same numbers as a full run
-for its cases. Select a width and
+message when the sheet stops. Two runs of one build print the same JSON, and a
+subset prints the same numbers as a full run for its cases. Select a width and
 theme under a case to reopen its preview in a scrollable frame. The 640-pixel width
 represents 200% zoom in a 1280-pixel window. Compare in the same browser with
 the same settings and fixture data.
