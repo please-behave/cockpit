@@ -1,0 +1,23 @@
+id: REQ-0059
+name: Rule Effectiveness Report
+area: reports
+description: >-
+  The Rule effectiveness report answers which rules failed how often at which
+  execution point and which never failed, from CON-0028 (ledger:CON-0046). It
+  shows ranked bars of REQ-0051 of the rule versions with the most failures
+  at their execution point, each linked to its rule page where it has one,
+  the 25 with the most failures; the table "Rules that failed" with Rule,
+  Execution point, Runs, Failures, Failure rate, Last failure and Per day; and
+  the table "Rules that never failed" with Rule, Execution point and Runs. A
+  rule is shown as "id · version". "Show days" in a row selects that rule
+  version at that execution point in the address (rule_source, rule_path,
+  rule_id, rule_version, execution_point) and draws a time series of its runs
+  and failures per day with its table; without a selection a statement says
+  how to choose one. A failure is a FAIL or ERROR result. When the ledger
+  returns fewer entries than it ranks, or the chart shows fewer than the
+  table, a note says so.
+rationale: >-
+  Owners see which rules catch problems and which never do, and follow one
+  rule over time.
+decisions:
+  - why:DEC-0048

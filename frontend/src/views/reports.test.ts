@@ -1,4 +1,4 @@
-// @verifies REQ-0052, REQ-0053, REQ-0054, REQ-0055, REQ-0056, REQ-0057, REQ-0058.
+// @verifies REQ-0052, REQ-0053, REQ-0054, REQ-0055, REQ-0056, REQ-0057, REQ-0058, REQ-0059, REQ-0060, REQ-0061.
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   historyDaysAgo,
@@ -8,12 +8,16 @@ import {
   reportRepository,
   reportRuleSet,
   reportTargets,
+  reportedRule,
   respond,
 } from '../../../tools/preview/fixtures.mjs'
 import type {
   ComplianceReport,
   ExemptionReport,
+  HookCoverageReport,
+  HookFrictionReport,
   PointInTimeReport,
+  RuleEffectivenessReport,
   ViolationReport,
 } from '../api/client'
 import { CockpitAppShell } from '../components/app-shell'
@@ -116,6 +120,9 @@ test('opens the catalog from the Reports navigation segment with a link and ques
     ['Compliance over time', '/reports/compliance', true],
     ['Violation duration', '/reports/violations', true],
     ['Exemptions', '/reports/exemptions', true],
+    ['Rule effectiveness', '/reports/rule-effectiveness', true],
+    ['Hook friction', '/reports/hook-friction', true],
+    ['Hook coverage', '/reports/hook-coverage', true],
     ['Point in time', '/reports/point-in-time', true],
   ])
 })
@@ -461,6 +468,309 @@ test('states what applied to a repository at the end of a day, a day before its 
   )
   expect(text(invisible.root.querySelector('.statement'))).toBe(
     'No repository named github.com/else/where is visible to you.',
+  )
+})
+
+const plain = (value: string) => value.replaceAll('\u00a0', ' ')
+const rankedLabels = (bars: RankedBars) =>
+  bars.items.map((item) => plain(item.label))
+
+test('ranks rules by failures, lists those that failed and never failed and offers the daily series of one', async () => {
+  const { root } = await reportView(reportTargets.ruleEffectiveness)
+  const data = body<RuleEffectivenessReport>(reportTargets.ruleEffectiveness)
+  await vi.waitFor(() =>
+    expect(root.querySelector('pb-ranked-bars')).not.toBeNull(),
+  )
+  const bars = await chart<RankedBars>(root, 'pb-ranked-bars')
+  expect(bars.items.map((item) => item.value)).toEqual(
+    data.failed.entries.map((entry) => entry.failures),
+  )
+  expect(rankedLabels(bars)[1]).toMatch(/^format-check · 1\.0 \(pre-commit\)$/u)
+  expect(bars.items.find((item) => !item.href)?.label).toContain(
+    data.failed.entries.find((entry) => !entry.rule.source)!.rule.id,
+  )
+  expect(root.querySelector('pb-time-series')).toBeNull()
+  expect(text(root.querySelector('.statement.muted'))).toContain('Show days')
+
+  const failed = await rowsOf(
+    root.querySelector('pb-data-table[name="report-rules-failed"]'),
+  )
+  expect(failed).toHaveLength(data.failed.entries.length)
+  const first = data.failed.entries[0]!
+  expect(failed[0]!.slice(1, 5)).toEqual([
+    first.execution_point,
+    String(first.runs),
+    String(first.failures),
+    `${Math.round(first.failure_rate * 1000) / 10}%`,
+  ])
+  const dates = [
+    ...root
+      .querySelector<DataTable>('pb-data-table[name="report-rules-failed"]')!
+      .shadowRoot!.querySelectorAll<HTMLElement & { value: string }>('pb-date'),
+  ].map((date) => date.value)
+  expect(dates[0]).toBe(first.last_failure)
+  expect(failed.map((row) => row[0]).join()).toContain(markup)
+  expect(root.querySelector('img')).toBeNull()
+  expect(
+    await rowsOf(
+      root.querySelector('pb-data-table[name="report-rules-never-failed"]'),
+    ),
+  ).toHaveLength(data.never_failed.entries.length)
+
+  const table = root.querySelector<DataTable>(
+    'pb-data-table[name="report-rules-failed"]',
+  )!
+  const link = [...table.shadowRoot!.querySelectorAll('a')].find(
+    (anchor) => anchor.textContent === 'Show days',
+  )!
+  const selected = new URLSearchParams(link.getAttribute('href')!.split('?')[1])
+  expect(selected.get('rule_id')).toBe(first.rule.id)
+  expect(selected.get('execution_point')).toBe(first.execution_point)
+  expect(selected.get('owner')).toBe(reportOwner.owner)
+  expect(selected.get('from')).toBe(
+    new URLSearchParams(reportTargets.ruleEffectiveness.split('?')[1]).get(
+      'from',
+    ),
+  )
+})
+
+test('draws the runs and failures per day of the rule selected in the address', async () => {
+  const { root } = await reportView(reportTargets.ruleEffectivenessSelected)
+  const data = body<RuleEffectivenessReport>(
+    reportTargets.ruleEffectivenessSelected,
+  )
+  await vi.waitFor(() =>
+    expect(root.querySelector('pb-time-series')).not.toBeNull(),
+  )
+  const series = await chart<TimeSeries>(root, 'pb-time-series')
+  expect(plain(series.heading)).toBe(
+    `How often did ${reportedRule.rule_id} · ${reportedRule.rule_version} (${reportedRule.execution_point}) run and fail per day?`,
+  )
+  expect(series.series.map((entry) => [entry.label, entry.values])).toEqual([
+    ['Runs', data.series!.days.map((day) => day.runs)],
+    ['Failures', data.series!.days.map((day) => day.failures)],
+  ])
+  expect(data.series!.days.some((day) => day.runs === 0)).toBe(true)
+  const shown = await rowsOf(
+    root.querySelector('pb-data-table[name="report-rules-failed"]'),
+  )
+  expect(shown.filter((row) => row[6] === 'Shown')).toHaveLength(1)
+})
+
+test('rejects a partial rule selection and states an empty report and the limits of a ranking', async () => {
+  const partial = `${reportTargets.ruleEffectiveness}&rule_id=format-check`
+  const { root } = await reportView(partial)
+  await vi.waitFor(() =>
+    expect(text(root.querySelector('[role="alert"]'))).toContain(
+      'The ledger rejected',
+    ),
+  )
+  document.body.replaceChildren()
+
+  const empty = await reportView(reportTargets.ruleEffectivenessEmpty)
+  await vi.waitFor(() =>
+    expect(text(empty.root.querySelector('.statement'))).toContain(
+      'You can see no repository',
+    ),
+  )
+  expect(text(empty.root.querySelector('.entries'))).toContain(
+    'No rule failed in this period.',
+  )
+  expect(empty.root.textContent).toContain('No rule ran in this period.')
+  document.body.replaceChildren()
+
+  const capped = await reportView(reportTargets.ruleEffectivenessCapped)
+  const all = body<RuleEffectivenessReport>(
+    reportTargets.ruleEffectivenessCapped,
+  )
+  await vi.waitFor(() =>
+    expect(capped.root.querySelector('.limit')).not.toBeNull(),
+  )
+  expect(all.failed.entries).toHaveLength(100)
+  expect(text(capped.root.querySelector('.limit'))).toBe(
+    `The ledger ranks ${all.failed.total} rule versions with failures and returns the first 100. The chart shows the first 25. The table and the JSON export hold all returned entries.`,
+  )
+  expect(
+    (await chart<RankedBars>(capped.root, 'pb-ranked-bars')).items,
+  ).toHaveLength(25)
+})
+
+test('shows the runs per pushed commit with gaps, the rules that held commits up and the runs per execution point', async () => {
+  const { root } = await reportView(reportTargets.hookFriction)
+  const data = body<HookFrictionReport>(reportTargets.hookFriction)
+  await vi.waitFor(() =>
+    expect(root.querySelector('pb-time-series')).not.toBeNull(),
+  )
+  expect(text(root.querySelector('.statement'))).toContain(
+    `${data.commits} commits were first pushed in this period.`,
+  )
+  const series = await chart<TimeSeries>(root, 'pb-time-series')
+  expect(series.series).toHaveLength(1)
+  const values = series.series[0]!.values
+  expect(values).toHaveLength(data.days.length)
+  expect(values.some((value) => value === null)).toBe(true)
+  data.days.forEach((day, index) => {
+    const withRuns = day.points.reduce(
+      (sum, point) => sum + point.commits_with_runs,
+      0,
+    )
+    expect(values[index] === null).toBe(withRuns === 0)
+  })
+  expect(
+    values.filter((value) => value !== null).every((value) => value! >= 1),
+  ).toBe(true)
+
+  const bars = await chart<RankedBars>(root, 'pb-ranked-bars')
+  expect(bars.items.map((item) => item.value)).toEqual(
+    data.rules.entries.map((entry) => entry.runs_not_passed),
+  )
+  expect(rankedLabels(bars).join()).toContain(markup)
+  const points = await rowsOf(
+    root.querySelector('pb-data-table[name="report-friction-points"]'),
+  )
+  expect(points.map((row) => row[0])).toEqual(
+    data.points.map((point) => point.execution_point),
+  )
+  expect(points[0]!.slice(1, 6)).toEqual([
+    String(data.points[0]!.commits_with_runs),
+    String(data.points[0]!.commits_with_repeats),
+    `${Math.round(data.points[0]!.repeat_share * 1000) / 10}%`,
+    String(data.points[0]!.runs),
+    String(data.points[0]!.runs_not_passed),
+  ])
+  expect(root.querySelector('.limit')).toBeNull()
+  document.body.replaceChildren()
+
+  const empty = await reportView(reportTargets.hookFrictionEmpty)
+  await vi.waitFor(() =>
+    expect(text(empty.root.querySelector('section'))).toContain(
+      'No commit was first pushed in this period',
+    ),
+  )
+  expect(empty.root.querySelector('pb-time-series')).toBeNull()
+  document.body.replaceChildren()
+
+  const capped = await reportView(reportTargets.hookFrictionCapped)
+  await vi.waitFor(() =>
+    expect(capped.root.querySelector('.limit')).not.toBeNull(),
+  )
+  expect(text(capped.root.querySelector('.limit'))).toContain(
+    'The chart shows the first 25.',
+  )
+})
+
+test('shows the share of checked commits with linked runs without ever calling a gap a bypass', async () => {
+  const { root } = await reportView(reportTargets.hookCoverage)
+  const data = body<HookCoverageReport>(reportTargets.hookCoverage)
+  await vi.waitFor(() =>
+    expect(root.querySelector('pb-time-series')).not.toBeNull(),
+  )
+  expect(text(root.querySelector('.statement'))).toMatch(
+    new RegExp(
+      `^${data.covered} of ${data.commits} commits first checked in this period have linked local runs \\(\\d+(\\.\\d)?%\\)\\.$`,
+      'u',
+    ),
+  )
+  const series = await chart<TimeSeries>(root, 'pb-time-series')
+  expect(series.series[0]!.values).toEqual(
+    data.days.map((day) =>
+      day.share === null ? null : Math.round(day.share * 1000) / 10,
+    ),
+  )
+  expect(series.series[0]!.values).toContain(null)
+
+  const bars = await chart<RankedBars>(root, 'pb-ranked-bars')
+  const lowest = data.by_repository.entries[0]!
+  expect(bars.items[0]!.label).toBe(lowest.repository)
+  expect(bars.items[0]!.value).toBe(Math.round((1 - lowest.share) * 1000) / 10)
+  const rows = await rowsOf(
+    root.querySelector('pb-data-table[name="report-coverage-senders"]'),
+  )
+  expect(rows).toHaveLength(data.by_sender.entries.length)
+  expect(rows.map((row) => row[2])).toContain('None named')
+  expect(rows.map((row) => row[2]).join()).toContain(markup)
+  expect(root.querySelector('img')).toBeNull()
+  const causes = [...root.querySelectorAll('.entries li')].map((item) =>
+    text(item),
+  )
+  expect(causes).toHaveLength(5)
+  expect(causes[3]).toContain('squash or merge commit')
+  expect(root.textContent).not.toMatch(/bypass/iu)
+  document.body.replaceChildren()
+
+  const empty = await reportView(reportTargets.hookCoverageEmpty)
+  await vi.waitFor(() =>
+    expect(text(empty.root.querySelector('.statement'))).toContain(
+      'No commit was first checked in this period',
+    ),
+  )
+  expect(empty.root.querySelector('pb-time-series')).toBeNull()
+  expect(empty.root.querySelectorAll('.entries li')).toHaveLength(5)
+  document.body.replaceChildren()
+
+  const capped = await reportView(reportTargets.hookCoverageCapped)
+  await vi.waitFor(() =>
+    expect(capped.root.querySelector('.limit')).not.toBeNull(),
+  )
+  const notes = [...capped.root.querySelectorAll('.limit')].map((note) =>
+    text(note),
+  )
+  expect(notes[0]).toContain('The chart shows the first 25.')
+  expect(notes[1]).toMatch(/returns the first 100\./u)
+})
+
+test('exports the rule selection and the rules and repositories that the new reports name', () => {
+  const now = new Date('2026-12-17T12:00:00Z')
+  const query = new URL(
+    reportTargets.ruleEffectivenessSelected,
+    'http://preview.invalid',
+  ).searchParams
+  const data = body<RuleEffectivenessReport>(
+    reportTargets.ruleEffectivenessSelected,
+  )
+  const exported = reportExport(
+    'Rule effectiveness',
+    { report: 'rule-effectiveness', data },
+    query,
+    now,
+  )
+  expect(exported.scope).toEqual(reportOwner)
+  expect(exported.selection).toEqual(reportedRule)
+  expect(exported.references.rules.map((rule) => rule.id)).toContain(
+    'format-check',
+  )
+  expect(exported.references.rules).toHaveLength(
+    new Set(exported.references.rules.map((rule) => JSON.stringify(rule))).size,
+  )
+  expect(exported.data).toBe(data)
+
+  const coverage = body<HookCoverageReport>(reportTargets.hookCoverage)
+  const coverageQuery = new URL(
+    reportTargets.hookCoverage,
+    'http://preview.invalid',
+  ).searchParams
+  const coverageExport = reportExport(
+    'Hook coverage',
+    { report: 'hook-coverage', data: coverage },
+    coverageQuery,
+    now,
+  )
+  expect(coverageExport.selection).toBeUndefined()
+  expect(coverageExport.references.repositories).toEqual(
+    [
+      ...new Set(coverage.by_sender.entries.map((entry) => entry.repository)),
+    ].sort(),
+  )
+  const friction = body<HookFrictionReport>(reportTargets.hookFriction)
+  const frictionExport = reportExport(
+    'Hook friction',
+    { report: 'hook-friction', data: friction },
+    coverageQuery,
+    now,
+  )
+  expect(frictionExport.references.rules).toHaveLength(
+    new Set(friction.rules.entries.map((entry) => JSON.stringify(entry.rule)))
+      .size,
   )
 })
 

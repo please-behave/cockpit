@@ -90,6 +90,27 @@ test('draws a line per series and the forecast part distinctly', async () => {
 })
 
 // @verifies REQ-0051.
+// @verifies REQ-0051. A day without a value leaves the line open, and a lone day is marked with a point.
+test('leaves a line open on a day without a value and marks a lone day', async () => {
+  const chart = timeSeries(false)
+  chart.series = [
+    {
+      key: 'share',
+      label: 'Share',
+      tone: 'neutral',
+      values: [1, null, 2, null],
+    },
+  ]
+  const root = await show(chart)
+  expect(root.querySelectorAll('.line')).toHaveLength(1)
+  expect(root.querySelector('.line')?.getAttribute('d')).not.toMatch(/[LC]/u)
+  expect(root.querySelectorAll('.point')).toHaveLength(2)
+  const cells = [...table(root).shadowRoot!.querySelectorAll('tbody tr')].map(
+    (row) => row.querySelectorAll('td')[0]?.textContent?.trim(),
+  )
+  expect(cells).toEqual(['1', 'No value', '2', 'No value'])
+})
+
 test('stacks areas when the parts add up to a whole', async () => {
   const root = await show(timeSeries(true))
   expect(root.querySelectorAll('path.area')).toHaveLength(2)

@@ -37,6 +37,9 @@ export type ReportName =
   | 'compliance'
   | 'violations'
   | 'exemptions'
+  | 'rule-effectiveness'
+  | 'hook-friction'
+  | 'hook-coverage'
   | 'point-in-time'
 
 export interface AttestationOrigin {
@@ -210,6 +213,9 @@ export const routePatterns = {
   complianceReport: '/reports/compliance',
   violationReport: '/reports/violations',
   exemptionReport: '/reports/exemptions',
+  ruleEffectivenessReport: '/reports/rule-effectiveness',
+  hookFrictionReport: '/reports/hook-friction',
+  hookCoverageReport: '/reports/hook-coverage',
   pointInTimeReport: '/reports/point-in-time',
   attestation: /^\/attestations\/(?<id>[^/]+)$/u,
 } as const
@@ -276,6 +282,9 @@ const reportNames = new Map<string, ReportName>([
   [routePatterns.complianceReport, 'compliance'],
   [routePatterns.violationReport, 'violations'],
   [routePatterns.exemptionReport, 'exemptions'],
+  [routePatterns.ruleEffectivenessReport, 'rule-effectiveness'],
+  [routePatterns.hookFrictionReport, 'hook-friction'],
+  [routePatterns.hookCoverageReport, 'hook-coverage'],
   [routePatterns.pointInTimeReport, 'point-in-time'],
 ])
 

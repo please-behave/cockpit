@@ -12,13 +12,16 @@ import { CockpitView } from './cockpit-view'
 import { complianceContent } from './report-compliance'
 import { downloadExport, type ReportData, reportExport } from './report-export'
 import { countLabel, periodMarkup } from './report-format'
+import { hookCoverageContent, hookFrictionContent } from './report-hooks'
 import { exemptionsContent, violationsContent } from './report-intervals'
 import { pointInTimeContent } from './report-point-in-time'
+import { ruleEffectivenessContent } from './report-rules'
 import {
   parsePointInTimeRequest,
   parseReportRequest,
   periodProblem,
   reportQuery,
+  ruleSelectionQuery,
   type Scope,
   type ScopeKind,
   scopeKindLabels,
@@ -239,6 +242,24 @@ export class ReportView extends CockpitView<Loaded> {
         return {
           report: this.report,
           data: await readReport('violations', query, signal),
+        }
+      case 'rule-effectiveness':
+        for (const [name, value] of ruleSelectionQuery(this.search)) {
+          query.set(name, value)
+        }
+        return {
+          report: this.report,
+          data: await readReport('rule-effectiveness', query, signal),
+        }
+      case 'hook-friction':
+        return {
+          report: this.report,
+          data: await readReport('hook-friction', query, signal),
+        }
+      case 'hook-coverage':
+        return {
+          report: this.report,
+          data: await readReport('hook-coverage', query, signal),
         }
       default:
         return {
@@ -506,13 +527,26 @@ export class ReportView extends CockpitView<Loaded> {
       const { repository, date } = parsePointInTimeRequest(this.search)
       return pointInTimeContent(data.data, repository, date)
     }
-    const { period } = parseReportRequest(this.search)
+    const { scope, period } = parseReportRequest(this.search)
     if (data.report === 'compliance') {
       return complianceContent(data.data, period)
     }
-    return data.report === 'violations'
-      ? violationsContent(data.data, period, now)
-      : exemptionsContent(data.data, period)
+    switch (data.report) {
+      case 'violations':
+        return violationsContent(data.data, period, now)
+      case 'rule-effectiveness':
+        return ruleEffectivenessContent(
+          data.data,
+          period,
+          scope ? reportQuery(scope, period) : new URLSearchParams(),
+        )
+      case 'hook-friction':
+        return hookFrictionContent(data.data, period)
+      case 'hook-coverage':
+        return hookCoverageContent(data.data, period)
+      default:
+        return exemptionsContent(data.data, period)
+    }
   }
 
   protected override content(loaded?: Loaded) {

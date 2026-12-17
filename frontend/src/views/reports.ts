@@ -22,6 +22,21 @@ export const reportCatalog: Record<
     question:
       'Which repositories were monitored leniently or ignored and which required Rule Sets were waived, when, why and by whom?',
   },
+  'rule-effectiveness': {
+    title: 'Rule effectiveness',
+    question:
+      'Which rules failed how often at which execution point, and which never failed?',
+  },
+  'hook-friction': {
+    title: 'Hook friction',
+    question:
+      'How many local runs did pushed commits need, and which rules held them up?',
+  },
+  'hook-coverage': {
+    title: 'Hook coverage',
+    question:
+      'For which share of the checked commits do local hook runs exist, and where is the gap largest?',
+  },
   'point-in-time': {
     title: 'Point in time',
     question:

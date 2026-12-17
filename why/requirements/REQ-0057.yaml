@@ -9,8 +9,9 @@ description: >-
   time, the number of visible repositories, the references the report names,
   and the complete answer of the ledger as data, including the entries a
   table leaves out. The references list the owners, repositories, Rule Set
-  identities, policy versions and the provider IDs and display names of the
-  actors that the data names; the report reads of why:DEC-0048 shown here
+  identities, rule versions, policy versions and the provider IDs and display
+  names of the actors that the data names; the selection of a rule version
+  of the rule effectiveness report is part of the scope; the report reads of why:DEC-0048 shown here
   name no commits.
 rationale: >-
   A report can be archived and processed outside the cockpit with all its

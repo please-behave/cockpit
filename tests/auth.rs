@@ -916,6 +916,39 @@ async fn browser_reports_preserve_the_ledger_responses_and_map_errors() {
                 "monitoring": null, "policies": [], "sets": []
             }),
         ),
+        (
+            "/v1/reports/rule-effectiveness",
+            QUERY,
+            json!({
+                "repositories": 1,
+                "failed": {"total": 1, "entries": [{
+                    "rule": {"source": "github.com/acme/rules", "path": "rules", "id": "lint", "version": "1.0"},
+                    "execution_point": "pre-commit", "runs": 4, "failures": 1,
+                    "failure_rate": 0.25, "last_failure": "2026-12-01"
+                }]},
+                "never_failed": {"total": 0, "entries": []},
+                "series": null
+            }),
+        ),
+        (
+            "/v1/reports/hook-friction",
+            QUERY,
+            json!({
+                "repositories": 1, "commits": 0, "points": [],
+                "days": [{"date": "2026-12-01", "commits": 0, "points": []}],
+                "rules": {"total": 0, "entries": []}
+            }),
+        ),
+        (
+            "/v1/reports/hook-coverage",
+            QUERY,
+            json!({
+                "repositories": 1, "commits": 0, "covered": 0, "share": null,
+                "days": [{"date": "2026-12-01", "commits": 0, "covered": 0, "share": null}],
+                "by_repository": {"total": 0, "entries": []},
+                "by_sender": {"total": 0, "entries": []}
+            }),
+        ),
     ];
     let mut ledger = Router::new();
     for (route, query, body) in &reports {

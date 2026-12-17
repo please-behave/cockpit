@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hook coverage report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "repositories",
+    "commits",
+    "covered",
+    "share",
+    "days",
+    "by_repository",
+    "by_sender"
+  ],
+  "properties": {
+    "repositories": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "commits": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "covered": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "share": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      ]
+    },
+    "days": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 400,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "commits",
+          "covered",
+          "share"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          },
+          "commits": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "covered": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    "by_repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "entries"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "entries": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "repository",
+              "commits",
+              "covered",
+              "share"
+            ],
+            "properties": {
+              "repository": {
+                "type": "string"
+              },
+              "commits": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "covered": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "share": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "by_sender": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "entries"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "entries": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "repository",
+              "sender",
+              "agent",
+              "commits",
+              "covered",
+              "share"
+            ],
+            "properties": {
+              "repository": {
+                "type": "string"
+              },
+              "sender": {
+                "type": "string",
+                "description": "The authenticated sender, set by the gateway."
+              },
+              "agent": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "not": {
+                      "pattern": "\\u0000"
+                    }
+                  }
+                ]
+              },
+              "commits": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "covered": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "share": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

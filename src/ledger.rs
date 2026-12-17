@@ -148,6 +148,9 @@ pub enum Report {
     Violations,
     Exemptions,
     PointInTime,
+    RuleEffectiveness,
+    HookFriction,
+    HookCoverage,
 }
 
 #[derive(Clone, Copy)]
@@ -177,6 +180,9 @@ enum Endpoint<'a> {
     ViolationReport,
     ExemptionReport,
     PointInTimeReport,
+    RuleEffectivenessReport,
+    HookFrictionReport,
+    HookCoverageReport,
 }
 
 impl Endpoint<'_> {
@@ -208,6 +214,9 @@ impl Endpoint<'_> {
             Self::ViolationReport => "CON-0043",
             Self::ExemptionReport => "CON-0044",
             Self::PointInTimeReport => "CON-0045",
+            Self::RuleEffectivenessReport => "CON-0046",
+            Self::HookFrictionReport => "CON-0047",
+            Self::HookCoverageReport => "CON-0048",
         }
     }
 }
@@ -300,6 +309,9 @@ impl LedgerClient {
             Report::Violations => Endpoint::ViolationReport,
             Report::Exemptions => Endpoint::ExemptionReport,
             Report::PointInTime => Endpoint::PointInTimeReport,
+            Report::RuleEffectiveness => Endpoint::RuleEffectivenessReport,
+            Report::HookFriction => Endpoint::HookFrictionReport,
+            Report::HookCoverage => Endpoint::HookCoverageReport,
         };
         self.read(endpoint, query, viewer).await
     }
@@ -556,6 +568,9 @@ impl LedgerClient {
             Endpoint::ViolationReport => "/v1/reports/violations",
             Endpoint::ExemptionReport => "/v1/reports/exemptions",
             Endpoint::PointInTimeReport => "/v1/reports/point-in-time",
+            Endpoint::RuleEffectivenessReport => "/v1/reports/rule-effectiveness",
+            Endpoint::HookFrictionReport => "/v1/reports/hook-friction",
+            Endpoint::HookCoverageReport => "/v1/reports/hook-coverage",
         });
         if let Endpoint::Attestation(id) = endpoint {
             url.path_segments_mut()
@@ -609,7 +624,10 @@ impl LedgerClient {
                 | Endpoint::ComplianceReport
                 | Endpoint::ViolationReport
                 | Endpoint::ExemptionReport
-                | Endpoint::PointInTimeReport,
+                | Endpoint::PointInTimeReport
+                | Endpoint::RuleEffectivenessReport
+                | Endpoint::HookFrictionReport
+                | Endpoint::HookCoverageReport,
             ) => Err(ReadError::InvalidQuery),
             (StatusCode::NOT_FOUND, Endpoint::ReleaseDetail) => Err(ReadError::ReleaseNotFound),
             (StatusCode::NOT_FOUND, Endpoint::Attestation(_)) => Err(ReadError::NotFound),

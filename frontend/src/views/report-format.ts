@@ -1,4 +1,4 @@
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 import type { PolicyOutcome, PointInTimeReport } from '../api/client'
 import { utcDay } from '../charts'
 import { reportDateMarkup } from '../components/pb-date'
@@ -67,3 +67,38 @@ export const verdictLabels: Record<
   NonNullable<NonNullable<PointInTimeReport['status']>['verdict']>,
   string
 > = { PASS: 'Pass', FAIL: 'Fail', ERROR: 'Error' }
+
+const shareFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
+
+/** A share between 0 and 1 as a percentage with at most one decimal. */
+export function percent(share: number): string {
+  return `${shareFormat.format(share * 100)}%`
+}
+
+/** A share as the number of percent that a chart plots, with one decimal. */
+export function percentValue(share: number): number {
+  return Math.round(share * 1000) / 10
+}
+
+/** The most bars of a ranking a chart draws; its table and the export hold every entry the ledger returned. */
+export const rankingLimit = 25
+
+/** States what the ledger left out of a ranking and what the chart leaves out of the entries. */
+export function rankingNote(
+  ranking: { total: number; entries: readonly unknown[] },
+  noun: [string, string],
+) {
+  const entries = ranking.entries.length
+  const notes: string[] = []
+  if (entries < ranking.total) {
+    notes.push(
+      `The ledger ranks ${countLabel(ranking.total, ...noun)} and returns the first ${entries}.`,
+    )
+  }
+  if (entries > rankingLimit) {
+    notes.push(`The chart shows the first ${rankingLimit}.`)
+  }
+  return notes.length > 0
+    ? html`<p class="limit" role="note">${notes.join(' ')} The table and the JSON export hold all returned entries.</p>`
+    : nothing
+}

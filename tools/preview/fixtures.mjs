@@ -89,6 +89,7 @@ export {
   invisibleOwner,
   reportFixtureCounts,
   reportOwner,
+  reportedRule,
   reportRepository,
   reportRuleSet,
   reportTargets,

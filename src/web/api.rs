@@ -59,6 +59,18 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
             "/v1/reports/point-in-time",
             get(|ledger, viewer, query| report(Report::PointInTime, ledger, viewer, query)),
         )
+        .route(
+            "/v1/reports/rule-effectiveness",
+            get(|ledger, viewer, query| report(Report::RuleEffectiveness, ledger, viewer, query)),
+        )
+        .route(
+            "/v1/reports/hook-friction",
+            get(|ledger, viewer, query| report(Report::HookFriction, ledger, viewer, query)),
+        )
+        .route(
+            "/v1/reports/hook-coverage",
+            get(|ledger, viewer, query| report(Report::HookCoverage, ledger, viewer, query)),
+        )
         .route("/v1/attestations/{id}", get(attestation))
         .route("/v1/rules", get(rules))
         .route("/v1/rules/detail", get(rule_versions))

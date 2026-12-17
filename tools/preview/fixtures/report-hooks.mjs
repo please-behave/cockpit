@@ -1,0 +1,344 @@
+import { markup } from './base.mjs'
+
+const day = 86_400_000
+const rulesSource = 'github.com/acme/rules'
+const points = ['pre-commit', 'pre-push']
+
+const catalog = [
+  { id: 'license-file', version: '1.1', point: 'pre-commit', failure: 0.2 },
+  { id: 'secret-scan', version: '2.0', point: 'pre-push', failure: 0.1 },
+  { id: 'format-check', version: '1.0', point: 'pre-commit', failure: 0.35 },
+  {
+    id: `commit-message ${markup}`,
+    version: '0.9',
+    point: 'pre-commit',
+    failure: 0.05,
+  },
+  {
+    id: 'a-rule-with-an-unreasonably-long-identifier-that-has-to-wrap-on-narrow-screens',
+    version: '3.2',
+    point: 'pre-push',
+    failure: 0.15,
+  },
+  { id: 'dependency-pins', version: '1.4', point: 'pre-push', failure: 0 },
+  { id: 'changelog-entry', version: '1.0', point: 'pre-push', failure: 0 },
+  { id: 'no-large-files', version: '1.2', point: 'pre-commit', failure: 0 },
+  // A result without rule metadata is listed under its result ID.
+  {
+    id: '6f1c2b9e-0d4a-4c7e-9b1a-2f6d8e3a5c70',
+    version: '',
+    point: 'pre-commit',
+    failure: 0.5,
+    bare: true,
+  },
+]
+
+const ruleOf = ({ id, version, bare }) => ({
+  source: bare ? '' : rulesSource,
+  path: bare ? '' : 'rules',
+  id,
+  version,
+})
+
+/** The fleet adds rule versions beyond what the ledger returns of a ranking. */
+const fleetRules = Array.from({ length: 130 }, (_, index) => ({
+  id: `fleet-rule-${String(index + 1).padStart(3, '0')}`,
+  version: `1.${index % 7}`,
+  point: points[index % 2],
+  failure: 0.4 - (index % 40) / 120,
+}))
+
+function createCommits({ historyStart, periodDates, hash }) {
+  const weekend = (date) => [0, 6].includes(new Date(date).getUTCDay())
+
+  /** The commits first seen on a day in a repository: none on weekends or before its history. */
+  function commitsOf(repository, date) {
+    if (weekend(date) || Date.parse(date) + day <= historyStart(repository)) {
+      return []
+    }
+    return Array.from(
+      { length: hash(`${repository}${date}`) % 3 },
+      (_, index) => {
+        const seed = hash(`${repository}${date}${index}`)
+        return {
+          repository,
+          date,
+          seed,
+          sender: seed % 4 === 0 ? 'ci-bot' : 'ada@example.test',
+          agent: [null, 'claude-code', `agent ${markup}`][seed % 3],
+          covered: seed % 5 !== 0,
+        }
+      },
+    )
+  }
+
+  const allCommits = (scope, period) =>
+    periodDates(period).flatMap((date) =>
+      scope.repositories.flatMap((repository) => commitsOf(repository, date)),
+    )
+
+  return { weekend, allCommits }
+}
+
+function createCoverage(allCommits, { periodDates }) {
+  const share = (covered, commits) => (commits === 0 ? null : covered / commits)
+
+  function coverage(scope, period) {
+    const commits = allCommits(scope, period)
+    const count = (list) => list.filter((entry) => entry.covered).length
+    const group = (key) => {
+      const groups = new Map()
+      for (const commit of commits) {
+        const name = key(commit)
+        groups.set(name, [...(groups.get(name) ?? []), commit])
+      }
+      return [...groups.values()]
+        .map((list) => ({
+          commits: list.length,
+          covered: count(list),
+          share: count(list) / list.length,
+          list,
+        }))
+        .sort(
+          (left, right) =>
+            left.share - right.share ||
+            right.commits - left.commits ||
+            left.list[0].repository.localeCompare(right.list[0].repository),
+        )
+    }
+    const ranking = (groups, shape) => ({
+      total: groups.length,
+      entries: groups.slice(0, 100).map(({ list, ...counts }) => ({
+        ...shape(list[0]),
+        ...counts,
+      })),
+    })
+    return {
+      repositories: scope.repositories.length,
+      commits: commits.length,
+      covered: count(commits),
+      share: share(count(commits), commits.length),
+      days: periodDates(period).map((date) => {
+        const list = commits.filter((commit) => commit.date === date)
+        return {
+          date,
+          commits: list.length,
+          covered: count(list),
+          share: share(count(list), list.length),
+        }
+      }),
+      by_repository: ranking(
+        group((commit) => commit.repository),
+        ({ repository }) => ({ repository }),
+      ),
+      by_sender: ranking(
+        group(
+          (commit) => `${commit.repository} ${commit.sender} ${commit.agent}`,
+        ),
+        ({ repository, sender, agent }) => ({ repository, sender, agent }),
+      ),
+    }
+  }
+
+  return coverage
+}
+
+function createFriction(allCommits, { periodDates }) {
+  /** Runs at each execution point of a commit: one run, repeated when its seed says so. */
+  function runsOf(commit) {
+    return points.flatMap((point, index) => {
+      if (index === 1 && commit.seed % 4 === 0) {
+        return []
+      }
+      const runs =
+        1 + (commit.seed % (index + 3) === 0 ? 1 + (commit.seed % 3) : 0)
+      return [{ point, runs, notPassed: runs - 1 }]
+    })
+  }
+
+  function pointCounts(commits) {
+    return points.flatMap((point) => {
+      const withRuns = commits
+        .map((commit) => runsOf(commit).find((run) => run.point === point))
+        .filter(Boolean)
+      if (withRuns.length === 0) {
+        return []
+      }
+      const runs = withRuns.reduce((sum, run) => sum + run.runs, 0)
+      const repeats = withRuns.filter((run) => run.runs > 1).length
+      return [
+        {
+          execution_point: point,
+          commits_with_runs: withRuns.length,
+          commits_with_repeats: repeats,
+          runs,
+          runs_not_passed: withRuns.reduce(
+            (sum, run) => sum + run.notPassed,
+            0,
+          ),
+          mean_runs: runs / withRuns.length,
+          repeat_share: repeats / withRuns.length,
+        },
+      ]
+    })
+  }
+
+  function friction(scope, period) {
+    const commits = allCommits(scope, period)
+    const rules = (scope.repositories.length > 60 ? fleetRules : catalog)
+      .filter((rule) => rule.failure > 0)
+      .map((rule, index) => ({
+        rule: ruleOf(rule),
+        execution_point: rule.point,
+        runs_not_passed: Math.max(
+          1,
+          Math.round(commits.length * rule.failure * 0.3) - index,
+        ),
+        commits: Math.max(
+          1,
+          Math.round(commits.length * rule.failure * 0.2) - index,
+        ),
+      }))
+      .filter(() => commits.length > 0)
+      .sort(
+        (left, right) =>
+          right.runs_not_passed - left.runs_not_passed ||
+          right.commits - left.commits ||
+          left.rule.id.localeCompare(right.rule.id),
+      )
+    return {
+      repositories: scope.repositories.length,
+      commits: commits.length,
+      points: pointCounts(commits),
+      days: periodDates(period).map((date) => {
+        const list = commits.filter((commit) => commit.date === date)
+        return { date, commits: list.length, points: pointCounts(list) }
+      }),
+      rules: { total: rules.length, entries: rules.slice(0, 100) },
+    }
+  }
+
+  return friction
+}
+
+function createRuleEffectiveness(weekend, { historyStart, periodDates, hash }) {
+  /** Rule versions that ran in the scope: all of them from the start of the history on, none before it. */
+  function ranOnDay(scope, date) {
+    return (
+      scope.repositories.length > 0 &&
+      scope.repositories.some(
+        (repository) => Date.parse(date) + day > historyStart(repository),
+      )
+    )
+  }
+
+  const sameRule = (rule, params) =>
+    ['source', 'path', 'id', 'version'].every(
+      (key) => rule[key] === params.get(`rule_${key}`),
+    ) && params.get('execution_point') !== null
+
+  const runsOnDay = (rule, date) =>
+    weekend(date) ? 0 : 3 + (hash(`${rule.id}${rule.version}${date}`) % 6)
+
+  function ruleEffectiveness(scope, period, params) {
+    const dates = periodDates(period).filter((date) => ranOnDay(scope, date))
+    const used = (scope.repositories.length > 60 ? fleetRules : catalog).map(
+      (rule) => ({
+        rule: ruleOf(rule),
+        point: rule.point,
+        failure: rule.failure,
+      }),
+    )
+    const summaries =
+      dates.length === 0
+        ? []
+        : used.map((entry) => {
+            const runs = dates.reduce(
+              (sum, date) => sum + runsOnDay(entry.rule, date),
+              0,
+            )
+            const failures = Math.floor(runs * entry.failure)
+            const lastFailure = [...dates]
+              .reverse()
+              .find(
+                (date, index) =>
+                  runsOnDay(entry.rule, date) > 0 && index % 3 === 0,
+              )
+            return { ...entry, runs, failures, lastFailure }
+          })
+    const failed = summaries
+      .filter((entry) => entry.failures > 0)
+      .sort(
+        (left, right) =>
+          right.failures - left.failures ||
+          right.runs - left.runs ||
+          left.rule.id.localeCompare(right.rule.id),
+      )
+    const never = summaries
+      .filter((entry) => entry.failures === 0)
+      .sort((left, right) => right.runs - left.runs)
+    const selected = [...params.keys()].some((key) => key.startsWith('rule_'))
+      ? params
+      : undefined
+    const series = selected
+      ? {
+          rule: {
+            source: selected.get('rule_source'),
+            path: selected.get('rule_path'),
+            id: selected.get('rule_id'),
+            version: selected.get('rule_version'),
+          },
+          execution_point: selected.get('execution_point'),
+          days: periodDates(period).map((date) => {
+            const known = used.find(
+              (entry) =>
+                sameRule(entry.rule, selected) &&
+                entry.point === selected.get('execution_point'),
+            )
+            const runs =
+              known && ranOnDay(scope, date) ? runsOnDay(known.rule, date) : 0
+            return {
+              date,
+              runs,
+              failures: known ? Math.floor(runs * known.failure) : 0,
+            }
+          }),
+        }
+      : null
+    return {
+      repositories: scope.repositories.length,
+      failed: {
+        total: failed.length,
+        entries: failed.slice(0, 100).map((entry) => ({
+          rule: entry.rule,
+          execution_point: entry.point,
+          runs: entry.runs,
+          failures: entry.failures,
+          failure_rate: entry.failures / entry.runs,
+          last_failure: entry.lastFailure ?? period.to,
+        })),
+      },
+      never_failed: {
+        total: never.length,
+        entries: never.slice(0, 100).map((entry) => ({
+          rule: entry.rule,
+          execution_point: entry.point,
+          runs: entry.runs,
+        })),
+      },
+      series,
+    }
+  }
+
+  return ruleEffectiveness
+}
+
+/** Hook reports over generated commits: the builders take the helpers of the report fixtures to stay independent of their module. */
+export function createHookReports(env) {
+  const { weekend, allCommits } = createCommits(env)
+  return {
+    coverage: createCoverage(allCommits, env),
+    friction: createFriction(allCommits, env),
+    ruleEffectiveness: createRuleEffectiveness(weekend, env),
+  }
+}

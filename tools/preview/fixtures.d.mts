@@ -30,6 +30,13 @@ export const reportOwner: { platform: string; host: string; owner: string }
 export const invisibleOwner: { platform: string; host: string; owner: string }
 export const reportRepository: string
 export const reportRuleSet: { source: string; path: string; id: string }
+export const reportedRule: {
+  rule_source: string
+  rule_path: string
+  rule_id: string
+  rule_version: string
+  execution_point: string
+}
 export const reportTargets: {
   compliance: string
   complianceOwners: string
@@ -38,6 +45,16 @@ export const reportTargets: {
   violations: string
   violationsCapped: string
   exemptions: string
+  ruleEffectiveness: string
+  ruleEffectivenessSelected: string
+  ruleEffectivenessCapped: string
+  ruleEffectivenessEmpty: string
+  hookFriction: string
+  hookFrictionCapped: string
+  hookFrictionEmpty: string
+  hookCoverage: string
+  hookCoverageCapped: string
+  hookCoverageEmpty: string
   pointInTime: string
   pointInTimeBeforeHistory: string
 }

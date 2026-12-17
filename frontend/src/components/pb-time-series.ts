@@ -114,6 +114,8 @@ export class TimeSeries extends ChartElement {
       : this.series.map((entry) =>
           days.map((_, day): [number, number] => [0, entry.values[day] ?? 0]),
         )
+    const recorded = (index: number, day: number) =>
+      this.series[index]?.values[day] != null
     const maximum = Math.max(0, ...layers.flat().map(([, upper]) => upper))
     const plotHeight = rem * 12
     const top = rem * 1.5
@@ -153,19 +155,27 @@ export class TimeSeries extends ChartElement {
               .y0((day) => y(layer[day]?.[0] ?? 0))
               .y1((day) => y(layer[day]?.[1] ?? 0))(indices)
           : line<number>()
+              .defined((day) => recorded(index, day))
               .x((day) => x(days[day] ?? this.start))
               .y((day) => y(layer[day]?.[1] ?? 0))(indices)
         const kind = this.stacked ? 'area' : 'line'
         return svg`<path class="${kind} tone-${tone} ${isForecast ? 'forecast' : ''}" d=${path ?? ''}></path>`
       })
     })
-    const points =
-      days.length === 1 && !this.stacked
-        ? layers.map(
-            (layer, index) =>
-              svg`<circle class="point tone-${this.series[index]?.tone ?? 'neutral'}" cx=${x(this.start)} cy=${y(layer[0]?.[1] ?? 0)} r=${rem * 0.25}></circle>`,
-          )
-        : []
+    // A day without neighbours that have a value draws no line, so it gets a point.
+    const points = this.stacked
+      ? []
+      : layers.flatMap((layer, index) =>
+          days.flatMap((day, dayIndex) =>
+            recorded(index, dayIndex) &&
+            !recorded(index, dayIndex - 1) &&
+            !recorded(index, dayIndex + 1)
+              ? [
+                  svg`<circle class="point tone-${this.series[index]?.tone ?? 'neutral'}" cx=${x(day)} cy=${y(layer[dayIndex]?.[1] ?? 0)} r=${rem * 0.25}></circle>`,
+                ]
+              : [],
+          ),
+        )
     // The forecast part starts where the recorded part ends, so the mark sits on the last recorded day.
     const forecastDay =
       forecast < days.length ? days[Math.max(forecast - 1, 0)] : undefined
@@ -212,7 +222,10 @@ export class TimeSeries extends ChartElement {
       key: day,
       cells: [
         reportDateMarkup(day),
-        ...this.series.map((entry) => formatValue(entry.values[index] ?? 0)),
+        ...this.series.map((entry) => {
+          const value = entry.values[index]
+          return value == null ? 'No value' : formatValue(value)
+        }),
         ...(hasForecast ? [index < forecast ? 'Recorded' : 'Forecast'] : []),
       ],
     }))

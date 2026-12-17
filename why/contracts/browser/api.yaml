@@ -132,3 +132,18 @@ contracts:
     document: reports.md
     schema: point-in-time-report.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0052, REQ-0056]
+  - id: CON-0028
+    name: Rule Effectiveness Report
+    document: reports.md
+    schema: rule-effectiveness-report.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0052, REQ-0059]
+  - id: CON-0029
+    name: Hook Friction Report
+    document: reports.md
+    schema: hook-friction-report.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0052, REQ-0060]
+  - id: CON-0030
+    name: Hook Coverage Report
+    document: reports.md
+    schema: hook-coverage-report.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0052, REQ-0061]

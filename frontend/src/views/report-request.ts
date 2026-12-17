@@ -112,6 +112,26 @@ export function reportQuery(scope: Scope, period: Period): URLSearchParams {
   return query
 }
 
+/** The ledger's parameters that select one rule version at one execution point (ledger:CON-0046). */
+export const ruleSelectionNames = [
+  'rule_source',
+  'rule_path',
+  'rule_id',
+  'rule_version',
+  'execution_point',
+] as const
+
+/** The selection parameters of an address, as given; the ledger rejects a partial one. */
+export function ruleSelectionQuery(search: string): URLSearchParams {
+  const params = new URLSearchParams(search)
+  return new URLSearchParams(
+    ruleSelectionNames.flatMap((name) => {
+      const value = params.get(name)
+      return value === null ? [] : [[name, value]]
+    }),
+  )
+}
+
 export function scopeLabel(scope: Scope): string {
   switch (scope.kind) {
     case 'owner':

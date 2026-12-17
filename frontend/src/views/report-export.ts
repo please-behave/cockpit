@@ -1,25 +1,34 @@
 import type {
   ComplianceReport,
   ExemptionReport,
+  HookCoverageReport,
+  HookFrictionReport,
   PointInTimeReport,
   PolicyOwner,
   PolicyVersion,
+  ReportedRule,
+  RuleEffectivenessReport,
   RuleIdentity,
   ViolationReport,
 } from '../api/client'
+import { ruleSelectionNames } from './report-request'
 import type { ReportName } from './router'
 
 export type ReportData =
   | { report: 'compliance'; data: ComplianceReport }
   | { report: 'violations'; data: ViolationReport }
   | { report: 'exemptions'; data: ExemptionReport }
+  | { report: 'rule-effectiveness'; data: RuleEffectivenessReport }
+  | { report: 'hook-friction'; data: HookFrictionReport }
+  | { report: 'hook-coverage'; data: HookCoverageReport }
   | { report: 'point-in-time'; data: PointInTimeReport }
 
-/** The ledger objects a report names: owners, repositories, Rule Sets, policy versions and the provider IDs of actors. */
+/** The ledger objects a report names: owners, repositories, Rule Sets, rule versions, policy versions and the provider IDs of actors. */
 interface ReportReferences {
   owners: PolicyOwner[]
   repositories: string[]
   rule_sets: RuleIdentity[]
+  rules: ReportedRule[]
   policies: PolicyVersion[]
   actors: { id: string; name: string }[]
 }
@@ -29,6 +38,8 @@ export interface ReportExport {
   title: string
   /** The ledger's query parameters of the scope, or of the repository and date. */
   scope: Record<string, string>
+  /** The rule version at one execution point that a rule effectiveness report selected for its daily series. */
+  selection?: Record<string, string>
   period: { from: string; to: string } | { date: string }
   generated_at: string
   /** Visible repositories in scope (why:DEC-0037). */
@@ -50,7 +61,45 @@ const policyKey = ({ source, path, ref, version }: PolicyVersion) =>
 type Collected = Omit<ReportReferences, 'owners'>
 
 function emptyReferences(): Collected {
-  return { repositories: [], rule_sets: [], policies: [], actors: [] }
+  return {
+    repositories: [],
+    rule_sets: [],
+    rules: [],
+    policies: [],
+    actors: [],
+  }
+}
+
+const ruleKey = ({ source, path, id, version }: ReportedRule) =>
+  JSON.stringify([source, path, id, version])
+
+function ruleReferences(content: ReportData): ReportedRule[] {
+  switch (content.report) {
+    case 'rule-effectiveness':
+      return [
+        ...content.data.failed.entries,
+        ...content.data.never_failed.entries,
+        ...(content.data.series ? [content.data.series] : []),
+      ].map((entry) => entry.rule)
+    case 'hook-friction':
+      return content.data.rules.entries.map((entry) => entry.rule)
+    default:
+      return []
+  }
+}
+
+function repositoryReferences(content: ReportData): string[] {
+  switch (content.report) {
+    case 'violations':
+      return content.data.violations.map((entry) => entry.repository)
+    case 'hook-coverage':
+      return [
+        ...content.data.by_repository.entries,
+        ...content.data.by_sender.entries,
+      ].map((entry) => entry.repository)
+    default:
+      return []
+  }
 }
 
 function exemptionReferences(data: ExemptionReport): Collected {
@@ -76,6 +125,7 @@ function pointInTimeReferences(
   return {
     repositories: repository && data.repositories === 1 ? [repository] : [],
     rule_sets: data.sets.map((entry) => entry.set),
+    rules: [],
     policies: [
       ...data.policies.map(({ source, path, ref, version }) => ({
         source,
@@ -94,9 +144,17 @@ function collect(content: ReportData, repository?: string): Collected {
     case 'violations':
       return {
         ...emptyReferences(),
-        repositories: content.data.violations.map((entry) => entry.repository),
+        repositories: repositoryReferences(content),
         rule_sets: content.data.violations.map((entry) => entry.set),
       }
+    case 'hook-coverage':
+      return {
+        ...emptyReferences(),
+        repositories: repositoryReferences(content),
+      }
+    case 'rule-effectiveness':
+    case 'hook-friction':
+      return { ...emptyReferences(), rules: ruleReferences(content) }
     case 'exemptions':
       return exemptionReferences(content.data)
     case 'point-in-time':
@@ -110,7 +168,7 @@ function reportReferences(
   content: ReportData,
   scopeRepository?: string,
 ): ReportReferences {
-  const { repositories, rule_sets, policies, actors } = collect(
+  const { repositories, rule_sets, rules, policies, actors } = collect(
     content,
     scopeRepository,
   )
@@ -125,6 +183,9 @@ function reportReferences(
         : [],
     repositories: [...new Set(repositories)].sort(),
     rule_sets: unique(rule_sets, setKey),
+    rules: unique(rules, ruleKey).sort((left, right) =>
+      ruleKey(left).localeCompare(ruleKey(right)),
+    ),
     policies: unique(policies, policyKey),
     actors: unique(actors, (actor) => actor.id),
   }
@@ -137,7 +198,17 @@ export function reportExport(
   now: Date,
 ): ReportExport {
   const scope = Object.fromEntries(query)
-  const { from, to, date, ...scopeOnly } = scope
+  const { from, to, date, ...withSelection } = scope
+  const scopeOnly = Object.fromEntries(
+    Object.entries(withSelection).filter(
+      ([name]) => !(ruleSelectionNames as readonly string[]).includes(name),
+    ),
+  )
+  const selection = Object.fromEntries(
+    Object.entries(withSelection).filter(([name]) =>
+      (ruleSelectionNames as readonly string[]).includes(name),
+    ),
+  )
   const period =
     content.report === 'point-in-time'
       ? { date: date ?? '' }
@@ -146,6 +217,7 @@ export function reportExport(
     report: content.report,
     title,
     scope: scopeOnly,
+    ...(Object.keys(selection).length > 0 ? { selection } : {}),
     period,
     generated_at: now.toISOString(),
     repositories: content.data.repositories,

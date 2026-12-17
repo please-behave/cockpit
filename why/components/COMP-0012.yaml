@@ -3,7 +3,7 @@ name: Report Views
 purpose: "Shows the reports of the fixed catalog over a scope and a period."
 scope:
   - "Lists the report catalog and offers the scope and period form of each report."
-  - "Shows compliance over time, violation duration, exemptions and a point in time with charts and tables."
+  - "Shows compliance over time, violation duration, exemptions, rule effectiveness, hook friction, hook coverage and a point in time with charts and tables."
   - "Exports a report as JSON and prepares it for printing."
 out_of_scope:
   - description: "Drawing the charts."
@@ -18,9 +18,11 @@ files:
   - frontend/src/views/report-compliance.ts
   - frontend/src/views/report-export.ts
   - frontend/src/views/report-format.ts
+  - frontend/src/views/report-hooks.ts
   - frontend/src/views/report-intervals.ts
   - frontend/src/views/report-point-in-time.ts
   - frontend/src/views/report-request.ts
+  - frontend/src/views/report-rules.ts
   - frontend/src/views/reports.ts
 depends_on:
   - COMP-0005
@@ -37,3 +39,6 @@ requirements:
   - REQ-0056
   - REQ-0057
   - REQ-0058
+  - REQ-0059
+  - REQ-0060
+  - REQ-0061

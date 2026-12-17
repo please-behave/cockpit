@@ -97,8 +97,8 @@ export interface Series {
   key: string
   label: string
   tone: ChartTone
-  /** One value per day of the chart. */
-  values: readonly number[]
+  /** One value per day of the chart; `null` on a day without a value, which a line leaves open. */
+  values: readonly (number | null)[]
 }
 
 /** The lower and upper bound of each series on each day when the series are stacked in order. */

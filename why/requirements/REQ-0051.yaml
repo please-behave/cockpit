@@ -5,7 +5,8 @@ description: >-
   Reports draw their charts with three shared components that follow the chart
   display forms of the interface principles. A time series shows a quantity
   per UTC day as lines, or as stacked areas when the parts add up to a whole,
-  with a labeled value axis, a day axis whose ticks fall on whole UTC days and
+  leaving a line open on a day without a value and marking a day without
+  neighbouring values with a point, with a labeled value axis, a day axis whose ticks fall on whole UTC days and
   name the month at the first tick and at each month change, and a forecast
   part drawn distinctly from the recorded part. Ranked bars sort the items by
   value in descending order, with the label at the start of each bar, linked

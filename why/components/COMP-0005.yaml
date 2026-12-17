@@ -12,6 +12,7 @@ must_not:
   - "Cache responses beyond the page that requested them."
 files:
   - frontend/src/api/client.ts
+  - frontend/src/api/report-types.ts
 depends_on: []
 requirements:
   - REQ-0003

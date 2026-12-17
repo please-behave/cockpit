@@ -1,0 +1,21 @@
+id: REQ-0061
+name: Hook Coverage Report
+area: reports
+description: >-
+  The Hook coverage report answers for which share of the checked commits
+  local hook runs exist and where the gap is largest, from CON-0030
+  (ledger:CON-0048). A statement gives the covered and checked commits and
+  their share; a time series of REQ-0051 shows the share per day, left open
+  on days without checked commits; ranked bars show the 25 repositories with
+  the largest share of commits without linked runs, which are the ones with
+  the lowest coverage; and the table "Coverage per repository, sender and
+  agent" lists Repository, Sender, Agent, Checked commits, With linked runs
+  and Share, lowest share first. The page explains that coverage measures
+  missing local evidence and never intent, lists the known causes of a gap
+  that the ledger names, and never calls a gap a bypass. When the ledger
+  returns fewer entries than it ranks, a note says so.
+rationale: >-
+  Owners see where local evidence is missing without reading a missing run as
+  a bypass.
+decisions:
+  - why:DEC-0048

@@ -4,8 +4,8 @@ area: reports
 description: >-
   The header has a Reports navigation segment after Rules that opens the
   catalog at /reports. The catalog lists the reports of why:DEC-0048 that the
-  cockpit shows, Compliance over time, Violation duration, Exemptions and
-  Point in time, each as a link to its page with the question it answers.
+  cockpit shows, Compliance over time, Violation duration, Exemptions, Rule
+  effectiveness, Hook friction, Hook coverage and Point in time, each as a link to its page with the question it answers.
   Each report page states its question and offers a form. The point in time
   takes a repository and a day, by default today. The other reports take a
   scope and a period: Scope is Owner, Repository, Policy or Rule Set; an owner

@@ -1,0 +1,18 @@
+id: REQ-0060
+name: Hook Friction Report
+area: reports
+description: >-
+  The Hook friction report answers how many local runs pushed commits needed
+  and which rules held them up, from CON-0029 (ledger:CON-0047). A statement
+  gives the number of commits first pushed in the period and explains runs
+  and repeats; without such commits the report says so and shows nothing
+  else. A time series of REQ-0051 shows the runs per commit with runs for each
+  day, left open on days without runs; ranked bars show the rule versions with
+  the most runs not passed at their execution point; and the table "Runs per
+  execution point" lists Commits with runs, With repeats, Repeat share, Runs,
+  Runs not passed and Mean runs. The statement names the hook coverage report
+  for commits without runs.
+rationale: >-
+  Owners see whether local checks cost many reruns and which rules cause them.
+decisions:
+  - why:DEC-0048

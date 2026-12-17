@@ -1,5 +1,6 @@
 import { code, json, markup } from './base.mjs'
 import { policySource } from './policies.mjs'
+import { createHookReports } from './report-hooks.mjs'
 import { identity } from './rules.mjs'
 
 const day = 86_400_000
@@ -449,12 +450,33 @@ function pointInTime(params) {
   })
 }
 
-function scopedReport(params, answer) {
-  const scope = reportScope(params, ['from', 'to'])
+function scopedReport(params, answer, extraKeys = []) {
+  const scope = reportScope(params, ['from', 'to', ...extraKeys])
   const period = reportPeriod(params)
   return scope && period
     ? json(200, answer(scope, period))
     : code(400, 'invalid_query')
+}
+
+const hookReports = createHookReports({ historyStart, periodDates, hash })
+
+const ruleSelectionKeys = [
+  'rule_source',
+  'rule_path',
+  'rule_id',
+  'rule_version',
+  'execution_point',
+]
+
+/** The ledger takes all five rule parameters or none, and a rule ID and execution point that are not empty. */
+function ruleSelectionValid(params) {
+  const given = ruleSelectionKeys.filter((key) => params.has(key))
+  return (
+    given.length === 0 ||
+    (given.length === ruleSelectionKeys.length &&
+      Boolean(params.get('rule_id')) &&
+      Boolean(params.get('execution_point')))
+  )
 }
 
 export const reportRoutes = new Map([
@@ -487,6 +509,26 @@ export const reportRoutes = new Map([
       })),
   ],
   [
+    '/v1/reports/rule-effectiveness',
+    ({ searchParams }) =>
+      ruleSelectionValid(searchParams)
+        ? scopedReport(
+            searchParams,
+            (scope, period) =>
+              hookReports.ruleEffectiveness(scope, period, searchParams),
+            ruleSelectionKeys,
+          )
+        : code(400, 'invalid_query'),
+  ],
+  [
+    '/v1/reports/hook-friction',
+    ({ searchParams }) => scopedReport(searchParams, hookReports.friction),
+  ],
+  [
+    '/v1/reports/hook-coverage',
+    ({ searchParams }) => scopedReport(searchParams, hookReports.coverage),
+  ],
+  [
     '/v1/reports/point-in-time',
     ({ searchParams }) => pointInTime(searchParams),
   ],
@@ -505,6 +547,22 @@ const withPeriod = (query, from, to) => {
   return period
 }
 
+/** The rule version at one execution point that the daily chart of the rule effectiveness report shows. */
+export const reportedRule = {
+  rule_source: 'github.com/acme/rules',
+  rule_path: 'rules',
+  rule_id: 'format-check',
+  rule_version: '1.0',
+  execution_point: 'pre-commit',
+}
+const withRule = (query, rule) => {
+  const selected = new URLSearchParams(query)
+  for (const [name, value] of Object.entries(rule)) {
+    selected.set(name, value)
+  }
+  return selected
+}
+
 /** Report pages of the preview: typical scopes, an invisible scope, a period before the history and a capped list. */
 export const reportTargets = {
   compliance: `/reports/compliance?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
@@ -514,6 +572,16 @@ export const reportTargets = {
   violations: `/reports/violations?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
   violationsCapped: `/reports/violations?${withPeriod(policyQuery, -89, 0)}`,
   exemptions: `/reports/exemptions?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
+  ruleEffectiveness: `/reports/rule-effectiveness?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
+  ruleEffectivenessSelected: `/reports/rule-effectiveness?${withRule(withPeriod(ownerQuery(reportOwner), -89, 0), reportedRule)}`,
+  ruleEffectivenessCapped: `/reports/rule-effectiveness?${withPeriod(policyQuery, -89, 0)}`,
+  ruleEffectivenessEmpty: `/reports/rule-effectiveness?${withPeriod(ownerQuery(invisibleOwner), -89, 0)}`,
+  hookFriction: `/reports/hook-friction?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
+  hookFrictionCapped: `/reports/hook-friction?${withPeriod(policyQuery, -89, 0)}`,
+  hookFrictionEmpty: `/reports/hook-friction?${withPeriod(ownerQuery(reportOwner), -120, -historyDaysAgo - 1)}`,
+  hookCoverage: `/reports/hook-coverage?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
+  hookCoverageCapped: `/reports/hook-coverage?${withPeriod(policyQuery, -89, 0)}`,
+  hookCoverageEmpty: `/reports/hook-coverage?${withPeriod(ownerQuery(reportOwner), -120, -historyDaysAgo - 1)}`,
   pointInTime: `/reports/point-in-time?${new URLSearchParams({ repository: reportRepository, date: dateIn(0) })}`,
   pointInTimeBeforeHistory: `/reports/point-in-time?${new URLSearchParams({ repository: reportRepository, date: dateIn(-historyDaysAgo - 10) })}`,
 }

@@ -1,0 +1,86 @@
+import type { RuleIdentity } from './client'
+
+/** A rule version as the rule metadata of a result names it; `source`, `path` and `version` are empty without metadata. */
+export interface ReportedRule extends RuleIdentity {
+  version: string
+}
+
+/** The most entries of a ranking; `total` states how many there are. */
+interface Ranking<Entry> {
+  total: number
+  entries: Entry[]
+}
+
+interface RuleEffectivenessEntry {
+  rule: ReportedRule
+  execution_point: string
+  runs: number
+}
+
+export interface RuleEffectivenessReport {
+  repositories: number
+  failed: Ranking<
+    RuleEffectivenessEntry & {
+      failures: number
+      failure_rate: number
+      last_failure: string
+    }
+  >
+  never_failed: Ranking<RuleEffectivenessEntry>
+  /** The days of the one rule version at one execution point that the request selected. */
+  series: {
+    rule: ReportedRule
+    execution_point: string
+    days: { date: string; runs: number; failures: number }[]
+  } | null
+}
+
+export interface HookFrictionPoint {
+  execution_point: string
+  commits_with_runs: number
+  commits_with_repeats: number
+  runs: number
+  runs_not_passed: number
+  mean_runs: number
+  repeat_share: number
+}
+
+export interface HookFrictionReport {
+  repositories: number
+  commits: number
+  points: HookFrictionPoint[]
+  days: { date: string; commits: number; points: HookFrictionPoint[] }[]
+  rules: Ranking<{
+    rule: ReportedRule
+    execution_point: string
+    runs_not_passed: number
+    commits: number
+  }>
+}
+
+interface HookCoverageCount {
+  commits: number
+  covered: number
+  share: number
+}
+
+export interface HookCoverageReport {
+  repositories: number
+  commits: number
+  covered: number
+  share: number | null
+  days: {
+    date: string
+    commits: number
+    covered: number
+    share: number | null
+  }[]
+  by_repository: Ranking<HookCoverageCount & { repository: string }>
+  by_sender: Ranking<
+    HookCoverageCount & {
+      repository: string
+      sender: string
+      agent: string | null
+    }
+  >
+}

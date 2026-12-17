@@ -1,3 +1,8 @@
+import type {
+  HookCoverageReport,
+  HookFrictionReport,
+  RuleEffectivenessReport,
+} from './report-types'
 // Browser API v1: why/contracts/browser/.
 type Overall = 'PASS' | 'FAIL' | 'ERROR'
 
@@ -954,7 +959,13 @@ export function registeredVersions(
 }
 
 /** The reports of why:DEC-0048. The point in time takes a repository and a date instead of a scope and a period. */
-export type ReportKind = 'compliance' | 'violations' | 'exemptions'
+export type ReportKind =
+  | 'compliance'
+  | 'violations'
+  | 'exemptions'
+  | 'rule-effectiveness'
+  | 'hook-friction'
+  | 'hook-coverage'
 
 export interface ReportDay {
   date: string
@@ -1039,10 +1050,21 @@ export interface PointInTimeReport {
   }[]
 }
 
+export type {
+  HookCoverageReport,
+  HookFrictionPoint,
+  HookFrictionReport,
+  ReportedRule,
+  RuleEffectivenessReport,
+} from './report-types'
+
 interface ReportResponses {
   compliance: ComplianceReport
   violations: ViolationReport
   exemptions: ExemptionReport
+  'rule-effectiveness': RuleEffectivenessReport
+  'hook-friction': HookFrictionReport
+  'hook-coverage': HookCoverageReport
 }
 
 /** Reads a report for the scope and period in `query`, which the ledger validates. */
