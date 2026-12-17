@@ -117,13 +117,13 @@ test('lists the latest releases across pages with attention first and escapes st
   const chips = [
     ...summary.shadowRoot!.querySelectorAll<RuleSetChip>('pb-rule-set-chip'),
   ]
-  expect(chips.map((chip) => chip.label)).toEqual([
+  expect(chips.map((candidate) => candidate.label)).toEqual([
     expect.stringMatching(/^Repository baseline\u00a0·\u00a0[0-9]+\.[0-9]+$/u),
     expect.stringMatching(
       /Security and release readiness.*\u00a0·\u00a0[0-9]+\.[0-9]+$/u,
     ),
   ])
-  expect(chips.map((chip) => chip.href)).toEqual(
+  expect(chips.map((candidate) => candidate.href)).toEqual(
     summary.sets.map((set) => ruleSetPath(set, set.version)),
   )
   const recorded = latest!.querySelector<RelativeTime>('pb-relative-time')!

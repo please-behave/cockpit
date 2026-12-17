@@ -77,9 +77,9 @@ export class Widget extends LitElement {
     if (!this.isConnected) {
       return
     }
-    const heading = this.renderRoot.querySelector<HTMLElement>('.heading')!
-    heading.focus({ preventScroll: true })
-    heading.scrollIntoView()
+    const heading = this.renderRoot.querySelector<HTMLElement>('.heading')
+    heading?.focus({ preventScroll: true })
+    heading?.scrollIntoView()
   }
 
   override render() {

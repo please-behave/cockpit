@@ -367,6 +367,9 @@ export class HistoryView extends CockpitView<Summary[]> {
       }
     })
     const count = `${this.loaded.length} ${this.loaded.length === 1 ? 'attestation' : 'attestations'}`
+    const loadedStatus = this.ended
+      ? `All ${count} loaded.`
+      : `${count} loaded.`
 
     return html`
       <pb-data-table label="Attestations" name="attestation-history" hide-caption .columns=${columns} .rows=${rows}></pb-data-table>
@@ -380,11 +383,7 @@ export class HistoryView extends CockpitView<Summary[]> {
           : nothing
       }
       <p class="assistive" role="status">${
-        this.loadingMore || this.moreFailed
-          ? nothing
-          : this.ended
-            ? `All ${count} loaded.`
-            : `${count} loaded.`
+        this.loadingMore || this.moreFailed ? nothing : loadedStatus
       }</p>
     `
   }

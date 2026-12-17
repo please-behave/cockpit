@@ -1,0 +1,385 @@
+import { compare, longOwner, ruleSource, sha, uuid } from './base.mjs'
+import {
+  currentDeployments,
+  latestReleases,
+  releaseRepository,
+} from './releases.mjs'
+import { latest, total } from './attestations.mjs'
+import { completedRuleSets } from './rule-sets.mjs'
+
+const overviewNow = Date.now()
+
+const syncTime = new Date(overviewNow - 5 * 60_000).toISOString()
+
+const oldestSync = new Date(overviewNow - 25 * 60_000).toISOString()
+
+export const archivedRepository = 'github.com/acme/archived'
+
+export const readOnlyRepository = 'github.com/acme/no-records'
+
+export const unpolicedRepository = 'github.com/unpolicied/service'
+
+export const unpolicedAdministeredRepository =
+  'github.com/unpolicied-admin/service'
+
+const monitoringModes = {
+  'github.com/acme/never-synced': 'ignored',
+  'github.com/acme/stale-sync': 'lenient',
+  'github.com/acme/policy-lenient': 'lenient',
+  'github.com/acme/policy-ignored': 'ignored',
+  [archivedRepository]: 'ignored',
+  ...Object.fromEntries(
+    ['pending', 'overdue', 'fail', 'error', 'never'].map((name) => [
+      `github.com/acme/lenient-${name}`,
+      'lenient',
+    ]),
+  ),
+}
+
+export const daysAhead = (days) =>
+  new Date(overviewNow + days * 86_400_000).toISOString().slice(0, 10)
+
+export const daysAgo = (days) => daysAhead(-days)
+
+const policyReason = (id, outcome, waiver) => ({
+  set: { source: ruleSource, path: `sets/${id}`, id },
+  outcome,
+  ...waiver,
+})
+
+export const untrustedSetId = '<img src=x onerror=alert(1)>'
+
+export const policySummaries = {
+  [releaseRepository]: {
+    outcome: 'failing',
+    reasons: [
+      policyReason('security', 'outdated'),
+      policyReason('release', 'failing'),
+      policyReason(untrustedSetId, 'missing'),
+      policyReason('documentation', 'no_evidence'),
+    ],
+  },
+  'github.com/acme/policy-met': { outcome: 'met', reasons: [] },
+  'github.com/acme/policy-missing': {
+    outcome: 'missing',
+    reasons: [policyReason('security', 'missing')],
+  },
+  'github.com/acme/policy-outdated': {
+    outcome: 'outdated',
+    reasons: [
+      policyReason('security', 'outdated'),
+      policyReason('licensing', 'failing'),
+    ],
+  },
+  'github.com/acme/policy-failing': {
+    outcome: 'failing',
+    reasons: [policyReason('baseline', 'failing')],
+  },
+  'github.com/acme/policy-no-evidence': {
+    outcome: 'no_evidence',
+    reasons: [policyReason('security', 'no_evidence')],
+  },
+  'github.com/acme/policy-waived': {
+    outcome: 'waived',
+    reasons: [
+      policyReason('licensing', 'waived', {
+        reason: 'Vendored component is replaced in the next quarter',
+        expires: daysAhead(46),
+      }),
+      policyReason('privacy', 'waived', {
+        reason: 'Covered by the audit of the parent project',
+        expires: daysAhead(196),
+      }),
+    ],
+  },
+  'github.com/acme/policy-waiver-expired': {
+    outcome: 'missing',
+    reasons: [policyReason('retention', 'missing')],
+  },
+  'github.com/acme/policy-waiver-soon': {
+    outcome: 'waived',
+    reasons: [
+      policyReason('security', 'waived', {
+        reason: 'The scanner is replaced next month',
+        expires: daysAhead(20),
+      }),
+    ],
+  },
+  'github.com/acme/policy-lenient': {
+    outcome: 'missing',
+    reasons: [policyReason('security', 'missing')],
+  },
+  'github.com/acme/policy-ignored': {
+    outcome: 'missing',
+    reasons: [policyReason('security', 'missing')],
+  },
+}
+
+export const policyNexts = {
+  'github.com/acme/policy-stage-soon': {
+    date: daysAhead(10),
+    outcome: 'outdated',
+    reasons: [
+      policyReason('baseline', 'outdated'),
+      policyReason('licensing', 'missing'),
+    ],
+  },
+  'github.com/acme/policy-waiver-soon': {
+    date: daysAhead(20),
+    outcome: 'failing',
+    reasons: [policyReason('security', 'failing')],
+  },
+  'github.com/acme/policy-stage-later': {
+    date: daysAhead(45),
+    outcome: 'missing',
+    reasons: [policyReason('baseline', 'missing')],
+  },
+  'github.com/acme/policy-stage-ready': {
+    date: daysAhead(10),
+    outcome: 'met',
+    reasons: [],
+  },
+}
+
+export const repositoryFixtures = [
+  ['github.com/acme/return-navigation', 'current', 'PASS'],
+  ['github.com/acme/widget', 'overdue', 'PASS', 1],
+  ['github.com/acme/overdue-final', 'overdue', 'PASS', 4],
+  ['github.com/acme/pending', 'pending', 'PASS'],
+  ['github.com/acme/no-records', 'never_integrated'],
+  ['github.com/acme/never-synced', 'unknown'],
+  ['github.com/acme/stale-sync', 'unknown', 'PASS'],
+  ['gitlab.com/acme/elsewhere', 'unknown', 'PASS'],
+  ['github.com/acme/gadget', 'current', 'ERROR'],
+  [
+    latest.find((summary) =>
+      summary.repository.startsWith(`github.com/${longOwner}`),
+    ).repository,
+    'current',
+    'FAIL',
+  ],
+  [completedRuleSets[0].repository, 'current', 'PASS'],
+  [archivedRepository, 'current', 'PASS'],
+  ['github.com/acme/policy-met', 'current', 'PASS'],
+  ['github.com/acme/policy-missing', 'current', 'PASS'],
+  ['github.com/acme/policy-outdated', 'pending', 'PASS'],
+  ['github.com/acme/policy-failing', 'current', 'PASS'],
+  ['github.com/acme/policy-no-evidence', 'current'],
+  ['github.com/acme/policy-waived', 'current', 'PASS'],
+  ['github.com/acme/policy-waiver-expired', 'current', 'PASS'],
+  ['github.com/acme/policy-stage-soon', 'current', 'PASS'],
+  ['github.com/acme/policy-waiver-soon', 'current', 'PASS'],
+  ['github.com/acme/policy-stage-later', 'current', 'PASS'],
+  ['github.com/acme/policy-stage-ready', 'current', 'PASS'],
+  ['github.com/acme/policy-lenient', 'overdue', 'PASS', 4],
+  ['github.com/acme/policy-ignored', 'current', 'PASS'],
+  [unpolicedRepository, 'current', 'PASS'],
+  [unpolicedAdministeredRepository, 'current', 'PASS'],
+]
+
+function heartbeatSync(repository, managed, state) {
+  if (repository.endsWith('/stale-sync')) {
+    return new Date(overviewNow - 2 * 86_400_000).toISOString()
+  }
+  if (repository.endsWith('/never-synced') || !managed) {
+    return null
+  }
+  return state === 'pending' ? oldestSync : syncTime
+}
+
+function headsSinceEvidence(state) {
+  if (state === 'overdue') {
+    return 2
+  }
+  return state === 'current' ? 0 : 1
+}
+
+function waitingMinutesFor(state, step) {
+  if (state === 'pending') {
+    return 10
+  }
+  return step === 4 ? 8 * 24 * 60 : 150
+}
+
+function monitoringFields(repository) {
+  const monitoring = monitoringModes[repository] ?? 'full'
+  const monitored = monitoring !== 'full'
+  return {
+    monitoring,
+    monitoring_note: monitored ? 'Not part of the release process' : null,
+    monitoring_set_by: monitored ? '1001' : null,
+    monitoring_set_by_name: monitored ? 'Ada Lovelace' : null,
+    monitoring_set_at: monitored
+      ? new Date(overviewNow - 3 * 86_400_000).toISOString()
+      : null,
+  }
+}
+
+function reportedCheck(report, overall, index, minutesWaiting) {
+  return {
+    id: report?.id ?? uuid(total + index + 1),
+    commit: report?.commit ?? sha('f'),
+    overall,
+    received_at:
+      report?.received_at ??
+      new Date(overviewNow - (minutesWaiting + 15) * 60_000).toISOString(),
+  }
+}
+
+export function repositoryEntry([repository, state, overall, step], index) {
+  const managed = !repository.startsWith('gitlab.com/')
+  const heartbeatCompletedAt = heartbeatSync(repository, managed, state)
+  const waiting = state === 'pending' || state === 'overdue'
+  const minutesWaiting = waitingMinutesFor(state, step)
+  const observedAt = new Date(
+    overviewNow - minutesWaiting * 60_000,
+  ).toISOString()
+  const report = latest.find(
+    (summary) =>
+      summary.repository === repository &&
+      summary.execution_points.includes('check'),
+  )
+  const check = overall
+    ? reportedCheck(report, overall, index, minutesWaiting)
+    : null
+  const latestRelease = latestReleases.find(
+    (fact) => fact.repository === repository,
+  )
+  const deployment = currentDeployments.find(
+    (fact) => fact.repository === repository,
+  )
+  return {
+    repository,
+    managed,
+    platform: managed ? 'github' : null,
+    archived: repository === archivedRepository,
+    viewer_administers: repository !== readOnlyRepository,
+    viewer_administers_owner: repository === unpolicedAdministeredRepository,
+    policy: policySummaries[repository] ?? null,
+    policy_next: policyNexts[repository] ?? null,
+    state,
+    heartbeat_completed_at: heartbeatCompletedAt,
+    status_token: {
+      current: 'status-passed',
+      pending: 'status-allowed',
+      overdue: 'status-warning',
+      never_integrated: 'status-failed',
+      unknown: 'status-not-run',
+    }[state],
+    latest_check: check,
+    head: heartbeatCompletedAt
+      ? {
+          branch: 'main',
+          commit: waiting ? sha('a') : (check?.commit ?? sha('b')),
+          observed_at: observedAt,
+          committed_at: observedAt,
+          direct_evidence: Boolean(check) && !waiting,
+        }
+      : null,
+    pending_since: waiting ? observedAt : null,
+    pending_age_seconds: waiting ? minutesWaiting * 60 : null,
+    overdue_step: step ?? null,
+    overdue_steps: step ? 4 : null,
+    observed_heads_since_evidence: headsSinceEvidence(state),
+    last_evidence_at: check?.received_at ?? null,
+    latest_release: latestRelease
+      ? {
+          version: latestRelease.version,
+          commit: latestRelease.commit,
+          received_at: latestRelease.received_at,
+        }
+      : null,
+    latest_deployment: deployment
+      ? { ...deployment.target, received_at: deployment.received_at }
+      : null,
+    ...monitoringFields(repository),
+  }
+}
+
+export const withoutPolicyFinding = (entry) =>
+  !entry.policy?.reasons.some(({ outcome }) => outcome !== 'waived')
+
+export const repositoryOverview = {
+  heartbeat: {
+    completed_at: new Date(overviewNow - 2 * 86_400_000).toISOString(),
+    stale: true,
+  },
+  repositories: repositoryFixtures
+    .map(repositoryEntry)
+    .sort((a, b) => (a.repository < b.repository ? -1 : 1)),
+}
+
+const extraRepositories = Array.from({ length: 120 }, (_, index) => {
+  const name =
+    index === 0
+      ? `${'long-repository-name-'.repeat(10)}dashboard`
+      : `service-${index + 1}`
+  const stateIndex = index % 12
+  const [, state, overall, step] =
+    repositoryFixtures[stateIndex < 5 ? stateIndex : 0]
+  return repositoryEntry(
+    [`github.com/acme/${name}`, state, overall, step],
+    repositoryFixtures.length + index,
+  )
+})
+
+const cappedRepositories = [
+  ...extraRepositories,
+  ...Array.from({ length: 12 }, (_, index) =>
+    repositoryEntry(
+      [`github.com/team-${index + 1}/service`, 'current', 'PASS'],
+      index,
+    ),
+  ),
+  ...[
+    ['github.com/acme/lenient-pending', 'pending', 'PASS'],
+    ['github.com/acme/lenient-overdue', 'overdue', 'PASS', 4],
+    ['github.com/acme/lenient-fail', 'overdue', 'FAIL', 2],
+    ['github.com/acme/lenient-error', 'pending', 'ERROR'],
+    ['github.com/acme/lenient-never', 'never_integrated'],
+  ].map(repositoryEntry),
+]
+
+export const dashboardOverviews = {
+  'dashboard-large': {
+    ...repositoryOverview,
+    repositories: [
+      ...repositoryOverview.repositories,
+      ...extraRepositories,
+    ].sort((left, right) => compare(left.repository, right.repository)),
+  },
+  'dashboard-capped': {
+    ...repositoryOverview,
+    repositories: [
+      ...repositoryOverview.repositories,
+      ...cappedRepositories,
+    ].sort((left, right) => compare(left.repository, right.repository)),
+  },
+  'dashboard-clear': {
+    heartbeat: { completed_at: oldestSync, stale: false },
+    repositories: repositoryOverview.repositories.filter(
+      (entry) =>
+        withoutPolicyFinding(entry) &&
+        entry.latest_check?.overall === 'PASS' &&
+        (entry.state === 'current' || entry.state === 'pending'),
+    ),
+  },
+  'dashboard-single-organization': {
+    ...repositoryOverview,
+    repositories: repositoryOverview.repositories.filter(
+      (entry) =>
+        entry.repository.startsWith('github.com/acme/') ||
+        entry.repository.startsWith('gitlab.com/acme/'),
+    ),
+  },
+  'dashboard-unsynced': {
+    heartbeat: { completed_at: null, stale: true },
+    repositories: repositoryOverview.repositories.filter(
+      (entry) => entry.heartbeat_completed_at === null,
+    ),
+  },
+  'dashboard-empty': {
+    heartbeat: { completed_at: null, stale: true },
+    repositories: [],
+  },
+}

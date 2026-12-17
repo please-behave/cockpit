@@ -162,32 +162,34 @@ test('links each Rule Set for the selected version and shows no membership for a
 
 // @verifies REQ-0004, REQ-0025, REQ-0026.
 test('opens a registered rule and shows the newest version and switches to an older version with escaped text', async () => {
-  const fetch = vi.fn(async (path: string) =>
-    Response.json(
-      path.startsWith('/v1/rule-sets/compliance?')
-        ? []
-        : path.startsWith('/v1/rule-sets?')
-          ? [
-              {
-                ...baseline,
-                archived: false,
-                scan: summary.scan,
-                member_count: 2,
-              },
-            ]
-          : path.startsWith('/v1/rules/detail?')
-            ? history
-            : [
-                summary,
-                {
-                  ...summary,
-                  id: 'unnamed',
-                  name: undefined,
-                  owner: undefined,
-                },
-              ],
-    ),
-  )
+  const registry = (path: string) => {
+    if (path.startsWith('/v1/rule-sets/compliance?')) {
+      return []
+    }
+    if (path.startsWith('/v1/rule-sets?')) {
+      return [
+        {
+          ...baseline,
+          archived: false,
+          scan: summary.scan,
+          member_count: 2,
+        },
+      ]
+    }
+    if (path.startsWith('/v1/rules/detail?')) {
+      return history
+    }
+    return [
+      summary,
+      {
+        ...summary,
+        id: 'unnamed',
+        name: undefined,
+        owner: undefined,
+      },
+    ]
+  }
+  const fetch = vi.fn(async (path: string) => Response.json(registry(path)))
   vi.stubGlobal('fetch', fetch)
 
   const app = open('/rules')

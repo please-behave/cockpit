@@ -46,11 +46,15 @@ const sections = [
   ],
 ] as const
 
+const main = document.querySelector('main')
+if (!main) {
+  throw new Error('The preview page has no main element')
+}
 render(
   sections.map(
     ([heading, charts]) =>
       html`<section><h2>${heading}</h2>${charts}</section>`,
   ),
-  document.querySelector('main')!,
+  main,
   { renderBefore: null },
 )

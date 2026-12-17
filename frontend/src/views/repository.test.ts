@@ -172,7 +172,7 @@ test.each([
     expect(table.shadowRoot?.querySelector('[aria-sort]')).toBeNull()
     const rows = [...table.shadowRoot!.querySelectorAll('tbody tr')]
     const versions = rows.map((row) => row.querySelector('th a')!)
-    expect(versions.map((link) => link.textContent)).toEqual([
+    expect(versions.map((anchor) => anchor.textContent)).toEqual([
       '2.0',
       '1.11',
       '1.9',
@@ -262,7 +262,7 @@ test.each([
 test('lists only this repository’s completed sets with links to their bound versions', async () => {
   const { root } = await open(repositoryPath(repository))
   const list = root.querySelector('#completed-rule-sets ul.rule-sets.row')!
-  const chips = [
+  const chipElements = [
     ...list.querySelectorAll<RuleSetChip>('li > pb-rule-set-chip:not([wrap])'),
   ]
   expect(list.getAttribute('role')).toBe('list')
@@ -276,7 +276,7 @@ test('lists only this repository’s completed sets with links to their bound ve
   expect(ruleSetChipStyles.cssText).toContain(
     'text-decoration: var(--rule-set-chip-link-decoration, underline)',
   )
-  for (const chip of chips) {
+  for (const chip of chipElements) {
     await chip.updateComplete
     expect(chip.shadowRoot!.querySelector('a.chip')?.getAttribute('href')).toBe(
       chip.href,
@@ -285,8 +285,8 @@ test('lists only this repository’s completed sets with links to their bound ve
   const completed = respond('/v1/repositories/completed-rule-sets')!
     .body as RepositoryRuleSets[]
   const { sets } = completed.find((entry) => entry.repository === repository)!
-  expect(chips).toHaveLength(3)
-  expect(chips.map((chip) => [chip.label, chip.href])).toEqual(
+  expect(chipElements).toHaveLength(3)
+  expect(chipElements.map((chip) => [chip.label, chip.href])).toEqual(
     sets.map((set) => [
       `${set.name}\u00a0·\u00a0${set.version}`,
       ruleSetPath(set, set.version),
@@ -655,11 +655,11 @@ test.each([
 test('links the long canonical GitHub path', async () => {
   const path = `/repositories/detail${reviewTargets.repositoryLong}`
   const { root } = await open(path)
-  const repository = new URLSearchParams(reviewTargets.repositoryLong).get(
+  const canonicalName = new URLSearchParams(reviewTargets.repositoryLong).get(
     'repository',
   )
   expect(root.querySelector('.canonical a')?.getAttribute('href')).toBe(
-    `https://${repository}`,
+    `https://${canonicalName}`,
   )
 })
 
@@ -672,14 +672,15 @@ test('leaves repository names from other hosts and names with markup as plain te
     `/repositories/detail${reviewTargets.repositoryOtherHost}`,
     repositoryPath(markup),
   ]) {
-    const repository = new URL(path, window.location.origin).searchParams.get(
-      'repository',
-    )
+    const canonicalName = new URL(
+      path,
+      window.location.origin,
+    ).searchParams.get('repository')
     const { root } = await open(path)
     expect(root.querySelector('h1')?.textContent).toBe(
-      repository?.split('/').at(-1),
+      canonicalName?.split('/').at(-1),
     )
-    expect(root.querySelector('.canonical')?.textContent).toBe(repository)
+    expect(root.querySelector('.canonical')?.textContent).toBe(canonicalName)
     expect(root.querySelector('.canonical a')).toBeNull()
     expect(root.querySelector('img, b')).toBeNull()
     document.body.replaceChildren()
@@ -687,10 +688,10 @@ test('leaves repository names from other hosts and names with markup as plain te
 })
 
 test('round-trips the canonical name and rejects ambiguous addresses', () => {
-  const repository = 'host/org/repo +?&/#%<b>é'
-  expect(routeFor(repositoryPath(repository))).toEqual({
+  const name = 'host/org/repo +?&/#%<b>é'
+  expect(routeFor(repositoryPath(name))).toEqual({
     view: 'repository',
-    repository,
+    repository: name,
   })
   expect(routeFor('/repositories/detail?repository=x&repository=y').view).toBe(
     'not-found',
@@ -859,15 +860,15 @@ test('shows the note field only for Lenient and Ignored and discards changes on 
   )
 })
 
-function fill(root: ShadowRoot, mode: string, note?: string) {
+function fill(root: ShadowRoot, mode: string, text?: string) {
   const radio = root.querySelector<HTMLInputElement>(`#mode-${mode}`)!
   radio.checked = true
   radio.dispatchEvent(new Event('change'))
-  if (note === undefined) {
+  if (text === undefined) {
     return null
   }
   const field = root.querySelector<HTMLTextAreaElement>('#monitoring-note')!
-  field.value = note
+  field.value = text
   field.dispatchEvent(new InputEvent('input'))
   return field
 }
@@ -886,14 +887,14 @@ async function fillOpen(
   app: CockpitApp,
   root: ShadowRoot,
   mode: string,
-  note?: string,
+  noteText?: string,
 ) {
   const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
   edit(root)
   await view.updateComplete
   fill(root, mode)
   await view.updateComplete
-  const field = note === undefined ? undefined : fill(root, mode, note)
+  const field = noteText === undefined ? undefined : fill(root, mode, noteText)
   await view.updateComplete
   return { view, field }
 }

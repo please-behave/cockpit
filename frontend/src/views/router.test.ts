@@ -81,9 +81,9 @@ test('preserves native behavior for modified clicks, new tabs and regular links'
       let prevented = false
       host.addEventListener(
         'click',
-        (event) => {
-          prevented = event.defaultPrevented
-          event.preventDefault()
+        (received) => {
+          prevented = received.defaultPrevented
+          received.preventDefault()
         },
         { once: true },
       )

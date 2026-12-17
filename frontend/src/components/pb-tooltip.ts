@@ -1,4 +1,5 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
+import { required } from '../required'
 
 const hoverDelay = 100
 const viewportGutter = 8
@@ -150,7 +151,7 @@ export class Tooltip extends LitElement {
   private timer: ReturnType<typeof setTimeout> | undefined
   private listeners: AbortController | undefined
   private coordinates?: CSSStyleDeclaration
-  private pointerOverTrigger: boolean = false
+  private pointerOverTrigger = false
   private pointerOverPreview = false
   private tapped = false
 
@@ -191,19 +192,23 @@ export class Tooltip extends LitElement {
     }
   }
 
+  private renderTrigger() {
+    if (this.externalTrigger) {
+      return html`<slot @slotchange=${this.observeTrigger}></slot>`
+    }
+    if (this.textValue) {
+      return html`<span class=${this.hint ? 'value hint' : 'value'}><slot></slot></span>`
+    }
+    return html`
+          <button type="button" class=${this.hint ? 'hint' : ''} aria-describedby="description"><slot></slot></button>
+        `
+  }
+
   override render() {
     return html`
       <span part="trigger" @pointerenter=${this.enter} @pointermove=${this.move} @pointerleave=${this.leave}
         @focusin=${this.focusTrigger} @focusout=${this.focusLeft} @click=${this.activate}>
-        ${
-          this.externalTrigger
-            ? html`<slot @slotchange=${this.observeTrigger}></slot>`
-            : this.textValue
-              ? html`<span class=${this.hint ? 'value hint' : 'value'}><slot></slot></span>`
-              : html`
-          <button type="button" class=${this.hint ? 'hint' : ''} aria-describedby="description"><slot></slot></button>
-        `
-        }
+        ${this.renderTrigger()}
         <span id="description" role=${this.interactive ? 'group' : 'tooltip'} popover="manual" hidden
           aria-label=${this.interactive ? this.description : nothing}
           aria-hidden=${this.externalTrigger && !this.interactive ? 'true' : nothing}>
@@ -315,23 +320,27 @@ export class Tooltip extends LitElement {
 
     const { trigger } = this
     if (trigger && !this.externalTrigger) {
-      if (available && trigger.tabIndex !== 0) {
-        trigger.tabIndex = 0
-      }
-      if (!available && trigger.hasAttribute('tabindex')) {
-        trigger.removeAttribute('tabindex')
-      }
-      const descriptionId = available && this.shortened ? 'description' : null
-      if (trigger.getAttribute('aria-describedby') !== descriptionId) {
-        if (descriptionId) {
-          trigger.setAttribute('aria-describedby', descriptionId)
-        } else {
-          trigger.removeAttribute('aria-describedby')
-        }
-      }
+      this.syncTriggerAttributes(trigger, available)
     }
     if (changed && !available) {
       this.dismiss()
+    }
+  }
+
+  private syncTriggerAttributes(trigger: HTMLElement, available: boolean) {
+    if (available && trigger.tabIndex !== 0) {
+      trigger.tabIndex = 0
+    }
+    if (!available && trigger.hasAttribute('tabindex')) {
+      trigger.removeAttribute('tabindex')
+    }
+    const descriptionId = available && this.shortened ? 'description' : null
+    if (trigger.getAttribute('aria-describedby') !== descriptionId) {
+      if (descriptionId) {
+        trigger.setAttribute('aria-describedby', descriptionId)
+      } else {
+        trigger.removeAttribute('aria-describedby')
+      }
     }
   }
 
@@ -454,27 +463,7 @@ export class Tooltip extends LitElement {
       return
     }
     if (this.externalTrigger) {
-      if (this.interactive && this.trigger instanceof HTMLButtonElement) {
-        this.open()
-        return
-      }
-      if (event.pointerType !== 'touch' || !this.overTrigger(event)) {
-        return
-      }
-      if (
-        this.trigger instanceof HTMLAnchorElement &&
-        (this.interactive ? !this.tapped : this.popup.hidden)
-      ) {
-        // Let the first tap reveal the complete value and a second follow the link.
-        event.preventDefault()
-        this.tapped = true
-        this.open()
-      } else if (
-        this.trigger instanceof HTMLButtonElement ||
-        this.trigger.matches('span[tabindex="0"]')
-      ) {
-        this.open()
-      }
+      this.activateExternal(event)
       return
     }
     if (event.pointerType === 'touch' || event.detail === 0) {
@@ -484,6 +473,30 @@ export class Tooltip extends LitElement {
         this.dismiss()
       }
     } else if (this.hasAttribute('value-chip')) {
+      this.open()
+    }
+  }
+
+  private activateExternal(event: PointerEvent) {
+    if (this.interactive && this.trigger instanceof HTMLButtonElement) {
+      this.open()
+      return
+    }
+    if (event.pointerType !== 'touch' || !this.overTrigger(event)) {
+      return
+    }
+    if (
+      this.trigger instanceof HTMLAnchorElement &&
+      (this.interactive ? !this.tapped : this.popup.hidden)
+    ) {
+      // Let the first tap reveal the complete value and a second follow the link.
+      event.preventDefault()
+      this.tapped = true
+      this.open()
+    } else if (
+      this.trigger instanceof HTMLButtonElement ||
+      this.trigger.matches('span[tabindex="0"]')
+    ) {
       this.open()
     }
   }
@@ -537,7 +550,7 @@ export class Tooltip extends LitElement {
     ) {
       root.addEventListener('scroll', this.place, { signal, capture: true })
     }
-    const viewport = this.ownerDocument.defaultView!
+    const viewport = required(this.ownerDocument.defaultView, 'window')
     viewport.addEventListener('scroll', this.place, { signal, capture: true })
     viewport.addEventListener('resize', this.place, { signal })
   }
@@ -556,21 +569,28 @@ export class Tooltip extends LitElement {
   }
 
   private get popup() {
-    return this.shadowRoot!.querySelector<HTMLElement>('#description')!
+    return required(
+      this.renderRoot.querySelector<HTMLElement>('#description'),
+      'tooltip description',
+    )
   }
 
   private get trigger() {
     return this.externalTrigger
-      ? (this.shadowRoot!.querySelector(
-          'slot',
-        )!.assignedElements()[0] as HTMLElement)
-      : this.shadowRoot!.querySelector<HTMLElement>(
-          this.textValue ? '.value' : 'button',
-        )!
+      ? (required(
+          this.renderRoot.querySelector('slot'),
+          'tooltip trigger slot',
+        ).assignedElements()[0] as HTMLElement)
+      : required(
+          this.renderRoot.querySelector<HTMLElement>(
+            this.textValue ? '.value' : 'button',
+          ),
+          'tooltip trigger',
+        )
   }
 
   private readonly place = () => {
-    const root = this.shadowRoot!
+    const root = this.renderRoot as ShadowRoot
     if (!root.adoptedStyleSheets) {
       return
     }

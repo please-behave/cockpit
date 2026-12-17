@@ -63,6 +63,10 @@ interface Sort {
   direction: 'ascending' | 'descending'
 }
 
+function shareAt(shares: readonly number[], index: number) {
+  return shares[index] ?? 0
+}
+
 function cellClass(column: DataTableColumn<never>, index: number) {
   return `column-${index} ${column.overflow ?? 'truncate'}`
 }
@@ -366,7 +370,7 @@ export class DataTable<
   }
 
   private watchHeader() {
-    const root = this.shadowRoot!
+    const root = this.renderRoot as ShadowRoot
     const viewport = this.ownerDocument.defaultView
     if (!(viewport && root.adoptedStyleSheets)) {
       return
@@ -380,14 +384,18 @@ export class DataTable<
       root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
     }
 
-    const table = root.querySelector('table')!
+    const table = root.querySelector('table')
+    const scroll = root.querySelector('.scroll')
+    if (!(table?.caption && table.tHead && scroll)) {
+      return
+    }
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver ??= new ResizeObserver(this.pinHeader)
       this.resizeObserver.observe(table)
-      this.resizeObserver.observe(table.caption!)
-      this.resizeObserver.observe(table.tHead!)
+      this.resizeObserver.observe(table.caption)
+      this.resizeObserver.observe(table.tHead)
       this.regionObserver ??= new ResizeObserver(this.trackRegion)
-      this.regionObserver.observe(root.querySelector('.scroll')!)
+      this.regionObserver.observe(scroll)
     }
     viewport.addEventListener('scroll', this.pinHeader, { passive: true })
     viewport.addEventListener('resize', this.pinHeader)
@@ -395,7 +403,8 @@ export class DataTable<
   }
 
   private readonly trackRegion = () => {
-    const width = this.renderRoot.querySelector('.scroll')!.clientWidth
+    const width =
+      this.renderRoot.querySelector('.scroll')?.clientWidth ?? this.regionWidth
     if (Math.abs(width - this.regionWidth) >= 1) {
       this.regionWidth = width
       // Changing the widths inside the observer callback would resize the observed region again in the same frame.
@@ -406,18 +415,22 @@ export class DataTable<
   }
 
   private readonly pinHeader = () => {
-    const table = this.renderRoot.querySelector('table')!
+    const table = this.renderRoot.querySelector('table')
+    const style = this.headerStyle
+    if (!(table?.caption && table.tHead && style)) {
+      return
+    }
     const bounds = table.getBoundingClientRect()
     const start = this.hideCaption
       ? bounds.top
-      : table.caption!.getBoundingClientRect().bottom
-    const end = bounds.bottom - table.tHead!.getBoundingClientRect().height
+      : table.caption.getBoundingClientRect().bottom
+    const end = bounds.bottom - table.tHead.getBoundingClientRect().height
     const offset = Math.max(0, Math.min(-start, end - start))
     if (offset === this.headerOffset) {
       return
     }
     this.headerOffset = offset
-    this.headerStyle!.setProperty('--header-offset', `${offset}px`)
+    style.setProperty('--header-offset', `${offset}px`)
   }
 
   private rememberScroll(event: Event) {
@@ -427,9 +440,10 @@ export class DataTable<
   private revealFocus(event: FocusEvent) {
     const path = event.composedPath()
     const target = path[0] as Element
-    const table = this.renderRoot.querySelector('table')!
+    const table = this.renderRoot.querySelector('table')
     if (
       !(
+        table?.tHead &&
         target.matches(':focus-visible') &&
         Array.from(table.tBodies).some((body) => path.includes(body))
       )
@@ -437,7 +451,7 @@ export class DataTable<
       return
     }
     const { top, bottom } = target.getBoundingClientRect()
-    const header = table.tHead!.getBoundingClientRect()
+    const header = table.tHead.getBoundingClientRect()
     if (header.top <= 0 && bottom > 0 && top < header.bottom) {
       this.ownerDocument.defaultView?.scrollBy(0, top - header.bottom - 4)
     }
@@ -563,7 +577,9 @@ export class DataTable<
     const minimums = this.minimumShares()
     if (
       this.restoredProportions &&
-      this.proportions.some((part, index) => part < minimums[index]! - 0.001)
+      this.proportions.some(
+        (part, index) => part < shareAt(minimums, index) - 0.001,
+      )
     ) {
       this.proportions = this.defaultProportions()
       this.restoredProportions = false
@@ -573,11 +589,11 @@ export class DataTable<
 
   private moveBoundary(index: number, delta: number, base: number[]) {
     const minimums = this.minimumShares()
-    const left = base[index]!
-    const right = base[index + 1]!
+    const left = shareAt(base, index)
+    const right = shareAt(base, index + 1)
     const moved = Math.max(
-      Math.min(0, minimums[index]! - left),
-      Math.min(Math.max(0, right - minimums[index + 1]!), delta),
+      Math.min(0, shareAt(minimums, index) - left),
+      Math.min(Math.max(0, right - shareAt(minimums, index + 1)), delta),
     )
     const next = [...base]
     next[index] = left + moved
@@ -608,20 +624,21 @@ export class DataTable<
   }
 
   private divider(columns: readonly DataTableColumn<Row>[], index: number) {
+    const column = columns[index]
     const next = columns[index + 1]
-    if (!next) {
+    if (!(column && next)) {
       return nothing
     }
     const minimums = this.minimumShares()
     const [left, right] = [
-      this.proportions[index]!,
-      this.proportions[index + 1]!,
+      shareAt(this.proportions, index),
+      shareAt(this.proportions, index + 1),
     ]
     const percent = (share: number) => Math.round(share * 100)
     return html`<pb-column-divider
-      .label=${`Resize boundary between ${columns[index]!.label} and ${next.label}`}
-      .value=${percent(left)} .minimum=${percent(minimums[index]!)}
-      .maximum=${percent(left + right - minimums[index + 1]!)}
+      .label=${`Resize boundary between ${column.label} and ${next.label}`}
+      .value=${percent(left)} .minimum=${percent(shareAt(minimums, index))}
+      .maximum=${percent(left + right - shareAt(minimums, index + 1))}
       @divider-drag=${(event: CustomEvent<ColumnDividerDrag>) => this.dragBoundary(index, event.detail)}
       @divider-step=${(event: CustomEvent<ColumnDividerStep>) => this.stepBoundary(index, event.detail)}></pb-column-divider>`
   }

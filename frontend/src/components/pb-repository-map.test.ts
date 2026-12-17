@@ -51,7 +51,7 @@ async function mount(
 
 async function mountChip(name: string) {
   const { chips } = await mount()
-  const chip = chips.find((chip) => chip.entry === fixture(name))!
+  const chip = chips.find((candidate) => candidate.entry === fixture(name))!
   const root = chip.shadowRoot!
   const link = root.querySelector<HTMLAnchorElement>('.repository-name')!
   const tooltip = root.querySelector<Tooltip>('pb-tooltip')!
@@ -337,24 +337,18 @@ test.each([
     const { preview } = await mountChip(name)
     const entry = fixture(name)
     const facts = preview.querySelector('.facts')
-    if (version) {
-      expect(facts?.querySelector('a')?.getAttribute('href')).toBe(
-        releasePath(entry.repository, version),
-      )
-    } else {
-      expect(facts?.querySelector('a') ?? null).toBeNull()
-    }
-    if (target) {
-      expect(facts?.textContent).toContain(target)
-      expect(
-        facts?.querySelector<RelativeTime>('pb-relative-time')?.value,
-      ).toBe(entry.latest_deployment!.received_at)
-    } else {
-      expect(facts?.querySelector('pb-relative-time') ?? null).toBeNull()
-    }
-    if (!(version || target)) {
-      expect(facts).toBeNull()
-    }
+    const anchor = facts?.querySelector('a') ?? null
+    expect(Boolean(anchor)).toBe(Boolean(version))
+    expect(anchor?.getAttribute('href') ?? null).toBe(
+      version ? releasePath(entry.repository, version) : null,
+    )
+    const time = facts?.querySelector<RelativeTime>('pb-relative-time') ?? null
+    expect(Boolean(time)).toBe(Boolean(target))
+    expect(time?.value ?? null).toBe(
+      target ? entry.latest_deployment!.received_at : null,
+    )
+    expect(facts?.textContent ?? '').toContain(target ?? '')
+    expect(facts === null).toBe(!(version || target))
   },
 )
 
@@ -477,7 +471,9 @@ test('previews on the first tap, navigates on the second and dismisses on outsid
 // @verifies REQ-0004.
 test('renders fixture markup as text in the chip and preview', async () => {
   const { chips } = await mount()
-  const chip = chips.find((chip) => chip.entry!.repository.startsWith('<b>'))!
+  const chip = chips.find((candidate) =>
+    candidate.entry!.repository.startsWith('<b>'),
+  )!
   const root = chip.shadowRoot!
   expect(root.querySelector('.repository-name')?.textContent).toContain('<img')
   expect(root.querySelector('.preview-name')?.textContent).toBe(

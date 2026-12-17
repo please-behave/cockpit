@@ -178,13 +178,13 @@ test.each([
     )
     expect(active.map((item) => item.getAttribute('label'))).toEqual([tab])
 
+    const historyBack = vi
+      .spyOn(window.history, 'back')
+      .mockImplementation(() => {})
     if (origin) {
-      const historyBack = vi
-        .spyOn(window.history, 'back')
-        .mockImplementation(() => {})
       back.click()
-      expect(historyBack).toHaveBeenCalledOnce()
     }
+    expect(historyBack).toHaveBeenCalledTimes(origin ? 1 : 0)
   },
 )
 
@@ -266,22 +266,24 @@ test('lists the outgoing commits in push order, marks the current one and links 
     const items = [...section.querySelectorAll('ol > li')]
     expect(items).toHaveLength(push.commits.length)
     const current = push.commits.findIndex(
-      ({ commit }) => commit === pushedCommit,
+      (outgoing) => outgoing.commit === pushedCommit,
     )
     expect(items.map((item) => item.getAttribute('aria-current'))).toEqual(
       push.commits.map((_, at) => (at === current ? 'true' : null)),
     )
     expect(items[current]!.textContent).toContain('(this commit)')
     expect(items[current]!.querySelector('pb-commit-link')).toBeNull()
-    const others = push.commits.filter(({ commit }) => commit !== pushedCommit)
+    const others = push.commits.filter(
+      (outgoing) => outgoing.commit !== pushedCommit,
+    )
     expect(
       items
         .filter((_, at) => at !== current)
         .map((item) => commitLinks(item)[0]),
     ).toEqual(
       others.map(
-        ({ commit }) =>
-          `/commits/detail?${new URLSearchParams({ repository, commit })}`,
+        (outgoing) =>
+          `/commits/detail?${new URLSearchParams({ repository, commit: outgoing.commit })}`,
       ),
     )
   })
@@ -295,9 +297,7 @@ test('shows the run counts per execution point with the runs that did not pass',
     item.textContent!.replace(/\s+/gu, ' '),
   )
   push.commits.forEach(({ runs }, index) => {
-    if (runs.length === 0) {
-      expect(items[index]).toContain('no linked runs')
-    }
+    expect(items[index]?.includes('no linked runs')).toBe(runs.length === 0)
     for (const { execution_point, count, not_passed } of runs) {
       expect(items[index]).toContain(
         `${execution_point}: ${count} ${count === 1 ? 'run' : 'runs'}`,
@@ -319,31 +319,26 @@ test('links the pre-push run and the check at each tip, or says that there is no
     const prePush = [...section.querySelectorAll('p > a')].find(
       (link) => link.textContent === 'Pre-push run',
     )
-    if (push.pre_push) {
-      expect(prePush?.getAttribute('href')).toBe(
-        `/attestations/${push.pre_push.id}`,
-      )
-    } else {
-      expect(prePush).toBeUndefined()
-      expect(section.textContent).toContain('No pre-push run was reported')
-    }
+    expect(prePush === undefined).toBe(!push.pre_push)
+    expect(prePush?.getAttribute('href')).toBe(
+      push.pre_push ? `/attestations/${push.pre_push.id}` : undefined,
+    )
+    expect(section.textContent?.includes('No pre-push run was reported')).toBe(
+      !push.pre_push,
+    )
     const updates = [...section.querySelectorAll('ul > li')]
     expect(updates).toHaveLength(push.ref_updates.length)
     push.ref_updates.forEach((update, at) => {
       const item = updates[at]!
       expect(item.querySelector('code')?.textContent).toBe(update.ref)
       const checkLink = item.querySelector(':scope > a')
-      if (update.check) {
-        expect(checkLink?.getAttribute('href')).toBe(
-          `/attestations/${update.check.id}`,
-        )
-        expect(
-          (item.querySelector('pb-status-pill') as StatusPill).status,
-        ).toBe(update.check.overall)
-      } else {
-        expect(checkLink).toBeNull()
-        expect(item.textContent).toContain('no check yet')
-      }
+      expect(checkLink?.getAttribute('href') ?? null).toBe(
+        update.check ? `/attestations/${update.check.id}` : null,
+      )
+      expect(item.textContent?.includes('no check yet')).toBe(!update.check)
+      expect(
+        (item.querySelector('pb-status-pill') as StatusPill | null)?.status,
+      ).toBe(update.check?.overall)
     })
   })
   expect(pushes.some((push) => push.pre_push === null)).toBe(true)

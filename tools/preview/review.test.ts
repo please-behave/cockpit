@@ -43,6 +43,38 @@ test('the navigation review uses a populated view with Deployments current', () 
   )
 })
 
+const monitoringOnlyTargets = [
+  reviewTargets.repositoryLenient,
+  reviewTargets.repositoryException,
+  reviewTargets.repositoryIgnored,
+  reviewTargets.repositoryWaived,
+  reviewTargets.repositoryWaiverExpired,
+  reviewTargets.repositoryWaiverSoon,
+  reviewTargets.repositoryStageSoon,
+  reviewTargets.repositoryStageLater,
+  reviewTargets.repositoryPolicyMet,
+  reviewTargets.repositoryPending,
+  reviewTargets.repositoryNeverIntegrated,
+  reviewTargets.repositoryArchived,
+  reviewTargets.repositoryUnpolicedAdministered,
+  reviewTargets.repositorySomeSections,
+]
+
+function servesPattern(
+  pattern: string | RegExp,
+  path: string,
+  selector: string,
+) {
+  const pathname = path.split('?')[0] ?? ''
+  return (
+    (typeof pattern === 'string'
+      ? pathname === pattern
+      : pattern.test(pathname)) &&
+    selector !== 'pb-error-state' &&
+    routeFor(path).view !== 'not-found'
+  )
+}
+
 test('the manifest covers every router pattern with a working fixture address', () => {
   const routes: string[] = viewManifest.map(
     ({ path }: { path: string }) => path,
@@ -51,16 +83,8 @@ test('the manifest covers every router pattern with a working fixture address', 
   for (const [name, pattern] of Object.entries(routePatterns)) {
     expect(
       viewManifest.some(
-        ({ path, selector }: { path: string; selector: string }) => {
-          const pathname = path.split('?')[0] ?? ''
-          return (
-            (typeof pattern === 'string'
-              ? pathname === pattern
-              : pattern.test(pathname)) &&
-            selector !== 'pb-error-state' &&
-            routeFor(path).view !== 'not-found'
-          )
-        },
+        ({ path, selector }: { path: string; selector: string }) =>
+          servesPattern(pattern, path, selector),
       ),
       name,
     ).toBe(true)
@@ -71,58 +95,51 @@ test('the manifest covers every router pattern with a working fixture address', 
         root === 'pb-not-found' && routeFor(path).view === 'not-found',
     ),
   ).toBe(true)
-  for (const { path, selector } of viewManifest) {
+  const entries: { path: string; selector: string }[] = viewManifest
+  const answerFor = (selector: string, error: number) =>
+    selector === 'pb-error-state' ? error : 200
+  const withView = (views: string[]) =>
+    entries.filter(({ path }) => views.includes(routeFor(path).view))
+  for (const { path, selector } of withView(['repositories'])) {
+    const { searchParams } = new URL(path, 'http://preview.invalid')
+    // The view translates its assignment filter into the ledger's parameters.
+    searchParams.delete('assignment')
+    searchParams.delete('outcome')
+    expect(
+      respond(`/v1/repositories/overview?${searchParams}`)?.status,
+      path,
+    ).toBe(answerFor(selector, 503))
+  }
+  for (const { path, selector } of withView([
+    'detail',
+    'release',
+    'rule',
+    'rule-set',
+  ])) {
+    expect(respond(`/v1${path}`)?.status, path).toBe(answerFor(selector, 404))
+  }
+  const repositoryViews = entries.flatMap(({ path }) => {
     const route = routeFor(path)
-    if (route.view === 'repositories') {
-      const { searchParams } = new URL(path, 'http://preview.invalid')
-      // The view translates its assignment filter into the ledger's parameters.
-      searchParams.delete('assignment')
-      searchParams.delete('outcome')
-      expect(
-        respond(`/v1/repositories/overview?${searchParams}`)?.status,
-        path,
-      ).toBe(selector === 'pb-error-state' ? 503 : 200)
-    }
-    if (
-      route.view === 'detail' ||
-      route.view === 'release' ||
-      route.view === 'rule' ||
-      route.view === 'rule-set'
-    ) {
-      expect(respond(`/v1${path}`)?.status, path).toBe(
-        selector === 'pb-error-state' ? 404 : 200,
-      )
-    }
-    if (route.view === 'repository') {
-      const query = new URLSearchParams({ repository: route.repository })
-      const releases = respond(`/v1/releases?${query}`)
-      const deployments = respond(`/v1/deployments?${query}`)
-      expect(releases?.status, path).toBe(200)
-      expect(deployments?.status, path).toBe(200)
-      if (path === `/repositories/detail${reviewTargets.repository}`) {
-        expect(releases?.body, path).not.toEqual([])
-        expect(deployments?.body, path).not.toEqual([])
-      }
-      const monitoringOnly = [
-        reviewTargets.repositoryLenient,
-        reviewTargets.repositoryException,
-        reviewTargets.repositoryIgnored,
-        reviewTargets.repositoryWaived,
-        reviewTargets.repositoryWaiverExpired,
-        reviewTargets.repositoryWaiverSoon,
-        reviewTargets.repositoryStageSoon,
-        reviewTargets.repositoryStageLater,
-        reviewTargets.repositoryPolicyMet,
-        reviewTargets.repositoryPending,
-        reviewTargets.repositoryNeverIntegrated,
-        reviewTargets.repositoryArchived,
-        reviewTargets.repositoryUnpolicedAdministered,
-        reviewTargets.repositorySomeSections,
-      ].some((target) => path.endsWith(target))
-      if (!monitoringOnly) {
-        expect(respond(`/v1/attestations?${query}`)?.body, path).not.toEqual([])
-      }
-    }
+    return route.view === 'repository'
+      ? [{ path, repository: route.repository }]
+      : []
+  })
+  for (const { path, repository } of repositoryViews) {
+    const query = new URLSearchParams({ repository })
+    const releases = respond(`/v1/releases?${query}`)
+    const deployments = respond(`/v1/deployments?${query}`)
+    expect(releases?.status, path).toBe(200)
+    expect(deployments?.status, path).toBe(200)
+    const primary = path === `/repositories/detail${reviewTargets.repository}`
+    expect(primary ? releases?.body : undefined, path).not.toEqual([])
+    expect(primary ? deployments?.body : undefined, path).not.toEqual([])
+    const monitoringOnly = monitoringOnlyTargets.some((target) =>
+      path.endsWith(target),
+    )
+    expect(
+      monitoringOnly ? undefined : respond(`/v1/attestations?${query}`)?.body,
+      path,
+    ).not.toEqual([])
   }
 })
 
@@ -244,6 +261,12 @@ test('measures nested scroll overflow through shadow roots and accounts for vert
   vi.spyOn(scroll, 'getBoundingClientRect').mockReturnValue(rect(20, 75))
   vi.spyOn(first, 'getBoundingClientRect').mockReturnValue(rect(22, 63))
   vi.spyOn(second, 'getBoundingClientRect').mockReturnValue(rect(63, 90))
+  const overflowXOf = (element: Element) => {
+    if (element === scroll) {
+      return 'auto'
+    }
+    return element === truncated ? 'hidden' : 'visible'
+  }
   vi.spyOn(window, 'getComputedStyle').mockImplementation(
     (element) =>
       ({
@@ -251,12 +274,7 @@ test('measures nested scroll overflow through shadow roots and accounts for vert
         visibility: 'visible',
         position: 'static',
         overflowY: element === scroll ? 'auto' : 'visible',
-        overflowX:
-          element === scroll
-            ? 'auto'
-            : element === truncated
-              ? 'hidden'
-              : 'visible',
+        overflowX: overflowXOf(element),
       }) as CSSStyleDeclaration,
   )
   const createRange = page.createRange.bind(page)
@@ -336,11 +354,13 @@ test.each([true, false])(
       return 42
     })
     frame.dispatchEvent(new Event('load'))
-    if (success) {
-      await expect(result).resolves.toBe(42)
-    } else {
-      await expect(result).rejects.toThrow('Measurement failed')
-    }
+    const outcome = await result.then(
+      (value) => ({ value }),
+      (error: unknown) => ({ error }),
+    )
+    expect(outcome).toEqual(
+      success ? { value: 42 } : { error: new Error('Measurement failed') },
+    )
     expect(parent.childElementCount).toBe(0)
   },
 )
@@ -522,8 +542,12 @@ test('reports dividers that answer a pointer on only one side of their line', ()
   vi.spyOn(whole!, 'getBoundingClientRect').mockReturnValue(rect(200, 300, 10))
   const neighbour = page.createElement('td')
   Object.defineProperty(shadow, 'elementFromPoint', {
-    value: (x: number, y: number) =>
-      y > 100 ? whole : x > 5 ? neighbour : clipped,
+    value: (x: number, y: number) => {
+      if (y > 100) {
+        return whole
+      }
+      return x > 5 ? neighbour : clipped
+    },
   })
   Object.defineProperty(page, 'defaultView', { value: window })
   expect(measure(page, []).tables[0]?.dividers).toEqual({

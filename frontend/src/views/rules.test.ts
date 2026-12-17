@@ -128,9 +128,9 @@ function respondWithRegistry(url: URL): unknown {
   }
 }
 
-function mount(respond: (url: URL) => unknown = respondWithRegistry) {
+function mount(answer: (url: URL) => unknown = respondWithRegistry) {
   const fetch = vi.fn(async (path: string) => {
-    const response = respond(new URL(path, window.location.origin))
+    const response = answer(new URL(path, window.location.origin))
     return response instanceof Response ? response : Response.json(response)
   })
   vi.stubGlobal('fetch', fetch)
@@ -264,7 +264,7 @@ test('shows adoption first and each Rule Set member once, without local rules', 
   const root = await loaded(view)
   expect(
     [...root.querySelectorAll<DataTable>('pb-data-table')].map(
-      (table) => table.label,
+      (dataTable) => dataTable.label,
     ),
   ).toEqual(['Rule Sets', 'Rules'])
   expect(root.querySelector('details, button')).toBeNull()
@@ -409,11 +409,10 @@ test('continues both registries independently and searches across page and rende
       return []
     }
     const isRules = url.pathname === '/v1/rules'
-    return url.searchParams.has('before')
-      ? [isRules ? laterRule : laterSet]
-      : isRules
-        ? pageOneRules
-        : pageOneSets
+    if (url.searchParams.has('before')) {
+      return [isRules ? laterRule : laterSet]
+    }
+    return isRules ? pageOneRules : pageOneSets
   })
   const root = await loaded(view)
   expect(setsTable(root)!.rows).toHaveLength(pageOneSets.length + 1)
@@ -430,16 +429,16 @@ test('continues both registries independently and searches across page and rende
     ['/v1/rules', pageOneRules],
     ['/v1/rule-sets', pageOneSets],
   ] as const) {
-    const { source, path: rulePath, id, version, scan } = page.at(-1)!
+    const last = page.at(-1)!
     const cursor = calls
       .find((url) => url.pathname === path && url.searchParams.has('before'))!
       .searchParams.get('before')!
     expect(JSON.parse(cursor)).toEqual({
-      source,
-      path: rulePath,
-      id,
-      version,
-      scan,
+      source: last.source,
+      path: last.path,
+      id: last.id,
+      version: last.version,
+      scan: last.scan,
     })
   }
 })

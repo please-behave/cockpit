@@ -35,6 +35,9 @@ import {
 const isString = (value: unknown): value is string => typeof value === 'string'
 const isCount = (value: unknown) =>
   Number.isInteger(value) && (value as number) >= 0
+const isPresent = <T>(value: T | null | undefined): value is T =>
+  value !== null && value !== undefined
+const placeholderCommit = '0'.repeat(40)
 
 function body<T>(target: string): T {
   const response = respond(target)!
@@ -44,9 +47,9 @@ function body<T>(target: string): T {
 
 function expectSummary(summary: Summary) {
   expect(summary.id).toMatch(/^[0-9a-f-]{36}$/u)
-  if (summary.linked_commit !== undefined) {
-    expect(summary.linked_commit).toMatch(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu)
-  }
+  expect(summary.linked_commit ?? placeholderCommit).toMatch(
+    /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu,
+  )
   expect(Number.isNaN(Date.parse(summary.received_at))).toBe(false)
   expect(
     [
@@ -93,11 +96,11 @@ test('serves the newest run per execution point and context in the client shape'
     new Set(['PASS', 'FAIL', 'ERROR']),
   )
   for (const summary of newest) {
-    if (summary.execution_point === undefined) {
-      expect(summary.execution_points).toEqual([])
-    } else {
-      expect(summary.execution_points).toContain(summary.execution_point)
-    }
+    expect(summary.execution_points).toEqual(
+      summary.execution_point === undefined
+        ? []
+        : expect.arrayContaining([summary.execution_point]),
+    )
   }
   const combinations = newest.map((summary) =>
     JSON.stringify([
@@ -444,9 +447,7 @@ test('serves every attestation in the client shape with matching counts', () => 
       )
       expect(binding.version).toMatch(/^\d+\.\d+$/u)
       expect(binding.execution_points.every(isString)).toBe(true)
-      if (binding.description !== undefined) {
-        expect(binding.description).toSatisfy(isString)
-      }
+      expect(binding.description ?? '').toSatisfy(isString)
     }
     expect(
       attestation.results.filter((item) => item.status === 'WARN'),
@@ -459,17 +460,15 @@ test('serves every attestation in the client shape with matching counts', () => 
       expect(['PASS', 'FAIL', 'ERROR', 'NOT_RUN', 'WARN']).toContain(
         item.status,
       )
-      if (item.name !== undefined) {
-        expect(item.name).toSatisfy(isString)
-      }
-      if (item.description !== undefined) {
-        expect(item.description).toSatisfy(isString)
-      }
+      expect(item.name ?? '').toSatisfy(isString)
+      expect(item.description ?? '').toSatisfy(isString)
       statuses.add(item.status)
       verifications.add(item.verification.status)
-      if (item.verification.status === 'unverified') {
-        expect(['unregistered', 'mismatch']).toContain(item.verification.reason)
-      }
+      const reason =
+        item.verification.status === 'unverified'
+          ? item.verification.reason
+          : 'unregistered'
+      expect(['unregistered', 'mismatch']).toContain(reason)
     }
   }
   expect(statuses.size).toBe(5)
@@ -583,11 +582,11 @@ test('serves registered rules and their versions in the client shape', () => {
       expectRule(version)
       for (const membership of version.rule_sets ?? []) {
         const set = sets.find(
-          (set) =>
-            set.source === membership.source &&
-            set.path === membership.path &&
-            set.id === membership.id &&
-            set.version === membership.version,
+          (candidate) =>
+            candidate.source === membership.source &&
+            candidate.path === membership.path &&
+            candidate.id === membership.id &&
+            candidate.version === membership.version,
         )
         expect(set?.name || set?.id).toBe(membership.name)
         expect(
@@ -603,13 +602,11 @@ test('serves registered rules and their versions in the client shape', () => {
       expect(version.digest).toMatch(/^v[12]:sha256:[0-9a-f]{64}$/u)
       expect(version.commit).toMatch(/^[0-9a-f]{40}$/u)
       expect(Number.isNaN(Date.parse(version.registered_at))).toBe(false)
-      if (version.kind === 'review') {
-        expect(typeof version.blocking).toBe('boolean')
-        expect(isString(version.prompt)).toBe(true)
-      } else {
-        expect(version).not.toHaveProperty('blocking')
-        expect(version).not.toHaveProperty('prompt')
-      }
+      const review = version.kind === 'review'
+      expect(Object.hasOwn(version, 'blocking')).toBe(review)
+      expect(Object.hasOwn(version, 'prompt')).toBe(review)
+      expect(review ? typeof version.blocking : 'boolean').toBe('boolean')
+      expect(review ? isString(version.prompt) : true).toBe(true)
     }
     expect(versions.map((version) => version.version)).toEqual(
       versions.map((version) => version.version).toSorted(compareVersions),
@@ -712,18 +709,10 @@ test('serves Rule Sets, latest rule memberships and current repository complianc
       ?.rule_sets?.map((set) => set.id),
   ).toEqual(['baseline', 'licensing', 'security'])
   expect(rules.find((rule) => rule.id === 'zsh')?.rule_sets).toEqual([])
-  for (const [index, set] of sets.entries()) {
-    expect(set.scan.registrations).toBeGreaterThanOrEqual(sets.length)
-    expect(set.member_count).toBe(
-      rules.filter((rule) =>
-        rule.rule_sets?.some((membership) => membership.id === set.id),
-      ).length,
-    )
-    const bindings = body<RuleSetCompliance[]>(
-      fixtureTargets.ruleSetCompliance[index]!,
-    )
-    if (set.id === 'baseline') {
-      expect(bindings).toEqual([
+  const expectedBindings = new Map<string, unknown>([
+    [
+      'baseline',
+      [
         expect.objectContaining({
           complete: false,
           version: '0.9',
@@ -741,11 +730,21 @@ test('serves Rule Sets, latest rule memberships and current repository complianc
           version: '0.9',
         }),
         expect.objectContaining({ complete: true, version: '1.0' }),
-      ])
-    }
-    if (set.id === 'unbound') {
-      expect(bindings).toEqual([])
-    }
+      ],
+    ],
+    ['unbound', []],
+  ])
+  for (const [index, set] of sets.entries()) {
+    expect(set.scan.registrations).toBeGreaterThanOrEqual(sets.length)
+    expect(set.member_count).toBe(
+      rules.filter((rule) =>
+        rule.rule_sets?.some((membership) => membership.id === set.id),
+      ).length,
+    )
+    const bindings = body<RuleSetCompliance[]>(
+      fixtureTargets.ruleSetCompliance[index]!,
+    )
+    expect(bindings).toEqual(expectedBindings.get(set.id) ?? bindings)
   }
   const { source, path, id, version, scan } = sets[0]!
   expect(
@@ -775,16 +774,16 @@ test('serves Rule Set histories with valid member links, including a historical 
     const versions = body<RegisteredRuleSetVersion[]>(target)
     const latest = versions.at(-1)!
     const summary = sets.find((set) => set.id === latest.id)!
-    if (latest.id === 'baseline') {
-      expect(latest.members).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            id: expect.stringContaining('long-identifier'),
-            enabled: false,
-          }),
-        ]),
-      )
-    }
+    expect(latest.members).toEqual(
+      latest.id === 'baseline'
+        ? expect.arrayContaining([
+            expect.objectContaining({
+              id: expect.stringContaining('long-identifier'),
+              enabled: false,
+            }),
+          ])
+        : latest.members,
+    )
     expect(latest.version).toBe(summary.version)
     expect(latest.members).toHaveLength(summary.member_count)
     for (const version of versions) {
@@ -981,22 +980,23 @@ test('serves the push records of a commit in the client shape', () => {
     expect(push.ref_updates.length).toBeGreaterThan(0)
     for (const update of push.ref_updates) {
       expect(update.new).toMatch(objectId)
-      if (update.check) {
-        expect(
-          body<Attestation>(`/v1/attestations/${update.check.id}`),
-        ).toMatchObject({
-          commit: update.new,
-          overall: update.check.overall,
-        })
-      }
     }
-    if (push.pre_push) {
-      expect(
-        body<Attestation>(`/v1/attestations/${push.pre_push.id}`),
-      ).toMatchObject({
-        execution_points: push.pre_push.execution_points,
-        overall: push.pre_push.overall,
+    const checked = push.ref_updates.flatMap((update) =>
+      update.check ? [{ commit: update.new, check: update.check }] : [],
+    )
+    for (const { commit: updated, check } of checked) {
+      expect(body<Attestation>(`/v1/attestations/${check.id}`)).toMatchObject({
+        commit: updated,
+        overall: check.overall,
       })
+    }
+    for (const prePush of [push.pre_push].filter(isPresent)) {
+      expect(body<Attestation>(`/v1/attestations/${prePush.id}`)).toMatchObject(
+        {
+          execution_points: prePush.execution_points,
+          overall: prePush.overall,
+        },
+      )
     }
   }
   expect(pushes.some((push) => push.pre_push === null)).toBe(true)
@@ -1084,8 +1084,12 @@ test('serves all current deployment states and continues from the last event ID'
   expect(next.length).toBeGreaterThan(0)
   expect(
     new Set(
-      entries.map(({ target, repository }) =>
-        JSON.stringify([target.owner, target.name, repository]),
+      entries.map((entry) =>
+        JSON.stringify([
+          entry.target.owner,
+          entry.target.name,
+          entry.repository,
+        ]),
       ),
     ).size,
   ).toBe(entries.length)
@@ -1103,20 +1107,15 @@ test('serves all current deployment states and continues from the last event ID'
   ).toBe(true)
   for (const [index, entry] of entries.entries()) {
     expect(entry.id).toMatch(/^[1-9][0-9]*$/u)
-    if (index > 0) {
-      expect(Number(entry.id)).toBeLessThan(Number(entries[index - 1]!.id))
-    }
+    expect(Number(entry.id)).toBeLessThan(
+      Number(entries[index - 1]?.id ?? Number.POSITIVE_INFINITY),
+    )
     expect(entry.sender).toBe(entry.target.owner)
     expect(Date.parse(entry.received_at)).not.toBeNaN()
     expect(entry.version === null).toBe(entry.reported_commit !== null)
-    if (entry.reported_commit !== null) {
-      expect(entry.commit).toBe(entry.reported_commit)
-    }
-    if (entry.state === 'release_not_recorded') {
-      expect(entry.commit).toBeNull()
-    } else {
-      expect(entry.commit).toMatch(/^[0-9a-f]{40}$/u)
-    }
+    expect(entry.commit).toBe(entry.reported_commit ?? entry.commit)
+    expect(entry.commit === null).toBe(entry.state === 'release_not_recorded')
+    expect(entry.commit ?? placeholderCommit).toMatch(/^[0-9a-f]{40}$/u)
     expect(entry.evidence !== null).toBe(entry.state === 'evidence')
   }
   const { repository } = entries[0]!
@@ -1311,12 +1310,15 @@ test('serves repository health, evidence and covering syncs in the client shape'
   ).toHaveLength(3)
   for (const entry of repositories) {
     expect(entry.observed_heads_since_evidence).toSatisfy(isCount)
-    if (entry.state === 'pending' || entry.state === 'overdue') {
-      expect(entry.head?.direct_evidence).toBe(false)
-      expect(entry.head?.commit).toMatch(/^[0-9a-f]{40}$/u)
-      expect(entry.pending_age_seconds).toSatisfy(isCount)
-      expect(Date.parse(entry.pending_since!)).not.toBeNaN()
-    }
+  }
+  const unconfirmed = repositories.filter(
+    (entry) => entry.state === 'pending' || entry.state === 'overdue',
+  )
+  for (const entry of unconfirmed) {
+    expect(entry.head?.direct_evidence).toBe(false)
+    expect(entry.head?.commit).toMatch(/^[0-9a-f]{40}$/u)
+    expect(entry.pending_age_seconds).toSatisfy(isCount)
+    expect(Date.parse(entry.pending_since!)).not.toBeNaN()
   }
 })
 

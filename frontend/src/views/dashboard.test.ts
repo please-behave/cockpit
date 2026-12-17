@@ -161,16 +161,18 @@ test('retains full health counts and previews when all dashboard caps apply', as
   ).toEqual(healthCounts(entries))
   for (const tile of tiles(view)) {
     const matching = entries.filter(
-      (entry) => dashboardHealth(entry) === tile.status,
+      (candidate) => dashboardHealth(candidate) === tile.status,
     )
-    if (matching.length > 3) {
-      expect(tile.shadowRoot!.querySelector('#preview')?.textContent).toBe(
-        `${matching
-          .slice(0, 3)
-          .map(({ repository }) => repository)
-          .join(', ')} and ${matching.length - 3}\u00a0more`,
-      )
-    }
+    const preview = tile.shadowRoot!.querySelector('#preview')?.textContent
+    const shown = matching
+      .slice(0, 3)
+      .map(({ repository }) => repository)
+      .join(', ')
+    expect(matching.length > 3 ? preview : null).toBe(
+      matching.length > 3
+        ? `${shown} and ${matching.length - 3}\u00a0more`
+        : null,
+    )
   }
 })
 
@@ -278,7 +280,9 @@ test('lists linked and unlinked hook runs in Recent activity without changing ti
   attestations.mockResolvedValue(hooks.slice(0, 10))
   view.refresh()
   await vi.waitFor(() =>
-    expect(feed(view).entries.some((entry) => entry.reported)).toBe(true),
+    expect(feed(view).entries.some((candidate) => candidate.reported)).toBe(
+      true,
+    ),
   )
   await feed(view).updateComplete
 
@@ -361,7 +365,9 @@ test('reads the three kinds with a small limit together with the overview and me
   expect(deployments).toHaveBeenCalledWith(10, expect.any(AbortSignal))
   expect(feed(view).entries).toHaveLength(10)
   expect(feed(view).failed).toEqual([])
-  const times = feed(view).entries.map((entry) => Date.parse(entry.receivedAt))
+  const times = feed(view).entries.map((candidate) =>
+    Date.parse(candidate.receivedAt),
+  )
   expect(times).toEqual([...times].sort((left, right) => right - left))
 })
 
@@ -373,9 +379,9 @@ test('shows the other kinds and a notice when one read fails, and keeps the entr
   const view = await mount()
   await feed(view).updateComplete
   expect(feed(view).entries).toHaveLength(6)
-  expect(feed(view).entries.some((entry) => entry.kind === 'release')).toBe(
-    false,
-  )
+  expect(
+    feed(view).entries.some((candidate) => candidate.kind === 'release'),
+  ).toBe(false)
   expect(feed(view).failed).toEqual(['release'])
   expect(
     feed(view).shadowRoot!.querySelector('[role=status]')?.textContent,
@@ -387,7 +393,7 @@ test('shows the other kinds and a notice when one read fails, and keeps the entr
   view.refresh()
   await vi.waitFor(() =>
     expect(
-      feed(view).entries.filter((entry) => entry.kind === 'release'),
+      feed(view).entries.filter((candidate) => candidate.kind === 'release'),
     ).toHaveLength(2),
   )
   expect(feed(view).failed).toEqual([])

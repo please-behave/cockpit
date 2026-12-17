@@ -2,7 +2,14 @@ const repository =
   /^github\.com\/(?<owner>[A-Za-z0-9_.-]+)\/(?<name>[A-Za-z0-9_.-]+)$/u
 const commitId = /^[0-9a-f]+$/iu
 const dots = /^\.+$/u
-const unsafePathCharacter = /[%\\?#\s\u0000-\u001f\u007f]/u
+const unsafePathCharacter = /[%\\?#\s]/u
+
+function hasControlCharacter(value: string): boolean {
+  return [...value].some((character) => {
+    const code = character.charCodeAt(0)
+    return code <= 0x1f || code === 0x7f
+  })
+}
 
 /**
  * The repository value is a claim of the sender. Only the exact form
@@ -35,7 +42,11 @@ export interface RuleSourceLinks {
 function repositoryRelativePath(path: string): string | undefined {
   const parts = path.split('/')
   return parts.every(
-    (part) => part && !dots.test(part) && !unsafePathCharacter.test(part),
+    (part) =>
+      part &&
+      !dots.test(part) &&
+      !unsafePathCharacter.test(part) &&
+      !hasControlCharacter(part),
   )
     ? parts.map(encodeURIComponent).join('/')
     : undefined

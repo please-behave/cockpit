@@ -1,0 +1,360 @@
+import {
+  baselineSet,
+  completedRuleSets,
+  markupSet,
+  nonPassingRule,
+  securitySet,
+} from './rule-sets.mjs'
+import {
+  code,
+  compare,
+  json,
+  limitFrom,
+  longName,
+  longOwner,
+  markup,
+  matchesParameter,
+  matchesSearch,
+  now,
+  sha,
+  validFilterValues,
+} from './base.mjs'
+import { history } from './attestations.mjs'
+
+export const releaseRepository = 'github.com/acme/return-navigation'
+
+const longHistoryRepository = 'github.com/acme/long-history'
+
+const longHistorySize = 12
+
+export const releaseFacts = [
+  release(releaseRepository, '2.0', 1, 'PASS', {
+    ruleSets: [baselineSet, securitySet],
+  }),
+  release(releaseRepository, '1.11', 8, 'ERROR'),
+  release(releaseRepository, '1.9', 10, 'PASS'),
+  release(releaseRepository, '1.8', 12, null),
+  release(
+    releaseRepository,
+    '1.7.0-release-candidate-2026.09.14-build.4711+retention-audit-hotfix',
+    14,
+    null,
+  ),
+  release('github.com/acme/missing-evidence', '1.0', 2, null),
+  release('github.com/acme/failing-evidence', '1.0', 3, 'FAIL'),
+  release('github.com/acme/evidence-error', '1.0', 4, 'ERROR'),
+  release(`github.com/${longOwner}/${longName}`, '1.0', 6, 'FAIL', {
+    ruleSets: [securitySet],
+  }),
+  release(
+    completedRuleSets[0].repository,
+    `release-${markup}-${'v'.repeat(190)}`,
+    5,
+    'PASS',
+    { ruleSets: [markupSet], authMethod: 'api_key' },
+  ),
+  release('github.com/acme/gadget', '1.0', 7, 'PASS'),
+  ...Array.from({ length: longHistorySize }, (_, index) =>
+    release(longHistoryRepository, `3.${index}`, 130 + index, 'PASS'),
+  ),
+  ...Array.from({ length: 103 }, (_, index) =>
+    release(
+      `github.com/acme/project-${String(index + 1).padStart(3, '0')}`,
+      '1.0',
+      20 + index,
+      'PASS',
+    ),
+  ),
+].sort(
+  (a, b) =>
+    compare(b.received_at, a.received_at) ||
+    compare(b.repository, a.repository) ||
+    compare(b.version, a.version),
+)
+
+export const latestReleases = [
+  ...new Set(releaseFacts.map((fact) => fact.repository)),
+].map((repository) =>
+  releaseFacts.find((fact) => fact.repository === repository),
+)
+
+// The age becomes a two-digit hex commit suffix, so minutesAgo must stay at or below 255.
+function release(
+  repository,
+  version,
+  minutesAgo,
+  overall,
+  { ruleSets = [], authMethod = 'github_oidc' } = {},
+) {
+  return {
+    repository,
+    version,
+    commit: sha('c').slice(0, -2) + minutesAgo.toString(16).padStart(2, '0'),
+    sender: 'ci@example.com',
+    auth_method: authMethod,
+    received_at: new Date(now - minutesAgo * 60_000).toISOString(),
+    evidence:
+      overall === null ? null : { overall, completed_rule_sets: ruleSets },
+  }
+}
+
+export function releaseDetail(params) {
+  const repository = params.get('repository')
+  const version = params.get('version')
+  if (params.size !== 2 || !repository || !version) {
+    return code(400, 'invalid_query')
+  }
+  const fact = releaseFacts.find(
+    (candidate) =>
+      candidate.repository === repository && candidate.version === version,
+  )
+  if (!fact) {
+    return code(404, 'release_not_found')
+  }
+  if (fact.evidence === null) {
+    return json(200, fact)
+  }
+  const { overall, completed_rule_sets } = fact.evidence
+  const complete = completed_rule_sets.map((set) => ({
+    ...set,
+    registered: true,
+    complete: true,
+    non_passing_members: [],
+  }))
+  const incomplete =
+    overall === 'PASS'
+      ? []
+      : [
+          {
+            ...baselineSet,
+            registered: true,
+            complete: false,
+            non_passing_members: [
+              {
+                source: nonPassingRule.source,
+                path: nonPassingRule.path,
+                id: nonPassingRule.id,
+                version: nonPassingRule.version,
+                status: overall,
+              },
+            ],
+          },
+        ]
+  return json(200, {
+    ...fact,
+    evidence: {
+      id: history[0].id,
+      overall,
+      received_at: fact.received_at,
+      sender: fact.sender,
+      auth_method: fact.auth_method,
+      rule_sets: [...complete, ...incomplete],
+    },
+  })
+}
+
+function matchesRelease(fact, params) {
+  return (
+    matchesParameter(
+      params,
+      'repository',
+      (value) => fact.repository === value,
+    ) &&
+    matchesParameter(params, 'sender', (value) => fact.sender === value) &&
+    matchesParameter(
+      params,
+      'evidence',
+      (value) => (fact.evidence?.overall ?? 'none') === value,
+    ) &&
+    matchesSearch(params, [fact.repository, fact.version, fact.sender])
+  )
+}
+
+export function releasePage(
+  params,
+  latestOnly,
+  facts = releaseFacts,
+  latestFacts = latestReleases,
+) {
+  const limit = limitFrom(params)
+  const repositories = params.getAll('repository')
+  const single = latestOnly
+    ? ['limit', 'before']
+    : ['limit', 'before', 'repository']
+  const repeatable = ['repository', 'sender', 'evidence', 'q']
+  if (
+    limit === undefined ||
+    (!latestOnly && repositories.length !== 1) ||
+    [...params.keys()].some(
+      (key) =>
+        !(single.includes(key) || repeatable.includes(key)) ||
+        (single.includes(key) && params.getAll(key).length !== 1),
+    ) ||
+    !repeatable.every((key) => validFilterValues(params, key))
+  ) {
+    return code(400, 'invalid_query')
+  }
+  const repositoryFacts = facts.filter((fact) =>
+    matchesParameter(
+      params,
+      'repository',
+      (value) => fact.repository === value,
+    ),
+  )
+  const page = (latestOnly ? latestFacts : repositoryFacts).filter((fact) =>
+    matchesRelease(fact, params),
+  )
+  const before = params.get('before')
+  if (before === null) {
+    return json(200, page.slice(0, limit))
+  }
+  try {
+    const cursor = JSON.parse(before)
+    const index = repositoryFacts.findIndex(
+      (fact) =>
+        fact.repository === cursor.repository &&
+        fact.version === cursor.version,
+    )
+    if (index === -1 || Object.keys(cursor).length !== 2) {
+      return code(400, 'invalid_query')
+    }
+    const older = new Set(repositoryFacts.slice(index + 1))
+    return json(200, page.filter((fact) => older.has(fact)).slice(0, limit))
+  } catch {
+    return code(400, 'invalid_query')
+  }
+}
+
+export const deployOwner = 'github.com/acme/infrastructure'
+
+const latestReleaseOf = (repository) =>
+  latestReleases.find((fact) => fact.repository === repository)
+
+export const deploymentFixtures = [
+  { name: 'production', fact: latestReleaseOf(releaseRepository) },
+  {
+    name: 'production',
+    fact: latestReleaseOf('github.com/acme/missing-evidence'),
+  },
+  {
+    name: 'production',
+    fact: latestReleaseOf('github.com/acme/failing-evidence'),
+  },
+  {
+    name: 'production',
+    fact: latestReleaseOf('github.com/acme/evidence-error'),
+  },
+  {
+    name: 'staging',
+    fact: latestReleaseOf(releaseRepository),
+    commitOnly: true,
+  },
+  {
+    name: 'staging',
+    fact: {
+      repository: 'github.com/acme/pending',
+      commit: sha('a'),
+      evidence: null,
+    },
+    commitOnly: true,
+  },
+  {
+    name: 'production',
+    owner: 'github.com/acme/other-infrastructure',
+    fact: latestReleaseOf(releaseRepository),
+  },
+  {
+    name: 'staging',
+    fact: latestReleaseOf('github.com/acme/failing-evidence'),
+    unrecorded: 'v3.0',
+  },
+  {
+    name: 'p'.repeat(64),
+    owner: `github.com/${longOwner}/${longName}`,
+    fact: latestReleaseOf(`github.com/${longOwner}/${longName}`),
+  },
+  {
+    name: 'demo',
+    owner: markup,
+    fact: latestReleaseOf(completedRuleSets[0].repository),
+  },
+  {
+    name: 'rollback',
+    fact: releaseFacts.find(
+      (fact) =>
+        fact.repository === releaseRepository && fact.version === '1.11',
+    ),
+  },
+  {
+    name: 'canary',
+    fact: {
+      ...latestReleaseOf(releaseRepository),
+      commit: '9'.repeat(40),
+      evidence: null,
+    },
+    commitOnly: true,
+  },
+  {
+    name: 'p'.repeat(64),
+    owner: `github.com/${longOwner}/${longName}`,
+    fact: latestReleaseOf(releaseRepository),
+    unrecorded: `unrecorded-${markup}-${'v'.repeat(190)}`,
+  },
+  ...Array.from({ length: 102 }, (_, index) => ({
+    name: `test-${String(index + 1).padStart(3, '0')}`,
+    fact: latestReleaseOf(releaseRepository),
+  })),
+  ...Array.from({ length: longHistorySize }, (_, index) => ({
+    name: `history-${String(index + 1).padStart(2, '0')}`,
+    fact: latestReleaseOf(longHistoryRepository),
+  })),
+]
+
+function deploymentState(unrecorded, fact) {
+  if (unrecorded) {
+    return 'release_not_recorded'
+  }
+  return fact.evidence ? 'evidence' : 'no_evidence'
+}
+
+export const currentDeployments = deploymentFixtures.map(
+  ({ name, owner = deployOwner, fact, commitOnly, unrecorded }, index) => ({
+    id: String(deploymentFixtures.length - index),
+    target: { owner, name },
+    repository: fact.repository,
+    version: commitOnly ? null : (unrecorded ?? fact.version),
+    reported_commit: commitOnly ? fact.commit : null,
+    commit: unrecorded ? null : fact.commit,
+    sender: owner,
+    auth_method: owner === markup ? 'api_key' : 'github_oidc',
+    received_at: new Date(now - index * 60_000).toISOString(),
+    state: deploymentState(unrecorded, fact),
+    evidence: unrecorded ? null : fact.evidence,
+  }),
+)
+
+export function deploymentPage(params, deployments = currentDeployments) {
+  const limit = limitFrom(params)
+  const repository = params.get('repository')
+  const before = params.get('before')
+  const allowed = ['limit', 'before', 'repository']
+  if (
+    limit === undefined ||
+    repository === '' ||
+    repository?.includes('\0') ||
+    [...params.keys()].some(
+      (key) => !allowed.includes(key) || params.getAll(key).length !== 1,
+    )
+  ) {
+    return code(400, 'invalid_query')
+  }
+  const entries = deployments.filter(
+    (entry) => repository === null || entry.repository === repository,
+  )
+  const index =
+    before === null ? -1 : entries.findIndex((entry) => entry.id === before)
+  if (before !== null && index === -1) {
+    return code(400, 'invalid_query')
+  }
+  return json(200, entries.slice(index + 1, index + 1 + limit))
+}

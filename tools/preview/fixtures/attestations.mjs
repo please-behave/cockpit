@@ -1,0 +1,634 @@
+import { identity, rules } from './rules.mjs'
+import {
+  attestationFilters,
+  code,
+  firstCharacter,
+  json,
+  limitFrom,
+  longName,
+  longOwner,
+  markup,
+  matchesFilters,
+  now,
+  sha,
+  uuid,
+  uuidPattern,
+  validFilterValues,
+} from './base.mjs'
+
+function result(
+  id,
+  kind,
+  status,
+  ruleIdentity,
+  verification = { status: 'verified' },
+) {
+  const registration =
+    ruleIdentity &&
+    rules
+      .flat()
+      .find(
+        (candidate) =>
+          candidate.source === ruleIdentity.source &&
+          candidate.path === ruleIdentity.path &&
+          candidate.id === ruleIdentity.id &&
+          candidate.version === ruleIdentity.version,
+      )
+  return {
+    id,
+    kind,
+    status,
+    verification,
+    ...(ruleIdentity ? { rule: ruleIdentity } : {}),
+    ...(registration?.name ? { name: registration.name } : {}),
+    ...(registration?.description
+      ? { description: registration.description }
+      : {}),
+  }
+}
+
+const verifiedResults = [
+  result(
+    'run-1',
+    'check',
+    'PASS',
+    identity('checks/license', 'license-file', '2.0'),
+  ),
+  result(
+    'run-2',
+    'check',
+    'PASS',
+    identity('checks/security', 'no-secrets', '1.0'),
+  ),
+  result(
+    'run-3',
+    'review',
+    'PASS',
+    identity('reviews/design', 'design-review', '2.0'),
+  ),
+]
+
+const mismatchedResult = result(
+  'run-5',
+  'check',
+  'PASS',
+  identity('checks/license', 'license-file', '1.0'),
+  { status: 'unverified', reason: 'mismatch' },
+)
+
+const mixedResults = [
+  result(
+    'run-1',
+    'check',
+    'FAIL',
+    identity('checks/license', 'license-file', '2.0'),
+  ),
+  result(
+    'run-2',
+    'check',
+    'WARN',
+    identity('checks/security', 'no-secrets', '1.0'),
+  ),
+  result(
+    'run-3',
+    'review',
+    'NOT_RUN',
+    identity('reviews/design', 'design-review', '2.0'),
+  ),
+  result(
+    'run-4',
+    'review',
+    'PASS',
+    identity('reviews/docs', 'docs-review', '1.0'),
+  ),
+  mismatchedResult,
+  result(
+    'run-6',
+    'check',
+    'PASS',
+    {
+      source: 'github.com/acme/widget',
+      path: 'checks/unknown',
+      id: 'unregistered-rule',
+    },
+    { status: 'unverified', reason: 'unregistered' },
+  ),
+  result('run-7', 'integrity', 'PASS', undefined, {
+    status: 'unverified',
+    reason: 'unregistered',
+  }),
+  result(
+    'run-8',
+    'check',
+    'PASS',
+    identity(
+      'checks/long',
+      'rule-with-a-very-long-identifier-that-needs-to-wrap-on-narrow-screens',
+      '1.0',
+    ),
+  ),
+  result('run-9', 'check', 'PASS', identity('checks/markup', 'markup', '1.0')),
+]
+
+const errorResults = [
+  result(
+    'run-1',
+    'check',
+    'ERROR',
+    identity('checks/security', 'no-secrets', '1.0'),
+  ),
+  result(
+    'run-2',
+    'review',
+    'NOT_RUN',
+    identity('reviews/design', 'design-review', '2.0'),
+  ),
+  result(
+    'run-3',
+    'check',
+    'FAIL',
+    identity('checks/license', 'license-file', '2.0'),
+  ),
+  result('run-4', 'check', 'WARN', identity('checks/markup', 'markup', '1.0')),
+  result(
+    'run-5',
+    'review',
+    'PASS',
+    identity('reviews/docs', 'docs-review', '1.0'),
+  ),
+]
+
+const scrollableResults = Array.from({ length: 36 }, (_, index) => ({
+  ...(index === 34
+    ? mismatchedResult
+    : verifiedResults[index % verifiedResults.length]),
+  ...(index % 7 === 0 ? { status: 'WARN' } : {}),
+  id: `scroll-result-${index + 1}`,
+}))
+
+const newest = [
+  ['acme/widget', ['deploy'], 'FAIL', mixedResults, '9'],
+  ['acme/widget', ['build'], 'PASS', verifiedResults, '8'],
+  ['acme/widget', ['release', 'deploy'], 'PASS', verifiedResults, '7'],
+  ['acme/gadget', [], 'ERROR', errorResults, '6'],
+  [
+    'acme/widget',
+    ['pre-commit'],
+    'FAIL',
+    mixedResults,
+    undefined,
+    { sender: 'MacBook', agent: 'Claude', linkedCommit: sha('e') },
+  ],
+  [
+    'acme/widget',
+    ['pre-push'],
+    'PASS',
+    verifiedResults,
+    'd',
+    { sender: 'MacBook' },
+  ],
+  [
+    'acme/return-navigation',
+    ['pre-push', 'commit-msg'],
+    'FAIL',
+    mixedResults,
+    'e',
+    {
+      sender: 'workstation-ben',
+      agent: 'agent-reported-with-a-long-name-that-has-to-wrap-in-narrow-cells',
+    },
+  ],
+  [
+    'acme/widget',
+    ['commit-msg'],
+    'PASS',
+    verifiedResults.slice(0, 1),
+    undefined,
+    { sender: markup, agent: markup },
+  ],
+  ...['JDK 17', 'JDK 21', 'JDK 25'].map((context) => [
+    'acme/widget',
+    ['release'],
+    'PASS',
+    verifiedResults.slice(0, 1),
+    '7',
+    { context },
+  ]),
+  ['acme/single', ['deploy'], 'PASS', verifiedResults.slice(0, 1), '5'],
+  ['acme/empty', ['deploy'], 'PASS', [], '4'],
+  [
+    `${longOwner}/${longName}`,
+    ['a-very-long-execution-point-name-that-needs-to-wrap'],
+    'FAIL',
+    mixedResults,
+    '3',
+  ],
+  [`<b>${markup}</b>/${markup}`, [markup], 'PASS', verifiedResults, '2'],
+  ['gitlab.com/acme/elsewhere', ['deploy'], 'PASS', verifiedResults, '1'],
+  ['acme/return-navigation', ['check'], 'PASS', scrollableResults, 'b'],
+  ...['PASS', 'PASS', 'PASS', 'FAIL'].map((overall) => [
+    'acme/recovered',
+    ['check'],
+    overall,
+    overall === 'PASS' ? verifiedResults : mixedResults,
+    'f',
+  ]),
+  [`${longOwner}/fact-strip`, ['check'], 'PASS', verifiedResults, 'c'],
+].map(([repository, points, overall, results, digit, reported], index) => ({
+  repository:
+    repository.includes('/') && repository.split('/').length === 2
+      ? `github.com/${repository}`
+      : repository,
+  points,
+  overall,
+  results,
+  commit: digit && sha(digit).replace(firstCharacter, 'a'),
+  ...reported,
+  minutesAgo: 5 + index,
+}))
+
+function summarize(entry, id, receivedAt) {
+  const count = (status) =>
+    entry.results.filter((item) => item.status === status).length
+  return {
+    id,
+    received_at: new Date(receivedAt).toISOString(),
+    sender: entry.sender ?? 'ci@example.com',
+    repository: entry.repository,
+    ...(entry.commit && { commit: entry.commit }),
+    ...(entry.linkedCommit && { linked_commit: entry.linkedCommit }),
+    ...(entry.agent && { agent: entry.agent }),
+    ...(entry.context && { context: entry.context }),
+    execution_points: entry.points,
+    overall: entry.overall,
+    warn_count: count('WARN'),
+    not_run_count: count('NOT_RUN'),
+    result_count: entry.results.length,
+  }
+}
+
+export const history = []
+
+export const details = new Map()
+
+export const total = 130
+
+for (let number = total; number >= 1; number -= 1) {
+  const latestIndex = total - number
+  const entry =
+    latestIndex < newest.length
+      ? newest[latestIndex]
+      : { ...newest[number % newest.length], minutesAgo: latestIndex * 20 }
+  const summary = summarize(
+    entry,
+    uuid(number),
+    now - entry.minutesAgo * 60_000,
+  )
+  // Exercise precision beyond milliseconds in the exact timestamp tooltip.
+  if (number === total) {
+    summary.received_at = summary.received_at.replace(/Z$/u, '123Z')
+  }
+  history.push(summary)
+  details.set(summary.id, { ...summary, results: entry.results })
+}
+
+// Older than every generated history entry, so appending keeps the newest-first order.
+export const pointRepository = 'github.com/acme/hook-drift'
+
+const day = 24 * 60
+
+const pointRuns = [
+  [['pre-push', 'build'], 'PASS', 3 * day, { context: 'Linux' }],
+  [['build'], 'FAIL', 3 * day + 30, { context: 'macOS', sender: 'MacBook' }],
+  [['check'], 'PASS', 3 * day + 60, {}],
+  [[], 'ERROR', 4 * day, {}],
+  [
+    ['pre-commit'],
+    'PASS',
+    26 * day,
+    { sender: 'MacBook', agent: 'Claude', linkedCommit: sha('7') },
+  ],
+  [['pre-commit'], 'FAIL', 27 * day, { sender: 'workstation-ben' }],
+]
+
+pointRuns.forEach(([points, overall, minutesAgo, reported], index) => {
+  const entry = {
+    repository: pointRepository,
+    points,
+    overall,
+    results: overall === 'PASS' ? verifiedResults : mixedResults,
+    commit: points.includes('pre-commit') ? undefined : sha(String(index + 1)),
+    ...reported,
+  }
+  // Below every generated identifier, in the same newest-first order.
+  const id = `00000000-0000-4000-7fff-${(4095 - index).toString(16).padStart(12, '0')}`
+  const summary = summarize(entry, id, now - minutesAgo * 60_000)
+  history.push(summary)
+  details.set(id, { ...summary, results: entry.results })
+})
+
+const absentFirst = (left, right) => {
+  if (left === right) {
+    return 0
+  }
+  if (left === undefined) {
+    return -1
+  }
+  return right === undefined || left > right ? 1 : -1
+}
+
+export function newestByPoint(params, entries = history) {
+  const repository = params.get('repository')
+  if (params.size !== 1 || !repository || repository.includes('\0')) {
+    return code(400, 'invalid_query')
+  }
+  const combinations = new Map()
+  for (const summary of entries) {
+    if (summary.repository !== repository) {
+      continue
+    }
+    const points = summary.execution_points
+    for (const point of points.length > 0 ? points : [undefined]) {
+      const key = JSON.stringify([point ?? null, summary.context ?? null])
+      if (!combinations.has(key)) {
+        combinations.set(key, {
+          ...summary,
+          ...(point !== undefined && { execution_point: point }),
+        })
+      }
+    }
+  }
+  return json(
+    200,
+    [...combinations.values()].sort(
+      (left, right) =>
+        absentFirst(left.execution_point, right.execution_point) ||
+        absentFirst(left.context, right.context),
+    ),
+  )
+}
+
+export const commitRepository = 'github.com/acme/widget'
+
+export const commitId = sha('e')
+
+const fullCommitId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu
+
+const directCommitEntry = {
+  repository: commitRepository,
+  commit: commitId,
+  points: ['check'],
+  overall: 'PASS',
+  results: verifiedResults,
+}
+
+const directCommitAttestation = summarize(
+  directCommitEntry,
+  uuid(total + 1),
+  now,
+)
+
+details.set(directCommitAttestation.id, {
+  ...directCommitAttestation,
+  results: directCommitEntry.results,
+})
+
+export const verificationCommitId = sha('d')
+
+const verificationCommitEntry = {
+  repository: commitRepository,
+  commit: verificationCommitId,
+  points: ['check'],
+  overall: 'PASS',
+  results: [
+    verifiedResults[0],
+    mismatchedResult,
+    result(
+      'run-6',
+      'check',
+      'PASS',
+      {
+        source: commitRepository,
+        path: 'checks/unknown',
+        id: 'unregistered-rule',
+      },
+      { status: 'unverified', reason: 'unregistered' },
+    ),
+  ],
+}
+
+const verificationCommitAttestation = summarize(
+  verificationCommitEntry,
+  uuid(total + 2),
+  now,
+)
+
+details.set(verificationCommitAttestation.id, {
+  ...verificationCommitAttestation,
+  results: verificationCommitEntry.results,
+})
+
+// A commit pushed twice: the newest push carries the pre-push run and failed local runs, the older one
+// has no pre-push run, was truncated and updated a second reference whose tip has no check yet.
+export const pushCommitId = `c0ffee${'0'.repeat(34)}`
+
+export const pushedCommit = (prefix) =>
+  `${prefix}${'1'.repeat(40 - prefix.length)}`
+
+const pushTipEntry = {
+  repository: commitRepository,
+  commit: pushCommitId,
+  points: ['check'],
+  overall: 'PASS',
+  results: verifiedResults,
+}
+
+const pushTipAttestation = summarize(pushTipEntry, uuid(10_001), now)
+
+const prePushEntry = {
+  repository: commitRepository,
+  commit: pushCommitId,
+  points: ['pre-push'],
+  overall: 'PASS',
+  results: verifiedResults.slice(0, 1),
+  sender: 'MacBook',
+}
+
+const prePushAttestation = summarize(
+  prePushEntry,
+  uuid(10_002),
+  now - 60 * 60 * 1000,
+)
+
+for (const [attestation, entry] of [
+  [pushTipAttestation, pushTipEntry],
+  [prePushAttestation, prePushEntry],
+]) {
+  details.set(attestation.id, { ...attestation, results: entry.results })
+}
+
+const pushRecords = [
+  {
+    received_at: new Date(now - 60 * 60 * 1000).toISOString(),
+    sender: 'MacBook',
+    truncated: false,
+    pre_push: {
+      id: prePushAttestation.id,
+      execution_points: prePushAttestation.execution_points,
+      overall: prePushAttestation.overall,
+    },
+    ref_updates: [
+      {
+        ref: 'refs/heads/main',
+        old: sha('9'),
+        new: pushCommitId,
+        check: { id: pushTipAttestation.id, overall: 'PASS' },
+      },
+    ],
+    commits: [
+      {
+        commit: pushedCommit('a1'),
+        runs: [
+          { execution_point: 'commit-msg', count: 1, not_passed: 0 },
+          { execution_point: 'pre-commit', count: 3, not_passed: 2 },
+        ],
+      },
+      {
+        commit: pushedCommit('b2'),
+        runs: [{ execution_point: 'pre-commit', count: 1, not_passed: 1 }],
+      },
+      { commit: pushedCommit('c3'), runs: [] },
+      {
+        commit: pushCommitId,
+        runs: [
+          { execution_point: 'commit-msg', count: 1, not_passed: 0 },
+          { execution_point: 'pre-commit', count: 1, not_passed: 0 },
+        ],
+      },
+    ],
+  },
+  {
+    received_at: new Date(now - 26 * 60 * 60 * 1000).toISOString(),
+    sender: 'MacBook',
+    truncated: true,
+    pre_push: null,
+    ref_updates: [
+      {
+        ref: 'refs/heads/main',
+        old: sha('9'),
+        new: pushCommitId,
+        check: { id: pushTipAttestation.id, overall: 'PASS' },
+      },
+      {
+        ref: 'refs/heads/topic/very-long-branch-name-that-has-to-wrap-on-narrow-screens',
+        old: null,
+        new: pushedCommit('d4'),
+        check: null,
+      },
+    ],
+    commits: [
+      {
+        commit: pushCommitId,
+        runs: [{ execution_point: 'pre-commit', count: 1, not_passed: 1 }],
+      },
+      { commit: pushedCommit('d4'), runs: [] },
+    ],
+  },
+]
+
+export function commitPushes(params) {
+  const repository = params.get('repository')
+  const commit = params.get('commit')
+  if (
+    params.size !== 2 ||
+    !repository ||
+    repository.includes('\0') ||
+    !commit ||
+    !fullCommitId.test(commit)
+  ) {
+    return code(400, 'invalid_query')
+  }
+  return json(
+    200,
+    repository.toLowerCase() === commitRepository
+      ? pushRecords
+          .filter((record) =>
+            record.commits.some((entry) => entry.commit === commit),
+          )
+          .slice(0, 3)
+      : [],
+  )
+}
+
+export function commitDetail(params) {
+  const repository = params.get('repository')
+  const commit = params.get('commit')
+  if (
+    params.size !== 2 ||
+    !repository ||
+    repository.includes('\0') ||
+    !commit ||
+    !fullCommitId.test(commit)
+  ) {
+    return code(400, 'invalid_query')
+  }
+  const matches = [
+    directCommitAttestation,
+    verificationCommitAttestation,
+    pushTipAttestation,
+    prePushAttestation,
+    ...history,
+  ].filter(
+    (entry) =>
+      entry.repository === repository &&
+      (entry.commit === commit || entry.linked_commit === commit),
+  )
+  return json(
+    200,
+    matches
+      .slice(0, 100)
+      .map((entry) => ({ ...entry, results: details.get(entry.id).results })),
+  )
+}
+
+const latestKeys = new Set()
+
+export const latest = history
+  .slice(0, newest.length)
+  .filter((summary) => summary.commit)
+  .filter((summary) => {
+    const key = JSON.stringify([
+      summary.repository,
+      summary.execution_points,
+      summary.context ?? null,
+    ])
+    return !latestKeys.has(key) && latestKeys.add(key)
+  })
+
+export function attestations(params, entries = history) {
+  const limit = limitFrom(params)
+  const before = params.get('before')
+  const repository = params.get('repository')
+  const single = ['limit', 'before', 'repository', 'preview']
+  if (
+    limit === undefined ||
+    repository === '' ||
+    repository?.includes('\0') ||
+    (before !== null && !uuidPattern.test(before)) ||
+    [...params.keys()].some(
+      (key) =>
+        !(single.includes(key) || attestationFilters.includes(key)) ||
+        (single.includes(key) && params.getAll(key).length !== 1),
+    ) ||
+    !attestationFilters.every((key) => validFilterValues(params, key))
+  ) {
+    return code(400, 'invalid_query')
+  }
+  const page = entries.filter(
+    (summary) =>
+      (before === null || summary.id < before) &&
+      (repository === null || summary.repository === repository) &&
+      matchesFilters(summary, params),
+  )
+  return json(200, page.slice(0, limit))
+}

@@ -1,0 +1,565 @@
+import { code, json, ruleSource, sha } from './base.mjs'
+import { releaseRepository } from './releases.mjs'
+import {
+  daysAgo,
+  daysAhead,
+  policyNexts,
+  policySummaries,
+  untrustedSetId,
+} from './repositories.mjs'
+
+const assignmentParameters = [
+  'policy_source',
+  'policy_path',
+  'policy_ref',
+  'assignment',
+]
+
+// Answers the assignment filter with as many active fixture repositories as the summary counts.
+function assignmentScope(searchParams, repositories) {
+  const [source, path, ref, position] = assignmentParameters.map((name) =>
+    searchParams.get(name),
+  )
+  const assignment = policySummaryFixture.assignments.find(
+    (entry) =>
+      String(entry.position) === position &&
+      policySummaryFixture.source === source &&
+      policySummaryFixture.path === path &&
+      policySummaryFixture.ref === ref,
+  )
+  const scope = repositories
+    .filter((entry) => !entry.archived)
+    .slice(0, assignment?.repositories ?? 0)
+  const outcome = searchParams.get('outcome')
+  if (outcome === null || !assignment?.outcomes) {
+    return outcome === null ? scope : []
+  }
+  const counts = Object.entries(assignment.outcomes)
+  const start = counts
+    .slice(
+      0,
+      counts.findIndex(([name]) => name === outcome),
+    )
+    .reduce((sum, [, count]) => sum + count, 0)
+  return scope.slice(start, start + assignment.outcomes[outcome])
+}
+
+export function overviewResponse(searchParams, overview) {
+  const includeArchived = searchParams.get('include_archived')
+  const named = assignmentParameters.filter((name) => searchParams.has(name))
+  const outcome = searchParams.get('outcome')
+  if (
+    (includeArchived !== null &&
+      !['true', 'false'].includes(includeArchived)) ||
+    (named.length > 0 && named.length < assignmentParameters.length) ||
+    (outcome !== null &&
+      (named.length === 0 ||
+        ![
+          'no_evidence',
+          'missing',
+          'outdated',
+          'failing',
+          'waived',
+          'met',
+        ].includes(outcome)))
+  ) {
+    return code(400, 'invalid_query')
+  }
+  if (named.length > 0) {
+    return json(200, {
+      ...overview,
+      repositories: assignmentScope(searchParams, overview.repositories),
+    })
+  }
+  return json(
+    200,
+    includeArchived === 'true'
+      ? overview
+      : {
+          ...overview,
+          repositories: overview.repositories.filter(
+            (entry) => !entry.archived,
+          ),
+        },
+  )
+}
+
+const policyApi = '/v1/policy-bindings'
+
+const policyBranch = /^refs\/heads\/\S+$/u
+
+export const policyOwners = {
+  administrator: 'acme',
+  viewer: 'policy-viewer',
+  empty: 'policy-empty',
+  large: 'policy-large',
+}
+
+export const policySource = {
+  source: 'github.com/acme/governance',
+  ref: 'refs/heads/governance/main',
+  path: 'policies/release checks',
+}
+
+const pendingPolicy = { ...policySource, ref: 'refs/heads/main', path: '.' }
+
+const formerPolicy = { ...policySource, path: 'policies/legacy' }
+
+const policyHistory = [
+  {
+    id: '4',
+    event: 'bound',
+    policy: pendingPolicy,
+    actor: '1002',
+    actor_name: 'Jamie Patel',
+    occurred_at: '2026-10-04T10:00:00Z',
+  },
+  {
+    id: '3',
+    event: 'unbound',
+    policy: formerPolicy,
+    actor: '1002',
+    actor_name: 'Jamie Patel',
+    occurred_at: '2026-10-03T10:00:00Z',
+  },
+  {
+    id: '2',
+    event: 'bound',
+    policy: policySource,
+    actor: '1001',
+    actor_name: 'Morgan Lee',
+    occurred_at: '2026-10-02T10:00:00Z',
+  },
+  {
+    id: '1',
+    event: 'bound',
+    policy: formerPolicy,
+    actor: '1001',
+    actor_name: 'Morgan Lee',
+    occurred_at: '2026-10-01T10:00:00Z',
+  },
+]
+
+const policyKey = ({ source, path, ref }) => JSON.stringify([source, path, ref])
+
+const requiredPolicy = (version, ref = policySource.ref) => ({
+  ...policySource,
+  ref,
+  version,
+})
+
+const requiredSet = (id, rest) => ({
+  set: { source: ruleSource, path: `sets/${id}`, id },
+  minimum: null,
+  bound_version: null,
+  outcome: null,
+  non_passing_members: [],
+  waiver: null,
+  announced: [],
+  ...rest,
+})
+
+const inForce = (version, date, policyVersion = '3') => ({
+  version,
+  date,
+  policy: requiredPolicy(policyVersion),
+  assignment: 0,
+})
+
+const explicitRequiredSetFixtures = {
+  [releaseRepository]: [
+    requiredSet('baseline', {
+      minimum: inForce('2.0', daysAgo(15)),
+      bound_version: '2.1',
+      outcome: 'met',
+      announced: [
+        { date: daysAhead(16), minimum_version: '3.0', ready: true },
+        { date: daysAhead(106), minimum_version: '4.0', ready: false },
+      ],
+    }),
+    requiredSet('security', {
+      minimum: inForce('1.5', daysAgo(45)),
+      bound_version: '1.2',
+      outcome: 'outdated',
+    }),
+    requiredSet('release', {
+      minimum: inForce('2.0', daysAgo(1)),
+      bound_version: '2.0',
+      outcome: 'failing',
+      non_passing_members: [
+        {
+          source: ruleSource,
+          path: 'checks/lint',
+          id: 'lint',
+          version: '1.1',
+          status: 'FAIL',
+        },
+        {
+          source: ruleSource,
+          path: 'checks/audit',
+          id: 'audit',
+          version: '1.0',
+          status: 'ERROR',
+        },
+      ],
+    }),
+    requiredSet(untrustedSetId, {
+      minimum: inForce('1.0', daysAgo(106), '2'),
+      outcome: 'missing',
+    }),
+    requiredSet('documentation', {
+      minimum: inForce('1.0', daysAhead(0)),
+      outcome: 'no_evidence',
+    }),
+    requiredSet('upcoming', {
+      announced: [{ date: daysAhead(1), minimum_version: '1.0', ready: false }],
+    }),
+  ],
+  'github.com/acme/never-synced': [
+    requiredSet('baseline', {
+      minimum: inForce('2.0', daysAgo(15)),
+      bound_version: '2.0',
+      outcome: 'met',
+    }),
+  ],
+  'github.com/acme/policy-waiver-soon': [
+    requiredSet('security', {
+      minimum: inForce('1.0', daysAgo(76)),
+      bound_version: '0.9',
+      outcome: 'waived',
+      waiver: {
+        reason: 'The scanner is replaced next month',
+        expires: daysAhead(20),
+        policy: requiredPolicy('3'),
+        ready: false,
+      },
+    }),
+  ],
+  'github.com/acme/policy-waiver-expired': [
+    // A waiver that has expired no longer applies: the set shows its outcome again.
+    requiredSet('retention', {
+      minimum: inForce('1.0', daysAgo(76)),
+      outcome: 'missing',
+    }),
+  ],
+  'github.com/acme/policy-waived': [
+    requiredSet('licensing', {
+      minimum: inForce('1.0', daysAgo(31)),
+      bound_version: '0.9',
+      outcome: 'waived',
+      waiver: {
+        reason: 'Vendored component is replaced in the next quarter',
+        expires: daysAhead(46),
+        policy: requiredPolicy('3'),
+        ready: false,
+      },
+    }),
+    requiredSet('privacy', {
+      minimum: inForce('1.0', daysAgo(15)),
+      bound_version: '1.0',
+      outcome: 'waived',
+      waiver: {
+        reason: 'Covered by the audit of the parent project',
+        expires: daysAhead(196),
+        policy: requiredPolicy('3'),
+        ready: true,
+      },
+    }),
+  ],
+}
+
+const announcedMinimum = '2.0'
+
+const derivedRequiredSets = (repository) => {
+  const requiredById = new Map()
+  const setOf = (id) => {
+    if (!requiredById.has(id)) {
+      requiredById.set(id, requiredSet(id, {}))
+    }
+    return requiredById.get(id)
+  }
+  const current = policySummaries[repository]
+  const next = policyNexts[repository]
+  for (const { set, outcome } of current?.reasons ?? []) {
+    Object.assign(setOf(set.id), {
+      minimum: inForce('1.0', daysAgo(30)),
+      bound_version: { outdated: '0.9', failing: '1.0' }[outcome] ?? null,
+      outcome,
+      non_passing_members:
+        outcome === 'failing'
+          ? [
+              {
+                source: ruleSource,
+                path: 'checks/lint',
+                id: 'lint',
+                version: '1.0',
+                status: 'FAIL',
+              },
+            ]
+          : [],
+    })
+  }
+  if (current?.outcome === 'met') {
+    Object.assign(setOf('baseline'), {
+      minimum: inForce('1.0', daysAgo(30)),
+      bound_version: '1.0',
+      outcome: 'met',
+    })
+  }
+  const announcedIds = next?.reasons.length
+    ? next.reasons.map(({ set }) => set.id)
+    : ['baseline']
+  for (const id of next ? announcedIds : []) {
+    setOf(id).announced.push({
+      date: next.date,
+      minimum_version: announcedMinimum,
+      ready: next.outcome === 'met',
+    })
+  }
+  return [...requiredById.values()]
+}
+
+export const requiredSetFixtures = {
+  ...explicitRequiredSetFixtures,
+  ...Object.fromEntries(
+    [...Object.keys(policySummaries), ...Object.keys(policyNexts)]
+      .filter((repository) => !(repository in explicitRequiredSetFixtures))
+      .map((repository) => [repository, derivedRequiredSets(repository)]),
+  ),
+}
+
+const policyRegistration = {
+  version: '2.1',
+  commit: sha('a'),
+  registered_at: '2026-10-05T10:00:00Z',
+}
+
+const summarySet = (id) => ({ source: ruleSource, path: `sets/${id}`, id })
+
+const policySummaryFixture = {
+  ...policySource,
+  version: policyRegistration.version,
+  classes: [
+    { id: 'all', type: 'all', members: 9 },
+    { id: 'critical', type: 'repositories', members: 3 },
+    { id: 'retired', type: 'repositories', members: 0 },
+    { id: 'services', type: 'attribute', members: 4, unknown: 2 },
+    { id: 'tooling', type: 'attribute', members: 0, unknown: 2 },
+  ],
+  assignments: [
+    {
+      position: 0,
+      set: summarySet('baseline'),
+      classes: ['all'],
+      stage: { date: daysAgo(15), minimum_version: '2.0' },
+      repositories: 9,
+      outcomes: {
+        no_evidence: 1,
+        missing: 1,
+        outdated: 2,
+        failing: 1,
+        waived: 1,
+        met: 3,
+      },
+      next: {
+        date: daysAhead(16),
+        minimum_version: '3.0',
+        ready: 5,
+        not_ready: 4,
+      },
+    },
+    {
+      position: 1,
+      set: summarySet('security'),
+      classes: ['services', 'critical'],
+      stage: { date: daysAgo(45), minimum_version: '1.5' },
+      repositories: 6,
+      outcomes: {
+        no_evidence: 0,
+        missing: 0,
+        outdated: 1,
+        failing: 0,
+        waived: 0,
+        met: 5,
+      },
+      next: null,
+    },
+    {
+      position: 2,
+      set: summarySet(untrustedSetId),
+      classes: ['tooling', 'retired'],
+      stage: null,
+      repositories: 0,
+      outcomes: null,
+      next: {
+        date: daysAhead(47),
+        minimum_version: '1.0',
+        ready: 0,
+        not_ready: 0,
+      },
+    },
+  ],
+}
+
+const largeSetIds = [
+  'releasable-open-source-software',
+  'baseline',
+  'security',
+  'supply-chain-provenance-attestation',
+  'licensing',
+  'documentation',
+  'accessibility',
+  'releasable-container-images',
+  'dependency-hygiene',
+  'incident-readiness',
+]
+
+const largePolicyFixture = {
+  ...policySummaryFixture,
+  assignments: largeSetIds.map((id, position) => ({
+    position,
+    set: summarySet(id),
+    classes: ['all'],
+    stage: { date: daysAgo(15), minimum_version: '2.0' },
+    repositories: 16,
+    outcomes: {
+      no_evidence: 1,
+      missing: 1,
+      outdated: 2,
+      failing: 1,
+      waived: 1,
+      met: 10,
+    },
+    next: {
+      date: daysAhead(16),
+      minimum_version: '3.16',
+      ready: 7,
+      not_ready: 9,
+    },
+  })),
+}
+
+function policySummaryResponse(events, searchParams) {
+  const owner = searchParams.get('owner')
+  if (!(owner && searchParams.get('host') && searchParams.get('platform'))) {
+    return code(400, 'invalid_query')
+  }
+  return json(200, {
+    policies:
+      (events.get(owner) ?? []).length > 0
+        ? [
+            owner === policyOwners.large
+              ? largePolicyFixture
+              : policySummaryFixture,
+          ]
+        : [],
+  })
+}
+
+function latestPolicyBindings(ownerHistory) {
+  const latestByKey = new Map()
+  for (const { id: _id, event, ...entry } of ownerHistory) {
+    const key = policyKey(entry.policy)
+    if (!latestByKey.has(key)) {
+      latestByKey.set(
+        key,
+        event === 'unbound'
+          ? null
+          : {
+              ...entry,
+              registration:
+                key === policyKey(policySource) ? policyRegistration : null,
+            },
+      )
+    }
+  }
+  return [...latestByKey.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .flatMap(([, entry]) => (entry ? [entry] : []))
+}
+
+function policyHistoryResponse(events, searchParams) {
+  const owner = searchParams.get('owner')
+  const ownerHistory =
+    searchParams.get('host') === 'github.com' &&
+    searchParams.get('platform') === 'github'
+      ? (events.get(owner) ?? [])
+      : []
+  const before = searchParams.get('before')
+  const cursor = before
+    ? ownerHistory.findIndex((entry) => entry.id === before)
+    : -1
+  const older = before && cursor === -1 ? [] : ownerHistory.slice(cursor + 1)
+  const limit = Number(searchParams.get('limit') ?? 100)
+  const page = older.slice(0, limit)
+  return json(200, {
+    bindings: latestPolicyBindings(ownerHistory),
+    history: page,
+    next_before: older.length > page.length ? (page.at(-1)?.id ?? null) : null,
+    viewer_administers_owner:
+      owner === policyOwners.administrator &&
+      ownerHistory === events.get(owner),
+  })
+}
+
+function validPolicySource({ source = '', ref = '', path = '' }) {
+  return (
+    source.startsWith('github.com/') &&
+    policyBranch.test(ref) &&
+    path.length > 0 &&
+    !path.split('/').includes('..')
+  )
+}
+
+function policyChangeResponse(events, pathname, body) {
+  const { owner, policy } = body ?? {}
+  if (
+    owner?.owner !== policyOwners.administrator ||
+    owner.host !== 'github.com' ||
+    owner.platform !== 'github'
+  ) {
+    return code(403, 'not_administrator')
+  }
+  if (!validPolicySource(policy ?? {})) {
+    return code(400, 'invalid_policy_binding')
+  }
+  const ownerHistory = events.get(owner.owner)
+  const previous = ownerHistory.find(
+    (entry) => policyKey(entry.policy) === policyKey(policy),
+  )
+  const event = pathname.endsWith('/remove') ? 'unbound' : 'bound'
+  if ((previous?.event === 'bound') !== (event === 'bound')) {
+    ownerHistory.unshift({
+      id: String(Number(ownerHistory[0]?.id ?? 0) + 1),
+      event,
+      policy,
+      actor: '42',
+      actor_name: 'Preview Administrator',
+      occurred_at: new Date().toISOString(),
+    })
+  }
+  return json(204, null)
+}
+
+export function createPolicyFixture() {
+  const events = new Map([
+    [policyOwners.administrator, [...policyHistory]],
+    [policyOwners.viewer, [...policyHistory]],
+    [policyOwners.empty, []],
+    [policyOwners.large, [...policyHistory]],
+  ])
+  return (url, method = 'GET', body = null) => {
+    if (method === 'GET' && url.pathname === `${policyApi}/summary`) {
+      return policySummaryResponse(events, url.searchParams)
+    }
+    if (method === 'GET' && url.pathname === policyApi) {
+      return policyHistoryResponse(events, url.searchParams)
+    }
+    if (
+      method === 'POST' &&
+      [policyApi, `${policyApi}/remove`].includes(url.pathname)
+    ) {
+      return policyChangeResponse(events, url.pathname, body)
+    }
+  }
+}

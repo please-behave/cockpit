@@ -76,8 +76,7 @@ function luminance(value) {
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
 }
 
-// Verifies REQ-0015 using the shared palette from why:DEC-0028.
-test('declared token pairings meet the shared contrast minimums in both themes and use system colors when forced', () => {
+function readTokens() {
   const path = new URL(
     '../../../../frontend/src/styles/tokens.css',
     import.meta.url,
@@ -105,12 +104,15 @@ test('declared token pairings meet the shared contrast minimums in both themes a
       forcedColors.set(prop, value)
       return
     }
-    if (
+    const coarsePointer =
       parent.selector === ':root' &&
       scope.name === 'media' &&
       scope.params === '(pointer: coarse)'
-    ) {
-      assert.ok(densityTokens.has(prop), `${prop} is not a density token`)
+    assert.ok(
+      !coarsePointer || densityTokens.has(prop),
+      `${prop} is not a density token`,
+    )
+    if (coarsePointer) {
       return
     }
     if (prop === '--logo-light-display' || prop === '--logo-dark-display') {
@@ -132,14 +134,29 @@ test('declared token pairings meet the shared contrast minimums in both themes a
     light.set(prop, pair ? pair.light.trim() : value)
     dark.set(prop, pair ? pair.dark.trim() : value)
   })
+  return { light, dark, forcedColors }
+}
 
-  const darkLogo = readFileSync(
-    new URL('../../../../frontend/brand/logo-dark.svg', import.meta.url),
-    'utf8',
-  )
-  const darkLogoOutline = darkLogo.match(/stroke="(?<color>#[\da-f]{6})"/iu)
-    ?.groups?.color
-  assert.ok(darkLogoOutline, 'the dark logo has a visible outline')
+function contrastChecker(theme, tokens) {
+  function token(name) {
+    const value = tokens.get(`--${name}`)
+    assert.ok(value, `${theme} is missing the ${name} token`)
+    const alias = value.match(/^var\(--(?<token>[\w-]+)\)$/u)?.groups?.token
+    return alias ? token(alias) : value
+  }
+  function assertContrast(foreground, background, minimum) {
+    const value = foreground.startsWith('#') ? foreground : token(foreground)
+    const [a, b] = [luminance(value), luminance(token(background))]
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    assert.ok(
+      ratio >= minimum,
+      `${theme} ${foreground} on ${background}: ${ratio.toFixed(2)} < ${minimum}`,
+    )
+  }
+  return { token, assertContrast }
+}
+
+function assertThemeContrast(theme, tokens, darkLogoOutline) {
   const textTokens = [
     'text',
     'text-muted',
@@ -152,71 +169,67 @@ test('declared token pairings meet the shared contrast minimums in both themes a
     'status-not-run',
     'status-allowed',
   ]
+  const { token, assertContrast } = contrastChecker(theme, tokens)
+
+  for (const surface of [
+    'surface',
+    'surface-raised',
+    'surface-hover',
+    'badge-surface',
+    'panel-surface',
+    'panel-surface-prominent',
+  ]) {
+    for (const text of textTokens) {
+      assertContrast(text, surface, 4.5)
+    }
+    for (const boundary of ['border', 'accent-focus', 'accent-fill']) {
+      assertContrast(boundary, surface, 3)
+    }
+  }
+  for (const surface of ['surface', 'surface-raised']) {
+    assertContrast('badge-border', surface, 3)
+    if (theme === 'dark') {
+      assertContrast(darkLogoOutline, surface, 3)
+    }
+  }
+  assertContrast('accent-text', 'accent-fill', 4.5)
+  assert.equal(tokens.get('--focus-ring'), '0.125rem solid var(--accent-focus)')
+  assertContrast('badge-border', 'badge-surface', 3)
+  for (const tone of ['check', 'review', 'blocking', 'neutral']) {
+    assertContrast(`chip-${tone}-text`, `chip-${tone}-surface`, 4.5)
+    assertContrast(`chip-${tone}-border`, `chip-${tone}-surface`, 3)
+    for (const surface of ['surface', 'surface-raised']) {
+      assertContrast(`chip-${tone}-border`, surface, 3)
+      assertContrast(`chip-${tone}-text`, surface, 4.5)
+    }
+  }
+  assert.equal(tokens.get('--panel-border'), 'var(--border-subtle)')
+  for (const surface of ['surface', 'surface-raised']) {
+    assert.ok(
+      luminance(token('nav-hover-surface')) < luminance(token(surface)),
+      `${theme} navigation hover darkens ${surface}`,
+    )
+  }
+  assertContrast('accent-link-hover', 'nav-hover-surface', 4.5)
+  assertContrast('border', 'nav-hover-surface', 3)
+  assertContrast('accent-focus', 'nav-hover-surface', 3)
+}
+
+// Verifies REQ-0015 using the shared palette from why:DEC-0028.
+test('declared token pairings meet the shared contrast minimums in both themes and use system colors when forced', () => {
+  const { light, dark, forcedColors } = readTokens()
+  const darkLogo = readFileSync(
+    new URL('../../../../frontend/brand/logo-dark.svg', import.meta.url),
+    'utf8',
+  )
+  const darkLogoOutline = darkLogo.match(/stroke="(?<color>#[\da-f]{6})"/iu)
+    ?.groups?.color
+  assert.ok(darkLogoOutline, 'the dark logo has a visible outline')
   for (const [theme, tokens] of [
     ['light', light],
     ['dark', dark],
   ]) {
-    function token(name) {
-      const value = tokens.get(`--${name}`)
-      assert.ok(value, `${theme} is missing the ${name} token`)
-      const alias = value.match(/^var\(--(?<token>[\w-]+)\)$/u)?.groups?.token
-      return alias ? token(alias) : value
-    }
-    function assertContrast(foreground, background, minimum) {
-      const value = foreground.startsWith('#') ? foreground : token(foreground)
-      const [a, b] = [luminance(value), luminance(token(background))]
-      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-      assert.ok(
-        ratio >= minimum,
-        `${theme} ${foreground} on ${background}: ${ratio.toFixed(2)} < ${minimum}`,
-      )
-    }
-
-    for (const surface of [
-      'surface',
-      'surface-raised',
-      'surface-hover',
-      'badge-surface',
-      'panel-surface',
-      'panel-surface-prominent',
-    ]) {
-      for (const text of textTokens) {
-        assertContrast(text, surface, 4.5)
-      }
-      for (const boundary of ['border', 'accent-focus', 'accent-fill']) {
-        assertContrast(boundary, surface, 3)
-      }
-    }
-    for (const surface of ['surface', 'surface-raised']) {
-      assertContrast('badge-border', surface, 3)
-      if (theme === 'dark') {
-        assertContrast(darkLogoOutline, surface, 3)
-      }
-    }
-    assertContrast('accent-text', 'accent-fill', 4.5)
-    assert.equal(
-      tokens.get('--focus-ring'),
-      '0.125rem solid var(--accent-focus)',
-    )
-    assertContrast('badge-border', 'badge-surface', 3)
-    for (const tone of ['check', 'review', 'blocking', 'neutral']) {
-      assertContrast(`chip-${tone}-text`, `chip-${tone}-surface`, 4.5)
-      assertContrast(`chip-${tone}-border`, `chip-${tone}-surface`, 3)
-      for (const surface of ['surface', 'surface-raised']) {
-        assertContrast(`chip-${tone}-border`, surface, 3)
-        assertContrast(`chip-${tone}-text`, surface, 4.5)
-      }
-    }
-    assert.equal(tokens.get('--panel-border'), 'var(--border-subtle)')
-    for (const surface of ['surface', 'surface-raised']) {
-      assert.ok(
-        luminance(token('nav-hover-surface')) < luminance(token(surface)),
-        `${theme} navigation hover darkens ${surface}`,
-      )
-    }
-    assertContrast('accent-link-hover', 'nav-hover-surface', 4.5)
-    assertContrast('border', 'nav-hover-surface', 3)
-    assertContrast('accent-focus', 'nav-hover-surface', 3)
+    assertThemeContrast(theme, tokens, darkLogoOutline)
   }
 
   for (const [name, systemColor] of [

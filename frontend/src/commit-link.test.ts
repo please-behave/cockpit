@@ -13,9 +13,9 @@ test.each([
     '0123456789ABCDEF',
     'https://github.com/a-b/c_d.e/commit/0123456789ABCDEF',
   ],
-])('builds a commit link for %s', (repository, commit, expected) => {
+])('builds a commit link for %s', (repository, sha, expected) => {
   expect(githubRepositoryUrl(repository)).toBe(`https://${repository}`)
-  expect(commitUrl(repository, commit)).toBe(expected)
+  expect(commitUrl(repository, sha)).toBe(expected)
 })
 
 test.each([

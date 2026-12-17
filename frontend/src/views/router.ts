@@ -200,92 +200,113 @@ export const routePatterns = {
   attestation: /^\/attestations\/(?<id>[^/]+)$/u,
 } as const
 
-export function routeFor(location: string): Route {
-  const query = location.indexOf('?')
-  const path = query === -1 ? location : location.slice(0, query)
-  const search = query === -1 ? '' : location.slice(query)
-  if (path === routePatterns.dashboard) {
-    return { view: 'dashboard', search }
-  }
-  if (path === routePatterns.history) {
-    return { view: 'history', search }
-  }
-  if (path === routePatterns.repositories) {
-    return { view: 'repositories', search }
-  }
+const searchViews = new Map<
+  string,
+  | 'dashboard'
+  | 'history'
+  | 'repositories'
+  | 'releases'
+  | 'deployments'
+  | 'rules'
+>([
+  [routePatterns.dashboard, 'dashboard'],
+  [routePatterns.history, 'history'],
+  [routePatterns.repositories, 'repositories'],
+  [routePatterns.releases, 'releases'],
+  [routePatterns.deployments, 'deployments'],
+  [routePatterns.rules, 'rules'],
+])
+
+function exactParameters<Key extends string>(
+  search: string,
+  keys: readonly Key[],
+): Record<Key, string> | undefined {
+  const params = new URLSearchParams(search)
+  const entries = keys.map((key) => [key, params.get(key)] as const)
+  return params.size === keys.length && entries.every(([, value]) => value)
+    ? (Object.fromEntries(entries) as Record<Key, string>)
+    : undefined
+}
+
+function parameterRoute(path: string, search: string): Route | undefined {
   if (path === routePatterns.policies) {
-    const params = new URLSearchParams(search)
-    const platform = params.get('platform')
-    const host = params.get('host')
-    const owner = params.get('owner')
-    if (platform && host && owner && params.size === 3) {
-      return { view: 'policies', owner: { platform, host, owner } }
-    }
-  }
-  if (path === routePatterns.releases) {
-    return { view: 'releases', search }
-  }
-  if (path === routePatterns.deployments) {
-    return { view: 'deployments', search }
+    const values = exactParameters(search, ['platform', 'host', 'owner'])
+    return values
+      ? {
+          view: 'policies',
+          owner: values,
+        }
+      : undefined
   }
   if (
     path === routePatterns.repository ||
     path === routePatterns.repositoryReleaseHistory
   ) {
-    const params = new URLSearchParams(search)
-    const repository = params.get('repository')
-    if (repository && params.size === 1) {
-      return { view: 'repository', repository }
-    }
+    const values = exactParameters(search, ['repository'])
+    return values
+      ? { view: 'repository', repository: values.repository }
+      : undefined
   }
   if (path === routePatterns.commit) {
-    const params = new URLSearchParams(search)
-    const repository = params.get('repository')
-    const commit = params.get('commit')
-    if (repository && commit && params.size === 2) {
-      return { view: 'commit', repository, commit }
-    }
+    const values = exactParameters(search, ['repository', 'commit'])
+    return values ? { view: 'commit', ...values } : undefined
   }
   if (path === routePatterns.release) {
-    const params = new URLSearchParams(search)
-    const repository = params.get('repository')
-    const version = params.get('version')
-    if (repository && version && params.size === 2) {
-      return { view: 'release', repository, version }
-    }
+    const values = exactParameters(search, ['repository', 'version'])
+    return values ? { view: 'release', ...values } : undefined
   }
-  if (path === routePatterns.rules) {
-    return { view: 'rules', search }
+  return undefined
+}
+
+function ruleRoute(path: string, search: string): Route | undefined {
+  if (path !== routePatterns.rule && path !== routePatterns.ruleSet) {
+    return undefined
   }
-  if (path === routePatterns.rule || path === routePatterns.ruleSet) {
-    const identity = new URLSearchParams(search)
-    const version = identity.get('version')
-    identity.delete('version')
-    if (path === routePatterns.rule) {
-      return { view: 'rule', search: identity.toString(), version }
-    }
-    for (const key of ruleSetFilterKeys) {
-      identity.delete(key)
-    }
-    return {
-      view: 'rule-set',
-      search: identity.toString(),
-      version,
-      query: search,
-    }
+  const identity = new URLSearchParams(search)
+  const version = identity.get('version')
+  identity.delete('version')
+  if (path === routePatterns.rule) {
+    return { view: 'rule', search: identity.toString(), version }
   }
+  for (const key of ruleSetFilterKeys) {
+    identity.delete(key)
+  }
+  return {
+    view: 'rule-set',
+    search: identity.toString(),
+    version,
+    query: search,
+  }
+}
+
+function detailRoute(path: string): Route | undefined {
   const detail = routePatterns.attestation.exec(path)?.groups?.id
-  if (detail) {
-    try {
-      return { view: 'detail', id: decodeURIComponent(detail) }
-    } catch (error) {
-      if (!(error instanceof URIError)) {
-        throw error
-      }
-      return { view: 'detail', id: '' }
-    }
+  if (!detail) {
+    return undefined
   }
-  return { view: 'not-found' }
+  try {
+    return { view: 'detail', id: decodeURIComponent(detail) }
+  } catch (error) {
+    if (!(error instanceof URIError)) {
+      throw error
+    }
+    return { view: 'detail', id: '' }
+  }
+}
+
+export function routeFor(location: string): Route {
+  const query = location.indexOf('?')
+  const path = query === -1 ? location : location.slice(0, query)
+  const search = query === -1 ? '' : location.slice(query)
+  const searchView = searchViews.get(path)
+  if (searchView) {
+    return { view: searchView, search }
+  }
+  return (
+    parameterRoute(path, search) ??
+    ruleRoute(path, search) ??
+    detailRoute(path) ?? { view: 'not-found' }
+  )
 }
 
 /** Page filters of the Rule Set detail; they are not part of its identity. */

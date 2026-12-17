@@ -21,6 +21,7 @@ files:
   - frontend/src/column-widths.ts
   - frontend/src/commit-link.ts
   - frontend/src/line-breaks.ts
+  - frontend/src/required.ts
   - frontend/src/components/chart-element.ts
   - frontend/src/components/filter-state.ts
   - frontend/src/components/pb-badge.ts

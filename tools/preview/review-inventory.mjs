@@ -119,21 +119,35 @@ function border(style) {
   return new Set(sides).size === 1 ? sides[0] : sides.join(' / ')
 }
 
+function releaseVersionFormat(text) {
+  if (!versionNumber.test(text)) {
+    return 'free text'
+  }
+  if (prefixedVersion.test(text)) {
+    return 'v prefix'
+  }
+  return numericVersion.test(text) ? 'number' : 'free text'
+}
+
+function versionSeparator(prefix) {
+  if (prefix.endsWith(' · ')) {
+    return 'middle dot'
+  }
+  if (prefix === 'Version ') {
+    return 'Version label'
+  }
+  if (prefix.endsWith(' ')) {
+    return 'space'
+  }
+  return prefix ? 'other separator' : 'standalone'
+}
+
 function versionFormat(text, version) {
   if (!(version && text.endsWith(version))) {
     return 'no version'
   }
   const prefix = text.slice(0, -version.length)
-  const separator = prefix.endsWith(' · ')
-    ? 'middle dot'
-    : prefix === 'Version '
-      ? 'Version label'
-      : prefix.endsWith(' ')
-        ? 'space'
-        : prefix
-          ? 'other separator'
-          : 'standalone'
-  return `${separator}${version.startsWith('v') ? ', v prefix' : ''}`
+  return `${versionSeparator(prefix)}${version.startsWith('v') ? ', v prefix' : ''}`
 }
 
 function timeFormat(element, text, host) {
@@ -188,12 +202,7 @@ function collectFormats(element, add) {
     )
   ) {
     const text = label(element)
-    const format =
-      prefixedVersion.test(text) && versionNumber.test(text)
-        ? 'v prefix'
-        : numericVersion.test(text) && versionNumber.test(text)
-          ? 'number'
-          : 'free text'
+    const format = releaseVersionFormat(text)
     add('Version formats', `Release · ${format}`, text)
   } else if (element.matches('h2, h3, .facts > span, .repositories li span')) {
     const text = label(element)
@@ -256,7 +265,7 @@ export function omittedVolumeEntries(entries) {
   return new Set(entries.filter((entry) => !included.has(entry)))
 }
 
-export async function inventory(document, omitted) {
+function createContext(document, omitted) {
   const groups = new Map()
   const styles = new WeakMap()
   const style = (element) => {
@@ -265,7 +274,7 @@ export async function inventory(document, omitted) {
     }
     return styles.get(element)
   }
-  function add(category, name, example) {
+  const add = (category, name, example) => {
     if (!example) {
       return
     }
@@ -278,137 +287,172 @@ export async function inventory(document, omitted) {
     item.count += 1
     groups.set(key, item)
   }
-  const seen = new Set()
-  function collect(root) {
-    const interactive = []
-    for (const element of rendered(root, omitted)) {
-      if (seen.has(element) || !visible(element, style)) {
-        continue
-      }
-      seen.add(element)
-      const entry = form(element)
-      if (entry) {
-        const [category, role] = entry
-        const css = style(element)
-        const radius = [
-          css.borderTopLeftRadius,
-          css.borderTopRightRadius,
-          css.borderBottomRightRadius,
-          css.borderBottomLeftRadius,
-        ]
-        const corners =
-          new Set(radius).size === 1 ? radius[0] : radius.join(' / ')
-        const prefix =
-          role === 'Repository' &&
-          element
-            .closest('.repository-reference')
-            ?.querySelector('.repository-prefix')
-        const text = (prefix ? label(prefix) : '') + label(element)
-        add(
-          category,
-          `${role} · radius ${corners} · border ${border(css)} · background ${css.backgroundColor} · weight ${css.fontWeight}`,
-          text,
-        )
-      }
-      collectFormats(element, add)
-      if (
-        element.matches(controls) ||
-        element.hasAttribute('title') ||
-        (element.matches('.value') &&
-          element.getRootNode().host?.matches('pb-tooltip[text-value]'))
-      ) {
-        interactive.push(element)
+  return {
+    document,
+    omitted,
+    groups,
+    style,
+    add,
+    seen: new Set(),
+    pending: [],
+    probed: 0,
+  }
+}
+
+function cornerRadius(css) {
+  const radius = [
+    css.borderTopLeftRadius,
+    css.borderTopRightRadius,
+    css.borderBottomRightRadius,
+    css.borderBottomLeftRadius,
+  ]
+  return new Set(radius).size === 1 ? radius[0] : radius.join(' / ')
+}
+
+function recordForm({ add, style }, element) {
+  const entry = form(element)
+  if (!entry) {
+    return
+  }
+  const [category, role] = entry
+  const css = style(element)
+  const prefix =
+    role === 'Repository' &&
+    element
+      .closest('.repository-reference')
+      ?.querySelector('.repository-prefix')
+  const text = (prefix ? label(prefix) : '') + label(element)
+  add(
+    category,
+    `${role} · radius ${cornerRadius(css)} · border ${border(css)} · background ${css.backgroundColor} · weight ${css.fontWeight}`,
+    text,
+  )
+}
+
+function isInteractive(element) {
+  return (
+    element.matches(controls) ||
+    element.hasAttribute('title') ||
+    (element.matches('.value') &&
+      element.getRootNode().host?.matches('pb-tooltip[text-value]'))
+  )
+}
+
+function collect(context, root) {
+  const interactive = []
+  for (const element of rendered(root, context.omitted)) {
+    if (context.seen.has(element) || !visible(element, context.style)) {
+      continue
+    }
+    context.seen.add(element)
+    recordForm(context, element)
+    collectFormats(element, context.add)
+    if (isInteractive(element)) {
+      interactive.push(element)
+    }
+  }
+  return interactive
+}
+
+function tooltipWrapper(trigger) {
+  let wrapper
+  let title
+  for (let node = trigger; node; node = composedParent(node)) {
+    if (node.matches('pb-tooltip')) {
+      const target = node.shadowRoot?.firstElementChild
+      const control = node.hasAttribute('external-trigger')
+        ? target?.querySelector('slot')?.assignedElements()[0]
+        : target?.querySelector('button, .value')
+      if (control === trigger) {
+        wrapper = target
       }
     }
-    return interactive
+    title ??= node.getAttribute('title') ?? undefined
   }
+  return { wrapper, title }
+}
+
+function firePointer(view, wrapper, trigger, type) {
+  if (!wrapper) {
+    return
+  }
+  const rect = trigger.getBoundingClientRect()
+  wrapper.dispatchEvent(
+    new view.PointerEvent(type, {
+      pointerType: 'mouse',
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2,
+    }),
+  )
+}
+
+function readPopup(context, trigger, popup) {
+  if (!popup || popup.hidden) {
+    return false
+  }
+  const visibleText = label(trigger)
+  const message = label(popup)
+  if (
+    message &&
+    message === visibleText &&
+    !overflows(trigger, context.style)
+  ) {
+    context.add('Repeated popups', 'Cockpit popup', visibleText)
+  }
+  for (const control of collect(context, popup)) {
+    inspect(context, control)
+  }
+  return true
+}
+
+function inspect(context, trigger) {
+  const view = context.document.defaultView
+  context.probed += 1
+  const { wrapper, title } = tooltipWrapper(trigger)
+  const popup = wrapper?.querySelector('[popover]')
+  const visibleText = label(trigger)
+  if (
+    title &&
+    normalize(title) === visibleText &&
+    !overflows(trigger, context.style)
+  ) {
+    context.add('Repeated popups', 'Native title', visibleText)
+  }
+  focusForProbe(trigger, popup)
+  // Pointerenter is delivered separately to the trigger and its tooltip wrapper by the browser.
+  trigger.dispatchEvent(
+    new view.PointerEvent('pointerenter', { pointerType: 'mouse' }),
+  )
+  firePointer(view, wrapper, trigger, 'pointerenter')
+  if (!readPopup(context, trigger, popup) && popup) {
+    context.pending.push(() => {
+      readPopup(context, trigger, popup)
+      firePointer(view, wrapper, trigger, 'pointerleave')
+    })
+  } else {
+    firePointer(view, wrapper, trigger, 'pointerleave')
+  }
+  trigger.dispatchEvent(
+    new view.PointerEvent('pointerleave', { pointerType: 'mouse' }),
+  )
+  trigger.blur?.()
+}
+
+export async function inventory(document, omitted) {
+  const context = createContext(document, omitted)
   const active = document.activeElement
   const view = document.defaultView
   const scroll = { top: view.scrollY, left: view.scrollX, behavior: 'instant' }
-  const pending = []
-  let probed = 0
-
-  function inspect(trigger) {
-    probed += 1
-    let wrapper
-    let title
-    for (let node = trigger; node; node = composedParent(node)) {
-      if (node.matches('pb-tooltip')) {
-        const target = node.shadowRoot?.firstElementChild
-        const control = node.hasAttribute('external-trigger')
-          ? target?.querySelector('slot')?.assignedElements()[0]
-          : target?.querySelector('button, .value')
-        if (control === trigger) {
-          wrapper = target
-        }
-      }
-      title ??= node.getAttribute('title') ?? undefined
-    }
-    const popup = wrapper?.querySelector('[popover]')
-    const visibleText = label(trigger)
-    if (
-      title &&
-      normalize(title) === visibleText &&
-      !overflows(trigger, style)
-    ) {
-      add('Repeated popups', 'Native title', visibleText)
-    }
-    function pointer(type) {
-      if (!wrapper) {
-        return
-      }
-      const rect = trigger.getBoundingClientRect()
-      wrapper.dispatchEvent(
-        new view.PointerEvent(type, {
-          pointerType: 'mouse',
-          clientX: rect.left + rect.width / 2,
-          clientY: rect.top + rect.height / 2,
-        }),
-      )
-    }
-    const readPopup = () => {
-      if (!popup || popup.hidden) {
-        return false
-      }
-      const message = label(popup)
-      if (message && message === visibleText && !overflows(trigger, style)) {
-        add('Repeated popups', 'Cockpit popup', visibleText)
-      }
-      for (const control of collect(popup)) {
-        inspect(control)
-      }
-      return true
-    }
-    focusForProbe(trigger, popup)
-    // Pointerenter is delivered separately to the trigger and its tooltip wrapper by the browser.
-    trigger.dispatchEvent(
-      new view.PointerEvent('pointerenter', { pointerType: 'mouse' }),
-    )
-    pointer('pointerenter')
-    if (!readPopup() && popup) {
-      pending.push(() => {
-        readPopup()
-        pointer('pointerleave')
-      })
-    } else {
-      pointer('pointerleave')
-    }
-    trigger.dispatchEvent(
-      new view.PointerEvent('pointerleave', { pointerType: 'mouse' }),
-    )
-    trigger.blur?.()
-  }
-
   try {
-    for (const trigger of collect(document.body)) {
-      inspect(trigger)
+    for (const trigger of collect(context, document.body)) {
+      inspect(context, trigger)
       // Keep the sheet responsive while probing large fixture frames.
-      if (probed % 32 === 0) {
+      if (context.probed % 32 === 0) {
         await new Promise((resolve) => setTimeout(resolve, 0))
       }
     }
-    while (pending.length > 0) {
-      const waiting = pending.splice(0)
+    while (context.pending.length > 0) {
+      const waiting = context.pending.splice(0)
       await new Promise((resolve) => setTimeout(resolve, 120))
       for (const read of waiting) {
         read()
@@ -418,5 +462,5 @@ export async function inventory(document, omitted) {
     active?.focus({ preventScroll: true })
     view.scrollTo(scroll)
   }
-  return { probed, groups: [...groups.values()] }
+  return { probed: context.probed, groups: [...context.groups.values()] }
 }

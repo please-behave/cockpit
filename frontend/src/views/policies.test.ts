@@ -193,15 +193,15 @@ test('opens the organization policy page from the dashboard repository map', asy
     const sections = [
       ...(map?.shadowRoot?.querySelectorAll('pb-section') ?? []),
     ]
-    const link = sections
+    const found = sections
       .map((section) =>
         section.shadowRoot?.querySelector<HTMLAnchorElement>(
           `a[href="${reviewTargets.policies}"]`,
         ),
       )
       .find(Boolean)
-    expect(link).toBeTruthy()
-    return link!
+    expect(found).toBeTruthy()
+    return found!
   })
   link.click()
   await vi.waitFor(() =>

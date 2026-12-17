@@ -292,11 +292,12 @@ test.each(['light', 'dark'])(
     const verification = rows.map(
       (row) => row.cells[3]!.querySelector<StatusPill>('pb-status-pill')!,
     )
-    await Promise.all(verification.map((pill) => pill.updateComplete))
+    await Promise.all(verification.map((status) => status.updateComplete))
     expect(
       verification.map(
-        (pill) =>
-          pill.shadowRoot!.querySelector('.pill span:last-child')?.textContent,
+        (status) =>
+          status.shadowRoot!.querySelector('.pill span:last-child')
+            ?.textContent,
       ),
     ).toEqual([
       'Verified',
@@ -307,7 +308,7 @@ test.each(['light', 'dark'])(
     ])
     expect(
       verification.map(
-        (pill) => pill.shadowRoot!.querySelector('.pill')?.className,
+        (status) => status.shadowRoot!.querySelector('.pill')?.className,
       ),
     ).toEqual([
       'pill passed',
@@ -421,21 +422,21 @@ test('groups results by the exact bound versions, preserving both binding and re
   const sibling = { ...rule, path: 'rules/build' }
   const makeResult = (
     name: string,
-    rule?: Attestation['results'][number]['rule'],
+    resultRule?: Attestation['results'][number]['rule'],
   ): Attestation['results'][number] => ({
     id: name,
     name,
-    ...(rule === undefined ? {} : { rule }),
+    ...(resultRule === undefined ? {} : { rule: resultRule }),
     kind: 'check',
     status: 'PASS',
     verification: { status: 'verified' },
   })
   const makeSet = (
-    binding: typeof second,
+    setBinding: typeof second,
     name: string,
     members: (typeof rule)[],
   ) => ({
-    ...binding,
+    ...setBinding,
     name,
     description: 'Registry description',
     members: members.map((member) => ({
@@ -540,11 +541,11 @@ test('groups results by the exact bound versions, preserving both binding and re
   expect(
     links.map((link) => Object.fromEntries(new URL(link.href).searchParams)),
   ).toEqual(
-    [second, first, missing].map(({ source, path, id, version }) => ({
-      source,
-      path,
-      id,
-      version,
+    [second, first, missing].map((set) => ({
+      source: set.source,
+      path: set.path,
+      id: set.id,
+      version: set.version,
     })),
   )
   expect(headers.slice(3).map((header) => header.textContent)).toEqual([
@@ -647,17 +648,18 @@ test.each([undefined, 'e'.repeat(40)])(
     expect(facts.Sender).toBe('workstation/<b>claude-code</b>')
     expect(strip.shadowRoot!.querySelector('b')).toBeNull()
     const linked = strip.shadowRoot!.querySelector<CommitLink>('pb-commit-link')
-    if (linkedCommit) {
-      await linked!.updateComplete
-      const [page, github] = linked!.shadowRoot!.querySelectorAll('a')
-      expect(page!.querySelector('code')?.textContent).toBe(linkedCommit)
-      expect(page!.pathname).toBe('/commits/detail')
-      expect(github!.href).toBe(
-        `https://github.com/acme/widget/commit/${linkedCommit}`,
-      )
-    } else {
-      expect(linked).toBeNull()
-    }
+    expect(linked === null).toBe(!linkedCommit)
+    await linked?.updateComplete
+    const [page, github] = linked?.shadowRoot?.querySelectorAll('a') ?? []
+    expect(page?.querySelector('code')?.textContent).toBe(
+      linkedCommit || undefined,
+    )
+    expect(page?.pathname).toBe(linkedCommit ? '/commits/detail' : undefined)
+    expect(github?.href).toBe(
+      linkedCommit
+        ? `https://github.com/acme/widget/commit/${linkedCommit}`
+        : undefined,
+    )
     expect(
       [...view.shadowRoot!.querySelectorAll('p')]
         .map((paragraph) => paragraph.textContent)

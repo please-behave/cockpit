@@ -148,8 +148,8 @@ function addCase(reviewCase, index, inventories, reportMessage, openPreview) {
             frame,
             () => measureFrame(frame, reviewCase, theme, sample),
           )
-          columns.forEach(([key], index) => {
-            cells[index].textContent = metrics[key]
+          columns.forEach(([key], columnIndex) => {
+            cells[columnIndex].textContent = metrics[key]
           })
           if (report) {
             inventories.push({ id, name, width, theme, ...report })
@@ -219,16 +219,16 @@ function showInventory(reports) {
     const section = add(target, 'details')
     add(section, 'summary', `${category} (${items.length})`)
     const list = add(section, 'ul')
-    for (const { form, example, views } of items.sort(
+    for (const { form: formName, example, views: occurrences } of items.sort(
       (a, b) =>
         a.form.localeCompare(b.form) || a.example.localeCompare(b.example),
     )) {
       const item = add(list, 'li')
-      add(item, 'strong', form)
+      add(item, 'strong', formName)
       item.append(` · ${example}`)
-      const occurrences = add(item, 'ul')
-      for (const [id, { name, frames }] of views) {
-        const row = add(occurrences, 'li')
+      const occurrenceList = add(item, 'ul')
+      for (const [id, { name, frames }] of occurrences) {
+        const row = add(occurrenceList, 'li')
         add(row, 'a', name).href = `#${id}`
         row.append(` (${frames.join(', ')})`)
       }
@@ -236,9 +236,36 @@ function showInventory(reports) {
   }
 }
 
+async function runBatch(batch, progress, update) {
+  const active = new Set(batch)
+  const started = performance.now()
+  const publish = () =>
+    update(
+      progress.complete,
+      progress.total,
+      [...active].map((job) => job.title),
+      Math.floor((performance.now() - started) / 1000),
+    )
+  publish()
+  const timer = setInterval(publish, 1000)
+  try {
+    await Promise.all(
+      batch.map(async (job) => {
+        if (!(await job.run())) {
+          progress.failed += 1
+        }
+        progress.complete += 1
+        active.delete(job)
+        publish()
+      }),
+    )
+  } finally {
+    clearInterval(timer)
+  }
+}
+
 export async function runMeasurements(jobs, update) {
-  let complete = 0
-  let failed = 0
+  const progress = { complete: 0, failed: 0, total: jobs.length }
   const light = jobs.filter((job) => !job.heavy)
   const batches = [
     ...Array.from({ length: Math.ceil(light.length / 8) }, (_, index) =>
@@ -247,33 +274,9 @@ export async function runMeasurements(jobs, update) {
     ...jobs.filter((job) => job.heavy).map((job) => [job]),
   ]
   for (const batch of batches) {
-    const active = new Set(batch)
-    const started = performance.now()
-    const publish = () =>
-      update(
-        complete,
-        jobs.length,
-        [...active].map((job) => job.title),
-        Math.floor((performance.now() - started) / 1000),
-      )
-    publish()
-    const timer = setInterval(publish, 1000)
-    try {
-      await Promise.all(
-        batch.map(async (job) => {
-          if (!(await job.run())) {
-            failed += 1
-          }
-          complete += 1
-          active.delete(job)
-          publish()
-        }),
-      )
-    } finally {
-      clearInterval(timer)
-    }
+    await runBatch(batch, progress, update)
   }
-  return failed
+  return progress.failed
 }
 
 export function showConsole(summary, messages) {

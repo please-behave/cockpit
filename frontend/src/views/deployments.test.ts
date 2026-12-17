@@ -107,8 +107,8 @@ test('shows all pages grouped by target with the worst evidence first', async ()
     ),
   ).toEqual(['ERROR', 'FAIL', 'No evidence', 'PASS'])
   expect(
-    groups.some((group) =>
-      group
+    groups.some((candidate) =>
+      candidate
         .querySelector('th')
         ?.textContent?.includes(
           'github.com/acme/other-infrastructure · production',
@@ -179,7 +179,7 @@ test('shows all pages grouped by target with the worst evidence first', async ()
   ]) {
     const pill = [
       ...grid.querySelectorAll<StatusPill>('td pb-status-pill'),
-    ].find((pill) => pill.status === status)!
+    ].find((candidate) => candidate.status === status)!
     await pill.updateComplete
     expect(pill.shadowRoot?.textContent).toContain(label)
     expect(

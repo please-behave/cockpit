@@ -86,6 +86,10 @@ export class ActivityFeed extends LitElement {
 
   override render() {
     const { entries, failed } = this
+    const empty =
+      failed.length > 0
+        ? nothing
+        : html`<p>No attestations, releases or deployments have been received.</p>`
     return html`
       <pb-widget heading="Recent activity">
         ${
@@ -113,9 +117,7 @@ export class ActivityFeed extends LitElement {
             )}
           </ul>
         `
-            : failed.length > 0
-              ? nothing
-              : html`<p>No attestations, releases or deployments have been received.</p>`
+            : empty
         }
         ${
           failed.length > 0

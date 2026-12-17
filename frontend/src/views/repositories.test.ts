@@ -26,7 +26,7 @@ test('lists all overview entries in name order and sorts within the same data', 
   const overview = respond(
     `${fixtureTargets.repositoryOverview}?include_archived=true`,
   )!.body as RepositoryOverview
-  const listed = overview.repositories.filter((entry) => !entry.archived)
+  const active = overview.repositories.filter((entry) => !entry.archived)
   const fetch = vi.fn(async () => Response.json(overview))
   vi.stubGlobal('fetch', fetch)
   const view = new RepositoriesView()
@@ -51,13 +51,13 @@ test('lists all overview entries in name order and sorts within the same data', 
   expect(initialNames).toEqual(
     initialNames.toSorted((a, b) => a.localeCompare(b)),
   )
-  expect(rows()).toHaveLength(listed.length)
-  expect(listed.some((entry) => entry.last_evidence_at)).toBe(true)
-  expect(listed.some((entry) => !entry.last_evidence_at)).toBe(true)
-  for (const entry of listed) {
+  expect(rows()).toHaveLength(active.length)
+  expect(active.some((entry) => entry.last_evidence_at)).toBe(true)
+  expect(active.some((entry) => !entry.last_evidence_at)).toBe(true)
+  for (const entry of active) {
     const row = rows().find(
-      (row) =>
-        row.querySelector('th a')?.getAttribute('aria-label') ===
+      (candidate) =>
+        candidate.querySelector('th a')?.getAttribute('aria-label') ===
         entry.repository,
     )!
     expect(row.querySelector('th a')?.getAttribute('href')).toBe(
@@ -65,28 +65,29 @@ test('lists all overview entries in name order and sorts within the same data', 
     )
     expect(row.querySelector('.repository-prefix')).toBeNull()
     const evidence = row.cells[2]!
-    if (entry.last_evidence_at) {
-      expect(
-        evidence.querySelector<RelativeTime>('pb-relative-time')!.value,
-      ).toBe(entry.last_evidence_at)
-    } else {
-      expect(evidence.textContent).toBe('—')
-    }
-    if (entry.latest_release) {
-      expect(row.cells[3]!.querySelector('a')?.getAttribute('href')).toBe(
-        releasePath(entry.repository, entry.latest_release.version),
-      )
-    } else {
-      expect(row.cells[3]!.textContent).toBe('—')
-    }
+    const evidenceTime =
+      evidence.querySelector<RelativeTime>('pb-relative-time')
+    expect(
+      entry.last_evidence_at ? evidenceTime?.value : evidence.textContent,
+    ).toBe(entry.last_evidence_at ?? '—')
+    const releaseCell = row.cells[3]!
+    expect(
+      entry.latest_release
+        ? releaseCell.querySelector('a')?.getAttribute('href')
+        : releaseCell.textContent,
+    ).toBe(
+      entry.latest_release
+        ? releasePath(entry.repository, entry.latest_release.version)
+        : '—',
+    )
     expect(
       (
         row.cells[4]!.querySelector('.stamp-value') ?? row.cells[4]!
       ).textContent?.trim(),
     ).toBe(entry.latest_deployment?.name ?? '—')
-    if (entry.latest_deployment) {
-      expect(row.cells[4]!.querySelector('br')).toBeNull()
-    }
+    expect(
+      entry.latest_deployment ? row.cells[4]!.querySelector('br') : null,
+    ).toBeNull()
   }
 
   const buttons = [...root.querySelectorAll<HTMLButtonElement>('thead button')]
@@ -119,7 +120,7 @@ test('lists all overview entries in name order and sorts within the same data', 
     const received = rows().map((row) => {
       const repository = row.querySelector('th a')?.getAttribute('aria-label')
       const entry = overview.repositories.find(
-        (entry) => entry.repository === repository,
+        (candidate) => candidate.repository === repository,
       )!
       const value = entry[fact]
       const date = typeof value === 'string' ? value : value?.received_at

@@ -24,31 +24,28 @@ export function repositoryVerdict(entry: RepositoryOverviewEntry) {
   return html`<pb-status-pill .status=${entry.latest_check?.overall ?? 'No evidence'}></pb-status-pill>`
 }
 
-export function repositoryEvidence(entry: RepositoryOverviewEntry) {
+function checkEvidence(entry: RepositoryOverviewEntry) {
+  const { repository, latest_check: check } = entry
+  return check
+    ? html`<span class="meta"><pb-commit-link .repository=${repository}
+      .commit=${check.commit}></pb-commit-link> · Reported <pb-relative-time .value=${check.received_at}></pb-relative-time></span>`
+    : nothing
+}
+
+function stateEvidence(entry: RepositoryOverviewEntry) {
   const {
     repository,
     state,
     status_token,
-    latest_check: check,
     head,
     pending_since: pendingSince,
-    latest_release: release,
-    latest_deployment: deployment,
   } = entry
   const managedLabel = entry.managed ? nothing : ' · Not managed'
-  return html`
-    ${
-      check
-        ? html`<span class="meta"><pb-commit-link .repository=${repository}
-      .commit=${check.commit}></pb-commit-link> · Reported <pb-relative-time .value=${check.received_at}></pb-relative-time></span>`
-        : nothing
-    }
-    ${
-      head &&
-      !head.direct_evidence &&
-      pendingSince &&
-      (state === 'pending' || state === 'overdue')
-        ? html`
+  return head &&
+    !head.direct_evidence &&
+    pendingSince &&
+    (state === 'pending' || state === 'overdue')
+    ? html`
       <span class="meta ${status_token}">${stateLabels[state]}${
         state === 'overdue'
           ? html` (step ${counted(entry.overdue_step, 'of')} ${entry.overdue_steps})`
@@ -57,11 +54,17 @@ export function repositoryEvidence(entry: RepositoryOverviewEntry) {
         · head <pb-commit-link .repository=${repository} .commit=${head.commit}></pb-commit-link>
         · awaiting evidence for <pb-relative-time duration .value=${pendingSince}></pb-relative-time>
         · ${counted(entry.observed_heads_since_evidence, `observed ${entry.observed_heads_since_evidence === 1 ? 'head' : 'heads'} since evidence`)}${managedLabel}</span>`
-        : html`<span class="meta">${stateLabels[state]}${managedLabel}</span>`
-    }
-    ${
-      release || deployment
-        ? html`<div class="meta facts">
+    : html`<span class="meta">${stateLabels[state]}${managedLabel}</span>`
+}
+
+function releaseAndDeployment(entry: RepositoryOverviewEntry) {
+  const {
+    repository,
+    latest_release: release,
+    latest_deployment: deployment,
+  } = entry
+  return release || deployment
+    ? html`<div class="meta facts">
       ${
         release
           ? html`Release <a class="release-link" data-route
@@ -76,7 +79,13 @@ export function repositoryEvidence(entry: RepositoryOverviewEntry) {
           : nothing
       }
     </div>`
-        : nothing
-    }
+    : nothing
+}
+
+export function repositoryEvidence(entry: RepositoryOverviewEntry) {
+  return html`
+    ${checkEvidence(entry)}
+    ${stateEvidence(entry)}
+    ${releaseAndDeployment(entry)}
   `
 }

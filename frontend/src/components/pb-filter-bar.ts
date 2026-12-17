@@ -312,32 +312,38 @@ export class FilterBar extends LitElement {
       return
     }
     if (key === 'Backspace' && !this.draft) {
-      const { chips } = readFilters(this.search, this.fields)
-      if (chips.length > 0) {
-        event.preventDefault()
-        this.removeChip(chips.length - 1)
-      }
+      this.removeLastChip(event)
       return
     }
     if (
       key === 'Enter' ||
       (key === ' ' && this.input?.selectionStart === this.draft.length)
     ) {
-      const active = this.menu?.active ?? -1
-      const selected =
-        active >= 0 && key === 'Enter'
-          ? this.suggestions().at(active)
-          : undefined
-      if (selected) {
-        event.preventDefault()
-        this.select(selected)
-        return
-      }
-      const typed = this.typedChip()
-      if (typed) {
-        event.preventDefault()
-        this.confirm(typed.chip, typed.prefix)
-      }
+      this.acceptDraft(event, key)
+    }
+  }
+
+  private removeLastChip(event: KeyboardEvent) {
+    const { chips } = readFilters(this.search, this.fields)
+    if (chips.length > 0) {
+      event.preventDefault()
+      this.removeChip(chips.length - 1)
+    }
+  }
+
+  private acceptDraft(event: KeyboardEvent, key: string) {
+    const active = this.menu?.active ?? -1
+    const selected =
+      active >= 0 && key === 'Enter' ? this.suggestions().at(active) : undefined
+    if (selected) {
+      event.preventDefault()
+      this.select(selected)
+      return
+    }
+    const typed = this.typedChip()
+    if (typed) {
+      event.preventDefault()
+      this.confirm(typed.chip, typed.prefix)
     }
   }
 

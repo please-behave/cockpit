@@ -58,6 +58,27 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined
 }
 
+function statementEntry(
+  key: string,
+  item: unknown,
+): (string | TemplateResult)[] {
+  if (!item || typeof item !== 'object') {
+    return []
+  }
+  const record = item as Record<string, unknown>
+  const isCondition = key === 'conditions'
+  const statement = text(isCondition ? record.statement : record.description)
+  if (!statement) {
+    return []
+  }
+  const reason = text(isCondition ? record.rationale : record.owner)
+  return [
+    html`${statement}${
+      reason ? html`<div>${isCondition ? '' : 'Rule '}${reason}</div>` : nothing
+    }`,
+  ]
+}
+
 function knowledgeEntries(
   key: string,
   value: unknown,
@@ -67,24 +88,7 @@ function knowledgeEntries(
   }
   return value.flatMap((item): (string | TemplateResult)[] => {
     if (key === 'conditions' || key === 'out_of_scope') {
-      if (!item || typeof item !== 'object') {
-        return []
-      }
-      const statement = text(
-        key === 'conditions' ? item.statement : item.description,
-      )
-      if (!statement) {
-        return []
-      }
-      const reason =
-        key === 'conditions' ? text(item.rationale) : text(item.owner)
-      return [
-        html`${statement}${
-          reason
-            ? html`<div>${key === 'out_of_scope' ? 'Rule ' : ''}${reason}</div>`
-            : nothing
-        }`,
-      ]
+      return statementEntry(key, item)
     }
     const entry = text(item)
     return entry ? [entry] : []
@@ -258,7 +262,7 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
   declare search: string
   declare requestedVersion: string | null
   declare origin?: AttestationOrigin
-  private positioned: boolean = false
+  private positioned = false
 
   protected override read(signal: AbortSignal) {
     return registeredVersions(new URLSearchParams(this.search), signal)

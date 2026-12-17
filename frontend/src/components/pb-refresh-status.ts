@@ -169,7 +169,7 @@ export class RefreshStatus extends LitElement {
   }
 
   protected override updated(changed: PropertyValues<this>) {
-    const root = this.shadowRoot!
+    const root = this.renderRoot as ShadowRoot
     if (
       !(
         (changed.has('cycleStart') || changed.has('interval')) &&

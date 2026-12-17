@@ -11,4 +11,8 @@ if (!response.ok) {
 const overview = (await response.json()) as RepositoryOverview
 const widget = new NeedsAttention()
 widget.repositories = overview.repositories
-document.querySelector('main')!.append(widget)
+const main = document.querySelector('main')
+if (!main) {
+  throw new Error('The preview page has no main element')
+}
+main.append(widget)

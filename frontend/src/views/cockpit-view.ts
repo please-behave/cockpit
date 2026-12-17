@@ -109,8 +109,8 @@ export abstract class CockpitView<T = never> extends LitElement {
   private request: AbortController | undefined
   private data: T | undefined
   private error: ApiError | undefined
-  private refreshing: boolean = false
-  private stale: boolean = false
+  private refreshing = false
+  private stale = false
   private updatedAt?: Date
   private timer: number | undefined
   private hiddenSince: number | undefined

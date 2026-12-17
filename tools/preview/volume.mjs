@@ -108,7 +108,12 @@ function random(seed) {
 const between = (rng, min, max) => min + Math.floor(rng() * (max - min + 1))
 const hex = (rng, length) =>
   Array.from({ length }, () => between(rng, 0, 15).toString(16)).join('')
-const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+const compare = (a, b) => {
+  if (a < b) {
+    return -1
+  }
+  return a > b ? 1 : 0
+}
 const uuid = (number) =>
   `00000000-0000-4000-8000-${number.toString(16).padStart(12, '0')}`
 const iso = (time) => new Date(time).toISOString()
@@ -329,6 +334,30 @@ function generateDeployments(rng, releases) {
   })
 }
 
+function heartbeatTime(rng, managed, state) {
+  if (!managed || (state === 'unknown' && rng() < 0.5)) {
+    return null
+  }
+  if (state === 'unknown') {
+    return baseTime - 2 * 86_400_000
+  }
+  return baseTime - (state === 'pending' ? 25 : 5) * minute
+}
+
+function waitingMinutes(rng, state) {
+  if (state === 'pending') {
+    return 10
+  }
+  return rng() < 0.3 ? 8 * 24 * 60 : 150
+}
+
+function headsSinceEvidence(state) {
+  if (state === 'overdue') {
+    return 2
+  }
+  return state === 'current' ? 0 : 1
+}
+
 function overviewEntry(
   rng,
   { repository, kind, overall },
@@ -349,14 +378,8 @@ function overviewEntry(
           received_at: attestation.received_at,
         }
       : null
-  const heartbeat =
-    !managed || (state === 'unknown' && rng() < 0.5)
-      ? null
-      : state === 'unknown'
-        ? baseTime - 2 * 86_400_000
-        : baseTime - (state === 'pending' ? 25 : 5) * minute
-  const minutesWaiting =
-    state === 'pending' ? 10 : rng() < 0.3 ? 8 * 24 * 60 : 150
+  const heartbeat = heartbeatTime(rng, managed, state)
+  const minutesWaiting = waitingMinutes(rng, state)
   const observedAt = iso(baseTime - minutesWaiting * minute)
   const step = state === 'overdue' ? between(rng, 1, 4) : null
   return {
@@ -382,8 +405,7 @@ function overviewEntry(
     pending_age_seconds: waiting ? minutesWaiting * 60 : null,
     overdue_step: step,
     overdue_steps: step ? 4 : null,
-    observed_heads_since_evidence:
-      state === 'overdue' ? 2 : state === 'current' ? 0 : 1,
+    observed_heads_since_evidence: headsSinceEvidence(state),
     last_evidence_at: check?.received_at ?? null,
     latest_release: latestRelease
       ? {
