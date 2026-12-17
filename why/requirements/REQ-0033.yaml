@@ -7,7 +7,15 @@ description: >-
   shortened name of REQ-0017 and the full canonical name below it. An exact
   github.com/<owner>/<name> value under DEC-0011 links to that repository in
   a new tab, with the external-link icon and an accessible name that announces
-  the new tab. Other values appear as plain text. The full name wraps within
+  the new tab. Other values appear as plain text. Next to that link a link
+  "CODEOWNERS" with the external-link icon opens the repository's ownership
+  file from the overview entry's `ownership_file` (CON-0014) on GitHub, built
+  under DEC-0011 on the branch the entry reports for its head, else on `HEAD`.
+  It appears only when `ownership_file` is one of `.github/CODEOWNERS`,
+  `CODEOWNERS` or `docs/CODEOWNERS` and the repository value is verified; a
+  `null` or absent path, which also means not reported yet, and any other value
+  show nothing, and the page never claims a file is missing. The cockpit does
+  not parse the file. The full name wraps within
   the available width. Existing /releases/repository addresses open the same
   repository page. Its header, with the status chips and the Archived chip,
   follows REQ-0042 and answers whether the repository is in order and why not.

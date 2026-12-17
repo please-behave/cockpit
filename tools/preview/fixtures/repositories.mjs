@@ -1,4 +1,4 @@
-import { compare, longOwner, ruleSource, sha, uuid } from './base.mjs'
+import { compare, longName, longOwner, ruleSource, sha, uuid } from './base.mjs'
 import {
   currentDeployments,
   latestReleases,
@@ -216,6 +216,18 @@ function waitingMinutesFor(state, step) {
   return step === 4 ? 8 * 24 * 60 : 150
 }
 
+// The CODEOWNERS path of the overview entry: each reported path, null for none or not reported yet,
+// and a path on a repository whose value cannot be verified. Other entries carry no field.
+const ownershipFiles = {
+  'github.com/acme/return-navigation': '.github/CODEOWNERS',
+  'github.com/acme/widget': 'CODEOWNERS',
+  'github.com/acme/gadget': 'docs/CODEOWNERS',
+  'github.com/acme/never-synced': 'CODEOWNERS',
+  'github.com/acme/no-records': null,
+  [`github.com/${longOwner}/${longName}`]: 'docs/CODEOWNERS',
+  'gitlab.com/acme/elsewhere': '.github/CODEOWNERS',
+}
+
 function monitoringFields(repository) {
   const monitoring = monitoringModes[repository] ?? 'full'
   const monitored = monitoring !== 'full'
@@ -271,6 +283,9 @@ export function repositoryEntry([repository, state, overall, step], index) {
     viewer_administers: viewerPermission(repository) === 'admin',
     viewer_permission: viewerPermission(repository),
     viewer_administers_owner: repository === unpolicedAdministeredRepository,
+    ...(repository in ownershipFiles
+      ? { ownership_file: ownershipFiles[repository] }
+      : {}),
     policy: policySummaries[repository] ?? null,
     policy_next: policyNexts[repository] ?? null,
     state,

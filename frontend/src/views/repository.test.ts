@@ -667,6 +667,55 @@ test('links the long canonical GitHub path', async () => {
   )
 })
 
+function ownershipLink(root: ShadowRoot) {
+  return root.querySelector<HTMLAnchorElement>('.canonical a.ownership')
+}
+
+test.each([
+  ['github.com/acme/return-navigation', '.github/CODEOWNERS'],
+  ['github.com/acme/widget', 'CODEOWNERS'],
+  ['github.com/acme/gadget', 'docs/CODEOWNERS'],
+])('links the CODEOWNERS file of %s', async (name, path) => {
+  const { root } = await open(repositoryPath(name))
+  const branch = (
+    respond('/v1/repositories/overview')!.body as {
+      repositories: { repository: string; head: { branch: string } | null }[]
+    }
+  ).repositories.find((entry) => entry.repository === name)!.head!.branch
+  const link = ownershipLink(root)!
+  expect(link.getAttribute('href')).toBe(
+    `https://${name}/blob/${branch}/${path}`,
+  )
+  expect(link.target).toBe('_blank')
+  expect(link.rel).toBe('noopener noreferrer')
+  expect(link.getAttribute('aria-label')).toBe(
+    'CODEOWNERS file on GitHub (opens in a new tab)',
+  )
+  expect(link.textContent?.trim()).toBe('CODEOWNERS')
+  expect(link.querySelector('pb-icon')?.getAttribute('name')).toBe(
+    'external-link',
+  )
+})
+
+test('links the CODEOWNERS file at HEAD when the entry reports no head', async () => {
+  const { root } = await open(repositoryPath('github.com/acme/never-synced'))
+  expect(ownershipLink(root)?.getAttribute('href')).toBe(
+    'https://github.com/acme/never-synced/blob/HEAD/CODEOWNERS',
+  )
+})
+
+test.each([
+  ['a null path', 'github.com/acme/no-records'],
+  ['an absent value', 'github.com/acme/policy-met'],
+  ['an unverified repository', 'gitlab.com/acme/elsewhere'],
+])('shows no CODEOWNERS link for %s', async (_case, name) => {
+  const { root } = await open(repositoryPath(name))
+  expect(ownershipLink(root)).toBeNull()
+  expect(root.querySelector('.canonical')?.textContent).not.toContain(
+    'CODEOWNERS',
+  )
+})
+
 test('leaves repository names from other hosts and names with markup as plain text', async () => {
   const summaries = respond('/v1/attestations?limit=200')!.body as Summary[]
   const markup = summaries.find((summary) =>

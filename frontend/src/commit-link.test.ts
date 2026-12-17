@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest'
-import { commitUrl, githubRepositoryUrl, ruleSourceLinks } from './commit-link'
+import {
+  commitUrl,
+  githubRepositoryUrl,
+  ownershipFileUrl,
+  ruleSourceLinks,
+} from './commit-link'
 
 // @verifies REQ-0020.
 test.each([
@@ -89,4 +94,37 @@ test('builds no link for a source outside GitHub', () => {
   expect(ruleSourceLinks('gitlab.com/acme/widget', 'checks', commit)).toEqual(
     {},
   )
+})
+
+// @verifies REQ-0033.
+test.each([
+  ['main', '.github/CODEOWNERS', 'main/.github/CODEOWNERS'],
+  ['main', 'CODEOWNERS', 'main/CODEOWNERS'],
+  ['main', 'docs/CODEOWNERS', 'main/docs/CODEOWNERS'],
+  ['release/1.x', 'CODEOWNERS', 'release/1.x/CODEOWNERS'],
+  ['a b#c', 'CODEOWNERS', 'HEAD/CODEOWNERS'],
+  ['café', 'CODEOWNERS', 'caf%C3%A9/CODEOWNERS'],
+  [undefined, 'CODEOWNERS', 'HEAD/CODEOWNERS'],
+  ['', 'CODEOWNERS', 'HEAD/CODEOWNERS'],
+  ['../x', 'CODEOWNERS', 'HEAD/CODEOWNERS'],
+])('builds the ownership file target for branch %j', (branch, path, tail) => {
+  expect(ownershipFileUrl('github.com/a-b/c_d.e', branch, path)).toBe(
+    `https://github.com/a-b/c_d.e/blob/${tail}`,
+  )
+})
+
+// @verifies REQ-0033.
+test.each([
+  ['github.com/acme/widget', null],
+  ['github.com/acme/widget', undefined],
+  ['github.com/acme/widget', ''],
+  ['github.com/acme/widget', 'OWNERS'],
+  ['github.com/acme/widget', '../CODEOWNERS'],
+  ['github.com/acme/widget', '.github/CODEOWNERS/'],
+  ['github.com/acme/widget', 'docs/../CODEOWNERS'],
+  ['gitlab.com/acme/widget', 'CODEOWNERS'],
+  ['github.com/acme/widget/extra', 'CODEOWNERS'],
+  ['github.com/acme/..', 'CODEOWNERS'],
+])('builds no ownership file target for %j and path %j', (repository, path) => {
+  expect(ownershipFileUrl(repository, 'main', path)).toBeUndefined()
 })

@@ -63,6 +63,7 @@
         "viewer_administers": { "type": "boolean" },
         "viewer_permission": { "enum": ["pull", "triage", "push", "maintain", "admin", null] },
         "viewer_administers_owner": { "type": "boolean" },
+        "ownership_file": { "enum": [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS", null] },
         "policy": { "anyOf": [{ "$ref": "#/$defs/policy" }, { "type": "null" }] },
         "policy_next": { "anyOf": [{ "$ref": "#/$defs/policy_next" }, { "type": "null" }] }
       }

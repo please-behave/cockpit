@@ -16,6 +16,10 @@ REQ-0062. An entry may carry
 `viewer_administers_owner`, whether the viewer administers the owner of its
 repository; the Cockpit links the organization policies page for it under
 REQ-0046. An entry may carry
+`ownership_file`, the repository-relative path of its CODEOWNERS file on the default
+branch (`.github/CODEOWNERS`, `CODEOWNERS` or `docs/CODEOWNERS`), `null` when
+there is none or none has been reported yet; the repository page links it
+under REQ-0033 and DEC-0011 and nothing else is derived from it. An entry may carry
 `policy`, the ledger's summary against the governance policies bound to its
 owner: `null` when no Rule Set is in force, otherwise the worst `outcome` and
 the `reasons` (Rule Set and outcome) of each required set that is not met; a

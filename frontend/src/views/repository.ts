@@ -22,7 +22,7 @@ import {
   type RepositoryOverviewEntry,
   type Summary,
 } from '../api/client'
-import { githubRepositoryUrl } from '../commit-link'
+import { githubRepositoryUrl, ownershipFileUrl } from '../commit-link'
 import '../components/pb-badge'
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
@@ -316,6 +316,11 @@ export class RepositoryView extends CockpitView<RepositoryData> {
 
   protected override headingExtra(data?: RepositoryData) {
     const url = githubRepositoryUrl(this.repository)
+    const ownershipUrl = ownershipFileUrl(
+      this.repository,
+      data?.entry?.head?.branch,
+      data?.entry?.ownership_file,
+    )
     return html`${
       data?.entry?.archived
         ? html`<pb-badge tone="neutral">Archived</pb-badge>`
@@ -326,6 +331,12 @@ export class RepositoryView extends CockpitView<RepositoryData> {
           ? html`<a href=${url} target="_blank" rel="noopener noreferrer">${this.repository}
               <pb-icon name="external-link"></pb-icon><span class="assistive">(opens in a new tab)</span></a>`
           : this.repository
+      }${
+        ownershipUrl
+          ? html` <a class="ownership" href=${ownershipUrl} target="_blank" rel="noopener noreferrer"
+              aria-label="CODEOWNERS file on GitHub (opens in a new tab)">CODEOWNERS
+              <pb-icon name="external-link"></pb-icon></a>`
+          : nothing
       }</p>
       ${
         data?.entry?.viewer_administers

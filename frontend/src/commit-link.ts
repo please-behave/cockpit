@@ -33,6 +33,30 @@ export function commitUrl(
   return url && commitId.test(commit) ? `${url}/commit/${commit}` : undefined
 }
 
+const ownershipFiles = new Set([
+  '.github/CODEOWNERS',
+  'CODEOWNERS',
+  'docs/CODEOWNERS',
+])
+
+/**
+ * The ownership file of a verified repository on its default branch. The
+ * branch is the one the overview entry reports for its head; without one the
+ * target names `HEAD`. Only the paths of the overview contract yield a target.
+ */
+export function ownershipFileUrl(
+  repositoryValue: string,
+  branch: string | undefined,
+  path: string | null | undefined,
+): string | undefined {
+  const url = githubRepositoryUrl(repositoryValue)
+  if (!(url && path && ownershipFiles.has(path))) {
+    return undefined
+  }
+  const ref = (branch && repositoryRelativePath(branch)) || 'HEAD'
+  return `${url}/blob/${ref}/${repositoryRelativePath(path)}`
+}
+
 export interface RuleSourceLinks {
   repository?: string
   directory?: string

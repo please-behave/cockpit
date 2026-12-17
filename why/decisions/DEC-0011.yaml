@@ -7,7 +7,8 @@ decision: >-
   A shared function builds GitHub repository targets only from values of the
   exact form github.com/<owner>/<name>. The repository page uses that target
   for its canonical name, and a commit link adds a hexadecimal commit identifier
-  to it. Values that fail these checks appear as plain text. These external
+  to it; the same function builds the target of a repository's ownership file
+  from its verified path and branch (REQ-0033). Values that fail these checks appear as plain text. These external
   links open in a new tab without referrer or opener. Wherever a commit is
   shown with its repository, the hash opens the commit page of REQ-0037 and a
   separate control next to it opens the commit on GitHub. The control carries
