@@ -109,6 +109,11 @@ description: >-
   shows the reached and total configured steps. When no repository needs
   attention, the widget shows an all-clear message and the number checked.
 
+  The scope of REQ-0062 narrows the health counts, the exceptions, Needs
+  attention, the Repository map and Recent activity to the repositories of the
+  selected scope; the stale sync notice keeps covering the whole overview and
+  the control stands above the widgets.
+
   The Repository map presents chips for repository identities in wrapping
   lists grouped by the owner segment of the repository identifier. Each
   named organization has a heading below the map heading. When the overview

@@ -24,7 +24,8 @@ description: >-
   included. The shared filter bar of REQ-0036 searches the repository name as
   the viewer types in the browser over the loaded overview and offers the
   filters status, health, policy, organization, monitoring, archived,
-  assignment and outcome. Status matches
+  assignment and outcome. The scope of REQ-0062 narrows the rows before these
+  filters apply and is no chip. Status matches
   the derived state of the ledger's status ladder. Health matches failed, warning,
   not-run, exception or passed using the dashboard derivation of REQ-0019,
   where the exception is defined. Policy matches "Violates a stage in force", a policy finding of REQ-0019,

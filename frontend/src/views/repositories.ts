@@ -25,6 +25,7 @@ import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
 import '../components/pb-relative-time'
+import '../components/pb-scope-switch'
 import { counted } from '../line-breaks'
 import { ownerName, shortName } from '../components/pb-short-name'
 import { outcomeLabel } from '../components/pb-status-pill'
@@ -40,6 +41,7 @@ import {
   type DashboardHealth,
   type PolicyState,
 } from '../repository-health'
+import { chooseScope, currentScope, inScope, watchScope } from '../scope'
 import { CockpitView } from './cockpit-view'
 import { outcomeLabels, policyLabel } from './policy-source'
 import { noOrganization, parseAssignment, releasePath } from './router'
@@ -52,6 +54,7 @@ interface RepositoryRow extends DataTableRow {
   policy: PolicyState | undefined
   organization: string
   archived: boolean
+  mine: boolean
   statusRank: number
   evidenceAt: number
   releasedAt: number
@@ -217,6 +220,7 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
     policy: policyState(entry),
     organization: ownerName(repository) || noOrganization,
     archived: entry.archived,
+    mine: inScope(entry, 'mine'),
     filters: {
       status: { value: entry.state, label: stateLabels[entry.state] },
     },
@@ -254,12 +258,24 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
     CockpitView.styles as CSSResult,
     css`
       @layer components {
+        pb-scope-switch { margin-block-end: var(--space-3); }
         pb-filter-bar { margin-block-end: var(--space-4); }
       }
     `,
   ]
 
   protected override readonly refreshable = true
+  private unwatchScope?: () => void
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.unwatchScope = watchScope(() => this.requestUpdate())
+  }
+
+  override disconnectedCallback() {
+    this.unwatchScope?.()
+    super.disconnectedCallback()
+  }
 
   constructor() {
     super()
@@ -296,6 +312,21 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
     return repositories.map(repositoryRow).sort(compareNames)
   }
 
+  private table(scopedCount: number, matching: RepositoryRow[]) {
+    if (scopedCount === 0) {
+      return html`<pb-empty-state heading="No repositories of yours"
+        message="You have no repository with at least push access in the overview.">
+        <button type="button" @click=${() => chooseScope('all')}>Show all repositories</button>
+      </pb-empty-state>`
+    }
+    if (matching.length === 0) {
+      return html`<pb-empty-state heading="No matching repositories"
+        message="Try changing the filters."></pb-empty-state>`
+    }
+    return html`<pb-data-table label="Repositories" hide-caption
+      name="repositories" .columns=${columns} .rows=${matching} row-header-column="0"></pb-data-table>`
+  }
+
   protected override content(rows?: RepositoryRow[]) {
     if (rows === undefined) {
       return html`${nothing}`
@@ -305,7 +336,9 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
       return html`<pb-empty-state heading="No repositories"
         message="The repository overview is empty."></pb-empty-state>`
     }
-    const matching = filterRows(rows, search)
+    const scope = currentScope()
+    const scoped = rows.filter((row) => scope === 'all' || row.mine)
+    const matching = filterRows(scoped, search)
     const organizations = [
       ...new Set(rows.map(({ organization }) => organization)),
     ].sort(compareText)
@@ -314,13 +347,9 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
         ? { ...field, values: organizations }
         : field,
     )
-    const table =
-      matching.length === 0
-        ? html`<pb-empty-state heading="No matching repositories"
-            message="Try changing the filters."></pb-empty-state>`
-        : html`<pb-data-table label="Repositories" hide-caption
-            name="repositories" .columns=${columns} .rows=${matching} row-header-column="0"></pb-data-table>`
+    const table = this.table(scoped.length, matching)
     return html`
+      <pb-scope-switch></pb-scope-switch>
       <pb-filter-bar label="Search and filter repositories" .fields=${fields}
         .search=${search}></pb-filter-bar>
       ${table}

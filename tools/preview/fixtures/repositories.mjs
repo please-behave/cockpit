@@ -36,6 +36,21 @@ const monitoringModes = {
   ),
 }
 
+// The level of the viewer on repositories that do not grant administration; every other
+// entry is administered. The mapping covers every level and no stored access (null).
+export const viewerPermissions = {
+  [readOnlyRepository]: 'pull',
+  'github.com/acme/policy-outdated': 'pull',
+  'github.com/acme/policy-failing': 'triage',
+  'github.com/acme/policy-met': 'push',
+  'github.com/acme/policy-missing': 'maintain',
+  'gitlab.com/acme/elsewhere': null,
+  'github.com/acme/never-synced': null,
+}
+
+export const viewerPermission = (repository) =>
+  repository in viewerPermissions ? viewerPermissions[repository] : 'admin'
+
 export const daysAhead = (days) =>
   new Date(overviewNow + days * 86_400_000).toISOString().slice(0, 10)
 
@@ -253,7 +268,8 @@ export function repositoryEntry([repository, state, overall, step], index) {
     managed,
     platform: managed ? 'github' : null,
     archived: repository === archivedRepository,
-    viewer_administers: repository !== readOnlyRepository,
+    viewer_administers: viewerPermission(repository) === 'admin',
+    viewer_permission: viewerPermission(repository),
     viewer_administers_owner: repository === unpolicedAdministeredRepository,
     policy: policySummaries[repository] ?? null,
     policy_next: policyNexts[repository] ?? null,

@@ -25,6 +25,8 @@ files:
   - frontend/src/needs-attention-preview.ts
   - frontend/src/refresh-interval.ts
   - frontend/src/reported-attestation.ts
+  - frontend/src/scope.ts
+  - frontend/src/components/pb-scope-switch.ts
   - frontend/src/repository-health.ts
   - frontend/src/repository-map-preview.ts
   - frontend/src/views/cockpit-view.ts
@@ -57,3 +59,4 @@ requirements:
   - REQ-0028
   - REQ-0037
   - REQ-0046
+  - REQ-0062

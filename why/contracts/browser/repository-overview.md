@@ -8,6 +8,11 @@ The ledger supplies the oldest covering sync completion, repository states
 observed heads and latest reported checks. Every entry carries `archived` and
 the `monitoring` mode with its metadata and `viewer_administers`, whether the
 signed-in viewer administers the repository (REQ-0044). An entry may carry
+`viewer_permission`, the highest level the stored access lists for the viewer
+(`pull`, `triage`, `push`, `maintain` or `admin`), `null` when no current stored
+access lists them and for a repository marked gone (ledger:CON-0024); the
+Cockpit preserves it and computes nothing from it except the scope of
+REQ-0062. An entry may carry
 `viewer_administers_owner`, whether the viewer administers the owner of its
 repository; the Cockpit links the organization policies page for it under
 REQ-0046. An entry may carry

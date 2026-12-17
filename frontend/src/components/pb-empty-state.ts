@@ -19,7 +19,7 @@ export class EmptyState extends LitElement {
   }
 
   override render() {
-    return html`<div class="panel"><h2>${this.heading}</h2><p>${this.message}</p></div>`
+    return html`<div class="panel"><h2>${this.heading}</h2><p>${this.message}</p><slot></slot></div>`
   }
 }
 

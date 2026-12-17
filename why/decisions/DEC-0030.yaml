@@ -1,0 +1,23 @@
+id: DEC-0030
+name: Keep the Repository Scope in the Browser
+context: >-
+  Viewers can narrow the dashboard and the repository list to the
+  repositories they are responsible for. The choice is the same for every
+  viewer who makes it and changes no stored fact: it decides only what one
+  browser shows. The ledger makes the viewer's level readable on every
+  overview entry (CON-0014), so the narrowing needs no further read.
+decision: >-
+  What changes the truth for others or must be auditable belongs in the
+  ledger; personal presentation does not. The scope is personal presentation.
+  It is the value `mine` under one localStorage key, and its absence means
+  All, as for the theme (DEC-0015). The key holds no viewer ID, the choice is
+  not part of the URL and no request carries it. The browser filters the
+  overview it has loaded. Every storage access tolerates failure. The scope
+  starts in browser storage; an own store follows only if persistence across
+  devices becomes a real need.
+rationale: >-
+  A stored preference needs no server state, no new contract and no audit
+  trail, and the browser filter keeps counts, lists and maps consistent with
+  one loaded overview. Keeping the viewer out of the key and the choice out of
+  the URL leaves nothing to leak through shared links, logs or the storage of
+  another user of the same browser profile.

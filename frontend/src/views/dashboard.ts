@@ -32,8 +32,10 @@ import '../components/pb-needs-attention'
 import '../components/pb-repository-map'
 import '../components/pb-stat-tile'
 import '../components/pb-relative-time'
+import '../components/pb-scope-switch'
 import '../components/pb-widget'
 import { countedHealths, type RepositoryHealth } from '../repository-health'
+import { chooseScope, currentScope, inScope, watchScope } from '../scope'
 import { CockpitView } from './cockpit-view'
 import { repositoryListPath } from './router'
 
@@ -106,6 +108,17 @@ export class DashboardView extends CockpitView<DashboardData> {
   }
 
   private readonly recent = new Map<ActivityKind, ActivityEntry[]>()
+  private unwatchScope?: () => void
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.unwatchScope = watchScope(() => this.requestUpdate())
+  }
+
+  override disconnectedCallback() {
+    this.unwatchScope?.()
+    super.disconnectedCallback()
+  }
 
   protected override async read(signal: AbortSignal): Promise<DashboardData> {
     const [overview, completed, activity] = await Promise.all([
@@ -185,16 +198,20 @@ export class DashboardView extends CockpitView<DashboardData> {
       return html``
     }
     const { setsByRepository, activityFailed } = data
-    const repositories = data.repositories.filter(
+    const scope = currentScope()
+    const scoped = data.repositories.filter((entry) => inScope(entry, scope))
+    const repositories = scoped.filter(
       ({ monitoring }) => monitoring !== 'ignored',
     )
-    const ignored = new Set(
+    const hidden = new Set(
       data.repositories
-        .filter(({ monitoring }) => monitoring === 'ignored')
+        .filter(
+          (entry) => entry.monitoring === 'ignored' || !inScope(entry, scope),
+        )
         .map(({ repository }) => repository),
     )
     const activity = data.activity.filter(
-      ({ repository }) => !ignored.has(repository),
+      ({ repository }) => !hidden.has(repository),
     )
     const requested = new URLSearchParams(this.search).get('status')
     const filter = statuses.find((status) => status === requested)
@@ -222,21 +239,33 @@ export class DashboardView extends CockpitView<DashboardData> {
       ${hasStaleSync ? nothing : sync}
     </pb-widget>`
 
+    const switcher = html`<pb-scope-switch></pb-scope-switch>`
     if (repositories.length === 0) {
       return html`<div class="widget-column">
+        ${switcher}
         ${health}
-        <pb-empty-state heading="No repositories"
-          message="The ledger has no repositories to show."></pb-empty-state>
+        ${
+          scope === 'mine'
+            ? html`<pb-empty-state heading="No repositories of yours"
+          message="You have no repository with at least push access in the overview.">
+          <button type="button" @click=${() => chooseScope('all')}>Show all repositories</button>
+        </pb-empty-state>`
+            : html`<pb-empty-state heading="No repositories"
+          message="The ledger has no repositories to show."></pb-empty-state>`
+        }
       </div>`
     }
 
     return html`
+      <div class="widget-column">
+      ${switcher}
       <div class="widgets">
         ${health}
         <pb-needs-attention .repositories=${repositories}></pb-needs-attention>
         <pb-activity-feed .entries=${activity} .failed=${activityFailed}></pb-activity-feed>
         <pb-repository-map .repositories=${repositories} .overview=${data.repositories} .filter=${filter} .setsByRepository=${setsByRepository}
           .link=${clearFilter}></pb-repository-map>
+      </div>
       </div>
     `
   }

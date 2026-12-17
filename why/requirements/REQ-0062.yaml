@@ -1,0 +1,26 @@
+id: REQ-0062
+name: Repository Scope
+area: operations
+description: >-
+  The dashboard and the repository list offer the control "All repositories"
+  and "My repositories" with one shared state, All by default. It states its
+  rule, that My repositories are those where the viewer has at least push
+  access, in an accessible description. My repositories keeps the overview
+  entries whose viewer_permission of CON-0014 is push, maintain or admin; pull,
+  triage, null and an absent field are not mine. The browser filters the
+  overview it has loaded and computes nothing else from the field. On the
+  dashboard the scope applies to the Repository health counts, Needs
+  attention, the Repository map and Recent activity of those repositories; the
+  stale sync notice keeps covering the whole overview. On the repository list
+  it combines with the filter chips of REQ-0036 and is not a chip. My
+  repositories without a matching repository shows an explicit empty state
+  that names the minimum level, at least push, and offers to switch back to
+  All. The choice is stored under one localStorage key whose value mine means
+  My repositories and whose absence means All; it survives a reload and a new
+  tab, contains no viewer ID, appears in no URL, request or log line, and a
+  browser that blocks storage keeps the page working with All (DEC-0030).
+rationale: >-
+  Viewers who are responsible for a part of a large inventory see their
+  repositories first without losing access to the rest.
+decisions:
+  - DEC-0030
