@@ -180,6 +180,11 @@ export class CockpitAppShell extends LitElement {
       @media (max-width: 20rem) {
         footer span { flex-basis: 100%; }
       }
+
+      @media print {
+        header, .toolbar, footer, .back-to-top { display: none; }
+        main { max-inline-size: none; padding: 0; }
+      }
     }
 
     @layer utilities {
@@ -278,6 +283,8 @@ export class CockpitAppShell extends LitElement {
       'deployments',
       'rules',
       'repository',
+      'reports',
+      'report',
     ].includes(this.currentView)
     return html`
       <a class="skip-link" href="#main-content" @click=${this.skipToMain}>Skip to content</a>
@@ -303,6 +310,9 @@ export class CockpitAppShell extends LitElement {
               </pb-nav-tab>
               <pb-nav-tab href="/rules" label="Rules" .active=${['rules', 'rule', 'rule-set'].includes(this.currentView)}>
                 <pb-icon name="rules"></pb-icon>
+              </pb-nav-tab>
+              <pb-nav-tab href="/reports" label="Reports" .active=${['reports', 'report'].includes(this.currentView)}>
+                <pb-icon name="report"></pb-icon>
               </pb-nav-tab>
             </div>
           </nav>

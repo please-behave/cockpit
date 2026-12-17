@@ -952,3 +952,116 @@ export function registeredVersions(
     'rule_not_found',
   )
 }
+
+/** The reports of why:DEC-0048. The point in time takes a repository and a date instead of a scope and a period. */
+export type ReportKind = 'compliance' | 'violations' | 'exemptions'
+
+export interface ReportDay {
+  date: string
+  without_history: number
+  statuses: Record<RepositoryOverviewEntry['state'], number>
+  verdicts: { pass: number; fail: number; error: number }
+  outcomes: Record<PolicyOutcome, number>
+  monitoring: { lenient: number; ignored: number }
+}
+
+export interface ComplianceReport {
+  repositories: number
+  days: ReportDay[]
+  owners: (PolicyOwner & { repositories: number; days: ReportDay[] })[]
+}
+
+export interface Violation {
+  repository: string
+  set: RuleIdentity
+  start: string
+  end: string | null
+  history_start: boolean
+}
+
+export interface ViolationReport {
+  repositories: number
+  violations: Violation[]
+}
+
+export interface PolicyVersion extends PolicySource {
+  version: string
+}
+
+export type Exemption =
+  | {
+      kind: 'lenient' | 'ignored'
+      repository: string
+      start: string
+      end: string | null
+      note: string
+      actor: string
+      actor_name: string
+    }
+  | {
+      kind: 'waived'
+      repository: string
+      set: RuleIdentity
+      start: string
+      end: string | null
+      history_start: boolean
+      waiver: {
+        reason: string
+        expires: string
+        policy: PolicyVersion
+        sender: string
+      } | null
+    }
+
+export interface ExemptionReport {
+  repositories: number
+  exemptions: Exemption[]
+}
+
+export interface PointInTimeReport {
+  repositories: 0 | 1
+  history: boolean
+  status: {
+    state: RepositoryOverviewEntry['state']
+    verdict: Overall | null
+    step: number | null
+  } | null
+  monitoring: { mode: 'lenient' | 'ignored'; note: string } | null
+  policies: (PolicyVersion & { classes: string[] })[]
+  sets: {
+    set: RuleIdentity
+    minimum_version: string
+    stage_date: string
+    policy: PolicyVersion
+    assignment: number
+    waiver: { reason: string; expires: string } | null
+    outcome: PolicyOutcome | 'not_required' | null
+  }[]
+}
+
+interface ReportResponses {
+  compliance: ComplianceReport
+  violations: ViolationReport
+  exemptions: ExemptionReport
+}
+
+/** Reads a report for the scope and period in `query`, which the ledger validates. */
+export function report<Kind extends ReportKind>(
+  kind: Kind,
+  query: URLSearchParams,
+  signal: AbortSignal,
+): Promise<ReportResponses[Kind]> {
+  return read(`/v1/reports/${kind}?${query}`, signal, 'invalid_query')
+}
+
+export function pointInTimeReport(
+  repository: string,
+  date: string,
+  signal: AbortSignal,
+): Promise<PointInTimeReport> {
+  return read(
+    `/v1/reports/point-in-time?${new URLSearchParams({ repository, date })}`,
+    signal,
+    'invalid_query',
+  )
+}

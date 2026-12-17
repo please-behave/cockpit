@@ -859,6 +859,124 @@ async fn browser_monitoring_history_preserves_the_ledger_response_and_maps_error
     }
 }
 
+// @verifies REQ-0012, REQ-0013, REQ-0044, REQ-0052.
+#[tokio::test]
+async fn browser_reports_preserve_the_ledger_responses_and_map_errors() {
+    const QUERY: &str = "repository=github.com%2Facme%2Fwidget&from=2026-12-01&to=2026-12-01";
+    const POINT_QUERY: &str = "repository=github.com%2Facme%2Fwidget&date=2026-12-01";
+    let day = json!({
+        "date": "2026-12-01", "without_history": 0,
+        "statuses": {"never_integrated": 0, "unknown": 0, "current": 1, "pending": 0, "overdue": 0},
+        "verdicts": {"pass": 1, "fail": 0, "error": 0},
+        "outcomes": {"met": 1, "failing": 1, "outdated": 0, "missing": 0, "no_evidence": 0, "waived": 0},
+        "monitoring": {"lenient": 0, "ignored": 0}
+    });
+    let set = json!({"source": "github.com/acme/rules", "path": "sets", "id": "baseline"});
+    let reports = [
+        (
+            "/v1/reports/compliance",
+            QUERY,
+            json!({
+                "repositories": 1,
+                "days": [day],
+                "owners": [{
+                    "platform": "github", "host": "github.com", "owner": "acme",
+                    "repositories": 1, "days": [day]
+                }]
+            }),
+        ),
+        (
+            "/v1/reports/violations",
+            QUERY,
+            json!({
+                "repositories": 1,
+                "violations": [{
+                    "repository": "github.com/acme/widget", "set": set,
+                    "start": "2026-12-01T10:00:00Z", "end": null, "history_start": false
+                }]
+            }),
+        ),
+        (
+            "/v1/reports/exemptions",
+            QUERY,
+            json!({
+                "repositories": 1,
+                "exemptions": [{
+                    "kind": "lenient", "repository": "github.com/acme/widget",
+                    "start": "2026-12-01T10:00:00Z", "end": null,
+                    "note": "<i>Migrating</i>", "actor": "42", "actor_name": "Ada <b>L</b>"
+                }]
+            }),
+        ),
+        (
+            "/v1/reports/point-in-time",
+            POINT_QUERY,
+            json!({
+                "repositories": 0, "history": false, "status": null,
+                "monitoring": null, "policies": [], "sets": []
+            }),
+        ),
+    ];
+    let mut ledger = Router::new();
+    for (route, query, body) in &reports {
+        let (query, upstream) = (*query, body.to_string());
+        ledger = ledger.route(
+            route,
+            get(move |RawQuery(received): RawQuery| async move {
+                match received.as_deref() {
+                    Some(expected) if expected == query => (StatusCode::OK, upstream),
+                    Some("repository=broken") => {
+                        (StatusCode::OK, r#"{"repositories":1}"#.to_owned())
+                    }
+                    _ => (StatusCode::BAD_REQUEST, String::new()),
+                }
+            }),
+        );
+    }
+    let site = TestSite::start_with_ledger(ledger).await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+
+    for (route, query, body) in &reports {
+        let path = format!("{route}?{query}");
+        assert_api_error(
+            site.get(&path).send().await.unwrap(),
+            StatusCode::UNAUTHORIZED,
+            "unauthorized",
+        )
+        .await;
+        let response = site
+            .get(&path)
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK, "{route}");
+        assert_api_headers(&response);
+        assert_eq!(response.text().await.unwrap(), body.to_string());
+
+        for (path, status, code) in [
+            (
+                (*route).to_owned(),
+                StatusCode::BAD_REQUEST,
+                "invalid_query",
+            ),
+            (
+                format!("{route}?repository=broken"),
+                StatusCode::SERVICE_UNAVAILABLE,
+                "ledger_unavailable",
+            ),
+        ] {
+            let response = site
+                .get(&path)
+                .header(header::COOKIE, &session)
+                .send()
+                .await
+                .unwrap();
+            assert_api_error(response, status, code).await;
+        }
+    }
+}
+
 // @verifies REQ-0049.
 #[tokio::test]
 async fn browser_policy_summary_preserves_the_ledger_response_and_maps_errors() {

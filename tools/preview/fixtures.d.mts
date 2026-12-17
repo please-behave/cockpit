@@ -25,6 +25,29 @@ export const pagedHistoryRepository: string
 export const unpolicedRepository: string
 export const unpolicedAdministeredRepository: string
 export const statusPillLabels: readonly string[]
+export const historyDaysAgo: number
+export const reportOwner: { platform: string; host: string; owner: string }
+export const invisibleOwner: { platform: string; host: string; owner: string }
+export const reportRepository: string
+export const reportRuleSet: { source: string; path: string; id: string }
+export const reportTargets: {
+  compliance: string
+  complianceOwners: string
+  complianceBeforeHistory: string
+  complianceInvisible: string
+  violations: string
+  violationsCapped: string
+  exemptions: string
+  pointInTime: string
+  pointInTimeBeforeHistory: string
+}
+export const reportFixtureCounts: {
+  readonly acmeRepositories: number
+  readonly policyRepositories: number
+  readonly acmeViolations: number
+  readonly policyViolations: number
+  readonly acmeExemptions: number
+}
 
 export const reviewTargets: {
   policies: string

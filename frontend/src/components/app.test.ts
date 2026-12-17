@@ -81,6 +81,7 @@ test('pb-app renders its content in the application shell', async () => {
     ['Releases', '/releases', 'release'],
     ['Deployments', '/deployments', 'deployment'],
     ['Rules', '/rules', 'rules'],
+    ['Reports', '/reports', 'report'],
   ])
   expect(
     root

@@ -1,0 +1,22 @@
+id: REQ-0055
+name: Exemptions Report
+area: reports
+description: >-
+  The Exemptions report answers which repositories were monitored leniently or
+  ignored and which required Rule Sets were waived, when, why and by whom,
+  from CON-0026 (ledger:CON-0044). An interval timeline of REQ-0051 shows one
+  row per repository with Lenient, Ignored and Waived segments, for the first
+  25 repositories in the ledger's order. The table "Exemptions, newest first"
+  lists the exemptions in the ledger's order with Repository, Exemption,
+  Rule Set, Started, Ended, Note or reason and Set by. A monitoring exemption
+  applies to all Rule Sets and shows its note and the display name of the
+  actor; a waived interval shows its Rule Set, the reason and the sender of
+  the waiver, or "No waiver stored". Open intervals end "Open" and an interval
+  that began with the history adds "or earlier" to its start. Notes, reasons
+  and names are escaped under REQ-0004. The table shows at most 200 entries
+  with the note of REQ-0054 when entries are left out.
+rationale: >-
+  Auditors see every exemption with its justification and the person or
+  policy that granted it.
+decisions:
+  - why:DEC-0048

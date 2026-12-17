@@ -71,6 +71,7 @@ import {
   releaseRepository,
 } from './fixtures/releases.mjs'
 import { identity, rules, scan } from './fixtures/rules.mjs'
+import { reportRoutes } from './fixtures/reports.mjs'
 import {
   monitoringHistoryResponse,
   pagedHistoryRepository,
@@ -83,6 +84,15 @@ export {
 export { createPolicyFixture, policyOwners } from './fixtures/policies.mjs'
 export { pagedHistoryRepository } from './fixtures/monitoring-history.mjs'
 export { chartFixtures, statusPillLabels } from './fixtures/charts.mjs'
+export {
+  historyDaysAgo,
+  invisibleOwner,
+  reportFixtureCounts,
+  reportOwner,
+  reportRepository,
+  reportRuleSet,
+  reportTargets,
+} from './fixtures/reports.mjs'
 
 const policyFixture = createPolicyFixture()
 
@@ -266,6 +276,7 @@ const routes = new Map([
     ({ searchParams }) => monitoringHistoryResponse(searchParams),
   ],
   ['/v1/rules/detail', ({ searchParams }) => ruleDetail(searchParams)],
+  ...reportRoutes,
 ])
 
 function fixtureResponse(url) {

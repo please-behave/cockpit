@@ -95,6 +95,8 @@ repository health states, several execution points, verified and unverified
 results, rule versions, very long texts and markup.
 Open `/preview/repository-map` to exercise the repository map widget on its own.
 Open `/preview/charts` to see the shared chart components with typical, empty and dense data.
+The report fixtures count days from today: the history of their repositories begins 30 days
+ago, and their policy scope holds more violations than a report's timeline and table show.
 Open `/preview/review` to see every fixture view in light and dark at widths of
 1440, 1024, 640 and 320 CSS pixels. The measurements table reports how many
 entries fit in the initial 900-pixel viewport, header and toolbar heights,

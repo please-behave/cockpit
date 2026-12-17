@@ -1,0 +1,23 @@
+id: REQ-0053
+name: Compliance Over Time Report
+area: reports
+description: >-
+  The Compliance over time report answers how the status of the repositories
+  in scope and the outcomes of their required Rule Sets changed from day to
+  day, from CON-0024 (ledger:CON-0042). It shows three charts of REQ-0051,
+  each with its table: a stacked time series of the required Rule Sets per
+  day by outcome (Met, Waived, No evidence, Outdated, Missing, Failing), a
+  stacked time series of the repositories per day by status (No history,
+  Current, Pending, Unknown, Never integrated, Overdue), and ranked bars of the
+  failing Rule Sets per owner on the last day of the period, each owner linked
+  to its policies page. Days without history are marked: the repositories
+  without a recorded status form the No history series, and a statement names
+  the range of days on which no repository in scope has history, says when the
+  whole period lies before the history, and counts the further days on which
+  only some repositories have history. A scope without visible repositories
+  shows no statement.
+rationale: >-
+  Viewers see whether compliance improves and do not mistake days before the
+  history for compliant or failing days.
+decisions:
+  - why:DEC-0048

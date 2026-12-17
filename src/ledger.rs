@@ -141,6 +141,15 @@ pub enum BindingAction {
     Unbind,
 }
 
+/// A report read of the ledger (why:DEC-0048).
+#[derive(Clone, Copy)]
+pub enum Report {
+    Compliance,
+    Violations,
+    Exemptions,
+    PointInTime,
+}
+
 #[derive(Clone, Copy)]
 enum Endpoint<'a> {
     NewestByPoint,
@@ -164,6 +173,10 @@ enum Endpoint<'a> {
     PolicySummary,
     RepositoryPolicy,
     MonitoringHistory,
+    ComplianceReport,
+    ViolationReport,
+    ExemptionReport,
+    PointInTimeReport,
 }
 
 impl Endpoint<'_> {
@@ -191,6 +204,10 @@ impl Endpoint<'_> {
             Self::PolicySummary => "CON-0038",
             Self::RepositoryPolicy => "CON-0037",
             Self::MonitoringHistory => "CON-0041",
+            Self::ComplianceReport => "CON-0042",
+            Self::ViolationReport => "CON-0043",
+            Self::ExemptionReport => "CON-0044",
+            Self::PointInTimeReport => "CON-0045",
         }
     }
 }
@@ -270,6 +287,21 @@ impl LedgerClient {
         query: Option<&str>,
     ) -> Result<Bytes, ReadError> {
         self.read(Endpoint::MonitoringHistory, query, viewer).await
+    }
+
+    pub async fn report_response(
+        &self,
+        report: Report,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        let endpoint = match report {
+            Report::Compliance => Endpoint::ComplianceReport,
+            Report::Violations => Endpoint::ViolationReport,
+            Report::Exemptions => Endpoint::ExemptionReport,
+            Report::PointInTime => Endpoint::PointInTimeReport,
+        };
+        self.read(endpoint, query, viewer).await
     }
 
     pub async fn completed_rule_sets_response(&self, viewer: &str) -> Result<Bytes, ReadError> {
@@ -520,6 +552,10 @@ impl LedgerClient {
             Endpoint::PolicySummary => "/v1/policy-bindings/summary",
             Endpoint::RepositoryPolicy => "/v1/repositories/policy",
             Endpoint::MonitoringHistory => "/v1/repositories/monitoring-history",
+            Endpoint::ComplianceReport => "/v1/reports/compliance",
+            Endpoint::ViolationReport => "/v1/reports/violations",
+            Endpoint::ExemptionReport => "/v1/reports/exemptions",
+            Endpoint::PointInTimeReport => "/v1/reports/point-in-time",
         });
         if let Endpoint::Attestation(id) = endpoint {
             url.path_segments_mut()
@@ -569,7 +605,11 @@ impl LedgerClient {
                 | Endpoint::PolicyBindings
                 | Endpoint::PolicySummary
                 | Endpoint::RepositoryPolicy
-                | Endpoint::MonitoringHistory,
+                | Endpoint::MonitoringHistory
+                | Endpoint::ComplianceReport
+                | Endpoint::ViolationReport
+                | Endpoint::ExemptionReport
+                | Endpoint::PointInTimeReport,
             ) => Err(ReadError::InvalidQuery),
             (StatusCode::NOT_FOUND, Endpoint::ReleaseDetail) => Err(ReadError::ReleaseNotFound),
             (StatusCode::NOT_FOUND, Endpoint::Attestation(_)) => Err(ReadError::NotFound),

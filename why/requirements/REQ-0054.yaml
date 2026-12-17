@@ -1,0 +1,22 @@
+id: REQ-0054
+name: Violation Duration Report
+area: reports
+description: >-
+  The Violation duration report answers since when and for how long required
+  Rule Sets failed and which failures are still open, from CON-0025
+  (ledger:CON-0043). An interval timeline of REQ-0051 shows one row per
+  repository with a Failing segment per violation, for the 25 repositories
+  whose violations last longest. The table "Violations by duration" lists the
+  violations longest first with Repository, Rule Set, Started, Ended and
+  Duration. An open violation ends "Open" and lasts until the moment of the
+  read; a violation that began with the history of its repository adds "or
+  earlier" to its start. Duration is in whole hours below two days and in
+  whole days otherwise. The table shows at most 200 violations; when the
+  timeline or the table shows fewer entries than the ledger returned, a note
+  states how many of how many it shows and that the JSON export holds all of
+  them.
+rationale: >-
+  Owners see the longest and the open failures first, and a large scope stays
+  readable without hiding that entries exist.
+decisions:
+  - why:DEC-0048

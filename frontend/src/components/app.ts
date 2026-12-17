@@ -11,6 +11,8 @@ import '../views/policies'
 import '../views/release'
 import '../views/releases'
 import '../views/repositories'
+import '../views/report'
+import '../views/reports'
 import '../views/repository'
 import '../views/rule'
 import '../views/rule-set'
@@ -147,6 +149,10 @@ export class CockpitApp extends LitElement {
       case 'rule-set':
         return html`<pb-rule-set .search=${route.search} .query=${route.query} .requestedVersion=${route.version}
         @version-change=${this.selectVersion}></pb-rule-set>`
+      case 'reports':
+        return html`<pb-reports></pb-reports>`
+      case 'report':
+        return html`<pb-report .report=${route.report} .search=${route.search}></pb-report>`
       default:
         return html`<pb-not-found></pb-not-found>`
     }

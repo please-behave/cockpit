@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Exemptions report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "repositories",
+    "exemptions"
+  ],
+  "properties": {
+    "repositories": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "exemptions": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "repository",
+              "start",
+              "end",
+              "note",
+              "actor",
+              "actor_name"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "lenient",
+                  "ignored"
+                ]
+              },
+              "repository": {
+                "type": "string"
+              },
+              "start": {
+                "type": "string",
+                "description": "When the ledger received the attestation."
+              },
+              "end": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "description": "When the ledger received the attestation."
+                  }
+                ]
+              },
+              "note": {
+                "type": "string",
+                "maxLength": 1000,
+                "pattern": "[^\\s\\u0000]",
+                "not": {
+                  "pattern": "\\u0000"
+                }
+              },
+              "actor": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}(?![\\s\\S])"
+              },
+              "actor_name": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^\\u0000]+(?![\\s\\S])"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "repository",
+              "set",
+              "start",
+              "end",
+              "history_start",
+              "waiver"
+            ],
+            "properties": {
+              "kind": {
+                "const": "waived"
+              },
+              "repository": {
+                "type": "string"
+              },
+              "set": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "source",
+                  "path",
+                  "id"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                }
+              },
+              "start": {
+                "type": "string",
+                "description": "When the ledger received the attestation."
+              },
+              "end": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "description": "When the ledger received the attestation."
+                  }
+                ]
+              },
+              "history_start": {
+                "type": "boolean"
+              },
+              "waiver": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "reason",
+                      "expires",
+                      "policy",
+                      "sender"
+                    ],
+                    "properties": {
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      },
+                      "expires": {
+                        "type": "string",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                      },
+                      "policy": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "source",
+                          "path",
+                          "ref",
+                          "version"
+                        ],
+                        "properties": {
+                          "source": {
+                            "type": "string",
+                            "not": {
+                              "pattern": "(\\.git|/)(?![\\s\\S])|[\\u0000-\\u001f\\u007f-\\u009f]"
+                            },
+                            "maxLength": 256,
+                            "pattern": "^[^/@\\s]+/[^/\\\\\\u0000-\\u001f\\u007f]"
+                          },
+                          "path": {
+                            "type": "string",
+                            "not": {
+                              "pattern": "\\u0000"
+                            },
+                            "minLength": 1,
+                            "maxLength": 256,
+                            "anyOf": [
+                              {
+                                "const": "."
+                              },
+                              {
+                                "not": {
+                                  "pattern": "^[/\\\\]|^[A-Za-z]:|//|/(?![\\s\\S])|(^|/)\\.{1,2}(/|(?![\\s\\S]))"
+                                }
+                              }
+                            ]
+                          },
+                          "ref": {
+                            "type": "string",
+                            "maxLength": 255,
+                            "pattern": "^refs/heads/[^\\s]+(?![\\s\\S])"
+                          },
+                          "version": {
+                            "type": "string",
+                            "maxLength": 64,
+                            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))?(?![\\s\\S])"
+                          }
+                        }
+                      },
+                      "sender": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

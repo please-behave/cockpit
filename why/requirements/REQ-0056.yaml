@@ -1,0 +1,21 @@
+id: REQ-0056
+name: Point in Time Report
+area: reports
+description: >-
+  The Point in time report answers what applied to a repository at the end of
+  a day and what its state was then, from CON-0027 (ledger:CON-0045). One
+  sentence states the status with the overdue step, the verdict of the check
+  it records and the monitoring mode with its note, followed by the number of
+  required Rule Sets and their counts per outcome. The table "Policies in
+  force" lists Policy, Version and Classes, and the table "Required Rule Sets"
+  lists Rule Set, Minimum version, Stage since, Policy with its version,
+  Waiver and Outcome, with "Not recorded" when the ledger recorded no outcome.
+  A repository the viewer cannot see states that no such repository is
+  visible, and a day before the history of the repository states that the
+  history had not begun. Notes, reasons and classes are escaped under
+  REQ-0004.
+rationale: >-
+  Auditors answer what a repository had to meet on a past day and whether it
+  did.
+decisions:
+  - why:DEC-0048

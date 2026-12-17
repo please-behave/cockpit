@@ -28,7 +28,16 @@ export type Route =
       /** The whole query, which carries the page filters beside the identity. */
       query: string
     }
+  | { view: 'reports' }
+  | { view: 'report'; report: ReportName; search: string }
   | { view: 'not-found' }
+
+/** The reports of the catalog (why:DEC-0048), by their path below `/reports/`. */
+export type ReportName =
+  | 'compliance'
+  | 'violations'
+  | 'exemptions'
+  | 'point-in-time'
 
 export interface AttestationOrigin {
   attestationPath: string
@@ -197,6 +206,11 @@ export const routePatterns = {
   rules: '/rules',
   rule: '/rules/detail',
   ruleSet: '/rule-sets/detail',
+  reports: '/reports',
+  complianceReport: '/reports/compliance',
+  violationReport: '/reports/violations',
+  exemptionReport: '/reports/exemptions',
+  pointInTimeReport: '/reports/point-in-time',
   attestation: /^\/attestations\/(?<id>[^/]+)$/u,
 } as const
 
@@ -258,6 +272,26 @@ function parameterRoute(path: string, search: string): Route | undefined {
   return undefined
 }
 
+const reportNames = new Map<string, ReportName>([
+  [routePatterns.complianceReport, 'compliance'],
+  [routePatterns.violationReport, 'violations'],
+  [routePatterns.exemptionReport, 'exemptions'],
+  [routePatterns.pointInTimeReport, 'point-in-time'],
+])
+
+function reportRoute(path: string, search: string): Route | undefined {
+  if (path === routePatterns.reports) {
+    return { view: 'reports' }
+  }
+  const report = reportNames.get(path)
+  return report ? { view: 'report', report, search } : undefined
+}
+
+export function reportPath(report: ReportName, query?: URLSearchParams) {
+  const path = `${routePatterns.reports}/${report}`
+  return query?.size ? `${path}?${query}` : path
+}
+
 function ruleRoute(path: string, search: string): Route | undefined {
   if (path !== routePatterns.rule && path !== routePatterns.ruleSet) {
     return undefined
@@ -304,6 +338,7 @@ export function routeFor(location: string): Route {
   }
   return (
     parameterRoute(path, search) ??
+    reportRoute(path, search) ??
     ruleRoute(path, search) ??
     detailRoute(path) ?? { view: 'not-found' }
   )

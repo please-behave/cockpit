@@ -14,7 +14,9 @@ use serde::Deserialize;
 
 use crate::{
     auth::{Auth, Viewer},
-    ledger::{BindingAction, LedgerClient, Monitoring, PolicyBinding, ReadError, WriteError},
+    ledger::{
+        BindingAction, LedgerClient, Monitoring, PolicyBinding, ReadError, Report, WriteError,
+    },
 };
 
 const MAX_NOTE_CHARS: usize = 1000;
@@ -40,6 +42,22 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
         .route(
             "/v1/repositories/monitoring-history",
             get(monitoring_history),
+        )
+        .route(
+            "/v1/reports/compliance",
+            get(|ledger, viewer, query| report(Report::Compliance, ledger, viewer, query)),
+        )
+        .route(
+            "/v1/reports/violations",
+            get(|ledger, viewer, query| report(Report::Violations, ledger, viewer, query)),
+        )
+        .route(
+            "/v1/reports/exemptions",
+            get(|ledger, viewer, query| report(Report::Exemptions, ledger, viewer, query)),
+        )
+        .route(
+            "/v1/reports/point-in-time",
+            get(|ledger, viewer, query| report(Report::PointInTime, ledger, viewer, query)),
         )
         .route("/v1/attestations/{id}", get(attestation))
         .route("/v1/rules", get(rules))
@@ -262,6 +280,18 @@ async fn monitoring_history(
 ) -> Result<Response, ApiError> {
     let body = ledger
         .monitoring_history_response(&viewer.id, query.as_deref())
+        .await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn report(
+    report: Report,
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger
+        .report_response(report, &viewer.id, query.as_deref())
         .await?;
     Ok(json_response(StatusCode::OK, body))
 }

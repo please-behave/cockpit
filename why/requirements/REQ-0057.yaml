@@ -1,0 +1,19 @@
+id: REQ-0057
+name: Report JSON Export
+area: reports
+description: >-
+  Each report with a result offers an "Export JSON" button that saves a file
+  named report-<report>-<from>-to-<to>.json, or report-point-in-time-<day>.json,
+  without a further request. The file holds the report name and title, the
+  scope as the ledger's query parameters, the period or day, the generation
+  time, the number of visible repositories, the references the report names,
+  and the complete answer of the ledger as data, including the entries a
+  table leaves out. The references list the owners, repositories, Rule Set
+  identities, policy versions and the provider IDs and display names of the
+  actors that the data names; the report reads of why:DEC-0048 shown here
+  name no commits.
+rationale: >-
+  A report can be archived and processed outside the cockpit with all its
+  entries and the identities it refers to.
+decisions:
+  - why:DEC-0048

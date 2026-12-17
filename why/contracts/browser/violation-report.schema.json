@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Violation duration report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "repositories",
+    "violations"
+  ],
+  "properties": {
+    "repositories": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repository",
+          "set",
+          "start",
+          "end",
+          "history_start"
+        ],
+        "properties": {
+          "repository": {
+            "type": "string"
+          },
+          "set": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "source",
+              "path",
+              "id"
+            ],
+            "properties": {
+              "source": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            }
+          },
+          "start": {
+            "type": "string",
+            "description": "When the ledger received the attestation."
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "description": "When the ledger received the attestation."
+              }
+            ]
+          },
+          "history_start": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+}

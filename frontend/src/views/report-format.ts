@@ -1,0 +1,69 @@
+import { html } from 'lit'
+import type { PolicyOutcome, PointInTimeReport } from '../api/client'
+import { utcDay } from '../charts'
+import { reportDateMarkup } from '../components/pb-date'
+import { outcomeLabels } from './policy-source'
+import { calendarDate, type Period } from './report-request'
+
+const noBreakSpace = ' '
+const hour = 3_600_000
+const day = 24 * hour
+
+const fullDate = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'long',
+  timeZone: 'UTC',
+})
+
+/** A report date as text, in full on one line, for headings and statements (why: interface principle "Report dates"). */
+export function reportDateText(value: string): string {
+  return fullDate.format(utcDay(value)).replaceAll(' ', noBreakSpace)
+}
+
+export function periodMarkup({ from, to }: Period) {
+  return html`${reportDateMarkup(from)} to ${reportDateMarkup(to)}`
+}
+
+/** The UTC calendar date of a timestamp (why:DEC-0027). */
+export function dayOf(timestamp: string): string {
+  return calendarDate(new Date(timestamp))
+}
+
+/** The length of an interval up to its end, or up to now while it is open. */
+export function durationOf(
+  start: string,
+  end: string | null,
+  now: Date,
+): number {
+  return Math.max(
+    0,
+    (end === null ? now.getTime() : Date.parse(end)) - Date.parse(start),
+  )
+}
+
+function counted(value: number, unit: string) {
+  return `${value}${noBreakSpace}${unit}${value === 1 ? '' : 's'}`
+}
+
+export function formatDuration(milliseconds: number): string {
+  if (milliseconds < hour) {
+    return `under${noBreakSpace}1${noBreakSpace}hour`
+  }
+  if (milliseconds < 2 * day) {
+    return counted(Math.floor(milliseconds / hour), 'hour')
+  }
+  return counted(Math.floor(milliseconds / day), 'day')
+}
+
+export function countLabel(value: number, singular: string, plural: string) {
+  return `${new Intl.NumberFormat('en').format(value)}${noBreakSpace}${value === 1 ? singular : plural}`
+}
+
+export const reportOutcomeLabels: Record<
+  PolicyOutcome | 'not_required',
+  string
+> = { ...outcomeLabels, not_required: 'Not required' }
+
+export const verdictLabels: Record<
+  NonNullable<NonNullable<PointInTimeReport['status']>['verdict']>,
+  string
+> = { PASS: 'Pass', FAIL: 'Fail', ERROR: 'Error' }

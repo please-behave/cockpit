@@ -1,0 +1,39 @@
+id: COMP-0012
+name: Report Views
+purpose: "Shows the reports of the fixed catalog over a scope and a period."
+scope:
+  - "Lists the report catalog and offers the scope and period form of each report."
+  - "Shows compliance over time, violation duration, exemptions and a point in time with charts and tables."
+  - "Exports a report as JSON and prepares it for printing."
+out_of_scope:
+  - description: "Drawing the charts."
+    owner: COMP-0008
+  - description: "Mapping the address to a report and the navigation segment."
+    owner: COMP-0006
+must_not:
+  - "Compute or reconstruct history the ledger does not report."
+  - "Count repositories the viewer cannot see."
+files:
+  - frontend/src/views/report.ts
+  - frontend/src/views/report-compliance.ts
+  - frontend/src/views/report-export.ts
+  - frontend/src/views/report-format.ts
+  - frontend/src/views/report-intervals.ts
+  - frontend/src/views/report-point-in-time.ts
+  - frontend/src/views/report-request.ts
+  - frontend/src/views/reports.ts
+depends_on:
+  - COMP-0005
+  - COMP-0006
+  - COMP-0008
+  - COMP-0009
+  - COMP-0010
+  - COMP-0011
+requirements:
+  - REQ-0052
+  - REQ-0053
+  - REQ-0054
+  - REQ-0055
+  - REQ-0056
+  - REQ-0057
+  - REQ-0058

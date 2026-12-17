@@ -1,0 +1,14 @@
+id: REQ-0058
+name: Report Print View
+area: reports
+description: >-
+  Each report with a result offers a "Print" button that opens the browser's
+  print dialog, from which the report can also be saved as PDF. The print
+  stylesheet leaves out the header, the navigation, the toolbar, the footer,
+  the back-to-top button, the form and the buttons, and prints the title, the
+  question, the scope, period and visible count, the statements, the charts
+  and their tables at the full width of the page.
+rationale: >-
+  A report can be handed on as paper or PDF without the controls of the page.
+decisions:
+  - why:DEC-0048
