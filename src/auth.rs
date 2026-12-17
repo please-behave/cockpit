@@ -26,6 +26,8 @@ use crate::ledger::LedgerClient;
 const SIGN_IN: &str = "/sign-in";
 const CALLBACK: &str = "/sign-in/callback";
 const STATE_COOKIE: &str = "__Host-cockpit-state";
+const RETURN_COOKIE: &str = "__Host-cockpit-return";
+const MAX_RETURN_LENGTH: usize = 2048;
 const SESSION_COOKIE: &str = "__Host-cockpit-session";
 const STATE_AGE: Duration = Duration::from_mins(10);
 const SESSION_AGE: Duration = Duration::from_hours(8);
@@ -302,12 +304,34 @@ async fn callback(
                 .into_response(),
         );
     }
-    let jar = jar.add(expiring_cookie(
+    let target = return_target(&jar).unwrap_or_else(|| "/".to_owned());
+    let jar = jar.remove(cookie(RETURN_COOKIE, "")).add(expiring_cookie(
         SESSION_COOKIE,
         &format!("{id}:{name}"),
         SESSION_AGE,
     ));
-    (jar, Redirect::to("/").into_response())
+    (jar, Redirect::to(&target).into_response())
+}
+
+fn return_target(jar: &PrivateCookieJar) -> Option<String> {
+    let cookie = jar.get(RETURN_COOKIE)?;
+    let target = live_value(&cookie)?;
+    is_return_target(target).then(|| target.to_owned())
+}
+
+/// Whether a path may be the page a viewer returns to after sign-in: a path of this
+/// cockpit that is neither a sign-in, sign-out, API nor asset path.
+fn is_return_target(target: &str) -> bool {
+    let path = target.split_once('?').map_or(target, |(path, _)| path);
+    let own_path = target.len() <= MAX_RETURN_LENGTH
+        && target.starts_with('/')
+        && !target.starts_with("//")
+        && !target.contains(['\\', '#'])
+        && !target.chars().any(char::is_control);
+    own_path
+        && ![SIGN_IN, "/sign-out", "/v1", "/assets"]
+            .iter()
+            .any(|reserved| path == *reserved || path.starts_with(&format!("{reserved}/")))
 }
 
 fn verify_state(jar: &PrivateCookieJar, returned_state: &str) -> Option<PkceCodeVerifier> {
@@ -324,10 +348,18 @@ async fn require_session(
     next: Next,
 ) -> Response {
     if Auth::has_live_session(&jar) {
-        next.run(request).await
-    } else {
-        Redirect::to(SIGN_IN).into_response()
+        return next.run(request).await;
     }
+    let target = (request.method() == Method::GET)
+        .then(|| request.uri().path_and_query())
+        .flatten()
+        .map(axum::http::uri::PathAndQuery::as_str)
+        .filter(|target| is_return_target(target));
+    let jar = match target {
+        Some(target) => jar.add(expiring_cookie(RETURN_COOKIE, target, STATE_AGE)),
+        None => jar.remove(cookie(RETURN_COOKIE, "")),
+    };
+    (jar, Redirect::to(SIGN_IN)).into_response()
 }
 
 async fn sign_out(method: Method, headers: HeaderMap, jar: PrivateCookieJar) -> Response {
@@ -341,7 +373,8 @@ async fn sign_out(method: Method, headers: HeaderMap, jar: PrivateCookieJar) -> 
     }
     let jar = jar
         .remove(cookie(SESSION_COOKIE, ""))
-        .remove(cookie(STATE_COOKIE, ""));
+        .remove(cookie(STATE_COOKIE, ""))
+        .remove(cookie(RETURN_COOKIE, ""));
     (jar, Redirect::to(SIGN_IN)).into_response()
 }
 

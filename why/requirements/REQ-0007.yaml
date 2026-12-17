@@ -2,7 +2,8 @@ id: REQ-0007
 name: Viewer Sessions
 area: authentication
 description: >-
-  Page requests require a live session and redirect to sign-in otherwise.
+  Page requests require a live session and redirect to sign-in otherwise,
+  and the viewer returns to the requested page after signing in (REQ-0063).
   A session is issued only to an admitted viewer (REQ-0043) and is not
   checked against the admission again until it expires. Health and sign-in routes and embedded assets
   are public. Browser API sessions follow REQ-0012. Authenticated page requests

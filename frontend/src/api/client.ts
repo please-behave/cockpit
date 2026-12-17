@@ -379,7 +379,8 @@ async function send(
     })
     signal.throwIfAborted()
     if (response.status === 401) {
-      window.location.assign('/sign-in')
+      // The server sends the viewer to sign-in and back to this page.
+      window.location.assign(window.location.pathname + window.location.search)
     }
 
     if (!response.ok) {

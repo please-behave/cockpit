@@ -124,6 +124,26 @@ test('requires a single repository and commit in the commit route', () => {
   }
 })
 
+// @verifies REQ-0063.
+test('keeps the commit and rule pages as stable link targets', () => {
+  const identity =
+    'source=github.com%2Fa%2Fb&path=rules.toml&id=r&version=1.0.0'
+  expect(
+    routeFor(
+      '/commits/detail?repository=github.com%2Fa%2Fb&commit=0123456789abcdef',
+    ),
+  ).toEqual({
+    view: 'commit',
+    repository: 'github.com/a/b',
+    commit: '0123456789abcdef',
+  })
+  expect(routeFor(`/rules/detail?${identity}`)).toEqual({
+    view: 'rule',
+    search: 'source=github.com%2Fa%2Fb&path=rules.toml&id=r',
+    version: '1.0.0',
+  })
+})
+
 // @verifies REQ-0010, REQ-0026, REQ-0037.
 test.each([
   ['/', '/attestations/id', 'dashboard'],

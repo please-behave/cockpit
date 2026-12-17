@@ -1,0 +1,24 @@
+id: REQ-0063
+name: Stable Page Links and Return After Sign-In
+area: authentication
+description: >-
+  Two page addresses are stable entry points for links from outside the
+  cockpit, and a rebuild keeps them working with the parameters the router
+  accepts: the commit page /commits/detail?repository=<key>&commit=<full id>
+  and the rule page
+  /rules/detail?source=<source>&path=<path>&id=<id>&version=<version>. When a
+  page request without a live session is redirected to sign-in, the cockpit
+  remembers the requested path and query in a sealed cookie that expires with
+  the sign-in state, never in a URL parameter, and returns the viewer there
+  after a successful sign-in, also after an expired session. Only a path of
+  this cockpit qualifies: it starts with a single /, carries no scheme, host,
+  backslash, fragment or control character, and is not a sign-in, sign-out,
+  API (/v1) or asset path. Any other target, an expired or missing state and a
+  failed sign-in lead to /. The remembered value appears in no log line. The
+  frontend answers HTTP 401 from the browser API (REQ-0012) by reloading the
+  current page, so that the same return applies.
+rationale: >-
+  A link from a pipeline summary or a bookmark keeps working across releases
+  and sign-in, and no redirect can leave the cockpit's origin.
+decisions:
+  - DEC-0028

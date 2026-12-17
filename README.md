@@ -192,7 +192,10 @@ The preview is a developer tool and is not part of the executable.
 
 The executable serves the content-hashed bundles from `/assets/` and the Vite
 sign-in page from `/sign-in`. Signed-in viewers get the application shell on
-page routes, including direct links to individual attestations. The browser
+page routes, including direct links to individual attestations. A viewer without
+a live session is sent to sign-in and returns to the requested page afterwards
+(same-origin pages only). The commit page `/commits/detail` and the rule page
+`/rules/detail` are stable link targets for other components. The browser
 handles navigation and shows a page-not-found view for unknown page addresses.
 The application shell and sign-in page share the
 [Please Behave visual identity](https://github.com/please-behave/why/blob/main/brand/README.md)

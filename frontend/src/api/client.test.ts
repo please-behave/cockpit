@@ -80,12 +80,12 @@ test.each([
   },
 )
 
-test('redirects to sign-in when the session expires', async () => {
+test('reloads the page so the server sends the viewer to sign-in and back when the session expires', async () => {
   const assign = vi.fn()
   vi.stubGlobal('window', {
     setTimeout: window.setTimeout.bind(window),
     clearTimeout: window.clearTimeout.bind(window),
-    location: { assign },
+    location: { assign, pathname: '/commits/detail', search: '?commit=abc' },
   })
   vi.stubGlobal(
     'fetch',
@@ -97,7 +97,7 @@ test('redirects to sign-in when the session expires', async () => {
   ).rejects.toMatchObject({
     code: 'unauthorized',
   })
-  expect(assign).toHaveBeenCalledWith('/sign-in')
+  expect(assign).toHaveBeenCalledWith('/commits/detail?commit=abc')
 })
 
 test('rejects identifiers that would resolve to another endpoint', async () => {

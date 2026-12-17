@@ -1,5 +1,5 @@
 // @verifies REQ-0040, REQ-0043, REQ-0041, REQ-0004, REQ-0006, REQ-0007, REQ-0011, REQ-0012, REQ-0013,
-// @verifies REQ-0014, REQ-0015, REQ-0024, REQ-0025, REQ-0028, REQ-0031, REQ-0032, REQ-0045.
+// @verifies REQ-0014, REQ-0015, REQ-0024, REQ-0025, REQ-0028, REQ-0031, REQ-0032, REQ-0045, REQ-0063.
 
 #[path = "support/logs.rs"]
 mod logs;
@@ -36,6 +36,7 @@ use uuid::Uuid;
 
 const STATE: &str = "__Host-cockpit-state";
 const SESSION: &str = "__Host-cockpit-session";
+const RETURN: &str = "__Host-cockpit-return";
 const ATTESTATION: &str = "00000000-0000-0000-0000-000000000001";
 const API_NEWEST: &str = "/v1/attestations/newest-by-point";
 const API_LIST: &str = "/v1/attestations";
@@ -154,10 +155,22 @@ impl TestSite {
     }
 
     async fn sign_in(&self, account: &str) -> Response {
+        self.sign_in_remembering(account, None).await
+    }
+
+    async fn sign_in_remembering(
+        &self,
+        account: &str,
+        remembered: Option<&Cookie<'_>>,
+    ) -> Response {
         let (callback, state) = self.begin(account).await;
+        let mut cookies = cookie_header(&state);
+        if let Some(remembered) = remembered {
+            cookies = format!("{cookies}; {}", cookie_header(remembered));
+        }
         self.client
             .get(callback)
-            .header(header::COOKIE, cookie_header(&state))
+            .header(header::COOKIE, cookies)
             .send()
             .await
             .unwrap()
@@ -253,6 +266,14 @@ fn check_attributes(cookie: &Cookie<'_>, age: i64) {
     assert_eq!(cookie.path(), Some("/"));
     assert_eq!(cookie.domain(), None);
     assert_eq!(cookie.max_age().unwrap().whole_seconds(), age);
+}
+
+fn sealed(name: &'static str, value: &str) -> Cookie<'static> {
+    let response = PrivateCookieJar::new(test_key())
+        .add(Cookie::new(name, value.to_owned()))
+        .into_response();
+    let value = response.headers()[header::SET_COOKIE].to_str().unwrap();
+    Cookie::parse_encoded(value.to_owned()).unwrap()
 }
 
 fn test_key() -> Key {
@@ -2892,4 +2913,97 @@ async fn policy_binding_writes_map_ledger_validation_and_authorization_outcomes(
         )
         .await;
     }
+}
+
+#[tokio::test]
+async fn a_signed_out_viewer_returns_to_the_requested_page_after_sign_in() {
+    let site = TestSite::start().await;
+    let requested = "/commits/detail?repository=github.com%2Fa%2Fb&commit=0123abc";
+    let response = site.get(requested).send().await.unwrap();
+    assert_eq!(location(&response), "/sign-in");
+    let remembered = cookie(&response, RETURN).unwrap();
+    check_attributes(&remembered, 600);
+    assert!(!remembered.value().contains("commits"));
+
+    let response = site.sign_in_remembering("allowed", Some(&remembered)).await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(location(&response), requested);
+    assert!(cookie(&response, SESSION).is_some());
+    assert_eq!(cookie(&response, RETURN).unwrap().value(), "");
+
+    let rule = "/rules/detail?source=github.com%2Fa%2Fb&path=p.toml&id=r&version=1.0.0";
+    let remembered = cookie(&site.get(rule).send().await.unwrap(), RETURN).unwrap();
+    let response = site.sign_in_remembering("allowed", Some(&remembered)).await;
+    assert_eq!(location(&response), rule);
+}
+
+#[tokio::test]
+async fn only_pages_of_this_cockpit_are_remembered_for_the_return() {
+    let site = TestSite::start().await;
+    for requested in [
+        "//evil.example/x",
+        "/sign-in",
+        "/sign-in/github",
+        "/sign-out",
+        "/v1/attestations",
+        "/assets/app.js",
+        "/healthz?x=%5C",
+    ] {
+        let response = site.get(requested).send().await.unwrap();
+        assert!(
+            cookie(&response, RETURN).is_none_or(|removed| removed.value().is_empty()),
+            "{requested}"
+        );
+    }
+    let response = site
+        .client
+        .post(format!("{}/commits/detail", site.cockpit.origin))
+        .send()
+        .await
+        .unwrap();
+    assert!(cookie(&response, RETURN).is_none_or(|removed| removed.value().is_empty()));
+
+    let live = "9999999999:";
+    for target in [
+        "https://evil.example/",
+        "//evil.example/",
+        "/\\evil.example",
+        "evil.example",
+        "/a\nb",
+        "/sign-in/callback",
+        "/sign-out",
+        "/v1",
+        "/v1/viewer",
+        "/assets/x",
+        "/assets",
+        "/x#fragment",
+        "",
+    ] {
+        let forged = sealed(RETURN, &format!("{live}{target}"));
+        let response = site.sign_in_remembering("allowed", Some(&forged)).await;
+        assert_eq!(location(&response), "/", "{target:?}");
+    }
+}
+
+#[tokio::test]
+async fn an_expired_or_missing_return_state_falls_back_to_the_dashboard() {
+    let site = TestSite::start().await;
+    let expired = sealed(RETURN, "1:/commits/detail?repository=a&commit=b");
+    let response = site.sign_in_remembering("allowed", Some(&expired)).await;
+    assert_eq!(location(&response), "/");
+    let response = site.sign_in("allowed").await;
+    assert_eq!(location(&response), "/");
+}
+
+#[tokio::test]
+async fn a_failed_sign_in_does_not_return_anywhere() {
+    let site = TestSite::start().await;
+    let remembered = cookie(
+        &site.get("/rules/detail?id=r").send().await.unwrap(),
+        RETURN,
+    )
+    .unwrap();
+    let response = site.sign_in_remembering("denied", Some(&remembered)).await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert!(cookie(&response, SESSION).is_none());
 }
