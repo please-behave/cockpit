@@ -1047,6 +1047,7 @@ async fn browser_registry_reads_preserve_ledger_texts_order_and_encoded_queries(
     latest["registered_at"] = json!("2026-11-22T09:00:00Z");
     latest["digest"] = json!(format!("v1:sha256:{}", "a".repeat(64)));
     latest["commit"] = json!("a".repeat(40));
+    latest["results"] = json!([]);
     latest["prompt"] = json!(MARKUP);
     latest["blocking"] = json!(false);
     latest["knowledge"] = json!({"purpose": MARKUP, "unfamiliar_field": ["retained", false]});
