@@ -46,6 +46,7 @@ const history: RegisteredVersion[] = [
     description: 'First version',
     owner: 'github.com/team/registrations',
     digest: 'first',
+    results: [],
     commit: 'a'.repeat(40),
     registered_at: '2026-11-20T09:00:00Z',
     knowledge: {
@@ -57,6 +58,21 @@ const history: RegisteredVersion[] = [
   {
     ...registration,
     digest: 'second',
+    results: [
+      {
+        execution_point: 'pre-push',
+        runs: 12,
+        failures: 3,
+        last_failure_at: '2026-12-01T10:00:00Z',
+        never_failed: false,
+      },
+      {
+        execution_point: markup,
+        runs: 4,
+        failures: 0,
+        never_failed: true,
+      },
+    ],
     commit: 'b'.repeat(40),
     registered_at: '2026-11-22T09:00:00Z',
     kind: 'review',
@@ -619,4 +635,43 @@ test('says that a version registered under v1 predates file coverage', async () 
       "This version's registration predates file coverage.",
     ),
   )
+})
+
+// @verifies REQ-0026.
+test('shows runs, failures and the last failure of the selected version, or that it never failed', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(history)))
+  const app = open(`/rules/detail?${new URLSearchParams(identity)}`)
+  await app.updateComplete
+  const root = app.shadowRoot!.querySelector<RuleView>('pb-rule')!.shadowRoot!
+  await vi.waitFor(() =>
+    expect(
+      root.querySelector('pb-data-table[name="rule-results"]'),
+    ).not.toBeNull(),
+  )
+  const table = root.querySelector<DataTable>(
+    'pb-data-table[name="rule-results"]',
+  )!
+  await table.updateComplete
+  const rows = [...table.shadowRoot!.querySelectorAll('tbody tr')].map((row) =>
+    [...row.querySelectorAll('th, td')].map((cell) => cell.textContent?.trim()),
+  )
+  expect(rows).toHaveLength(2)
+  expect(rows[0]!.slice(0, 3)).toEqual(['pre-push', '12', '3'])
+  expect(rows[0]![3]).not.toBe('Never failed')
+  expect(rows[1]).toEqual([markup, '4', '0', 'Never failed'])
+  expect(table.shadowRoot!.querySelector('b, img')).toBeNull()
+})
+
+// @verifies REQ-0026.
+test('says that no results were reported for a version without runs', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json([history[0]])))
+  const app = open(`/rules/detail?${new URLSearchParams(identity)}`)
+  await app.updateComplete
+  const root = app.shadowRoot!.querySelector<RuleView>('pb-rule')!.shadowRoot!
+  await vi.waitFor(() =>
+    expect(root.querySelector('p.muted')?.textContent).toBe(
+      'No results have been reported for this version.',
+    ),
+  )
+  expect(root.querySelector('pb-data-table[name="rule-results"]')).toBeNull()
 })

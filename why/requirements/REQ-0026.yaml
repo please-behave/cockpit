@@ -67,7 +67,12 @@ description: >-
   version widget uses the shared tooltip in REQ-0016 to explain its effect on
   the build. The version widget renders the reported owner as escaped plain text that
   wraps without truncation and omits the field when the owner is absent.
-  A review prompt has
+  A Results block shows what the
+  ledger counted for the selected version (CON-0008), one row for each
+  execution point in the columns Execution point, Runs, Failures and Last
+  failure; a version that never failed at a point says "Never failed" in
+  place of a time, and a version without runs says that no results were
+  reported. The block follows the version facts and precedes the knowledge. A review prompt has
   its own block and preserves line breaks. The version is displayed as
   registered, in two or three parts under why:DEC-0039, wherever it appears.
   Versions compare numerically by three parts with a missing part as zero,

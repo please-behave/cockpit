@@ -90,6 +90,22 @@ const newestByPoint = () =>
   fixtureTargets.newestByPoint.flatMap((target) => body<PointSummary[]>(target))
 const allHistory = () => body<Summary[]>(`${fixtureTargets.history}?limit=200`)
 
+// @verifies REQ-0026.
+test('serves a failing rule and a rule that never failed with results per version', () => {
+  const failing = body<RegisteredVersion[]>(reviewTargets.ruleFailing).at(-1)!
+  expect(failing.results.length).toBeGreaterThan(2)
+  expect(failing.results.some((result) => result.failures > 0)).toBe(true)
+  expect(failing.results.some((result) => result.never_failed)).toBe(true)
+  for (const result of failing.results) {
+    expect(result.never_failed).toBe(result.failures === 0)
+    expect('last_failure_at' in result).toBe(result.failures > 0)
+    expect(result.failures).toBeLessThanOrEqual(result.runs)
+  }
+  const clean = body<RegisteredVersion[]>(reviewTargets.ruleNeverFailed).at(-1)!
+  expect(clean.results.length).toBeGreaterThan(0)
+  expect(clean.results.every((result) => result.never_failed)).toBe(true)
+})
+
 test('serves the newest run per execution point and context in the client shape', () => {
   const newest = newestByPoint()
   newest.forEach(expectSummary)

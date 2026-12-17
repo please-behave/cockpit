@@ -285,6 +285,15 @@ export interface RuleSetCompliance {
 /** Maps a file path to its registered hash. */
 export type FileManifest = Record<string, string>
 
+/** The runs of a rule version at one execution point, aggregated by the ledger. */
+export interface RuleResult {
+  execution_point: string
+  runs: number
+  failures: number
+  last_failure_at?: string
+  never_failed: boolean
+}
+
 export type RegisteredVersion = Registration & {
   knowledge?: Record<string, unknown>
   /** The parsed rule.toml and both manifests exist only for versions registered under the v2 digest. */
@@ -294,6 +303,7 @@ export type RegisteredVersion = Registration & {
   digest: string
   commit: string
   registered_at: string
+  results: RuleResult[]
 } & ({ kind: 'check' } | { kind: 'review'; blocking: boolean; prompt: string })
 
 const errorCodes = {

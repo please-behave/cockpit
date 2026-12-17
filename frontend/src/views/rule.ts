@@ -3,14 +3,18 @@ import {
   registeredVersions,
   type FileManifest,
   type RegisteredVersion,
+  type RuleResult,
 } from '../api/client'
 import { ruleSourceLinks } from '../commit-link'
 import '../components/pb-badge'
 import '../components/pb-commit-link'
+import '../components/pb-data-table'
+import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-external-link'
 import '../components/pb-fact-strip'
 import type { Fact } from '../components/pb-fact-strip'
 import { versionedName } from '../components/pb-rule-set-chip'
+import '../components/pb-relative-time'
 import '../components/pb-time'
 import '../components/pb-tooltip'
 import '../components/pb-widget'
@@ -20,6 +24,7 @@ import {
   blockingExplanations,
   explainValue,
 } from '../components/value-explanations'
+import { executionPointLabel } from '../reported-attestation'
 import { newestVersion } from '../version-order'
 import { CockpitView } from './cockpit-view'
 import { knowledgeDocument, knowledgeStyles } from './knowledge'
@@ -47,6 +52,47 @@ const knowledgeFields = {
 } as const
 
 const digestPrefix = 7
+
+const resultColumns: DataTableColumn[] = [
+  { label: executionPointLabel, share: 34, overflow: 'wrap' },
+  { label: 'Runs', share: 14 },
+  { label: 'Failures', share: 16 },
+  { label: 'Last failure', share: 36, overflow: 'wrap' },
+]
+
+function resultRow({
+  execution_point,
+  runs,
+  failures,
+  last_failure_at,
+  never_failed,
+}: RuleResult) {
+  return {
+    key: execution_point,
+    cells: [
+      execution_point,
+      String(runs),
+      String(failures),
+      never_failed || !last_failure_at
+        ? 'Never failed'
+        : html`<pb-relative-time .value=${last_failure_at}></pb-relative-time>`,
+    ] as const,
+  }
+}
+
+/** What the ledger counted for the version: runs and failures for each execution point. */
+function ruleResults(results: RuleResult[]) {
+  return html`
+    <h3>Results</h3>
+    ${
+      results.length > 0
+        ? html`<pb-data-table label="Results" name="rule-results" hide-caption
+          .columns=${resultColumns} .rows=${results.map(resultRow)}
+          row-header-column="0"></pb-data-table>`
+        : html`<p class="muted">No results have been reported for this version.</p>`
+    }
+  `
+}
 
 /** Keeps the scheme and the start of the hash; the tooltip holds the full value. */
 function shortDigest(digest: string) {
@@ -207,6 +253,9 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
         }
         h3 {
           margin-block: 0;
+        }
+        pb-data-table {
+          margin-block: var(--space-2) var(--space-4);
         }
         article > dl:first-child {
           margin-block-start: 0;
@@ -455,6 +504,7 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
                 : nothing
             }
           </dl>
+          ${ruleResults(version.results)}
           ${ruleKnowledge(version.knowledge)}
           ${registeredFiles(version)}
         </article>

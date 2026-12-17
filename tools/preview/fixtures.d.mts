@@ -79,6 +79,8 @@ export const reviewTargets: {
   ruleLong: string
   ruleVersions: string
   ruleFiles: string
+  ruleFailing: string
+  ruleNeverFailed: string
   ruleMissing: string
   ruleSet: string
 }

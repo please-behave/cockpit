@@ -13,6 +13,9 @@ The optional `owner` is the owner recorded by the ledger for the first
 registration of that version. Older ledgers can omit the field.
 When present, `rule_sets` lists the set identities and versions that contain
 that rule version, as reported by the ledger.
+`results` lists, for each execution point at which the version ran, the number
+of runs and failures, the time of the last failure when there was one, and
+whether the version never failed. A version without runs has an empty list.
 
 The [session, headers and errors](session.md#session-headers-and-errors) apply.
 

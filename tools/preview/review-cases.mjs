@@ -454,6 +454,20 @@ const cases = [
     'Version facts with definition and file manifest',
   ],
   [
+    'Rule detail (failing results)',
+    reviewTargets.ruleFailing.slice(3),
+    'pb-rule',
+    'article dl > div:has(> dt)',
+    'Version facts of a rule with failures at several execution points',
+  ],
+  [
+    'Rule detail (never failed)',
+    reviewTargets.ruleNeverFailed.slice(3),
+    'pb-rule',
+    'article dl > div:has(> dt)',
+    'Version facts of a rule that never failed',
+  ],
+  [
     'Rule detail (missing)',
     reviewTargets.ruleMissing.slice(3),
     'pb-rule',

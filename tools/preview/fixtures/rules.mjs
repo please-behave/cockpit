@@ -214,8 +214,59 @@ function rule(kind, path, id, versions, fields) {
     digest: `v1:sha256:${String(index + 1).repeat(64)}`,
     commit: sha(String(index + 1)),
     registered_at: `2026-0${index + 1}-1${index}T09:30:00Z`,
+    results: [],
   }))
 }
+
+function failed(executionPoint, runs, failures, lastFailureAt) {
+  return {
+    execution_point: executionPoint,
+    runs,
+    failures,
+    last_failure_at: lastFailureAt,
+    never_failed: false,
+  }
+}
+
+function neverFailed(executionPoint, runs) {
+  return {
+    execution_point: executionPoint,
+    runs,
+    failures: 0,
+    never_failed: true,
+  }
+}
+
+// A failing rule: the older versions kept their counts, the newest has two failing points and one clean point.
+const failingResults = [
+  [failed('pre-commit', 12, 3, '2026-02-03T08:15:00Z')],
+  [
+    failed('pre-commit', 140, 9, '2026-03-20T10:00:00Z'),
+    neverFailed('pre-push', 38),
+  ],
+  [
+    failed('pre-commit', 1204, 87, '2026-12-14T16:42:10Z'),
+    failed('pre-push', 611, 4, '2026-12-01T09:05:00Z'),
+    failed(
+      'continuous-integration-pipeline-on-protected-branches',
+      1,
+      1,
+      '2026-12-16T07:00:00Z',
+    ),
+    neverFailed('commit-msg', 1204),
+  ],
+]
+for (const [index, version] of rules
+  .find(([first]) => first.id === 'versioned-review')
+  .entries()) {
+  version.results = failingResults[index]
+}
+
+// A rule that never failed, and a version nobody has run yet (empty results).
+rules.find(([first]) => first.id === 'indentation-style')[1].results = [
+  neverFailed('pre-commit', 531),
+  neverFailed('pre-push', 1),
+]
 
 // Only the first version mentions tabulators, so a search finds it through an older version.
 // The Rules view lists only rules that belong to a Rule Set, so the rule has to be a member of one.

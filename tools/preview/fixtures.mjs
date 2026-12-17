@@ -417,6 +417,8 @@ export const reviewTargets = {
   ruleEncoded: `/v1/rules/detail?${new URLSearchParams(identity('checks/c++&tools', 'encoded-path'))}`,
   ruleVersions: `/v1/rules/detail?${new URLSearchParams(identity('checks/versions', 'three-part-versions'))}`,
   ruleFiles: `/v1/rules/detail?${new URLSearchParams(identity('checks/registered', 'registered-files'))}`,
+  ruleFailing: `/v1/rules/detail?${new URLSearchParams(identity('reviews/versioned', 'versioned-review'))}`,
+  ruleNeverFailed: `/v1/rules/detail?${new URLSearchParams(identity('checks/style', 'indentation-style'))}`,
   ruleExternal: `/v1/rules/detail?${new URLSearchParams(identity('checks/external', 'external-source', undefined, 'gitlab.com/please-behave/rules'))}`,
   ruleMissing: `/v1/rules/detail?${new URLSearchParams(missingRule)}`,
   ruleSet: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/baseline', 'baseline'))}`,
