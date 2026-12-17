@@ -330,6 +330,13 @@ const cases = [
     `${repositoryEntries}, section > p.muted`,
     'Cards beside the muted lines of sections without records: releases and deployments without execution points or attestations',
   ],
+  [
+    'Repository (monitoring history)',
+    `/repositories/detail${reviewTargets.repositoryHistoryPaged}`,
+    'pb-repository',
+    'tbody > tr:has(td), #monitoring-history button',
+    'Required Rule Set rows and monitoring history rows of a repository with fourteen changes, the first page of ten and the button for older changes',
+  ],
   ...monitoringCases,
   ...policyCases,
   [

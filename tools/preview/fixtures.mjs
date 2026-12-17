@@ -71,12 +71,17 @@ import {
   releaseRepository,
 } from './fixtures/releases.mjs'
 import { identity, rules, scan } from './fixtures/rules.mjs'
+import {
+  monitoringHistoryResponse,
+  pagedHistoryRepository,
+} from './fixtures/monitoring-history.mjs'
 export {
   readOnlyRepository,
   unpolicedAdministeredRepository,
   unpolicedRepository,
 } from './fixtures/repositories.mjs'
 export { createPolicyFixture, policyOwners } from './fixtures/policies.mjs'
+export { pagedHistoryRepository } from './fixtures/monitoring-history.mjs'
 export { chartFixtures, statusPillLabels } from './fixtures/charts.mjs'
 
 const policyFixture = createPolicyFixture()
@@ -256,6 +261,10 @@ const routes = new Map([
     '/v1/repositories/policy',
     ({ searchParams }) => repositoryPolicyResponse(searchParams),
   ],
+  [
+    '/v1/repositories/monitoring-history',
+    ({ searchParams }) => monitoringHistoryResponse(searchParams),
+  ],
   ['/v1/rules/detail', ({ searchParams }) => ruleDetail(searchParams)],
 ])
 
@@ -384,6 +393,7 @@ export const reviewTargets = {
   repositoryPending: `?${new URLSearchParams({ repository: 'github.com/acme/pending' })}`,
   repositoryNeverIntegrated: `?${new URLSearchParams({ repository: 'github.com/acme/no-records' })}`,
   repositoryArchived: `?${new URLSearchParams({ repository: archivedRepository })}`,
+  repositoryHistoryPaged: `?${new URLSearchParams({ repository: pagedHistoryRepository })}`,
   commit: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: commitId })}`,
   commitVerification: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: verificationCommitId })}`,
   commitUnknown: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: sha('f') })}`,

@@ -791,6 +791,74 @@ async fn browser_repository_policy_preserves_the_ledger_response_and_maps_errors
     }
 }
 
+// @verifies REQ-0012, REQ-0013, REQ-0042.
+#[tokio::test]
+async fn browser_monitoring_history_preserves_the_ledger_response_and_maps_errors() {
+    const QUERY: &str = "repository=github.com%2Facme%2Fwidget&limit=11";
+    let body = json!([
+        {
+            "id": "7", "event": "clear", "mode": null, "note": null,
+            "actor": "42", "actor_name": "Ada <b>L</b>", "occurred_at": "2026-12-02T10:00:00Z"
+        },
+        {
+            "id": "6", "event": "set", "mode": "lenient", "note": "<i>Migrating</i>",
+            "actor": "42", "actor_name": "Ada", "occurred_at": "2026-12-01T10:00:00Z"
+        }
+    ])
+    .to_string();
+    let upstream = body.clone();
+    let site = TestSite::start_with_ledger(Router::new().route(
+        "/v1/repositories/monitoring-history",
+        get(move |RawQuery(query): RawQuery| async move {
+            match query.as_deref() {
+                Some(QUERY) => (StatusCode::OK, upstream),
+                Some("repository=broken") => (StatusCode::OK, r#"[{"id":"x"}]"#.to_owned()),
+                _ => (StatusCode::BAD_REQUEST, String::new()),
+            }
+        }),
+    ))
+    .await;
+    let path = format!("/v1/repositories/monitoring-history?{QUERY}");
+
+    assert_api_error(
+        site.get(&path).send().await.unwrap(),
+        StatusCode::UNAUTHORIZED,
+        "unauthorized",
+    )
+    .await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+    let response = site
+        .get(&path)
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_api_headers(&response);
+    assert_eq!(response.text().await.unwrap(), body);
+
+    for (path, status, code) in [
+        (
+            "/v1/repositories/monitoring-history",
+            StatusCode::BAD_REQUEST,
+            "invalid_query",
+        ),
+        (
+            "/v1/repositories/monitoring-history?repository=broken",
+            StatusCode::SERVICE_UNAVAILABLE,
+            "ledger_unavailable",
+        ),
+    ] {
+        let response = site
+            .get(path)
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap();
+        assert_api_error(response, status, code).await;
+    }
+}
+
 // @verifies REQ-0049.
 #[tokio::test]
 async fn browser_policy_summary_preserves_the_ledger_response_and_maps_errors() {

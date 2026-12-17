@@ -7,14 +7,16 @@ import { dateMarkup } from '../components/pb-date'
 import { keepTogether, versioned } from '../line-breaks'
 import { outcomeLabels, policyRepositoryLink } from './policy-source'
 import { ruleSetPath } from './router'
+import { sinceDayMarkup } from './since'
 
 const requiredColumns: DataTableColumn[] = [
-  { label: 'Rule Set', share: 17, overflow: 'wrap' },
-  { label: 'Outcome', share: 30, overflow: 'wrap' },
-  { label: 'Bound', share: 7 },
+  { label: 'Rule Set', share: 15, overflow: 'wrap' },
+  { label: 'Outcome', share: 26, overflow: 'wrap' },
+  { label: 'Outcome since', share: 14 },
+  { label: 'Bound', share: 6 },
   { label: 'Minimum', share: 8 },
-  { label: 'In force since', share: 10 },
-  { label: 'Source', share: 28, overflow: 'wrap' },
+  { label: 'In force since', share: 9 },
+  { label: 'Source', share: 22, overflow: 'wrap' },
 ]
 
 const stageColumns: DataTableColumn[] = [
@@ -53,6 +55,7 @@ function requiredRow(entry: RequiredSet) {
     cells: [
       setLink(entry.set),
       outcomeCell(entry),
+      sinceDayMarkup(entry.since),
       entry.bound_version ?? '',
       minimum?.version ?? '',
       minimum ? dateMarkup(minimum.date) : '',

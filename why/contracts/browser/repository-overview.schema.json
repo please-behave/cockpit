@@ -46,6 +46,7 @@
         "heartbeat_completed_at": { "$ref": "#/$defs/optional_timestamp" },
         "latest_check": { "anyOf": [{ "$ref": "#/$defs/check" }, { "type": "null" }] },
         "head": { "anyOf": [{ "$ref": "#/$defs/head" }, { "type": "null" }] },
+        "since": { "$ref": "#/$defs/optional_timestamp" },
         "pending_since": { "$ref": "#/$defs/optional_timestamp" },
         "pending_age_seconds": { "type": ["integer", "null"], "minimum": 0 },
         "overdue_step": { "type": ["integer", "null"], "minimum": 1 },

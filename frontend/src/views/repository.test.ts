@@ -15,6 +15,7 @@ import type {
   Summary,
 } from '../api/client'
 import { CockpitApp } from '../components/app'
+import type { CockpitTime } from '../components/pb-time'
 import type { CommitLink } from '../components/pb-commit-link'
 import type { CalendarDate } from '../components/pb-date'
 import type { Tooltip } from '../components/pb-tooltip'
@@ -151,6 +152,7 @@ test.each([
       'Recent attestations',
       'Completed Rule Sets',
       'Local rules',
+      'Monitoring history',
     ])
     for (const table of root.querySelectorAll<DataTable>('pb-data-table')) {
       expect(table.hideCaption).toBe(true)
@@ -254,6 +256,7 @@ test.each([
       '/v1/repositories/completed-rule-sets',
       '/v1/repositories/overview?include_archived=true',
       `/v1/repositories/policy?${new URLSearchParams({ repository })}`,
+      `/v1/repositories/monitoring-history?${new URLSearchParams({ repository, limit: '11' })}`,
       `${filteredDeployments}&before=${firstPage.at(-1)!.id}`,
     ])
   },
@@ -732,8 +735,8 @@ function chips(root: ShadowRoot) {
               .join(''),
           ),
           icon: chip.querySelector('pb-icon')?.getAttribute('name'),
-          detail: [...chip.querySelectorAll('[slot="detail"]')].map((element) =>
-            collapse(shownText(element)),
+          detail: [...chip.querySelectorAll('[slot="detail"]:not(.since)')].map(
+            (element) => collapse(shownText(element)),
           ),
         } satisfies Chip,
       ],
@@ -1054,6 +1057,7 @@ function shownText(node: Node): string {
     return node.shadowRoot!.querySelector('time')?.textContent ?? ''
   }
   return [...node.childNodes]
+    .filter((child) => !(child instanceof Element && child.matches('.since')))
     .map((child) =>
       child.nodeType === Node.TEXT_NODE ? child.textContent : shownText(child),
     )
@@ -1121,6 +1125,7 @@ test('shows each required set with its minimum, source, bound version and outcom
   expect(table.columns.map(({ label }) => label)).toEqual([
     'Rule Set',
     'Outcome',
+    'Outcome since',
     'Bound',
     'Minimum',
     'In force since',
@@ -1130,12 +1135,13 @@ test('shows each required set with its minimum, source, bound version and outcom
   expect(rows).toContainEqual([
     'baseline',
     'Met',
+    '15 days ago',
     '2.1',
     '2.0',
     '15 days ago',
     'acme/governance · version 3',
   ])
-  expect(rows.map(([, , , , since]) => since)).toEqual([
+  expect(rows.map(([, , , , , since]) => since)).toEqual([
     '15 days ago',
     '45 days ago',
     'yesterday',
@@ -1308,3 +1314,148 @@ test.each([
     )
   },
 )
+
+const sinceOf = (element: Element | null | undefined) => ({
+  text: collapse(element?.textContent ?? ''),
+  time: element?.querySelector<CockpitTime>('pb-time')?.value,
+})
+
+// @verifies REQ-0042.
+test('shows since when the status holds and that the history starts later without a value', async () => {
+  const dated = await open(repositoryPath(repository))
+  const { repositories } = respond('/v1/repositories/overview')!.body as {
+    repositories: { repository: string; since?: string | null }[]
+  }
+  const since = repositories.find(
+    (entry) => entry.repository === repository,
+  )!.since
+  expect(since).toEqual(expect.any(String))
+  const status = monitoringSection(dated.root).querySelector('.since')
+  expect(sinceOf(status)).toEqual({ text: 'Status since', time: since })
+  dated.app.remove()
+
+  const earlier = await open(monitoringPath('no-records'))
+  expect(
+    collapse(
+      monitoringSection(earlier.root).querySelector('.since')?.textContent ??
+        '',
+    ),
+  ).toBe('Status history starts later.')
+})
+
+// @verifies REQ-0048.
+test('shows since for each required Rule Set outcome and that the history starts later without one', async () => {
+  const { root } = await open(repositoryPath(repository))
+  const table = policyTable(root, 'required-rule-sets')!
+  await table.updateComplete
+  const { sets } = respond(
+    `/v1/repositories/policy?${new URLSearchParams({ repository })}`,
+  )!.body as {
+    sets: { set: { id: string }; since?: string | null; minimum: unknown }[]
+  }
+  const inForce = sets.filter((entry) => entry.minimum !== null)
+  const cells = [
+    ...table.shadowRoot!.querySelectorAll<HTMLElement>(
+      'tbody tr td:nth-of-type(2)',
+    ),
+  ]
+  expect(cells).toHaveLength(inForce.length)
+  expect(
+    cells.map(
+      (cell) =>
+        cell.querySelector<CalendarDate>('pb-date')?.value ??
+        cell.textContent?.trim(),
+    ),
+  ).toEqual(
+    inForce.map((entry) =>
+      entry.since ? entry.since.slice(0, 10) : 'History starts later.',
+    ),
+  )
+  expect(inForce.some((entry) => typeof entry.since === 'string')).toBe(true)
+  expect(inForce.some((entry) => !entry.since)).toBe(true)
+})
+
+async function historyRows(root: ShadowRoot) {
+  const table = root.querySelector<DataTable>(
+    '#monitoring-history pb-data-table',
+  )
+  await table?.updateComplete
+  return {
+    table,
+    rows: [...(table?.shadowRoot?.querySelectorAll('tbody tr') ?? [])].map(
+      (row) => [...row.querySelectorAll('th, td')],
+    ),
+  }
+}
+
+// @verifies REQ-0042.
+test('lists the monitoring history newest first with set, change and clear, escaped', async () => {
+  const { root } = await open(repositoryPath(repository))
+  const { table, rows } = await historyRows(root)
+  expect(table!.columns.map(({ label }) => label)).toEqual([
+    'Time',
+    'Change',
+    'Note',
+    'Changed by',
+  ])
+  expect(table!.columns.reduce((sum, { share }) => sum + share, 0)).toBe(100)
+  expect(
+    rows.map((cells) =>
+      cells.slice(1).map((cell) => collapse(cell.textContent)),
+    ),
+  ).toEqual([
+    ['Monitored (cleared)', '', 'Grace <img src=x onerror=alert(1)>'],
+    [
+      'Ignored',
+      'Retired in favour of another service <img src=x onerror=alert(1)>',
+      'Ada Lovelace',
+    ],
+    [
+      'Lenient',
+      expect.stringContaining('Migration to the shared pipeline'),
+      'Ada Lovelace',
+    ],
+  ])
+  expect(
+    rows[0]![0]!.querySelector<RelativeTime>('pb-relative-time')?.value,
+  ).toEqual(expect.any(String))
+  expect(root.querySelector('#monitoring-history img')).toBeNull()
+  expect(root.querySelector('#monitoring-history button')).toBeNull()
+})
+
+// @verifies REQ-0042.
+test('says that no monitoring change has been recorded', async () => {
+  const { root } = await open(monitoringPath('pending'))
+  expect(root.querySelector('#monitoring-history p.muted')?.textContent).toBe(
+    'No monitoring changes have been recorded for this repository.',
+  )
+  expect(root.querySelector('#monitoring-history pb-data-table')).toBeNull()
+})
+
+// @verifies REQ-0042.
+test('pages through the monitoring history ten at a time', async () => {
+  const { root, fetch } = await open(monitoringPath('policy-lenient'))
+  expect((await historyRows(root)).rows).toHaveLength(10)
+  const button = root.querySelector<HTMLButtonElement>(
+    '#monitoring-history button',
+  )!
+  expect(button.textContent).toBe('Load older changes')
+  button.click()
+  await vi.waitFor(async () =>
+    expect((await historyRows(root)).rows).toHaveLength(14),
+  )
+  expect(root.querySelector('#monitoring-history button')).toBeNull()
+  const requests = fetch.mock.calls
+    .map(([target]) => target)
+    .filter((target) =>
+      target.startsWith('/v1/repositories/monitoring-history'),
+    )
+  const first = respond(requests[0]!)!.body as { id: string }[]
+  expect(requests[1]).toBe(
+    `/v1/repositories/monitoring-history?${new URLSearchParams({
+      repository: 'github.com/acme/policy-lenient',
+      limit: '11',
+      before: first[9]!.id,
+    })}`,
+  )
+})

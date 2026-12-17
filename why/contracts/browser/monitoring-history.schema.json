@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Repository monitoring history",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "event", "mode", "note", "actor", "actor_name", "occurred_at"],
+    "properties": {
+      "id": { "type": "string", "pattern": "^[1-9][0-9]{0,18}$" },
+      "event": { "enum": ["set", "clear"] },
+      "mode": { "enum": ["lenient", "ignored", null] },
+      "note": { "type": ["string", "null"], "maxLength": 1000 },
+      "actor": { "type": "string", "pattern": "^[1-9][0-9]{0,18}$" },
+      "actor_name": { "type": "string", "minLength": 1 },
+      "occurred_at": { "type": "string", "format": "date-time" }
+    },
+    "oneOf": [
+      { "properties": { "event": { "const": "set" }, "mode": { "type": "string" }, "note": { "type": "string" } } },
+      { "properties": { "event": { "const": "clear" }, "mode": { "type": "null" }, "note": { "type": "null" } } }
+    ]
+  }
+}

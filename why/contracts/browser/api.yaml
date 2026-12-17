@@ -107,3 +107,8 @@ contracts:
     document: commit-pushes.md
     schema: commit-pushes.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0037, REQ-0050]
+  - id: CON-0023
+    name: Repository Monitoring History
+    document: monitoring-history.md
+    schema: monitoring-history.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0042]

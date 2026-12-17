@@ -18,7 +18,9 @@ waived set also carries its `reason` and `expires` date and is no finding. An
 entry may also carry `policy_next`, the next change of that summary with its
 `date`, `outcome` and `reasons`, also when `policy` is `null`; the repository
 page hints at it under REQ-0019. The Cockpit preserves both unchanged and does
-not compute them (why:DEC-0045). The optional `include_archived` query
+not compute them (why:DEC-0045). An entry may carry `since`, the time since which its status holds, or `null` when
+the ledger's history has no interval for it; the Cockpit shows it as given. The
+optional `include_archived` query
 parameter is forwarded unchanged: archived repositories appear only when it is
 `true`, and the ledger rejects a malformed value. The optional
 `policy_source`, `policy_path`, `policy_ref`, `assignment` and `outcome`

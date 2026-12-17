@@ -21,6 +21,7 @@ export const fixtureCounts: {
   readonly deployments: number
 }
 export const readOnlyRepository: string
+export const pagedHistoryRepository: string
 export const unpolicedRepository: string
 export const unpolicedAdministeredRepository: string
 export const statusPillLabels: readonly string[]
@@ -55,6 +56,7 @@ export const reviewTargets: {
   repositoryWaived: string
   repositoryWaiverExpired: string
   repositoryArchived: string
+  repositoryHistoryPaged: string
   commit: string
   commitVerification: string
   commitUnknown: string

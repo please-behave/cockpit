@@ -9,10 +9,12 @@ import {
   repositoryPolicy,
   registeredRules,
   type PointSummary,
+  monitoringHistory,
   repositoryOverview,
   repositoryReleases,
   writeMonitoring,
   type CompletedRuleSet,
+  type MonitoringEvent,
   type RegisteredRule,
   type RequiredSet,
   type Deployment,
@@ -73,6 +75,11 @@ import {
 import type { SectionLink } from '../components/pb-section'
 import { repositoryPoliciesLink } from './policy-link'
 import { localRuleColumns, localRuleRow } from './rule-columns'
+import {
+  historyPageSize,
+  monitoringHistoryTable,
+} from './repository-monitoring-history'
+import { sinceMarkup } from './since'
 
 type Monitoring = RepositoryOverviewEntry['monitoring']
 
@@ -106,6 +113,8 @@ interface RepositoryData {
   localRules: RegisteredRule[]
   points: PointSummary[]
   recent: Summary[]
+  /** One more than a page, so that an older page is known to exist. */
+  history: MonitoringEvent[]
 }
 
 function releaseHistory(entries: ReleaseSummary[], repository: string) {
@@ -150,6 +159,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     draft: { state: true },
     saving: { state: true },
     outcome: { state: true },
+    older: { state: true },
+    paging: { state: true },
+    pagingError: { state: true },
   }
 
   static override styles = [
@@ -222,10 +234,21 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   declare outcome:
     | { kind: 'saved' | 'invalid' | 'failed'; message: string }
     | undefined
+  declare private older: MonitoringEvent[] | undefined
+  declare private paging: boolean
+  declare private pagingError: boolean
+  private pageRequest: AbortController | undefined
 
   constructor() {
     super()
     this.saving = false
+    this.paging = false
+    this.pagingError = false
+  }
+
+  override disconnectedCallback() {
+    this.pageRequest?.abort()
+    super.disconnectedCallback()
   }
 
   protected override heading() {
@@ -243,6 +266,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       overview,
       registered,
       policy,
+      history,
     ] = await Promise.all([
       repositoryReleases(repository, visibleRows + 1, signal),
       newestByExecutionPoint(repository, signal),
@@ -252,7 +276,12 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       repositoryOverview(signal, { includeArchived: true }),
       readRegistryPages(registeredRules, signal),
       repositoryPolicy(repository, signal),
+      monitoringHistory(repository, historyPageSize + 1, signal),
     ])
+    if (!signal.aborted) {
+      this.older = undefined
+      this.pagingError = false
+    }
     const own = overview.repositories.find(
       (candidate) => candidate.repository === repository,
     )
@@ -281,6 +310,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       completedSets:
         completed.find((entry) => entry.repository === repository)?.sets ?? [],
       policy: policy.sets,
+      history,
     }
   }
 
@@ -379,7 +409,62 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         },
         localRuleTable(data.localRules),
       )}
+      ${this.monitoringHistory(data.history)}
     </div>`
+  }
+
+  private monitoringHistory(first: MonitoringEvent[]) {
+    const events = [...first.slice(0, historyPageSize), ...(this.older ?? [])]
+    const last = this.older ? this.older.at(-1) : first[historyPageSize - 1]
+    const more = this.older ? this.hasMore : first.length > historyPageSize
+    return card(
+      {
+        id: 'monitoring-history',
+        heading: 'Monitoring history',
+        empty: 'No monitoring changes have been recorded for this repository.',
+      },
+      events.length > 0
+        ? html`${monitoringHistoryTable(events)}${
+            more && last
+              ? html`<p class="see-all"><button type="button" ?disabled=${this.paging}
+                  @click=${() => this.loadOlder(last.id)}>Load older changes</button></p>`
+              : nothing
+          }${
+            this.pagingError
+              ? html`<p role="alert">Older changes could not be loaded. Try again.</p>`
+              : nothing
+          }`
+        : undefined,
+    )
+  }
+
+  private hasMore = false
+
+  private async loadOlder(before: string) {
+    if (this.pageRequest) {
+      return
+    }
+    const request = new AbortController()
+    this.pageRequest = request
+    this.paging = true
+    this.pagingError = false
+    try {
+      const page = await monitoringHistory(
+        this.repository,
+        historyPageSize + 1,
+        request.signal,
+        before,
+      )
+      this.hasMore = page.length > historyPageSize
+      this.older = [...(this.older ?? []), ...page.slice(0, historyPageSize)]
+    } catch {
+      if (!request.signal.aborted) {
+        this.pagingError = true
+      }
+    } finally {
+      this.paging = false
+      this.pageRequest = undefined
+    }
   }
 
   private monitoring(entry: RepositoryOverviewEntry) {
@@ -396,6 +481,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         <pb-fact-chip label="Health">
           <pb-status-pill .status=${status.outcome}></pb-status-pill>
           <p slot="detail">${healthExplanation(entry)}</p>
+          <p slot="detail" class="muted since">${sinceMarkup(entry.since, 'Status')}</p>
         </pb-fact-chip>
         <pb-fact-chip label="Evidence">
           ${stateIcon ? html`<pb-icon name=${stateIcon}></pb-icon>` : nothing}${stateLabels[entry.state]}

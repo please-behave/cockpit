@@ -6,7 +6,7 @@ scope:
   - "Lists current deployments grouped by target or repository."
   - "Lists repositories and shows one repository with its completed rule sets and releases."
   - "Shows and maintains organization policy bindings and their history."
-  - "Shows and edits a repository's monitoring and archived state."
+  - "Shows and edits a repository's monitoring and archived state, and the history of its monitoring changes."
   - "Shows the required Rule Sets and announced stages of a repository."
   - "Shows the compliance per policy assignment of an organization."
 out_of_scope:
@@ -26,6 +26,8 @@ files:
   - frontend/src/views/releases.ts
   - frontend/src/views/repositories.ts
   - frontend/src/views/repository.ts
+  - frontend/src/views/since.ts
+  - frontend/src/views/repository-monitoring-history.ts
   - frontend/src/views/repository-policy.ts
   - frontend/src/views/repository-sections.ts
   - frontend/src/views/sender.ts

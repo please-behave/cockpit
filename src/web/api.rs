@@ -37,6 +37,10 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
             get(completed_rule_sets),
         )
         .route("/v1/repositories/policy", get(repository_policy))
+        .route(
+            "/v1/repositories/monitoring-history",
+            get(monitoring_history),
+        )
         .route("/v1/attestations/{id}", get(attestation))
         .route("/v1/rules", get(rules))
         .route("/v1/rules/detail", get(rule_versions))
@@ -247,6 +251,17 @@ async fn repository_policy(
 ) -> Result<Response, ApiError> {
     let body = ledger
         .repository_policy_response(&viewer.id, query.as_deref())
+        .await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn monitoring_history(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger
+        .monitoring_history_response(&viewer.id, query.as_deref())
         .await?;
     Ok(json_response(StatusCode::OK, body))
 }

@@ -32,7 +32,10 @@ description: >-
   section ends with a section link "Policies of" and the owner to the
   organization policies page of REQ-0046, shown under the link rule of that
   requirement, so also below the line that says no policy applies when the
-  viewer administers the owner. The shares of each table add up to 100 under REQ-0018.
+  viewer administers the owner. Each outcome of the first table is followed by "Since" and the time since
+  which it holds, from the `since` of CON-0020 in the viewer's local time with
+  the exact time on demand under DEC-0022, or by "History starts later." when
+  the ledger has no value. The shares of each table add up to 100 under REQ-0018.
   Dynamic text is escaped under REQ-0004. The browser read keeps the ledger's fields,
   values and order and follows REQ-0012 and REQ-0013.
 rationale: >-
@@ -41,5 +44,7 @@ rationale: >-
 decisions:
   - DEC-0001
   - DEC-0011
+  - DEC-0022
   - why:DEC-0037
   - why:DEC-0046
+  - why:DEC-0048

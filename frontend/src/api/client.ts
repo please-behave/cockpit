@@ -43,6 +43,8 @@ export interface RepositoryOverviewEntry {
     observed_at: string
     direct_evidence: boolean
   } | null
+  /** Since when the status holds; absent or null when the history starts later. */
+  since?: string | null
   pending_since: string | null
   pending_age_seconds: number | null
   overdue_step: number | null
@@ -576,6 +578,8 @@ export interface RequiredSet {
   } | null
   bound_version: string | null
   outcome: PolicyOutcome | null
+  /** Since when the outcome holds; absent or null when the history starts later. */
+  since?: string | null
   non_passing_members: (RuleIdentity & { version: string; status: string })[]
   waiver: {
     reason: string
@@ -596,6 +600,33 @@ export function repositoryPolicy(
 ): Promise<RepositoryPolicy> {
   return read(
     `/v1/repositories/policy?${new URLSearchParams({ repository })}`,
+    signal,
+    'invalid_query',
+  )
+}
+
+export interface MonitoringEvent {
+  id: string
+  event: 'set' | 'clear'
+  mode: 'lenient' | 'ignored' | null
+  note: string | null
+  actor: string
+  actor_name: string
+  occurred_at: string
+}
+
+export function monitoringHistory(
+  repository: string,
+  limit: number,
+  signal: AbortSignal,
+  before?: string,
+): Promise<MonitoringEvent[]> {
+  const query = new URLSearchParams({ repository, limit: String(limit) })
+  if (before !== undefined) {
+    query.set('before', before)
+  }
+  return read(
+    `/v1/repositories/monitoring-history?${query}`,
     signal,
     'invalid_query',
   )

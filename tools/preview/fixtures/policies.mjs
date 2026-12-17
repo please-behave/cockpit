@@ -148,6 +148,9 @@ const requiredPolicy = (version, ref = policySource.ref) => ({
   version,
 })
 
+const isoDaysAgo = (days) =>
+  new Date(Date.now() - days * 86_400_000).toISOString()
+
 const requiredSet = (id, rest) => ({
   set: { source: ruleSource, path: `sets/${id}`, id },
   minimum: null,
@@ -172,6 +175,7 @@ const explicitRequiredSetFixtures = {
       minimum: inForce('2.0', daysAgo(15)),
       bound_version: '2.1',
       outcome: 'met',
+      since: isoDaysAgo(15),
       announced: [
         { date: daysAhead(16), minimum_version: '3.0', ready: true },
         { date: daysAhead(106), minimum_version: '4.0', ready: false },
@@ -181,11 +185,13 @@ const explicitRequiredSetFixtures = {
       minimum: inForce('1.5', daysAgo(45)),
       bound_version: '1.2',
       outcome: 'outdated',
+      since: isoDaysAgo(12),
     }),
     requiredSet('release', {
       minimum: inForce('2.0', daysAgo(1)),
       bound_version: '2.0',
       outcome: 'failing',
+      since: isoDaysAgo(1),
       non_passing_members: [
         {
           source: ruleSource,
@@ -206,10 +212,12 @@ const explicitRequiredSetFixtures = {
     requiredSet(untrustedSetId, {
       minimum: inForce('1.0', daysAgo(106), '2'),
       outcome: 'missing',
+      since: isoDaysAgo(106),
     }),
     requiredSet('documentation', {
       minimum: inForce('1.0', daysAhead(0)),
       outcome: 'no_evidence',
+      since: null,
     }),
     requiredSet('upcoming', {
       announced: [{ date: daysAhead(1), minimum_version: '1.0', ready: false }],

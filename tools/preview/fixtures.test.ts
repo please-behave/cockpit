@@ -26,6 +26,7 @@ import { periodDays } from '../../frontend/src/charts'
 import {
   chartFixtures,
   fixtureTargets,
+  pagedHistoryRepository,
   policyOwners,
   respond,
   reviewTargets,
@@ -1708,4 +1709,35 @@ test('chart fixtures hold one value per day and cover typical, empty and dense d
       .flatMap((row) => row.intervals)
       .some((interval) => interval.end === undefined),
   ).toBe(true)
+})
+
+// @verifies REQ-0042.
+test('serves the monitoring history newest first in pages and rejects a bad query', () => {
+  const name = pagedHistoryRepository
+  const page = (extra: Record<string, string> = {}) =>
+    body<{ id: string; event: string; occurred_at: string }[]>(
+      `/v1/repositories/monitoring-history?${new URLSearchParams({ repository: name, ...extra })}`,
+    )
+  const all = page()
+  expect(all).toHaveLength(14)
+  expect(all.map(({ occurred_at }) => Date.parse(occurred_at))).toEqual(
+    all.map(({ occurred_at }) => Date.parse(occurred_at)).sort((a, b) => b - a),
+  )
+  expect(page({ limit: '11', before: all[9]!.id })).toEqual(all.slice(10))
+  const events = body<{ event: string; mode: string | null }[]>(
+    `/v1/repositories/monitoring-history?${new URLSearchParams({ repository: 'github.com/acme/return-navigation' })}`,
+  )
+  expect(events.map(({ event }) => event)).toEqual(['clear', 'set', 'set'])
+  expect(new Set(events.map(({ mode }) => mode))).toEqual(
+    new Set([null, 'ignored', 'lenient']),
+  )
+  expect(body('/v1/repositories/monitoring-history?repository=x/y/z')).toEqual(
+    [],
+  )
+  expect(respond('/v1/repositories/monitoring-history')!.status).toBe(400)
+  expect(
+    respond(
+      `/v1/repositories/monitoring-history?${new URLSearchParams({ repository: name, before: '999999' })}`,
+    )!.status,
+  ).toBe(400)
 })

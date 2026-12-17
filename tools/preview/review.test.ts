@@ -58,6 +58,7 @@ const monitoringOnlyTargets = [
   reviewTargets.repositoryArchived,
   reviewTargets.repositoryUnpolicedAdministered,
   reviewTargets.repositorySomeSections,
+  reviewTargets.repositoryHistoryPaged,
 ]
 
 function servesPattern(

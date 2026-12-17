@@ -258,6 +258,7 @@ export function repositoryEntry([repository, state, overall, step], index) {
     policy: policySummaries[repository] ?? null,
     policy_next: policyNexts[repository] ?? null,
     state,
+    ...(repository in statusSince ? { since: statusSince[repository] } : {}),
     heartbeat_completed_at: heartbeatCompletedAt,
     status_token: {
       current: 'status-passed',
@@ -294,6 +295,13 @@ export function repositoryEntry([repository, state, overall, step], index) {
       : null,
     ...monitoringFields(repository),
   }
+}
+
+// Since when the status holds: a date for the failing repository of the main review case, none where
+// the ledger's history starts later. Other entries carry no field.
+const statusSince = {
+  [releaseRepository]: new Date(overviewNow - 3 * 86_400_000).toISOString(),
+  'github.com/acme/no-records': null,
 }
 
 export const withoutPolicyFinding = (entry) =>

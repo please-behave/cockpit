@@ -48,6 +48,19 @@ description: >-
   success it closes, the page announces the result as a status and shows the
   stored setting after it reads the overview again. It uses no inline script
   or style.
+  The Health detail ends with the status interval from CON-0014's `since`:
+  "Status since" and the time in the viewer's local time with the exact time on
+  demand under DEC-0022, or "Status history starts later." when the ledger
+  has no value. The Monitoring history section lists the changes of the setting
+  from CON-0023 (ledger:CON-0041), newest first, one row for each with the
+  columns Time, Change, Note and Changed by in this order. Change is Lenient or
+  Ignored for a set event and "Monitored (cleared)" for a clear event; the note
+  is empty for a clear event; Changed by is the display name of the actor.
+  Notes and names are escaped under REQ-0004. The section shows ten rows and,
+  while the ledger reports older changes, a "Load older changes" button that
+  appends the next ten without leaving the page; a failed load shows an alert
+  and keeps the rows. A repository without a change shows one muted line that
+  says so. The shares of the table add up to 100 under REQ-0018.
 rationale: >-
   The header answers whether the repository is in order and, if not, why:
   operators see whether it meets the policies of its owner and why it is not
@@ -56,3 +69,4 @@ rationale: >-
 decisions:
   - DEC-0022
   - DEC-0027
+  - why:DEC-0048

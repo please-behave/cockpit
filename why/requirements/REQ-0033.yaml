@@ -11,7 +11,7 @@ description: >-
   the available width. Existing /releases/repository addresses open the same
   repository page. Its header, with the status chips and the Archived chip,
   follows REQ-0042 and answers whether the repository is in order and why not.
-  Eight sections follow the header, each with one heading and in this reading
+  Nine sections follow the header, each with one heading and in this reading
   order, which holds at every width and for assistive technology: Policy
   answers what this repository must meet and what it does not meet yet;
   Announced stages, what comes next and whether the repository is ready for
@@ -19,7 +19,8 @@ description: >-
   Releases, what was released recently and with which evidence; Deployments,
   what runs where; Recent attestations, what happened run by run; Completed
   Rule Sets, which Rule Sets the repository follows; Local rules, which rules
-  of its own it has. A table caption that repeats its section heading is
+  of its own it has; Monitoring history, how the monitoring setting changed
+  (REQ-0042). A table caption that repeats its section heading is
   visually hidden and keeps naming the table for assistive technology.
   The Policy and Announced stages sections follow REQ-0048, which also places
   the only link to the organization policies page of REQ-0046 at the end of
