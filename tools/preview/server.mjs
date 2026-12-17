@@ -1,11 +1,48 @@
+import { watch } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { registerHooks } from 'node:module'
 import { extname, join, normalize } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
-import { createPolicyFixture, respond } from './fixtures.mjs'
-import { viewManifest } from './review-cases.mjs'
+import { pathToFileURL } from 'node:url'
 
-const policyFixture = createPolicyFixture()
+/**
+ * Fixtures and review cases load again after a file of the preview changes, so a new case needs no
+ * restart on a new port. A module keeps its address for good, hence the version in every address.
+ */
+const previewModules = pathToFileURL(`${import.meta.dirname}/`).href
+let version = 0
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    const resolved = nextResolve(specifier, context)
+    return resolved.url.startsWith(previewModules)
+      ? { ...resolved, url: `${resolved.url.split('?')[0]}?version=${version}` }
+      : resolved
+  },
+})
+watch(import.meta.dirname, { recursive: true }, () => {
+  version += 1
+})
+
+let loaded
+async function fixtures() {
+  if (loaded?.version !== version) {
+    const current = version
+    const [{ createPolicyFixture, respond }, { viewManifest }] =
+      await Promise.all([
+        import('./fixtures.mjs'),
+        import('./review-cases.mjs'),
+      ])
+    loaded = {
+      version: current,
+      policyFixture: createPolicyFixture(),
+      respond,
+      viewManifest,
+    }
+  }
+  return loaded
+}
+
 const dist = join(import.meta.dirname, '../../dist/preview')
 const types = {
   '.js': 'text/javascript',
@@ -101,7 +138,7 @@ function selectPreviewFixture(url, referer) {
   }
 }
 
-async function servePolicyWrite(request, response, url) {
+async function servePolicyWrite(request, response, url, policyFixture) {
   const chunks = []
   for await (const chunk of request) {
     chunks.push(chunk)
@@ -129,6 +166,7 @@ async function servePolicyWrite(request, response, url) {
 async function serve(request, response) {
   const url = new URL(request.url, `http://${host}`)
   const { pathname } = url
+  const { policyFixture, respond, viewManifest } = await fixtures()
   if (pathname === '/preview/review-cases.json') {
     return send(response, 200, 'application/json', JSON.stringify(viewManifest))
   }
@@ -158,7 +196,7 @@ async function serve(request, response) {
     request.method === 'POST' &&
     ['/v1/policy-bindings', '/v1/policy-bindings/remove'].includes(pathname)
   ) {
-    return servePolicyWrite(request, response, url)
+    return servePolicyWrite(request, response, url, policyFixture)
   }
 
   // The views use real API addresses. Their preview pages choose the fixtures.

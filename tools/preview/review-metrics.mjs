@@ -293,12 +293,15 @@ function measureTables(document) {
       (cell) => round(cell.getBoundingClientRect().width),
     )
     const bodyRows = [...(root?.querySelectorAll('tbody tr') ?? [])]
-    const heights = bodyRows.map((row) => row.getBoundingClientRect().height)
+    const tallest = bodyRows.reduce(
+      (height, row) => Math.max(height, row.getBoundingClientRect().height),
+      0,
+    )
     const dividers = root ? dividerReach(root) : { count: 0, unreachable: 0 }
     return {
       label: root?.querySelector('caption')?.textContent.trim() ?? '',
       columns: columnWidths,
-      maxRowHeight: round(Math.max(0, ...heights)),
+      maxRowHeight: round(tallest),
       rows: verticalDefects(bodyRows),
       dividers,
     }
@@ -341,6 +344,7 @@ export function measure(document, entries, root) {
     header: height('header'),
     toolbar: height('.toolbar'),
     headline: headlineHeight(root),
+    height: page.scrollHeight,
     wrapped: rendered.filter((entry) => wraps(entry, styleFor)).length,
     overflow: horizontalOverflow(document, styleFor),
     brokenValues: brokenValues(document, styleFor),

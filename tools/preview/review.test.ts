@@ -254,6 +254,7 @@ test('measures nested scroll overflow through shadow roots and accounts for vert
     clientHeight: { value: 900 },
     clientWidth: { value: 320 },
     scrollWidth: { value: 324 },
+    scrollHeight: { value: 2310 },
   })
   Object.defineProperties(scroll, {
     clientTop: { value: 2 },
@@ -301,6 +302,7 @@ test('measures nested scroll overflow through shadow roots and accounts for vert
       header: 0,
       toolbar: 0,
       headline: null,
+      height: 2310,
       wrapped: 1,
       overflow: 290,
       brokenValues: [],

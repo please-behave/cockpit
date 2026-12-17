@@ -93,6 +93,8 @@ the preview it starts, including on failure or interruption.
 `tools/preview/` answers the read API with fixtures for every view, including
 repository health states, several execution points, verified and unverified
 results, rule versions, very long texts and markup.
+A running preview loads the fixtures and review cases again after a file in
+`tools/preview/` changes; a change to the frontend needs a new build.
 Open `/preview/repository-map` to exercise the repository map widget on its own.
 Open `/preview/charts` to see the shared chart components with typical, empty and dense data.
 The report fixtures count days from today: the history of their repositories begins 30 days
@@ -118,9 +120,9 @@ width or theme stops the sheet with the valid values. Without parameters the
 sheet measures everything.
 When the batch is complete, the page sets `data-review-ready="true"` on `<html>` and
 fills `<script type="application/json" id="measurements-json">` with every
-measured number: one entry per view, width and theme with the table metrics
-and the height of the page header (the headline row of a view, else its
-heading), the width of each data table column and its tallest row, how many of
+measured number: one entry per view, width and theme with the table metrics,
+the height of the whole page and of the page header (the headline row of a
+view, else its heading), the width of each data table column and its tallest row, how many of
 its column dividers do not answer a pointer on both sides, how many of its
 body rows have content outside the row or content pushed down by a taller
 neighbour cell, the values a line break splits between a number and its word,
