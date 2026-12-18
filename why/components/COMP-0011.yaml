@@ -27,6 +27,7 @@ files:
   - frontend/src/views/release.ts
   - frontend/src/views/releases.ts
   - frontend/src/views/repositories.ts
+  - frontend/src/coming-up.ts
   - frontend/src/repository-state.ts
   - frontend/src/views/repository.ts
   - frontend/src/views/since.ts

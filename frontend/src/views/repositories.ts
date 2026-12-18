@@ -34,6 +34,8 @@ import type { Preset } from '../components/pb-presets'
 import '../components/pb-presets'
 import '../components/pb-relative-time'
 import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
+import { changeKind, changeOutcome, nextChange } from '../coming-up'
+import { dateMarkup } from '../components/pb-date'
 import { counted } from '../line-breaks'
 import { shortName } from '../components/pb-short-name'
 import '../components/pb-status-pill'
@@ -61,6 +63,7 @@ import {
   watchScope,
 } from '../scope'
 import { CockpitView } from './cockpit-view'
+import { reportDateText } from './report-format'
 import { outcomeLabels, policyLabel } from './policy-source'
 import { parseAssignment, releasePath, routePatterns } from './router'
 
@@ -70,6 +73,11 @@ interface RepositoryRow extends DataTableRow {
   state: RepositoryState | undefined
   reason: StateReason | undefined
   sentence: string
+  /** The date of the next change of the policy, and whether the repository is ready for it. */
+  due: string | undefined
+  ready: 'yes' | 'no' | undefined
+  /** The reason cell while the list is filtered to a date of a next change. */
+  upcoming: string | TemplateResult
   monitoring: RepositoryOverviewEntry['monitoring']
   organization: string
   archived: boolean
@@ -238,6 +246,8 @@ function labelOf<Labels extends Record<string, string>>(labels: Labels) {
     Object.hasOwn(labels, value) ? labels[value as keyof Labels] : value
 }
 
+const readyLabels = { yes: 'Ready', no: 'Not ready' }
+
 const filterFields: FilterField[] = [
   {
     key: 's',
@@ -255,6 +265,13 @@ const filterFields: FilterField[] = [
     label: labelOf(monitoringLabels),
   },
   { key: 'archived', fixed: ['true', 'false'], preset: ['false'], max: 1 },
+  { key: 'due', max: 1, label: reportDateText },
+  {
+    key: 'ready',
+    fixed: ['yes', 'no'],
+    max: 1,
+    label: (value) => readyLabels[value as 'yes' | 'no'] ?? value,
+  },
   {
     key: 'assignment',
     max: 1,
@@ -293,6 +310,8 @@ function filterRows(rows: RepositoryRow[], search: string) {
   const reasons = filterValues(chips, 'reason')
   const monitoring = filterValues(chips, 'mon')
   const archived = filterValues(chips, 'archived')
+  const due = filterValues(chips, 'due')
+  const ready = filterValues(chips, 'ready')
   const terms = searchTerms(query)
   return rows.filter(
     (row) =>
@@ -300,6 +319,8 @@ function filterRows(rows: RepositoryRow[], search: string) {
       matchesFilter(reasons, row.reason ?? '') &&
       matchesFilter(monitoring, row.monitoring) &&
       matchesFilter(archived, String(row.archived)) &&
+      matchesFilter(due, row.due ?? '') &&
+      matchesFilter(ready, row.ready ?? '') &&
       terms.every((term) => row.key.toLowerCase().includes(term)),
   )
 }
@@ -419,6 +440,7 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
     latest_deployment: deployment,
   } = entry
   const state = repositoryState(entry)
+  const change = nextChange(entry)
   const reference = repositoryReference(repository, { showOwner: false })
   const stateCell = state
     ? html`<pb-status-pill .status=${repositoryStateLabels[state.state]}></pb-status-pill>`
@@ -430,6 +452,11 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
     state: state?.state,
     reason: state?.reason,
     sentence: state?.sentence ?? '',
+    due: change?.date,
+    ready: change && (change.ready ? 'yes' : 'no'),
+    upcoming: change
+      ? html`${changeKind({ requirementStarts: !change.waiverEnds, waiverEnds: change.waiverEnds })} ${dateMarkup(change.date)}${changeOutcome(change)}`
+      : '',
     monitoring: entry.monitoring,
     organization: organizationOf(entry),
     archived: entry.archived,
@@ -493,6 +520,17 @@ interface RepositoryList {
   rows: RepositoryRow[]
   /** The `mine` of the scope while the address names none. */
   mineByDefault: boolean
+}
+
+/** The position of the Reason column in the State view. */
+const reasonColumn = 2
+
+/** The cells of a row in a view; filtered to a date of a next change, the reason states that change. */
+function cellsOf(row: RepositoryRow, view: ListView, upcoming: boolean) {
+  const cells = row.views[view]
+  return upcoming && view === 'state'
+    ? cells.map((cell, index) => (index === reasonColumn ? row.upcoming : cell))
+    : cells
 }
 
 function rowInScope(row: RepositoryRow, scope: Scope) {
@@ -619,8 +657,9 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
       return html`<pb-empty-state heading="No matching repositories"
         message="Try changing the filters."></pb-empty-state>`
     }
+    const upcoming = new URLSearchParams(search).has('due')
     const rows = matching
-      .map((row) => ({ ...row, cells: row.views[view] }))
+      .map((row) => ({ ...row, cells: cellsOf(row, view, upcoming) }))
       .sort(compare)
     return html`<pb-data-table label="Repositories" hide-caption addressed-order
       name=${table} .columns=${columns} .rows=${rows} .order=${addressedOrder(search, view)}

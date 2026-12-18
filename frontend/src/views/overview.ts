@@ -4,6 +4,13 @@ import {
   type RepositoryOverview,
   type RepositoryOverviewEntry,
 } from '../api/client'
+import {
+  type ComingUpDate,
+  changeKind,
+  comingUp,
+  comingUpDays,
+} from '../coming-up'
+import { dateMarkup } from '../components/pb-date'
 import '../components/pb-empty-state'
 import '../components/pb-icon'
 import '../components/pb-relative-time'
@@ -28,9 +35,12 @@ import {
 import { CockpitView } from './cockpit-view'
 import { type Counts, verdict } from './overview-verdict'
 import { reasonMarkup } from './repositories'
-import { repositoryListPath, repositoryPath } from './router'
+import { counted } from '../line-breaks'
+import { repositoryListPath, repositoryPath, routePatterns } from './router'
 
 const toFixRows = 10
+const comingUpRows = 5
+const unmetSets = 3
 
 /** The reasons of Not checked in the order the overview lists them, each in its general form. */
 const notCheckedReasons = [
@@ -47,6 +57,35 @@ interface Judged {
 
 const stateHref = (state: RepositoryState, reason?: StateReason) =>
   repositoryListPath({ s: [state], ...(reason ? { reason: [reason] } : {}) })
+
+/** A count of a date of Coming up: a link to its repositories, or a muted zero. */
+function readinessCount(date: string, ready: 'yes' | 'no', count: number) {
+  const label = `${count} ${ready === 'yes' ? 'ready' : 'not ready'}`
+  return count === 0
+    ? html`<span class="muted">${label}</span>`
+    : html`<a data-route href=${scoped(repositoryListPath({ due: date, ready }))}>${label}</a>`
+}
+
+function unmetSummary({ unmet }: ComingUpDate) {
+  if (unmet.length === 0) {
+    return nothing
+  }
+  const shown = unmet
+    .slice(0, unmetSets)
+    .map(({ id, count }) => `${id} (${count})`)
+    .join(', ')
+  const more = unmet.length - unmetSets
+  return html`<span class="muted">${shown}${more > 0 ? ` and ${counted(more, 'more')}` : ''}</span>`
+}
+
+function comingUpRow(day: ComingUpDate) {
+  return html`<li>
+    <span>${dateMarkup(day.date)}</span>
+    <span>${changeKind(day)}</span>
+    <span>${readinessCount(day.date, 'no', day.notReady)} · ${readinessCount(day.date, 'yes', day.ready)}</span>
+    ${unmetSummary(day)}
+  </li>`
+}
 
 /** Rows with a since first, oldest first; the others by name. */
 function compareToFix(left: Judged, right: Judged) {
@@ -210,6 +249,24 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     )}</p>`
   }
 
+  private comingUp(entries: readonly RepositoryOverviewEntry[], now: Date) {
+    const dates = comingUp(entries, now)
+    return html`<section aria-labelledby="coming-up">
+      <h2 id="coming-up">Coming up</h2>
+      ${
+        dates.length === 0
+          ? html`<p class="muted">No requirement starts and no waiver ends in the next ${counted(comingUpDays, 'days')}.</p>`
+          : html`<ul class="rows">${dates.slice(0, comingUpRows).map(comingUpRow)}</ul>
+            ${
+              dates.length > comingUpRows
+                ? html`<p><a data-route href=${scoped(routePatterns.organizations)}>All upcoming requirements</a></p>`
+                : nothing
+            }
+            <p class="muted">Each repository counts with its next change only, so later dates can grow.</p>`
+      }
+    </section>`
+  }
+
   protected override content(data?: RepositoryOverview) {
     if (!data) {
       return html``
@@ -245,6 +302,10 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
       ${this.toFix(judged, counts['to-fix'])}
       ${this.notChecked(judged)}
       ${this.exempt(judged, counts.exempt)}
+      ${this.comingUp(
+        judged.map(({ entry }) => entry),
+        now,
+      )}
     </div>`
   }
 }

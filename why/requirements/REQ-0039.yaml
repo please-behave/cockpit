@@ -67,7 +67,16 @@ description: >-
   no assignment is ignored. Waived narrows the assignment to the repositories
   whose unexpired waiver of why:DEC-0046 replaces its outcome; the view
   forwards it like the other outcomes. The outcome links of REQ-0049 open the
-  list with both filters. Archived is preset to false, so archived
+  list with both filters. The due filter names the date of a repository's
+  next policy change (policy_next of CON-0014) and the ready filter, Ready
+  (yes) or Not ready (no), whether the repository is ready for it: it is when
+  the outcome of that change is met or waived. Both apply in the browser to
+  the loaded overview, and the Coming up block of REQ-0019 links the list with
+  them. While due is set, the Reason column states the next change: "Requirement
+  starts" or, when a waived Rule Set of the current summary expires on that
+  date, "Waiver ends", then the date in the display form of calendar dates
+  and either ": ready" or a colon, the first unmet Rule Set in the words of
+  the state reasons and "and N more". Archived is preset to false, so archived
   repositories are hidden until the viewer removes that chip or chooses the
   Archived preset, which the URL restores on reload. Repositories with
   monitoring ignored stay in the list. The table has no column for the

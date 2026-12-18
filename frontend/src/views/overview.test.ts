@@ -7,6 +7,7 @@ import {
   type RepositoryOverviewEntry,
 } from '../api/client'
 import type { ErrorState } from '../components/pb-error-state'
+import type { CalendarDate } from '../components/pb-date'
 import type { StateCounts } from '../components/pb-state-counts'
 import type { StatusPill } from '../components/pb-status-pill'
 import type { RefreshState } from './cockpit-view'
@@ -15,6 +16,7 @@ import { repositoryState, stateCounts } from '../repository-state'
 import { isMine } from '../scope'
 import { OverviewView } from './overview'
 import { verdict } from './overview-verdict'
+import { comingUp } from '../coming-up'
 
 vi.mock(import('../api/client'), async (original) => ({
   ...(await original()),
@@ -173,6 +175,7 @@ test('reads only the overview and shows the verdict, the four numbers and the li
     'to-fix',
     'not-checked',
     'p',
+    'coming-up',
   ])
 })
 
@@ -403,6 +406,138 @@ test('shows loading, then the empty state without repositories', async () => {
     'The ledger has no repositories to show.',
   )
   expect(root(view).querySelector('pb-state-counts')).toBeNull()
+})
+
+type Next = NonNullable<RepositoryOverviewEntry['policy_next']>
+const setReason = (
+  id: string,
+  outcome: Next['reasons'][number]['outcome'],
+) => ({
+  set: { source: 'github.com/acme/rules', path: `sets/${id}`, id },
+  outcome,
+})
+
+/** A repository whose next change falls on a date, with the sets it will not meet and an optional waiver that ends then. */
+function changing(
+  repository: string,
+  date: string,
+  unmet: string[],
+  waiverEnds?: string,
+): RepositoryOverviewEntry {
+  return entry(repository, {
+    policy: waiverEnds
+      ? {
+          outcome: 'waived',
+          reasons: [
+            {
+              ...setReason(waiverEnds, 'waived'),
+              reason: 'Scanner replaced',
+              expires: date,
+            },
+          ],
+        }
+      : { outcome: 'met', reasons: [] },
+    policy_next: {
+      date,
+      outcome: unmet.length > 0 ? 'missing' : 'met',
+      reasons: unmet.map((id) => setReason(id, 'missing')),
+    },
+  })
+}
+
+const comingRows = (view: OverviewView) => [
+  ...section(view, 'coming-up').querySelectorAll('ul.rows > li'),
+]
+
+// @verifies REQ-0019.
+test('lists each date of a next change with what happens, the ready counts and the unmet Rule Sets', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-18T23:30:00Z'))
+  overview.mockResolvedValue(
+    repositories(
+      changing('acme/b', '2027-01-10', ['security', 'baseline']),
+      changing('acme/a', '2027-01-10', [
+        'security',
+        'licensing',
+        'retention',
+        'audit',
+      ]),
+      changing('acme/c', '2027-01-10', []),
+      changing('acme/d', '2026-12-30', ['security'], 'security'),
+      changing('acme/e', '2026-12-30', ['baseline']),
+      changing('acme/f', '2027-02-01', [], 'baseline'),
+    ),
+  )
+  const view = await mount()
+  const rows = comingRows(view)
+  expect(
+    rows.map((row) => row.querySelector<CalendarDate>('pb-date')!.value),
+  ).toEqual(['2026-12-30', '2027-01-10', '2027-02-01'])
+  expect(rows.map((row) => text(row.querySelectorAll('span')[1]))).toEqual([
+    'Requirement starts and waiver ends',
+    'Requirement starts',
+    'Waiver ends',
+  ])
+  expect(links(rows[1]!)).toEqual([
+    ['2 not ready', '/repositories?due=2027-01-10&ready=no&mine=0'],
+    ['1 ready', '/repositories?due=2027-01-10&ready=yes&mine=0'],
+  ])
+  expect(text(rows[1]!.querySelector('span.muted:last-child'))).toBe(
+    'security (2), audit (1), baseline (1) and 2\u00a0more',
+  )
+  expect(text(rows[2]!.querySelector('span:nth-of-type(3)'))).toBe(
+    '0 not ready · 1 ready',
+  )
+  expect(rows[2]!.querySelector('span:nth-of-type(3) a')!.textContent).toBe(
+    '1 ready',
+  )
+  expect(text(section(view, 'coming-up').querySelector('p.muted'))).toBe(
+    'Each repository counts with its next change only, so later dates can grow.',
+  )
+  expect(section(view, 'coming-up').querySelector('p > a')).toBeNull()
+})
+
+// @verifies REQ-0019.
+test('shows a date today and 90 days ahead, as UTC days, and none after', () => {
+  const now = new Date('2026-12-18T23:30:00Z')
+  const dates = comingUp(
+    [
+      changing('acme/today', '2026-12-18', ['security']),
+      changing('acme/edge', '2027-03-18', ['security']),
+      changing('acme/beyond', '2027-03-19', ['security']),
+      changing('acme/past', '2026-12-17', ['security']),
+    ],
+    now,
+  )
+  expect(dates.map(({ date }) => date)).toEqual(['2026-12-18', '2027-03-18'])
+})
+
+// @verifies REQ-0019.
+test('lists five dates and links all upcoming requirements when there are more', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-18T12:00:00Z'))
+  overview.mockResolvedValue(
+    repositories(
+      ...[1, 2, 3, 4, 5, 6].map((day) =>
+        changing(`acme/r${day}`, `2027-01-0${day}`, ['security']),
+      ),
+    ),
+  )
+  const view = await mount()
+  expect(comingRows(view)).toHaveLength(5)
+  expect(links(section(view, 'coming-up').querySelector('p')!)).toEqual([
+    ['All upcoming requirements', '/policies?mine=0'],
+  ])
+})
+
+// @verifies REQ-0019.
+test('says so when nothing starts or ends in the next 90 days', async () => {
+  overview.mockResolvedValue(repositories(entry('acme/one')))
+  const view = await mount()
+  expect(text(section(view, 'coming-up').querySelector('p'))).toBe(
+    'No requirement starts and no waiver ends in the next 90\u00a0days.',
+  )
+  expect(comingRows(view)).toHaveLength(0)
 })
 
 // @verifies REQ-0019, REQ-0062.

@@ -133,6 +133,9 @@ export interface RepositoryListFilter {
   s?: readonly RepositoryState[]
   reason?: readonly StateReason[]
   mon?: readonly RepositoryOverviewEntry['monitoring'][]
+  /** The date of the next change of a repository's policy. */
+  due?: string
+  ready?: 'yes' | 'no'
 }
 
 /** What each health of the dashboard means on the repository list; without a reason, every reason of the state. */
@@ -185,6 +188,12 @@ export function repositoryListPath(
   for (const key of ['s', 'reason', 'mon'] as const) {
     for (const value of filter[key] ?? []) {
       params.append(key, value)
+    }
+  }
+  for (const key of ['due', 'ready'] as const) {
+    const value = filter[key]
+    if (value !== undefined) {
+      params.set(key, value)
     }
   }
   if (organization !== undefined) {

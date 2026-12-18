@@ -7,6 +7,7 @@ import {
 } from '../../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview } from '../api/client'
 import type { DataTable } from '../components/pb-data-table'
+import type { CalendarDate } from '../components/pb-date'
 import type { FilterChange } from '../components/filter-state'
 import type { FilterBar } from '../components/pb-filter-bar'
 import type { OptionGroup } from '../components/pb-option-group'
@@ -21,6 +22,7 @@ import {
   stateCounts,
 } from '../repository-state'
 import { withoutScope } from '../scope'
+import { comingUp } from '../coming-up'
 import { RepositoriesView } from './repositories'
 import {
   releasePath,
@@ -381,6 +383,54 @@ test.each(repositoryStates)(
     )
   },
 )
+
+// @verifies REQ-0019, REQ-0039.
+test('due and ready list exactly the repositories each Coming up count names, with the change as the reason', async () => {
+  const overview = respond(
+    `${fixtureTargets.repositoryOverview}?preview=coming-up&include_archived=true`,
+  )!.body as RepositoryOverview
+  const dates = comingUp(
+    overview.repositories.filter(({ archived }) => !archived),
+    new Date(),
+  )
+  expect(dates.length).toBeGreaterThan(5)
+  expect(dates.some((day) => day.requirementStarts && day.waiverEnds)).toBe(
+    true,
+  )
+  for (const day of dates) {
+    for (const [ready, count] of [
+      ['no', day.notReady],
+      ['yes', day.ready],
+    ] as const) {
+      const { view, names } = await listed(
+        `?due=${day.date}&ready=${ready}&mine=0`,
+        overview,
+      )
+      if (count === 0) {
+        await vi.waitFor(() =>
+          expect(
+            view.shadowRoot!.querySelector('pb-empty-state'),
+          ).not.toBeNull(),
+        )
+      } else {
+        await vi.waitFor(() => expect(names()).toHaveLength(count))
+        const table = view.shadowRoot!.querySelector('pb-data-table')!
+        const reason = table.shadowRoot!.querySelector(
+          'tbody tr td:nth-of-type(2)',
+        )!
+        expect(reason.querySelector<CalendarDate>('pb-date')?.value).toBe(
+          day.date,
+        )
+        expect(reason.textContent).toMatch(
+          ready === 'yes'
+            ? /: ready$/u
+            : /: \S+ (not adopted|version too old|not passed in full|no evidence)/u,
+        )
+      }
+      view.remove()
+    }
+  }
+})
 
 /** The names the list shows for a query of the new filter keys, derived from the states. */
 function expectedNames(overview: RepositoryOverview, search: string): string[] {

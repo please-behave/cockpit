@@ -90,6 +90,13 @@ const cases = [
     true,
   ],
   [
+    'Overview (coming up)',
+    '/overview?preview=coming-up',
+    'pb-overview',
+    overviewEntries,
+    'Coming up with more than five dates, a requirement and a waiver end on one date and the link to all upcoming requirements',
+  ],
+  [
     'Overview (all clear)',
     '/overview?preview=dashboard-clear',
     'pb-overview',

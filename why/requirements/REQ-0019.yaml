@@ -47,6 +47,23 @@ description: >-
   for a part, its reason; a part with zero is left out. With none, one muted
   sentence says that no repository is exempt.
 
+  Coming up follows. It lists the dates from today through the 90th day after
+  it (UTC days) on which the next policy change (policy_next of CON-0014) of at
+  least one repository falls, earliest first, at most five. A row shows the
+  date in the display form of calendar dates; what happens, "Requirement
+  starts", "Waiver ends" when a waived Rule Set of a repository's current
+  summary expires on that date, or "Requirement starts and waiver ends" when
+  both occur; "N not ready" and "M ready", each a link to the repository list
+  of REQ-0039 with due set to the date and ready set to no or yes and the
+  scope, a zero muted and without a link; and the unmet Rule Sets of the not
+  ready repositories with their counts, as "security (3)", most frequent
+  first, at most three and "and K more". A repository is not ready when the
+  outcome of its next change is neither met nor waived. A definition line says
+  that each repository counts with its next change only, so later dates can
+  grow. With more than five dates "All upcoming requirements" links to the
+  organizations list at /policies. Without a date, one muted line says that
+  no requirement starts and no waiver ends in the next 90 days.
+
   Without a repository to show, the page shows the scope control and the empty
   states of REQ-0062. A failed read shows the shared error state with a retry,
   and the page says that it is loading while it reads. Every number, row and
@@ -57,12 +74,14 @@ rationale: >-
   A governance owner sees at a glance whether anything needs them (P1-W01) and
   how many repositories meet everything, how many do not and how many cannot
   be judged (P1-W02), and a developer sees whether everything of theirs is fine
-  and, if not, what (P2-W02), each number opening the repositories behind it.
+  and, if not, what (P2-W02), each number opening the repositories behind it;
+  Coming up shows what is due soon and who is not ready for it (P2-W05).
 decisions:
   - DEC-0001
   - DEC-0002
   - DEC-0021
   - DEC-0033
+  - why:DEC-0046
   - why:DEC-0009
   - why:DEC-0024
   - why:DEC-0025

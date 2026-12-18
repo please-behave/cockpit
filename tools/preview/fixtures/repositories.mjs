@@ -363,6 +363,40 @@ const extraRepositories = Array.from({ length: 120 }, (_, index) => {
   )
 })
 
+/** Next changes on more dates than the overview lists: today with a waiver end, in 30 and 60 days, and one after the window. */
+const comingUpRepositories = [
+  ['coming-today', 0, 'missing', ['security', 'licensing'], 'security'],
+  ['coming-today-ready', 0, 'met', []],
+  ['coming-month', 30, 'outdated', ['baseline']],
+  ['coming-quarter', 60, 'missing', ['security']],
+  ['coming-later', 91, 'missing', ['baseline']],
+].map(([name, days, outcome, unmet, waived], index) => {
+  const repository = `github.com/acme/${name}`
+  const entry = repositoryEntry(
+    [repository, 'current', 'PASS'],
+    repositoryFixtures.length + 200 + index,
+  )
+  return {
+    ...entry,
+    policy: waived
+      ? {
+          outcome: 'waived',
+          reasons: [
+            policyReason(waived, 'waived', {
+              reason: 'Replaced by the new scanner',
+              expires: daysAhead(days),
+            }),
+          ],
+        }
+      : { outcome: 'met', reasons: [] },
+    policy_next: {
+      date: daysAhead(days),
+      outcome,
+      reasons: unmet.map((id) => policyReason(id, outcome)),
+    },
+  }
+})
+
 const cappedRepositories = [
   ...extraRepositories,
   ...Array.from({ length: 12 }, (_, index) =>
@@ -435,6 +469,13 @@ export const dashboardOverviews = {
       viewer_permission: 'pull',
       viewer_administers_owner: false,
     })),
+  },
+  'coming-up': {
+    ...repositoryOverview,
+    repositories: [
+      ...repositoryOverview.repositories,
+      ...comingUpRepositories,
+    ].sort((left, right) => compare(left.repository, right.repository)),
   },
   'dashboard-empty': {
     heartbeat: { completed_at: null, stale: true },

@@ -56,7 +56,7 @@ export interface StateVerdict {
 }
 
 /** The outcomes of a requirement in force that make a repository To fix, in the words of the cockpit. */
-const findingOutcomes = {
+export const findingOutcomes = {
   missing: 'not adopted',
   outdated: 'version too old',
   failing: 'not passed in full',
