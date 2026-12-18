@@ -6,7 +6,7 @@ use jsonschema::{Retrieve, Uri, Validator};
 use reqwest::{Client, RequestBuilder, Response, StatusCode, Url, redirect::Policy};
 use rust_embed::RustEmbed;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use uuid::Uuid;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
@@ -44,6 +44,91 @@ const SCHEMA_BASE: &str = "https://ledger.invalid/";
 
 struct ArchiveRetriever;
 
+fn open_schema(original: &Value) -> Value {
+    let mut schema = original.clone();
+    open_objects(&mut schema, original);
+    schema
+}
+
+fn open_objects(schema: &mut Value, original: &Value) {
+    let Some(keywords) = schema.as_object_mut() else {
+        return;
+    };
+    for keyword in ["additionalProperties", "unevaluatedProperties"] {
+        if keywords.get(keyword) == Some(&Value::Bool(false)) {
+            keywords.remove(keyword);
+        }
+    }
+
+    for (keyword, value) in keywords {
+        match keyword.as_str() {
+            "$defs" | "properties" | "patternProperties" | "dependentSchemas" => {
+                if let Some(schemas) = value.as_object_mut() {
+                    for schema in schemas.values_mut() {
+                        open_objects(schema, original);
+                    }
+                }
+            }
+            "allOf" | "anyOf" | "oneOf" | "prefixItems" => {
+                if let Some(schemas) = value.as_array_mut() {
+                    if matches!(keyword.as_str(), "anyOf" | "oneOf") {
+                        preserve_alternative_fields(schemas, original);
+                    }
+                    for schema in schemas {
+                        open_objects(schema, original);
+                    }
+                }
+            }
+            "items"
+            | "contains"
+            | "not"
+            | "if"
+            | "then"
+            | "else"
+            | "additionalProperties"
+            | "unevaluatedProperties"
+            | "unevaluatedItems"
+            | "propertyNames"
+            | "contentSchema" => {
+                open_objects(value, original);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn preserve_alternative_fields(alternatives: &mut [Value], original: &Value) {
+    let branches: Vec<_> = alternatives
+        .iter()
+        .map(|schema| {
+            let shape = schema["$ref"]
+                .as_str()
+                .and_then(|reference| reference.strip_prefix('#'))
+                .and_then(|pointer| original.pointer(pointer))
+                .unwrap_or(schema);
+            let closed = shape["additionalProperties"] == Value::Bool(false);
+            let fields: Vec<_> = shape["properties"]
+                .as_object()
+                .into_iter()
+                .flat_map(Map::keys)
+                .cloned()
+                .collect();
+            (closed, fields)
+        })
+        .collect();
+    // A field declared by another variant is known even when it is forbidden in this one.
+    for (alternative, (closed, fields)) in alternatives.iter_mut().zip(&branches) {
+        if !closed {
+            continue;
+        }
+        for field in branches.iter().flat_map(|(_, fields)| fields) {
+            if !fields.contains(field) {
+                alternative["properties"][field] = Value::Bool(false);
+            }
+        }
+    }
+}
+
 impl Retrieve for ArchiveRetriever {
     fn retrieve(
         &self,
@@ -51,7 +136,7 @@ impl Retrieve for ArchiveRetriever {
     ) -> Result<Value, Box<dyn std::error::Error + Send + Sync>> {
         let file = SchemaArchive::get(uri.path().as_str().trim_start_matches('/'))
             .ok_or_else(|| format!("{uri} is not part of the schema archive"))?;
-        Ok(serde_json::from_slice(&file.data)?)
+        Ok(open_schema(&serde_json::from_slice(&file.data)?))
     }
 }
 
@@ -76,7 +161,7 @@ fn load_schemas() -> Result<HashMap<String, Validator>> {
             let validator = jsonschema::options()
                 .with_base_uri(format!("{SCHEMA_BASE}{path}"))
                 .with_retriever(ArchiveRetriever)
-                .build(&schema)
+                .build(&open_schema(&schema))
                 .with_context(|| format!("Cannot compile the schema of {contract}"))?;
             Ok((contract, validator))
         })

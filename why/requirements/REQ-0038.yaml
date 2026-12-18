@@ -4,7 +4,7 @@ area: attestations
 description: >-
   Cockpit serves the same-origin authenticated commit detail read under
   CON-0015. It forwards the query to ledger:CON-0026, validates the successful
-  response against the released schema and forwards its bytes unchanged.
+  response as specified by DEC-0023 and forwards its bytes unchanged.
   The read follows REQ-0012 and REQ-0013.
 rationale: >-
   The browser can read the ledger's direct and linked attestations for an

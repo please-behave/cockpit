@@ -2,7 +2,7 @@ id: COMP-0002
 name: Ledger Client
 purpose: "Reads reported evidence, registry data, releases and deployments from the ledger API and writes repository monitoring settings."
 scope:
-  - "Sends authenticated read requests to the ledger and validates each response against the released schema of its contract."
+  - "Sends authenticated read requests to the ledger and validates successful responses as specified by DEC-0023."
   - "Pages through ledger collections where the browser API needs complete results."
   - "Names the viewer of the session in the viewer header of every request and drops request parameters that name a viewer or an actor."
   - "Sends the request ID of the inbound request in the header X-Request-Id of every request it makes to the ledger."

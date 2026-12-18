@@ -7,12 +7,14 @@ context: >-
   schemas in the cockpit's own code can drift from them.
 decision: >-
   Pin one released ledger version and validate each successful response
-  against the schema that the release maps to the response's contract. Embed
-  the schemas of that release in the executable, so no schema is read or
-  fetched at run time. Forward the response bytes as received. A response that
-  violates its schema is an unavailable ledger.
+  with the schema that the release maps to the response's contract. Embed the
+  released schemas unchanged in the executable. When building the validators,
+  open objects to unknown fields throughout the read schema and its references.
+  Enforce the pinned constraints on known fields, including required fields,
+  types, and fields specific to a schema variant. Forward the response bytes
+  as received. Treat a response that fails validation as an unavailable ledger.
 rationale: >-
-  The ledger's released schemas stay the single definition of the response
-  shape. Within one API version a ledger release only adds optional fields,
-  so the pinned schemas accept the responses of later releases. Moving the
-  pin is a deliberate update.
+  The released schemas define the response shape known to the cockpit.
+  A later release within the same API version can add optional fields,
+  including inside objects the pinned schemas close. Opening those objects
+  lets the cockpit accept additive changes between deliberate pin updates.

@@ -15,7 +15,7 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     routing::{get, post},
 };
-use cockpit::ledger::{LedgerClient, Monitoring, ReadError, WriteError, with_request_id};
+use cockpit::ledger::{LedgerClient, Monitoring, ReadError, Report, WriteError, with_request_id};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
 use uuid::Uuid;
@@ -131,6 +131,43 @@ async fn forwards_valid_responses_with_the_reported_bytes() {
 }
 
 #[tokio::test]
+async fn forwards_unknown_fields_from_later_ledger_releases() {
+    let report = r#"{ "repositories": 0, "exemptions": [], "future_field": true }"#;
+    let rules = r#"[{
+        "source": "github.com/org/catalog", "path": "rules/check", "id": "check",
+        "version": "1.0", "kind": "check", "owner": "org", "rule_sets": [],
+        "archived": false, "scan": { "through": 1, "registrations": 1, "future_nested": 2 },
+        "future_field": null
+    }]"#;
+    let rule_sets = r#"[{
+        "source": "github.com/org/catalog", "path": "sets/base", "id": "base",
+        "version": "1.0", "name": "Baseline", "member_count": 1, "archived": false,
+        "scan": { "through": 1, "registrations": 1, "future_nested": 2 }
+    }]"#;
+    let router = Router::new()
+        .route("/v1/reports/exemptions", get(move || async move { report }))
+        .route("/v1/rules", get(move || async move { rules }))
+        .route("/v1/rule-sets", get(move || async move { rule_sets }));
+    let (ledger, _mock) = mock_ledger(router).await;
+
+    assert_eq!(
+        ledger
+            .report_response(Report::Exemptions, "42", None)
+            .await
+            .unwrap(),
+        report.as_bytes()
+    );
+    assert_eq!(
+        ledger.rules_response("42", None).await.unwrap(),
+        rules.as_bytes()
+    );
+    assert_eq!(
+        ledger.rule_sets_response("42", None).await.unwrap(),
+        rule_sets.as_bytes()
+    );
+}
+
+#[tokio::test]
 async fn rejects_missing_or_invalid_verification() {
     let valid = attestation(&json!({"status": "verified"}));
     let mut missing = valid.clone();
@@ -158,6 +195,7 @@ async fn rejects_missing_or_invalid_verification() {
 
 #[tokio::test]
 async fn rejects_responses_that_violate_the_schema_of_their_contract() {
+    logs::capture();
     let mut missing_field = summary(ID, "org/second");
     missing_field.as_object_mut().unwrap().remove("sender");
     let mut wrong_type = summary(ID, "org/second");
@@ -181,6 +219,17 @@ async fn rejects_responses_that_violate_the_schema_of_their_contract() {
             Err(ReadError::Unavailable)
         );
     }
+    let lines = logs::with_message("ledger read failed");
+    let reasons: Vec<_> = lines.iter().map(|line| line["reason"].clone()).collect();
+    assert_eq!(
+        reasons,
+        [
+            "schema_mismatch",
+            "schema_mismatch",
+            "schema_mismatch",
+            "invalid_json"
+        ]
+    );
 }
 
 #[tokio::test]
