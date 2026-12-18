@@ -33,3 +33,6 @@ __pycache__/
 Thumbs.db
 /release-evidence/
 /release-candidate/
+
+# Local scratch material
+/tmp/
