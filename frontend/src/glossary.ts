@@ -41,7 +41,14 @@ export const glossary: readonly GlossaryEntry[] = [
   },
   {
     term: 'Exempt',
-    meaning: 'Monitoring of the repository is lenient or ignored.',
+    meaning:
+      'Monitoring of the repository is ignored, or it is lenient and thereby keeps a finding from counting. A requirement in force that is not met makes a lenient repository To fix.',
+  },
+  {
+    term: 'Never set up',
+    product: 'never integrated',
+    meaning:
+      'No CI run was ever reported for the repository, so the cockpit cannot check it. The repository is Not checked, never To fix.',
   },
   {
     term: 'Run',

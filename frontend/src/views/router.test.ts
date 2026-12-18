@@ -398,15 +398,17 @@ test('keeps the scope when a view changes its filters and writes it on request',
 test('the repository list path names its organization with org', () => {
   expect(
     new URL(
-      repositoryListPath(['failed'], 'acme'),
+      repositoryListPath({ s: ['to-fix'] }, 'acme'),
       location.origin,
     ).searchParams.get('org'),
   ).toBe('acme')
   expect(
     new URL(
-      repositoryListPath(['failed'], ''),
+      repositoryListPath({ s: ['to-fix'] }, ''),
       location.origin,
     ).searchParams.get('org'),
   ).toBe('/')
-  expect(repositoryListPath(['failed'])).not.toMatch(/organization|org=/u)
+  expect(repositoryListPath({ s: ['to-fix'] })).not.toMatch(
+    /organization|org=/u,
+  )
 })

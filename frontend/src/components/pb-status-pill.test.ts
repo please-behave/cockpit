@@ -16,6 +16,10 @@ const statuses = [
   ['Complete', 'passed', 'check'],
   ['Incomplete', 'warning', 'warning'],
   ['API key', 'warning', 'warning'],
+  ['In order', 'passed', 'check'],
+  ['To fix', 'failed', 'cross'],
+  ['Not checked', 'not-run', 'circle'],
+  ['Exempt', 'allowed', 'sliders'],
   ['constructor', 'unknown', 'question'],
 ]
 

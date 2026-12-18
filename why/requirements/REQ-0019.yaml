@@ -66,12 +66,12 @@ description: >-
   lenient repository with one counts as failed and is no exception. An exception is no Pass, appears in no Needs attention row
   and carries no status colour. The four health counts plus the exceptions
   add up to the repositories the dashboard shows. The health counts, the
-  exceptions, their previews, Needs attention, the Repository map and the
-  repository list health filter use this derivation.
+  exceptions, their previews, Needs attention and the Repository map use
+  this derivation.
 
   The exceptions follow the four health counts as "N Exceptions" (singular
   "1 Exception") in the same row, subdued against them. A nonzero count links
-  to the repository list under REQ-0039 filtered to exceptions and shows the
+  to the repository list under REQ-0039 with s=exempt and reason=lenient and shows the
   same preview as the other counts; a zero count is muted and offers no
   preview.
 
@@ -91,8 +91,8 @@ description: >-
   The Needs attention widget shows the first 10 repositories whose health is
   failed, warning or unknown, ordered across the overview by health severity,
   then by canonical repository name and platform. When more remain, "and N
-  more" links to the repository list under REQ-0039 filtered to failed,
-  warning and not-run health. Each row
+  more" links to the repository list under REQ-0039 with s=to-fix and
+  s=not-checked, the states of REQ-0065 that need attention. Each row
   shows the shared outcome indicator, a middle dot, the repository reference
   under REQ-0017, and one reason. The outcome stays fully visible beside
   the one-line repository reference, which truncates as needed. Unknown health
@@ -134,7 +134,9 @@ description: >-
   When more chips remain in a section, "and N more" links to the repository
   list under REQ-0039 filtered to that organization. When more sections remain,
   "and N more organizations" links to the repository list across organizations.
-  Both links retain the map's health selection and exclude ignored repositories.
+  Both links carry the map's health selection as the list parameters of
+  REQ-0039 that replace it, and without one mon=full and mon=lenient, which
+  exclude ignored repositories.
   A section links the organization policies page of REQ-0046 as "Policies"
   (as "Policies on" and the host when its owners sit on several hosts) only
   for an owner that page is linked for under that requirement, judged by

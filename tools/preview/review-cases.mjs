@@ -294,8 +294,41 @@ const cases = [
     '/repositories',
     'pb-repositories',
     tableRows,
-    'One row per repository with status, latest release and latest deployment',
+    'Presets with counts and one row per repository with its state, the reason sentence, latest release and latest deployment, ordered by state',
   ],
+  ...[
+    [
+      'to fix',
+      reviewTargets.repositoriesToFix,
+      'Repositories To fix with their reason sentences',
+    ],
+    [
+      'not checked',
+      reviewTargets.repositoriesNotChecked,
+      'Repositories Not checked, never set up, out of date or unchecked',
+    ],
+    [
+      'never set up',
+      reviewTargets.repositoriesNeverSetUp,
+      'Repositories that never reported a CI run',
+    ],
+    [
+      'exempt',
+      reviewTargets.repositoriesExempt,
+      'Exempt repositories with their monitoring notes',
+    ],
+    [
+      'in order',
+      reviewTargets.repositoriesInOrder,
+      'Repositories In order without a reason',
+    ],
+  ].map(([preset, path, description]) => [
+    `Repositories (${preset})`,
+    path,
+    'pb-repositories',
+    tableRows,
+    description,
+  ]),
   [
     'Repositories (filtered)',
     reviewTargets.repositoryFilters,

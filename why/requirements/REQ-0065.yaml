@@ -1,0 +1,43 @@
+id: REQ-0065
+name: Repository States
+area: operations
+description: >-
+  The cockpit gives every repository of the overview of CON-0014 that is not
+  archived exactly one of four states, derived in the browser from its entry
+  alone, first match wins: Exempt with the reason ignored when monitoring is
+  ignored, the sentence "Ignored: " and the monitoring note; To fix with the
+  reason requirement when the policy summary holds a Rule Set with the outcome
+  missing, outdated or failing, the sentence naming the first such Rule Set
+  and its outcome as "not adopted", "version too old" or "not passed in full",
+  such as "security: version too old", then "and N more"; To fix with the
+  reason ci-failed, "The latest CI run failed", when the overall verdict of
+  the latest check is FAIL; To fix with the reason ci-error, "The latest CI run
+  ended with an error", when it is ERROR; Not checked with the reason never,
+  "Never set up: no CI run was reported", when the state is never_integrated;
+  Not checked with the reason no-commit, "No commit observed yet", when the
+  state is unknown and no head was observed; Not checked with the reason
+  not-synced, "The repository list is out of date", when the state is
+  unknown; Exempt with the reason lenient, "Lenient: the latest commit is
+  unchecked, which is no finding here" and the monitoring note, when the
+  state is overdue and monitoring is lenient; Not checked with the reason
+  unchecked, "Latest commit not checked for " and the waiting time of the
+  head, when the state is overdue; and In order otherwise, without a reason.
+  A waived Rule Set and the outcome no_evidence are no reason to fix; a
+  pending head is in order; an archived repository has no state. Since when
+  a state holds is the entry's since for the reasons ci-failed to unchecked
+  and absent for ignored and requirement, because the overview does not carry
+  it for them; absent is shown as no text, never as a dash. The states rank
+  To fix, Not checked, Exempt, In order, and the counts of the four states of
+  a list of entries add up to its entries that are not archived. A state is
+  shown as an outcome with its word and its own symbol in the status tokens
+  status-failed (To fix, a cross), status-not-run (Not checked, a circle),
+  status-allowed (Exempt, sliders) and status-passed (In order, a check), in
+  both themes and in forced colors, never by color alone (REQ-0016).
+rationale: >-
+  A governance owner tells a real violation from a check that could not run
+  at a glance (P1-W18 of the personas): a repository that never reported is
+  Not checked and never To fix, and every state other than In order names its
+  reason in one sentence.
+decisions:
+  - why:DEC-0032
+  - why:DEC-0046

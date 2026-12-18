@@ -184,27 +184,6 @@ export function policyChipDetail(
   }
 }
 
-export const policyStates = {
-  violates: 'Violates a stage in force',
-  waived: 'Waived, no violation',
-  meets: 'Meets all',
-} as const
-
-export type PolicyState = keyof typeof policyStates
-
-/** Policy state for the repository list; a repository with no Rule Set in force has none. */
-export function policyState(
-  entry: RepositoryOverviewEntry,
-): PolicyState | undefined {
-  if (!entry.policy) {
-    return undefined
-  }
-  if (hasPolicyFinding(entry)) {
-    return 'violates'
-  }
-  return hasWaiver(entry) ? 'waived' : 'meets'
-}
-
 export function repositoryHealth(
   entry: RepositoryOverviewEntry,
 ): RepositoryHealth {

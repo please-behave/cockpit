@@ -7,7 +7,7 @@ import {
 } from '../refresh-interval'
 import { iconControlStyles } from '../styles/controls'
 import { describeTime } from './pb-time'
-import { relativeTime } from './pb-relative-time'
+import { relativeTime } from '../relative-time'
 import './pb-tooltip'
 
 const tick = 10_000

@@ -13,6 +13,7 @@ import { counted } from '../line-breaks'
 import { linkStyles } from '../styles/links'
 import { linkedPolicyPaths } from '../views/policy-link'
 import {
+  healthListFilter,
   policiesPath,
   repositoryListPath,
   repositoryOwner,
@@ -226,7 +227,7 @@ export class RepositoryMap extends LitElement {
                 </ul>
                 ${
                   group.matching.length > chipLimit
-                    ? html`<p><a data-route href=${scoped(repositoryListPath(health, group.name))}>and ${counted(group.matching.length - chipLimit, 'more')}</a></p>`
+                    ? html`<p><a data-route href=${scoped(repositoryListPath(healthListFilter(health), group.name))}>and ${counted(group.matching.length - chipLimit, 'more')}</a></p>`
                     : nothing
                 }
               </section>
@@ -235,7 +236,7 @@ export class RepositoryMap extends LitElement {
           </div>
           ${
             remainingOrganizations > 0
-              ? html`<p><a data-route href=${scoped(repositoryListPath(health))}>and ${counted(remainingOrganizations, 'more organizations')}</a></p>`
+              ? html`<p><a data-route href=${scoped(repositoryListPath(healthListFilter(health)))}>and ${counted(remainingOrganizations, 'more organizations')}</a></p>`
               : nothing
           }
         `

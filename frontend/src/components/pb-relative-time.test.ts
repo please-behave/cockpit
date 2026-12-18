@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { relativeTime, RelativeTime } from './pb-relative-time'
+import { relativeTime } from '../relative-time'
+import { RelativeTime } from './pb-relative-time'
 import { describeTime } from './pb-time'
 import type { Tooltip } from './pb-tooltip'
 

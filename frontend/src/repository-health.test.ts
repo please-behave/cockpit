@@ -11,7 +11,6 @@ import {
   policyFinding,
   policyChipDetail,
   policyChipValue,
-  policyState,
   suppressedFinding,
   repositoryHealth,
   stateExplanations,
@@ -217,7 +216,6 @@ test('counts a waived policy outcome as no finding', () => {
   expect(dashboardHealth(waived)).toBe('passed')
   expect(hasPolicyFinding(waived)).toBe(false)
   expect(policyFinding(waived)).toBe('')
-  expect(policyState(waived)).toBe('waived')
 
   const [waiver] = waived.policy!.reasons
   const failing = {
@@ -230,7 +228,6 @@ test('counts a waived policy outcome as no finding', () => {
   expect(hasPolicyFinding(failing)).toBe(true)
   expect(policyFinding(failing)).toBe('Policy: baseline failing')
   expect(repositoryHealth(failing)).toBe('failed')
-  expect(policyState(failing)).toBe('violates')
 })
 
 test('keeps a lenient repository with a policy finding failed instead of an exception', () => {
@@ -254,12 +251,6 @@ test('keeps unknown health ahead of a policy finding and explains the policy rea
       latest_check: { ...missing.latest_check!, overall: 'FAIL' },
     }),
   ).toBe('The latest check failed or reported an error.')
-})
-
-test('states the policy state of a repository with a Rule Set in force', () => {
-  expect(policyState(policyEntry('met'))).toBe('meets')
-  expect(policyState(policyEntry('missing'))).toBe('violates')
-  expect(policyState(entry)).toBeUndefined()
 })
 
 /** The hint of REQ-0019 as the detail of the At risk chip. */
@@ -412,12 +403,11 @@ test.each([
   expect(policyChipDetail(changed, new Date())).not.toBe('')
 })
 
-// @verifies REQ-0042, REQ-0019. The chip changes neither health nor the policy state.
-test('leaves health and the policy state of an at-risk repository as they are', () => {
+// @verifies REQ-0042, REQ-0019. The chip changes no health.
+test('leaves the health of an at-risk repository as it is', () => {
   const changed = { ...entry, policy: null, policy_next: upcoming }
   expect(policyChipValue(changed, new Date())).toBe('at-risk')
   expect(repositoryHealth(changed)).toBe(
     repositoryHealth({ ...changed, policy_next: null }),
   )
-  expect(policyState(changed)).toBeUndefined()
 })

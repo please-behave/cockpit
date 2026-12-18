@@ -108,11 +108,7 @@ test('caps the ordered attention list and links to all findings', async () => {
     'a[href^="/repositories?"]',
   )!
   expect(text(link)).toBe(`and ${ordered.length - 10} more`)
-  expect(new URL(link.href).searchParams.getAll('health')).toEqual([
-    'failed',
-    'warning',
-    'not-run',
-  ])
+  expect(new URL(link.href).search).toBe('?s=to-fix&s=not-checked')
 })
 
 test.each([

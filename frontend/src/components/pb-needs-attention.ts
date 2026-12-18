@@ -128,7 +128,7 @@ export class NeedsAttention extends LitElement {
               },
             )}
           </ul>
-          ${remaining > 0 ? html`<p><a data-route href=${scoped(repositoryListPath(attentionHealth))}>and ${counted(remaining, 'more')}</a></p>` : ''}
+          ${remaining > 0 ? html`<p><a data-route href=${scoped(repositoryListPath({ s: ['to-fix', 'not-checked'] }))}>and ${counted(remaining, 'more')}</a></p>` : ''}
         `
             : html`
           <p>No repositories need attention. ${counted(count, count === 1 ? 'repository' : 'repositories')} checked.</p>

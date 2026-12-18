@@ -27,6 +27,7 @@ files:
   - frontend/src/views/release.ts
   - frontend/src/views/releases.ts
   - frontend/src/views/repositories.ts
+  - frontend/src/repository-state.ts
   - frontend/src/views/repository.ts
   - frontend/src/views/since.ts
   - frontend/src/views/repository-monitoring-history.ts
@@ -48,6 +49,7 @@ requirements:
   - REQ-0034
   - REQ-0039
   - REQ-0062
+  - REQ-0065
   - REQ-0042
   - REQ-0044
   - REQ-0046

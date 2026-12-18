@@ -42,7 +42,7 @@ import {
   watchScope,
 } from '../scope'
 import { CockpitView } from './cockpit-view'
-import { repositoryListPath } from './router'
+import { healthListFilter, repositoryListPath } from './router'
 
 interface DashboardData extends RepositoryOverview {
   setsByRepository: ReadonlyMap<string, CompletedRuleSet[]>
@@ -239,7 +239,7 @@ export class DashboardView extends CockpitView<DashboardData> {
           .href=${this.filterPath(status)}></pb-stat-tile></li>`,
         )}
         <li><pb-stat-tile .status=${'exception'} .repositories=${repositories}
-          .href=${repositoryListPath(['exception'])}></pb-stat-tile></li>
+          .href=${repositoryListPath(healthListFilter(['exception']))}></pb-stat-tile></li>
       </ul>`
           : nothing
       }

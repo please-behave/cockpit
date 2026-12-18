@@ -3,56 +3,72 @@ name: Repository List
 area: operations
 description: >-
   The Repositories tab opens /repositories and answers which repositories are
-  in the overview and what their current status, latest release and latest
-  deployment are. The table shows one row per repository returned by CON-0014
-  and uses that response alone. It links the shortened name under REQ-0017 to
-  the repository page under REQ-0033. The status uses the dashboard health
-  derivation of REQ-0019. The last evidence column follows the status and shows
-  the relative time at which the ledger received the repository's newest
-  attestation at check across all commits, labeled as reported, with the exact
-  local time in an accessible popup, or a dash when the repository has no such
-  evidence. The latest release shows the reported version and
-  links to that release. The latest deployment shows its target name with
-  the owner and full name available in a tooltip.
-  Both show the relative receipt time after the value on the same line, so
-  every row has the same height. A long repository name is cut in the middle
-  so that its end stays visible. Missing releases or deployments are marked with
-  a dash. The table follows REQ-0018 and is initially sorted alphabetically
-  by the displayed name with the canonical name breaking ties. Viewers can
-  sort by repository name, status severity, last evidence time, release receipt
-  time or deployment receipt time. The view requests the overview with archived repositories
-  included. The shared filter bar of REQ-0036 searches the repository name as
-  the viewer types in the browser over the loaded overview and offers the
-  filters status, health, policy, monitoring, archived, assignment and
-  outcome. The scope of REQ-0062 narrows the rows before these
-  filters apply and is no chip. Status matches
-  the derived state of the ledger's status ladder. Health matches failed, warning,
-  not-run, exception or passed using the dashboard derivation of REQ-0019,
-  where the exception is defined. Policy matches "Violates a stage in force", a policy finding of REQ-0019,
-  "Waived, no violation", a policy summary without a finding but with a waived
-  Rule Set, or "Meets all", a policy summary with neither, from the entry's
-  policy summary; a repository with no Rule Set in force matches none of them. Ignored repositories
-  match no health or policy value. The organization is part of the scope of
-  REQ-0062 and no filter; an address with one organization filter value is
-  replaced by the same address with org, and several values are dropped.
-  Monitoring matches
-  the mode full, lenient or ignored, and archived matches true or false.
-  The assignment filter names one assignment of a bound policy by its policy
-  source and position, shown as the assignment number and the policy source;
-  the outcome filter (Met, Failing, Outdated, Missing, No evidence or Waived) narrows
-  it. Both are applied by the ledger: with a valid assignment the view requests
-  the overview with that assignment and outcome under CON-0014 and reads it
-  again when either changes, and the other filters apply on top. A value that
-  names no assignment is ignored. Waived narrows the assignment to the
-  repositories whose unexpired waiver of why:DEC-0046 replaces its outcome;
-  the view forwards it like the other outcomes. The outcome links of REQ-0049
-  open the list with both filters.
-  Archived is preset to false, so
-  archived repositories are hidden until the viewer removes that chip, which
-  the URL restores on reload. Repositories with monitoring ignored stay in
-  the list. The table has no column for the archive flag or the monitoring
-  mode, and the status cells offer the status filter. The view explains an
-  empty overview and an empty filtered result.
+  in the overview, which state each is in and why, and what their latest
+  release and latest deployment are. The table shows one row per repository
+  returned by CON-0014 and uses that response alone. It links the shortened
+  name under REQ-0017 to the repository page under REQ-0033. The column State
+  shows the state of REQ-0065 and is followed by the wrapping column Reason
+  with its reason sentence and, where the state carries one, "since" with the
+  relative time; an archived repository shows neither. The last evidence
+  column follows and shows the relative time at which the ledger received the
+  repository's newest attestation at check across all commits, labeled as
+  reported, with the exact local time in an accessible popup, or a dash when
+  the repository has no such evidence. The latest release shows the reported
+  version and links to that release. The latest deployment shows its target
+  name with the owner and full name available in a tooltip. Both show the
+  relative receipt time after the value on the same line, so every row has
+  the same height. A long repository name is cut in the middle so that its
+  end stays visible. Missing releases or deployments are marked with a dash.
+  The table follows REQ-0018 and is initially sorted by the rank of the state
+  of REQ-0065, then alphabetically by the displayed name with the canonical
+  name breaking ties. Viewers can sort by repository name, state, reason,
+  last evidence time, release receipt time or deployment receipt time. The
+  view requests the overview with archived repositories included. Above the
+  filter bar a row of presets answers the frequent questions, each a link
+  with its count: All, To fix, Not checked, Never set up (Not checked for the
+  reason never), Exempt and In order. A count covers the repositories of the
+  scope of REQ-0062 that are not archived, independent of the other filters,
+  so To fix, Not checked, Exempt and In order add up to All and each preset
+  opens a list with exactly its count. A preset sets s and reason and keeps
+  the search and the other parameters; the preset whose s and reason the
+  address names carries aria-current, and a count of zero is the muted digit
+  0. The shared filter bar of REQ-0036 searches the repository name as the
+  viewer types in the browser over the loaded overview and offers the
+  filters s, reason, mon, archived, assignment and outcome. The scope of
+  REQ-0062 narrows the rows before these filters apply and is no chip. s
+  matches the state (in-order, to-fix, not-checked, exempt), reason matches
+  the reason key of REQ-0065 and mon matches the monitoring mode full,
+  lenient or ignored; an archived repository matches no state and no
+  reason. Archived matches true or false. The state cells offer the s filter
+  and the reason cells the reason filter. The assignment filter names one
+  assignment of a bound policy by its policy source and position, shown as
+  the assignment number and the policy source; the outcome filter (Met,
+  Failing, Outdated, Missing, No evidence or Waived) narrows it. Both are
+  applied by the ledger: with a valid assignment the view requests the
+  overview with that assignment and outcome under CON-0014 and reads it again
+  when either changes, and the other filters apply on top. A value that names
+  no assignment is ignored. Waived narrows the assignment to the repositories
+  whose unexpired waiver of why:DEC-0046 replaces its outcome; the view
+  forwards it like the other outcomes. The outcome links of REQ-0049 open the
+  list with both filters. Archived is preset to false, so archived
+  repositories are hidden until the viewer removes that chip, which the URL
+  restores on reload. Repositories with monitoring ignored stay in the list.
+  The table has no column for the archive flag or the monitoring mode. The
+  parameters of the list before the four states are replaced in the address
+  without a history entry, and the other parameters stay: health=failed by
+  s=to-fix, health=warning by s=not-checked and reason=unchecked,
+  health=not-run by s=not-checked and the reasons not-synced and no-commit,
+  health=exception by s=exempt and reason=lenient, health=passed by
+  s=in-order, status=never_integrated by reason=never, status=overdue by the
+  reasons unchecked and lenient, status=unknown by the reasons not-synced and
+  no-commit, policy=violates by reason=requirement and monitoring by mon;
+  status=current, status=pending, policy=waived and policy=meets are dropped.
+  Where several health values name both a state without reasons and one with
+  reasons, the former lists all of its reasons, so the address keeps every
+  repository they named. An address with one organization filter value is
+  replaced by the same address with org, and several values are dropped. The
+  dashboard links the list with these parameters. The view explains an empty
+  overview, an empty filtered result and a failed read.
 rationale: Viewers can find a repository and its latest activity directly from the main navigation.
 decisions:
   - DEC-0008

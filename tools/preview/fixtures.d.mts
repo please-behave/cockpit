@@ -129,6 +129,11 @@ export const reviewTargets: {
   releasesNoMatch: string
   repositoryFilters: string
   repositoriesNoMatch: string
+  repositoriesToFix: string
+  repositoriesNotChecked: string
+  repositoriesNeverSetUp: string
+  repositoriesExempt: string
+  repositoriesInOrder: string
   repositoryAssignment: string
   attestation: string
   attestationPassed: string

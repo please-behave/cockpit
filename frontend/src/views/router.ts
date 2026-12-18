@@ -3,10 +3,16 @@ import type {
   PolicyOutcome,
   PolicyOwner,
   PolicySource,
+  RepositoryOverviewEntry,
   RuleIdentity,
 } from '../api/client'
 import type { FilterChange } from '../components/filter-state'
 import type { DashboardHealth } from '../repository-health'
+import {
+  reasonStates,
+  type RepositoryState,
+  type StateReason,
+} from '../repository-state'
 import {
   currentScope,
   noOrganization,
@@ -122,17 +128,64 @@ export function repositoryOwner(
   return { platform, host, owner }
 }
 
-export function repositoryListPath(
+/** The state filters of the repository list, as its address names them. */
+export interface RepositoryListFilter {
+  s?: readonly RepositoryState[]
+  reason?: readonly StateReason[]
+  mon?: readonly RepositoryOverviewEntry['monitoring'][]
+}
+
+/** What each health of the dashboard means on the repository list; without a reason, every reason of the state. */
+const healthFilters = {
+  failed: { s: 'to-fix' },
+  warning: { s: 'not-checked', reason: ['unchecked'] },
+  'not-run': { s: 'not-checked', reason: ['not-synced', 'no-commit'] },
+  exception: { s: 'exempt', reason: ['lenient'] },
+  passed: { s: 'in-order' },
+} satisfies Record<
+  DashboardHealth,
+  { s: RepositoryState; reason?: readonly StateReason[] }
+>
+
+function reasonsOf(state: RepositoryState): StateReason[] {
+  return (Object.keys(reasonStates) as StateReason[]).filter(
+    (reason) => reasonStates[reason] === state,
+  )
+}
+
+/**
+ * The list filter of a selection of dashboard healths. Because the filter keys narrow each other,
+ * a state without reasons beside one with reasons lists all of its own reasons.
+ */
+export function healthListFilter(
   health: readonly DashboardHealth[],
+): RepositoryListFilter {
+  if (health.length === 0) {
+    return { mon: ['full', 'lenient'] }
+  }
+  const selected = health.map(
+    (value): { s: RepositoryState; reason?: readonly StateReason[] } =>
+      healthFilters[value],
+  )
+  const s = [...new Set(selected.map((filter) => filter.s))]
+  if (selected.every((filter) => filter.reason === undefined)) {
+    return { s }
+  }
+  const reason = selected.flatMap(
+    (filter) => filter.reason ?? reasonsOf(filter.s),
+  )
+  return { s, reason: [...new Set(reason)] }
+}
+
+export function repositoryListPath(
+  filter: RepositoryListFilter,
   organization?: string,
 ) {
   const params = new URLSearchParams()
-  for (const status of health) {
-    params.append('health', status)
-  }
-  if (health.length === 0) {
-    params.append('monitoring', 'full')
-    params.append('monitoring', 'lenient')
+  for (const key of ['s', 'reason', 'mon'] as const) {
+    for (const value of filter[key] ?? []) {
+      params.append(key, value)
+    }
   }
   if (organization !== undefined) {
     params.set('org', organization || noOrganization)
@@ -397,24 +450,88 @@ function registryPath(
   return `${route}?${query}`
 }
 
+const statusReasons = {
+  never_integrated: ['never'],
+  overdue: ['unchecked', 'lenient'],
+  unknown: ['not-synced', 'no-commit'],
+  current: [],
+  pending: [],
+} satisfies Record<RepositoryOverviewEntry['state'], StateReason[]>
+
+const policyReasons: Record<string, StateReason[]> = {
+  violates: ['requirement'],
+}
+
+const legacyListKeys = [
+  'organization',
+  'health',
+  'status',
+  'policy',
+  'monitoring',
+]
+
 /**
- * The repository list named its organization with the filter `organization`, which the scope
- * parameter `org` replaces; the scope names one organization at most.
+ * The parameters of the repository list before the four states, written as the parameters that
+ * replace them; undefined when the query names none of them.
  */
-function normalizeOrganization() {
-  const url = new URL(window.location.href)
-  const organizations = url.searchParams.getAll('organization')
-  if (
-    url.pathname !== routePatterns.repositories ||
-    organizations.length === 0
-  ) {
-    return
+export function replacedListParameters(
+  search: string,
+): URLSearchParams | undefined {
+  const params = new URLSearchParams(search)
+  if (!legacyListKeys.some((key) => params.has(key))) {
+    return undefined
   }
-  url.searchParams.delete('organization')
+  const health = params
+    .getAll('health')
+    .filter((value): value is DashboardHealth =>
+      Object.hasOwn(healthFilters, value),
+    )
+  const { s = [], reason = [] } =
+    health.length > 0 ? healthListFilter(health) : {}
+  const reasons = [
+    ...reason,
+    ...params
+      .getAll('status')
+      .flatMap((value) =>
+        Object.hasOwn(statusReasons, value)
+          ? statusReasons[value as keyof typeof statusReasons]
+          : [],
+      ),
+    ...params.getAll('policy').flatMap((value) => policyReasons[value] ?? []),
+  ]
+  const organizations = params.getAll('organization')
+  const monitoring = params.getAll('monitoring')
+  for (const key of legacyListKeys) {
+    params.delete(key)
+  }
+  // The repository list named its organization with the filter `organization`, which the scope
+  // parameter `org` replaces; the scope names one organization at most.
   const [organization] = organizations
   if (organizations.length === 1 && organization) {
-    url.searchParams.set('org', organization)
+    params.set('org', organization)
   }
+  for (const [key, values] of [
+    ['s', s],
+    ['reason', [...new Set(reasons)]],
+    ['mon', monitoring],
+  ] as const) {
+    for (const value of values) {
+      params.append(key, value)
+    }
+  }
+  return params
+}
+
+function normalizeRepositoryList() {
+  const url = new URL(window.location.href)
+  const replaced =
+    url.pathname === routePatterns.repositories
+      ? replacedListParameters(url.search)
+      : undefined
+  if (replaced === undefined) {
+    return
+  }
+  url.search = replaced.toString()
   window.history.replaceState(window.history.state, '', url)
 }
 
@@ -481,7 +598,7 @@ export class Router {
   private readonly traverse = () => this.pop(true)
 
   private pop(traversal: boolean) {
-    normalizeOrganization()
+    normalizeRepositoryList()
     this.navigate(
       window.location.pathname + window.location.search,
       originOf(window.history.state),

@@ -22,6 +22,10 @@ const statuses = new Map<
   ['Complete', { style: 'passed', icon: 'check' }],
   ['Incomplete', { style: 'warning', icon: 'warning' }],
   ['API key', { style: 'warning', icon: 'warning' }],
+  ['In order', { style: 'passed', icon: 'check' }],
+  ['To fix', { style: 'failed', icon: 'cross' }],
+  ['Not checked', { style: 'not-run', icon: 'circle' }],
+  ['Exempt', { style: 'allowed', icon: 'sliders' }],
 ])
 
 export function outcomeLabel(status: string) {
@@ -57,6 +61,7 @@ export class StatusPill extends LitElement {
       .error { color: var(--status-error); }
       .warning { color: var(--status-warning); }
       .not-run { color: var(--status-not-run); }
+      .allowed { color: var(--status-allowed); }
     }
   `
 

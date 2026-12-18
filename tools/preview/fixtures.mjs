@@ -364,12 +364,15 @@ export const reviewTargets = {
   ])}`,
   releasesNoMatch: '/releases?sender=unrecorded-sender',
   repositoryFilters: `/repositories?${new URLSearchParams([
-    ['status', 'current'],
-    ['status', 'unknown'],
-    ['monitoring', 'ignored'],
+    ['mon', 'ignored'],
     ['archived', ''],
   ])}`,
-  repositoriesNoMatch: '/repositories?monitoring=lenient&status=pending',
+  repositoriesNoMatch: '/repositories?mon=lenient&s=in-order',
+  repositoriesToFix: '/repositories?s=to-fix',
+  repositoriesNotChecked: '/repositories?s=not-checked',
+  repositoriesNeverSetUp: '/repositories?s=not-checked&reason=never',
+  repositoriesExempt: '/repositories?s=exempt',
+  repositoriesInOrder: '/repositories?s=in-order',
   repositoryAssignment: `/repositories?${new URLSearchParams({
     assignment: JSON.stringify([
       policySource.source,

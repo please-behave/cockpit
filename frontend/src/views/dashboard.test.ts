@@ -759,7 +759,9 @@ test('counts exceptions apart from the four health counts and links them to the 
   const tile = tiles(view).find(({ status }) => status === 'exception')!
   const link = tile.shadowRoot!.querySelector('a')!
   expect(link.getAttribute('aria-label')).toBe(labels.at(-1))
-  expect(new URL(link.href, location.href).search).toBe('?health=exception')
+  expect(new URL(link.href, location.href).search).toBe(
+    '?s=exempt&reason=lenient',
+  )
   expect(tile.shadowRoot!.querySelector('.muted')).not.toBeNull()
   const attention =
     view.shadowRoot!.querySelector<NeedsAttention>('pb-needs-attention')!

@@ -8,6 +8,7 @@ const vocabulary = [
   'To fix',
   'Not checked',
   'Exempt',
+  'Never set up',
   'Run',
   'Checkpoint',
   'Variant',
