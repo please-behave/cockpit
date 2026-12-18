@@ -92,11 +92,14 @@ test('pb-app renders its content in the application shell', async () => {
   expect(footer.querySelector('span')?.textContent).toBe(
     '© 2026 Christian Pflugradt',
   )
-  const project = footer.querySelector('a')!
-  expect(project.textContent).toBe('Please Behave')
-  expect(project.getAttribute('href')).toBe('https://github.com/please-behave')
-  expect(project.getAttribute('target')).toBe('_blank')
-  expect([...project.relList]).toEqual(['noopener', 'noreferrer'])
+  const [glossaryLink, project] = footer.querySelectorAll('a')
+  expect(glossaryLink!.textContent).toBe('Glossary')
+  expect(glossaryLink!.getAttribute('href')).toBe('/glossary')
+  expect(glossaryLink!.hasAttribute('data-route')).toBe(true)
+  expect(project!.textContent).toBe('Please Behave')
+  expect(project!.getAttribute('href')).toBe('https://github.com/please-behave')
+  expect(project!.getAttribute('target')).toBe('_blank')
+  expect([...project!.relList]).toEqual(['noopener', 'noreferrer'])
 
   root.querySelector<HTMLAnchorElement>('.skip-link')!.click()
   expect(root.activeElement).toBe(root.querySelector('main'))
@@ -202,6 +205,7 @@ test('updates the header links for direct routes, link clicks, and history trave
     ['/reports', ['/reports']],
     ['/reports/compliance', ['/reports']],
     ['/?status=failed', ['/']],
+    ['/glossary', []],
     ['/future/view', []],
   ] as const) {
     window.history.pushState(null, '', path)

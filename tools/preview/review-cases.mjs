@@ -55,6 +55,20 @@ const cases = [
     'Empty state',
   ],
   [
+    'Glossary',
+    '/glossary',
+    'pb-glossary',
+    'dl dt',
+    'Entries in alphabetical order with product terms and earlier words',
+  ],
+  [
+    'Glossary (entry)',
+    '/glossary#run',
+    'pb-glossary',
+    '.marked dt',
+    'Entry reached by its address, focused and marked',
+  ],
+  [
     'Dashboard',
     '/',
     'pb-dashboard',

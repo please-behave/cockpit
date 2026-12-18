@@ -10,12 +10,13 @@ description: >-
   contentinfo landmarks with a keyboard-accessible skip link. The footer
   follows the main content and reaches the bottom of the viewport on short
   pages. It wraps at 320 CSS pixels and uses muted text in both themes.
-  It names the copyright holder as “© 2026 Christian Pflugradt” and links the product
+  It links the glossary of REQ-0064 on every view, then names the copyright
+  holder as “© 2026 Christian Pflugradt” and links the product
   name to the Please Behave GitHub organization without an opener or referrer.
-  The link makes no external request before activation.
+  The product link makes no external request before activation.
   The shell shows a Back to top button in the bottom corner after the
   viewer scrolls at least one viewport height, and hides it above that
-  threshold. It leaves the footer link and all page content reachable.
+  threshold. It leaves the footer links and all page content reachable.
   The button has an accessible name and visible keyboard focus in both
   themes and forced colors. It scrolls to the top and moves focus to the
   header, without animation when reduced motion is requested.

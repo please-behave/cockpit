@@ -1,0 +1,298 @@
+/** One word of the cockpit with the words it stands for elsewhere. */
+export interface GlossaryEntry {
+  /** The word the cockpit shows. */
+  term: string
+  /** The word of the command line, the ledger and the documentation, where it differs. */
+  product?: string
+  /** The word the cockpit showed before, where it differs from both. */
+  previously?: string
+  meaning: string
+}
+
+/** The address of an entry within the glossary, derived from its term. */
+export function anchorOf(term: string) {
+  return term
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, '-')
+    .replace(/^-|-$/gu, '')
+}
+
+export const glossary: readonly GlossaryEntry[] = [
+  {
+    term: 'State',
+    previously: 'Health',
+    meaning:
+      'The one state of a repository, used in every count, list and history: In order, To fix, Not checked or Exempt.',
+  },
+  {
+    term: 'In order',
+    meaning:
+      'The repository is checked, and nothing that is required is open. Without a policy, the latest check passed.',
+  },
+  {
+    term: 'To fix',
+    meaning:
+      'A requirement in force is not met, or the latest CI run failed. The reason is always named.',
+  },
+  {
+    term: 'Not checked',
+    meaning:
+      'The cockpit cannot say: the repository was never set up, has no CI run, or its latest commit has gone unchecked for too long. It is never counted as in order.',
+  },
+  {
+    term: 'Exempt',
+    meaning: 'Monitoring of the repository is lenient or ignored.',
+  },
+  {
+    term: 'Run',
+    product: 'attestation',
+    meaning:
+      'One reported execution of the rules for one commit at one checkpoint. "Attestation" stays the name of the record and of its identifier.',
+  },
+  {
+    term: 'Checkpoint',
+    product: 'execution point',
+    meaning:
+      'Where a run happens: pre-commit, commit-msg, pre-push, CI, release or deploy. The value "check" is shown as CI.',
+  },
+  {
+    term: 'Variant',
+    product: 'context',
+    meaning:
+      'One leg of a matrix build. Each variant reports its own run for the same commit and checkpoint.',
+  },
+  {
+    term: 'Organization',
+    product: 'owner',
+    meaning:
+      'The account on the code host that owns a repository, such as an organization or a user.',
+  },
+  {
+    term: 'Reported by',
+    product: 'sender',
+    meaning:
+      'The authenticated identity that sent a run, a release or a deployment.',
+  },
+  {
+    term: 'Agent',
+    meaning:
+      'The tool that produced a run, as the run itself states it. It is marked "self-reported" because the ledger does not verify it.',
+  },
+  {
+    term: 'Requirements',
+    previously: 'Policy',
+    meaning:
+      'What a policy requires of a repository. "Policy" stays the name of the document.',
+  },
+  {
+    term: 'Required now',
+    product: 'stage in force',
+    meaning:
+      'A version of a Rule Set that a repository must use from the date its stage came into force, shown as "required since" that date.',
+  },
+  {
+    term: 'Upcoming requirement',
+    product: 'announced stage',
+    meaning:
+      'A version of a Rule Set that becomes mandatory on a date, shown as "required from" that date.',
+  },
+  {
+    term: 'Ready',
+    meaning:
+      'The repository would meet the upcoming requirement today. The reason is always named.',
+  },
+  {
+    term: 'Not ready',
+    meaning:
+      'The repository would not meet the upcoming requirement today. The reason is always named.',
+  },
+  {
+    term: 'Uses',
+    product: 'bound version',
+    meaning: 'The version of the Rule Set the latest CI run used.',
+  },
+  {
+    term: 'Needs',
+    product: 'minimum version',
+    meaning:
+      'The lowest version of a Rule Set that meets a requirement, shown as that version "or newer".',
+  },
+  {
+    term: 'Met',
+    meaning:
+      'The latest CI run uses a sufficient version of the Rule Set and every rule of it has a verified pass.',
+  },
+  {
+    term: 'Version too old',
+    product: 'outdated',
+    meaning:
+      'The latest CI run uses the Rule Set in a version below the one required.',
+  },
+  {
+    term: 'Not passed in full',
+    product: 'failing; incomplete for a Rule Set in a run',
+    meaning:
+      'A sufficient version of the Rule Set is used, but not every rule of it has a verified pass.',
+  },
+  {
+    term: 'Passed in full',
+    product: 'complete',
+    meaning: 'Every rule of the Rule Set has a verified pass in the run.',
+  },
+  {
+    term: 'Not adopted',
+    product: 'missing',
+    meaning: 'The latest CI run does not use the Rule Set.',
+  },
+  {
+    term: 'No CI run',
+    product: 'no evidence',
+    meaning:
+      'No CI run is recorded for the repository, so the requirement cannot be judged.',
+  },
+  {
+    term: 'Waived until',
+    product: 'waived',
+    meaning:
+      'A waiver excuses the repository from the requirement until the date it names.',
+  },
+  {
+    term: 'Exemptions',
+    previously: 'Exceptions',
+    meaning:
+      'Every way a repository is excused: a waiver, lenient monitoring or ignored monitoring.',
+  },
+  {
+    term: 'Full',
+    previously: 'Monitored',
+    meaning:
+      'Monitoring in which every check and evidence rule applies to the repository.',
+  },
+  {
+    term: 'Lenient',
+    meaning:
+      'Monitoring in which a head without direct evidence is no finding. A reason is required.',
+  },
+  {
+    term: 'Ignored',
+    meaning:
+      'Monitoring in which the repository appears in no finding of the overview. A reason is required.',
+  },
+  {
+    term: 'Deterministic',
+    product: 'check',
+    meaning:
+      'A result of a check, which runs a command and determines the outcome from its exit status.',
+  },
+  {
+    term: 'Judged by a model',
+    product: 'review',
+    meaning:
+      'A result of a review, in which an AI reviewer evaluates the supplied evidence against a prompt. Its verdict is probabilistic.',
+  },
+  {
+    term: 'Verified',
+    meaning:
+      'The files that ran match the registered rule: identity, version and digest equal a registration of the ledger. It does not make the outcome reproducible.',
+  },
+  {
+    term: 'Unverified',
+    meaning:
+      'The ledger could not match the rule that ran to a registration, so its result does not count for a requirement.',
+  },
+  {
+    term: 'Error',
+    meaning:
+      'A problem prevented one rule from reaching a verdict. It is not a violation.',
+  },
+  {
+    term: 'Could not run',
+    product: 'error',
+    meaning:
+      'The word for errors in counts and filters: results where a problem prevented a verdict.',
+  },
+  {
+    term: 'Finding',
+    product: 'violation',
+    meaning:
+      'A requirement that is not met, or a failed check, shown with the date it has been open since.',
+  },
+  {
+    term: 'Local checks before push',
+    product: 'hook coverage',
+    meaning:
+      'The share of pushed commits that have a local run. A gap is never called a bypass.',
+  },
+  {
+    term: 'Local reruns',
+    product: 'hook friction',
+    meaning: 'Further local runs for a commit after one that did not pass.',
+  },
+  {
+    term: 'Push record',
+    product: 'push evidence',
+    meaning: 'What the pre-push hook reports about a push.',
+  },
+  {
+    term: 'Local rules',
+    meaning:
+      'Rules defined in the repository itself. They do not count for a requirement.',
+  },
+  {
+    term: 'Unassigned',
+    meaning:
+      'Results that name no Rule Set. They do not count for a requirement.',
+  },
+  {
+    term: 'Used by',
+    previously: 'Using',
+    meaning: 'The repositories whose latest CI run uses a Rule Set.',
+  },
+  {
+    term: 'Met by',
+    previously: 'Meeting',
+    meaning: 'The repositories that meet the requirement of a Rule Set.',
+  },
+  {
+    term: 'Blocked most by',
+    previously: 'Holding back most',
+    meaning:
+      'The member rule that keeps the most repositories from passing a Rule Set in full.',
+  },
+  {
+    term: 'As of',
+    previously: 'Point in time',
+    meaning: 'A page shown as it was at the end of one past day.',
+  },
+  {
+    term: 'History starts',
+    meaning:
+      'The first day of a history, named for each history, from which the records start.',
+  },
+  {
+    term: 'Evidenced in full',
+    meaning:
+      'The verdict of a release when every Rule Set required on the day of the release was met for exactly its commit. It states what was shown, never that a release may ship.',
+  },
+  {
+    term: 'Not evidenced in full',
+    meaning:
+      'The verdict of a release when a Rule Set required on the day of the release was not met for its commit.',
+  },
+  {
+    term: 'Not knowable',
+    meaning:
+      'The verdict of a release when the records do not say whether its commit met what was required on the day of the release.',
+  },
+  {
+    term: 'Statement for a period',
+    previously: 'Reports',
+    meaning:
+      'One printable and exportable document for a scope and a period, built from the same blocks as the pages.',
+  },
+  {
+    term: 'Archived',
+    meaning:
+      'A retired repository, rule or Rule Set, left out of every count and list unless asked for.',
+  },
+]

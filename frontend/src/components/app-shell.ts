@@ -435,6 +435,7 @@ export class CockpitAppShell extends LitElement {
       </div>
       <main id="main-content" class=${wide ? 'wide' : nothing} tabindex="-1"><slot></slot></main>
       <footer role="contentinfo" class=${wide ? 'wide' : nothing}>
+        <a data-route href=${scoped('/glossary')}>Glossary</a>
         <a href="https://github.com/please-behave" target="_blank" rel="noopener noreferrer">Please Behave</a>
         <span>© 2026 Christian Pflugradt</span>
       </footer>

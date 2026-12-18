@@ -1,0 +1,137 @@
+import { type CSSResult, css, html, nothing } from 'lit'
+import { anchorOf, type GlossaryEntry, glossary } from '../glossary'
+import { compareText } from '../repository-health'
+import { CockpitView } from './cockpit-view'
+
+const entries = [...glossary].sort((left, right) =>
+  compareText(left.term, right.term),
+)
+
+function words(entry: GlossaryEntry) {
+  return [entry.term, entry.product, entry.previously, entry.meaning]
+    .join(' ')
+    .toLowerCase()
+}
+
+function matches(entry: GlossaryEntry, filter: string) {
+  const text = words(entry)
+  return filter
+    .toLowerCase()
+    .split(/\s+/u)
+    .every((word) => text.includes(word))
+}
+
+class GlossaryView extends CockpitView {
+  static override properties = {
+    filter: { state: true },
+    marked: { state: true },
+  }
+
+  static override styles = [
+    CockpitView.styles as CSSResult,
+    css`
+      @layer components {
+        .filter {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-2);
+        }
+        .filter input {
+          flex: 1 1 12rem;
+          min-inline-size: 0;
+          max-inline-size: 24rem;
+        }
+        [role='status']:empty {
+          margin-block: 0;
+        }
+        .entries > div {
+          padding: var(--space-2);
+          scroll-margin-block-start: var(--space-4);
+        }
+        .entries dd {
+          margin-inline-start: 0;
+        }
+        .entries dd p {
+          margin-block: var(--space-1) 0;
+        }
+      }
+    `,
+  ]
+
+  declare private filter: string
+  declare private marked: string | undefined
+
+  constructor() {
+    super()
+    this.filter = ''
+    this.marked = undefined
+  }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    window.addEventListener('hashchange', this.followFragment)
+    void this.updateComplete.then(() => {
+      if (this.isConnected) {
+        this.followFragment()
+      }
+    })
+  }
+
+  override disconnectedCallback() {
+    window.removeEventListener('hashchange', this.followFragment)
+    super.disconnectedCallback()
+  }
+
+  /** The content is in a shadow tree, where the browser does not find a fragment on its own. */
+  private readonly followFragment = () => {
+    const anchor = decodeURIComponent(window.location.hash.slice(1))
+    if (!entries.some(({ term }) => anchorOf(term) === anchor)) {
+      this.marked = undefined
+      return
+    }
+    this.filter = ''
+    this.marked = anchor
+    void this.updateComplete.then(() => {
+      const term = this.renderRoot.querySelector<HTMLElement>(
+        `[id="${anchor}"]`,
+      )
+      term?.closest('div')?.scrollIntoView({ block: 'start' })
+      term?.focus({ preventScroll: true })
+    })
+  }
+
+  protected override heading() {
+    return 'Glossary'
+  }
+
+  private entry(entry: GlossaryEntry) {
+    const anchor = anchorOf(entry.term)
+    return html`<div class=${anchor === this.marked ? 'marked' : nothing}>
+      <dt><a id=${anchor} href=${`#${anchor}`}>${entry.term}</a></dt>
+      <dd>
+        ${entry.product ? html`<p>Product term: ${entry.product}</p>` : nothing}
+        ${entry.previously ? html`<p>Previously in the cockpit: ${entry.previously}</p>` : nothing}
+        <p>${entry.meaning}</p>
+      </dd>
+    </div>`
+  }
+
+  protected override content() {
+    const shown = entries.filter((entry) => matches(entry, this.filter.trim()))
+    return html`
+      <p>The cockpit uses these words. Where the command line, the ledger or the documentation use another word, it is named as the product term.</p>
+      <p class="filter">
+        <label for="glossary-filter">Filter</label>
+        <input id="glossary-filter" type="search" autocomplete="off" .value=${this.filter}
+          @input=${(event: InputEvent) => {
+            this.filter = (event.target as HTMLInputElement).value
+          }}>
+      </p>
+      <p role="status">${shown.length === 0 ? 'No term matches the filter.' : nothing}</p>
+      <dl class="entries definitions">${shown.map((entry) => this.entry(entry))}</dl>
+    `
+  }
+}
+
+customElements.define('pb-glossary', GlossaryView)

@@ -24,6 +24,7 @@ export type Route =
   | { view: 'deployments'; search: string }
   | { view: 'repository'; repository: string }
   | { view: 'organizations' }
+  | { view: 'glossary' }
   | { view: 'policies'; owner: PolicyOwner }
   | { view: 'release'; repository: string; version: string }
   | { view: 'detail'; id: string }
@@ -210,6 +211,7 @@ export const routePatterns = {
   deployments: '/deployments',
   repository: '/repositories/detail',
   organizations: '/policies',
+  glossary: '/glossary',
   policies: '/organizations/policies',
   repositoryReleaseHistory: '/releases/repository',
   release: '/releases/detail',
@@ -259,6 +261,9 @@ function exactParameters<Key extends string>(
 function parameterRoute(path: string, search: string): Route | undefined {
   if (path === routePatterns.organizations) {
     return { view: 'organizations' }
+  }
+  if (path === routePatterns.glossary) {
+    return { view: 'glossary' }
   }
   if (path === routePatterns.policies) {
     const values = exactParameters(search, ['platform', 'host', 'owner'])

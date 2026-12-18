@@ -5,6 +5,7 @@ import { type Origin, type Route, Router, routeFor } from '../views/router'
 import '../views/commit'
 import '../views/dashboard'
 import '../views/detail'
+import '../views/glossary'
 import '../views/deployments'
 import '../views/history'
 import '../views/not-found'
@@ -133,6 +134,8 @@ export class CockpitApp extends LitElement {
         return html`<pb-repositories .search=${route.search}></pb-repositories>`
       case 'organizations':
         return html`<pb-organizations></pb-organizations>`
+      case 'glossary':
+        return html`<pb-glossary></pb-glossary>`
       case 'policies':
         return html`<pb-policies .owner=${route.owner}></pb-policies>`
       case 'repository':

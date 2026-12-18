@@ -1,0 +1,36 @@
+id: REQ-0064
+name: Glossary
+area: cockpit
+description: >-
+  The glossary at /glossary names every word the cockpit uses for a concept
+  that the command line, the ledger or the documentation name differently,
+  side by side. One module holds the entries; later pages link to them. An
+  entry has a display term, one or two sentences of meaning, the product term
+  where it differs from the display term, the word the cockpit used before
+  where it differs from both, and an anchor derived from the display term in
+  lower case with every run of other characters as one hyphen. The entries
+  cover the vocabulary of the restructure, the four states of a repository
+  (In order, To fix, Not checked, Exempt) and the three kinds of monitoring
+  (Full, Lenient, Ignored); "Run" names "attestation" and "Checkpoint" names
+  "execution point" as product terms. No meaning contradicts the explanations
+  of single values elsewhere in the cockpit. The page shows the headline
+  "Glossary", one sentence that the cockpit uses these words and names the
+  product term where it differs, a labeled filter field and the entries in
+  alphabetical order of the display term as a description list: the term,
+  then "Product term: …" and "Previously in the cockpit: …" where they exist,
+  then the meaning. The filter keeps the entries that contain every word typed,
+  in any of their texts and ignoring case, as the viewer types; when none
+  remains, a status line says that no term matches. Each entry has the address
+  /glossary#<anchor>, and its term is a link to that address. Because the page
+  lives in a shadow tree, the view follows the fragment itself after
+  rendering and on every change of the fragment: it clears the filter,
+  scrolls the named entry into view, moves focus to its term and marks the
+  entry with the accent surface, outlined in forced colors. An unknown
+  fragment shows the whole list without a mark. The footer of every view
+  links the glossary. No header segment is current on it; it uses the detail
+  width, reads no data and has no refresh status.
+rationale: >-
+  An auditor needs a precise definition of every state and term that can be
+  cited (P4-W34). While pages move to the words of the restructure one stage
+  at a time, the glossary is the one place where the display term, the
+  product term and the earlier word of the cockpit are found together.

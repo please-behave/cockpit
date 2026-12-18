@@ -129,6 +129,14 @@ test('requires a single repository and commit in the commit route', () => {
   }
 })
 
+// @verifies REQ-0064.
+test('recognizes the glossary at /glossary', () => {
+  expect(routeFor('/glossary')).toEqual({ view: 'glossary' })
+  expect(routeFor('/glossary?org=github.com%2Forg&mine=1')).toEqual({
+    view: 'glossary',
+  })
+})
+
 // @verifies REQ-0046.
 test('recognizes the organizations list at /policies', () => {
   expect(routeFor('/policies')).toEqual({ view: 'organizations' })
