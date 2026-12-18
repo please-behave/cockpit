@@ -7,7 +7,9 @@ import {
 } from '../../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview } from '../api/client'
 import type { DataTable } from '../components/pb-data-table'
+import type { FilterChange } from '../components/filter-state'
 import type { FilterBar } from '../components/pb-filter-bar'
+import type { OptionGroup } from '../components/pb-option-group'
 import type { ScopeSwitch } from '../components/pb-scope-switch'
 import type { RelativeTime } from '../components/pb-relative-time'
 import { NeedsAttention } from '../components/pb-needs-attention'
@@ -36,141 +38,293 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-// @verifies REQ-0039, REQ-0065.
-test('lists all overview entries by state, then name, and sorts within the same data', async () => {
-  const overview = respond(
-    `${fixtureTargets.repositoryOverview}?include_archived=true`,
-  )!.body as RepositoryOverview
-  const active = overview.repositories.filter((entry) => !entry.archived)
+const fullOverview = () =>
+  respond(`${fixtureTargets.repositoryOverview}?include_archived=true`)!
+    .body as RepositoryOverview
+
+/** Mounts the list with the given query and follows the address changes the list asks for. */
+async function mounted(search = '') {
+  const overview = fullOverview()
   const fetch = vi.fn(async () => Response.json(overview))
   vi.stubGlobal('fetch', fetch)
   const view = new RepositoriesView()
+  view.search = search
+  const changes: FilterChange[] = []
+  view.addEventListener('filter-change', (event) => {
+    const change = (event as CustomEvent<FilterChange>).detail
+    changes.push(change)
+    view.search = change.search
+  })
   document.body.append(view)
   const table = () =>
     view.shadowRoot!.querySelector<DataTable>('pb-data-table')!
   await vi.waitFor(() =>
     expect(table()?.shadowRoot?.querySelector('tbody tr')).toBeTruthy(),
   )
+  const settled = async () => {
+    await view.updateComplete
+    await table().updateComplete
+  }
+  const rows = () => [
+    ...table().shadowRoot!.querySelectorAll<HTMLTableRowElement>('tbody tr'),
+  ]
+  const names = () =>
+    rows().map((row) => row.querySelector('th a')!.getAttribute('aria-label')!)
+  const headers = () => [
+    ...table().shadowRoot!.querySelectorAll<HTMLButtonElement>('thead button'),
+  ]
+  const entryOf = (row: HTMLTableRowElement) =>
+    overview.repositories.find(
+      ({ repository }) =>
+        repository === row.querySelector('th a')!.getAttribute('aria-label'),
+    )!
+  return {
+    view,
+    fetch,
+    table,
+    settled,
+    rows,
+    names,
+    headers,
+    entryOf,
+    changes,
+    overview,
+  }
+}
+
+const text = (element: Element) =>
+  element.textContent!.replace(/\s+/gu, ' ').trim()
+
+// @verifies REQ-0039, REQ-0065.
+test('shows the state view by state, then name, with reason, latest CI run and monitoring', async () => {
+  const { fetch, table, rows, headers, entryOf, overview } = await mounted()
   expect(fetch).toHaveBeenCalledExactlyOnceWith(
     '/v1/repositories/overview?include_archived=true',
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   )
-
-  const root = table().shadowRoot!
-  const rows = () => [...root.querySelectorAll<HTMLTableRowElement>('tbody tr')]
-  const names = () =>
-    rows().map((row) => row.querySelector('th a')!.textContent!)
-  const states = () =>
-    rows().map((row) => row.querySelector<StatusPill>('pb-status-pill')!.status)
-  const rank = (label: string) =>
-    repositoryStates.findIndex(
-      (state) => repositoryStateLabels[state] === label,
-    )
-  expect(states().map(rank)).toEqual(
-    states()
-      .map(rank)
-      .toSorted((a, b) => a - b),
+  expect(table().name).toBe('repositories')
+  expect(headers().map(text)).toEqual([
+    'Repository',
+    'State',
+    'Reason',
+    'Latest CI run reported',
+    'Monitoring',
+  ])
+  expect(
+    table()
+      .shadowRoot!.querySelector('[aria-sort="ascending"]')
+      ?.textContent?.trim(),
+  ).toBe('State')
+  expect(rows()).toHaveLength(
+    overview.repositories.filter(({ archived }) => !archived).length,
   )
-  expect([...new Set(states())]).toEqual(
-    repositoryStates.map((state) => repositoryStateLabels[state]),
-  )
-  expect(rows()).toHaveLength(active.length)
-  expect(active.some((entry) => entry.last_evidence_at)).toBe(true)
-  expect(active.some((entry) => !entry.last_evidence_at)).toBe(true)
-  for (const entry of active) {
-    const row = rows().find(
-      (candidate) =>
-        candidate.querySelector('th a')?.getAttribute('aria-label') ===
-        entry.repository,
-    )!
+  const ranks = rows().map((row) => {
+    const state = repositoryState(entryOf(row))!
+    return repositoryStates.indexOf(state.state)
+  })
+  expect(ranks).toEqual(ranks.toSorted((a, b) => a - b))
+  for (const state of repositoryStates) {
+    const named = rows()
+      .filter((row) => repositoryState(entryOf(row))!.state === state)
+      .map((row) => row.querySelector('th a')!.textContent!)
+    expect(named).toEqual(named.toSorted((a, b) => a.localeCompare(b)))
+  }
+  for (const row of rows()) {
+    const entry = entryOf(row)
+    const state = repositoryState(entry)!
     expect(row.querySelector('th a')?.getAttribute('href')).toBe(
       repositoryPath(entry.repository),
     )
-    expect(row.querySelector('.repository-prefix')).toBeNull()
-    const state = repositoryState(entry)!
     expect(row.querySelector<StatusPill>('pb-status-pill')!.status).toBe(
       repositoryStateLabels[state.state],
     )
-    const reason = row.cells[2]!.textContent!.replaceAll('\u00a0', ' ')
+    const reason = text(row.cells[2]!).replaceAll('\u00a0', ' ')
     expect(
-      reason.includes(state.sentence?.replaceAll('\u00a0', ' ') ?? ''),
+      reason.startsWith(state.sentence?.replaceAll('\u00a0', ' ') ?? ''),
     ).toBe(true)
     expect(Boolean(state.sentence)).toBe(state.state !== 'in-order')
     expect(
       row.cells[2]!.querySelector<RelativeTime>('pb-relative-time')?.value,
     ).toBe(state.since)
-    const evidence = row.cells[3]!
-    const evidenceTime =
-      evidence.querySelector<RelativeTime>('pb-relative-time')
+    const check = row.cells[3]!
     expect(
-      entry.last_evidence_at ? evidenceTime?.value : evidence.textContent,
-    ).toBe(entry.last_evidence_at ?? '—')
-    const releaseCell = row.cells[4]!
+      entry.last_evidence_at
+        ? check.querySelector<RelativeTime>('pb-relative-time')?.value
+        : text(check),
+    ).toBe(entry.last_evidence_at ?? 'none yet')
+    expect(text(row.cells[4]!)).toBe(
+      { full: '', lenient: 'Lenient', ignored: 'Ignored' }[entry.monitoring],
+    )
+    expect(row.textContent).not.toContain('—')
+  }
+})
+
+// @verifies REQ-0039.
+test('shows the delivery view, newest release first, with none yet for a missing value', async () => {
+  const { table, rows, headers, entryOf } = await mounted('?view=delivery')
+  expect(table().name).toBe('repositories-delivery')
+  expect(headers().map(text)).toEqual([
+    'Repository',
+    'Latest release',
+    'Latest deployment',
+    'State',
+  ])
+  expect(
+    table()
+      .shadowRoot!.querySelector('[aria-sort="descending"]')
+      ?.textContent?.trim(),
+  ).toBe('Latest release')
+  const released = rows().map((row) => {
+    const release = entryOf(row).latest_release
+    return release ? Date.parse(release.received_at) : Number.MIN_SAFE_INTEGER
+  })
+  expect(released).toEqual(released.toSorted((a, b) => b - a))
+  expect(rows().some((row) => !entryOf(row).latest_release)).toBe(true)
+  for (const row of rows()) {
+    const entry = entryOf(row)
+    const release = row.cells[1]!
     expect(
       entry.latest_release
-        ? releaseCell.querySelector('a')?.getAttribute('href')
-        : releaseCell.textContent,
+        ? release.querySelector('a')?.getAttribute('href')
+        : text(release),
     ).toBe(
       entry.latest_release
         ? releasePath(entry.repository, entry.latest_release.version)
-        : '—',
+        : 'none yet',
     )
     expect(
-      (
-        row.cells[5]!.querySelector('.stamp-value') ?? row.cells[5]!
-      ).textContent?.trim(),
-    ).toBe(entry.latest_deployment?.name ?? '—')
-    expect(
-      entry.latest_deployment ? row.cells[5]!.querySelector('br') : null,
-    ).toBeNull()
+      text(row.cells[2]!.querySelector('.stamp-value') ?? row.cells[2]!),
+    ).toBe(entry.latest_deployment?.name ?? 'none yet')
+    expect(row.querySelector<StatusPill>('pb-status-pill')!.status).toBe(
+      repositoryStateLabels[repositoryState(entry)!.state],
+    )
+    expect(row.textContent).not.toContain('—')
   }
+})
 
-  const buttons = [...root.querySelectorAll<HTMLButtonElement>('thead button')]
-  expect(buttons.map((button) => button.textContent?.trim())).toEqual([
-    'Repository',
-    'State',
-    'Reason',
-    'Last evidence reported',
-    'Latest release',
-    'Latest deployment',
-  ])
-  expect(
-    root.querySelector('[aria-sort="ascending"]')?.textContent?.trim(),
-  ).toBe('State')
-  for (const state of repositoryStates) {
-    const named = rows()
-      .filter(
-        (row) =>
-          row.querySelector<StatusPill>('pb-status-pill')!.status ===
-          repositoryStateLabels[state],
-      )
-      .map((row) => row.querySelector('th a')!.textContent!)
-    expect(named).toEqual(named.toSorted((a, b) => a.localeCompare(b)))
-  }
-  buttons[0]!.click()
-  await table().updateComplete
-  expect(root.querySelectorAll('[aria-sort]')).toHaveLength(1)
-  expect(names()).toEqual(names().toSorted((a, b) => a.localeCompare(b)))
-
-  for (const [index, fact] of [
-    [3, 'last_evidence_at'],
-    [4, 'latest_release'],
-    [5, 'latest_deployment'],
-  ] as const) {
-    buttons[index]!.click()
-    await table().updateComplete
-    const received = rows().map((row) => {
-      const repository = row.querySelector('th a')?.getAttribute('aria-label')
-      const entry = overview.repositories.find(
-        (candidate) => candidate.repository === repository,
-      )!
-      const value = entry[fact]
-      const date = typeof value === 'string' ? value : value?.received_at
-      return date ? Date.parse(date) : Number.MIN_SAFE_INTEGER
+// @verifies REQ-0039, REQ-0018.
+test('takes the order from the address and writes a chosen order in place', async () => {
+  const { rows, headers, entryOf, changes, settled, table, view } =
+    await mounted('?view=delivery&sort=release&dir=asc&s=to-fix')
+  const released = () =>
+    rows().map((row) => {
+      const release = entryOf(row).latest_release
+      return release ? Date.parse(release.received_at) : Number.MIN_SAFE_INTEGER
     })
-    expect(received).toEqual(received.toSorted((a, b) => a - b))
+  expect(released()).toEqual(released().toSorted((a, b) => a - b))
+  expect(
+    rows().every((row) => repositoryState(entryOf(row))!.state === 'to-fix'),
+  ).toBe(true)
+  const sorted = () =>
+    [...table().shadowRoot!.querySelectorAll('[aria-sort]')].map((header) => [
+      text(header),
+      header.getAttribute('aria-sort'),
+    ])
+  expect(sorted()).toEqual([['Latest release', 'ascending']])
+
+  headers()[1]!.click()
+  await settled()
+  expect(changes.at(-1)).toEqual({
+    search: '?view=delivery&sort=release&dir=desc&s=to-fix',
+    history: 'replace',
+  })
+  expect(released()).toEqual(released().toSorted((a, b) => b - a))
+  expect(sorted()).toEqual([['Latest release', 'descending']])
+
+  headers()[0]!.click()
+  await settled()
+  expect(new URLSearchParams(view.search).get('sort')).toBe('name')
+  expect(new URLSearchParams(view.search).get('dir')).toBe('asc')
+  expect(changes.at(-1)?.history).toBe('replace')
+  const names = rows().map((row) => row.querySelector('th a')!.textContent!)
+  expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b)))
+})
+
+// @verifies REQ-0039, REQ-0018.
+test.each([
+  '?sort=release&dir=asc',
+  '?sort=bogus&dir=desc',
+  '?sort=name&dir=sideways',
+  '?view=unknown&sort=reason&dir=sideways',
+])('keeps the default order of the view for %s', async (search) => {
+  const { table, rows, entryOf } = await mounted(search)
+  expect(table().name).toBe('repositories')
+  expect(
+    table().shadowRoot!.querySelector('[aria-sort]')?.textContent?.trim(),
+  ).toBe('State')
+  const ranks = rows().map((row) =>
+    repositoryStates.indexOf(repositoryState(entryOf(row))!.state),
+  )
+  expect(ranks).toEqual(ranks.toSorted((a, b) => a - b))
+})
+
+// @verifies REQ-0039.
+test('switches the view and keeps the presets, filters and search', async () => {
+  const { view, changes, settled, table } = await mounted(
+    '?s=to-fix&mon=full&q=policy&sort=reason&dir=desc',
+  )
+  const group = () =>
+    view.shadowRoot!.querySelector<OptionGroup>('pb-option-group')!
+  await group().updateComplete
+  const buttons = () => [
+    ...group().shadowRoot!.querySelectorAll<HTMLButtonElement>('button'),
+  ]
+  expect(
+    buttons().map((button) => [
+      text(button),
+      button.getAttribute('aria-pressed'),
+    ]),
+  ).toEqual([
+    ['State', 'true'],
+    ['Delivery', 'false'],
+  ])
+  buttons()[1]!.click()
+  await settled()
+  expect(changes.at(-1)).toEqual({
+    search: '?s=to-fix&mon=full&q=policy&view=delivery',
+    history: 'push',
+  })
+  expect(table().name).toBe('repositories-delivery')
+  await group().updateComplete
+  expect(buttons()[1]!.getAttribute('aria-pressed')).toBe('true')
+  buttons()[0]!.click()
+  await settled()
+  expect(changes.at(-1)?.search).toBe('?s=to-fix&mon=full&q=policy')
+  expect(table().name).toBe('repositories')
+})
+
+// @verifies REQ-0039.
+test('lists exactly the archived repositories under the archived preset and counts them nowhere else', async () => {
+  const { view, names, overview, settled } = await mounted()
+  const presets = view.shadowRoot!.querySelector<Presets>('pb-presets')!
+  await presets.updateComplete
+  const archived = overview.repositories
+    .filter((entry) => entry.archived)
+    .map(({ repository }) => repository)
+  expect(archived).not.toHaveLength(0)
+  const item = presets.items.find(({ label }) => label === 'Archived')!
+  expect(item.count).toBe(archived.length)
+  const all = presets.items.find(({ label }) => label === 'All')!
+  expect(all.count).toBe(overview.repositories.length - archived.length)
+  view.search = new URL(item.href, location.origin).search
+  await settled()
+  expect(names().toSorted()).toEqual(archived.toSorted())
+  expect(text(view.shadowRoot!.querySelector('p')!)).toBe(
+    'Archived repositories are left out of every count.',
+  )
+  await presets.updateComplete
+  expect(
+    presets.items.filter(({ current }) => current).map(({ label }) => label),
+  ).toEqual(['Archived'])
+  const toFix = presets.items.find(({ label }) => label === 'To fix')!
+  expect(
+    new URL(toFix.href, location.origin).searchParams.has('archived'),
+  ).toBe(false)
+  for (const row of view
+    .shadowRoot!.querySelector<DataTable>('pb-data-table')!
+    .shadowRoot!.querySelectorAll('tbody tr')) {
+    expect(row.querySelector('pb-status-pill')).toBeNull()
   }
-  expect(fetch).toHaveBeenCalledTimes(1)
 })
 
 test.each([
@@ -394,6 +548,7 @@ test.each(['', '?preview=dashboard-clear', '?org=acme'])(
       ],
       ['Exempt', counts.exempt],
       ['In order', counts['in-order']],
+      ['Archived', inScope.filter(({ archived }) => archived).length],
     ])
     expect(
       counts['to-fix'] +

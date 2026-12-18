@@ -240,6 +240,68 @@ test('sorts opt-in columns stably within each group and keeps focus on the heade
   ])
 })
 
+// @verifies REQ-0018. A view may keep the order of a complete list in the address.
+test('sorts by an order the view keeps and announces a header activation instead of sorting', async () => {
+  const table = named<{ key: string; cells: string[]; rank: number }>()
+  table.addressedOrder = true
+  table.columns = [
+    {
+      key: 'name',
+      label: 'Name',
+      share: 50,
+      compare: (a, b) => a.cells[0]!.localeCompare(b.cells[0]!),
+    },
+    {
+      key: 'rank',
+      label: 'Rank',
+      share: 50,
+      compare: (a, b) => a.rank - b.rank,
+      sorted: 'descending',
+    },
+  ]
+  table.rows = [
+    { key: 'b', cells: ['Beta', '1'], rank: 1 },
+    { key: 'a', cells: ['Alpha', '3'], rank: 3 },
+    { key: 'c', cells: ['Gamma', '2'], rank: 2 },
+  ]
+  const orders: unknown[] = []
+  table.addEventListener('order-change', (event) =>
+    orders.push((event as CustomEvent).detail),
+  )
+  document.body.append(table)
+  await table.updateComplete
+  const root = table.shadowRoot!
+  const names = () =>
+    Array.from(root.querySelectorAll('tbody td:first-child'), (cell) =>
+      cell.textContent?.trim(),
+    )
+  const [name, rank] = root.querySelectorAll('thead th')
+  expect(names()).toEqual(['Beta', 'Alpha', 'Gamma'])
+  expect(rank!.getAttribute('aria-sort')).toBe('descending')
+
+  rank!.querySelector('button')!.click()
+  name!.querySelector('button')!.click()
+  await table.updateComplete
+  expect(orders).toEqual([
+    { key: 'rank', direction: 'ascending' },
+    { key: 'name', direction: 'ascending' },
+  ])
+  expect(names()).toEqual(['Beta', 'Alpha', 'Gamma'])
+
+  table.order = { key: 'name', direction: 'descending' }
+  await table.updateComplete
+  expect(names()).toEqual(['Gamma', 'Beta', 'Alpha'])
+  expect(name!.getAttribute('aria-sort')).toBe('descending')
+  expect(rank!.hasAttribute('aria-sort')).toBe(false)
+  name!.querySelector('button')!.click()
+  expect(orders.at(-1)).toEqual({ key: 'name', direction: 'ascending' })
+
+  table.order = { key: 'unknown', direction: 'ascending' }
+  await table.updateComplete
+  expect(names()).toEqual(['Beta', 'Alpha', 'Gamma'])
+  expect(rank!.getAttribute('aria-sort')).toBe('descending')
+})
+
 function proportionalTable() {
   const table = named()
   table.columns = [

@@ -373,6 +373,8 @@ export const reviewTargets = {
   repositoriesNeverSetUp: '/repositories?s=not-checked&reason=never',
   repositoriesExempt: '/repositories?s=exempt',
   repositoriesInOrder: '/repositories?s=in-order',
+  repositoriesDelivery: '/repositories?view=delivery',
+  repositoriesArchived: '/repositories?archived=true',
   repositoryAssignment: `/repositories?${new URLSearchParams({
     assignment: JSON.stringify([
       policySource.source,

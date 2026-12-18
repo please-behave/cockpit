@@ -56,11 +56,19 @@ export interface DataTableColumn<Row extends DataTableRow = DataTableRow> {
   filterKey?: string
   /** Marks a column already sorted by the data source. */
   sorted?: Sort['direction']
+  /** Names the column in an order kept in the address; required for a table with `addressedOrder`. */
+  key?: string
 }
 
 interface Sort {
   index: number
   direction: 'ascending' | 'descending'
+}
+
+/** An order a view keeps outside the table, such as in the address. */
+export interface DataTableOrder {
+  key: string
+  direction: Sort['direction']
 }
 
 function shareAt(shares: readonly number[], index: number) {
@@ -83,6 +91,8 @@ export class DataTable<
     rowHeaderColumn: { type: Number, attribute: 'row-header-column' },
     name: { type: String },
     sort: { state: true },
+    addressedOrder: { type: Boolean, attribute: 'addressed-order' },
+    order: { attribute: false },
   }
 
   static override styles = css`
@@ -314,6 +324,13 @@ export class DataTable<
    */
   declare name: string
 
+  /**
+   * The view keeps the order: the table sorts by `order` and announces a header activation with
+   * an `order-change` event instead of sorting by itself. Without `order` the rows keep the order
+   * the view gives them.
+   */
+  declare addressedOrder: boolean
+  declare order?: DataTableOrder
   declare private sort?: Sort
   private horizontalScroll = 0
   private headerOffset = 0
@@ -331,6 +348,7 @@ export class DataTable<
     super()
     this.label = 'Results'
     this.hideCaption = false
+    this.addressedOrder = false
     this.columns = []
     this.rows = []
     this.rowHeaderColumn = -1
@@ -488,9 +506,23 @@ export class DataTable<
     )}</span>`
   }
 
+  /** The sort that applies: the order of the view, or the one the viewer chose here. */
+  private activeSort(): Sort | undefined {
+    if (!this.addressedOrder) {
+      return this.sort
+    }
+    const index = this.columns.findIndex(
+      (column) => column.compare && column.key === this.order?.key,
+    )
+    return index < 0 || !this.order
+      ? undefined
+      : { index, direction: this.order.direction }
+  }
+
   private sortDirection(column: DataTableColumn<Row>, index: number) {
-    if (column.compare && this.sort) {
-      return this.sort.index === index ? this.sort.direction : undefined
+    const sort = this.activeSort()
+    if (column.compare && sort) {
+      return sort.index === index ? sort.direction : undefined
     }
     return column.sorted
   }
@@ -498,7 +530,19 @@ export class DataTable<
   private sortBy(column: DataTableColumn<Row>, index: number) {
     const current = this.sortDirection(column, index)
     const direction = current === 'ascending' ? 'descending' : 'ascending'
-    this.sort = { index, direction }
+    if (!this.addressedOrder) {
+      this.sort = { index, direction }
+      return
+    }
+    if (column.key !== undefined) {
+      this.dispatchEvent(
+        new CustomEvent<DataTableOrder>('order-change', {
+          detail: { key: column.key, direction },
+          bubbles: true,
+          composed: true,
+        }),
+      )
+    }
   }
 
   protected override willUpdate() {
@@ -645,8 +689,9 @@ export class DataTable<
 
   override render() {
     const { columns } = this
-    const compare = this.sort && columns[this.sort.index]?.compare
-    const order = this.sort?.direction === 'descending' ? -1 : 1
+    const sort = this.activeSort()
+    const compare = sort && columns[sort.index]?.compare
+    const order = sort?.direction === 'descending' ? -1 : 1
     const rows = (items: readonly Row[]) =>
       repeat(
         compare

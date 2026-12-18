@@ -40,6 +40,8 @@ async function tableAt(path: string, tag: string, name?: string) {
 
 const baselinePage = `/rule-sets/detail${reviewTargets.ruleSet.slice(reviewTargets.ruleSet.indexOf('?'))}`
 const complete: [string, string, string?][] = [
+  ['/repositories', 'pb-repositories', 'repositories'],
+  ['/repositories?view=delivery', 'pb-repositories', 'repositories-delivery'],
   ['/releases', 'pb-releases'],
   ['/deployments', 'pb-deployments'],
   ['/rules', 'pb-rules', 'rule-sets'],

@@ -294,7 +294,21 @@ const cases = [
     '/repositories',
     'pb-repositories',
     tableRows,
-    'Presets with counts and one row per repository with its state, the reason sentence, latest release and latest deployment, ordered by state',
+    'Presets with counts, the view control and one row per repository with its state, the reason sentence, the latest CI run and a monitoring mode other than Full, ordered by state',
+  ],
+  [
+    'Repositories (delivery)',
+    reviewTargets.repositoriesDelivery,
+    'pb-repositories',
+    tableRows,
+    'Delivery view: latest release and deployment with their receipt times or none yet, then the state, newest release first',
+  ],
+  [
+    'Repositories (archived)',
+    reviewTargets.repositoriesArchived,
+    'pb-repositories',
+    tableRows,
+    'Archived preset: only archived repositories without a state and the line that they are left out of every count',
   ],
   ...[
     [

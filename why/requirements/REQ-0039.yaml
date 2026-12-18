@@ -3,44 +3,61 @@ name: Repository List
 area: operations
 description: >-
   The Repositories tab opens /repositories and answers which repositories are
-  in the overview, which state each is in and why, and what their latest
-  release and latest deployment are. The table shows one row per repository
-  returned by CON-0014 and uses that response alone. It links the shortened
-  name under REQ-0017 to the repository page under REQ-0033. The column State
-  shows the state of REQ-0065 and is followed by the wrapping column Reason
-  with its reason sentence and, where the state carries one, "since" with the
-  relative time; an archived repository shows neither. The last evidence
-  column follows and shows the relative time at which the ledger received the
-  repository's newest attestation at check across all commits, labeled as
-  reported, with the exact local time in an accessible popup, or a dash when
-  the repository has no such evidence. The latest release shows the reported
-  version and links to that release. The latest deployment shows its target
-  name with the owner and full name available in a tooltip. Both show the
-  relative receipt time after the value on the same line, so every row has
-  the same height. A long repository name is cut in the middle so that its
-  end stays visible. Missing releases or deployments are marked with a dash.
-  The table follows REQ-0018 and is initially sorted by the rank of the state
-  of REQ-0065, then alphabetically by the displayed name with the canonical
-  name breaking ties. Viewers can sort by repository name, state, reason,
-  last evidence time, release receipt time or deployment receipt time. The
-  view requests the overview with archived repositories included. Above the
-  filter bar a row of presets answers the frequent questions, each a link
-  with its count: All, To fix, Not checked, Never set up (Not checked for the
-  reason never), Exempt and In order. A count covers the repositories of the
-  scope of REQ-0062 that are not archived, independent of the other filters,
-  so To fix, Not checked, Exempt and In order add up to All and each preset
-  opens a list with exactly its count. A preset sets s and reason and keeps
-  the search and the other parameters; the preset whose s and reason the
-  address names carries aria-current, and a count of zero is the muted digit
-  0. The shared filter bar of REQ-0036 searches the repository name as the
-  viewer types in the browser over the loaded overview and offers the
-  filters s, reason, mon, archived, assignment and outcome. The scope of
-  REQ-0062 narrows the rows before these filters apply and is no chip. s
-  matches the state (in-order, to-fix, not-checked, exempt), reason matches
-  the reason key of REQ-0065 and mon matches the monitoring mode full,
-  lenient or ignored; an archived repository matches no state and no
-  reason. Archived matches true or false. The state cells offer the s filter
-  and the reason cells the reason filter. The assignment filter names one
+  in the overview, which state each is in and why, and what they last
+  shipped. The list shows one row per repository returned by CON-0014 and
+  uses that response alone, in one of two views chosen by a control of two
+  options above the table and kept as view in the address: State, the
+  default, which the address omits, and delivery. Presets, filters, search
+  and scope apply to both and survive a switch, which writes the address with
+  a history entry and drops the order. The State view shows the columns
+  Repository, State, Reason, Latest CI run reported and Monitoring; the
+  Delivery view shows Repository, Latest release, Latest deployment and
+  State. Each view is a table of its own name, so it keeps its own column
+  widths under REQ-0018. Repository links the shortened name under REQ-0017
+  to the repository page under REQ-0033; a long name is cut in the middle so
+  that its end stays visible. State shows the state of REQ-0065. Reason wraps
+  and shows its reason sentence and, where the state carries one, "since"
+  with the relative time. Latest CI run reported shows the relative time at
+  which the ledger received the repository's newest attestation at check
+  across all commits, with the exact local time in an accessible popup.
+  Monitoring names the mode where it is not Full and stays empty for Full.
+  Latest release shows the reported version, linked to that release, and
+  Latest deployment its target name with the owner and full name in a
+  tooltip; both show the relative receipt time after the value on the same
+  line, so every row has the same height. A missing CI run, release or
+  deployment shows "none yet" as muted text; no cell shows a dash. An
+  archived repository shows no state and no reason. The tables follow
+  REQ-0018 and sort on every column; the order is part of the address as
+  sort, a column key (name, state, reason, check and monitoring in the State
+  view; name, release, deployment and state in the Delivery view), and dir,
+  asc or desc, ascending when absent. Activating a header writes both and
+  replaces the history entry instead of adding one. Without an order, an
+  unknown key or an unknown direction the view keeps its default: the rank
+  of the state of REQ-0065, then the displayed name with the canonical name
+  breaking ties, in the State view, and the newest release first, then the
+  name, in the Delivery view. The view requests the overview with archived
+  repositories included. Above the filter bar a row of presets answers the
+  frequent questions, each a link with its count: All, To fix, Not checked,
+  Never set up (Not checked for the reason never), Exempt, In order and
+  Archived. A count covers the repositories of the scope of REQ-0062,
+  independent of the other filters. All and the state presets count no
+  archived repository, so To fix, Not checked, Exempt and In order add up to
+  All, and each preset opens a list with exactly its count. A state preset
+  sets s and reason, removes archived, which leaves the chip archived=false
+  as the default, and keeps the search and the other parameters; Archived
+  sets archived=true without s and reason, lists only archived repositories
+  and says in one line that archived repositories are left out of every
+  count. The preset whose s, reason and archived the address names carries
+  aria-current, and a count of zero is the muted digit 0. The shared filter
+  bar of REQ-0036 searches the repository name as the viewer types in the
+  browser over the loaded overview and offers the filters s, reason, mon,
+  archived, assignment and outcome. The scope of REQ-0062 narrows the rows
+  before these filters apply and is no chip. s matches the state (in-order,
+  to-fix, not-checked, exempt), reason matches the reason key of REQ-0065 and
+  mon matches the monitoring mode full, lenient or ignored; an archived
+  repository matches no state and no reason. Archived matches true or false.
+  The state cells offer the s filter, the reason cells the reason filter and
+  the monitoring cells the mon filter. The assignment filter names one
   assignment of a bound policy by its policy source and position, shown as
   the assignment number and the policy source; the outcome filter (Met,
   Failing, Outdated, Missing, No evidence or Waived) narrows it. Both are
@@ -51,24 +68,25 @@ description: >-
   whose unexpired waiver of why:DEC-0046 replaces its outcome; the view
   forwards it like the other outcomes. The outcome links of REQ-0049 open the
   list with both filters. Archived is preset to false, so archived
-  repositories are hidden until the viewer removes that chip, which the URL
-  restores on reload. Repositories with monitoring ignored stay in the list.
-  The table has no column for the archive flag or the monitoring mode. The
-  parameters of the list before the four states are replaced in the address
-  without a history entry, and the other parameters stay: health=failed by
-  s=to-fix, health=warning by s=not-checked and reason=unchecked,
-  health=not-run by s=not-checked and the reasons not-synced and no-commit,
-  health=exception by s=exempt and reason=lenient, health=passed by
-  s=in-order, status=never_integrated by reason=never, status=overdue by the
-  reasons unchecked and lenient, status=unknown by the reasons not-synced and
-  no-commit, policy=violates by reason=requirement and monitoring by mon;
-  status=current, status=pending, policy=waived and policy=meets are dropped.
-  Where several health values name both a state without reasons and one with
-  reasons, the former lists all of its reasons, so the address keeps every
-  repository they named. An address with one organization filter value is
-  replaced by the same address with org, and several values are dropped. The
-  dashboard links the list with these parameters. The view explains an empty
-  overview, an empty filtered result and a failed read.
+  repositories are hidden until the viewer removes that chip or chooses the
+  Archived preset, which the URL restores on reload. Repositories with
+  monitoring ignored stay in the list. The table has no column for the
+  archive flag. The parameters of the list before the four states are
+  replaced in the address without a history entry, and the other parameters
+  stay: health=failed by s=to-fix, health=warning by s=not-checked and
+  reason=unchecked, health=not-run by s=not-checked and the reasons
+  not-synced and no-commit, health=exception by s=exempt and reason=lenient,
+  health=passed by s=in-order, status=never_integrated by reason=never,
+  status=overdue by the reasons unchecked and lenient, status=unknown by the
+  reasons not-synced and no-commit, policy=violates by reason=requirement and
+  monitoring by mon; status=current, status=pending, policy=waived and
+  policy=meets are dropped. Where several health values name both a state
+  without reasons and one with reasons, the former lists all of its reasons,
+  so the address keeps every repository they named. An address with one
+  organization filter value is replaced by the same address with org, and
+  several values are dropped. The dashboard links the list with these
+  parameters. The view explains an empty overview, an empty filtered result
+  and a failed read.
 rationale: Viewers can find a repository and its latest activity directly from the main navigation.
 decisions:
   - DEC-0008

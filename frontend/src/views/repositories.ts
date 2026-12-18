@@ -18,12 +18,18 @@ import {
   matchesFilter,
   readFilters,
   searchTerms,
+  type FilterChange,
   type FilterField,
 } from '../components/filter-state'
-import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
+import type {
+  DataTableColumn,
+  DataTableOrder,
+  DataTableRow,
+} from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
+import '../components/pb-option-group'
 import type { Preset } from '../components/pb-presets'
 import '../components/pb-presets'
 import '../components/pb-relative-time'
@@ -72,6 +78,8 @@ interface RepositoryRow extends DataTableRow {
   evidenceAt: number
   releasedAt: number
   deployedAt: number
+  /** The cells of each view, in the order of its columns. */
+  views: Record<ListView, readonly (string | TemplateResult)[]>
 }
 
 function compareNames(left: RepositoryRow, right: RepositoryRow) {
@@ -83,43 +91,141 @@ function compareStates(left: RepositoryRow, right: RepositoryRow) {
   return left.stateRank - right.stateRank || compareNames(left, right)
 }
 
-const columns: DataTableColumn<RepositoryRow>[] = [
-  {
-    label: 'Repository',
-    share: 20,
-    compare: compareNames,
-  },
-  {
-    label: 'State',
-    share: 15,
+/** The newest release first, then the name: the default order of the delivery view. */
+function compareDelivery(left: RepositoryRow, right: RepositoryRow) {
+  return right.releasedAt - left.releasedAt || compareNames(left, right)
+}
+
+type ListView = 'state' | 'delivery'
+
+const listViews = [
+  { value: 'state', label: 'State' },
+  { value: 'delivery', label: 'Delivery' },
+] as const satisfies readonly { value: ListView; label: string }[]
+
+const nameColumn: DataTableColumn<RepositoryRow> = {
+  key: 'name',
+  label: 'Repository',
+  share: 24,
+  compare: compareNames,
+}
+
+const stateColumn: DataTableColumn<RepositoryRow> = {
+  key: 'state',
+  label: 'State',
+  share: 16,
+  compare: compareStates,
+  filterKey: 's',
+}
+
+/** The columns, the table name and the default order of each view; cells follow the columns. */
+const views = {
+  state: {
+    table: 'repositories',
     compare: compareStates,
-    filterKey: 's',
-    sorted: 'ascending',
+    columns: [
+      nameColumn,
+      { ...stateColumn, sorted: 'ascending' },
+      {
+        key: 'reason',
+        label: 'Reason',
+        share: 30,
+        overflow: 'wrap',
+        compare: (a, b) =>
+          compareText(a.sentence, b.sentence) || compareStates(a, b),
+        filterKey: 'reason',
+      },
+      {
+        key: 'check',
+        label: 'Latest CI run reported',
+        share: 16,
+        compare: (a, b) => a.evidenceAt - b.evidenceAt,
+      },
+      {
+        key: 'monitoring',
+        label: 'Monitoring',
+        share: 14,
+        compare: (a, b) =>
+          compareText(a.monitoring, b.monitoring) || compareNames(a, b),
+        filterKey: 'mon',
+      },
+    ],
   },
+  delivery: {
+    table: 'repositories-delivery',
+    compare: compareDelivery,
+    columns: [
+      { ...nameColumn, share: 26 },
+      {
+        key: 'release',
+        label: 'Latest release',
+        share: 26,
+        compare: (a, b) => a.releasedAt - b.releasedAt,
+        sorted: 'descending',
+      },
+      {
+        key: 'deployment',
+        label: 'Latest deployment',
+        share: 30,
+        compare: (a, b) => a.deployedAt - b.deployedAt,
+      },
+      { ...stateColumn, share: 18 },
+    ],
+  },
+} satisfies Record<
+  ListView,
   {
-    label: 'Reason',
-    share: 21,
-    overflow: 'wrap',
-    compare: (a, b) =>
-      compareText(a.sentence, b.sentence) || compareStates(a, b),
-    filterKey: 'reason',
-  },
-  {
-    label: 'Last evidence reported',
-    share: 13,
-    compare: (a, b) => a.evidenceAt - b.evidenceAt,
-  },
-  {
-    label: 'Latest release',
-    share: 17,
-    compare: (a, b) => a.releasedAt - b.releasedAt,
-  },
-  {
-    label: 'Latest deployment',
-    share: 14,
-    compare: (a, b) => a.deployedAt - b.deployedAt,
-  },
-]
+    table: string
+    compare: (left: RepositoryRow, right: RepositoryRow) => number
+    columns: DataTableColumn<RepositoryRow>[]
+  }
+>
+
+function listView(search: string): ListView {
+  return new URLSearchParams(search).get('view') === 'delivery'
+    ? 'delivery'
+    : 'state'
+}
+
+const directions = { asc: 'ascending', desc: 'descending' } as const
+
+/** The order the address names for the view; an unknown key or direction counts as absent. */
+function addressedOrder(
+  search: string,
+  view: ListView,
+): DataTableOrder | undefined {
+  const params = new URLSearchParams(search)
+  const key = params.get('sort')
+  const dir = params.get('dir') ?? 'asc'
+  if (
+    key === null ||
+    !views[view].columns.some((column) => column.key === key) ||
+    !Object.hasOwn(directions, dir)
+  ) {
+    return undefined
+  }
+  return { key, direction: directions[dir as keyof typeof directions] }
+}
+
+function orderSearch(search: string, { key, direction }: DataTableOrder) {
+  const params = new URLSearchParams(search)
+  params.set('sort', key)
+  params.set('dir', direction === 'descending' ? 'desc' : 'asc')
+  return `?${params}`
+}
+
+function viewSearch(search: string, view: ListView) {
+  const params = new URLSearchParams(search)
+  params.delete('sort')
+  params.delete('dir')
+  if (view === 'state') {
+    params.delete('view')
+  } else {
+    params.set('view', view)
+  }
+  const encoded = params.toString()
+  return encoded ? `?${encoded}` : ''
+}
 
 const monitoringLabels = {
   full: 'Full',
@@ -203,6 +309,7 @@ const presets: readonly {
   label: string
   s?: RepositoryState
   reason?: StateReason
+  archived?: true
 }[] = [
   { label: 'All' },
   { label: 'To fix', s: 'to-fix' },
@@ -210,6 +317,7 @@ const presets: readonly {
   { label: 'Never set up', s: 'not-checked', reason: 'never' },
   { label: 'Exempt', s: 'exempt' },
   { label: 'In order', s: 'in-order' },
+  { label: 'Archived', archived: true },
 ]
 
 type PresetChoice = (typeof presets)[number]
@@ -218,6 +326,10 @@ function presetSearch(search: string, preset: PresetChoice) {
   const params = new URLSearchParams(search)
   params.delete('s')
   params.delete('reason')
+  params.delete('archived')
+  if (preset.archived) {
+    params.set('archived', 'true')
+  }
   if (preset.s) {
     params.set('s', preset.s)
   }
@@ -230,15 +342,20 @@ function presetSearch(search: string, preset: PresetChoice) {
 function isCurrentPreset(search: string, preset: PresetChoice) {
   const params = new URLSearchParams(search)
   const values = (key: string) => params.getAll(key).filter(Boolean).join()
+  const archived = params.has('archived') ? values('archived') : 'false'
   return (
     values('s') === (preset.s ?? '') &&
-    values('reason') === (preset.reason ?? '')
+    values('reason') === (preset.reason ?? '') &&
+    archived === (preset.archived ? 'true' : 'false')
   )
 }
 
 function presetItems(rows: readonly RepositoryRow[], search: string): Preset[] {
   const counts = stateCounts(rows.map(({ entry }) => entry))
-  const count = ({ s, reason }: PresetChoice) => {
+  const count = ({ s, reason, archived }: PresetChoice) => {
+    if (archived) {
+      return rows.filter((row) => row.archived).length
+    }
     if (reason !== undefined) {
       return rows.filter((row) => row.reason === reason).length
     }
@@ -252,6 +369,14 @@ function presetItems(rows: readonly RepositoryRow[], search: string): Preset[] {
     count: count(preset),
     current: isCurrentPreset(search, preset),
   }))
+}
+
+function onlyArchived(search: string) {
+  const values = filterValues(
+    readFilters(search, filterFields).chips,
+    'archived',
+  )
+  return values.length === 1 && values[0] === 'true'
 }
 
 function reasonCell(state: ReturnType<typeof repositoryState>) {
@@ -271,11 +396,13 @@ function stamp(value: TemplateResult, receivedAt: string) {
   return html`<span class="stamp"><span class="stamp-value">${value}</span><span class="muted">· <pb-relative-time .value=${receivedAt}></pb-relative-time></span></span>`
 }
 
+const noneYet = html`<span class="muted">none yet</span>`
+
 function deploymentCell(
   deployment: RepositoryOverviewEntry['latest_deployment'],
 ) {
   if (!deployment) {
-    return '—'
+    return noneYet
   }
   const target = `${deployment.owner}/${deployment.name}`
   return stamp(
@@ -291,6 +418,10 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
     latest_deployment: deployment,
   } = entry
   const state = repositoryState(entry)
+  const reference = repositoryReference(repository, { showOwner: false })
+  const stateCell = state
+    ? html`<pb-status-pill .status=${repositoryStateLabels[state.state]}></pb-status-pill>`
+    : ''
   return {
     key: repository,
     entry,
@@ -314,6 +445,14 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
       ...(state?.reason
         ? { reason: { value: state.reason, label: reasonLabels[state.reason] } }
         : {}),
+      ...(entry.monitoring === 'full'
+        ? {}
+        : {
+            mon: {
+              value: entry.monitoring,
+              label: monitoringLabels[entry.monitoring],
+            },
+          }),
     },
     stateRank: state ? stateRank(state.state) : repositoryStates.length,
     evidenceAt: receiptTime(
@@ -321,25 +460,31 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
     ),
     releasedAt: receiptTime(release),
     deployedAt: receiptTime(deployment),
-    cells: [
-      repositoryReference(repository, { showOwner: false }),
-      state
-        ? html`<pb-status-pill .status=${repositoryStateLabels[state.state]}></pb-status-pill>`
-        : '',
-      reasonCell(state),
-      entry.last_evidence_at
-        ? html`<pb-relative-time .value=${entry.last_evidence_at}></pb-relative-time>`
-        : '—',
-      release
-        ? stamp(
-            html`<pb-tooltip text-value external-trigger .description=${release.version}>
-              <a data-route href=${scoped(releasePath(repository, release.version))}>${release.version}</a>
-            </pb-tooltip>`,
-            release.received_at,
-          )
-        : '—',
-      deploymentCell(deployment),
-    ],
+    cells: [],
+    views: {
+      state: [
+        reference,
+        stateCell,
+        reasonCell(state),
+        entry.last_evidence_at
+          ? html`<pb-relative-time .value=${entry.last_evidence_at}></pb-relative-time>`
+          : noneYet,
+        entry.monitoring === 'full' ? '' : monitoringLabels[entry.monitoring],
+      ],
+      delivery: [
+        reference,
+        release
+          ? stamp(
+              html`<pb-tooltip text-value external-trigger .description=${release.version}>
+                <a data-route href=${scoped(releasePath(repository, release.version))}>${release.version}</a>
+              </pb-tooltip>`,
+              release.received_at,
+            )
+          : noneYet,
+        deploymentCell(deployment),
+        stateCell,
+      ],
+    },
   }
 }
 
@@ -368,6 +513,8 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
         pb-scope-switch { margin-block-end: var(--space-3); }
         pb-presets { display: block; margin-block-end: var(--space-3); }
         pb-filter-bar { margin-block-end: var(--space-4); }
+        pb-option-group { margin-block-end: var(--space-3); }
+        p { margin-block: 0 var(--space-3); }
       }
     `,
   ]
@@ -389,6 +536,31 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     super()
     this.addEventListener('filter-add', (event) =>
       dispatchAddedFilter(this, this.search ?? '', filterFields, event),
+    )
+    this.addEventListener('order-change', (event) =>
+      this.changeAddress(
+        orderSearch(
+          this.search ?? '',
+          (event as CustomEvent<DataTableOrder>).detail,
+        ),
+        'replace',
+      ),
+    )
+    this.addEventListener('option-select', (event) =>
+      this.changeAddress(
+        viewSearch(this.search ?? '', (event as CustomEvent<ListView>).detail),
+        'push',
+      ),
+    )
+  }
+
+  private changeAddress(search: string, history: FilterChange['history']) {
+    this.dispatchEvent(
+      new CustomEvent<FilterChange>('filter-change', {
+        detail: { search, history },
+        bubbles: true,
+        composed: true,
+      }),
     )
   }
 
@@ -420,7 +592,7 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     const current = repositories.filter((entry) => !entry.archived)
     applyDefaultScope(this, current)
     return {
-      rows: repositories.map(repositoryRow).sort(compareStates),
+      rows: repositories.map(repositoryRow),
       mineByDefault: defaultMine(current),
     }
   }
@@ -431,6 +603,9 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     scopedCount: number,
     matching: RepositoryRow[],
   ) {
+    const search = this.search ?? ''
+    const view = listView(search)
+    const { table, columns, compare } = views[view]
     if (scopedCount === 0) {
       return scopeEmptyState(
         this,
@@ -443,8 +618,12 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
       return html`<pb-empty-state heading="No matching repositories"
         message="Try changing the filters."></pb-empty-state>`
     }
-    return html`<pb-data-table label="Repositories" hide-caption
-      name="repositories" .columns=${columns} .rows=${matching} row-header-column="0"></pb-data-table>`
+    const rows = matching
+      .map((row) => ({ ...row, cells: row.views[view] }))
+      .sort(compare)
+    return html`<pb-data-table label="Repositories" hide-caption addressed-order
+      name=${table} .columns=${columns} .rows=${rows} .order=${addressedOrder(search, view)}
+      row-header-column="0"></pb-data-table>`
   }
 
   protected override content(list?: RepositoryList) {
@@ -467,12 +646,16 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     const table = this.table(scope, organizations, inScopeRows.length, matching)
     return html`
       <pb-scope-switch .scope=${scope} .organizations=${organizations}></pb-scope-switch>
-      <pb-presets label="Presets" .items=${presetItems(
-        inScopeRows.filter((row) => !row.archived),
-        search,
-      )}></pb-presets>
+      <pb-presets label="Presets" .items=${presetItems(inScopeRows, search)}></pb-presets>
       <pb-filter-bar label="Search and filter repositories" .fields=${filterFields}
         .search=${search}></pb-filter-bar>
+      <pb-option-group label="View" .options=${listViews}
+        .value=${listView(search)}></pb-option-group>
+      ${
+        onlyArchived(search)
+          ? html`<p class="muted">Archived repositories are left out of every count.</p>`
+          : nothing
+      }
       ${table}
     `
   }

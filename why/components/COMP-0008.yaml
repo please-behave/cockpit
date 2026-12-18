@@ -28,6 +28,7 @@ files:
   - frontend/src/components/pb-badge.ts
   - frontend/src/components/pb-column-divider.ts
   - frontend/src/components/pb-filter-bar.ts
+  - frontend/src/components/pb-option-group.ts
   - frontend/src/components/pb-presets.ts
   - frontend/src/components/pb-commit-link.ts
   - frontend/src/components/pb-data-table.ts
