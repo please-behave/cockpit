@@ -1,4 +1,5 @@
 import type { Interval, RankedItem, Series } from '../../frontend/src/charts'
+import type { RepositoryOverviewEntry } from '../../frontend/src/api/client'
 
 export function respond(
   target: string,
@@ -20,6 +21,13 @@ export const fixtureCounts: {
   readonly latestReleases: number
   readonly deployments: number
 }
+export const organizationOverviews: Record<
+  'organizations-several' | 'organizations-one' | 'organizations-none',
+  {
+    heartbeat: { completed_at: string | null; stale: boolean }
+    repositories: RepositoryOverviewEntry[]
+  }
+>
 export const readOnlyRepository: string
 export const pagedHistoryRepository: string
 export const unpolicedRepository: string
@@ -77,6 +85,8 @@ export const reviewTargets: {
   rulesArchived: string
   rulesOlderVersion: string
   navigation: string
+  organizations: string
+  organizationsNone: string
   repository: string
   repositoryHooks: string
   repositoryPoints: string

@@ -5,6 +5,7 @@ scope:
   - "Lists releases by repository and shows one release."
   - "Lists current deployments grouped by target or repository."
   - "Lists repositories and shows one repository with its completed rule sets and releases."
+  - "Lists the organizations of the viewer and links their policies pages."
   - "Shows and maintains organization policy bindings and their history."
   - "Shows and edits a repository's monitoring and archived state, and the history of its monitoring changes."
   - "Shows the required Rule Sets and announced stages of a repository."
@@ -16,6 +17,7 @@ must_not:
   - "Show an unrecorded release as linked."
   - "Infer a deployment that the ledger did not report."
 files:
+  - frontend/src/views/organizations.ts
   - frontend/src/views/policies.ts
   - frontend/src/views/policy-compliance.ts
   - frontend/src/views/policy-link.ts

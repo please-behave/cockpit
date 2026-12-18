@@ -423,3 +423,31 @@ export const dashboardOverviews = {
     repositories: [],
   },
 }
+
+// The organizations list of /policies: several with one name on two hosts, exactly one, and none,
+// each beside an entry without a platform, which names no organization.
+const withoutPlatform = (entry) => entry.platform === null
+export const organizationOverviews = {
+  'organizations-several': {
+    ...repositoryOverview,
+    repositories: [
+      ...repositoryOverview.repositories,
+      repositoryEntry(
+        ['github.example.com/acme/service', 'current', 'PASS'],
+        repositoryFixtures.length,
+      ),
+    ],
+  },
+  'organizations-one': {
+    ...repositoryOverview,
+    repositories: repositoryOverview.repositories.filter(
+      (entry) =>
+        entry.repository.startsWith('github.com/acme/') ||
+        withoutPlatform(entry),
+    ),
+  },
+  'organizations-none': {
+    ...repositoryOverview,
+    repositories: repositoryOverview.repositories.filter(withoutPlatform),
+  },
+}

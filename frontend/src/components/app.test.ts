@@ -75,12 +75,11 @@ test('pb-app renders its content in the application shell', async () => {
       tab.querySelector('pb-icon')?.getAttribute('name'),
     ]),
   ).toEqual([
-    ['Please Behave Dashboard', '/', undefined],
+    ['Please Behave Overview', '/', undefined],
     ['Repositories', '/repositories', 'repositories'],
-    ['Attestations', '/attestations', 'attestation'],
-    ['Releases', '/releases', 'release'],
-    ['Deployments', '/deployments', 'deployment'],
+    ['Policies', '/policies', 'policies'],
     ['Rules', '/rules', 'rules'],
+    ['Evidence', '/attestations', 'evidence'],
     ['Reports', '/reports', 'report'],
   ])
   expect(
@@ -170,6 +169,9 @@ test('updates the header links for direct routes, link clicks, and history trave
       .filter((link) => link.getAttribute('aria-current') === 'page')
       .map((link) => link.getAttribute('href'))
   expect(current()).toEqual(['/attestations'])
+  expect(
+    shell.shadowRoot!.querySelector('nav[aria-label="Evidence"]'),
+  ).toBeNull()
 
   links.find((link) => link.getAttribute('href') === '/repositories')!.click()
   await app.updateComplete
@@ -181,10 +183,21 @@ test('updates the header links for direct routes, link clicks, and history trave
   for (const [path, expected] of [
     ['/repositories/detail?repository=org%2Frepo', ['/repositories']],
     ['/releases/repository?repository=org%2Frepo', ['/repositories']],
-    ['/releases', ['/releases']],
-    ['/deployments', ['/deployments']],
+    ['/policies', ['/policies']],
+    [
+      '/organizations/policies?platform=github&host=github.com&owner=org',
+      ['/policies'],
+    ],
+    ['/rules', ['/rules']],
     ['/rules/detail', ['/rules']],
+    ['/rule-sets/detail', ['/rules']],
     ['/attestations', ['/attestations']],
+    ['/releases', ['/attestations']],
+    ['/releases/detail?repository=org%2Frepo&version=1.0', ['/attestations']],
+    ['/deployments', ['/attestations']],
+    ['/commits/detail?repository=org%2Frepo&commit=abc', ['/attestations']],
+    ['/reports', ['/reports']],
+    ['/reports/compliance', ['/reports']],
     ['/?status=failed', ['/']],
     ['/future/view', []],
   ] as const) {
@@ -576,6 +589,61 @@ test('places view controls in the toolbar', async () => {
     '.toolbar slot[name="toolbar"]',
   )
   expect(slot?.assignedElements()).toEqual([control])
+})
+
+// @verifies REQ-0015.
+test.each([
+  ['/attestations', '/attestations'],
+  ['/releases', '/releases'],
+  ['/deployments', '/deployments'],
+])(
+  'shows the Evidence navigation at the start of the toolbar on %s',
+  async (path, current) => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const { app, shell } = await mountAt(path)
+    await shell.updateComplete
+    const nav = shell.shadowRoot!.querySelector(
+      '.toolbar > nav[aria-label="Evidence"]:first-child',
+    )!
+    const links = [...nav.querySelectorAll('a')]
+    expect(
+      links.map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Attestations', '/attestations'],
+      ['Releases', '/releases'],
+      ['Deployments', '/deployments'],
+    ])
+    expect(
+      links
+        .filter((link) => link.getAttribute('aria-current') === 'page')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([current])
+
+    const next = links.find((link) => link.getAttribute('href') !== current)!
+    next.focus()
+    expect(shell.shadowRoot!.activeElement).toBe(next)
+    next.click()
+    await app.updateComplete
+    await shell.updateComplete
+    expect(window.location.pathname).toBe(next.getAttribute('href'))
+  },
+)
+
+// @verifies REQ-0015.
+test.each([
+  '/',
+  '/repositories',
+  '/policies',
+  '/rules',
+  '/reports',
+  '/releases/detail?repository=org%2Frepo&version=1.0',
+  '/commits/detail?repository=org%2Frepo&commit=abc',
+])('shows no Evidence navigation on %s', async (path) => {
+  const { shell } = await mountAt(path)
+  await shell.updateComplete
+  expect(
+    shell.shadowRoot!.querySelector('nav[aria-label="Evidence"]'),
+  ).toBeNull()
 })
 
 // @verifies REQ-0020.

@@ -7,6 +7,7 @@ import '../views/detail'
 import '../views/deployments'
 import '../views/history'
 import '../views/not-found'
+import '../views/organizations'
 import '../views/policies'
 import '../views/release'
 import '../views/releases'
@@ -128,6 +129,8 @@ export class CockpitApp extends LitElement {
         return html`<pb-releases .search=${route.search}></pb-releases>`
       case 'repositories':
         return html`<pb-repositories .search=${route.search}></pb-repositories>`
+      case 'organizations':
+        return html`<pb-organizations></pb-organizations>`
       case 'policies':
         return html`<pb-policies .owner=${route.owner}></pb-policies>`
       case 'repository':
@@ -166,6 +169,10 @@ export class CockpitApp extends LitElement {
     this.router.changeFilters(event.detail)
   }
 
+  private replaceRoute(event: CustomEvent<string>) {
+    this.router.replace(event.detail)
+  }
+
   override render() {
     if (this.path === undefined) {
       return nothing
@@ -184,14 +191,9 @@ export class CockpitApp extends LitElement {
     ) {
       key = route.view
     }
-    const repositoryOrigin =
-      typeof this.origin === 'object' &&
-      'commitFrom' in this.origin &&
-      routeFor(this.origin.commitFrom).view === 'repository'
-    const commitTab = repositoryOrigin ? 'repository' : 'detail'
-    const currentView = route.view === 'commit' ? commitTab : route.view
     return html`
-      <pb-app-shell .currentView=${currentView} @filter-change=${this.changeFilters}>
+      <pb-app-shell .currentView=${route.view} @filter-change=${this.changeFilters}
+        @route-replace=${this.replaceRoute}>
         ${keyed(key, this.view(route))}
       </pb-app-shell>
     `

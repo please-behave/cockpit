@@ -119,7 +119,7 @@ function selectPreviewFixture(url, referer) {
   const dashboard =
     referrer.pathname === '/' && dashboardReads.has(url.pathname)
   const repositoryList =
-    referrer.pathname === '/repositories' &&
+    ['/repositories', '/policies'].includes(referrer.pathname) &&
     url.pathname === '/v1/repositories/overview'
   if (preview && (dashboard || (repositoryList && preview !== 'volume'))) {
     url.searchParams.set('preview', preview)

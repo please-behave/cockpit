@@ -2,8 +2,9 @@ id: REQ-0052
 name: Reports Area and Report Form
 area: reports
 description: >-
-  The header has a Reports navigation segment after Rules that opens the
-  catalog at /reports. The catalog lists the reports of why:DEC-0048 that the
+  The header has a Reports navigation segment after Evidence that opens the
+  catalog at /reports. It stays until the reports are shown with their objects
+  (why:DEC-0052). The catalog lists the reports of why:DEC-0048 that the
   cockpit shows, Compliance over time, Violation duration, Exemptions, Rule
   effectiveness, Hook friction, Hook coverage and Point in time, each as a link to its page with the question it answers.
   Each report page states its question and offers a form. The point in time
@@ -34,3 +35,4 @@ decisions:
   - DEC-0027
   - why:DEC-0037
   - why:DEC-0048
+  - why:DEC-0052

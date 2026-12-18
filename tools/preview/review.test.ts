@@ -30,7 +30,7 @@ import {
 const rect = (top: number, bottom: number, width = 100) =>
   new DOMRect(0, top, width, bottom - top)
 
-test('the navigation review uses a populated view with Deployments current', () => {
+test('the navigation review uses a populated evidence list with Evidence current', () => {
   const route = routeFor(reviewTargets.navigation)
   expect(route.view).toBe('deployments')
   const deployments = respond(fixtureTargets.deployments)

@@ -26,6 +26,7 @@ import {
 import {
   archivedRepository,
   dashboardOverviews,
+  organizationOverviews,
   repositoryEntry,
   repositoryFixtures,
   repositoryOverview,
@@ -78,6 +79,7 @@ import {
   pagedHistoryRepository,
 } from './fixtures/monitoring-history.mjs'
 export {
+  organizationOverviews,
   readOnlyRepository,
   unpolicedAdministeredRepository,
   unpolicedRepository,
@@ -118,6 +120,9 @@ function overviewFixtureResponse(searchParams) {
   }
   if (Object.hasOwn(dashboardOverviews, preview)) {
     return overviewResponse(searchParams, dashboardOverviews[preview])
+  }
+  if (Object.hasOwn(organizationOverviews, preview)) {
+    return overviewResponse(searchParams, organizationOverviews[preview])
   }
   if (searchParams.get('preview') === 'repository-map') {
     const longRepository = repositoryEntry(
@@ -387,6 +392,8 @@ export const reviewTargets = {
   rulesArchived: `/rules?${new URLSearchParams({ archived: '' })}`,
   rulesOlderVersion: `/rules?${new URLSearchParams({ q: 'tabulator' })}`,
   navigation: `/deployments?${new URLSearchParams({ preview: 'navigation' })}`,
+  organizations: `/policies?${new URLSearchParams({ preview: 'organizations-several' })}`,
+  organizationsNone: `/policies?${new URLSearchParams({ preview: 'organizations-none' })}`,
   repository: `?${new URLSearchParams({ repository: releaseRepository })}`,
   repositoryHooks: `?${new URLSearchParams({ repository: 'github.com/acme/widget' })}`,
   repositoryPoints: `?${new URLSearchParams({ repository: pointRepository })}`,

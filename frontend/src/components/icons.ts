@@ -19,6 +19,8 @@ export const icons = {
   release: svg`<path d="M4 12.5V5a1 1 0 0 1 1-1h7.5l7.3 7.3a1 1 0 0 1 0 1.4l-6.6 6.6a1 1 0 0 1-1.4 0Z"/><path d="M8.5 8.5h.01"/>`,
   deployment: svg`<path d="M12 15V4m-4 4 4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>`,
   rules: svg`<path d="M7 3.5h7l4 4v13H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1Z"/><path d="m9 12 1.5 1.5 3-3M9 17h6"/>`,
+  policies: svg`<path d="M12 4v16m-4 0h8M5 7h14"/><path d="m5 7-2.5 6a2.5 2.5 0 0 0 5 0Zm14 0-2.5 6a2.5 2.5 0 0 0 5 0Z"/>`,
+  evidence: svg`<path d="M12 4 4 8l8 4 8-4Z"/><path d="m4 12 8 4 8-4M4 16l8 4 8-4"/>`,
   report: svg`<path d="M4 20h16M7 16v-4m5 4V6m5 10v-7"/>`,
   'sign-out': svg`<path d="M10 4H5v16h5m-1-8h11m-4-4 4 4-4 4"/>`,
   edit: svg`<path d="m5 19 1-4L16.5 4.5a1.4 1.4 0 0 1 2 0l1 1a1.4 1.4 0 0 1 0 2L9 18Zm9-12.5 3.5 3.5"/>`,

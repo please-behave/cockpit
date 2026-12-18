@@ -11,7 +11,16 @@ description: >-
   or policy_next, or when the viewer administers the owner (the
   viewer_administers_owner of any of its entries), so an administrator can
   still bind the first policy. Otherwise they show no link; the page stays
-  readable at its address. Each binding identifies the repository, branch
+  readable at its address. The Policies segment of the header (REQ-0015) opens
+  the organizations list at /policies. It reads the overview of CON-0014 and
+  lists the distinct owners (platform, host and owner) of the entries that have
+  a platform, sorted by name, each with the number of its visible repositories
+  and a link to its policies page; the host follows the name where two listed
+  organizations share it. With exactly one organization the list opens that
+  organization's policies page in place of its own history entry, so Back does
+  not return to the list. With none it says that no organization is visible.
+  Loading, a failed read and refresh behave as on the other views (REQ-0012,
+  REQ-0013, REQ-0020). Each binding identifies the repository, branch
   and directory and links to policy.toml on the code host at the bound branch.
   It shows the actor, binding time and the highest registered version with its
   registration time, or says that it has not been registered yet. The page

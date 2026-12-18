@@ -5,10 +5,65 @@ import { controlStyles } from '../styles/controls'
 import { linkStyles } from '../styles/links'
 import type { RefreshState } from '../views/cockpit-view'
 import type { Route } from '../views/router'
+import type { IconName } from './icons'
 import './pb-icon'
 import './pb-nav-tab'
 import './pb-refresh-status'
 import './pb-theme-toggle'
+
+type View = Route['view']
+
+const segments: {
+  label: string
+  href: string
+  icon: IconName
+  views: readonly View[]
+}[] = [
+  {
+    label: 'Repositories',
+    href: '/repositories',
+    icon: 'repositories',
+    views: ['repositories', 'repository'],
+  },
+  {
+    label: 'Policies',
+    href: '/policies',
+    icon: 'policies',
+    views: ['organizations', 'policies'],
+  },
+  {
+    label: 'Rules',
+    href: '/rules',
+    icon: 'rules',
+    views: ['rules', 'rule', 'rule-set'],
+  },
+  {
+    label: 'Evidence',
+    href: '/attestations',
+    icon: 'evidence',
+    views: [
+      'history',
+      'detail',
+      'releases',
+      'release',
+      'deployments',
+      'commit',
+    ],
+  },
+  {
+    label: 'Reports',
+    href: '/reports',
+    icon: 'report',
+    views: ['reports', 'report'],
+  },
+]
+
+/** The lists of the Evidence area, which share a navigation in the toolbar row. */
+const evidenceLists: { label: string; href: string; view: View }[] = [
+  { label: 'Attestations', href: '/attestations', view: 'history' },
+  { label: 'Releases', href: '/releases', view: 'releases' },
+  { label: 'Deployments', href: '/deployments', view: 'deployments' },
+]
 
 export class CockpitAppShell extends LitElement {
   static override styles = css`
@@ -133,6 +188,50 @@ export class CockpitAppShell extends LitElement {
         align-items: center;
         column-gap: var(--space-2);
         min-block-size: var(--icon-control-size);
+      }
+
+      .toolbar.listed {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+      }
+
+      .lists {
+        display: flex;
+        align-self: stretch;
+        white-space: nowrap;
+      }
+
+      .lists a {
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        min-block-size: var(--target-min-size);
+        min-inline-size: var(--target-min-size);
+        padding-inline: var(--space-2);
+        text-decoration: none;
+      }
+
+      .lists a:first-child { margin-inline-start: calc(-1 * var(--space-2)); }
+
+      .lists a[aria-current="page"] {
+        font-weight: var(--weight-semibold);
+        box-shadow: inset 0 -2px currentcolor;
+      }
+
+      .lists a:hover {
+        background: var(--surface-hover);
+      }
+
+      .lists a:focus-visible {
+        outline-offset: calc(-1 * var(--focus-offset));
+      }
+
+      /* Below this width the links and the full refresh status no longer share a row. */
+      @media (max-width: 34rem) {
+        .toolbar.listed {
+          grid-template-columns: minmax(0, 1fr) auto;
+        }
+
+        .lists { grid-column: 1 / -1; }
       }
 
       .view-controls {
@@ -271,13 +370,30 @@ export class CockpitAppShell extends LitElement {
     `
   }
 
+  private evidenceNavigation() {
+    if (!evidenceLists.some(({ view }) => view === this.currentView)) {
+      return nothing
+    }
+    return html`
+      <nav class="lists" aria-label="Evidence">
+        ${evidenceLists.map(
+          ({ label, href, view }) => html`
+          <a data-route href=${href} aria-current=${view === this.currentView ? 'page' : nothing}>${label}</a>
+        `,
+        )}
+      </nav>
+    `
+  }
+
   override render() {
+    const evidence = this.evidenceNavigation()
     const refresh = this.refreshState?.view.isConnected
       ? this.refreshState
       : undefined
     const wide = [
       'dashboard',
       'repositories',
+      'organizations',
       'history',
       'releases',
       'deployments',
@@ -291,29 +407,18 @@ export class CockpitAppShell extends LitElement {
       <header tabindex="-1">
         <div class="bar">
           <nav aria-label="Main">
-            <pb-nav-tab class="brand" href="/" label="Please Behave Dashboard" .active=${this.currentView === 'dashboard'}>
+            <pb-nav-tab class="brand" href="/" label="Please Behave Overview" .active=${this.currentView === 'dashboard'}>
               <img class="logo-light" src=${logo} alt="">
               <img class="logo-dark" src=${logoDark} alt="">
             </pb-nav-tab>
             <div class="sections">
-              <pb-nav-tab href="/repositories" label="Repositories" .active=${['repositories', 'repository', 'policies'].includes(this.currentView)}>
-                <pb-icon name="repositories"></pb-icon>
-              </pb-nav-tab>
-              <pb-nav-tab href="/attestations" label="Attestations" .active=${this.currentView === 'history' || this.currentView === 'detail'}>
-                <pb-icon name="attestation"></pb-icon>
-              </pb-nav-tab>
-              <pb-nav-tab href="/releases" label="Releases" .active=${this.currentView === 'releases' || this.currentView === 'release'}>
-                <pb-icon name="release"></pb-icon>
-              </pb-nav-tab>
-              <pb-nav-tab href="/deployments" label="Deployments" .active=${this.currentView === 'deployments'}>
-                <pb-icon name="deployment"></pb-icon>
-              </pb-nav-tab>
-              <pb-nav-tab href="/rules" label="Rules" .active=${['rules', 'rule', 'rule-set'].includes(this.currentView)}>
-                <pb-icon name="rules"></pb-icon>
-              </pb-nav-tab>
-              <pb-nav-tab href="/reports" label="Reports" .active=${['reports', 'report'].includes(this.currentView)}>
-                <pb-icon name="report"></pb-icon>
-              </pb-nav-tab>
+              ${segments.map(
+                ({ label, href, icon, views }) => html`
+                <pb-nav-tab href=${href} label=${label} .active=${views.includes(this.currentView)}>
+                  <pb-icon name=${icon}></pb-icon>
+                </pb-nav-tab>
+              `,
+              )}
             </div>
           </nav>
           <div class="actions">
@@ -322,7 +427,8 @@ export class CockpitAppShell extends LitElement {
           </div>
         </div>
       </header>
-      <div class="toolbar">
+      <div class=${evidence === nothing ? 'toolbar' : 'toolbar listed'}>
+        ${evidence}
         <slot class="view-controls" name="toolbar"></slot>
         ${this.refreshStatus(refresh)}
       </div>

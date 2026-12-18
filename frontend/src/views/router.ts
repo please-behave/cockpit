@@ -15,6 +15,7 @@ export type Route =
   | { view: 'releases'; search: string }
   | { view: 'deployments'; search: string }
   | { view: 'repository'; repository: string }
+  | { view: 'organizations' }
   | { view: 'policies'; owner: PolicyOwner }
   | { view: 'release'; repository: string; version: string }
   | { view: 'detail'; id: string }
@@ -202,6 +203,7 @@ export const routePatterns = {
   releases: '/releases',
   deployments: '/deployments',
   repository: '/repositories/detail',
+  organizations: '/policies',
   policies: '/organizations/policies',
   repositoryReleaseHistory: '/releases/repository',
   release: '/releases/detail',
@@ -249,6 +251,9 @@ function exactParameters<Key extends string>(
 }
 
 function parameterRoute(path: string, search: string): Route | undefined {
+  if (path === routePatterns.organizations) {
+    return { view: 'organizations' }
+  }
   if (path === routePatterns.policies) {
     const values = exactParameters(search, ['platform', 'host', 'owner'])
     return values
@@ -415,6 +420,12 @@ export class Router {
     } else {
       window.history.replaceState(window.history.state, '', url)
     }
+    this.pop(false)
+  }
+
+  /** Opens the path in place of the current history entry, so Back skips the view that was there. */
+  replace(path: string) {
+    window.history.replaceState(null, '', path)
     this.pop(false)
   }
 

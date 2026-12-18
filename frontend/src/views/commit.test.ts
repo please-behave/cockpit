@@ -152,23 +152,17 @@ test('shows the reported values as plain text when the repository cannot form a 
 })
 
 test.each([
-  [undefined, '/attestations', 'Attestations', 'Back to attestations'],
-  ['/attestations', '/attestations', 'Attestations', 'Back to attestations'],
-  [
-    '/attestations/run',
-    '/attestations/run',
-    'Attestations',
-    'Back to attestation',
-  ],
+  [undefined, '/attestations', 'Back to attestations'],
+  ['/attestations', '/attestations', 'Back to attestations'],
+  ['/attestations/run', '/attestations/run', 'Back to attestation'],
   [
     repositoryPath(repository),
     repositoryPath(repository),
-    'Repositories',
     'Back to repository',
   ],
 ])(
-  'keeps the originating tab and back destination for %s',
-  async (origin, destination, tab, label) => {
+  'marks Evidence current and keeps the back destination for %s',
+  async (origin, destination, label) => {
     const { root, shell } = await open(path, origin)
     const back = root.querySelector('a')!
     expect(back.getAttribute('href')).toBe(destination)
@@ -176,7 +170,9 @@ test.each([
     const active = [...shell.querySelectorAll('pb-nav-tab')].filter((item) =>
       item.shadowRoot!.querySelector('[aria-current="page"]'),
     )
-    expect(active.map((item) => item.getAttribute('label'))).toEqual([tab])
+    expect(active.map((item) => item.getAttribute('label'))).toEqual([
+      'Evidence',
+    ])
 
     const historyBack = vi
       .spyOn(window.history, 'back')

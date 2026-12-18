@@ -124,6 +124,38 @@ test('requires a single repository and commit in the commit route', () => {
   }
 })
 
+// @verifies REQ-0046.
+test('recognizes the organizations list at /policies', () => {
+  expect(routeFor('/policies')).toEqual({ view: 'organizations' })
+  expect(routeFor('/policies?preview=organizations-one')).toEqual({
+    view: 'organizations',
+  })
+  expect(routeFor('/policies/detail')).toEqual({ view: 'not-found' })
+  expect(
+    routeFor('/organizations/policies?platform=github&host=h&owner=o'),
+  ).toEqual({
+    view: 'policies',
+    owner: { platform: 'github', host: 'h', owner: 'o' },
+  })
+})
+
+// @verifies REQ-0046.
+test('replaces the current history entry', () => {
+  const navigate = vi.fn()
+  const router = new Router(document.body, navigate)
+  window.history.replaceState(null, '', '/start')
+  window.history.pushState(null, '', '/policies')
+  const length = window.history.length
+  router.replace('/organizations/policies?platform=github&host=h&owner=o')
+  expect(window.history.length).toBe(length)
+  expect(window.location.pathname).toBe('/organizations/policies')
+  expect(navigate).toHaveBeenCalledWith(
+    '/organizations/policies?platform=github&host=h&owner=o',
+    undefined,
+    false,
+  )
+})
+
 // @verifies REQ-0063.
 test('keeps the commit and rule pages as stable link targets', () => {
   const identity =
