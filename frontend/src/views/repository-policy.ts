@@ -9,6 +9,7 @@ import { keepTogether, versioned } from '../line-breaks'
 import { outcomeLabels, policyRepositoryLink } from './policy-source'
 import { ruleSetPath } from './router'
 import { sinceDayMarkup } from './since'
+import { scoped } from '../scope'
 
 const requiredColumns: DataTableColumn[] = [
   { label: 'Rule Set', share: 15, overflow: 'wrap' },
@@ -30,7 +31,7 @@ const setKey = ({ source, path, id }: RequiredSet['set']) =>
   JSON.stringify([source, path, id])
 
 function setLink(set: RequiredSet['set'], version?: string) {
-  return html`<a data-route href=${ruleSetPath(set)}>${versioned(set.id, version)}</a>`
+  return html`<a data-route href=${scoped(ruleSetPath(set))}>${versioned(set.id, version)}</a>`
 }
 
 function outcomeCell(entry: RequiredSet) {
@@ -83,7 +84,7 @@ function stageRows(sets: RequiredSet[]) {
 
 function policiesLink(link?: SectionLink) {
   return link
-    ? html`<p class="see-all"><a data-route href=${link.href}>${link.label}</a></p>`
+    ? html`<p class="see-all"><a data-route href=${scoped(link.href)}>${link.label}</a></p>`
     : nothing
 }
 

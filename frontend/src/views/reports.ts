@@ -1,6 +1,7 @@
 import { type CSSResult, css, html } from 'lit'
 import { CockpitView } from './cockpit-view'
 import { type ReportName, reportPath } from './router'
+import { scoped } from '../scope'
 
 /** The fixed catalog of why:DEC-0048 that the cockpit shows, each with the question it answers. */
 export const reportCatalog: Record<
@@ -77,7 +78,7 @@ export class ReportsView extends CockpitView {
           ][]
         ).map(
           ([name, { title, question }]) => html`<li>
-            <h2><a data-route href=${reportPath(name)}>${title}</a></h2>
+            <h2><a data-route href=${scoped(reportPath(name))}>${title}</a></h2>
             <p class="muted">${question}</p>
           </li>`,
         )}

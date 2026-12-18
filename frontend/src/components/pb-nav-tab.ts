@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import './pb-tooltip'
+import { scoped } from '../scope'
 
 export class NavTab extends LitElement {
   static override properties = {
@@ -107,7 +108,7 @@ export class NavTab extends LitElement {
   override render() {
     return html`
       <pb-tooltip external-trigger text-value hover-focus-only clipping-selector=".label" .description=${this.label}>
-        <a data-route href=${this.href} aria-label=${this.label} aria-current=${this.active ? 'page' : nothing}>
+        <a data-route href=${scoped(this.href)} aria-label=${this.label} aria-current=${this.active ? 'page' : nothing}>
           <slot></slot>
           <span class="label" data-label=${this.label}><span>${this.label}</span></span>
         </a>

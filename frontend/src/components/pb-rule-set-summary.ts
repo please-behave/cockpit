@@ -3,6 +3,7 @@ import type { CompletedRuleSet } from '../api/client'
 import { ruleSetPath } from '../views/router'
 import { ruleSetChipStyles, versionedName } from './pb-rule-set-chip'
 import './pb-tooltip'
+import { scoped } from '../scope'
 
 export const ruleSetListStyles = css`
   @layer components {
@@ -80,7 +81,7 @@ export class RuleSetSummary extends LitElement {
       <pb-tooltip external-trigger interactive description="Completed Rule Sets">
         ${
           href
-            ? html`<a class="chip" data-route href=${href}>${label}</a>`
+            ? html`<a class="chip" data-route href=${scoped(href)}>${label}</a>`
             : html`<button class="chip" type="button">${label}</button>`
         }
         <div slot="preview">${completedRuleSetChips(sets)}</div>

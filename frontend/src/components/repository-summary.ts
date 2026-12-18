@@ -6,6 +6,7 @@ import { releasePath } from '../views/router'
 import './pb-commit-link'
 import './pb-relative-time'
 import './pb-status-pill'
+import { scoped } from '../scope'
 
 export const repositorySummaryStyles = css`
   @layer components {
@@ -68,7 +69,7 @@ function releaseAndDeployment(entry: RepositoryOverviewEntry) {
       ${
         release
           ? html`Release <a class="release-link" data-route
-        href=${releasePath(repository, release.version)}>${release.version}</a>`
+        href=${scoped(releasePath(repository, release.version))}>${release.version}</a>`
           : nothing
       }
       ${release && deployment ? ' · ' : nothing}

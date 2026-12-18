@@ -21,6 +21,13 @@ export const fixtureCounts: {
   readonly latestReleases: number
   readonly deployments: number
 }
+export const dashboardOverviews: Record<
+  'scope-administrator' | 'scope-developer' | 'dashboard-empty',
+  {
+    heartbeat: { completed_at: string | null; stale: boolean }
+    repositories: RepositoryOverviewEntry[]
+  }
+>
 export const organizationOverviews: Record<
   'organizations-several' | 'organizations-one' | 'organizations-none',
   {
@@ -85,6 +92,9 @@ export const reviewTargets: {
   rulesArchived: string
   rulesOlderVersion: string
   navigation: string
+  scopeAdministrator: string
+  scopeDeveloper: string
+  scopeUnknownOrganization: string
   organizations: string
   organizationsNone: string
   repository: string

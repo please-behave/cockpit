@@ -25,9 +25,9 @@ import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
 import '../components/pb-relative-time'
-import '../components/pb-scope-switch'
+import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import { counted } from '../line-breaks'
-import { ownerName, shortName } from '../components/pb-short-name'
+import { shortName } from '../components/pb-short-name'
 import { outcomeLabel } from '../components/pb-status-pill'
 import { repositoryReference } from '../components/repository-reference'
 import {
@@ -41,10 +41,19 @@ import {
   type DashboardHealth,
   type PolicyState,
 } from '../repository-health'
-import { chooseScope, currentScope, inScope, watchScope } from '../scope'
+import {
+  applyDefaultScope,
+  currentScope,
+  defaultMine,
+  isMine,
+  organizationOf,
+  type Scope,
+  scoped,
+  watchScope,
+} from '../scope'
 import { CockpitView } from './cockpit-view'
 import { outcomeLabels, policyLabel } from './policy-source'
-import { noOrganization, parseAssignment, releasePath } from './router'
+import { parseAssignment, releasePath } from './router'
 
 interface RepositoryRow extends DataTableRow {
   name: string
@@ -115,10 +124,6 @@ const filterFields: FilterField[] = [
     label: (value) => policyStates[value as PolicyState] ?? value,
   },
   {
-    key: 'organization',
-    label: (value) => (value === noOrganization ? 'No organization' : value),
-  },
-  {
     key: 'monitoring',
     fixed: Object.keys(monitoringLabels),
     label: (value) =>
@@ -164,7 +169,6 @@ function filterRows(rows: RepositoryRow[], search: string) {
   const archived = filterValues(chips, 'archived')
   const health = filterValues(chips, 'health')
   const policy = filterValues(chips, 'policy')
-  const organization = filterValues(chips, 'organization')
   const terms = searchTerms(query)
   return rows.filter(
     (row) =>
@@ -177,7 +181,6 @@ function filterRows(rows: RepositoryRow[], search: string) {
         (row.monitoring !== 'ignored' &&
           row.policy !== undefined &&
           policy.includes(row.policy))) &&
-      matchesFilter(organization, row.organization) &&
       terms.every((term) => row.key.toLowerCase().includes(term)),
   )
 }
@@ -218,9 +221,9 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
     monitoring: entry.monitoring,
     health,
     policy: policyState(entry),
-    organization: ownerName(repository) || noOrganization,
+    organization: organizationOf(entry),
     archived: entry.archived,
-    mine: inScope(entry, 'mine'),
+    mine: isMine(entry),
     filters: {
       status: { value: entry.state, label: stateLabels[entry.state] },
     },
@@ -239,7 +242,7 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
       release
         ? stamp(
             html`<pb-tooltip text-value external-trigger .description=${release.version}>
-              <a data-route href=${releasePath(repository, release.version)}>${release.version}</a>
+              <a data-route href=${scoped(releasePath(repository, release.version))}>${release.version}</a>
             </pb-tooltip>`,
             release.received_at,
           )
@@ -249,7 +252,20 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
   }
 }
 
-export class RepositoriesView extends CockpitView<RepositoryRow[]> {
+interface RepositoryList {
+  rows: RepositoryRow[]
+  /** The `mine` of the scope while the address names none. */
+  mineByDefault: boolean
+}
+
+function rowInScope(row: RepositoryRow, scope: Scope) {
+  return (
+    (scope.org === undefined || row.organization === scope.org) &&
+    (!scope.mine || row.mine)
+  )
+}
+
+export class RepositoriesView extends CockpitView<RepositoryList> {
   static override properties = { search: { attribute: false } }
 
   declare search: string | undefined
@@ -309,15 +325,27 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
       includeArchived: true,
       assignment: assignmentFilter(this.search ?? ''),
     })
-    return repositories.map(repositoryRow).sort(compareNames)
+    const current = repositories.filter((entry) => !entry.archived)
+    applyDefaultScope(this, current)
+    return {
+      rows: repositories.map(repositoryRow).sort(compareNames),
+      mineByDefault: defaultMine(current),
+    }
   }
 
-  private table(scopedCount: number, matching: RepositoryRow[]) {
+  private table(
+    scope: Scope,
+    organizations: readonly string[],
+    scopedCount: number,
+    matching: RepositoryRow[],
+  ) {
     if (scopedCount === 0) {
-      return html`<pb-empty-state heading="No repositories of yours"
-        message="You have no repository with at least push access in the overview.">
-        <button type="button" @click=${() => chooseScope('all')}>Show all repositories</button>
-      </pb-empty-state>`
+      return scopeEmptyState(
+        this,
+        scope,
+        organizations,
+        'The repository overview is empty.',
+      )
     }
     if (matching.length === 0) {
       return html`<pb-empty-state heading="No matching repositories"
@@ -327,30 +355,27 @@ export class RepositoriesView extends CockpitView<RepositoryRow[]> {
       name="repositories" .columns=${columns} .rows=${matching} row-header-column="0"></pb-data-table>`
   }
 
-  protected override content(rows?: RepositoryRow[]) {
-    if (rows === undefined) {
+  protected override content(list?: RepositoryList) {
+    if (list === undefined) {
       return html`${nothing}`
     }
+    const { rows, mineByDefault } = list
     const search = this.search ?? ''
     if (rows.length === 0 && !assignmentFilter(search)) {
       return html`<pb-empty-state heading="No repositories"
         message="The repository overview is empty."></pb-empty-state>`
     }
-    const scope = currentScope()
-    const scoped = rows.filter((row) => scope === 'all' || row.mine)
-    const matching = filterRows(scoped, search)
-    const organizations = [
-      ...new Set(rows.map(({ organization }) => organization)),
-    ].sort(compareText)
-    const fields = filterFields.map((field) =>
-      field.key === 'organization'
-        ? { ...field, values: organizations }
-        : field,
+    const address = currentScope()
+    const scope = { ...address, mine: address.mine ?? mineByDefault }
+    const inScopeRows = rows.filter((row) => rowInScope(row, scope))
+    const matching = filterRows(inScopeRows, search)
+    const organizations = organizationsIn(
+      rows.map(({ key }) => ({ repository: key })),
     )
-    const table = this.table(scoped.length, matching)
+    const table = this.table(scope, organizations, inScopeRows.length, matching)
     return html`
-      <pb-scope-switch></pb-scope-switch>
-      <pb-filter-bar label="Search and filter repositories" .fields=${fields}
+      <pb-scope-switch .scope=${scope} .organizations=${organizations}></pb-scope-switch>
+      <pb-filter-bar label="Search and filter repositories" .fields=${filterFields}
         .search=${search}></pb-filter-bar>
       ${table}
     `

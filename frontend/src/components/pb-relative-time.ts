@@ -3,6 +3,7 @@ import { counted } from '../line-breaks'
 import { linkStyles } from '../styles/links'
 import { describeTime } from './pb-time'
 import './pb-tooltip'
+import { scoped } from '../scope'
 
 const tick = 30_000
 
@@ -68,7 +69,7 @@ export class RelativeTime extends LitElement {
     const date = new Date(this.value)
     if (Number.isNaN(date.getTime())) {
       return this.href
-        ? html`<a data-route href=${this.href}>${this.value}</a>`
+        ? html`<a data-route href=${scoped(this.href)}>${this.value}</a>`
         : html`<span>${this.value}</span>`
     }
 
@@ -76,7 +77,7 @@ export class RelativeTime extends LitElement {
     const description = describeTime(date, this.value)
     return this.href
       ? html`<pb-tooltip external-trigger .description=${description}>
-          <a data-route href=${this.href} aria-description=${description}>${time}</a></pb-tooltip>`
+          <a data-route href=${scoped(this.href)} aria-description=${description}>${time}</a></pb-tooltip>`
       : html`<pb-tooltip .description=${description}>${time}</pb-tooltip>`
   }
 }

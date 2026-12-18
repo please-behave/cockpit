@@ -20,6 +20,7 @@ import {
 } from './report-format'
 import { type Period, ruleSelectionNames } from './report-request'
 import { reportPath, rulePath } from './router'
+import { scoped } from '../scope'
 
 type SelectedRule = NonNullable<RuleEffectivenessReport['series']>
 
@@ -51,7 +52,7 @@ function ruleLabel(entry: RuleAtPoint) {
 function ruleReference(entry: RuleAtPoint) {
   const identity = registered(entry)
   return identity
-    ? html`<a data-route href=${rulePath(identity, entry.rule.version)}>${ruleName(entry)}</a>`
+    ? html`<a data-route href=${scoped(rulePath(identity, entry.rule.version))}>${ruleName(entry)}</a>`
     : ruleName(entry)
 }
 
@@ -107,7 +108,7 @@ function selectionCell(
 ) {
   return selected && sameRule(selected, entry)
     ? html`<span class="muted">Shown</span>`
-    : html`<a data-route href=${selectionPath(base, entry)}>Show days</a>`
+    : html`<a data-route href=${scoped(selectionPath(base, entry))}>Show days</a>`
 }
 
 function daily(selected: SelectedRule | null, period: Period) {

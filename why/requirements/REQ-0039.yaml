@@ -23,8 +23,8 @@ description: >-
   time or deployment receipt time. The view requests the overview with archived repositories
   included. The shared filter bar of REQ-0036 searches the repository name as
   the viewer types in the browser over the loaded overview and offers the
-  filters status, health, policy, organization, monitoring, archived,
-  assignment and outcome. The scope of REQ-0062 narrows the rows before these
+  filters status, health, policy, monitoring, archived, assignment and
+  outcome. The scope of REQ-0062 narrows the rows before these
   filters apply and is no chip. Status matches
   the derived state of the ledger's status ladder. Health matches failed, warning,
   not-run, exception or passed using the dashboard derivation of REQ-0019,
@@ -32,9 +32,10 @@ description: >-
   "Waived, no violation", a policy summary without a finding but with a waived
   Rule Set, or "Meets all", a policy summary with neither, from the entry's
   policy summary; a repository with no Rule Set in force matches none of them. Ignored repositories
-  match no health or policy value. Organization matches the owner segment
-  of the repository identifier and offers values from the loaded overview,
-  including "No organization" when an entry has no owner. Monitoring matches
+  match no health or policy value. The organization is part of the scope of
+  REQ-0062 and no filter; an address with one organization filter value is
+  replaced by the same address with org, and several values are dropped.
+  Monitoring matches
   the mode full, lenient or ignored, and archived matches true or false.
   The assignment filter names one assignment of a bound policy by its policy
   source and position, shown as the assignment number and the policy source;

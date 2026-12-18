@@ -1,6 +1,7 @@
 import { css, html, LitElement } from 'lit'
 import { linkStyles } from '../styles/links'
 import './pb-tooltip'
+import { scoped } from '../scope'
 
 const localTime = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
@@ -53,7 +54,7 @@ export class CockpitTime extends LitElement {
     const date = new Date(this.value)
     if (Number.isNaN(date.getTime())) {
       return this.href
-        ? html`<a data-route href=${this.href}>${this.value}</a>`
+        ? html`<a data-route href=${scoped(this.href)}>${this.value}</a>`
         : html`<span>${this.value}</span>`
     }
 
@@ -61,7 +62,7 @@ export class CockpitTime extends LitElement {
     const description = describeTime(date, this.value)
     if (this.href) {
       return html`<pb-tooltip external-trigger .description=${description}>
-        <a data-route href=${this.href} aria-description=${description}>${time}</a></pb-tooltip>`
+        <a data-route href=${scoped(this.href)} aria-description=${description}>${time}</a></pb-tooltip>`
     }
     return html`<pb-tooltip .description=${description}>${time}</pb-tooltip>`
   }

@@ -2,6 +2,7 @@ import { css, html, nothing, type TemplateResult } from 'lit'
 import { repositoryPath } from '../views/router'
 import { ownerName, shortName } from './pb-short-name'
 import './pb-tooltip'
+import { scoped } from '../scope'
 
 export const repositoryReferenceStyles = css`
   @layer components {
@@ -81,7 +82,7 @@ export function repositoryReference(
   }<pb-tooltip
     external-trigger clipping-selector=".repository-owner" ?text-value=${!preview} ?interactive=${Boolean(preview)} .description=${repository}
     .visibleText=${prefix + name}>
-    <a class="repository-name" data-route href=${repositoryPath(repository)} aria-label=${repository}><span class="repository-name-head">${head}</span><span class="repository-name-tail">${tail}</span></a>
+    <a class="repository-name" data-route href=${scoped(repositoryPath(repository))} aria-label=${repository}><span class="repository-name-head">${head}</span><span class="repository-name-tail">${tail}</span></a>
     ${preview ?? nothing}
   </pb-tooltip></span>`
 }

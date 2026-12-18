@@ -1,6 +1,7 @@
 import { css, html, LitElement } from 'lit'
 import { versioned } from '../line-breaks'
 import './pb-tooltip'
+import { scoped } from '../scope'
 
 export function versionedName(name: string, version?: string) {
   return versioned(name, version)
@@ -80,7 +81,7 @@ export class RuleSetChip extends LitElement {
 
   override render() {
     return html`<pb-tooltip external-trigger text-value .description=${this.label}>
-      <a class="chip" data-route href=${this.href}>${this.label}</a>
+      <a class="chip" data-route href=${scoped(this.href)}>${this.label}</a>
     </pb-tooltip>`
   }
 }

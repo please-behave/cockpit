@@ -4,6 +4,7 @@ import { commitPath } from '../views/router'
 import { linkStyles } from '../styles/links'
 import './pb-icon'
 import './pb-tooltip'
+import { scoped } from '../scope'
 
 export class CommitLink extends LitElement {
   static override properties = {
@@ -70,7 +71,7 @@ export class CommitLink extends LitElement {
   }
 
   private pageAndGithub(label: string, shortened: boolean, url: string) {
-    const page = html`<a data-route href=${commitPath(this.repository, this.commit)}><code
+    const page = html`<a data-route href=${scoped(commitPath(this.repository, this.commit))}><code
       aria-hidden=${shortened ? 'true' : nothing}>${label}</code>${shortened ? html`<span class="assistive">${this.commit}</span>` : nothing}</a>`
     return html`${shortened ? html`<pb-tooltip external-trigger .description=${this.commit}>${page}</pb-tooltip>` : page}<a class="github" href=${url} target="_blank" rel="noopener noreferrer"
       aria-label="Commit ${this.commit} on GitHub (opens in a new tab)"><pb-icon name="external-link"></pb-icon></a>`

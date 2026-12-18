@@ -8,17 +8,20 @@ import {
 import type { RepositoryOverview, RepositoryOverviewEntry } from '../api/client'
 import type { DataTable } from '../components/pb-data-table'
 import type { FilterBar } from '../components/pb-filter-bar'
+import type { ScopeSwitch } from '../components/pb-scope-switch'
 import type { RelativeTime } from '../components/pb-relative-time'
 import { NeedsAttention } from '../components/pb-needs-attention'
 import { RepositoryMap } from '../components/pb-repository-map'
 import { ownerName } from '../components/pb-short-name'
 import type { StatusPill } from '../components/pb-status-pill'
 import { dashboardHealth } from '../repository-health'
+import { withoutScope } from '../scope'
 import { RepositoriesView } from './repositories'
 import { releasePath, repositoryPath } from './router'
 
 afterEach(() => {
   document.body.replaceChildren()
+  window.history.replaceState(null, '', '/')
   vi.unstubAllGlobals()
 })
 
@@ -161,8 +164,9 @@ async function listed(
     'fetch',
     vi.fn(async () => Response.json(overview)),
   )
+  window.history.replaceState(null, '', `/repositories${search}`)
   const view = new RepositoriesView()
-  view.search = search
+  view.search = withoutScope(search)
   document.body.append(view)
   await vi.waitFor(() =>
     expect(view.shadowRoot?.querySelector('pb-filter-bar')).toBeTruthy(),
@@ -254,10 +258,9 @@ test.each([undefined, 'passed'] as const)(
       expect(names().includes('github.com/acme/lenient-overdue')).toBe(
         health === undefined,
       )
-      const bar = view.shadowRoot!.querySelector<FilterBar>('pb-filter-bar')!
-      expect(
-        bar.fields.find(({ key }) => key === 'organization')?.values,
-      ).toEqual(
+      const scope =
+        view.shadowRoot!.querySelector<ScopeSwitch>('pb-scope-switch')!
+      expect(scope.organizations).toEqual(
         [
           ...new Set(
             cappedOverview.repositories.map(({ repository }) =>
@@ -265,6 +268,9 @@ test.each([undefined, 'passed'] as const)(
             ),
           ),
         ].toSorted(),
+      )
+      expect(new URL(link.href).searchParams.get('org')).toBe(
+        link === sectionLink ? 'acme' : null,
       )
       view.remove()
     }

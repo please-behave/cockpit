@@ -20,6 +20,7 @@ import { outcomeLabel } from '../components/pb-status-pill'
 import '../components/pb-tooltip'
 import { releasePath } from './router'
 import { authMethodLabels, compareAuthMethods, senderCell } from './sender'
+import { scoped } from '../scope'
 
 export const statuses = [
   'ERROR',
@@ -154,7 +155,7 @@ function deploymentReference(entry: Deployment) {
   }
   if (entry.version !== null) {
     return html`<pb-tooltip text-value external-trigger .description=${entry.version}>
-      <a data-route href=${releasePath(entry.repository, entry.version)}>${entry.version}</a>
+      <a data-route href=${scoped(releasePath(entry.repository, entry.version))}>${entry.version}</a>
     </pb-tooltip>`
   }
   return html`<pb-commit-link .repository=${entry.repository} .commit=${entry.reported_commit}></pb-commit-link>`

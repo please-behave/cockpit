@@ -169,9 +169,7 @@ test('caps sorted sections and their chips while retaining full section counts',
   )
   const sectionLink = sections[0]!.querySelector<HTMLAnchorElement>('a')!
   expect(sectionLink.textContent).toBe(`and ${acme.length - 24}\u00a0more`)
-  expect(new URL(sectionLink.href).searchParams.get('organization')).toBe(
-    'acme',
-  )
+  expect(new URL(sectionLink.href).searchParams.get('org')).toBe('acme')
   expect(
     [...sections[0]!.querySelectorAll('.counts span')].reduce(
       (sum, label) => sum + Number.parseInt(label.textContent!, 10),

@@ -38,6 +38,7 @@ import {
   versionSelector,
   versionSelectorStyles,
 } from './registry-version'
+import { scoped } from '../scope'
 
 const knowledgeFields = {
   purpose: 'Purpose',
@@ -351,11 +352,11 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
         ${
           this.origin
             ? html`<a
-              href=${this.origin.attestationPath}
+              href=${scoped(this.origin.attestationPath)}
               @click=${followHistoryBack}
               >Back to attestation</a
             >`
-            : html`<a data-route href="/rules">Back to registered rules</a>`
+            : html`<a data-route href=${scoped('/rules')}>Back to registered rules</a>`
         }
       </p>
       ${

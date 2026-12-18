@@ -10,6 +10,7 @@ import { linkStyles } from '../styles/links'
 import './pb-icon'
 import { outcomeLabel } from './pb-status-pill'
 import './pb-tooltip'
+import { scoped } from '../scope'
 
 const previewLimit = 3
 
@@ -100,7 +101,7 @@ export class StatTile extends LitElement {
     const name = `${count} ${label}`
     const link = html`
       <a class="tile"
-        data-route href=${this.href ?? `/?status=${this.status}`}
+        data-route href=${scoped(this.href ?? `/?status=${this.status}`)}
         aria-label=${name} aria-current=${this.active ? 'true' : nothing}
         aria-describedby=${count ? 'preview' : nothing}>${content}</a>
     `

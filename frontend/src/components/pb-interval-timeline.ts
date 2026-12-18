@@ -18,6 +18,7 @@ import {
   tickCount,
   type LegendEntry,
 } from './chart-element'
+import { scoped } from '../scope'
 
 export interface TimelineRow {
   key: string
@@ -130,7 +131,7 @@ export class IntervalTimeline extends ChartElement {
         const barTop = top + labelHeight
         const label = svg`<svg width=${width} height=${labelHeight} y=${top}><text class="label" y=${labelHeight * 0.75}>${row.label}</text></svg>`
         return svg`<g>
-          ${row.href ? svg`<a href=${row.href} tabindex="-1">${label}</a>` : label}
+          ${row.href ? svg`<a href=${scoped(row.href)} tabindex="-1">${label}</a>` : label}
           ${this.visible(row).map(({ clipped, tone, forecast }) => {
             const from = x(clipped.start)
             const to = x(clipped.end)
@@ -159,7 +160,7 @@ export class IntervalTimeline extends ChartElement {
     ]
     const rows: DataTableRow[] = this.rows.flatMap((row) => {
       const name = row.href
-        ? html`<a data-route href=${row.href}>${row.label}</a>`
+        ? html`<a data-route href=${scoped(row.href)}>${row.label}</a>`
         : row.label
       const intervals = this.visible(row)
       if (intervals.length === 0) {

@@ -197,7 +197,7 @@ test('opens the organization policy page from the dashboard repository map', asy
     const found = sections
       .map((section) =>
         section.shadowRoot?.querySelector<HTMLAnchorElement>(
-          `a[href="${reviewTargets.policies}"]`,
+          `a[href^="${reviewTargets.policies}&"]`,
         ),
       )
       .find(Boolean)

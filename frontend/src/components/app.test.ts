@@ -167,13 +167,16 @@ test('updates the header links for direct routes, link clicks, and history trave
   const current = () =>
     links
       .filter((link) => link.getAttribute('aria-current') === 'page')
-      .map((link) => link.getAttribute('href'))
+      .map((link) => new URL(link.href).pathname)
   expect(current()).toEqual(['/attestations'])
   expect(
     shell.shadowRoot!.querySelector('nav[aria-label="Evidence"]'),
   ).toBeNull()
 
   links.find((link) => link.getAttribute('href') === '/repositories')!.click()
+  await vi.waitFor(() =>
+    expect(new URLSearchParams(window.location.search).get('mine')).toBe('0'),
+  )
   await app.updateComplete
   await shell.updateComplete
   await Promise.all(tabs.map((tab) => tab.updateComplete))
@@ -480,7 +483,7 @@ test('follows and clears a status filter on the same dashboard without reading a
   ).length
   failed.click()
   await vi.waitFor(() => expect(chipCount()).toBe(failedChips))
-  expect(window.location.search).toBe('?status=failed')
+  expect(window.location.search).toBe('?status=failed&mine=0')
   expect(failed.getAttribute('aria-current')).toBe('true')
 
   const section = map
@@ -494,7 +497,7 @@ test('follows and clears a status filter on the same dashboard without reading a
         .length,
     ),
   )
-  expect(window.location.search).toBe('')
+  expect(window.location.search).toBe('?mine=0')
   expect(repositoryOverview).toHaveBeenCalledTimes(1)
 
   window.history.back()
@@ -576,6 +579,54 @@ test.each([
   )
   expect(status(shell)).toBeNull()
 })
+
+/** Every anchor below the root, through open shadow roots. */
+function deepLinks(root: ParentNode): HTMLAnchorElement[] {
+  return [...root.querySelectorAll('*')].flatMap((element) => [
+    ...(element instanceof HTMLAnchorElement ? [element] : []),
+    ...(element.shadowRoot ? deepLinks(element.shadowRoot) : []),
+  ])
+}
+
+// @verifies REQ-0062.
+test.each(['/', '/repositories'])(
+  'every internal link on %s names the current scope',
+  async (path) => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const overview = respond(fixtureTargets.repositoryOverview)!
+      .body as RepositoryOverview
+    vi.mocked(repositoryOverview).mockResolvedValue(overview)
+    const { app } = await mountAt(`${path}?org=acme&mine=1`)
+    await vi.waitFor(() =>
+      expect(
+        deepLinks(app.shadowRoot!).filter((link) =>
+          link.getAttribute('href')?.startsWith('/repositories/detail'),
+        ).length,
+      ).toBeGreaterThan(0),
+    )
+    const internal = deepLinks(app.shadowRoot!).filter((link) => {
+      const href = link.getAttribute('href') ?? ''
+      return href.startsWith('/') && href !== '/sign-out'
+    })
+    expect(internal.length).toBeGreaterThan(10)
+    for (const link of internal) {
+      const params = new URL(link.href).searchParams
+      expect([link.getAttribute('href'), params.get('mine')]).toEqual([
+        link.getAttribute('href'),
+        '1',
+      ])
+      expect(params.get('org')).toBe('acme')
+    }
+    const external = deepLinks(app.shadowRoot!).filter(
+      (link) =>
+        !link.getAttribute('href')?.startsWith('/') ||
+        link.getAttribute('href') === '/sign-out',
+    )
+    for (const link of external) {
+      expect(link.getAttribute('href')).not.toMatch(/[?&](org|mine)=/u)
+    }
+  },
+)
 
 // @verifies REQ-0015.
 test('places view controls in the toolbar', async () => {

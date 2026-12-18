@@ -22,6 +22,7 @@ import { outcomeLabel } from './pb-status-pill'
 import type { SectionLink } from './pb-section'
 import { ownerName, shortName } from './pb-short-name'
 import './pb-widget'
+import { scoped } from '../scope'
 
 interface Organization {
   name: string
@@ -114,7 +115,7 @@ function organizationHeading(group: Organization, showCounts: boolean) {
           ? nothing
           : policies.map(
               ([href, host]) => html`
-        <a slot="metadata" data-route href=${href}
+        <a slot="metadata" data-route href=${scoped(href)}
            aria-label=${`Policies for ${group.name} on ${host}`}>
           Policies on ${host}
         </a>`,
@@ -225,7 +226,7 @@ export class RepositoryMap extends LitElement {
                 </ul>
                 ${
                   group.matching.length > chipLimit
-                    ? html`<p><a data-route href=${repositoryListPath(health, group.name)}>and ${counted(group.matching.length - chipLimit, 'more')}</a></p>`
+                    ? html`<p><a data-route href=${scoped(repositoryListPath(health, group.name))}>and ${counted(group.matching.length - chipLimit, 'more')}</a></p>`
                     : nothing
                 }
               </section>
@@ -234,7 +235,7 @@ export class RepositoryMap extends LitElement {
           </div>
           ${
             remainingOrganizations > 0
-              ? html`<p><a data-route href=${repositoryListPath(health)}>and ${counted(remainingOrganizations, 'more organizations')}</a></p>`
+              ? html`<p><a data-route href=${scoped(repositoryListPath(health))}>and ${counted(remainingOrganizations, 'more organizations')}</a></p>`
               : nothing
           }
         `

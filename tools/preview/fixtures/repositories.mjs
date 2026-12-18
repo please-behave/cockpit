@@ -418,6 +418,15 @@ export const dashboardOverviews = {
       (entry) => entry.heartbeat_completed_at === null,
     ),
   },
+  // The default scope by role: the overview fixture names one owner the viewer administers.
+  'scope-administrator': repositoryOverview,
+  'scope-developer': {
+    ...repositoryOverview,
+    repositories: repositoryOverview.repositories.map((entry) => ({
+      ...entry,
+      viewer_administers_owner: false,
+    })),
+  },
   'dashboard-empty': {
     heartbeat: { completed_at: null, stale: true },
     repositories: [],

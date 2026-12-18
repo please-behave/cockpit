@@ -14,6 +14,7 @@ import '../components/pb-widget'
 import { CockpitView } from './cockpit-view'
 import { repositoryPath, rulePath, ruleSetPath } from './router'
 import { senderDetail } from './sender'
+import { scoped } from '../scope'
 
 function ruleSets({ rule_sets }: NonNullable<ReleaseDetail['evidence']>) {
   if (rule_sets.length === 0) {
@@ -32,7 +33,7 @@ function ruleSets({ rule_sets }: NonNullable<ReleaseDetail['evidence']>) {
             ? html`<ul class="non-passing" aria-label="Non-passing rules">
           ${set.non_passing_members.map(
             (member) => html`<li>
-            <a data-route href=${rulePath(member, member.version)}>${versionedName(member.id, member.version)}</a>
+            <a data-route href=${scoped(rulePath(member, member.version))}>${versionedName(member.id, member.version)}</a>
             <pb-status-pill .status=${member.status}></pb-status-pill>
             ${memberVerification(member)}
           </li>`,
@@ -129,7 +130,7 @@ export class ReleaseView extends CockpitView<ReleaseDetail> {
         ]
       : []
     return html`
-      <p><a data-route href=${repositoryPath(this.repository)}>Back to repository</a></p>
+      <p><a data-route href=${scoped(repositoryPath(this.repository))}>Back to repository</a></p>
       ${release ? html`<pb-key-value .items=${items}></pb-key-value>${evidence(release)}` : nothing}
     `
   }

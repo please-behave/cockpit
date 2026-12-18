@@ -1,0 +1,31 @@
+id: DEC-0031
+name: Keep the Repository Scope in the Address
+context: >-
+  DEC-0030 kept the scope of the dashboard and the repository list in browser
+  storage and out of every URL. A link then could not say for which
+  repositories a page was read: a shared address showed the recipient their
+  own stored choice, and every viewer started on all repositories, also a
+  developer who works on a few of many. The cockpit is restructured around
+  questions that name a scope, an organization or the viewer's own
+  repositories, and the overview of CON-0014 tells the browser which
+  repositories the viewer can push to and whether the viewer administers an
+  organization.
+decision: >-
+  The scope is part of the address: `org` names one organization and `mine`
+  says whether only the repositories the viewer can at least push to count.
+  Every internal link carries both, so a link states what was shown and a walk
+  through the cockpit keeps them. `mine` is relative to the reader and holds
+  no viewer ID, so nothing personal enters links or request logs. When the
+  address names no `mine`, the browser decides the default from the overview
+  it has loaded: an administrator of an organization starts on all
+  repositories, anyone else on their own when those are a real part of what
+  they can see. It then writes the default into the address without a history
+  entry. No value is stored in the browser.
+rationale: >-
+  An address that states its scope can be shared, bookmarked and reopened
+  with the same meaning, and the Back button restores an earlier scope. A
+  default chosen by role shows a developer their repositories first without
+  hiding the whole inventory from an administrator. Deciding it in the browser
+  from data it already has needs no new contract and no stored preference.
+supersedes:
+  - DEC-0030

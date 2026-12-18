@@ -39,6 +39,7 @@ import {
   versionSelectorStyles,
 } from './registry-version'
 import { rulePath, ruleSetPath } from './router'
+import { scoped } from '../scope'
 
 interface RuleSetDetail {
   versions: RegisteredRuleSetVersion[]
@@ -153,7 +154,7 @@ function memberRows(
         shown,
         role,
         cells: [
-          html`<a data-route href=${rulePath(member, member.version)}>${versionedName(shown.name || shown.id, shown.version)}</a>${
+          html`<a data-route href=${scoped(rulePath(member, member.version))}>${versionedName(shown.name || shown.id, shown.version)}</a>${
             member.enabled ? nothing : html` <span class="meta">Disabled</span>`
           }`,
           html`<pb-badge tone=${shown.kind}>${shown.kind}</pb-badge>`,
@@ -216,7 +217,7 @@ function adoptionRows(
         cells: [
           html`${
             known
-              ? html`<a data-route href=${ruleSetPath(known, version)}>${label}</a>`
+              ? html`<a data-route href=${scoped(ruleSetPath(known, version))}>${label}</a>`
               : label
           }${known ? nothing : html` <pb-badge>Unregistered</pb-badge>`}${
             version === selected.version
@@ -226,7 +227,7 @@ function adoptionRows(
           String(bindings.length),
           String(meeting),
           holding
-            ? html`<a data-route href=${rulePath(holding.rule, holding.rule.version)}>${versionedName(holding.rule.id, holding.rule.version)}</a>`
+            ? html`<a data-route href=${scoped(rulePath(holding.rule, holding.rule.version))}>${versionedName(holding.rule.id, holding.rule.version)}</a>`
             : '—',
           holding ? String(holding.repositories) : '—',
         ],
@@ -292,7 +293,7 @@ function bindingRow(binding: RuleSetCompliance): BindingRow {
         ? '—'
         : html`${rules.map(
             (rule) => html`<div>
-              <a data-route href=${rulePath(rule, rule.version)}>${versionedName(rule.id, rule.version)}</a>
+              <a data-route href=${scoped(rulePath(rule, rule.version))}>${versionedName(rule.id, rule.version)}</a>
               <pb-status-pill .status=${rule.status}></pb-status-pill>
               ${memberVerification(rule)}
             </div>`,
@@ -503,7 +504,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     const selected = selectedVersion(data?.versions, this.requestedVersion)
     return html`
       ${selected?.description ? html`<p class="plain-text">${selected.description}</p>` : nothing}
-      <p><a data-route href="/rules">Back to registered rules</a></p>
+      <p><a data-route href=${scoped('/rules')}>Back to registered rules</a></p>
       ${
         data && selected
           ? html`

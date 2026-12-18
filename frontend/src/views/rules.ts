@@ -34,6 +34,7 @@ import {
   ruleLink,
 } from './rule-columns'
 import { rulePath, ruleSetPath } from './router'
+import { scoped } from '../scope'
 
 const complianceConcurrency = 6
 const ruleFilters: readonly FilterField[] = [
@@ -122,7 +123,7 @@ async function readSetRow(
     meeting,
     cells: [
       html`<pb-tooltip external-trigger text-value .description=${setLabel(set)}>
-        <a data-route href=${ruleSetPath(set, set.version)}>${setLabel(set)}</a>
+        <a data-route href=${scoped(ruleSetPath(set, set.version))}>${setLabel(set)}</a>
       </pb-tooltip>${archivedBadge(set.archived, 'Rule Set')}`,
       count(repositories.size),
       count(meeting),

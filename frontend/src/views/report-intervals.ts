@@ -16,6 +16,7 @@ import { monitoringLabels } from '../repository-health'
 import { countLabel, dayOf, durationOf, formatDuration } from './report-format'
 import type { Period } from './report-request'
 import { repositoryPath, ruleSetPath } from './router'
+import { scoped } from '../scope'
 
 /** The timeline stays readable with this many rows; the table and the export hold the rest. */
 const timelineLimit = 25
@@ -60,11 +61,11 @@ function timelineRows<T extends Timed>(
 }
 
 function repositoryLink(repository: string) {
-  return html`<a data-route class="repository-reference" href=${repositoryPath(repository)}>${repository}</a>`
+  return html`<a data-route class="repository-reference" href=${scoped(repositoryPath(repository))}>${repository}</a>`
 }
 
 function setLink(set: RuleIdentity) {
-  return html`<a data-route href=${ruleSetPath(set)}>${set.id}</a>`
+  return html`<a data-route href=${scoped(ruleSetPath(set))}>${set.id}</a>`
 }
 
 function started(entry: Timed & { history_start?: boolean }) {

@@ -2,6 +2,7 @@ import { css, html, svg } from 'lit'
 import { formatValue, rankItems, valueScale, type RankedItem } from '../charts'
 import type { DataTableColumn, DataTableRow } from './pb-data-table'
 import { ChartElement, characterWidth, rootFontSize } from './chart-element'
+import { scoped } from '../scope'
 
 /** A ranking as horizontal bars in descending order, the label at the start and the number at the end. */
 export class RankedBars extends ChartElement {
@@ -61,7 +62,7 @@ export class RankedBars extends ChartElement {
         const top = index * rowHeight
         const label = svg`<svg width=${width} height=${labelHeight} y=${top}><text class="label" y=${labelHeight * 0.75}>${item.label}</text></svg>`
         return svg`<g class="tone-${item.tone ?? 'neutral'}">
-          ${item.href ? svg`<a href=${item.href} tabindex="-1">${label}</a>` : label}
+          ${item.href ? svg`<a href=${scoped(item.href)} tabindex="-1">${label}</a>` : label}
           <rect class="bar" x="0" y=${top + labelHeight} width=${x(item.value)} height=${barHeight}></rect>
           <text class="label" x=${x(item.value) + rem * 0.25} y=${top + labelHeight + barHeight / 2} dy="0.35em">${formatValue(item.value)}</text>
         </g>`
@@ -78,7 +79,7 @@ export class RankedBars extends ChartElement {
       key: item.key,
       cells: [
         item.href
-          ? html`<a data-route href=${item.href}>${item.label}</a>`
+          ? html`<a data-route href=${scoped(item.href)}>${item.label}</a>`
           : item.label,
         formatValue(item.value),
       ],

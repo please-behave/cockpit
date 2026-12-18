@@ -10,6 +10,7 @@ import './pb-icon'
 import './pb-nav-tab'
 import './pb-refresh-status'
 import './pb-theme-toggle'
+import { scoped } from '../scope'
 
 type View = Route['view']
 
@@ -378,7 +379,7 @@ export class CockpitAppShell extends LitElement {
       <nav class="lists" aria-label="Evidence">
         ${evidenceLists.map(
           ({ label, href, view }) => html`
-          <a data-route href=${href} aria-current=${view === this.currentView ? 'page' : nothing}>${label}</a>
+          <a data-route href=${scoped(href)} aria-current=${view === this.currentView ? 'page' : nothing}>${label}</a>
         `,
         )}
       </nav>

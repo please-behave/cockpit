@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { linkStyles } from '../styles/links'
+import { scoped } from '../scope'
 
 export interface SectionLink {
   href: string
@@ -57,7 +58,7 @@ export class Section extends LitElement {
       ${this.count === null || this.count === undefined ? nothing : html`<span class="count">${this.count}</span>`}
       <slot name="metadata"></slot>
       <slot name="count"></slot>
-      ${this.link ? html`<a data-route href=${this.link.href}>${this.link.label}</a>` : nothing}
+      ${this.link ? html`<a data-route href=${scoped(this.link.href)}>${this.link.label}</a>` : nothing}
     </div>`
   }
 }

@@ -1,39 +1,77 @@
 // @verifies REQ-0062.
+import { html, render } from 'lit'
 import { afterEach, expect, test, vi } from 'vitest'
-import { fixtureTargets, respond } from '../../tools/preview/fixtures.mjs'
+import {
+  dashboardOverviews,
+  fixtureTargets,
+  respond,
+} from '../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview, RepositoryOverviewEntry } from './api/client'
-import { ScopeSwitch } from './components/pb-scope-switch'
+import { CockpitApp } from './components/app'
 import type { DataTable } from './components/pb-data-table'
 import type { RepositoryMap } from './components/pb-repository-map'
-import { chooseScope, currentScope, inScope } from './scope'
-import { DashboardView } from './views/dashboard'
-import { RepositoriesView } from './views/repositories'
+import type { ScopeSwitch } from './components/pb-scope-switch'
+import {
+  defaultMine,
+  inScope,
+  isMine,
+  currentScope,
+  organizationOf,
+  scoped,
+} from './scope'
 
 const overview = respond(fixtureTargets.repositoryOverview)!
   .body as RepositoryOverview
 const permissions = overview.repositories.map(
   (entry) => entry.viewer_permission,
 )
-const mine = overview.repositories.filter((entry) => inScope(entry, 'mine'))
+const mine = overview.repositories.filter(isMine)
 
 afterEach(() => {
   document.body.replaceChildren()
+  window.history.replaceState(null, '', '/')
   localStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
-function serve() {
+function serve(body?: RepositoryOverview) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
+      if (body && url.startsWith('/v1/repositories/overview')) {
+        return Response.json(body)
+      }
       const answer = respond(url)
       return answer
-        ? Response.json(answer.body)
+        ? Response.json(answer.body, { status: answer.status })
         : new Response('', { status: 404 })
     }),
   )
 }
+
+async function open(path: string, body?: RepositoryOverview) {
+  serve(body)
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  window.history.replaceState(null, '', path)
+  const app = new CockpitApp()
+  document.body.append(app)
+  await app.updateComplete
+  return app
+}
+
+const view = (app: CockpitApp, selector: string) =>
+  app.shadowRoot!.querySelector(selector)!.shadowRoot!
+
+const parameters = () => new URLSearchParams(window.location.search)
 
 test('the fixtures hold every level and no stored access', () => {
   for (const level of ['pull', 'triage', 'push', 'maintain', 'admin', null]) {
@@ -43,148 +81,288 @@ test('the fixtures hold every level and no stored access', () => {
 
 test('mine keeps push, maintain and admin and drops the rest', () => {
   const kept = (permission: RepositoryOverviewEntry['viewer_permission']) =>
-    inScope(
-      permission === undefined ? {} : { viewer_permission: permission },
-      'mine',
-    )
+    isMine(permission === undefined ? {} : { viewer_permission: permission })
   expect(
     (['push', 'maintain', 'admin'] as const).map((level) => kept(level)),
   ).toEqual([true, true, true])
   expect(
     ([undefined, null, 'pull', 'triage'] as const).map((level) => kept(level)),
   ).toEqual([false, false, false, false])
-  expect(inScope({ viewer_permission: null }, 'all')).toBe(true)
+  const pulled = { repository: 'github.com/acme/a', viewer_permission: null }
+  expect(inScope(pulled, {})).toBe(true)
+  expect(inScope(pulled, { mine: false, org: 'acme' })).toBe(true)
+  expect(inScope(pulled, { org: 'other' })).toBe(false)
+  expect(inScope(pulled, { mine: true })).toBe(false)
   expect(mine.length).toBeGreaterThan(0)
   expect(mine.length).toBeLessThan(overview.repositories.length)
 })
 
-test('the choice is one plain key and its absence means all', () => {
-  expect(currentScope()).toBe('all')
-  chooseScope('mine')
-  expect(localStorage.length).toBe(1)
-  expect(localStorage.getItem(localStorage.key(0)!)).toBe('mine')
-  expect(currentScope()).toBe('mine')
-  chooseScope('all')
-  expect(localStorage.length).toBe(0)
+const readScope = (search: string) => {
+  window.history.replaceState(null, '', `/${search}`)
+  return currentScope()
+}
+
+const scopedPath = (path: string) => {
+  const host = document.createElement('div')
+  render(html`<a href=${scoped(path)}></a>`, host)
+  return host.querySelector('a')!.getAttribute('href')
+}
+
+test('reads org and mine and treats an invalid mine as absent', () => {
+  expect(readScope('')).toEqual({})
+  expect(readScope('?org=acme&mine=1')).toEqual({ org: 'acme', mine: true })
+  expect(readScope('?mine=0')).toEqual({ mine: false })
+  for (const invalid of ['yes', 'true', '2', '']) {
+    expect(readScope(`?mine=${invalid}`)).toEqual({})
+  }
+  expect(readScope('?org=')).toEqual({})
 })
 
-test('unavailable storage degrades to all without an error', () => {
-  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-    throw new Error('blocked')
+test('an administrator starts on all, anyone else on a real subset of their own', () => {
+  const entry = (
+    permission: Exclude<
+      RepositoryOverviewEntry['viewer_permission'],
+      undefined
+    >,
+    administers?: boolean,
+  ) => ({
+    viewer_permission: permission,
+    ...(administers === undefined
+      ? {}
+      : { viewer_administers_owner: administers }),
   })
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-    throw new Error('blocked')
-  })
-  expect(currentScope()).toBe('all')
-  expect(() => chooseScope('mine')).not.toThrow()
-  expect(currentScope()).toBe('mine')
+  expect(defaultMine([entry('push', true), entry('pull')])).toBe(false)
+  expect(defaultMine([entry('push', false), entry('pull')])).toBe(true)
+  expect(defaultMine([entry('push'), entry('pull')])).toBe(true)
+  expect(defaultMine([entry('pull'), entry(null)])).toBe(false)
+  expect(defaultMine([entry('push'), entry('admin')])).toBe(false)
+  expect(defaultMine([])).toBe(false)
+  expect(
+    defaultMine(dashboardOverviews['scope-administrator'].repositories),
+  ).toBe(false)
+  expect(defaultMine(dashboardOverviews['scope-developer'].repositories)).toBe(
+    true,
+  )
 })
 
-test('the switch states its rule and follows the shared choice', async () => {
-  const element = new ScopeSwitch()
-  document.body.append(element)
-  await element.updateComplete
-  const root = element.shadowRoot!
-  const buttons = [...root.querySelectorAll('button')]
-  expect(buttons.map((button) => button.textContent)).toEqual([
+test('internal paths carry the scope of the address unless they name their own', () => {
+  window.history.replaceState(null, '', '/?org=acme&mine=1')
+  expect(scopedPath('/rules')).toBe('/rules?org=acme&mine=1')
+  expect(scopedPath('/rules/detail?id=a')).toBe(
+    '/rules/detail?id=a&org=acme&mine=1',
+  )
+  expect(scopedPath('/repositories?org=other')).toBe(
+    '/repositories?org=other&mine=1',
+  )
+  expect(scopedPath('https://github.com/acme')).toBe('https://github.com/acme')
+  expect(scopedPath('#main-content')).toBe('#main-content')
+  window.history.replaceState(null, '', '/')
+  expect(scopedPath('/rules')).toBe('/rules')
+})
+
+test.each([
+  ['scope-administrator', '0'],
+  ['scope-developer', '1'],
+] as const)(
+  'the dashboard without mine ends on the default of %s without a history entry',
+  async (fixture, expected) => {
+    window.history.replaceState(null, '', '/start')
+    window.history.pushState(null, '', '/')
+    const length = window.history.length
+    await open('/', dashboardOverviews[fixture])
+    await vi.waitFor(() => expect(parameters().get('mine')).toBe(expected))
+    expect(window.history.length).toBe(length)
+  },
+)
+
+test('a viewer whose mine is empty starts on all', async () => {
+  const body = {
+    ...overview,
+    repositories: overview.repositories.map((entry) => ({
+      ...entry,
+      viewer_permission: 'pull' as const,
+      viewer_administers_owner: false,
+    })),
+  }
+  await open('/repositories', body)
+  await vi.waitFor(() => expect(parameters().get('mine')).toBe('0'))
+})
+
+test('the switch states its rule, lists organizations and writes the address with a history entry', async () => {
+  const app = await open(
+    '/repositories?mine=0',
+    dashboardOverviews['scope-developer'],
+  )
+  const root = () =>
+    view(app, 'pb-repositories').querySelector<ScopeSwitch>('pb-scope-switch')!
+      .shadowRoot!
+  await vi.waitFor(() => expect(root().querySelector('select')).toBeTruthy())
+  const buttons = () => [...root().querySelectorAll('button')]
+  expect(buttons().map((button) => button.textContent)).toEqual([
     'All repositories',
     'My repositories',
   ])
-  const group = root.querySelector('[role=group]')!
-  expect(root.getElementById('scope-rule')!.textContent).toContain(
-    'at least push',
+  const rule = root().getElementById('scope-rule')!.textContent!
+  expect(rule).toContain('at least push')
+  expect(rule).toContain('their own')
+  const organizations = [...new Set(overview.repositories.map(organizationOf))]
+  const options = [...root().querySelectorAll('option')]
+  expect(options[0]!.textContent).toBe('All organizations')
+  expect(options.length).toBe(organizations.length + 1)
+
+  const length = window.history.length
+  buttons()[1]!.click()
+  await vi.waitFor(() => expect(parameters().get('mine')).toBe('1'))
+  expect(window.history.length).toBe(length + 1)
+  await vi.waitFor(() =>
+    expect(buttons().map((b) => b.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+    ]),
   )
-  expect(group.getAttribute('aria-describedby')).toBe('scope-rule')
-  expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual([
-    'true',
-    'false',
-  ])
-  buttons[1]!.click()
-  await element.updateComplete
-  expect(buttons.map((b) => b.getAttribute('aria-pressed'))).toEqual([
-    'false',
-    'true',
-  ])
-  expect(localStorage.length).toBe(1)
+
+  const select = root().querySelector('select')!
+  select.value = 'acme'
+  select.dispatchEvent(new Event('change'))
+  await vi.waitFor(() => expect(parameters().get('org')).toBe('acme'))
+  expect(parameters().get('mine')).toBe('1')
+  expect(window.history.length).toBe(length + 2)
+
+  const back = new Promise((resolve) =>
+    window.addEventListener('popstate', resolve, { once: true }),
+  )
+  window.history.back()
+  await back
+  await app.updateComplete
+  expect(parameters().get('org')).toBeNull()
+  expect(parameters().get('mine')).toBe('1')
 })
 
-async function mountList() {
-  serve()
-  const view = new RepositoriesView()
-  view.search = '?archived=true&archived=false'
-  document.body.append(view)
-  await vi.waitFor(() =>
-    expect(view.shadowRoot!.querySelector('pb-data-table')).toBeTruthy(),
+test('the list narrows to the organization and to my repositories', async () => {
+  const app = await open('/repositories?mine=0&archived=true&archived=false')
+  const count = () =>
+    view(app, 'pb-repositories')
+      .querySelector<DataTable>('pb-data-table')
+      ?.shadowRoot?.querySelectorAll('tbody tr').length
+  await vi.waitFor(() => expect(count()).toBe(overview.repositories.length))
+  window.history.pushState(
+    null,
+    '',
+    '/repositories?org=acme&mine=1&archived=true&archived=false',
   )
-  const table = () =>
-    view.shadowRoot!.querySelector<DataTable>('pb-data-table')!
-  const count = () => table().shadowRoot!.querySelectorAll('tbody tr').length
-  return { view, count }
-}
-
-test('the list narrows to my repositories and widens again', async () => {
-  const { view, count } = await mountList()
-  const all = count()
-  expect(all).toBeGreaterThan(mine.length)
-  chooseScope('mine')
-  await vi.waitFor(() => expect(count()).toBeLessThan(all))
-  const keptNames = overview.repositories.filter(
-    (entry) => !entry.archived && inScope(entry, 'mine'),
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  const kept = overview.repositories.filter((entry) =>
+    inScope(entry, { org: 'acme', mine: true }),
   ).length
-  expect(count()).toBe(keptNames)
-  chooseScope('all')
-  await vi.waitFor(() => expect(count()).toBe(all))
-  expect(view.isConnected).toBe(true)
+  expect(kept).toBeGreaterThan(0)
+  await vi.waitFor(() => expect(count()).toBe(kept))
+})
+
+test('an unknown organization shows its empty state with a way back to all organizations', async () => {
+  const app = await open('/repositories?org=no-such-organization&mine=1')
+  const empty = () =>
+    view(app, 'pb-repositories').querySelector(
+      'pb-empty-state[heading="Organization not found"]',
+    )
+  await vi.waitFor(() => expect(empty()).toBeTruthy())
+  expect(empty()!.getAttribute('message')).toContain('no-such-organization')
+  empty()!.querySelector('button')!.click()
+  await vi.waitFor(() => expect(parameters().get('org')).toBeNull())
+  expect(parameters().get('mine')).toBe('1')
 })
 
 test('mine without a match shows the empty state with a way back', async () => {
-  serve()
   const body = {
     ...overview,
     repositories: overview.repositories.map((entry) => ({
       ...entry,
       viewer_permission:
-        entry.viewer_permission === 'admin' ? 'triage' : 'pull',
-      viewer_administers: false,
+        entry.viewer_permission === 'admin'
+          ? ('triage' as const)
+          : ('pull' as const),
     })),
   }
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => Response.json(body)),
-  )
-  chooseScope('mine')
-  const view = new RepositoriesView()
-  document.body.append(view)
+  const app = await open('/repositories?mine=1', body)
   const empty = () =>
-    view.shadowRoot!.querySelector(
+    view(app, 'pb-repositories').querySelector(
       'pb-empty-state[heading="No repositories of yours"]',
     )
   await vi.waitFor(() => expect(empty()).toBeTruthy())
   expect(empty()!.getAttribute('message')).toContain('at least push')
   empty()!.querySelector('button')!.click()
-  await vi.waitFor(() =>
-    expect(view.shadowRoot!.querySelector('pb-data-table')).toBeTruthy(),
+  await vi.waitFor(() => expect(parameters().get('mine')).toBe('0'))
+})
+
+test('an address with one organization filter opens the list scoped to it under org', async () => {
+  await open('/repositories?organization=acme&mine=0')
+  expect(parameters().getAll('organization')).toEqual([])
+  expect(parameters().get('org')).toBe('acme')
+  window.history.replaceState(
+    null,
+    '',
+    '/repositories?organization=acme&organization=other&mine=0',
   )
-  expect(currentScope()).toBe('all')
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  expect(parameters().has('organization')).toBe(false)
+  expect(parameters().has('org')).toBe(false)
 })
 
 test('the dashboard map narrows with the scope and the request carries no choice', async () => {
-  chooseScope('mine')
-  serve()
-  const view = new DashboardView()
-  document.body.append(view)
+  const app = await open('/?mine=1')
   const map = () =>
-    view.shadowRoot!.querySelector<RepositoryMap>('pb-repository-map')
+    view(app, 'pb-dashboard').querySelector<RepositoryMap>('pb-repository-map')
   await vi.waitFor(() => expect(map()).toBeTruthy())
-  const shown = new Set(map()!.repositories.map((entry) => entry.repository))
   for (const entry of map()!.repositories) {
-    expect(inScope(entry, 'mine')).toBe(true)
+    expect(isMine(entry)).toBe(true)
   }
-  expect(shown.size).toBeLessThan(
+  expect(map()!.repositories.length).toBeLessThan(
     overview.repositories.filter((e) => e.monitoring !== 'ignored').length,
   )
-  const fetch = vi.mocked(globalThis.fetch)
-  for (const [url] of fetch.mock.calls) {
-    expect(String(url)).not.toMatch(/mine|scope/u)
+  for (const [url] of vi.mocked(globalThis.fetch).mock.calls) {
+    expect(String(url)).not.toMatch(/mine|org=/u)
   }
+})
+
+test('no stored scope remains and none is written', async () => {
+  const setItem = vi.spyOn(Storage.prototype, 'setItem')
+  const getItem = vi.spyOn(Storage.prototype, 'getItem')
+  const app = await open('/repositories')
+  await vi.waitFor(() => expect(parameters().get('mine')).not.toBeNull())
+  await app.updateComplete
+  for (const [key] of [...setItem.mock.calls, ...getItem.mock.calls]) {
+    expect(key).not.toBe('cockpit-scope')
+  }
+})
+
+/** Every anchor below the root, through open shadow roots. */
+function deepLinks(root: ParentNode): HTMLAnchorElement[] {
+  return [...root.querySelectorAll('*')].flatMap((element) => [
+    ...(element instanceof HTMLAnchorElement ? [element] : []),
+    ...(element.shadowRoot ? deepLinks(element.shadowRoot) : []),
+  ])
+}
+
+async function follow(app: CockpitApp, prefix: string) {
+  const link = await vi.waitFor(() => {
+    const found = deepLinks(app.shadowRoot!).find((anchor) =>
+      anchor.getAttribute('href')?.startsWith(prefix),
+    )
+    expect(found).toBeTruthy()
+    return found!
+  })
+  link.click()
+  await vi.waitFor(() =>
+    expect(window.location.pathname).toBe(new URL(link.href).pathname),
+  )
+}
+
+test('a walk through a repository, an attestation and a rule keeps the scope', async () => {
+  const app = await open('/?org=acme&mine=0')
+  await follow(app, '/repositories/detail')
+  await follow(app, '/attestations/')
+  await follow(app, '/rules/detail')
+  await follow(app, '/repositories?')
+  expect(window.location.pathname).toBe('/repositories')
+  expect(parameters().get('org')).toBe('acme')
+  expect(parameters().get('mine')).toBe('0')
 })

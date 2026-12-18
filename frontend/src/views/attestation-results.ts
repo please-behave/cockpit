@@ -13,6 +13,7 @@ import {
   verificationExplanations,
 } from '../components/value-explanations'
 import { rulePath } from './router'
+import { scoped } from '../scope'
 
 export type Result = CommitAttestation['results'][number]
 export type ResultRow = DataTableRow & { result: Result }
@@ -95,7 +96,7 @@ function ruleCell(result: Result) {
   const description = teaser(result.description)
   let value: string | ReturnType<typeof html> = label
   if (hasRegisteredVersion(result)) {
-    value = html`<a data-route href=${rulePath(rule, rule.version)} aria-description=${ifDefined(description)}>${label}</a>`
+    value = html`<a data-route href=${scoped(rulePath(rule, rule.version))} aria-description=${ifDefined(description)}>${label}</a>`
   } else if (description) {
     value = html`<span tabindex="0" aria-description=${description}>${label}</span>`
   }

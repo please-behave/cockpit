@@ -5,6 +5,7 @@ import '../components/pb-status-pill'
 import '../components/pb-relative-time'
 import '../components/pb-tooltip'
 import { counted } from '../line-breaks'
+import { scoped } from '../scope'
 
 type PushedCommit = CommitPush['commits'][number]
 type RefUpdate = CommitPush['ref_updates'][number]
@@ -28,13 +29,13 @@ function prePush(push: CommitPush) {
   if (!push.pre_push) {
     return html`<p>No pre-push run was reported for this push.</p>`
   }
-  return html`<p><a href=${attestationPath(push.pre_push.id)}>Pre-push run</a>
+  return html`<p><a href=${scoped(attestationPath(push.pre_push.id))}>Pre-push run</a>
     <pb-status-pill .status=${push.pre_push.overall}></pb-status-pill></p>`
 }
 
 function check({ check: tipCheck }: RefUpdate) {
   return tipCheck
-    ? html`<a href=${attestationPath(tipCheck.id)}>Check</a>
+    ? html`<a href=${scoped(attestationPath(tipCheck.id))}>Check</a>
       <pb-status-pill .status=${tipCheck.overall}></pb-status-pill>`
     : html`<span class="muted">no check yet</span>`
 }

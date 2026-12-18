@@ -2,13 +2,15 @@ id: REQ-0020
 name: Overview Refresh
 area: operations
 description: >-
-  The dashboard, Attestations, Releases, Deployments and the registered Rules
-  list refresh while the browser tab is visible. Each repeats its own reads
+  The dashboard, the repository list, the organizations list of REQ-0046,
+  Attestations, Releases, Deployments and the registered Rules list refresh
+  while the browser tab is visible. Each repeats its own reads
   at the viewer's refresh interval and when the tab becomes visible after
   being hidden for longer than that interval. The dashboard reads CON-0014
   together with the newest ten entries of CON-0003, CON-0010 and CON-0013.
   Attestations reads CON-0003, Releases reads CON-0010, Deployments reads
-  CON-0013, and the Rules list reads CON-0004, CON-0007 and CON-0008.
+  CON-0013, the Rules list reads CON-0004, CON-0007 and CON-0008, and the
+  repository list and the organizations list read CON-0014.
   Overview pages make no refresh reads while the tab is hidden. Frames in the
   fixture review sheet follow REQ-0035. Detail pages have no
   refresh control. Every view reserves the toolbar row below the header from the

@@ -1,5 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
+import { addressChanged, type ScopeChange } from '../scope'
 import { type Origin, type Route, Router, routeFor } from '../views/router'
 import '../views/commit'
 import '../views/dashboard'
@@ -34,6 +35,7 @@ export class CockpitApp extends LitElement {
 
   private readonly router = new Router(this, (path, origin, traversal) => {
     this.keep(path, origin, traversal)
+    addressChanged()
     this.path = path
     this.origin = origin
   })
@@ -169,6 +171,10 @@ export class CockpitApp extends LitElement {
     this.router.changeFilters(event.detail)
   }
 
+  private changeScope(event: CustomEvent<ScopeChange>) {
+    this.router.changeScope(event.detail)
+  }
+
   private replaceRoute(event: CustomEvent<string>) {
     this.router.replace(event.detail)
   }
@@ -193,7 +199,7 @@ export class CockpitApp extends LitElement {
     }
     return html`
       <pb-app-shell .currentView=${route.view} @filter-change=${this.changeFilters}
-        @route-replace=${this.replaceRoute}>
+        @route-replace=${this.replaceRoute} @scope-change=${this.changeScope}>
         ${keyed(key, this.view(route))}
       </pb-app-shell>
     `

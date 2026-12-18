@@ -8,6 +8,7 @@ import { monitoringLabels, stateLabels } from '../repository-health'
 import { countLabel, reportOutcomeLabels, verdictLabels } from './report-format'
 import { policyLabel } from './policy-source'
 import { ruleSetPath } from './router'
+import { scoped } from '../scope'
 
 const policyColumns: DataTableColumn[] = [
   { label: 'Policy', share: 50 },
@@ -79,7 +80,7 @@ export function pointInTimeContent(
   const sets: DataTableRow[] = report.sets.map((entry) => ({
     key: `${entry.set.source} ${entry.set.path} ${entry.set.id}`,
     cells: [
-      html`<a data-route href=${ruleSetPath(entry.set)}>${entry.set.id}</a>`,
+      html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${entry.set.id}</a>`,
       entry.minimum_version,
       reportDateMarkup(entry.stage_date),
       versionedName(policyLabel(entry.policy), entry.policy.version),

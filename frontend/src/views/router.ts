@@ -7,6 +7,14 @@ import type {
 } from '../api/client'
 import type { FilterChange } from '../components/filter-state'
 import type { DashboardHealth } from '../repository-health'
+import {
+  currentScope,
+  noOrganization,
+  scopeKeys,
+  scopeSearch,
+  type ScopeChange,
+  withoutScope,
+} from '../scope'
 
 export type Route =
   | { view: 'dashboard'; search: string }
@@ -113,8 +121,6 @@ export function repositoryOwner(
   return { platform, host, owner }
 }
 
-export const noOrganization = '/'
-
 export function repositoryListPath(
   health: readonly DashboardHealth[],
   organization?: string,
@@ -128,7 +134,7 @@ export function repositoryListPath(
     params.append('monitoring', 'lenient')
   }
   if (organization !== undefined) {
-    params.set('organization', organization || noOrganization)
+    params.set('org', organization || noOrganization)
   }
   if (import.meta.env.MODE === 'preview') {
     const preview = new URLSearchParams(location.search)
@@ -342,10 +348,15 @@ function detailRoute(path: string): Route | undefined {
   }
 }
 
+/** Reads the view of an address; the scope parameters belong to no view's own query. */
 export function routeFor(location: string): Route {
   const query = location.indexOf('?')
   const path = query === -1 ? location : location.slice(0, query)
-  const search = query === -1 ? '' : location.slice(query)
+  const full = query === -1 ? '' : location.slice(query)
+  const params = new URLSearchParams(full)
+  const search = scopeKeys.some((key) => params.has(key))
+    ? withoutScope(full)
+    : full
   const searchView = searchViews.get(path)
   if (searchView) {
     return { view: searchView, search }
@@ -381,6 +392,27 @@ function registryPath(
   return `${route}?${query}`
 }
 
+/**
+ * The repository list named its organization with the filter `organization`, which the scope
+ * parameter `org` replaces; the scope names one organization at most.
+ */
+function normalizeOrganization() {
+  const url = new URL(window.location.href)
+  const organizations = url.searchParams.getAll('organization')
+  if (
+    url.pathname !== routePatterns.repositories ||
+    organizations.length === 0
+  ) {
+    return
+  }
+  url.searchParams.delete('organization')
+  const [organization] = organizations
+  if (organizations.length === 1 && organization) {
+    url.searchParams.set('org', organization)
+  }
+  window.history.replaceState(window.history.state, '', url)
+}
+
 export class Router {
   constructor(
     private readonly host: HTMLElement,
@@ -409,7 +441,12 @@ export class Router {
     this.pop(false)
   }
 
+  /** Changes the query of the view and keeps the scope of the address. */
   changeFilters({ search, history }: FilterChange) {
+    this.write(scopeSearch(search, currentScope()), history)
+  }
+
+  private write(search: string, history: FilterChange['history']) {
     const url = new URL(window.location.href)
     url.search = search
     if (url.href === window.location.href) {
@@ -425,13 +462,21 @@ export class Router {
 
   /** Opens the path in place of the current history entry, so Back skips the view that was there. */
   replace(path: string) {
-    window.history.replaceState(null, '', path)
+    const url = new URL(path, window.location.origin)
+    url.search = scopeSearch(url.search, currentScope())
+    window.history.replaceState(null, '', url)
     this.pop(false)
+  }
+
+  /** Writes the scope into the address; a choice of the viewer adds a history entry. */
+  changeScope({ scope, history }: ScopeChange) {
+    this.write(scopeSearch(window.location.search, scope), history)
   }
 
   private readonly traverse = () => this.pop(true)
 
   private pop(traversal: boolean) {
+    normalizeOrganization()
     this.navigate(
       window.location.pathname + window.location.search,
       originOf(window.history.state),

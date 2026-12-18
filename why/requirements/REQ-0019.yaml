@@ -112,7 +112,9 @@ description: >-
   The scope of REQ-0062 narrows the health counts, the exceptions, Needs
   attention, the Repository map and Recent activity to the repositories of the
   selected scope; the stale sync notice keeps covering the whole overview and
-  the control stands above the widgets.
+  the control stands above the widgets. Without mine in the address the
+  dashboard derives the default scope from viewer_administers_owner and
+  viewer_permission of the overview (REQ-0062).
 
   The Repository map presents chips for repository identities in wrapping
   lists grouped by the owner segment of the repository identifier. Each

@@ -11,6 +11,7 @@ import { dateMarkup } from '../components/pb-date'
 import { counted, keepTogether } from '../line-breaks'
 import { outcomeLabels, sourceLink } from './policy-source'
 import { assignmentListPath, ruleSetPath } from './router'
+import { scoped } from '../scope'
 
 const outcomeOrder: PolicyOutcome[] = [
   'met',
@@ -75,7 +76,7 @@ function outcomesCell(policy: PolicyCompliance, entry: PolicyAssignment) {
   return html`${outcomeOrder.map(
     (outcome, index) =>
       html`${index > 0 ? ' · ' : nothing}<a data-route
-        href=${assignmentListPath(policy, entry.position, outcome)}>${counted(outcomes[outcome], outcomeLabels[outcome])}</a>`,
+        href=${scoped(assignmentListPath(policy, entry.position, outcome))}>${counted(outcomes[outcome], outcomeLabels[outcome])}</a>`,
   )}`
 }
 
@@ -93,7 +94,7 @@ function assignmentRow(policy: PolicyCompliance, entry: PolicyAssignment) {
   return {
     key: String(entry.position),
     cells: [
-      html`<a data-route href=${ruleSetPath(entry.set)}>${entry.set.id}</a>`,
+      html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${entry.set.id}</a>`,
       entry.classes.join(', '),
       stage
         ? html`${keepTogether(`${stage.minimum_version} ·`)} ${dateMarkup(stage.date)}`

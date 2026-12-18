@@ -27,6 +27,20 @@ const cases = [
     'Evidence list links with Releases current beside the refresh status',
   ],
   [
+    'Repositories (scope by role)',
+    reviewTargets.scopeDeveloper,
+    'pb-repositories',
+    tableRows,
+    'Organization choice with several organizations and My repositories chosen by default',
+  ],
+  [
+    'Repositories (unknown organization)',
+    reviewTargets.scopeUnknownOrganization,
+    'pb-repositories',
+    'pb-empty-state',
+    'Empty state of an organization no visible repository belongs to',
+  ],
+  [
     'Organizations',
     reviewTargets.organizations,
     'pb-organizations',

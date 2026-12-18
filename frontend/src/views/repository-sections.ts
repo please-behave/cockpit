@@ -17,6 +17,7 @@ import {
   reportedSender,
   senderLabel,
 } from '../reported-attestation'
+import { scoped } from '../scope'
 
 export const visibleRows = 10
 const attestationColumns = [
@@ -168,7 +169,7 @@ function pointGroups(entries: PointSummary[]): DataTableGroup<PointRow>[] {
 
 export function seeAll(label: string, path: string, repository: string) {
   const query = new URLSearchParams({ repository })
-  return html`<p class="see-all"><a data-route href=${`${path}?${query}`}>${label}</a></p>`
+  return html`<p class="see-all"><a data-route href=${scoped(`${path}?${query}`)}>${label}</a></p>`
 }
 
 interface CardSection {

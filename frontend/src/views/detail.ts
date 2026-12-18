@@ -41,6 +41,7 @@ import {
 } from './attestation-results'
 import { CockpitView } from './cockpit-view'
 import { followHistoryBack, ruleSetPath } from './router'
+import { scoped } from '../scope'
 
 const columns = resultColumns(52, 14, 17, 17)
 
@@ -67,7 +68,7 @@ function resultGroups({ attestation, sets }: Detail): ResultGroup[] {
   const byMember = new Map<string, Set<ResultGroup>>()
   const groups = sets.map(({ binding, registration }) => {
     const description = teaser(binding.description)
-    const link = html`<a data-route href=${ruleSetPath(binding, binding.version)}
+    const link = html`<a data-route href=${scoped(ruleSetPath(binding, binding.version))}
       aria-description=${ifDefined(description)}>${versionedMarkup(registration?.name || binding.id, binding.version)}</a>`
     const group: ResultGroup = {
       key: versionKey(binding),
@@ -185,10 +186,10 @@ export class DetailView extends CockpitView<Detail> {
 
   private backLink() {
     if (!this.origin) {
-      return html`<p><a data-route href="/">Back to dashboard</a></p>`
+      return html`<p><a data-route href=${scoped('/')}>Back to dashboard</a></p>`
     }
     const history = this.origin === 'history'
-    return html`<p><a href=${history ? '/attestations' : '/'} @click=${followHistoryBack}>
+    return html`<p><a href=${scoped(history ? '/attestations' : '/')} @click=${followHistoryBack}>
       ${history ? 'Back to attestations' : 'Back to dashboard'}
     </a></p>`
   }

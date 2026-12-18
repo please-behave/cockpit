@@ -15,7 +15,7 @@ Cockpit preserves it and computes nothing from it except the scope of
 REQ-0062. An entry may carry
 `viewer_administers_owner`, whether the viewer administers the owner of its
 repository; the Cockpit links the organization policies page for it under
-REQ-0046. An entry may carry
+REQ-0046 and derives the default scope of REQ-0062 from it. An entry may carry
 `ownership_file`, the repository-relative path of its CODEOWNERS file on the default
 branch (`.github/CODEOWNERS`, `CODEOWNERS` or `docs/CODEOWNERS`), `null` when
 there is none or none has been reported yet; the repository page links it

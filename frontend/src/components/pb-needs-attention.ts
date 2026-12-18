@@ -22,6 +22,7 @@ import {
 } from './repository-reference'
 import './pb-status-pill'
 import './pb-widget'
+import { scoped } from '../scope'
 
 const attentionLimit = 10
 const attentionHealth = ['failed', 'warning', 'not-run'] as const
@@ -127,7 +128,7 @@ export class NeedsAttention extends LitElement {
               },
             )}
           </ul>
-          ${remaining > 0 ? html`<p><a data-route href=${repositoryListPath(attentionHealth)}>and ${counted(remaining, 'more')}</a></p>` : ''}
+          ${remaining > 0 ? html`<p><a data-route href=${scoped(repositoryListPath(attentionHealth))}>and ${counted(remaining, 'more')}</a></p>` : ''}
         `
             : html`
           <p>No repositories need attention. ${counted(count, count === 1 ? 'repository' : 'repositories')} checked.</p>

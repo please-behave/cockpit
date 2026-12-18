@@ -19,6 +19,7 @@ import '../components/pb-tooltip'
 import { compareRuleSets, compareStatus } from './deployment-table'
 import { CockpitView } from './cockpit-view'
 import { releasePath } from './router'
+import { scoped } from '../scope'
 
 type ReleaseRow = DataTableRow & { entry: ReleaseSummary }
 
@@ -117,7 +118,7 @@ function releaseRow(
   history: boolean,
 ): ReleaseRow {
   const version = html`<pb-tooltip text-value external-trigger .description=${entry.version}>
-    <a data-route href=${releasePath(entry.repository, entry.version)}>${entry.version}</a>
+    <a data-route href=${scoped(releasePath(entry.repository, entry.version))}>${entry.version}</a>
   </pb-tooltip>`
   const reported = html`<pb-relative-time .value=${entry.received_at}></pb-relative-time>`
   const status = entry.evidence?.overall ?? 'none'

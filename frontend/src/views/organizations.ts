@@ -10,6 +10,7 @@ import '../components/pb-empty-state'
 import { compareText } from '../repository-health'
 import { CockpitView } from './cockpit-view'
 import { policiesPath, repositoryOwner } from './router'
+import { scoped } from '../scope'
 
 interface Organization {
   owner: PolicyOwner
@@ -70,7 +71,7 @@ function organizationRows(organizations: readonly Organization[]) {
       name,
       repositories,
       cells: [
-        html`<a data-route href=${href}>${name}</a>`,
+        html`<a data-route href=${scoped(href)}>${name}</a>`,
         String(repositories),
       ],
     }

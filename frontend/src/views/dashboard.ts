@@ -32,10 +32,15 @@ import '../components/pb-needs-attention'
 import '../components/pb-repository-map'
 import '../components/pb-stat-tile'
 import '../components/pb-relative-time'
-import '../components/pb-scope-switch'
+import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import '../components/pb-widget'
 import { countedHealths, type RepositoryHealth } from '../repository-health'
-import { chooseScope, currentScope, inScope, watchScope } from '../scope'
+import {
+  applyDefaultScope,
+  effectiveScope,
+  inScope,
+  watchScope,
+} from '../scope'
 import { CockpitView } from './cockpit-view'
 import { repositoryListPath } from './router'
 
@@ -126,6 +131,7 @@ export class DashboardView extends CockpitView<DashboardData> {
       completedRuleSets(signal),
       this.readActivity(signal),
     ])
+    applyDefaultScope(this, overview.repositories)
     const setsByRepository = new Map(
       completed.map(({ repository, sets }) => [repository, sets]),
     )
@@ -198,7 +204,8 @@ export class DashboardView extends CockpitView<DashboardData> {
       return html``
     }
     const { setsByRepository, activityFailed } = data
-    const scope = currentScope()
+    const scope = effectiveScope(data.repositories)
+    const organizations = organizationsIn(data.repositories)
     const scoped = data.repositories.filter((entry) => inScope(entry, scope))
     const repositories = scoped.filter(
       ({ monitoring }) => monitoring !== 'ignored',
@@ -239,20 +246,12 @@ export class DashboardView extends CockpitView<DashboardData> {
       ${hasStaleSync ? nothing : sync}
     </pb-widget>`
 
-    const switcher = html`<pb-scope-switch></pb-scope-switch>`
+    const switcher = html`<pb-scope-switch .scope=${scope} .organizations=${organizations}></pb-scope-switch>`
     if (repositories.length === 0) {
       return html`<div class="widget-column">
         ${switcher}
         ${health}
-        ${
-          scope === 'mine'
-            ? html`<pb-empty-state heading="No repositories of yours"
-          message="You have no repository with at least push access in the overview.">
-          <button type="button" @click=${() => chooseScope('all')}>Show all repositories</button>
-        </pb-empty-state>`
-            : html`<pb-empty-state heading="No repositories"
-          message="The ledger has no repositories to show."></pb-empty-state>`
-        }
+        ${scopeEmptyState(this, scope, organizations, 'The ledger has no repositories to show.')}
       </div>`
     }
 

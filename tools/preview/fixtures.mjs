@@ -79,6 +79,7 @@ import {
   pagedHistoryRepository,
 } from './fixtures/monitoring-history.mjs'
 export {
+  dashboardOverviews,
   organizationOverviews,
   readOnlyRepository,
   unpolicedAdministeredRepository,
@@ -392,6 +393,9 @@ export const reviewTargets = {
   rulesArchived: `/rules?${new URLSearchParams({ archived: '' })}`,
   rulesOlderVersion: `/rules?${new URLSearchParams({ q: 'tabulator' })}`,
   navigation: `/deployments?${new URLSearchParams({ preview: 'navigation' })}`,
+  scopeAdministrator: `/?${new URLSearchParams({ preview: 'scope-administrator' })}`,
+  scopeDeveloper: `/repositories?${new URLSearchParams({ preview: 'scope-developer' })}`,
+  scopeUnknownOrganization: `/repositories?${new URLSearchParams({ org: 'no-such-organization', mine: '0' })}`,
   organizations: `/policies?${new URLSearchParams({ preview: 'organizations-several' })}`,
   organizationsNone: `/policies?${new URLSearchParams({ preview: 'organizations-none' })}`,
   repository: `?${new URLSearchParams({ repository: releaseRepository })}`,

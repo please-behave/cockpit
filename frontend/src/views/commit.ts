@@ -21,6 +21,7 @@ import { resultColumns, resultRow } from './attestation-results'
 import { commitPushes } from './commit-pushes'
 import { CockpitView } from './cockpit-view'
 import { type CommitOrigin, followHistoryBack, routeFor } from './router'
+import { scoped } from '../scope'
 
 const columns = resultColumns(50, 14, 17, 19)
 
@@ -109,7 +110,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
   private backLink() {
     const from = this.origin?.commitFrom
     if (!from) {
-      return html`<p><a data-route href="/attestations">Back to attestations</a></p>`
+      return html`<p><a data-route href=${scoped('/attestations')}>Back to attestations</a></p>`
     }
     const { view } = routeFor(from)
     const labels = {
@@ -119,7 +120,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
     }
     const label =
       view === 'repository' || view === 'detail' ? labels[view] : labels.history
-    return html`<p><a href=${from} @click=${followHistoryBack}>Back to ${label}</a></p>`
+    return html`<p><a href=${scoped(from)} @click=${followHistoryBack}>Back to ${label}</a></p>`
   }
 
   private evidence({ attestations, pushes }: CommitEvidence) {

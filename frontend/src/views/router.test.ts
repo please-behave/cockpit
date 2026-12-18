@@ -1,5 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { followHistoryBack, Router, routeFor } from './router'
+import {
+  followHistoryBack,
+  repositoryListPath,
+  Router,
+  routeFor,
+} from './router'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -340,4 +345,60 @@ test('the back link follows history for an ordinary activation and preserves mod
   followHistoryBack(event)
   expect(event.defaultPrevented).toBe(true)
   expect(back).toHaveBeenCalledOnce()
+})
+
+// @verifies REQ-0062.
+test('reads every view without the scope parameters', () => {
+  expect(
+    routeFor('/repositories/detail?repository=github.com%2Fa%2Fb&org=a&mine=1'),
+  ).toEqual({ view: 'repository', repository: 'github.com/a/b' })
+  expect(routeFor('/commits/detail?repository=r&commit=abc&mine=0')).toEqual({
+    view: 'commit',
+    repository: 'r',
+    commit: 'abc',
+  })
+  expect(routeFor('/rules/detail?source=s&path=p&id=r&org=a')).toEqual({
+    view: 'rule',
+    search: 'source=s&path=p&id=r',
+    version: null,
+  })
+  expect(routeFor('/attestations?sender=x&org=a&mine=1')).toEqual({
+    view: 'history',
+    search: '?sender=x',
+  })
+  expect(routeFor('/?status=failed')).toEqual({
+    view: 'dashboard',
+    search: '?status=failed',
+  })
+})
+
+// @verifies REQ-0062.
+test('keeps the scope when a view changes its filters and writes it on request', () => {
+  const navigate = vi.fn()
+  const router = new Router(document.body, navigate)
+  window.history.replaceState(null, '', '/attestations?org=acme&mine=1')
+  const length = window.history.length
+  router.changeFilters({ search: '?sender=x', history: 'replace' })
+  expect(window.location.search).toBe('?sender=x&org=acme&mine=1')
+  expect(window.history.length).toBe(length)
+  router.changeScope({ scope: { mine: false }, history: 'push' })
+  expect(window.location.search).toBe('?sender=x&mine=0')
+  expect(window.history.length).toBe(length + 1)
+})
+
+// @verifies REQ-0062.
+test('the repository list path names its organization with org', () => {
+  expect(
+    new URL(
+      repositoryListPath(['failed'], 'acme'),
+      location.origin,
+    ).searchParams.get('org'),
+  ).toBe('acme')
+  expect(
+    new URL(
+      repositoryListPath(['failed'], ''),
+      location.origin,
+    ).searchParams.get('org'),
+  ).toBe('/')
+  expect(repositoryListPath(['failed'])).not.toMatch(/organization|org=/u)
 })
