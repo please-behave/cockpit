@@ -8,7 +8,8 @@ description: >-
   scope as the ledger's query parameters, the period or day, the generation
   time, the number of visible repositories, the references the report names,
   and the complete answer of the ledger as data, including the entries a
-  table leaves out. The references list the owners, repositories, Rule Set
+  table leaves out; a time series keeps its value for every day there, while
+  its table on the page shows one row per week. The references list the owners, repositories, Rule Set
   identities, rule versions, policy versions and the provider IDs and display
   names of the actors that the data names; the selection of a rule version
   of the rule effectiveness report is part of the scope; the report reads of why:DEC-0048 shown here

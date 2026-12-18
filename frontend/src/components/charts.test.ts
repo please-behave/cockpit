@@ -131,10 +131,10 @@ test('shows the title and a message without data', async () => {
   )
   expect(root.querySelector('svg')).toBeNull()
   expect(root.querySelector('pb-data-table')).toBeNull()
+  expect(root.querySelector('details')).toBeNull()
 })
 
-// @verifies REQ-0051. Bars in descending order, labels linked, numbers at the end.
-test('ranks bars and links their labels', async () => {
+function ranked() {
   const chart = new RankedBars()
   chart.heading = 'Which rules fail most often?'
   chart.labelHeading = 'Rule'
@@ -148,7 +148,12 @@ test('ranks bars and links their labels', async () => {
       value: 1200,
     },
   ]
-  const root = await show(chart)
+  return chart
+}
+
+// @verifies REQ-0051. Bars in descending order, labels linked, numbers at the end.
+test('ranks bars and links their labels', async () => {
+  const root = await show(ranked())
   const labels = [...root.querySelectorAll('svg text.label')].map(
     (text) => text.textContent,
   )
@@ -267,4 +272,83 @@ test('shows the dates of the chart tables as plain dates', async () => {
     expect(found.length).toBeGreaterThan(0)
     expect(found.every((date) => date.hasAttribute('plain'))).toBe(true)
   }
+})
+
+/** A time series of `length` days ending on 2026-12-31, with a forecast in its last three days. */
+function longSeries(length: number) {
+  const chart = new TimeSeries()
+  chart.heading = 'How many repositories fail?'
+  const end = Date.UTC(2026, 11, 31)
+  const day = (offset: number) =>
+    new Date(end - offset * 86_400_000).toISOString().slice(0, 10)
+  chart.start = day(length - 1)
+  chart.end = day(0)
+  chart.forecastFrom = day(2)
+  chart.series = [
+    {
+      key: 'failing',
+      label: 'Failing',
+      tone: 'failed',
+      values: Array.from({ length }, (_, index) => index),
+    },
+  ]
+  return chart
+}
+
+// @verifies REQ-0051. Every chart folds its table directly under the drawing, closed by default.
+test('folds the table of every chart under the drawing, closed by default', async () => {
+  const charts = [timeSeries(false), ranked(), timeline()]
+  for (const chart of charts) {
+    const root = await show(chart)
+    const details = root.querySelector<HTMLDetailsElement>('figure > details')!
+    expect(details.open).toBe(false)
+    expect(details.previousElementSibling?.localName).toBe('svg')
+    expect(details.querySelector('summary')?.textContent).toBe(
+      'The same as a table',
+    )
+    expect(details.querySelector('pb-data-table')).not.toBeNull()
+  }
+  const [first, second] = charts.map(
+    (chart) => chart.shadowRoot!.querySelector<HTMLDetailsElement>('details')!,
+  )
+  first!.open = true
+  expect(second!.open).toBe(false)
+})
+
+// @verifies REQ-0051. A time series shows one row per week on the page and every day in print.
+test.each([
+  [7, 7],
+  [8, 2],
+  [90, 13],
+  [400, 58],
+])('tables %i days in %i rows on the page', async (length, expected) => {
+  const root = await show(longSeries(length))
+  const tables = [...root.querySelectorAll<DataTable>('details pb-data-table')]
+  const [page] = tables
+  expect(page!.rows).toHaveLength(expected)
+  const chart = root.host as TimeSeries
+  expect(page!.rows.at(-1)!.key).toBe(chart.end)
+  const keys = page!.rows.map((row) => row.key)
+  expect(keys).toEqual(keys.toSorted())
+  expect(page!.columns.map((column) => column.label)).toEqual([
+    'Day',
+    'Failing',
+    'Kind',
+  ])
+  expect(page!.rows.at(-1)!.cells.at(-1)).toBe('Forecast')
+  const note = root.querySelector('details .sampled')
+  if (length <= 7) {
+    expect(tables).toHaveLength(1)
+    expect(note).toBeNull()
+    return
+  }
+  expect(note?.textContent).toBe(
+    'One day per week is shown. Every day is in the export and in print.',
+  )
+  expect(page!.closest('.screen-only')).not.toBeNull()
+  const print = root.querySelector<DataTable>('.print-only pb-data-table')!
+  expect(print.rows).toHaveLength(length)
+  expect(print.rows.map((row) => row.cells[1])).toEqual(
+    Array.from({ length }, (_, index) => String(index)),
+  )
 })

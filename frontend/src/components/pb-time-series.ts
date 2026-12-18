@@ -204,7 +204,21 @@ export class TimeSeries extends ChartElement {
     </svg>`
   }
 
+  /** One row per week on the page, from the last day backwards; every day in print. */
   protected override renderTable() {
+    const { days } = this
+    if (days.length <= 7) {
+      return this.dayTable(days.map((_, index) => index))
+    }
+    const weekly = days
+      .map((_, index) => index)
+      .filter((index) => (days.length - 1 - index) % 7 === 0)
+    return html`<p class="sampled">One day per week is shown. Every day is in the export and in print.</p>
+      <div class="screen-only">${this.dayTable(weekly)}</div>
+      <div class="print-only">${this.dayTable(days.map((_, index) => index))}</div>`
+  }
+
+  private dayTable(shown: readonly number[]) {
     const { days } = this
     const forecast = this.forecastIndex(days)
     const hasForecast = forecast < days.length
@@ -218,10 +232,10 @@ export class TimeSeries extends ChartElement {
       })),
       ...(hasForecast ? [{ label: 'Kind', share: shares.at(-1) ?? 0 }] : []),
     ]
-    const rows: DataTableRow[] = days.map((day, index) => ({
-      key: day,
+    const rows: DataTableRow[] = shown.map((index) => ({
+      key: days[index] ?? '',
       cells: [
-        reportDateMarkup(day),
+        reportDateMarkup(days[index] ?? ''),
         ...this.series.map((entry) => {
           const value = entry.values[index]
           return value == null ? 'No value' : formatValue(value)

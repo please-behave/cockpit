@@ -7,7 +7,9 @@ description: >-
   stylesheet leaves out the header, the navigation, the toolbar, the footer,
   the back-to-top button, the form and the buttons, and prints the title, the
   question, the scope, period and visible count, the statements, the charts
-  and their tables at the full width of the page.
+  and their tables at the full width of the page. Every chart table prints in
+  full, open or not, without its summary and without the line about weekly
+  rows, and the table of a time series prints one row per day.
 rationale: >-
   A report can be handed on as paper or PDF without the controls of the page.
 decisions:

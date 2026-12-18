@@ -15,10 +15,22 @@ description: >-
   row and each interval a segment on a shared day axis, in the token of its
   state; an open interval reaches the end of the period with a marked end and
   a forecast interval is drawn distinctly. Intervals are clipped to the
-  period. Each chart has a text title that states its question, hides its
-  drawing from assistive technology and comes with a table of the same data,
-  so that no value depends on color or hover. A chart without data shows its
-  title and a message instead. Colors come from design tokens, so both themes
+  period. Each chart has a text title that states its question and hides its
+  drawing from assistive technology. Following the chart tables of the
+  interface principles, it gives its data as a table folded in a native
+  disclosure directly under the drawing and its legend, closed by default,
+  with the summary "The same as a table" in the figure named by the title, so
+  that no value depends on color or hover. The summary is reached and operated
+  by keyboard with Enter and Space, shows the visible focus ring of the other
+  controls and offers a target of at least 24 by 24 CSS pixels. Each chart
+  opens and closes on its own, and the state is not stored. On the page the
+  table of a time series shows the last day of the period and every seventh
+  day before it, oldest first, with the columns of every day, sampling and
+  never aggregating; a line under the summary says that one day per week is
+  shown and that every day is in the export and in print. A period of seven
+  days or fewer shows every day without that line. Ranked bars and the
+  interval timeline table all their rows. A chart without data shows its
+  title and a message instead, without a disclosure. Colors come from design tokens, so both themes
   and the print view apply, and the drawing fits the available width down to
   320 CSS pixels and at 200 percent zoom.
 rationale: >-

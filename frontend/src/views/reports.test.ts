@@ -23,9 +23,9 @@ import type {
 import { CockpitAppShell } from '../components/app-shell'
 import { CockpitApp } from '../components/app'
 import type { DataTable } from '../components/pb-data-table'
-import type { RankedBars } from '../components/pb-ranked-bars'
-import type { TimeSeries } from '../components/pb-time-series'
-import type { IntervalTimeline } from '../components/pb-interval-timeline'
+import { RankedBars } from '../components/pb-ranked-bars'
+import { TimeSeries } from '../components/pb-time-series'
+import { IntervalTimeline } from '../components/pb-interval-timeline'
 import { reportExport } from './report-export'
 import {
   parseReportRequest,
@@ -867,7 +867,7 @@ test('exports the complete ledger answer with scope, period, generation time, vi
   expect(print).toHaveBeenCalledTimes(1)
 })
 
-test('prints the report without navigation, toolbar, footer, form and buttons', () => {
+test('prints the report without navigation, toolbar, footer, form and buttons, and every chart table in full', () => {
   const styles = (sheet: unknown) =>
     [sheet]
       .flat(Number.POSITIVE_INFINITY)
@@ -881,4 +881,11 @@ test('prints the report without navigation, toolbar, footer, form and buttons', 
   expect(shell).toMatch(
     /@media print\s*\{\s*header, \.toolbar, footer, \.back-to-top \{ display: none; \}/u,
   )
+  for (const component of [TimeSeries, RankedBars, IntervalTimeline]) {
+    const rules = styles(component.styles)
+    expect(rules).toMatch(/\.print-only \{\s*display: none;\s*\}/u)
+    expect(rules).toMatch(
+      /@media print \{\s*summary, \.sampled, \.screen-only \{\s*display: none;\s*\}\s*\.print-only \{\s*display: block;\s*\}\s*details::details-content \{\s*content-visibility: visible;\s*\}/u,
+    )
+  }
 })

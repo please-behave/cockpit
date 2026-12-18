@@ -23,7 +23,7 @@ export interface LegendEntry {
 
 /**
  * The frame of every chart: a title, a legend, the SVG hidden from assistive technology and
- * a table with the same data. The SVG takes the measured width in CSS pixels, so its text keeps
+ * a table with the same data, folded under the drawing and printed in full. The SVG takes the measured width in CSS pixels, so its text keeps
  * the size of the surrounding text at every width and zoom level.
  */
 export abstract class ChartElement extends LitElement {
@@ -123,6 +123,47 @@ export abstract class ChartElement extends LitElement {
         stroke-dasharray: 2 3;
       }
 
+      summary {
+        inline-size: fit-content;
+        min-block-size: var(--target-min-size);
+        cursor: pointer;
+        color: var(--accent-link);
+      }
+
+      summary:hover {
+        color: var(--accent-link-hover);
+      }
+
+      summary:focus-visible {
+        outline: var(--focus-ring);
+        outline-offset: var(--focus-offset);
+      }
+
+      .sampled {
+        margin-block: var(--space-1) var(--space-2);
+        color: var(--text-muted);
+        font-size: var(--type-meta);
+        line-height: var(--line-meta);
+      }
+
+      .print-only {
+        display: none;
+      }
+
+      @media print {
+        summary, .sampled, .screen-only {
+          display: none;
+        }
+
+        .print-only {
+          display: block;
+        }
+
+        details::details-content {
+          content-visibility: visible;
+        }
+      }
+
       .tone-passed { --tone: var(--status-passed); }
       .tone-failed { --tone: var(--status-failed); }
       .tone-error { --tone: var(--status-error); }
@@ -184,7 +225,10 @@ export abstract class ChartElement extends LitElement {
     return html`<figure>
       <figcaption>${this.heading}</figcaption>
       ${this.renderChart()}
-      ${this.renderTable()}
+      <details>
+        <summary>The same as a table</summary>
+        ${this.renderTable()}
+      </details>
     </figure>`
   }
 }
