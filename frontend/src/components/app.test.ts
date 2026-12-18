@@ -8,11 +8,10 @@ import {
   repositoryOverview,
   type RepositoryOverview,
 } from '../api/client'
-import { dashboardHealth } from '../repository-health'
 import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
 import { CockpitApp } from './app'
 import type { DetailView } from '../views/detail'
-import type { DashboardView } from '../views/dashboard'
+import type { OverviewView } from '../views/overview'
 import type { HistoryView } from '../views/history'
 import { CockpitAppShell } from './app-shell'
 import type { NavTab } from './pb-nav-tab'
@@ -46,11 +45,10 @@ test('pb-app renders its content in the application shell', async () => {
   document.body.append(app)
   await (app as CockpitApp).updateComplete
 
-  const dashboard =
-    app.shadowRoot!.querySelector<DashboardView>('pb-dashboard')!
+  const dashboard = app.shadowRoot!.querySelector<OverviewView>('pb-overview')!
   await dashboard.updateComplete
   expect(dashboard.shadowRoot?.querySelector('h1')?.textContent).toBe(
-    'Dashboard',
+    'Overview',
   )
   expect(
     dashboard.shadowRoot?.querySelector('h1')?.classList.contains('assistive'),
@@ -75,7 +73,7 @@ test('pb-app renders its content in the application shell', async () => {
       tab.querySelector('pb-icon')?.getAttribute('name'),
     ]),
   ).toEqual([
-    ['Please Behave Overview', '/', undefined],
+    ['Please Behave Overview', '/overview', undefined],
     ['Repositories', '/repositories', 'repositories'],
     ['Policies', '/policies', 'policies'],
     ['Rules', '/rules', 'rules'],
@@ -94,7 +92,9 @@ test('pb-app renders its content in the application shell', async () => {
   )
   const [glossaryLink, project] = footer.querySelectorAll('a')
   expect(glossaryLink!.textContent).toBe('Glossary')
-  expect(glossaryLink!.getAttribute('href')).toBe('/glossary')
+  expect(
+    new URL(glossaryLink!.getAttribute('href')!, location.origin).pathname,
+  ).toBe('/glossary')
   expect(glossaryLink!.hasAttribute('data-route')).toBe(true)
   expect(project!.textContent).toBe('Please Behave')
   expect(project!.getAttribute('href')).toBe('https://github.com/please-behave')
@@ -204,7 +204,7 @@ test('updates the header links for direct routes, link clicks, and history trave
     ['/commits/detail?repository=org%2Frepo&commit=abc', ['/attestations']],
     ['/reports', ['/reports']],
     ['/reports/compliance', ['/reports']],
-    ['/?status=failed', ['/']],
+    ['/overview?org=acme', ['/overview']],
     ['/glossary', []],
     ['/future/view', []],
   ] as const) {
@@ -217,7 +217,7 @@ test('updates the header links for direct routes, link clicks, and history trave
   }
 
   links[0]!.click()
-  expect(window.location.pathname).toBe('/')
+  expect(window.location.pathname).toBe('/overview')
 })
 
 // @verifies REQ-0007.
@@ -251,12 +251,11 @@ test('mounts a deep link, disposes it on history navigation and focuses the next
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   missing.shadowRoot!.querySelector('a')!.click()
   await app.updateComplete
-  const dashboard =
-    app.shadowRoot!.querySelector<DashboardView>('pb-dashboard')!
+  const dashboard = app.shadowRoot!.querySelector<OverviewView>('pb-overview')!
   await dashboard.updateComplete
-  expect(window.location.pathname).toBe('/')
+  expect(window.location.pathname).toBe('/overview')
   expect(repositoryOverview).toHaveBeenCalled()
-  expect(dashboard.shadowRoot!.activeElement?.textContent).toBe('Dashboard')
+  expect(dashboard.shadowRoot!.activeElement?.textContent).toBe('Overview')
 })
 
 // @verifies REQ-0021.
@@ -374,7 +373,7 @@ describe('history kept across detail navigation', () => {
 
   test.each([
     ['the menu entry', '/attestations'],
-    ['another view', '/'],
+    ['another view', '/overview'],
   ])('discards the kept history after %s', async (_, path) => {
     const { app, history } = await openHistory()
     await open(app, '/attestations/id-3', 'history')
@@ -455,60 +454,6 @@ async function mountAt(path: string) {
 
 const status = (shell: CockpitAppShell) =>
   shell.shadowRoot!.querySelector('pb-refresh-status')
-
-// @verifies REQ-0019.
-test('follows and clears a status filter on the same dashboard without reading again', async () => {
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-  const overview = respond(fixtureTargets.repositoryOverview)!
-    .body as RepositoryOverview
-  vi.mocked(repositoryOverview).mockResolvedValueOnce(overview)
-  const { app, shell } = await mountAt('/')
-  const view = app.shadowRoot!.querySelector<DashboardView>('pb-dashboard')!
-  const root = view.shadowRoot!
-  await vi.waitFor(() => expect(status(shell)).not.toBeNull())
-  expect(shell.shadowRoot!.querySelector('.toolbar')?.textContent?.trim()).toBe(
-    '',
-  )
-  await vi.waitFor(() =>
-    expect(
-      root.querySelector('pb-stat-tile')?.shadowRoot?.querySelector('a'),
-    ).toBeTruthy(),
-  )
-  const failed = root
-    .querySelector('pb-stat-tile')!
-    .shadowRoot!.querySelector('a')!
-  const map = root.querySelector('pb-repository-map')!
-  const chipCount = () =>
-    map.shadowRoot!.querySelectorAll('pb-repo-chip').length
-
-  const failedChips = overview.repositories.filter(
-    (entry) =>
-      entry.monitoring !== 'ignored' && dashboardHealth(entry) === 'failed',
-  ).length
-  failed.click()
-  await vi.waitFor(() => expect(chipCount()).toBe(failedChips))
-  expect(window.location.search).toBe('?status=failed&mine=0')
-  expect(failed.getAttribute('aria-current')).toBe('true')
-
-  const section = map
-    .shadowRoot!.querySelector('pb-widget')!
-    .shadowRoot!.querySelector('pb-section')!
-  const clear = section.shadowRoot!.querySelector('a')!
-  clear.click()
-  await vi.waitFor(() =>
-    expect(chipCount()).toBe(
-      overview.repositories.filter(({ monitoring }) => monitoring !== 'ignored')
-        .length,
-    ),
-  )
-  expect(window.location.search).toBe('?mine=0')
-  expect(repositoryOverview).toHaveBeenCalledTimes(1)
-
-  window.history.back()
-  await vi.waitFor(() => expect(chipCount()).toBe(failedChips))
-  expect(app.shadowRoot!.querySelector('pb-dashboard')).toBe(view)
-  expect(repositoryOverview).toHaveBeenCalledTimes(1)
-})
 
 // @verifies REQ-0020.
 test.each([

@@ -184,36 +184,6 @@ test('lets an administrator fix a validation error, bind, cancel removal and con
   expect(text(history(root)[0]!)).toContain('Preview Administrator')
 })
 
-// @verifies REQ-0046.
-test('opens the organization policy page from the dashboard repository map', async () => {
-  const { app } = await open('/')
-  const link = await vi.waitFor(() => {
-    const map = app
-      .shadowRoot!.querySelector('pb-dashboard')
-      ?.shadowRoot?.querySelector('pb-repository-map')
-    const sections = [
-      ...(map?.shadowRoot?.querySelectorAll('pb-section') ?? []),
-    ]
-    const found = sections
-      .map((section) =>
-        section.shadowRoot?.querySelector<HTMLAnchorElement>(
-          `a[href^="${reviewTargets.policies}&"]`,
-        ),
-      )
-      .find(Boolean)
-    expect(found).toBeTruthy()
-    return found!
-  })
-  link.click()
-  await vi.waitFor(() =>
-    expect(app.shadowRoot!.querySelector('pb-policies')).not.toBeNull(),
-  )
-  const root = await policies(app)
-  expect(root.querySelector('h1')?.textContent).toBe(
-    `Policies for ${policyOwners.administrator}`,
-  )
-})
-
 const summaryTarget = (owner: string) =>
   `/v1/policy-bindings/summary?${new URLSearchParams({ platform: 'github', host: 'github.com', owner })}`
 

@@ -1,202 +1,71 @@
 id: REQ-0019
-name: Repository Dashboard
+name: Overview
 area: operations
 description: >-
-  The dashboard answers which repositories need attention and why, and
-  provides a link to each repository in the ledger overview (CON-0014).
-  The Repository health widget presents the four status counts and the
-  exceptions in one compact row that wraps as space runs out. At desktop widths Repository health,
-  Needs attention and the Repository map stack in that order in the left
-  column, and Recent activity occupies the right column. Needs attention
-  precedes Recent activity and the Repository map in reading order. At
-  narrow widths Repository health, Needs attention, Recent activity and the
-  map appear in that order in a single column. At every width the Repository
-  health widget uses the palette's blue accent surface for a stronger
-  background than the other widgets in both themes. In forced colors it uses
-  the system canvas and a thicker border. An overview without repositories
-  shows an explicit empty state alongside the Repository health widget.
-  The widget shows the oldest covering sync completion from the ledger as
-  "Repository list synced" followed by the relative time. The exact local
-  time is available in a tooltip and accessible description. When the
-  heartbeat is stale, a notice above the counts shows a warning symbol, the
-  text "Statuses may be outdated" and the sync age marked "stale". Without a
-  completed heartbeat the widget says "The repository list has not been
-  synced yet." The toolbar contains
-  the refresh control described in REQ-0020. The dashboard follows REQ-0015
-  in both themes and forced colors, with every status conveyed in text.
+  The overview at /overview answers whether the repositories are in order and,
+  if not, what needs doing. It reads only the repository overview of CON-0014
+  and counts only the repositories of the scope of REQ-0062 that are not
+  archived, each in the state of REQ-0065. Without mine in the address it
+  derives the default scope from viewer_administers_owner and viewer_permission
+  of the overview (REQ-0062). The blocks follow in this order.
 
-  A waiver applies until the day before its expiry date; from that date on
-  the ledger evaluates the Rule Set without it (why:DEC-0046). On the
-  repository page of REQ-0033 the Policy chip of REQ-0042 shows the value At
-  risk, with the hint and a full stop as its detail, instead of a line in the
-  Health detail, when the entry's policy_next of CON-0014 is dated from today through the 30th day after it
-  (UTC days), its outcome is neither met nor waived and it lists an unmet set,
-  never a waived one. The hint reads "Stage takes effect " and the date
-  in full, or "Waiver expires " and the date in full when a waived
-  Rule Set of the entry's current summary expires on that date, as in "Stage
-  takes effect 27 December 2026", then a colon, the identifier and
-  outcome of the first unmet set and "and N more" for further unmet sets. A
-  hint is no finding: it changes no health, count, policy state or Needs
-  attention row.
+  The scope control of REQ-0062 comes first. A verdict follows as one sentence
+  from the four state counts, as in "12 of 240 repositories are to fix and 9
+  are not checked; 214 are in order and 5 exempt."; a part with zero is left
+  out. With nothing to fix and nothing not checked it reads "All 240
+  repositories are in order.", "All 240 repositories are exempt." or "235 of
+  240 repositories are in order; 5 are exempt." When the heartbeat of the
+  repository list is stale, a notice directly under the verdict shows a
+  warning symbol, the text "States may be outdated" and "Repository list
+  synced" with the relative age of the oldest covering sync, marked "stale",
+  with the exact local time in a tooltip and accessible description (DEC-0021).
+  Without a completed heartbeat the line under the verdict says "The
+  repository list has not been synced yet."
 
-  Health is unknown (status-not-run) when the ledger state is unknown.
-  Otherwise FAIL or ERROR verdicts, never integrated repositories and policy
-  findings are failed (status-failed). For the remaining repositories, current and pending
-  are passed (status-passed) and overdue is warning (status-warning) before
-  the last configured step and failed at the last step. A policy finding is an
-  outcome other than met in the entry's policy summary of CON-0014, which the
-  ledger computes for the stages in force (why:DEC-0045); announced stages
-  are no findings, and neither is a waived Rule Set (why:DEC-0046), which shows
-  neither in the health counts nor in Needs attention. The verdict is the
-  overall result of the newest attestation containing check. Attestations of other
-  execution points change no count, verdict, health or Needs attention row. The overview
-  includes repositories without attestations and the ledger excludes archived
-  repositories.
+  Four numbers follow in the order In order, To fix, Not checked and Exempt,
+  each with its word and symbol. A number above zero links to the repository
+  list of REQ-0039 with s set to its state and the scope, and its accessible
+  name states the count and the state; zero is the muted digit 0 without a
+  link. The verdict and the four numbers come from the same counts.
 
-  Repositories with monitoring mode ignored appear in no dashboard widget:
-  counts, Needs attention, the Repository map and Recent activity. A
-  repository with monitoring mode lenient and a head without direct evidence
-  (pending or overdue) counts by the verdict of its latest Check attestation.
-  A reported FAIL or ERROR counts as failed and appears in Needs attention.
-  Never integrated repositories still count as failed. Otherwise a pending
-  head counts as passed, since a pending head is no finding in any mode, and
-  an overdue head makes the repository an exception: a lenient repository
-  whose only finding is its overdue head, which the monitoring mode
-  suppresses. Lenient monitoring does not suppress a policy finding, so a
-  lenient repository with one counts as failed and is no exception. An exception is no Pass, appears in no Needs attention row
-  and carries no status colour. The four health counts plus the exceptions
-  add up to the repositories the dashboard shows. The health counts, the
-  exceptions, their previews, Needs attention and the Repository map use
-  this derivation.
+  To fix lists up to ten repositories in that state: the repository as a link
+  to its page of REQ-0033, the reason sentence of REQ-0065 and, where the
+  derivation knows it, "since" with the relative time. Rows with a since come
+  first, oldest first; the others follow by name. Below them "All N to fix"
+  links to the list with s=to-fix, and one line says that since when a
+  requirement is unmet is on the repository page. With none, one muted line
+  says "Nothing to fix."
 
-  The exceptions follow the four health counts as "N Exceptions" (singular
-  "1 Exception") in the same row, subdued against them. A nonzero count links
-  to the repository list under REQ-0039 with s=exempt and reason=lenient and shows the
-  same preview as the other counts; a zero count is muted and offers no
-  preview.
+  Not checked lists one row per reason that occurs, in the order "Never set
+  up", "Latest commit not checked for too long", "Repository list out of date"
+  and "No commit observed yet", each with its count as a link to the list with
+  s=not-checked and that reason. With none, one muted line says that every
+  repository is checked.
 
-  Each unframed count shows an outcome symbol and the count for its health group
-  across the full overview as "N Fail", "N Warn", "N Not run" or "N Pass".
-  Zero counts and Pass use muted text and symbols. Every count has visible
-  keyboard focus and links to the dashboard with
-  status=failed, status=warning, status=not-run (unknown) or status=passed
-  in the query. Its accessible name conveys the count and status. For
-  nonzero counts, hover, keyboard focus and the first touch tap show the
-  first three matching repository names in input order and "and N more"
-  when more remain. The preview is also the link's accessible description.
-  The next tap follows the link. A zero count uses the same
-  pointer cursor and hover and focus styles as the other tiles, and
-  offers no preview.
+  One line sums up the exempt repositories as in "5 exempt: 2 ignored, 3
+  lenient", the total and each number a link to its list with s=exempt and,
+  for a part, its reason; a part with zero is left out. With none, one muted
+  sentence says that no repository is exempt.
 
-  The Needs attention widget shows the first 10 repositories whose health is
-  failed, warning or unknown, ordered across the overview by health severity,
-  then by canonical repository name and platform. When more remain, "and N
-  more" links to the repository list under REQ-0039 with s=to-fix and
-  s=not-checked, the states of REQ-0065 that need attention. Each row
-  shows the shared outcome indicator, a middle dot, the repository reference
-  under REQ-0017, and one reason. The outcome stays fully visible beside
-  the one-line repository reference, which truncates as needed. Unknown health
-  explains that the evidence status is unknown. Never integrated repositories
-  show that state. Otherwise a reported FAIL or ERROR takes precedence over
-  a policy finding and an overdue step and supplies the outcome shown before
-  the repository. A policy finding that takes precedence over an overdue step
-  is the reason, shown as "Policy: " and the identifier and outcome of the
-  first unmet Rule Set (no evidence, missing, outdated or failing; never a
-  waived one), followed by
-  "and N more" for further unmet sets.
-  The reason shows the shortened commit and relative ledger receipt time
-  labeled "Reported", separated by a middle dot. Overdue health without a failing verdict
-  shows the reached and total configured steps. When no repository needs
-  attention, the widget shows an all-clear message and the number checked.
-
-  The scope of REQ-0062 narrows the health counts, the exceptions, Needs
-  attention, the Repository map and Recent activity to the repositories of the
-  selected scope; the stale sync notice keeps covering the whole overview and
-  the control stands above the widgets. Without mine in the address the
-  dashboard derives the default scope from viewer_administers_owner and
-  viewer_permission of the overview (REQ-0062).
-
-  The Repository map presents chips for repository identities in wrapping
-  lists grouped by the owner segment of the repository identifier. Each
-  named organization has a heading below the map heading. When the overview
-  has multiple owner groups, each visible section also shows counts by
-  health across the full overview with the same count wording as the health
-  widget, and a missing owner is labeled "No organization". A section also
-  shows its exceptions after the counts when it has any. Sections
-  are ordered by their worst health in the overview, then organization
-  name. Within a section, chips are ordered by health severity, shortened
-  repository name and platform. Text is compared by lower-cased code points,
-  with case-only ties broken by original code points. An exception chip uses a neutral indicator and no
-  status colour and sorts between not run and passed. A recognized status
-  query filters only the map and hides sections with no matching chips.
-  An absent or unrecognized value leaves the map unfiltered. The map shows
-  the first 10 matching sections and the first 24 matching chips per section.
-  When more chips remain in a section, "and N more" links to the repository
-  list under REQ-0039 filtered to that organization. When more sections remain,
-  "and N more organizations" links to the repository list across organizations.
-  Both links carry the map's health selection as the list parameters of
-  REQ-0039 that replace it, and without one mon=full and mon=lenient, which
-  exclude ignored repositories.
-  A section links the organization policies page of REQ-0046 as "Policies"
-  (as "Policies on" and the host when its owners sit on several hosts) only
-  for an owner that page is linked for under that requirement, judged by
-  every entry of the overview, also ignored repositories and those the map
-  hides.
-  The current filter
-  is visible and exposed to assistive
-  technology. The map offers a link to clear it and explains when no
-  repository matches. Each chip shows the shared outcome indicator and links
-  the repository name alone under REQ-0017. The indicator and name share a
-  baseline and font size. Hover, keyboard focus and the first
-  touch tap open the preview. Its controls are keyboard accessible. A second
-  tap follows the repository link, as in REQ-0017.
-
-  The preview of an exception also says that a finding is suppressed,
-  names the overdue step and shows the monitoring note.
-  The preview shows the canonical name, the state and the check outcome when it differs
-  from the chip's health label. It labels unmanaged repositories "Not managed" and
-  shows "No evidence" when there is no check verdict. When present, check
-  evidence shows the shortened commit and relative ledger receipt time
-  labeled "Reported". A pending or overdue head shows its shortened commit,
-  the elapsed wait for evidence and the number of observed heads since
-  evidence. Pending details use status-allowed, and overdue details use
-  status-warning and name the reached and total steps. Commits are shortened
-  to seven characters, with the full value available in a tooltip and
-  accessible description when characters are omitted. Reported times expose the exact localized time
-  the same way. When supplied, the latest release version links to REQ-0032
-  and the latest deployment shows its target name and relative ledger receipt
-  time. The target links to the deployment if an existing view can address
-  it directly. The preview also shows the completed Rule Set links of
-  REQ-0028.
-  The Recent activity widget merges the newest attestations (CON-0003),
-  releases (CON-0010) and deployments (CON-0013) by ledger receipt time,
-  newest first, into at most ten entries. Entries with the same receipt time
-  appear in the order attestation, release, deployment and then by
-  identifier. Each entry shows the kind as symbol and text, a middle dot, the repository
-  reference under REQ-0017, and a key fact. The key fact is the shared outcome
-  indicator for an attestation, the version of a release or the target name of
-  a deployment. For an attestation, the execution points and the plain sender
-  value under REQ-0021 follow the outcome, each separated by a middle dot.
-  The shortened commit under REQ-0021 follows the sender when available.
-  A middle dot separates the fact from the relative receipt time
-  labeled "Reported", with the exact localized time in the popup. An empty feed says so. When a read
-  fails, the widget keeps the entries last received for that kind and names
-  the kinds it could not read.
-
+  Without a repository to show, the page shows the scope control and the empty
+  states of REQ-0062. A failed read shows the shared error state with a retry,
+  and the page says that it is loading while it reads. Every number, row and
+  link has visible keyboard focus. The toolbar contains the refresh control of
+  REQ-0020. The overview follows REQ-0015 in both themes and forced colors,
+  with every state conveyed in text.
 rationale: >-
-  Viewers can identify missing or stale evidence and inspect the reported
-  check verdict for each repository, including in large inventories.
+  A governance owner sees at a glance whether anything needs them (P1-W01) and
+  how many repositories meet everything, how many do not and how many cannot
+  be judged (P1-W02), and a developer sees whether everything of theirs is fine
+  and, if not, what (P2-W02), each number opening the repositories behind it.
 decisions:
   - DEC-0001
   - DEC-0002
-  - DEC-0011
-  - DEC-0018
   - DEC-0021
+  - DEC-0033
   - why:DEC-0009
   - why:DEC-0024
   - why:DEC-0025
   - why:DEC-0029
   - why:DEC-0031
   - why:DEC-0032
-  - why:DEC-0045
-  - why:DEC-0046

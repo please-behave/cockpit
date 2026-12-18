@@ -9,7 +9,8 @@ import {
 import type { RepositoryOverview, RepositoryOverviewEntry } from './api/client'
 import { CockpitApp } from './components/app'
 import type { DataTable } from './components/pb-data-table'
-import type { RepositoryMap } from './components/pb-repository-map'
+import type { StateCounts } from './components/pb-state-counts'
+import { stateCounts } from './repository-state'
 import type { ScopeSwitch } from './components/pb-scope-switch'
 import {
   defaultMine,
@@ -164,12 +165,12 @@ test.each([
   ['scope-administrator', '0'],
   ['scope-developer', '1'],
 ] as const)(
-  'the dashboard without mine ends on the default of %s without a history entry',
+  'the overview without mine ends on the default of %s without a history entry',
   async (fixture, expected) => {
     window.history.replaceState(null, '', '/start')
-    window.history.pushState(null, '', '/')
+    window.history.pushState(null, '', '/overview')
     const length = window.history.length
-    await open('/', dashboardOverviews[fixture])
+    await open('/overview', dashboardOverviews[fixture])
     await vi.waitFor(() => expect(parameters().get('mine')).toBe(expected))
     expect(window.history.length).toBe(length)
   },
@@ -307,16 +308,18 @@ test('an address with one organization filter opens the list scoped to it under 
   expect(parameters().has('org')).toBe(false)
 })
 
-test('the dashboard map narrows with the scope and the request carries no choice', async () => {
-  const app = await open('/?mine=1')
-  const map = () =>
-    view(app, 'pb-dashboard').querySelector<RepositoryMap>('pb-repository-map')
-  await vi.waitFor(() => expect(map()).toBeTruthy())
-  for (const entry of map()!.repositories) {
-    expect(isMine(entry)).toBe(true)
-  }
-  expect(map()!.repositories.length).toBeLessThan(
-    overview.repositories.filter((e) => e.monitoring !== 'ignored').length,
+test('the overview narrows with the scope and the request carries no choice', async () => {
+  const app = await open('/overview?mine=1')
+  const counts = () =>
+    view(app, 'pb-overview').querySelector<StateCounts>('pb-state-counts')
+  await vi.waitFor(() => expect(counts()).toBeTruthy())
+  expect(counts()!.counts).toEqual(
+    stateCounts(overview.repositories.filter((entry) => isMine(entry))),
+  )
+  const total = (values: Record<string, number>) =>
+    Object.values(values).reduce((sum, count) => sum + count, 0)
+  expect(total(counts()!.counts)).toBeLessThan(
+    total(stateCounts(overview.repositories)),
   )
   for (const [url] of vi.mocked(globalThis.fetch).mock.calls) {
     expect(String(url)).not.toMatch(/mine|org=/u)

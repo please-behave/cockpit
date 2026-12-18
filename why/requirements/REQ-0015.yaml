@@ -22,7 +22,7 @@ description: >-
   header, without animation when reduced motion is requested.
   The header presents adjoining, full-height navigation segments on the raised
   surface, in this order: Overview, the logo labeled "Please Behave Overview",
-  which opens the dashboard at /; "Repositories"; "Policies", which opens the
+  which opens the overview at /overview; "Repositories"; "Policies", which opens the
   organizations list at /policies; "Rules"; "Evidence", which opens the
   attestation list at /attestations; and "Reports" of REQ-0052. At desktop
   widths and default zoom the header is at most 3rem high. The logo is at
@@ -47,7 +47,7 @@ description: >-
   and the same visible focus ring as the buttons in both themes and forced colors.
   The current segment uses the page surface and semibold text so it is
   distinguishable beyond color alone. It exposes aria-current="page". Overview
-  is current on the dashboard. Repositories is current on the list and both
+  is current on the overview. Repositories is current on the list and both
   repository detail addresses. Policies is current on the organizations list
   and the organization policies page. Rules is current on the rules list, the
   rule page and the Rule Set page. Evidence is current on the attestation list
@@ -55,7 +55,7 @@ description: >-
   wherever the viewer came from. Reports is current on the catalog and the
   report pages.
   Hover slightly darkens the segment surface and adds a thin outline. Keyboard
-  focus uses a thicker inset ring. The headline of the dashboard, repositories,
+  focus uses a thicker inset ring. The headline "Overview" of the overview, the headlines of the repositories,
   organizations, attestations, releases, deployments and rules views is hidden visually but remains exposed
   to assistive technology and receives focus after navigation; detail pages show
   their headline.

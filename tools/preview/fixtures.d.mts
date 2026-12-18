@@ -157,7 +157,6 @@ export const reviewTargets: {
 export const fixtureTargets: {
   newestByPoint: string[]
   repositoryOverview: string
-  repositoryMap: string
   completedRuleSets: string
   repositoryPolicies: string[]
   history: string

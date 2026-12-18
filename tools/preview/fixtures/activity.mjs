@@ -1,4 +1,4 @@
-import { code, expectedError, json } from './base.mjs'
+import { code, json } from './base.mjs'
 import { generateVolume } from '../volume.mjs'
 import { attestations, newestByPoint } from './attestations.mjs'
 import { deploymentPage, releasePage } from './releases.mjs'
@@ -8,45 +8,14 @@ import {
   volumeRuleSummaries,
 } from './rule-sets.mjs'
 
-const activityReads = new Set([
+export const previewLists = new Set([
   '/v1/attestations',
   '/v1/releases/latest',
   '/v1/deployments',
-])
-
-export const previewLists = new Set([
-  ...activityReads,
   '/v1/releases',
   '/v1/rules',
   '/v1/rule-sets',
 ])
-
-export function activityPreview(pathname, searchParams) {
-  if (!(activityReads.has(pathname) && searchParams.has('limit'))) {
-    return
-  }
-  const preview = searchParams.get('preview')
-  searchParams.delete('preview')
-  if (preview === 'dashboard-no-activity') {
-    return json(200, [])
-  }
-  if (
-    preview === 'dashboard-hook-activity' &&
-    pathname !== '/v1/attestations'
-  ) {
-    return json(200, [])
-  }
-  if (
-    preview === 'dashboard-activity-failed' &&
-    pathname === '/v1/releases/latest'
-  ) {
-    return expectedError(
-      503,
-      'ledger_unavailable',
-      'Failed dashboard activity read',
-    )
-  }
-}
 
 let volumeCache
 

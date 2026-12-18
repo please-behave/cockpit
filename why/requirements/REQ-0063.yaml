@@ -14,7 +14,9 @@ description: >-
   this cockpit qualifies: it starts with a single /, carries no scheme, host,
   backslash, fragment or control character, and is not a sign-in, sign-out,
   API (/v1) or asset path. Any other target, an expired or missing state and a
-  failed sign-in lead to /. The remembered value appears in no log line. The
+  failed sign-in lead to /. The address / leads to /overview without a history
+  entry and keeps the scope parameters of REQ-0062; the former status
+  parameter is dropped. The remembered value appears in no log line. The
   frontend answers HTTP 401 from the browser API (REQ-0012) by reloading the
   current page, so that the same return applies.
 rationale: >-

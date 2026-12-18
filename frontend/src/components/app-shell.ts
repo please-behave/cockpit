@@ -392,7 +392,7 @@ export class CockpitAppShell extends LitElement {
       ? this.refreshState
       : undefined
     const wide = [
-      'dashboard',
+      'overview',
       'repositories',
       'organizations',
       'history',
@@ -408,7 +408,7 @@ export class CockpitAppShell extends LitElement {
       <header tabindex="-1">
         <div class="bar">
           <nav aria-label="Main">
-            <pb-nav-tab class="brand" href="/" label="Please Behave Overview" .active=${this.currentView === 'dashboard'}>
+            <pb-nav-tab class="brand" href="/overview" label="Please Behave Overview" .active=${this.currentView === 'overview'}>
               <img class="logo-light" src=${logo} alt="">
               <img class="logo-dark" src=${logoDark} alt="">
             </pb-nav-tab>

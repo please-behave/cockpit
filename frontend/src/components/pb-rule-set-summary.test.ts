@@ -64,7 +64,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// @verifies REQ-0028.
+// @verifies REQ-0030.
 test('omits an empty summary and uses the singular for one completed set', async () => {
   const summary = await mount([])
   expect(summary.shadowRoot!.children).toHaveLength(0)
@@ -77,7 +77,7 @@ test('omits an empty summary and uses the singular for one completed set', async
   expect(links[0]!.getAttribute('href')).toBe(ruleSetPath(baseline, '0.9'))
 })
 
-// @verifies REQ-0004, REQ-0028, REQ-0029.
+// @verifies REQ-0004, REQ-0029, REQ-0030.
 test('shows the count and links each escaped name to its bound version', async () => {
   const summary = await mount([baseline, security], repositoryHref)
   const { links, trigger } = await controls(summary)

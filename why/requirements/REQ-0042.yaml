@@ -6,8 +6,7 @@ description: >-
   overview of CON-0014 with archived repositories included. An archived
   repository shows an "Archived" chip next to the heading; other repositories
   show none. The header shows four chips for every repository, each with
-  its label and value, in this order: Health with the derived status of
-  REQ-0019, Evidence with the state label of that status, Policy with the
+  its label and value, in this order: Health with the status derived below, Evidence with the state label of that status, Policy with the
   policy state below, and Monitoring with the setting Monitored, Lenient or
   Ignored. The four kinds stay distinct and the state label is unchanged for
   every setting. A value that deviates from the default, which is every state
@@ -19,19 +18,19 @@ description: >-
   behind health, the policy hint and the policy filter of the repository list,
   so the chips never contradict each other. Its value is the first match of:
   Not met when the entry's policy outcome is neither met nor waived (a policy
-  finding of REQ-0019); At risk when the policy hint of REQ-0019 applies;
+  finding below); At risk when the policy hint below applies;
   Waived when the outcome is waived; Met when it is met; None when the entry
   has no policy, which includes an archived repository. Not met carries a
   cross, At risk a warning symbol and Waived a sliders symbol. The Policy
   detail names for Not met the first unmet Rule Set with its outcome and "and
-  N more", worded like the policy reason of Needs attention; for At risk the
-  hint text of REQ-0019; for Waived the count of waived Rule Sets and the
+  N more", worded like the policy reason below; for At risk the
+  hint text below; for Waived the count of waived Rule Sets and the
   earliest expiry; for Met that every required Rule Set is met; for None that
   no policy stage is in force and, when policy_next exists, the day the first
   stage takes effect. Every date in the detail follows the display form of
-  calendar dates of REQ-0015. At risk is no finding and changes no health, count,
-  policy filter or Needs attention row. For an
-  exception of REQ-0019 the page states the suppressed finding next to the
+  calendar dates of REQ-0015. At risk is no finding and changes no health, count
+  or policy filter. For an
+  exception below the page states the suppressed finding next to the
   chips, with the overdue step and the monitoring note. The Evidence
   detail is the explanation of the state from the state table of CON-0014.
   The Monitoring detail is the explanation of the setting and, when the
@@ -61,6 +60,40 @@ description: >-
   appends the next ten without leaving the page; a failed load shows an alert
   and keeps the rows. A repository without a change shows one muted line that
   says so. The shares of the table add up to 100 under REQ-0018.
+
+  A waiver applies until the day before its expiry date; from that date on
+  the ledger evaluates the Rule Set without it (why:DEC-0046). The Policy
+  chip shows the value At risk, with the hint and a full stop as its detail,
+  instead of a line in the Health detail, when the entry's policy_next of
+  CON-0014 is dated from today through the 30th day after it (UTC days), its
+  outcome is neither met nor waived and it lists an unmet set, never a waived
+  one. The hint reads "Stage takes effect " and the date in full, or "Waiver
+  expires " and the date in full when a waived Rule Set of the entry's current
+  summary expires on that date, as in "Stage takes effect 27 December 2026",
+  then a colon, the identifier and outcome of the first unmet set and "and N
+  more" for further unmet sets. A hint is no finding: it changes no health or
+  policy state.
+
+  Health is unknown (status-not-run) when the ledger state is unknown.
+  Otherwise FAIL or ERROR verdicts, never integrated repositories and policy
+  findings are failed (status-failed). For the remaining repositories, current
+  and pending are passed (status-passed) and overdue is warning
+  (status-warning) before the last configured step and failed at the last
+  step. A policy finding is an outcome other than met in the entry's policy
+  summary of CON-0014, which the ledger computes for the stages in force
+  (why:DEC-0045); announced stages are no findings, and neither is a waived
+  Rule Set (why:DEC-0046). The verdict is the overall result of the newest
+  attestation containing check; attestations of other execution points change
+  no health. A repository with monitoring mode lenient and a head without
+  direct evidence (pending or overdue) takes its health from the verdict of
+  its latest Check attestation; a pending head is no finding in any mode, and
+  an overdue head makes the repository an exception: a lenient repository
+  whose only finding is its overdue head, which the monitoring mode
+  suppresses. Lenient monitoring does not suppress a policy finding, so a
+  lenient repository with one is failed and no exception. The policy reason
+  is "Policy: " and the identifier and outcome of the first unmet Rule Set
+  (no evidence, missing, outdated or failing; never a waived one), followed
+  by "and N more" for further unmet sets.
 rationale: >-
   The header answers whether the repository is in order and, if not, why:
   operators see whether it meets the policies of its owner and why it is not
@@ -69,4 +102,6 @@ rationale: >-
 decisions:
   - DEC-0022
   - DEC-0027
+  - why:DEC-0045
+  - why:DEC-0046
   - why:DEC-0048

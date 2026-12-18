@@ -133,7 +133,7 @@ export class DetailView extends CockpitView<Detail> {
   ]
 
   declare attestationId: string
-  declare origin: 'dashboard' | 'history' | undefined
+  declare origin: 'history' | undefined
 
   protected override async read(signal: AbortSignal): Promise<Detail> {
     const attestation = await getAttestation(this.attestationId, signal)
@@ -186,12 +186,9 @@ export class DetailView extends CockpitView<Detail> {
 
   private backLink() {
     if (!this.origin) {
-      return html`<p><a data-route href=${scoped('/')}>Back to dashboard</a></p>`
+      return html`<p><a data-route href=${scoped('/overview')}>Back to overview</a></p>`
     }
-    const history = this.origin === 'history'
-    return html`<p><a href=${scoped(history ? '/attestations' : '/')} @click=${followHistoryBack}>
-      ${history ? 'Back to attestations' : 'Back to dashboard'}
-    </a></p>`
+    return html`<p><a href=${scoped('/attestations')} @click=${followHistoryBack}>Back to attestations</a></p>`
   }
 
   private results(detail: Detail) {

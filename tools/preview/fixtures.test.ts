@@ -17,10 +17,7 @@ import type {
   PolicyCompliance,
   Summary,
 } from '../../frontend/src/api/client'
-import {
-  hasPolicyFinding,
-  repositoryHealth,
-} from '../../frontend/src/repository-health'
+import { repositoryHealth } from '../../frontend/src/repository-health'
 import { compareVersions } from '../../frontend/src/version-order'
 import { periodDays } from '../../frontend/src/charts'
 import {
@@ -1158,63 +1155,7 @@ test('serves all current deployment states and continues from the last event ID'
   expect(respond(`${path}?before=0`)?.status).toBe(400)
 })
 
-test('serves status tile fixtures for empty, truncated and escaped previews', () => {
-  const overview = body<RepositoryOverview>(fixtureTargets.repositoryOverview)
-  const statTiles = body<RepositoryOverview>(
-    `${fixtureTargets.repositoryOverview}?preview=stat-tiles`,
-  )
-  expect(statTiles).toEqual({
-    ...overview,
-    repositories: overview.repositories.filter(
-      (entry) => repositoryHealth(entry) !== 'warning',
-    ),
-  })
-  expect(
-    statTiles.repositories.filter(
-      (entry) =>
-        repositoryHealth(entry) === 'failed' && !hasPolicyFinding(entry),
-    ),
-  ).toHaveLength(4)
-  expect(
-    statTiles.repositories.find((entry) => entry.repository.includes('<img')),
-  ).toMatchObject({
-    state: 'current',
-    latest_check: { overall: 'PASS' },
-  })
-})
-
-test('serves the repository map fixtures with every health group and a long unbroken name', () => {
-  const { repositories } = body<RepositoryOverview>(
-    fixtureTargets.repositoryMap,
-  )
-  expect(new Set(repositories.map(repositoryHealth))).toEqual(
-    new Set(['failed', 'warning', 'not-run', 'passed']),
-  )
-  expect(repositories).toEqual(
-    expect.arrayContaining(
-      body<RepositoryOverview>(fixtureTargets.repositoryOverview).repositories,
-    ),
-  )
-  expect(
-    repositories.find((entry) => entry.repository.endsWith('-map')),
-  ).toMatchObject({
-    repository: expect.stringMatching(/\/[^/\s]{160,}$/u),
-    state: 'current',
-    latest_check: { overall: 'PASS' },
-    latest_release: null,
-    latest_deployment: null,
-  })
-  expect(
-    repositories.find((entry) =>
-      entry.repository.startsWith('github.com/<img '),
-    ),
-  ).toMatchObject({
-    repository: expect.stringMatching(/\/gadget$/u),
-    state: 'unknown',
-  })
-})
-
-test('serves a single organization across platforms for the dashboard preview', () => {
+test('serves a single organization across platforms for the overview preview', () => {
   const { repositories } = body<RepositoryOverview>(
     fixtureTargets.repositoryOverview +
       '?preview=dashboard-single-organization',
@@ -1227,7 +1168,7 @@ test('serves a single organization across platforms for the dashboard preview', 
   )
 })
 
-test('serves populated dashboard fixtures for fresh, stale and missing syncs', () => {
+test('serves populated overview fixtures for fresh, stale and missing syncs', () => {
   const path = fixtureTargets.repositoryOverview
   for (const [query, stale, synced] of [
     ['', true, true],
@@ -1244,32 +1185,6 @@ test('serves populated dashboard fixtures for fresh, stale and missing syncs', (
     )
     expect(heartbeat.completed_at !== null).toBe(synced)
   }
-})
-
-test('serves needs-attention fixtures with an unbroken name and a populated all-clear overview', () => {
-  const path = fixtureTargets.repositoryOverview
-  const { repositories } = body<RepositoryOverview>(
-    `${path}?preview=needs-attention`,
-  )
-  expect(repositories).toEqual(
-    expect.arrayContaining(body<RepositoryOverview>(path).repositories),
-  )
-  expect(
-    repositories.find((entry) => entry.repository.endsWith('-unknown')),
-  ).toMatchObject({
-    repository: expect.stringMatching(/\/[^/\s]{160,}$/u),
-    state: 'unknown',
-    latest_check: null,
-  })
-
-  const clear = body<RepositoryOverview>(
-    `${path}?preview=needs-attention-clear`,
-  ).repositories
-  expect(clear.length).toBeGreaterThan(0)
-  expect(clear.every((entry) => repositoryHealth(entry) === 'passed')).toBe(
-    true,
-  )
-  expect(clear.some((entry) => entry.state === 'pending')).toBe(true)
 })
 
 test('serves repository health, evidence and covering syncs in the client shape', () => {
@@ -1386,52 +1301,6 @@ test('serves dashboard cases for large, all-clear, unsynced and empty overviews'
     ),
   ).toBe(true)
   expect(overview('empty').repositories).toEqual([])
-})
-
-test('serves the activity feed reads in the client shape with ties across kinds and empty or failing variants', () => {
-  const reads = [
-    fixtureTargets.history,
-    fixtureTargets.releases,
-    fixtureTargets.deployments,
-  ].map((target) => `${target}?limit=10`)
-  const [attestations, releases, deployments] = reads.map((target) =>
-    body<{ received_at: string }[]>(target),
-  )
-  expect(
-    [attestations, releases, deployments].map((page) => page!.length),
-  ).toEqual([10, 10, 10])
-  const times = [attestations, releases, deployments].map(
-    (page) => new Set(page!.map((entry) => entry.received_at)),
-  )
-  expect(times[0]!.intersection(times[2]!).size).toBeGreaterThan(0)
-  expect(times[0]!.intersection(times[1]!).size).toBeGreaterThan(0)
-
-  for (const target of reads) {
-    expect(respond(`${target}&preview=dashboard-no-activity`)).toEqual({
-      status: 200,
-      body: [],
-    })
-  }
-  const hookSenders = body<Summary[]>(
-    `${reads[0]}&preview=dashboard-hook-activity`,
-  )
-    .filter(({ sender }) => sender === 'MacBook')
-    .map(({ execution_points, agent }) => [execution_points, agent])
-  expect(hookSenders).toEqual([
-    [['pre-commit'], 'Claude'],
-    [['pre-push'], undefined],
-  ])
-  for (const target of reads.slice(1)) {
-    expect(
-      body<unknown[]>(`${target}&preview=dashboard-hook-activity`),
-    ).toEqual([])
-  }
-  expect(respond(`${reads[1]}&preview=dashboard-activity-failed`)!.status).toBe(
-    503,
-  )
-  expect(respond(`${reads[0]}&preview=dashboard-activity-failed`)!.status).toBe(
-    200,
-  )
 })
 
 const volume = 'preview=volume&seed=7&repositories=300&attestations=450'

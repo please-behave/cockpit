@@ -12,8 +12,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('recognizes the dashboard, history, detail, malformed identifier and unknown pages', () => {
-  expect(routeFor('/')).toEqual({ view: 'dashboard', search: '' })
+test('recognizes the overview, history, detail, malformed identifier and unknown pages', () => {
+  expect(routeFor('/overview')).toEqual({ view: 'overview', search: '' })
   expect(routeFor('/attestations')).toEqual({ view: 'history', search: '' })
   expect(routeFor('/attestations/')).toEqual({ view: 'not-found' })
   expect(routeFor('/attestations/%7B123%7D')).toEqual({
@@ -40,24 +40,24 @@ test('uses a real anchor in Shadow DOM and follows back and forward navigation',
   router.connect()
 
   try {
-    expect(navigate).toHaveBeenLastCalledWith('/', undefined, false)
+    expect(navigate).toHaveBeenLastCalledWith('/overview', undefined, false)
     link.click()
     expect(window.location.pathname).toBe(path)
-    expect(navigate).toHaveBeenLastCalledWith(path, 'dashboard', false)
+    expect(navigate).toHaveBeenLastCalledWith(path, undefined, false)
 
     const back = new Promise<void>((resolve) =>
       window.addEventListener('popstate', () => resolve(), { once: true }),
     )
     window.history.back()
     await back
-    expect(navigate).toHaveBeenLastCalledWith('/', undefined, true)
+    expect(navigate).toHaveBeenLastCalledWith('/overview', undefined, true)
 
     const forward = new Promise<void>((resolve) =>
       window.addEventListener('popstate', () => resolve(), { once: true }),
     )
     window.history.forward()
     await forward
-    expect(navigate).toHaveBeenLastCalledWith(path, 'dashboard', true)
+    expect(navigate).toHaveBeenLastCalledWith(path, undefined, true)
   } finally {
     router.disconnect()
   }
@@ -191,7 +191,6 @@ test('keeps the commit and rule pages as stable link targets', () => {
 
 // @verifies REQ-0010, REQ-0026, REQ-0037.
 test.each([
-  ['/', '/attestations/id', 'dashboard'],
   ['/attestations', commit, { commitFrom: '/attestations' }],
   ['/attestations/id', commit, { commitFrom: '/attestations/id' }],
   [repository, commit, { commitFrom: repository }],
@@ -304,7 +303,7 @@ test.each([
 
 test.each([
   ['history', 'history'],
-  ['dashboard', 'dashboard'],
+  ['dashboard', undefined],
   [
     { attestationPath: '/attestations/id' },
     { attestationPath: '/attestations/id' },
@@ -320,7 +319,7 @@ test.each([
     const router = new Router(document.createElement('div'), navigate)
     router.connect()
     router.disconnect()
-    expect(navigate).toHaveBeenLastCalledWith('/', expected, false)
+    expect(navigate).toHaveBeenLastCalledWith('/overview', expected, false)
   },
 )
 
@@ -330,7 +329,7 @@ test('accepts no origin without navigation state', () => {
   const router = new Router(document.createElement('div'), navigate)
   router.connect()
   router.disconnect()
-  expect(navigate).toHaveBeenLastCalledWith('/', undefined, false)
+  expect(navigate).toHaveBeenLastCalledWith('/overview', undefined, false)
 })
 
 // @verifies REQ-0026.
@@ -374,10 +373,27 @@ test('reads every view without the scope parameters', () => {
     view: 'history',
     search: '?sender=x',
   })
-  expect(routeFor('/?status=failed')).toEqual({
-    view: 'dashboard',
-    search: '?status=failed',
+  expect(routeFor('/overview?org=a&mine=1')).toEqual({
+    view: 'overview',
+    search: '',
   })
+})
+
+// @verifies REQ-0063.
+test.each([
+  ['/', '/overview'],
+  ['/?org=acme', '/overview?org=acme'],
+  ['/?status=failed&org=acme&mine=1', '/overview?org=acme&mine=1'],
+])('replaces %s by %s without a history entry', (from, to) => {
+  window.history.replaceState(null, '', from)
+  const navigate = vi.fn()
+  const length = window.history.length
+  const router = new Router(document.createElement('div'), navigate)
+  router.connect()
+  router.disconnect()
+  expect(window.location.pathname + window.location.search).toBe(to)
+  expect(navigate).toHaveBeenLastCalledWith(to, undefined, false)
+  expect(window.history.length).toBe(length)
 })
 
 // @verifies REQ-0062.

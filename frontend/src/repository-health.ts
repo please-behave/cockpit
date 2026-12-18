@@ -34,7 +34,7 @@ function policyReasons(entry: RepositoryOverviewEntry): PolicyReason[] {
   return unwaived(entry.policy?.reasons ?? [])
 }
 
-export function hasPolicyFinding(entry: RepositoryOverviewEntry): boolean {
+function hasPolicyFinding(entry: RepositoryOverviewEntry): boolean {
   return policyReasons(entry).length > 0
 }
 
@@ -45,7 +45,7 @@ function hasWaiver(entry: RepositoryOverviewEntry): boolean {
 }
 
 /** The first unmet set and its outcome, for example "Policy: security missing". */
-export function policyFinding(entry: RepositoryOverviewEntry): string {
+function policyFinding(entry: RepositoryOverviewEntry): string {
   const [first, ...more] = policyReasons(entry)
   if (first === undefined) {
     return ''
@@ -203,14 +203,6 @@ export function repositoryHealth(
   return 'passed'
 }
 
-/** The health groups that carry a count of their own on the dashboard. */
-export const countedHealths: readonly RepositoryHealth[] = [
-  'failed',
-  'warning',
-  'not-run',
-  'passed',
-]
-
 /** An exception is a finding that lenient monitoring suppresses: the head is overdue and no verdict or policy reports a failure. */
 export type DashboardHealth = RepositoryHealth | 'exception'
 
@@ -221,13 +213,6 @@ export function isException(entry: RepositoryOverviewEntry): boolean {
     !reportsFailure(entry) &&
     !hasPolicyFinding(entry)
   )
-}
-
-/** Health as the dashboard aggregates it: a pending head is no finding in any mode, an exception is counted apart. */
-export function dashboardHealth(
-  entry: RepositoryOverviewEntry,
-): DashboardHealth {
-  return isException(entry) ? 'exception' : repositoryHealth(entry)
 }
 
 export const healthStatuses = {
@@ -338,25 +323,5 @@ export function compareText(left: string, right: string): number {
   return (
     compareCodePoints(left.toLowerCase(), right.toLowerCase()) ||
     compareCodePoints(left, right)
-  )
-}
-
-function compareByName(
-  left: RepositoryOverviewEntry,
-  right: RepositoryOverviewEntry,
-): number {
-  return (
-    compareText(left.repository, right.repository) ||
-    compareText(left.platform ?? '', right.platform ?? '')
-  )
-}
-
-export function compareBySeverity(
-  left: RepositoryOverviewEntry,
-  right: RepositoryOverviewEntry,
-): number {
-  return (
-    healthStatuses[dashboardHealth(left)].rank -
-      healthStatuses[dashboardHealth(right)].rank || compareByName(left, right)
   )
 }

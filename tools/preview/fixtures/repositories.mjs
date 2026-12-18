@@ -179,7 +179,7 @@ export const repositoryFixtures = [
   ['github.com/acme/policy-missing', 'current', 'PASS'],
   ['github.com/acme/policy-outdated', 'pending', 'PASS'],
   ['github.com/acme/policy-failing', 'current', 'PASS'],
-  ['github.com/acme/policy-no-evidence', 'current'],
+  ['github.com/acme/policy-no-evidence', 'never_integrated'],
   ['github.com/acme/policy-waived', 'current', 'PASS'],
   ['github.com/acme/policy-waiver-expired', 'current', 'PASS'],
   [unverifiedRepository, 'current', 'PASS'],
@@ -399,6 +399,7 @@ export const dashboardOverviews = {
     heartbeat: { completed_at: oldestSync, stale: false },
     repositories: repositoryOverview.repositories.filter(
       (entry) =>
+        entry.monitoring !== 'ignored' &&
         withoutPolicyFinding(entry) &&
         entry.latest_check?.overall === 'PASS' &&
         (entry.state === 'current' || entry.state === 'pending'),
@@ -424,6 +425,14 @@ export const dashboardOverviews = {
     ...repositoryOverview,
     repositories: repositoryOverview.repositories.map((entry) => ({
       ...entry,
+      viewer_administers_owner: false,
+    })),
+  },
+  'scope-not-mine': {
+    ...repositoryOverview,
+    repositories: repositoryOverview.repositories.map((entry) => ({
+      ...entry,
+      viewer_permission: 'pull',
       viewer_administers_owner: false,
     })),
   },

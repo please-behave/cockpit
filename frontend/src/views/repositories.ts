@@ -379,7 +379,8 @@ function onlyArchived(search: string) {
   return values.length === 1 && values[0] === 'true'
 }
 
-function reasonCell(state: ReturnType<typeof repositoryState>) {
+/** The reason of a state with since when it holds, where the overview carries it. */
+export function reasonMarkup(state: ReturnType<typeof repositoryState>) {
   if (!state?.sentence) {
     return ''
   }
@@ -465,7 +466,7 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
       state: [
         reference,
         stateCell,
-        reasonCell(state),
+        reasonMarkup(state),
         entry.last_evidence_at
           ? html`<pb-relative-time .value=${entry.last_evidence_at}></pb-relative-time>`
           : noneYet,

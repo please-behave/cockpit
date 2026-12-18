@@ -9,7 +9,7 @@ description: >-
   the first tap opens an available tooltip and the second follows the link.
   A link without a popup follows on the first tap. The attestation detail shows
   the shortened repository name in its heading and the reference in the
-  "Repository" field. Repository references in dashboard widgets and
+  "Repository" field. Repository references in the overview and
   evidence views show organization/repository on one line. Inside a group
   whose heading names the organization, the reference shows the repository
   name alone. Both forms link the repository segment and expose the

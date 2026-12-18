@@ -23,7 +23,7 @@ import {
 } from '../scope'
 
 export type Route =
-  | { view: 'dashboard'; search: string }
+  | { view: 'overview'; search: string }
   | { view: 'history'; search: string }
   | { view: 'repositories'; search: string }
   | { view: 'releases'; search: string }
@@ -65,7 +65,7 @@ export interface CommitOrigin {
   commitFrom: string
 }
 
-export type Origin = 'dashboard' | 'history' | AttestationOrigin | CommitOrigin
+export type Origin = 'history' | AttestationOrigin | CommitOrigin
 
 function commitOriginView(path: string) {
   const { view } = routeFor(path)
@@ -76,7 +76,7 @@ function commitOriginView(path: string) {
 
 function originOf(state: unknown): Origin | undefined {
   const origin = (state as { origin?: unknown } | null)?.origin
-  if (origin === 'dashboard' || origin === 'history') {
+  if (origin === 'history') {
     return origin
   }
   const commitFrom = (origin as Partial<CommitOrigin> | null)?.commitFrom
@@ -257,7 +257,7 @@ export function commitPath(repository: string, commit: string) {
 }
 
 export const routePatterns = {
-  dashboard: '/',
+  overview: '/overview',
   history: '/attestations',
   repositories: '/repositories',
   releases: '/releases',
@@ -285,14 +285,9 @@ export const routePatterns = {
 
 const searchViews = new Map<
   string,
-  | 'dashboard'
-  | 'history'
-  | 'repositories'
-  | 'releases'
-  | 'deployments'
-  | 'rules'
+  'overview' | 'history' | 'repositories' | 'releases' | 'deployments' | 'rules'
 >([
-  [routePatterns.dashboard, 'dashboard'],
+  [routePatterns.overview, 'overview'],
   [routePatterns.history, 'history'],
   [routePatterns.repositories, 'repositories'],
   [routePatterns.releases, 'releases'],
@@ -522,16 +517,21 @@ export function replacedListParameters(
   return params
 }
 
-function normalizeRepositoryList() {
+/** Replaces the addresses of earlier releases: `/` by the overview with its scope, and the old list filters. */
+function normalizeAddress() {
   const url = new URL(window.location.href)
-  const replaced =
-    url.pathname === routePatterns.repositories
-      ? replacedListParameters(url.search)
-      : undefined
-  if (replaced === undefined) {
+  if (url.pathname === '/') {
+    url.pathname = routePatterns.overview
+    url.searchParams.delete('status')
+  } else if (url.pathname === routePatterns.repositories) {
+    const replaced = replacedListParameters(url.search)
+    if (replaced === undefined) {
+      return
+    }
+    url.search = replaced.toString()
+  } else {
     return
   }
-  url.search = replaced.toString()
   window.history.replaceState(window.history.state, '', url)
 }
 
@@ -598,7 +598,7 @@ export class Router {
   private readonly traverse = () => this.pop(true)
 
   private pop(traversal: boolean) {
-    normalizeRepositoryList()
+    normalizeAddress()
     this.navigate(
       window.location.pathname + window.location.search,
       originOf(window.history.state),
@@ -643,10 +643,7 @@ export class Router {
     const from = window.location.pathname + window.location.search
     const current = routeFor(from).view
     const next = routeFor(target).view
-    if (
-      next === 'detail' &&
-      (current === 'dashboard' || current === 'history')
-    ) {
+    if (next === 'detail' && current === 'history') {
       return { origin: current }
     }
     if (next === 'commit' && commitOriginView(from)) {

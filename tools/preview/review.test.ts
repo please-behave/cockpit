@@ -415,10 +415,6 @@ test('volume inventory skips styles and controls in omitted rows and samples acr
 test('only labels the deliberate fixture responses as expected', () => {
   const identity = '?source=github.com%2Fplease-behave%2Frules&path='
   const expected = [
-    [
-      '/v1/releases/latest?limit=10&preview=dashboard-activity-failed',
-      'Failed dashboard activity read',
-    ],
     ['/v1/attestations?preview=error', 'Attestation list error'],
     [`/v1/rules/detail${identity}checks%2Fmissing&id=missing`, 'Missing rule'],
     [

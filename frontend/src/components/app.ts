@@ -3,7 +3,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { addressChanged, type ScopeChange } from '../scope'
 import { type Origin, type Route, Router, routeFor } from '../views/router'
 import '../views/commit'
-import '../views/dashboard'
+import '../views/overview'
 import '../views/detail'
 import '../views/glossary'
 import '../views/deployments'
@@ -113,8 +113,8 @@ export class CockpitApp extends LitElement {
 
   private view(route: Route) {
     switch (route.view) {
-      case 'dashboard':
-        return html`<pb-dashboard .search=${route.search}></pb-dashboard>`
+      case 'overview':
+        return html`<pb-overview></pb-overview>`
       case 'history':
         return (
           this.restored ??
@@ -191,7 +191,7 @@ export class CockpitApp extends LitElement {
     if (route.view === 'rule' || route.view === 'rule-set') {
       key = `${route.view}?${route.search}`
     } else if (
-      route.view === 'dashboard' ||
+      route.view === 'overview' ||
       route.view === 'history' ||
       route.view === 'releases' ||
       route.view === 'repositories' ||

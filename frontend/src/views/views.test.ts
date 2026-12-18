@@ -14,7 +14,7 @@ import type { RelativeTime } from '../components/pb-relative-time'
 import type { StatusPill } from '../components/pb-status-pill'
 import type { Tooltip } from '../components/pb-tooltip'
 import { DetailView } from './detail'
-import './dashboard'
+import './overview'
 
 vi.mock(import('../api/client'), async (original) => ({
   ...(await original()),
@@ -150,7 +150,7 @@ test.each(['light', 'dark'])(
     await vi.waitFor(() => expect(root.activeElement?.textContent).toBe(name))
     expect(detail).toHaveBeenCalledWith(value.id, expect.any(AbortSignal))
     expect(document.title).toBe(`${name} | Please Behave`)
-    expect(root.querySelector('a')?.getAttribute('href')).toBe('/')
+    expect(root.querySelector('a')?.getAttribute('href')).toBe('/overview')
     expect(root.textContent).not.toContain('Verification shows whether')
     expect(root.querySelector('img, script')).toBeNull()
 
@@ -760,8 +760,7 @@ test('detail reports loading and cancels work on disposal', async () => {
 
 // @verifies REQ-0010.
 test.each([
-  [undefined, 'Back to dashboard', '/', true],
-  ['dashboard', 'Back to dashboard', '/', false],
+  [undefined, 'Back to overview', '/overview', true],
   ['history', 'Back to attestations', '/attestations', false],
 ] as const)(
   'detail opened from %s offers "%s"',

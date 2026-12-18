@@ -26,7 +26,7 @@ the `reasons` (Rule Set and outcome) of each required set that is not met; a
 waived set also carries its `reason` and `expires` date and is no finding. An
 entry may also carry `policy_next`, the next change of that summary with its
 `date`, `outcome` and `reasons`, also when `policy` is `null`; the repository
-page hints at it under REQ-0019. The Cockpit preserves both unchanged and does
+page hints at it under REQ-0042. The Cockpit preserves both unchanged and does
 not compute them (why:DEC-0045). An entry may carry `since`, the time since which its status holds, or `null` when
 the ledger's history has no interval for it; the Cockpit shows it as given. The
 optional `include_archived` query

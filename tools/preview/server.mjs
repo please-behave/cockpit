@@ -51,8 +51,6 @@ const types = {
 }
 const pages = new Map([
   ['/sign-in', 'sign-in.html'],
-  ['/preview/repository-map', 'repository-map-preview.html'],
-  ['/preview/needs-attention', 'needs-attention-preview.html'],
   ['/preview/status-pill', 'status-pill-preview.html'],
   ['/preview/charts', 'charts-preview.html'],
 ])
@@ -89,13 +87,6 @@ const volumeParameters = [
   'attestations',
   'delay',
 ]
-const dashboardReads = new Set([
-  '/v1/repositories/overview',
-  '/v1/attestations',
-  '/v1/releases/latest',
-  '/v1/deployments',
-])
-
 // A detail page takes no preview parameter, so these repositories select the fixture that holds them.
 const cappedOnlyRepositories = new Set(['github.com/acme/lenient-overdue'])
 
@@ -116,12 +107,11 @@ function selectPreviewFixture(url, referer) {
     return
   }
   const preview = referrer.searchParams.get('preview')
-  const dashboard =
-    referrer.pathname === '/' && dashboardReads.has(url.pathname)
+  const reads = url.pathname === '/v1/repositories/overview'
+  const overview = referrer.pathname === '/overview' && reads
   const repositoryList =
-    ['/repositories', '/policies'].includes(referrer.pathname) &&
-    url.pathname === '/v1/repositories/overview'
-  if (preview && (dashboard || (repositoryList && preview !== 'volume'))) {
+    ['/repositories', '/policies'].includes(referrer.pathname) && reads
+  if (preview && (overview || (repositoryList && preview !== 'volume'))) {
     url.searchParams.set('preview', preview)
     return
   }

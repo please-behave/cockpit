@@ -84,7 +84,7 @@ description: >-
   without reasons and one with reasons, the former lists all of its reasons,
   so the address keeps every repository they named. An address with one
   organization filter value is replaced by the same address with org, and
-  several values are dropped. The dashboard links the list with these
+  several values are dropped. The overview of REQ-0019 links the list with these
   parameters. The view explains an empty overview, an empty filtered result
   and a failed read.
 rationale: Viewers can find a repository and its latest activity directly from the main navigation.

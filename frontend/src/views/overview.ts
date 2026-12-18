@@ -1,0 +1,252 @@
+import { css, html, nothing, type CSSResult } from 'lit'
+import {
+  repositoryOverview,
+  type RepositoryOverview,
+  type RepositoryOverviewEntry,
+} from '../api/client'
+import '../components/pb-empty-state'
+import '../components/pb-icon'
+import '../components/pb-relative-time'
+import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
+import '../components/pb-state-counts'
+import { compareText } from '../repository-health'
+import {
+  type RepositoryState,
+  repositoryState,
+  repositoryStates,
+  type StateReason,
+  type StateVerdict,
+  stateCounts,
+} from '../repository-state'
+import {
+  applyDefaultScope,
+  effectiveScope,
+  inScope,
+  scoped,
+  watchScope,
+} from '../scope'
+import { CockpitView } from './cockpit-view'
+import { type Counts, verdict } from './overview-verdict'
+import { reasonMarkup } from './repositories'
+import { repositoryListPath, repositoryPath } from './router'
+
+const toFixRows = 10
+
+/** The reasons of Not checked in the order the overview lists them, each in its general form. */
+const notCheckedReasons = [
+  ['never', 'Never set up'],
+  ['unchecked', 'Latest commit not checked for too long'],
+  ['not-synced', 'Repository list out of date'],
+  ['no-commit', 'No commit observed yet'],
+] as const satisfies readonly (readonly [StateReason, string])[]
+
+interface Judged {
+  entry: RepositoryOverviewEntry
+  state: StateVerdict
+}
+
+const stateHref = (state: RepositoryState, reason?: StateReason) =>
+  repositoryListPath({ s: [state], ...(reason ? { reason: [reason] } : {}) })
+
+/** Rows with a since first, oldest first; the others by name. */
+function compareToFix(left: Judged, right: Judged) {
+  const [a, b] = [left.state.since, right.state.since]
+  if (a && b && a !== b) {
+    return Date.parse(a) - Date.parse(b)
+  }
+  if (Boolean(a) !== Boolean(b)) {
+    return a ? -1 : 1
+  }
+  return compareText(left.entry.repository, right.entry.repository)
+}
+
+/** The answer to "is everything in order, and if not, what": a verdict, the four numbers and the lists behind them. */
+export class OverviewView extends CockpitView<RepositoryOverview> {
+  static override styles = [
+    CockpitView.styles as CSSResult,
+    css`
+      @layer components {
+        .overview {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--space-6);
+        }
+
+        section > h2 { margin-block: 0 var(--space-2); }
+        p { margin-block: 0; }
+
+        ul.rows {
+          display: grid;
+          gap: var(--space-2);
+          margin: 0 0 var(--space-2);
+          padding: 0;
+          list-style: none;
+        }
+
+        ul.rows > li {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0 var(--space-2);
+          min-inline-size: 0;
+          overflow-wrap: anywhere;
+        }
+
+        .sync-stale {
+          display: flex;
+          align-items: baseline;
+          gap: var(--space-2);
+          padding: var(--space-1) var(--space-2);
+          border-inline-start: var(--space-1) solid var(--status-warning);
+        }
+      }
+    `,
+  ]
+
+  private unwatchScope?: () => void
+
+  protected override readonly refreshable = true
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.unwatchScope = watchScope(() => this.requestUpdate())
+  }
+
+  override disconnectedCallback() {
+    this.unwatchScope?.()
+    super.disconnectedCallback()
+  }
+
+  protected override async read(
+    signal: AbortSignal,
+  ): Promise<RepositoryOverview> {
+    const overview = await repositoryOverview(signal)
+    applyDefaultScope(this, overview.repositories)
+    return overview
+  }
+
+  protected override heading() {
+    return 'Overview'
+  }
+
+  protected override get headingVisible() {
+    return false
+  }
+
+  private syncNotice({ completed_at, stale }: RepositoryOverview['heartbeat']) {
+    if (!completed_at) {
+      return html`<p class="meta">The repository list has not been synced yet.</p>`
+    }
+    if (!stale) {
+      return nothing
+    }
+    return html`<div class="sync-stale">
+      <pb-icon name="warning"></pb-icon>
+      <div>
+        <strong>States may be outdated</strong>
+        <div class="meta">Repository list synced <pb-relative-time .value=${completed_at}></pb-relative-time> · stale</div>
+      </div>
+    </div>`
+  }
+
+  private toFix(judged: readonly Judged[], count: number) {
+    const rows = judged
+      .filter(({ state }) => state.state === 'to-fix')
+      .sort(compareToFix)
+      .slice(0, toFixRows)
+    return html`<section aria-labelledby="to-fix">
+      <h2 id="to-fix">To fix</h2>
+      ${
+        count === 0
+          ? html`<p class="muted">Nothing to fix.</p>`
+          : html`<ul class="rows">${rows.map(
+              ({ entry, state }) => html`<li>
+                <a data-route href=${scoped(repositoryPath(entry.repository))}>${entry.repository}</a>
+                <span>${reasonMarkup(state)}</span>
+              </li>`,
+            )}</ul>
+            <p><a data-route href=${scoped(stateHref('to-fix'))}>All ${count} to fix</a></p>
+            <p class="muted">Since when a requirement is unmet is on the repository page.</p>`
+      }
+    </section>`
+  }
+
+  private notChecked(judged: readonly Judged[]) {
+    const counts = new Map<StateReason, number>()
+    for (const { state } of judged) {
+      if (state.state === 'not-checked' && state.reason) {
+        counts.set(state.reason, (counts.get(state.reason) ?? 0) + 1)
+      }
+    }
+    const rows = notCheckedReasons.filter(([reason]) => counts.has(reason))
+    return html`<section aria-labelledby="not-checked">
+      <h2 id="not-checked">Not checked</h2>
+      ${
+        rows.length === 0
+          ? html`<p class="muted">Every repository is checked.</p>`
+          : html`<ul class="rows">${rows.map(
+              ([reason, label]) => html`<li>
+                <span>${label}</span>
+                <a data-route href=${scoped(stateHref('not-checked', reason))}
+                  aria-label=${`${counts.get(reason)} ${label}`}>${counts.get(reason)}</a>
+              </li>`,
+            )}</ul>`
+      }
+    </section>`
+  }
+
+  private exempt(judged: readonly Judged[], count: number) {
+    if (count === 0) {
+      return html`<p class="muted">No repository is exempt.</p>`
+    }
+    const of = (reason: StateReason) =>
+      judged.filter(({ state }) => state.reason === reason).length
+    const parts = (['ignored', 'lenient'] as const)
+      .map((reason) => [reason, of(reason)] as const)
+      .filter(([, number]) => number > 0)
+    const part = ([reason, number]: readonly [StateReason, number]) =>
+      html`<a data-route href=${scoped(stateHref('exempt', reason))}>${number}</a> ${reason}`
+    return html`<p><a data-route href=${scoped(stateHref('exempt'))}>${count} exempt</a>: ${parts.map(
+      (entry, index) => html`${index > 0 ? ', ' : ''}${part(entry)}`,
+    )}</p>`
+  }
+
+  protected override content(data?: RepositoryOverview) {
+    if (!data) {
+      return html``
+    }
+    const scope = effectiveScope(data.repositories)
+    const organizations = organizationsIn(data.repositories)
+    const now = new Date()
+    const judged = data.repositories
+      .filter((entry) => inScope(entry, scope))
+      .flatMap((entry) => {
+        const state = repositoryState(entry, now)
+        return state ? [{ entry, state }] : []
+      })
+    const switcher = html`<pb-scope-switch .scope=${scope} .organizations=${organizations}></pb-scope-switch>`
+    if (judged.length === 0) {
+      return html`<div class="overview">
+        ${switcher}
+        ${this.syncNotice(data.heartbeat)}
+        ${scopeEmptyState(this, scope, organizations, 'The ledger has no repositories to show.')}
+      </div>`
+    }
+    const counts: Counts = stateCounts(judged.map(({ entry }) => entry))
+    const hrefs = Object.fromEntries(
+      repositoryStates.map((state) => [state, stateHref(state)]),
+    ) as Record<RepositoryState, string>
+    return html`<div class="overview">
+      ${switcher}
+      <div>
+        <p class="verdict">${verdict(counts)}</p>
+        ${this.syncNotice(data.heartbeat)}
+      </div>
+      <pb-state-counts .counts=${counts} .hrefs=${hrefs}></pb-state-counts>
+      ${this.toFix(judged, counts['to-fix'])}
+      ${this.notChecked(judged)}
+      ${this.exempt(judged, counts.exempt)}
+    </div>`
+  }
+}
+
+customElements.define('pb-overview', OverviewView)

@@ -10,10 +10,7 @@ import type { DataTable } from '../components/pb-data-table'
 import type { FilterChange } from '../components/filter-state'
 import type { FilterBar } from '../components/pb-filter-bar'
 import type { OptionGroup } from '../components/pb-option-group'
-import type { ScopeSwitch } from '../components/pb-scope-switch'
 import type { RelativeTime } from '../components/pb-relative-time'
-import { NeedsAttention } from '../components/pb-needs-attention'
-import { RepositoryMap } from '../components/pb-repository-map'
 import { ownerName } from '../components/pb-short-name'
 import type { Presets } from '../components/pb-presets'
 import type { StatusPill } from '../components/pb-status-pill'
@@ -373,11 +370,16 @@ async function listed(
   return { view, names, overview }
 }
 
-const cappedOverview = respond(
-  `${fixtureTargets.repositoryOverview}?preview=dashboard-capped&include_archived=true`,
-)!.body as RepositoryOverview
-const monitored = cappedOverview.repositories.filter(
-  ({ archived, monitoring }) => !archived && monitoring !== 'ignored',
+// @verifies REQ-0019, REQ-0039.
+test.each(repositoryStates)(
+  'the overview number of %s opens a list with exactly that count',
+  async (state) => {
+    const { names, overview } = await listed(`?s=${state}&mine=0`)
+    const unarchived = overview.repositories.filter(({ archived }) => !archived)
+    await vi.waitFor(() =>
+      expect(names()).toHaveLength(stateCounts(unarchived)[state]),
+    )
+  },
 )
 
 /** The names the list shows for a query of the new filter keys, derived from the states. */
@@ -408,66 +410,6 @@ function expectedNames(overview: RepositoryOverview, search: string): string[] {
     .map(({ repository }) => repository)
     .toSorted()
 }
-
-// @verifies REQ-0039, REQ-0065.
-test('opens the full attention set from the overflow link with the states that need attention', async () => {
-  const widget = new NeedsAttention()
-  widget.repositories = monitored
-  document.body.append(widget)
-  await widget.updateComplete
-  const link = widget.shadowRoot!.querySelector<HTMLAnchorElement>('p > a')!
-  const { search } = new URL(link.href)
-  expect(search).toBe('?s=to-fix&s=not-checked')
-  const { names } = await listed(search, cappedOverview)
-  expect(names().toSorted()).toEqual(expectedNames(cappedOverview, search))
-  for (const suffix of ['lenient-fail', 'lenient-error', 'lenient-never']) {
-    expect(names()).toContain(`github.com/acme/${suffix}`)
-  }
-})
-
-test.each([undefined, 'passed'] as const)(
-  'opens the full map sets with health selection %s',
-  async (health) => {
-    const map = new RepositoryMap()
-    map.repositories = monitored
-    if (health) {
-      map.filter = health
-    }
-    document.body.append(map)
-    await map.updateComplete
-    const root = map.shadowRoot!
-    const mapLink = root.querySelector<HTMLAnchorElement>('pb-widget > p > a')!
-    const section = [...root.querySelectorAll('section')].find(
-      (element) => element.querySelector('h3')?.textContent === 'acme',
-    )!
-    const sectionLink = section.querySelector<HTMLAnchorElement>('p > a')!
-    for (const link of [mapLink, sectionLink]) {
-      const { search } = new URL(link.href)
-      expect(search).toContain(health ? 's=in-order' : 'mon=full&mon=lenient')
-      const { view, names } = await listed(search, cappedOverview)
-      expect(names().toSorted()).toEqual(expectedNames(cappedOverview, search))
-      expect(names()).toContain('github.com/acme/lenient-pending')
-      expect(names().includes('github.com/acme/lenient-overdue')).toBe(
-        health === undefined,
-      )
-      const scope =
-        view.shadowRoot!.querySelector<ScopeSwitch>('pb-scope-switch')!
-      expect(scope.organizations).toEqual(
-        [
-          ...new Set(
-            cappedOverview.repositories.map(({ repository }) =>
-              ownerName(repository),
-            ),
-          ),
-        ].toSorted(),
-      )
-      expect(new URL(link.href).searchParams.get('org')).toBe(
-        link === sectionLink ? 'acme' : null,
-      )
-      view.remove()
-    }
-  },
-)
 
 // @verifies REQ-0039.
 test.each([

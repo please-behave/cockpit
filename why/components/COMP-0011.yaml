@@ -11,7 +11,7 @@ scope:
   - "Shows the required Rule Sets and announced stages of a repository."
   - "Shows the compliance per policy assignment of an organization."
 out_of_scope:
-  - description: "Dashboard overview of repositories."
+  - description: "Overview of the repositories."
     owner: COMP-0009
 must_not:
   - "Show an unrecorded release as linked."

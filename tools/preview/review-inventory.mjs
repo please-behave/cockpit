@@ -89,12 +89,6 @@ function form(element) {
   ) {
     return ['Outcomes', 'Status pill']
   }
-  if (
-    element.matches('.status, .health') &&
-    element.getRootNode().host?.matches('pb-needs-attention, pb-repo-chip')
-  ) {
-    return ['Outcomes', 'Repository health']
-  }
   if (element.matches('pb-badge')) {
     return ['Classifications', element.getAttribute('tone') ?? 'Plain badge']
   }

@@ -6,7 +6,6 @@ import {
   requiredSetFixtures,
 } from './fixtures/policies.mjs'
 import {
-  activityPreview,
   previewLists,
   refreshReads,
   volumeResponse,
@@ -18,7 +17,6 @@ import {
   json,
   longName,
   longOwner,
-  markup,
   matchesIdentity,
   sha,
   uuid,
@@ -27,11 +25,8 @@ import {
   archivedRepository,
   dashboardOverviews,
   organizationOverviews,
-  repositoryEntry,
-  repositoryFixtures,
   repositoryOverview,
   unpolicedAdministeredRepository,
-  withoutPolicyFinding,
 } from './fixtures/repositories.mjs'
 import { volumeRequest } from './volume.mjs'
 import {
@@ -124,64 +119,6 @@ function overviewFixtureResponse(searchParams) {
   }
   if (Object.hasOwn(organizationOverviews, preview)) {
     return overviewResponse(searchParams, organizationOverviews[preview])
-  }
-  if (searchParams.get('preview') === 'repository-map') {
-    const longRepository = repositoryEntry(
-      [
-        `github.com/acme/${'long-repository-name-'.repeat(10)}map`,
-        'current',
-        'PASS',
-      ],
-      repositoryFixtures.length,
-    )
-    const markupOwner = repositoryEntry(
-      [`github.com/${markup}/gadget`, 'unknown'],
-      repositoryFixtures.length + 1,
-    )
-    return overviewResponse(searchParams, {
-      ...repositoryOverview,
-      repositories: [
-        ...repositoryOverview.repositories,
-        longRepository,
-        markupOwner,
-      ],
-    })
-  }
-  if (searchParams.get('preview') === 'needs-attention') {
-    const longRepository = repositoryEntry(
-      [
-        `github.com/acme/${'long-repository-name-'.repeat(10)}unknown`,
-        'unknown',
-      ],
-      repositoryFixtures.length,
-    )
-    return overviewResponse(searchParams, {
-      ...repositoryOverview,
-      repositories: [...repositoryOverview.repositories, longRepository],
-    })
-  }
-  if (searchParams.get('preview') === 'needs-attention-clear') {
-    return overviewResponse(searchParams, {
-      ...repositoryOverview,
-      repositories: repositoryOverview.repositories.filter(
-        (entry) =>
-          withoutPolicyFinding(entry) &&
-          entry.latest_check?.overall === 'PASS' &&
-          (entry.state === 'current' || entry.state === 'pending'),
-      ),
-    })
-  }
-  if (searchParams.get('preview') === 'stat-tiles') {
-    return overviewResponse(searchParams, {
-      ...repositoryOverview,
-      repositories: repositoryOverview.repositories.filter(
-        (entry) =>
-          !(
-            entry.state === 'overdue' &&
-            entry.overdue_step < entry.overdue_steps
-          ),
-      ),
-    })
   }
   return overviewResponse(searchParams, repositoryOverview)
 }
@@ -291,8 +228,7 @@ function fixtureResponse(url) {
   const { pathname, searchParams } = url
   const preview =
     previewListResponse(pathname, searchParams) ??
-    volumeFixtureResponse(pathname, searchParams) ??
-    activityPreview(pathname, searchParams)
+    volumeFixtureResponse(pathname, searchParams)
   if (preview) {
     return preview
   }
@@ -314,7 +250,6 @@ export const fixtureTargets = {
       `/v1/attestations/newest-by-point?${new URLSearchParams({ repository })}`,
   ),
   repositoryOverview: '/v1/repositories/overview',
-  repositoryMap: '/v1/repositories/overview?preview=repository-map',
   completedRuleSets: '/v1/repositories/completed-rule-sets',
   repositoryPolicies: Object.keys(requiredSetFixtures).map(
     (repository) =>

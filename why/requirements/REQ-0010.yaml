@@ -17,7 +17,7 @@ description: >-
   results. Reported shows the relative time with the exact local time in a
   popup. Each label sits above its value.
   The facts sit side by side and wrap on narrow screens. Long values wrap within the available
-  width. Both commits use the same link target rules as the dashboard and
+  width. Both commits use the same link target rules as the
   attestation history. The repository reference follows REQ-0017.
   It follows REQ-0015 and shows a table of results with their kinds, statuses
   and verification. In reported binding order, each Rule Set group has a
@@ -46,11 +46,10 @@ description: >-
   shortened. Popups open on hover,
   keyboard focus and tap, stay open while hovered or while focus is inside,
   and leave the detail links reachable. A link at the top returns to the
-  dashboard or the attestations page, whichever the viewer opened the detail
-  from. The router keeps that origin in the navigation
+  attestations page when the viewer opened the detail from it. The router keeps that origin in the navigation
   state of the history entry, so it survives a reload, and the link goes back
   through the browser history like the browser's back button. A directly
-  opened detail links to the dashboard. An unknown attestation or malformed
+  opened detail links to the overview of REQ-0019. An unknown attestation or malformed
   identifier has its own error state.
 rationale: >-
   Viewers can inspect the outcomes that make up an attestation and distinguish

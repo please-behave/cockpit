@@ -1,0 +1,29 @@
+id: DEC-0033
+name: The Overview Answers with a Verdict and Lists, Not with a Map
+context: >-
+  The dashboard showed health tiles, Needs attention, a map with one chip per
+  repository and a merged feed of the newest attestations, releases and
+  deployments. It stated no verdict, counted a repository that never reported
+  as failed, and the map and the feed answered no question a viewer brings to
+  the first page: is everything in order, and if not, what needs doing. The
+  four states of a repository with their reasons now give that answer from the
+  repository overview alone.
+decision: >-
+  The first page is the overview. It states one verdict sentence from the four
+  state counts, shows the four numbers each linking to the repository list,
+  lists up to ten repositories to fix and the reasons repositories are not
+  checked, and sums up the exempt ones. It reads only the repository overview.
+  The map, Needs attention, the activity feed and the health tiles end.
+rationale: >-
+  A verdict with numbers that open their lists answers the question in one
+  sentence and leads to the repositories behind it. A map of every repository
+  grows with the inventory without saying which one matters, and the feed of
+  newest records belongs to the evidence pages. One read keeps the page as
+  fast as the cached overview.
+supersedes:
+  - DEC-0010
+  - DEC-0012
+  - DEC-0016
+  - DEC-0017
+  - DEC-0018
+  - DEC-0020

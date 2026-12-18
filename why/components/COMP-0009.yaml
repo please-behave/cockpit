@@ -1,8 +1,8 @@
 id: COMP-0009
-name: Attestation and Dashboard Views
-purpose: "Shows reported attestations: the repository dashboard, the history and the details of attestations and commits."
+name: Attestation and Overview Views
+purpose: "Shows the overview of the repositories and reported attestations: the history and the details of attestations and commits."
 scope:
-  - "Lists the latest attestations and the repository dashboard with its refresh."
+  - "States the overview of the repositories with its verdict, numbers and lists, and lists the latest attestations, each with its refresh."
   - "Loads attestation history incrementally."
   - "Shows one attestation with its rules, verification and linked registered versions."
   - "Shows the attestations and results associated with a commit and the pushes that sent it out."
@@ -17,26 +17,21 @@ must_not:
   - "Show a status other than the one reported."
   - "Modify reported values before display."
 files:
-  - frontend/src/activity.ts
-  - frontend/src/components/pb-activity-feed.ts
-  - frontend/src/components/pb-needs-attention.ts
   - frontend/src/components/pb-refresh-status.ts
-  - frontend/src/components/pb-repository-map.ts
-  - frontend/src/components/repository-summary.ts
-  - frontend/src/needs-attention-preview.ts
   - frontend/src/refresh-interval.ts
   - frontend/src/reported-attestation.ts
   - frontend/src/scope.ts
   - frontend/src/components/pb-scope-switch.ts
+  - frontend/src/components/pb-state-counts.ts
   - frontend/src/repository-health.ts
-  - frontend/src/repository-map-preview.ts
   - frontend/src/views/cockpit-view.ts
   - frontend/src/views/attestation-results.ts
   - frontend/src/views/commit-pushes.ts
   - frontend/src/views/commit.ts
-  - frontend/src/views/dashboard.ts
   - frontend/src/views/detail.ts
   - frontend/src/views/history.ts
+  - frontend/src/views/overview.ts
+  - frontend/src/views/overview-verdict.ts
 depends_on:
   - COMP-0005
   - COMP-0006
@@ -57,7 +52,6 @@ requirements:
   - REQ-0022
   - REQ-0024
   - REQ-0027
-  - REQ-0028
   - REQ-0037
   - REQ-0046
   - REQ-0062

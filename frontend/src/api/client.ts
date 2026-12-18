@@ -720,28 +720,6 @@ export function attestationPage(
   return read(`/v1/attestations${suffix}`, signal, 'invalid_query')
 }
 
-export function newestReleases(
-  limit: number,
-  signal: AbortSignal,
-): Promise<ReleaseSummary[]> {
-  return read(
-    `/v1/releases/latest?${new URLSearchParams({ limit: String(limit) })}`,
-    signal,
-    'invalid_query',
-  )
-}
-
-export function newestDeployments(
-  limit: number,
-  signal: AbortSignal,
-): Promise<Deployment[]> {
-  return read(
-    `/v1/deployments?${new URLSearchParams({ limit: String(limit) })}`,
-    signal,
-    'invalid_query',
-  )
-}
-
 const pageSize = 100
 
 async function readPages<T>(

@@ -4,11 +4,8 @@ import { fixtureTargets, respond } from '../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview, RepositoryOverviewEntry } from './api/client'
 import type { CalendarDate } from './components/pb-date'
 import {
-  dashboardHealth,
-  hasPolicyFinding,
   healthExplanation,
   isException,
-  policyFinding,
   policyChipDetail,
   policyChipValue,
   suppressedFinding,
@@ -18,6 +15,18 @@ import {
   type RepositoryHealth,
 } from './repository-health'
 import { fullDateIn } from '../../tools/preview/fixture-days.mjs'
+
+/** The health the repository page shows, with a suppressed finding apart. */
+const dashboardHealth = (item: RepositoryOverviewEntry) =>
+  isException(item) ? 'exception' : repositoryHealth(item)
+
+/** The policy reason of the Health detail, empty without a policy finding. */
+const policyFinding = (item: RepositoryOverviewEntry) => {
+  const explanation = healthExplanation(item)
+  return explanation.startsWith('Policy: ') ? explanation.slice(0, -1) : ''
+}
+const hasPolicyFinding = (item: RepositoryOverviewEntry) =>
+  policyFinding(item) !== ''
 
 const overview = respond(fixtureTargets.repositoryOverview)!
   .body as RepositoryOverview
@@ -29,7 +38,7 @@ const verdicts = ['PASS', 'FAIL', 'ERROR', null] as const satisfies readonly (
   | null
 )[]
 
-// @verifies REQ-0019. The expected health columns follow the verdict order above.
+// @verifies REQ-0042. The expected health columns follow the verdict order above.
 const healthCases = [
   ['unknown', null, 'not-run', 'not-run', 'not-run', 'not-run'],
   ['never_integrated', null, 'failed', 'failed', 'failed', 'failed'],
@@ -83,7 +92,7 @@ test('labels every repository state', () => {
   })
 })
 
-// @verifies REQ-0019.
+// @verifies REQ-0042.
 test.each([
   ['unknown', 'not-run'],
   ['never_integrated', 'failed'],
@@ -119,7 +128,7 @@ test('keeps a reported failure of a lenient overdue repository a finding', () =>
   ).toBe('failed')
 })
 
-// @verifies REQ-0042. Each reason follows the derivation of REQ-0019 in the order it decides.
+// @verifies REQ-0042. Each reason follows the derivation in the order it decides.
 test.each([
   ['unknown', null, 'PASS', stateExplanations.unknown],
   ['never_integrated', null, null, stateExplanations.never_integrated],
@@ -159,7 +168,7 @@ test.each([
   },
 )
 
-// @verifies REQ-0019. Only a lenient head that is overdue without a failing verdict is an exception.
+// @verifies REQ-0042. Only a lenient head that is overdue without a failing verdict is an exception.
 test('counts only a lenient overdue head without a failing verdict as an exception', () => {
   const capped = respond(
     `${fixtureTargets.repositoryOverview}?preview=dashboard-capped`,
@@ -190,7 +199,7 @@ const policyEntry = (name: string) =>
     repository.endsWith(`/policy-${name}`),
   )!
 
-// @verifies REQ-0019. A policy outcome other than met is a finding that no monitoring mode suppresses.
+// @verifies REQ-0042. A policy outcome other than met is a finding that no monitoring mode suppresses.
 test.each([
   ['met', 'passed', undefined],
   ['missing', 'failed', 'Policy: security missing'],
@@ -198,14 +207,15 @@ test.each([
   ['failing', 'failed', 'Policy: baseline failing'],
   ['no-evidence', 'failed', 'Policy: security no evidence'],
 ] as const)('counts the %s policy outcome as %s', (name, expected, finding) => {
-  const policy = policyEntry(name)
+  // A current head leaves the policy summary as the only possible finding.
+  const policy = { ...policyEntry(name), state: 'current' as const }
   expect(repositoryHealth(policy)).toBe(expected)
   expect(dashboardHealth(policy)).toBe(expected)
   expect(hasPolicyFinding(policy)).toBe(finding !== undefined)
   expect(policyFinding(policy)).toBe(finding ?? '')
 })
 
-// @verifies REQ-0019. A waived Rule Set is no finding, but another unmet set still is.
+// @verifies REQ-0042. A waived Rule Set is no finding, but another unmet set still is.
 test('counts a waived policy outcome as no finding', () => {
   const waived = policyEntry('waived')
   expect(waived.policy?.reasons.map(({ outcome }) => outcome)).toEqual([
@@ -274,7 +284,7 @@ async function hinted(changed: RepositoryOverviewEntry) {
 const inDays = (days: number) =>
   new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
 
-// @verifies REQ-0019. A hint is no finding: health and the policy state stay as they are.
+// @verifies REQ-0042. A hint is no finding: health and the policy state stay as they are.
 test.each([
   [
     'stage-soon',
@@ -295,7 +305,7 @@ test.each([
   expect(hasPolicyFinding(fixture)).toBe(false)
 })
 
-// @verifies REQ-0019. The window covers 30\u00a0days after today, UTC.
+// @verifies REQ-0042. The window covers 30\u00a0days after today, UTC.
 test.each([
   [-1, false],
   [0, true],
@@ -317,7 +327,7 @@ test.each([
   ).toBe(isHinted)
 })
 
-// @verifies REQ-0019. A waived set is no reason and a waived outcome is no hint.
+// @verifies REQ-0042. A waived set is no reason and a waived outcome is no hint.
 test('hints at no change that is waived or lists no unmet set', async () => {
   const next = {
     date: inDays(5),
@@ -346,7 +356,7 @@ const upcoming = {
   reasons: [unmet],
 }
 
-// @verifies REQ-0042, REQ-0019. First match wins: Not met, At risk, Waived, Met, None.
+// @verifies REQ-0042. First match wins: Not met, At risk, Waived, Met, None.
 test.each([
   [
     'not-met over at-risk',
@@ -403,7 +413,7 @@ test.each([
   expect(policyChipDetail(changed, new Date())).not.toBe('')
 })
 
-// @verifies REQ-0042, REQ-0019. The chip changes no health.
+// @verifies REQ-0042. The chip changes no health.
 test('leaves the health of an at-risk repository as it is', () => {
   const changed = { ...entry, policy: null, policy_next: upcoming }
   expect(policyChipValue(changed, new Date())).toBe('at-risk')

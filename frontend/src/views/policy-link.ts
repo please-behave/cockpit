@@ -9,7 +9,7 @@ function linksPolicies(entry: RepositoryOverviewEntry) {
 }
 
 /** The policies page paths to link, keyed to the host of their owner, from every overview entry. */
-export function linkedPolicyPaths(entries: readonly RepositoryOverviewEntry[]) {
+function linkedPolicyPaths(entries: readonly RepositoryOverviewEntry[]) {
   const paths = new Map<string, string>()
   for (const entry of entries) {
     const owner = repositoryOwner(entry.repository, entry.platform)

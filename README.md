@@ -96,7 +96,6 @@ repository health states, several execution points, verified and unverified
 results, rule versions, very long texts and markup.
 A running preview loads the fixtures and review cases again after a file in
 `tools/preview/` changes; a change to the frontend needs a new build.
-Open `/preview/repository-map` to exercise the repository map widget on its own.
 Open `/preview/charts` to see the shared chart components with typical, empty and dense data.
 The report fixtures count days from today: the history of their repositories begins 30 days
 ago, and their policy scope holds more violations than a report's timeline and table show.
@@ -237,7 +236,7 @@ connections from outside its network namespace, set it to `0.0.0.0:8080`.
 
 Open `/sign-in` to sign in with GitHub. See the
 [Cockpit guide](https://github.com/please-behave/docs/blob/main/src/cockpit.md)
-for the dashboard and evidence views.
+for the overview and evidence views.
 
 Browser clients can use the [session-protected JSON read API](why/contracts/browser/session.md).
 

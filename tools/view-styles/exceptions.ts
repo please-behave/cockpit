@@ -20,10 +20,10 @@ export const exceptions: Exception[] = [
       'The view base layer defines the heading scale that every view inherits.',
   },
   {
-    file: 'dashboard.ts',
+    file: 'overview.ts',
     selector: '.sync-stale',
     reason:
-      'The dashboard-specific stale sync notice uses a leading warning border.',
+      'The overview-specific stale sync notice uses a leading warning border.',
   },
 ]
 
