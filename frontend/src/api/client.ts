@@ -423,6 +423,26 @@ async function send(
   }
 }
 
+const freshSignals = new WeakSet<AbortSignal>()
+const readAges = new WeakMap<AbortSignal, number>()
+
+/** Makes the reads made with `signal` bypass the server's cache of REQ-0066. */
+export function readFresh(signal: AbortSignal): void {
+  freshSignals.add(signal)
+}
+
+/** The age in seconds of the oldest response read with `signal`, as the server's `Age` states it; zero without one. */
+export function readAge(signal: AbortSignal): number {
+  return readAges.get(signal) ?? 0
+}
+
+function recordAge(signal: AbortSignal, response: Response) {
+  const age = Number(response.headers.get('Age') ?? 0)
+  if (Number.isFinite(age) && age > readAge(signal)) {
+    readAges.set(signal, age)
+  }
+}
+
 async function read<T>(
   path: string,
   signal: AbortSignal,
@@ -432,7 +452,14 @@ async function read<T>(
     `${string}_not_found`
   > = 'attestation_not_found',
 ): Promise<T> {
-  const response = await send(path, signal, { badRequest, notFound })
+  const response = await send(path, signal, {
+    badRequest,
+    notFound,
+    ...(freshSignals.has(signal)
+      ? { init: { headers: { 'Cache-Control': 'no-cache' } } }
+      : {}),
+  })
+  recordAge(signal, response)
   return (await response.json()) as T
 }
 

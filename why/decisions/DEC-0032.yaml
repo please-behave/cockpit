@@ -1,0 +1,34 @@
+id: DEC-0032
+name: Cache Slow Viewer-Scoped Reads in the Server's Memory
+context: >-
+  The cockpit forwards every browser read to the ledger as it arrives. The
+  pages read the repository overview of CON-0014 on almost every view and
+  several history reports per page, and a report over a long period takes
+  seconds. The ledger scopes every read to the viewer, so two viewers can
+  receive different answers to the same request.
+decision: >-
+  The cockpit server keeps the validated responses of the repository overview
+  for 60 seconds and of the seven report reads for 15 minutes, in the memory of
+  one server instance, keyed by the viewer's immutable provider user ID, the
+  ledger path and the forwarded query, within a bound of 64 MiB that drops the
+  least recently used entries first. Nothing is stored and nothing is shared
+  between instances. Every other read is never cached. A request with
+  `Cache-Control: no-cache` reads the ledger and renews the entry, and a
+  viewer's successful write and sign-out drop that viewer's entries. Pages
+  show the age of the data they show. The cockpit accepts that a viewer who
+  loses access to a repository can still see sums that include it in a cached
+  report for up to 15 minutes and in its overview entry for up to 60 seconds;
+  single records are never cached, so no record is shown after access is lost.
+rationale: >-
+  The reads are per viewer and slow, and the server already holds the viewer's
+  identity and the validated bytes, so it can answer repeated reads without
+  asking the ledger again and without mixing viewers. Memory per instance needs
+  no new service, no dependency and no data at rest. A cache in the browser
+  was not taken: it is lost with every reload, is not shared between the tabs
+  of a viewer, and a response of a session-dependent read stays `no-store`. A
+  shared store such as Redis was not taken: it adds a service to run and
+  secure and keeps viewer-scoped data at rest, for a gain only with many
+  instances. The short lifetime of the overview keeps the state of the
+  repositories current, the longer one of the reports matches data that
+  changes by the day, and the Refresh control reads past the cache whenever a
+  viewer needs the newest data.

@@ -218,3 +218,18 @@ test('fills along the muted arrow arc inside one decorative icon', async () => {
   expect(button.querySelectorAll('svg')).toHaveLength(1)
   expect(button.querySelector('circle')).toBeNull()
 })
+
+// @verifies REQ-0020.
+test('offers no interval menu and no interval progress when the view refreshes only on demand', async () => {
+  const status = new RefreshStatus()
+  status.updatedAt = new Date()
+  status.interval = undefined
+  document.body.append(status)
+  await status.updateComplete
+  const root = status.shadowRoot!
+  expect(root.querySelector('button')?.getAttribute('aria-label')).toBe(
+    'Refresh',
+  )
+  expect(root.querySelector('select')).toBeNull()
+  expect(root.querySelector('.arc-progress')).toBeNull()
+})

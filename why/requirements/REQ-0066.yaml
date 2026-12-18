@@ -1,0 +1,26 @@
+id: REQ-0066
+name: Cached Overview and Report Reads
+area: operations
+description: >-
+  The cockpit server keeps successful responses that passed validation
+  (DEC-0023) as the bytes received, in the memory of one server instance: the
+  repository overview of CON-0014 for 60 seconds and each of the seven report
+  reads under /v1/reports/ for 15 minutes. Every other read, among them single
+  records and the run list, is never cached. The key is the immutable provider
+  user ID of the viewer, the ledger path and the query as forwarded, so a
+  viewer never receives an entry of another viewer. The bodies kept take at
+  most 64 MiB; when a new entry does not fit, the least recently used entries
+  go first. An expired entry is never served, and a failed or rejected read is
+  not kept. A request with `Cache-Control: no-cache` reads the ledger and
+  renews the entry. A successful write by a viewer (monitoring, policy
+  binding) drops all entries of that viewer before it answers, and so does
+  sign-out. A cached read answers with the `Age` header in seconds, `Age: 0`
+  when the ledger was just read. The browser client exposes the age of a read
+  and sends `Cache-Control: no-cache` only for a read started by the Refresh
+  control, never for the automatic refresh of REQ-0020.
+rationale: >-
+  Pages that read the overview on almost every view and reports that take
+  seconds answer from memory without showing a viewer anything the ledger did
+  not scope to them, and a viewer can still read the newest data on demand.
+decisions:
+  - DEC-0032

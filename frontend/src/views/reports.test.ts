@@ -1,4 +1,4 @@
-// @verifies REQ-0052, REQ-0053, REQ-0054, REQ-0055, REQ-0056, REQ-0057, REQ-0058, REQ-0059, REQ-0060, REQ-0061.
+// @verifies REQ-0020, REQ-0066, REQ-0052, REQ-0053, REQ-0054, REQ-0055, REQ-0056, REQ-0057, REQ-0058, REQ-0059, REQ-0060, REQ-0061.
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   historyDaysAgo,
@@ -888,4 +888,44 @@ test('prints the report without navigation, toolbar, footer, form and buttons, a
       /@media print \{\s*summary, \.sampled, \.screen-only \{\s*display: none;\s*\}\s*\.print-only \{\s*display: block;\s*\}\s*details::details-content \{\s*content-visibility: visible;\s*\}/u,
     )
   }
+})
+
+test('shows on a report page when the server read the data and refreshes it past the cache on demand', async () => {
+  const fetch = vi.fn(async (target: string, init?: RequestInit) => {
+    const result = respond(target)!
+    const fresh = new Headers(init?.headers).get('Cache-Control') === 'no-cache'
+    return Response.json(result.body, {
+      status: result.status,
+      headers: { Age: fresh ? '0' : '600' },
+    })
+  })
+  vi.stubGlobal('fetch', fetch)
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  window.history.replaceState(null, '', reportTargets.exemptions)
+  const app = new CockpitApp()
+  document.body.append(app)
+  const status = () =>
+    app.shadowRoot
+      ?.querySelector<CockpitAppShell>('pb-app-shell')
+      ?.shadowRoot?.querySelector('pb-refresh-status')?.shadowRoot
+  await vi.waitFor(() =>
+    expect(text(status()?.querySelector('time'))).toBe(
+      'Updated 10 minutes ago',
+    ),
+  )
+  expect(status()!.querySelector('select')).toBeNull()
+
+  status()!.querySelector('button')!.click()
+  await vi.waitFor(() =>
+    expect(text(status()?.querySelector('time'))).toBe(
+      'Updated a few seconds ago',
+    ),
+  )
+  const fresh = fetch.mock.calls
+    .filter(([, init]) => new Headers(init?.headers).has('Cache-Control'))
+    .map(([target]) => new URL(target, 'http://cockpit.test').pathname)
+  expect(fresh.sort()).toEqual([
+    '/v1/reports/exemptions',
+    '/v1/repositories/overview',
+  ])
 })

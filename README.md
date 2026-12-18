@@ -241,6 +241,12 @@ for the dashboard and evidence views.
 
 Browser clients can use the [session-protected JSON read API](why/contracts/browser/session.md).
 
+Each instance keeps the repository overview for 60 seconds and the report reads
+for 15 minutes in its memory, per viewer and within 64 MiB, and stores nothing
+(DEC-0032). A viewer's write or sign-out and the Refresh control of a page read
+the ledger again; plan memory for the bound and expect instances behind a load
+balancer to answer from their own memory.
+
 `GET /healthz` checks liveness. `GET /readyz` confirms the service has loaded
 valid configuration and stays available during ledger outages. Startup errors
 and service logs are written as JSON to stderr. Set `COCKPIT_LOG` to a

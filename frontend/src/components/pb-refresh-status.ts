@@ -1,4 +1,4 @@
-import { css, html, LitElement, svg, type PropertyValues } from 'lit'
+import { css, html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import {
   defaultRefreshInterval,
@@ -20,7 +20,7 @@ function updatedText(then: Date, now: Date): string {
 const refreshArc = 'M20 12a8 8 0 1 1-0.5-2.78'
 const progressSteps = 10
 
-/** Data age, manual refresh with interval progress, and interval selection. */
+/** Data age and manual refresh; with an interval, also its progress and the interval selection. */
 export class RefreshStatus extends LitElement {
   static override properties = {
     updatedAt: { attribute: false },
@@ -143,8 +143,8 @@ export class RefreshStatus extends LitElement {
 
   declare updatedAt: Date
   declare busy: boolean
-  /** Milliseconds between two refreshes. */
-  declare interval: number
+  /** Milliseconds between two refreshes; absent when the view refreshes only on demand. */
+  declare interval: number | undefined
   /** Time in milliseconds since the epoch at which the current interval started. */
   declare cycleStart: number
   private timer?: number
@@ -170,10 +170,12 @@ export class RefreshStatus extends LitElement {
 
   protected override updated(changed: PropertyValues<this>) {
     const root = this.renderRoot as ShadowRoot
+    const { interval } = this
     if (
       !(
         (changed.has('cycleStart') || changed.has('interval')) &&
-        root.adoptedStyleSheets
+        root.adoptedStyleSheets &&
+        interval !== undefined
       )
     ) {
       return
@@ -188,9 +190,9 @@ export class RefreshStatus extends LitElement {
 
     const elapsed = Math.min(
       Math.max(Date.now() - this.cycleStart, 0),
-      this.interval,
+      interval,
     )
-    this.arcTiming.setProperty('--arc-duration', `${this.interval}ms`)
+    this.arcTiming.setProperty('--arc-duration', `${interval}ms`)
     this.arcTiming.setProperty('--arc-delay', `${-elapsed}ms`)
   }
 
@@ -207,6 +209,24 @@ export class RefreshStatus extends LitElement {
     }
   }
 
+  private intervalMenu(interval: number | undefined) {
+    if (interval === undefined) {
+      return nothing
+    }
+    return html`
+      <pb-tooltip external-trigger .description=${`Refresh every ${refreshIntervalLabel(interval)}`}>
+        <span class="interval">
+          <select class="icon-control" aria-label="Refresh interval" @change=${this.chooseInterval}>
+            ${refreshIntervals.map(
+              (value) => html`
+              <option value=${value} ?selected=${value === interval}>${refreshIntervalLabel(value)}</option>`,
+            )}
+          </select>
+          <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2 4h8L6 9z"/></svg>
+        </span>
+      </pb-tooltip>`
+  }
+
   override render() {
     return html`
       <pb-tooltip .description=${describeTime(this.updatedAt)}><time
@@ -218,27 +238,21 @@ export class RefreshStatus extends LitElement {
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path class="arc-track" d=${refreshArc}/>
-              ${keyed(
-                `${this.cycleStart}:${this.interval}`,
-                svg`
+              ${
+                this.interval === undefined
+                  ? nothing
+                  : keyed(
+                      `${this.cycleStart}:${this.interval}`,
+                      svg`
                 <path class="arc-progress" d=${refreshArc} pathLength="100"/>
               `,
-              )}
+                    )
+              }
               <path d="M20 4v5h-5"/>
             </svg>
           </button>
         </pb-tooltip>
-        <pb-tooltip external-trigger .description=${`Refresh every ${refreshIntervalLabel(this.interval)}`}>
-          <span class="interval">
-            <select class="icon-control" aria-label="Refresh interval" @change=${this.chooseInterval}>
-              ${refreshIntervals.map(
-                (value) => html`
-                <option value=${value} ?selected=${value === this.interval}>${refreshIntervalLabel(value)}</option>`,
-              )}
-            </select>
-            <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2 4h8L6 9z"/></svg>
-          </span>
-        </pb-tooltip>
+        ${this.intervalMenu(this.interval)}
       </span>
     `
   }

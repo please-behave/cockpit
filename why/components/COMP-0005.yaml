@@ -4,6 +4,7 @@ purpose: "Gives the frontend typed access to the browser read API."
 scope:
   - "Requests the browser API and returns typed results."
   - "Turns failures into errors that carry the API's stable code and sends the viewer to sign-in on an unauthorized response."
+  - "Reports the age of the responses of a read and asks the server for a fresh read on demand."
 out_of_scope:
   - description: "Deciding how a failure is shown."
     owner: COMP-0008
@@ -25,3 +26,4 @@ requirements:
   - REQ-0047
   - REQ-0050
   - REQ-0052
+  - REQ-0066

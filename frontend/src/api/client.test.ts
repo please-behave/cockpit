@@ -3,6 +3,8 @@ import {
   attestationPage,
   getAttestation,
   newestByExecutionPoint,
+  readAge,
+  readFresh,
   repositoryOverview,
 } from './client'
 
@@ -196,4 +198,43 @@ test.each([
   await expect(
     attestationPage({}, new AbortController().signal),
   ).rejects.toMatchObject({ code })
+})
+
+// @verifies REQ-0066.
+test('records the age of the oldest response of a signal and asks for fresh reads on demand', async () => {
+  const overview = {
+    heartbeat: { completed_at: null, stale: false },
+    repositories: [],
+  }
+  const aged = (age?: string) =>
+    Response.json(overview, age === undefined ? {} : { headers: { Age: age } })
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(aged('42'))
+    .mockResolvedValueOnce(aged('7'))
+    .mockResolvedValueOnce(aged())
+    .mockResolvedValueOnce(aged('0'))
+  vi.stubGlobal('fetch', fetch)
+  const cached = new AbortController().signal
+  const preview = new AbortController().signal
+  const fresh = new AbortController().signal
+
+  await repositoryOverview(cached)
+  await repositoryOverview(cached)
+  await repositoryOverview(preview)
+  readFresh(fresh)
+  await repositoryOverview(fresh)
+
+  expect(readAge(cached)).toBe(42)
+  expect(readAge(preview)).toBe(0)
+  expect(readAge(fresh)).toBe(0)
+  const headers = fetch.mock.calls.map(
+    ([, init]) => (init as RequestInit).headers,
+  )
+  expect(headers).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    { 'Cache-Control': 'no-cache' },
+  ])
 })

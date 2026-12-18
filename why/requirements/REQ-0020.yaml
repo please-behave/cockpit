@@ -4,7 +4,8 @@ area: operations
 description: >-
   The dashboard, the repository list, the organizations list of REQ-0046,
   Attestations, Releases, Deployments and the registered Rules list refresh
-  while the browser tab is visible. Each repeats its own reads
+  while the browser tab is visible. A report page of REQ-0052 refreshes only
+  on demand. Each repeats its own reads
   at the viewer's refresh interval and when the tab becomes visible after
   being hidden for longer than that interval. The dashboard reads CON-0014
   together with the newest ten entries of CON-0003, CON-0010 and CON-0013.
@@ -17,12 +18,16 @@ description: >-
   first render. After a successful read, refreshable views show a status line
   at the end of that row, with a refresh button
   named "Refresh", a small interval menu next to it and the text "Updated a few seconds ago", "Updated 1 minute
-  ago", "Updated 2 minutes ago" and so on. The text stays on one line. The
+  ago", "Updated 2 minutes ago" and so on. A report page shows the same status
+  line with the button and without the interval menu and its arc. The age
+  counts from the time the server read the data from the ledger, which is the
+  arrival in the browser less the `Age` of the oldest response the read
+  received (REQ-0066); a response without `Age` counts as just read. The text stays on one line. The
   header and the start of the content stay in the same position across views,
   during loading, and as the age changes. The text updates at least every 10
   seconds without reading data, is no live region, and the exact time of the
-  last read is available in a tooltip and as an accessible description. The
-  button reads immediately, shows that it is working, accepts no further
+  read is available in a tooltip and as an accessible description. The
+  button reads immediately past the server's cache of REQ-0066, shows that it is working, accepts no further
   request meanwhile and restarts the interval. The interval menu is named
   "Refresh interval", exposes its current value, is operable by keyboard and
   offers 10 seconds, 30 seconds, 1 minute, 2 minutes and 5 minutes, with 5
@@ -47,3 +52,4 @@ rationale: >-
 decisions:
   - DEC-0001
   - DEC-0022
+  - DEC-0032

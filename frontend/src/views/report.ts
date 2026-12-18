@@ -174,6 +174,9 @@ export class ReportView extends CockpitView<Loaded> {
     `,
   ]
 
+  protected override readonly refreshable = true
+  protected override readonly periodic = false
+
   declare report: ReportName
   declare search: string
   declare private scopeKind: ScopeKind | undefined

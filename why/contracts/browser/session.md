@@ -19,6 +19,15 @@ Content Security Policy specified by REQ-0004.
 Errors carry no redirect or upstream details. HEAD uses the same status and
 headers as GET with an empty body.
 
+## Cached reads
+
+`GET /v1/repositories/overview` and the reads under `/v1/reports/` may be
+answered from the cockpit's memory (REQ-0066). Their successful responses
+carry the standard `Age` header with the seconds since the cockpit read the
+ledger, `Age: 0` when it just did. A request with `Cache-Control: no-cache`
+reads the ledger and renews the kept response. Other endpoints carry no `Age`
+and ignore the request header.
+
 Unknown routes under `/v1` return HTTP 404 with `{"code":"route_not_found"}`
 regardless of session state. The [frontend API client](../../../frontend/src/api/client.ts)
 defines the TypeScript types for the endpoint responses. Update those types

@@ -1,7 +1,7 @@
 mod api;
 mod assets;
 
-use std::time::Instant;
+use std::{sync::Arc, time::Instant};
 
 use axum::{
     Router,
@@ -17,15 +17,24 @@ use uuid::Uuid;
 
 use crate::{
     auth::Auth,
+    cache::{CacheOutcome, ResponseCache},
     ledger::{self, LedgerClient},
 };
 
 const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 pub fn router(ledger: LedgerClient, auth: &Auth) -> Router {
+    router_with_cache(ledger, auth, ResponseCache::default())
+}
+
+/// The cockpit with the given response cache in place of one of the default bound.
+pub fn router_with_cache(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) -> Router {
     let logged = auth
-        .protect(Router::new().fallback(shell))
-        .merge(api::router(ledger.clone(), auth))
+        .protect(Router::new().fallback(shell), {
+            let cache = cache.clone();
+            Arc::new(move |viewer: &str| cache.forget(viewer))
+        })
+        .merge(api::router(ledger.clone(), auth, cache))
         .merge(auth.sign_in_routes(ledger))
         .route("/v1", any(api::not_found))
         .route("/v1/", any(api::not_found))
@@ -70,22 +79,29 @@ async fn log_request(request: Request, next: Next) -> Response {
         let duration_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         let status = response.status();
         let route = route.as_deref();
+        let cache = response
+            .extensions()
+            .get::<CacheOutcome>()
+            .map(|outcome| outcome.as_str());
         match status.as_u16() {
             502..=504 => tracing::warn!(
                 route,
                 status = status.as_u16(),
+                cache,
                 duration_ms,
                 "request completed"
             ),
             500.. => tracing::error!(
                 route,
                 status = status.as_u16(),
+                cache,
                 duration_ms,
                 "request completed"
             ),
             _ => tracing::info!(
                 route,
                 status = status.as_u16(),
+                cache,
                 duration_ms,
                 "request completed"
             ),

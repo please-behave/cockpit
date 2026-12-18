@@ -6,7 +6,7 @@ import {
   nothing,
   type TemplateResult,
 } from 'lit'
-import { ApiError } from '../api/client'
+import { ApiError, readAge, readFresh } from '../api/client'
 import '../components/pb-error-state'
 import {
   defaultRefreshInterval,
@@ -39,9 +39,11 @@ export interface RefreshState {
     refresh: () => void
     setRefreshInterval: (interval: number) => void
   }
+  /** When the server read the data shown. */
   updatedAt: Date
   busy: boolean
-  interval: number
+  /** Absent for a view that refreshes only on demand. */
+  interval: number | undefined
   cycleStart: number
 }
 
@@ -128,6 +130,8 @@ export abstract class CockpitView<T = never> extends LitElement {
   }
   /** A refreshable view reads again periodically and on demand, and reports its state to the shell. */
   protected readonly refreshable: boolean = false
+  /** A refreshable view that does not read periodically reads again only on demand. */
+  protected readonly periodic: boolean = true
   protected abstract heading(data?: T): string
   /** A view that defines this keeps its headline and the returned content in one row. */
   protected headingExtra?(data?: T): TemplateResult | typeof nothing
@@ -139,7 +143,7 @@ export abstract class CockpitView<T = never> extends LitElement {
     if (this.data === undefined) {
       void this.load()
     }
-    if (this.refreshable) {
+    if (this.refreshable && this.periodic) {
       this.interval = storedRefreshInterval()
       this.announced = undefined
       this.requestUpdate()
@@ -213,23 +217,24 @@ export abstract class CockpitView<T = never> extends LitElement {
     this.requestUpdate()
   }
 
-  /** Reads immediately and restarts the interval. */
+  /** Reads immediately, past the server's cache, and restarts the interval. */
   refresh() {
     if (this.refreshing) {
       return
     }
-    this.startTimer()
-    void this.load(true)
+    if (this.periodic) {
+      this.startTimer()
+    }
+    void this.load(true, true)
   }
 
-  /** A refresh keeps the data on screen and reports a failure as a notice. */
-  async load(refresh = false) {
+  /** A refresh keeps the data on screen and reports a failure as a notice; a fresh one bypasses the server's cache. */
+  async load(refresh = false, fresh = false) {
     if (!(this.read && this.isConnected) || (refresh && this.request)) {
       return
     }
     this.dispose()
-    const request = new AbortController()
-    this.request = request
+    const request = this.startRequest(fresh)
     this.refreshing = refresh && this.data !== undefined
     if (!this.refreshing) {
       this.error = undefined
@@ -243,7 +248,7 @@ export abstract class CockpitView<T = never> extends LitElement {
         }
         this.data = data
         this.stale = false
-        this.updatedAt = new Date()
+        this.updatedAt = new Date(Date.now() - readAge(request.signal) * 1000)
       }
     } catch (error) {
       if (request.signal.aborted) {
@@ -263,6 +268,15 @@ export abstract class CockpitView<T = never> extends LitElement {
         this.requestUpdate()
       }
     }
+  }
+
+  private startRequest(fresh: boolean) {
+    const request = new AbortController()
+    if (fresh) {
+      readFresh(request.signal)
+    }
+    this.request = request
+    return request
   }
 
   private keepRefreshFocus() {
@@ -299,8 +313,8 @@ export abstract class CockpitView<T = never> extends LitElement {
   }
 
   private announceRefresh() {
-    const { data, updatedAt, refreshing, interval, cycleStart, announced } =
-      this
+    const { data, updatedAt, refreshing, cycleStart, announced } = this
+    const interval = this.periodic ? this.interval : undefined
     if (!(this.refreshable && updatedAt) || data === undefined) {
       return
     }

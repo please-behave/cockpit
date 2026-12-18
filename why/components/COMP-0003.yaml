@@ -5,6 +5,7 @@ scope:
   - "Serves the embedded frontend shell and the content-hashed assets."
   - "Exposes the browser read API behind the viewer session and maps ledger outcomes to its documented errors."
   - "Exposes the repository monitoring write behind the viewer session and the same-origin check."
+  - "Keeps the overview and report reads per viewer in memory as specified by DEC-0032 and drops a viewer's entries after a write or sign-out."
   - "Sets the Content-Security-Policy, protective and cache headers on every response."
   - "Gives every request but the probes and assets a request ID and logs one line when it completes."
   - "Answers the health and readiness probes."
@@ -18,9 +19,11 @@ out_of_scope:
 must_not:
   - "Serve session-dependent content with a public cache lifetime."
   - "Contact the ledger before the session is validated."
+  - "Answer a viewer with a response kept for another viewer."
   - "Reveal upstream details in an error response."
 files:
   - frontend/dist/index.html
+  - src/cache.rs
   - src/web.rs
   - src/web/api.rs
   - src/web/assets.rs
@@ -46,3 +49,4 @@ requirements:
   - REQ-0047
   - REQ-0050
   - REQ-0052
+  - REQ-0066

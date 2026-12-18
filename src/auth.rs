@@ -1,5 +1,6 @@
 use std::{
     env,
+    sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -22,6 +23,9 @@ use reqwest::Url;
 use serde::Deserialize;
 
 use crate::ledger::LedgerClient;
+
+/// Runs with the ID of a viewer who signs out.
+pub(crate) type SignOutHook = Arc<dyn Fn(&str) + Send + Sync>;
 
 const SIGN_IN: &str = "/sign-in";
 const CALLBACK: &str = "/sign-in/callback";
@@ -130,11 +134,12 @@ impl Auth {
             .with_state(self.clone())
     }
 
-    pub(crate) fn protect(&self, router: Router) -> Router {
+    pub(crate) fn protect(&self, router: Router, on_sign_out: SignOutHook) -> Router {
         router
             .merge(
                 Router::new()
                     .route("/sign-out", get(sign_out))
+                    .layer(Extension(on_sign_out))
                     .with_state(self.clone()),
             )
             .layer(middleware::from_fn_with_state(
@@ -362,7 +367,12 @@ async fn require_session(
     (jar, Redirect::to(SIGN_IN)).into_response()
 }
 
-async fn sign_out(method: Method, headers: HeaderMap, jar: PrivateCookieJar) -> Response {
+async fn sign_out(
+    method: Method,
+    headers: HeaderMap,
+    Extension(on_sign_out): Extension<SignOutHook>,
+    jar: PrivateCookieJar,
+) -> Response {
     // The site's CSP blocks forms. Accept the sign-out link only from this origin.
     if method != Method::GET
         || headers
@@ -370,6 +380,9 @@ async fn sign_out(method: Method, headers: HeaderMap, jar: PrivateCookieJar) -> 
             .is_none_or(|value| value != "same-origin")
     {
         return StatusCode::FORBIDDEN.into_response();
+    }
+    if let Some(viewer) = Auth::viewer(&jar) {
+        on_sign_out(&viewer.id);
     }
     let jar = jar
         .remove(cookie(SESSION_COOKIE, ""))

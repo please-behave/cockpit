@@ -1,8 +1,12 @@
+use std::time::Duration;
+
 use axum::{
     Router,
-    body::Bytes,
-    extract::{Extension, FromRequest, Path, RawQuery, Request, State, rejection::PathRejection},
-    http::{HeaderMap, Method, StatusCode, header},
+    body::{Body, Bytes},
+    extract::{
+        Extension, FromRef, FromRequest, Path, RawQuery, Request, State, rejection::PathRejection,
+    },
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -14,35 +18,42 @@ use serde::Deserialize;
 
 use crate::{
     auth::{Auth, Viewer},
+    cache::{CacheKey, CacheOutcome, ResponseCache},
     ledger::{
-        BindingAction, LedgerClient, Monitoring, PolicyBinding, ReadError, Report, WriteError,
+        self, BindingAction, LedgerClient, Monitoring, PolicyBinding, ReadError, Report, WriteError,
     },
 };
 
 const MAX_NOTE_CHARS: usize = 1000;
+const OVERVIEW_LIFETIME: Duration = Duration::from_mins(1);
+const REPORT_LIFETIME: Duration = Duration::from_mins(15);
 
-pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
-    Router::new()
-        .route("/v1/repositories/monitoring", post(set_monitoring))
-        .route("/v1/repositories/monitoring/clear", post(clear_monitoring))
-        .route(
-            "/v1/policy-bindings",
-            get(policy_bindings).post(bind_policy),
-        )
-        .route("/v1/policy-bindings/remove", post(unbind_policy))
-        .route("/v1/policy-bindings/summary", get(policy_summary))
-        .route("/v1/attestations", get(list))
-        .route("/v1/attestations/newest-by-point", get(newest_by_point))
+#[derive(Clone)]
+struct ApiState {
+    ledger: LedgerClient,
+    cache: ResponseCache,
+}
+
+impl FromRef<ApiState> for LedgerClient {
+    fn from_ref(state: &ApiState) -> Self {
+        state.ledger.clone()
+    }
+}
+
+impl FromRef<ApiState> for ResponseCache {
+    fn from_ref(state: &ApiState) -> Self {
+        state.cache.clone()
+    }
+}
+
+pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) -> Router {
+    let overview = Router::new()
         .route("/v1/repositories/overview", get(repository_overview))
-        .route(
-            "/v1/repositories/completed-rule-sets",
-            get(completed_rule_sets),
-        )
-        .route("/v1/repositories/policy", get(repository_policy))
-        .route(
-            "/v1/repositories/monitoring-history",
-            get(monitoring_history),
-        )
+        .route_layer(middleware::from_fn_with_state(
+            (cache.clone(), OVERVIEW_LIFETIME),
+            cached,
+        ));
+    let reports = Router::new()
         .route(
             "/v1/reports/compliance",
             get(|ledger, viewer, query| report(Report::Compliance, ledger, viewer, query)),
@@ -71,6 +82,30 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
             "/v1/reports/hook-coverage",
             get(|ledger, viewer, query| report(Report::HookCoverage, ledger, viewer, query)),
         )
+        .route_layer(middleware::from_fn_with_state(
+            (cache.clone(), REPORT_LIFETIME),
+            cached,
+        ));
+    Router::new()
+        .route("/v1/repositories/monitoring", post(set_monitoring))
+        .route("/v1/repositories/monitoring/clear", post(clear_monitoring))
+        .route(
+            "/v1/policy-bindings",
+            get(policy_bindings).post(bind_policy),
+        )
+        .route("/v1/policy-bindings/remove", post(unbind_policy))
+        .route("/v1/policy-bindings/summary", get(policy_summary))
+        .route("/v1/attestations", get(list))
+        .route("/v1/attestations/newest-by-point", get(newest_by_point))
+        .route(
+            "/v1/repositories/completed-rule-sets",
+            get(completed_rule_sets),
+        )
+        .route("/v1/repositories/policy", get(repository_policy))
+        .route(
+            "/v1/repositories/monitoring-history",
+            get(monitoring_history),
+        )
         .route("/v1/attestations/{id}", get(attestation))
         .route("/v1/rules", get(rules))
         .route("/v1/rules/detail", get(rule_versions))
@@ -83,8 +118,10 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth) -> Router {
         .route("/v1/commits/detail", get(commit_detail))
         .route("/v1/commits/pushes", get(commit_pushes))
         .route("/v1/deployments", get(deployments))
+        .merge(overview)
+        .merge(reports)
         .method_not_allowed_fallback(|| async { ApiError::MethodNotAllowed })
-        .with_state(ledger)
+        .with_state(ApiState { ledger, cache })
         .layer(middleware::from_fn_with_state(
             auth.clone(),
             require_session,
@@ -114,6 +151,65 @@ async fn require_session(
         }
         None => ApiError::Unauthorized.into_response(),
     }
+}
+
+// Serves a viewer's validated response from memory within `lifetime`; `Cache-Control: no-cache`
+// reads the ledger and renews the entry.
+async fn cached(
+    State((cache, lifetime)): State<(ResponseCache, Duration)>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let viewer = request.extensions().get::<Viewer>().cloned();
+    let Some(viewer) = viewer.filter(|_| matches!(*request.method(), Method::GET | Method::HEAD))
+    else {
+        return next.run(request).await;
+    };
+    let key = CacheKey::new(
+        &viewer.id,
+        request.uri().path(),
+        ledger::without_scope_parameters(request.uri().query()),
+    );
+    let bypass = requests_fresh_read(request.headers());
+    if !bypass && let Some((body, age)) = cache.get(&key) {
+        let mut response = json_response(StatusCode::OK, body);
+        response
+            .headers_mut()
+            .insert(header::AGE, age.as_secs().into());
+        response.extensions_mut().insert(CacheOutcome::Hit);
+        return response;
+    }
+
+    let response = next.run(request).await;
+    let outcome = if bypass {
+        CacheOutcome::Bypass
+    } else {
+        CacheOutcome::Miss
+    };
+    let mut response = if response.status() == StatusCode::OK {
+        let (mut parts, body) = response.into_parts();
+        let Ok(body) = axum::body::to_bytes(body, usize::MAX).await else {
+            return ApiError::Ledger(ReadError::Unavailable).into_response();
+        };
+        cache.put(key, body.clone(), lifetime);
+        parts
+            .headers
+            .insert(header::AGE, HeaderValue::from_static("0"));
+        Response::from_parts(parts, Body::from(body))
+    } else {
+        response
+    };
+    response.extensions_mut().insert(outcome);
+    response
+}
+
+fn requests_fresh_read(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(header::CACHE_CONTROL)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(','))
+        .any(|directive| directive.trim().eq_ignore_ascii_case("no-cache"))
 }
 
 #[derive(Deserialize)]
@@ -147,6 +243,7 @@ fn valid_repository(repository: &str) -> bool {
 
 async fn set_monitoring(
     State(ledger): State<LedgerClient>,
+    State(cache): State<ResponseCache>,
     Extension(viewer): Extension<Viewer>,
     headers: HeaderMap,
     body: Bytes,
@@ -171,11 +268,13 @@ async fn set_monitoring(
             },
         )
         .await?;
+    cache.forget(&viewer.id);
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 async fn clear_monitoring(
     State(ledger): State<LedgerClient>,
+    State(cache): State<ResponseCache>,
     Extension(viewer): Extension<Viewer>,
     headers: HeaderMap,
     body: Bytes,
@@ -193,6 +292,7 @@ async fn clear_monitoring(
             Monitoring::Clear,
         )
         .await?;
+    cache.forget(&viewer.id);
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -220,22 +320,25 @@ async fn policy_summary(
 
 async fn bind_policy(
     State(ledger): State<LedgerClient>,
+    State(cache): State<ResponseCache>,
     Extension(viewer): Extension<Viewer>,
     request: Request,
 ) -> Result<Response, ApiError> {
-    change_policy_binding(ledger, viewer, request, BindingAction::Bind).await
+    change_policy_binding(ledger, &cache, viewer, request, BindingAction::Bind).await
 }
 
 async fn unbind_policy(
     State(ledger): State<LedgerClient>,
+    State(cache): State<ResponseCache>,
     Extension(viewer): Extension<Viewer>,
     request: Request,
 ) -> Result<Response, ApiError> {
-    change_policy_binding(ledger, viewer, request, BindingAction::Unbind).await
+    change_policy_binding(ledger, &cache, viewer, request, BindingAction::Unbind).await
 }
 
 async fn change_policy_binding(
     ledger: LedgerClient,
+    cache: &ResponseCache,
     viewer: Viewer,
     request: Request,
     action: BindingAction,
@@ -249,6 +352,7 @@ async fn change_policy_binding(
     ledger
         .write_policy_binding(&binding, (&viewer.id, &viewer.name), action)
         .await?;
+    cache.forget(&viewer.id);
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 

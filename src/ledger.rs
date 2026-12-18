@@ -739,7 +739,7 @@ fn unexpected_write_status(status: StatusCode) -> WriteError {
 
 // The viewer is named only by the session, in a header. A parameter that
 // claims a viewer or actor must never reach the ledger.
-fn without_scope_parameters(query: Option<&str>) -> Option<String> {
+pub(crate) fn without_scope_parameters(query: Option<&str>) -> Option<String> {
     let kept: Vec<&str> = query?
         .split('&')
         .filter(|pair| {
