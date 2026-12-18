@@ -22,8 +22,12 @@
             "path": { "$ref": "rules.schema.json#/$defs/summary/properties/path" },
             "id": { "$ref": "rules.schema.json#/$defs/summary/properties/id" },
             "version": { "$ref": "rules.schema.json#/$defs/summary/properties/version" },
-            "status": { "enum": ["FAIL", "ERROR", "WARN", "NOT_RUN"] }
-          }
+            "status": { "enum": ["PASS", "FAIL", "ERROR", "WARN", "NOT_RUN"] },
+            "verification": { "enum": ["unregistered", "mismatch"] }
+          },
+          "if": { "properties": { "status": { "const": "PASS" } } },
+          "then": { "required": ["verification"] },
+          "else": { "not": { "required": ["verification"] } }
         }
       }
     }

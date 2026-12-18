@@ -30,7 +30,8 @@ description: >-
   is selected: the repository reference of REQ-0017, the bound version,
   Complete or Incomplete under REQ-0016, and each non-passing rule with its
   status and a link labeled "Name · version" to the registered rule
-  version. Incomplete repositories come first. The table can be sorted under
+  version. A passing member that is unverified (why:DEC-0051) also carries the
+  Unverified label of REQ-0024 with its reason, unregistered or mismatch. Incomplete repositories come first. The table can be sorted under
   REQ-0018 and offers the shared filter bar of REQ-0036 with a repository
   search and the bound version as a filter key. Filters narrow this table only.
 
@@ -56,3 +57,4 @@ decisions:
   - why:DEC-0016
   - why:DEC-0017
   - why:DEC-0019
+  - why:DEC-0051

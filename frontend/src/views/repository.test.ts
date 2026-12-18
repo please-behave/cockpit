@@ -1148,6 +1148,19 @@ test('shows each required set with its minimum, source, bound version and outcom
     ['<img src=x onerror=alert(1)>', 'Missing'],
     ['documentation', 'No evidence'],
   ])
+  const unverified = (
+    await open(repositoryPath('github.com/acme/unverified-baseline'))
+  ).root
+  expect(
+    (await tableRows(policyTable(unverified, 'required-rule-sets')!)).map(
+      ([set, outcome]) => [set, outcome],
+    ),
+  ).toEqual([
+    [
+      'baseline',
+      'Failing: license-file 2.0 PASS, unverified (unregistered), no-secrets 1.0 PASS, unverified (mismatch)',
+    ],
+  ])
   const waived = (await open(repositoryPath('github.com/acme/policy-waived')))
     .root
   expect(

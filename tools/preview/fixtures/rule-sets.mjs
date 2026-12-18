@@ -112,6 +112,19 @@ export const nonPassingRule = rules
   .find(([first]) => first.id === 'design-review')
   .at(-1)
 
+const unverifiedMember = (id, status, verification) => {
+  const { source, path, version } = rules
+    .find(([first]) => first.id === id)
+    .at(-1)
+  return { source, path, id, version, status, verification }
+}
+
+/** Passing members that the ledger reports as unverified, one for each reason. */
+export const unverifiedMembers = [
+  unverifiedMember('license-file', 'PASS', 'unregistered'),
+  unverifiedMember('no-secrets', 'PASS', 'mismatch'),
+]
+
 const removedFromBaseline = rules
   .find(([first]) => first.id === 'indentation-style')
   .at(-1)
@@ -130,6 +143,17 @@ const failedBaseline = {
       status: 'WARN',
     },
   ],
+}
+
+/** A repository whose evidence has only unverified passing members missing. */
+export const unverifiedRepository = 'github.com/acme/unverified-baseline'
+
+const unverifiedBaseline = {
+  repository: unverifiedRepository,
+  version: originalBaseline.version,
+  registered: true,
+  complete: false,
+  non_passing_members: unverifiedMembers,
 }
 
 const unregisteredBaseline = {
@@ -510,7 +534,7 @@ export function setCompliance(params, adoptionPreview) {
     path === baselineSet.path &&
     id === baselineSet.id
   ) {
-    bindings.push(failedBaseline, unregisteredBaseline)
+    bindings.push(failedBaseline, unverifiedBaseline, unregisteredBaseline)
     if (adoptionPreview) {
       // The same repository applies two versions, only one of which it meets.
       bindings.push({

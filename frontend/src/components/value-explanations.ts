@@ -1,5 +1,5 @@
-import { html, type HTMLTemplateResult } from 'lit'
-import type { Attestation } from '../api/client'
+import { html, nothing, type HTMLTemplateResult } from 'lit'
+import type { Attestation, NonPassingMember } from '../api/client'
 import './pb-tooltip'
 
 type Result = Attestation['results'][number]
@@ -64,3 +64,19 @@ export const archivedExplanations = {
   'Rule Set': 'No repository binds this Rule Set any more.',
   Rule: 'No Rule Set that a repository binds contains this rule any more.',
 } satisfies Record<'Rule Set' | 'Rule', string>
+
+/** The unverified mark of a passing member that does not count, with its reason on demand. */
+export function memberVerification(member: NonPassingMember) {
+  return 'verification' in member
+    ? explainValue(
+        html`<pb-status-pill .status=${'Unverified'}></pb-status-pill>`,
+        verificationExplanations,
+        member.verification,
+      )
+    : nothing
+}
+
+/** The same in plain text, for lines that cannot hold a popup. */
+export function memberVerificationText(member: NonPassingMember) {
+  return 'verification' in member ? `, unverified (${member.verification})` : ''
+}

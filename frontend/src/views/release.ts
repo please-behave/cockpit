@@ -9,6 +9,7 @@ import {
   repositoryReferenceStyles,
 } from '../components/repository-reference'
 import { versionedName } from '../components/pb-rule-set-chip'
+import { memberVerification } from '../components/value-explanations'
 import '../components/pb-widget'
 import { CockpitView } from './cockpit-view'
 import { repositoryPath, rulePath, ruleSetPath } from './router'
@@ -33,6 +34,7 @@ function ruleSets({ rule_sets }: NonNullable<ReleaseDetail['evidence']>) {
             (member) => html`<li>
             <a data-route href=${rulePath(member, member.version)}>${versionedName(member.id, member.version)}</a>
             <pb-status-pill .status=${member.status}></pb-status-pill>
+            ${memberVerification(member)}
           </li>`,
           )}
         </ul>`

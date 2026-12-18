@@ -747,6 +747,20 @@ test('serves Rule Sets, latest rule memberships and current repository complianc
           version: '0.9',
         }),
         expect.objectContaining({ complete: true, version: '1.0' }),
+        expect.objectContaining({
+          repository: 'github.com/acme/unverified-baseline',
+          complete: false,
+          non_passing_members: [
+            expect.objectContaining({
+              status: 'PASS',
+              verification: 'unregistered',
+            }),
+            expect.objectContaining({
+              status: 'PASS',
+              verification: 'mismatch',
+            }),
+          ],
+        }),
       ],
     ],
     ['unbound', []],

@@ -52,6 +52,7 @@ const monitoringOnlyTargets = [
   reviewTargets.repositoryIgnored,
   reviewTargets.repositoryWaived,
   reviewTargets.repositoryWaiverExpired,
+  reviewTargets.repositoryUnverified,
   reviewTargets.repositoryWaiverSoon,
   reviewTargets.repositoryStageSoon,
   reviewTargets.repositoryStageLater,

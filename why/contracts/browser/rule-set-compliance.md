@@ -5,7 +5,10 @@ query parameters to `ledger:CON-0013`. HTTP 200 returns the ledger's JSON array
 unchanged. [rule-set-compliance.schema.json](rule-set-compliance.schema.json)
 defines the response. The ledger reports an entry for each current repository
 and bound version at `check`. It supplies each entry's completeness and
-non-passing members. An identity with no current bindings returns an empty
+non-passing members. An entry for an unverified `PASS` has the status `PASS`
+and a `verification` field with the reason, `unregistered` or `mismatch`
+([why:DEC-0051](https://github.com/please-behave/why/blob/main/why/decisions/DEC-0051.yaml));
+other entries have no such field. An identity with no current bindings returns an empty
 array. Treat stored text as untrusted.
 
 The [session, headers and errors](session.md#session-headers-and-errors) apply.

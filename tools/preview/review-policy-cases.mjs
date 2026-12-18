@@ -47,6 +47,13 @@ export const policyCases = [
     'Policy chip Waived with required Rule Sets and table rows of a repository with two waived sets, each waiver with its reason, expiry and readiness for the expiry',
   ],
   [
+    'Repository (unverified members)',
+    `/repositories/detail${reviewTargets.repositoryUnverified}`,
+    'pb-repository',
+    tableRows,
+    'A failing required Rule Set whose non-passing members are passing results that the ledger cannot verify, with the reasons unregistered and mismatch',
+  ],
+  [
     'Repository (expired waiver)',
     `/repositories/detail${reviewTargets.repositoryWaiverExpired}`,
     'pb-repository',

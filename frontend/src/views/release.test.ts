@@ -2,6 +2,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { CockpitApp } from '../components/app'
 import type { RuleSetChip } from '../components/pb-rule-set-chip'
+import { verificationExplanations } from '../components/value-explanations'
+import type { Tooltip } from '../components/pb-tooltip'
 import type { StatusPill } from '../components/pb-status-pill'
 import { respond } from '../../../tools/preview/fixtures.mjs'
 import type { ReleaseView } from './release'
@@ -103,6 +105,30 @@ test('names the failing members of an incomplete Rule Set as links to the rule d
   const link = root.querySelector<HTMLAnchorElement>('.non-passing a')!
   expect(link.getAttribute('href')).toMatch(/^\/rules\/detail\?/u)
   expect(link.textContent).toContain('design-review')
+  expect(root.querySelector('.non-passing pb-tooltip')).toBeNull()
+})
+
+// @verifies REQ-0024, REQ-0032.
+test('shows a passing member that the ledger cannot verify as unverified with its reason', async () => {
+  const root = await open(
+    releasePath('github.com/acme/unverified-baseline', '1.0'),
+  )
+  expect(pills(root)).toEqual([
+    'PASS',
+    'Incomplete',
+    'PASS',
+    'Unverified',
+    'PASS',
+    'Unverified',
+  ])
+  expect(
+    [...root.querySelectorAll<Tooltip>('.non-passing pb-tooltip')].map(
+      ({ description }) => description,
+    ),
+  ).toEqual([
+    verificationExplanations.unregistered,
+    verificationExplanations.mismatch,
+  ])
 })
 
 test('states explicitly that a release has no evidence', async () => {

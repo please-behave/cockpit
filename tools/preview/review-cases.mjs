@@ -348,6 +348,13 @@ const cases = [
     'Evidence Rule Sets',
   ],
   [
+    'Release detail (unverified members)',
+    reviewTargets.releaseUnverified.slice(3),
+    'pb-release',
+    '.rule-sets > li',
+    'An incomplete Rule Set whose non-passing members are passing results that the ledger cannot verify, with the reasons unregistered and mismatch',
+  ],
+  [
     'Deployments',
     '/deployments',
     'pb-deployments',

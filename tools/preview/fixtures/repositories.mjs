@@ -5,7 +5,7 @@ import {
   releaseRepository,
 } from './releases.mjs'
 import { latest, total } from './attestations.mjs'
-import { completedRuleSets } from './rule-sets.mjs'
+import { completedRuleSets, unverifiedRepository } from './rule-sets.mjs'
 
 const overviewNow = Date.now()
 
@@ -182,6 +182,7 @@ export const repositoryFixtures = [
   ['github.com/acme/policy-no-evidence', 'current'],
   ['github.com/acme/policy-waived', 'current', 'PASS'],
   ['github.com/acme/policy-waiver-expired', 'current', 'PASS'],
+  [unverifiedRepository, 'current', 'PASS'],
   ['github.com/acme/policy-stage-soon', 'current', 'PASS'],
   ['github.com/acme/policy-waiver-soon', 'current', 'PASS'],
   ['github.com/acme/policy-stage-later', 'current', 'PASS'],

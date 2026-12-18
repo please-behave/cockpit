@@ -1,5 +1,6 @@
 import { code, json, ruleSource, sha } from './base.mjs'
 import { releaseRepository } from './releases.mjs'
+import { unverifiedMembers, unverifiedRepository } from './rule-sets.mjs'
 import {
   daysAgo,
   daysAhead,
@@ -221,6 +222,15 @@ const explicitRequiredSetFixtures = {
     }),
     requiredSet('upcoming', {
       announced: [{ date: daysAhead(1), minimum_version: '1.0', ready: false }],
+    }),
+  ],
+  [unverifiedRepository]: [
+    requiredSet('baseline', {
+      minimum: inForce('2.0', daysAgo(15)),
+      bound_version: '2.0',
+      outcome: 'failing',
+      since: isoDaysAgo(2),
+      non_passing_members: unverifiedMembers,
     }),
   ],
   'github.com/acme/never-synced': [

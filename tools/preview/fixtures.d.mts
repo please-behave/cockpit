@@ -95,6 +95,8 @@ export const reviewTargets: {
   repositoryUnpolicedAdministered: string
   repositoryWaived: string
   repositoryWaiverExpired: string
+  repositoryUnverified: string
+  releaseUnverified: string
   repositoryArchived: string
   repositoryHistoryPaged: string
   commit: string

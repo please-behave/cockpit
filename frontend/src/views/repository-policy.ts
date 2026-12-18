@@ -4,6 +4,7 @@ import type { DataTableColumn } from '../components/pb-data-table'
 import type { SectionLink } from '../components/pb-section'
 import '../components/pb-data-table'
 import { dateMarkup } from '../components/pb-date'
+import { memberVerificationText } from '../components/value-explanations'
 import { keepTogether, versioned } from '../line-breaks'
 import { outcomeLabels, policyRepositoryLink } from './policy-source'
 import { ruleSetPath } from './router'
@@ -41,7 +42,8 @@ function outcomeCell(entry: RequiredSet) {
     return 'Not yet in force'
   }
   const members = entry.non_passing_members.map(
-    ({ id, version, status }) => `${id} ${version} ${status}`,
+    (member) =>
+      `${member.id} ${member.version} ${member.status}${memberVerificationText(member)}`,
   )
   return members.length > 0
     ? keepTogether(`${outcomeLabels[entry.outcome]}: ${members.join(', ')}`)

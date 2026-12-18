@@ -26,6 +26,7 @@ import { versionedName } from '../components/pb-rule-set-chip'
 import '../components/pb-section'
 import '../components/pb-status-pill'
 import '../components/pb-time'
+import { memberVerification } from '../components/value-explanations'
 import '../components/pb-widget'
 import { repositoryReference } from '../components/repository-reference'
 import { compareVersions, newestVersion } from '../version-order'
@@ -293,6 +294,7 @@ function bindingRow(binding: RuleSetCompliance): BindingRow {
             (rule) => html`<div>
               <a data-route href=${rulePath(rule, rule.version)}>${versionedName(rule.id, rule.version)}</a>
               <pb-status-pill .status=${rule.status}></pb-status-pill>
+              ${memberVerification(rule)}
             </div>`,
           )}`,
     ],

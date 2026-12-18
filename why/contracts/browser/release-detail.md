@@ -6,7 +6,10 @@ HTTP 200 and the JSON object from `ledger:CON-0019` unchanged. See the
 commit, receipt time and the sender with its authentication method. Its
 `evidence` is `null` when no attestation qualifies; otherwise it names the
 selected attestation and every Rule Set bound at `check` with its
-completeness and non-passing members. Treat stored text as untrusted and
+completeness and non-passing members; a member with `verification` is a
+`PASS` that is unverified
+([why:DEC-0051](https://github.com/please-behave/why/blob/main/why/decisions/DEC-0051.yaml)).
+Treat stored text as untrusted and
 present the evidence as reported.
 
 | Status | Body | Meaning |

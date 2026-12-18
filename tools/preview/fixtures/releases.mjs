@@ -4,6 +4,8 @@ import {
   markupSet,
   nonPassingRule,
   securitySet,
+  unverifiedMembers,
+  unverifiedRepository,
 } from './rule-sets.mjs'
 import {
   code,
@@ -54,6 +56,8 @@ export const releaseFacts = [
     { ruleSets: [markupSet], authMethod: 'api_key' },
   ),
   release('github.com/acme/gadget', '1.0', 7, 'PASS'),
+  // A passing run whose passing members the ledger cannot verify.
+  release(unverifiedRepository, '1.0', 9, 'PASS'),
   ...Array.from({ length: longHistorySize }, (_, index) =>
     release(longHistoryRepository, `3.${index}`, 130 + index, 'PASS'),
   ),
@@ -121,25 +125,7 @@ export function releaseDetail(params) {
     complete: true,
     non_passing_members: [],
   }))
-  const incomplete =
-    overall === 'PASS'
-      ? []
-      : [
-          {
-            ...baselineSet,
-            registered: true,
-            complete: false,
-            non_passing_members: [
-              {
-                source: nonPassingRule.source,
-                path: nonPassingRule.path,
-                id: nonPassingRule.id,
-                version: nonPassingRule.version,
-                status: overall,
-              },
-            ],
-          },
-        ]
+  const incomplete = incompleteRuleSets(repository, overall)
   return json(200, {
     ...fact,
     evidence: {
@@ -152,6 +138,24 @@ export function releaseDetail(params) {
     },
   })
 }
+
+function incompleteRuleSets(repository, overall) {
+  if (repository === unverifiedRepository) {
+    return [incompleteSet(unverifiedMembers)]
+  }
+  if (overall === 'PASS') {
+    return []
+  }
+  const { source, path, id, version } = nonPassingRule
+  return [incompleteSet([{ source, path, id, version, status: overall }])]
+}
+
+const incompleteSet = (members) => ({
+  ...baselineSet,
+  registered: true,
+  complete: false,
+  non_passing_members: members,
+})
 
 function matchesRelease(fact, params) {
   return (

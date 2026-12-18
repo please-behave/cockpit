@@ -286,11 +286,20 @@ export interface RuleSetCompliance {
   version: string
   registered: boolean
   complete: boolean
-  non_passing_members: (RuleIdentity & {
-    version: string
-    status: Exclude<Attestation['results'][number]['status'], 'PASS'>
-  })[]
+  non_passing_members: NonPassingMember[]
 }
+
+/** A member that blocks completeness; a `PASS` with `verification` is unverified. */
+export type NonPassingMember = RuleIdentity & { version: string } & (
+    | { status: Exclude<Attestation['results'][number]['status'], 'PASS'> }
+    | {
+        status: 'PASS'
+        verification: Extract<
+          Attestation['results'][number]['verification'],
+          { status: 'unverified' }
+        >['reason']
+      }
+  )
 
 /** Maps a file path to its registered hash. */
 export type FileManifest = Record<string, string>
@@ -601,7 +610,7 @@ export interface RequiredSet {
   outcome: PolicyOutcome | null
   /** Since when the outcome holds; absent or null when the history starts later. */
   since?: string | null
-  non_passing_members: (RuleIdentity & { version: string; status: string })[]
+  non_passing_members: NonPassingMember[]
   waiver: {
     reason: string
     expires: string

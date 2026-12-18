@@ -44,6 +44,7 @@ import {
   setHistories,
   setScan,
   setSummaries,
+  unverifiedRepository,
 } from './fixtures/rule-sets.mjs'
 import {
   attestations,
@@ -402,6 +403,7 @@ export const reviewTargets = {
   repositoryUnpolicedAdministered: `?${new URLSearchParams({ repository: unpolicedAdministeredRepository })}`,
   repositoryWaived: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waived' })}`,
   repositoryWaiverExpired: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waiver-expired' })}`,
+  repositoryUnverified: `?${new URLSearchParams({ repository: unverifiedRepository })}`,
   repositoryPending: `?${new URLSearchParams({ repository: 'github.com/acme/pending' })}`,
   repositoryNeverIntegrated: `?${new URLSearchParams({ repository: 'github.com/acme/no-records' })}`,
   repositoryArchived: `?${new URLSearchParams({ repository: archivedRepository })}`,
@@ -412,6 +414,7 @@ export const reviewTargets = {
   commitPushed: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: pushCommitId })}`,
   commitPushedOnce: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: pushedCommit('a1') })}`,
   release: `/v1/releases/detail?${new URLSearchParams({ repository: releaseRepository, version: '2.0' })}`,
+  releaseUnverified: `/v1/releases/detail?${new URLSearchParams({ repository: unverifiedRepository, version: '1.0' })}`,
   attestation: `/v1/attestations/${uuid(130)}`,
   attestationPassed: fixtureTargets.details[1],
   attestationError: fixtureTargets.details[3],

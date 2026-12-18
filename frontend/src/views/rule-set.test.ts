@@ -5,6 +5,8 @@ import type {
   RuleSetCompliance,
 } from '../api/client'
 import { CockpitApp } from '../components/app'
+import type { StatusPill } from '../components/pb-status-pill'
+import { verificationExplanations } from '../components/value-explanations'
 import { rulePath, ruleSetPath } from './router'
 
 const identity = {
@@ -77,7 +79,16 @@ const compliance: RuleSetCompliance[] = [
     version: '1.2',
     registered: true,
     complete: false,
-    non_passing_members: [{ ...member, version: '1.1', status: 'FAIL' }],
+    non_passing_members: [
+      { ...member, version: '1.1', status: 'FAIL' },
+      {
+        ...member,
+        id: 'unpinned',
+        version: '1.4',
+        status: 'PASS',
+        verification: 'mismatch',
+      },
+    ],
   },
   {
     repository: 'github.com/team/unknown',
@@ -103,12 +114,17 @@ function expectedAdoption() {
   bound.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
   return bound.map((version) => {
     const entries = compliance.filter((entry) => entry.version === version)
-    const blockers = entries.flatMap((entry) => entry.non_passing_members)
+    const held = new Map<string, number>()
+    for (const rule of entries.flatMap((entry) => entry.non_passing_members)) {
+      const key = `${rule.id} ${rule.version}`
+      held.set(key, (held.get(key) ?? 0) + 1)
+    }
+    const blockers = [...held.values()]
     return {
       version,
       using: entries.length,
       meeting: entries.filter((entry) => entry.complete).length,
-      blockers: blockers.length,
+      blockers: Math.max(0, ...blockers),
     }
   })
 }
@@ -250,6 +266,32 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
     '2.0 Unregistered',
     '1.10',
   ])
+  const unverified = [
+    ...repositories[0]!.row.querySelectorAll<HTMLElement>('td:last-child div'),
+  ]
+  expect(
+    [...unverified[0]!.querySelectorAll<StatusPill>('pb-status-pill')].map(
+      ({ status }) => status,
+    ),
+  ).toEqual(['FAIL'])
+  expect(
+    [...unverified[1]!.querySelectorAll<StatusPill>('pb-status-pill')].map(
+      ({ status }) => status,
+    ),
+  ).toEqual(['PASS', 'Unverified'])
+  expect(
+    unverified[1]!.querySelector('pb-tooltip')!.getAttribute('description'),
+  ).toBeNull()
+  expect(
+    (
+      unverified[1]!.querySelector('pb-tooltip') as unknown as {
+        description: string
+      }
+    ).description,
+  ).toBe(verificationExplanations.mismatch)
+  expect(
+    repositories[1]!.row.querySelector('td:last-child pb-tooltip'),
+  ).toBeNull()
   expect(repositories[1]!.cells[0]).toContain(failing.split('/').at(-1))
   expect(repositories[1]!.cells[3]).toContain('syntax · 1.1')
   expect(
