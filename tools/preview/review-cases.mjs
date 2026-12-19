@@ -102,6 +102,20 @@ const cases = [
     'Coming up with more than five dates, a requirement and a waiver end on one date and the link to all upcoming requirements',
   ],
   [
+    'Overview (several organizations)',
+    '/overview?mine=0',
+    'pb-overview',
+    'pb-data-table[name="overview-organizations"], #changes ~ ul > li',
+    'What changed in the last week, one row per organization with its states and requirements not met, and the local checks sentence',
+  ],
+  [
+    'Overview (one organization)',
+    '/overview?org=acme&mine=0',
+    'pb-overview',
+    'pb-data-table[name="overview-classes"]',
+    'The classes of the bound policy of one organization with members, an empty class and unknown properties',
+  ],
+  [
     'Overview (trend, repositories)',
     '/overview?org=acme&period=90&trend=repositories',
     'pb-overview',

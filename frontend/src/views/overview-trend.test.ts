@@ -297,7 +297,9 @@ test('shows a failed read inside the block and keeps the rest of the overview', 
   )
   expect(view.shadowRoot!.querySelector('.verdict')).not.toBeNull()
   expect(view.shadowRoot!.querySelector('pb-state-counts')).not.toBeNull()
-  expect(view.shadowRoot!.querySelectorAll('pb-error-state')).toHaveLength(1)
+  expect(
+    view.shadowRoot!.querySelectorAll('#trend pb-error-state'),
+  ).toHaveLength(1)
 })
 
 // @verifies REQ-0019.

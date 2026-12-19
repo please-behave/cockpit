@@ -508,17 +508,31 @@ export interface AssignmentFilter {
   outcome?: PolicyOutcome
 }
 
+/** A class of a policy, whose members the overview read keeps. */
+export interface ClassFilter {
+  policy: PolicySource
+  id: string
+}
+
 export function repositoryOverview(
   signal: AbortSignal,
   {
     includeArchived = false,
     assignment,
+    policyClass,
   }: {
     includeArchived?: boolean
     assignment?: AssignmentFilter | undefined
+    policyClass?: ClassFilter | undefined
   } = {},
 ): Promise<RepositoryOverview> {
   const query = new URLSearchParams()
+  if (policyClass) {
+    query.set('class_source', policyClass.policy.source)
+    query.set('class_path', policyClass.policy.path)
+    query.set('class_ref', policyClass.policy.ref)
+    query.set('class_id', policyClass.id)
+  }
   if (includeArchived) {
     query.set('include_archived', 'true')
   }

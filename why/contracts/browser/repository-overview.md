@@ -37,7 +37,12 @@ parameters of the
 [policy assignment filter](https://github.com/please-behave/ledger/blob/main/why/contracts/read/repository-overview.md#policy-assignment-filter)
 are forwarded unchanged as well: the ledger then returns only the
 repositories in the scope of that assignment of CON-0021, narrowed to one
-outcome when `outcome` is given, among them `waived`. A rejected query returns HTTP
+outcome when `outcome` is given, among them `waived`. The optional
+`class_source`, `class_path`, `class_ref` and `class_id` parameters of the
+[class filter](https://github.com/please-behave/ledger/blob/main/why/contracts/read/repository-overview.md#class-and-property-filters)
+are forwarded unchanged: the ledger then returns only the repositories that
+the class of that policy selects today, the members that the policy summary of
+CON-0021 counts, never archived ones. A rejected query returns HTTP
 400 with `{"code":"invalid_query"}`. An empty inventory without attestations
 returns an empty `repositories` array.
 

@@ -3,9 +3,11 @@ name: Overview
 area: operations
 description: >-
   The overview at /overview answers whether the repositories are in order and,
-  if not, what needs doing. It reads the repository overview of CON-0014 and,
-  for the trend, the compliance report of CON-0024 through the cache of
-  REQ-0066, and counts only the repositories of the scope of REQ-0062 that are not
+  if not, what needs doing. It reads the repository overview of CON-0014; for
+  What changed and the trend the compliance report and for Local checks the
+  hook coverage report of CON-0024, and for Classes the policy summary of
+  CON-0021, each through the cache of REQ-0066 and each loading, failing and
+  empty on its own; and it counts only the repositories of the scope of REQ-0062 that are not
   archived, each in the state of REQ-0065. Without mine in the address it
   derives the default scope from viewer_administers_owner and viewer_permission
   of the overview (REQ-0062). The blocks follow in this order.
@@ -27,7 +29,22 @@ description: >-
   each with its word and symbol. A number above zero links to the repository
   list of REQ-0039 with s set to its state and the scope, and its accessible
   name states the count and the state; zero is the muted digit 0 without a
-  link. The verdict and the four numbers come from the same counts.
+  link. The verdict and the four numbers come from the same counts. Once the
+  history reaches back a week, the verdict adds the first line of What
+  changed as a sentence, as in "14 requirements not met, 3 more than a week
+  ago."
+
+  What changed follows the four numbers. From the compliance read of the
+  trend it compares today with the day seven days before in one line each for
+  the requirements not met (outdated, failing and missing), the requirements
+  without a CI run, the requirements waived, the repositories never set up,
+  the repositories not checked for too long and the repositories exempt
+  (lenient and ignored), as in "14 requirements not met, 3 more than on
+  11 December 2026", "2 fewer than" or "unchanged since"; a line whose count
+  is zero on both days is left out. The numbers are plain text, and one
+  sentence says that the repositories behind a change are not named yet.
+  While the history has fewer than eight recorded days, one line says from
+  which day changes appear.
 
   To fix lists up to ten repositories in that state: the repository as a link
   to its page of REQ-0033, the reason sentence of REQ-0065 and, where the
@@ -89,6 +106,32 @@ description: >-
   owners on several hosts reads nothing and says in one sentence that a
   history is kept per host, naming the hosts.
 
+  When the scope holds more than one organization, Organizations follows: a
+  table of REQ-0018 with one row per organization, its name linking to the
+  overview of that organization, its four state counts linking to the
+  repository list of that organization and state, a zero muted and without a
+  link, and its requirements not met today with the change against a week
+  before from owners of the compliance read, summed over its owners. Rows
+  are ordered by To fix, then Not checked, both descending, then by name, and
+  every column sorts. A sentence says that classes belong to an organization.
+  When the address names one organization, Classes follows instead: a table
+  with one row per class of each policy the organization binds, from the
+  policy summary of CON-0021, with the class identifier, the policy, its kind
+  in words (Every repository, By properties, Listed repositories), its member
+  count linking to the repository list with the class filter of REQ-0039 and
+  that organization, an empty class as the plain digit 0, and for a class by
+  properties how many repositories have unknown properties. Without a bound
+  policy one muted line says so; with a single organization in scope and no
+  organization in the address, one sentence says that classes belong to an
+  organization.
+
+  Local checks closes the page with one sentence from the hook coverage
+  report for the scope and period of the trend, as in "62 % of the 1,240
+  commits checked in the last 30 days had local runs before the push.", or one
+  muted line when no commit was checked, and a link "Local checks" to the hook
+  coverage report: with the scope of one owner when the trend reads exactly
+  one owner, else to its form, as the report takes no other selection.
+
   Without a repository to show, the page shows the scope control and the empty
   states of REQ-0062. A failed read shows the shared error state with a retry,
   and the page says that it is loading while it reads. Every number, row and
@@ -101,7 +144,9 @@ rationale: >-
   be judged (P1-W02), and a developer sees whether everything of theirs is fine
   and, if not, what (P2-W02), each number opening the repositories behind it;
   Coming up shows what is due soon and who is not ready for it (P2-W05); the
-  trend shows whether the fleet gets better.
+  trend, What changed and the organizations show whether it gets better or
+  worse, overall and per unit (P1-W06), for several organizations at once
+  (P1-W56).
 decisions:
   - DEC-0001
   - DEC-0002

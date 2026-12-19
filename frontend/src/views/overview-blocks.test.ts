@@ -1,0 +1,384 @@
+import { html, render } from 'lit'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import {
+  type ComplianceReport,
+  type HookCoverageReport,
+  policySummary,
+  type PolicySummary,
+  report,
+  repositoryOverview,
+  type RepositoryOverview,
+} from '../api/client'
+import type { DataTable } from '../components/pb-data-table'
+import {
+  fixtureTargets,
+  reportOwner,
+  respond,
+} from '../../../tools/preview/fixtures.mjs'
+import type { ReadState } from '../keyed-read'
+import { repositoryState, stateCounts } from '../repository-state'
+import { organizationOf } from '../scope'
+import { changesSection, verdictChange } from './overview-blocks'
+import { OverviewView } from './overview'
+import type { TrendRead } from './overview-trend'
+import { classValue, repositoryListPath, routeFor } from './router'
+
+vi.mock(import('../api/client'), async (original) => ({
+  ...(await original()),
+  repositoryOverview: vi.fn(),
+  report: vi.fn(),
+  policySummary: vi.fn(),
+}))
+
+const overview = respond(fixtureTargets.repositoryOverview)!
+  .body as RepositoryOverview
+const today = () => new Date().toISOString().slice(0, 10)
+const daysBefore = (days: number) =>
+  new Date(Date.parse(today()) - days * 86_400_000).toISOString().slice(0, 10)
+const summaryOf = (owner: { platform: string; host: string; owner: string }) =>
+  respond(`/v1/policy-bindings/summary?${new URLSearchParams(owner)}`)!
+    .body as PolicySummary
+const fixtureReport = (kind: string, query: URLSearchParams) =>
+  respond(`/v1/reports/${kind}?${query}`)!.body
+
+beforeEach(() => {
+  vi.mocked(repositoryOverview).mockResolvedValue(overview)
+  vi.mocked(report).mockImplementation(
+    async (kind, query) => fixtureReport(kind, query) as never,
+  )
+  vi.mocked(policySummary).mockImplementation(async (owner) => summaryOf(owner))
+})
+
+afterEach(() => {
+  document.body.replaceChildren()
+  window.history.replaceState(null, '', '/')
+  vi.resetAllMocks()
+  vi.unstubAllGlobals()
+})
+
+const text = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/[ \t\n\u00a0]+/gu, ' ').trim()
+
+function day(
+  date: string,
+  counts: { notMet?: number; waived?: number; overdue?: number },
+) {
+  return {
+    date,
+    without_history: 0,
+    statuses: {
+      current: 0,
+      pending: 0,
+      overdue: counts.overdue ?? 0,
+      never_integrated: 0,
+      unknown: 0,
+    },
+    verdicts: { pass: 0, fail: 0, error: 0 },
+    outcomes: {
+      met: 0,
+      waived: counts.waived ?? 0,
+      outdated: 0,
+      failing: counts.notMet ?? 0,
+      missing: 0,
+      no_evidence: 0,
+    },
+    monitoring: { lenient: 0, ignored: 0 },
+  }
+}
+
+/** A loaded trend whose first day is a week before its last, with the counts of both days. */
+function loaded(
+  before: Parameters<typeof day>[1],
+  now: Parameters<typeof day>[1],
+  since = daysBefore(30),
+): ReadState<TrendRead> {
+  const days = Array.from({ length: 8 }, (_, index) =>
+    day(daysBefore(7 - index), index === 0 ? before : now),
+  )
+  const data: ComplianceReport = {
+    repositories: 3,
+    recorded_since: since,
+    days,
+    owners: [],
+  }
+  return {
+    kind: 'loaded',
+    value: { report: data, from: days[0]!.date, to: today() },
+  }
+}
+
+function changes(state: ReadState<TrendRead>) {
+  const container = document.createElement('div')
+  document.body.append(container)
+  render(
+    changesSection(state, () => {}),
+    container,
+  )
+  return container
+}
+
+// @verifies REQ-0019.
+test('words each change against the day a week ago and leaves out a count zero on both days', () => {
+  const container = changes(
+    loaded(
+      { notMet: 11, waived: 4, overdue: 0 },
+      { notMet: 14, waived: 2, overdue: 0 },
+    ),
+  )
+  const lines = [...container.querySelectorAll('.changes > li')].map(text)
+  expect(lines).toHaveLength(2)
+  expect(lines[0]).toMatch(/^14 requirements not met, 3 more than on/u)
+  expect(lines[1]).toMatch(/^2 requirements waived, 2 fewer than on/u)
+  expect(text(container)).toContain(
+    'The repositories behind a change are not named yet.',
+  )
+
+  const unchanged = changes(loaded({ notMet: 1 }, { notMet: 1 }))
+  expect(text(unchanged.querySelector('.changes > li'))).toMatch(
+    /^1 requirement not met, unchanged since/u,
+  )
+})
+
+// @verifies REQ-0019.
+test('names the day changes appear from while the history has fewer than eight days', () => {
+  const container = changes(loaded({ notMet: 1 }, { notMet: 2 }, daysBefore(6)))
+  expect(container.querySelector('.changes')).toBeNull()
+  expect(text(container)).toMatch(/^What changed Changes appear from/u)
+})
+
+// @verifies REQ-0019.
+test('adds the change of the requirements not met to the verdict', () => {
+  const container = document.createElement('div')
+  render(
+    html`${verdictChange(loaded({ notMet: 11 }, { notMet: 14 }))}`,
+    container,
+  )
+  expect(text(container)).toBe(
+    '14 requirements not met, 3 more than a week ago.',
+  )
+  render(html`${verdictChange(loaded({}, {}))}`, container)
+  expect(text(container)).toBe('')
+})
+
+async function mount(address: string) {
+  window.history.replaceState(null, '', address)
+  const view = new OverviewView()
+  const route = routeFor(address)
+  view.search = 'search' in route ? route.search : ''
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector('#local-checks')).not.toBeNull(),
+  )
+  return view
+}
+
+const section = (view: OverviewView, id: string) =>
+  view.shadowRoot!.querySelector(`section[aria-labelledby="${id}"]`)
+
+// @verifies REQ-0019.
+test('equals each change line to the difference of the two days in the table of the trend', async () => {
+  const view = await mount('/overview?mine=0')
+  await vi.waitFor(() =>
+    expect(section(view, 'changes')!.querySelector('.changes')).not.toBeNull(),
+  )
+  const query = new URLSearchParams(
+    vi.mocked(report).mock.calls.find(([kind]) => kind === 'compliance')![1],
+  )
+  const data = fixtureReport('compliance', query) as ComplianceReport
+  const now = data.days.at(-1)!
+  const before = data.days.at(-8)!
+  const notMet = (entry: typeof now) =>
+    entry.outcomes.outdated + entry.outcomes.failing + entry.outcomes.missing
+  const [first] = [
+    ...section(view, 'changes')!.querySelectorAll('.changes > li'),
+  ]
+  const difference = notMet(now) - notMet(before)
+  expect(text(first)).toMatch(
+    new RegExp(
+      `^${notMet(now)} requirements? not met, ${
+        difference === 0
+          ? 'unchanged since'
+          : `${Math.abs(difference)} ${difference > 0 ? 'more' : 'fewer'} than on`
+      }`,
+      'u',
+    ),
+  )
+})
+
+async function rowsOf(table: DataTable) {
+  await table.updateComplete
+  return [...table.shadowRoot!.querySelectorAll('tbody tr')]
+}
+
+// @verifies REQ-0019.
+test('lists every organization of the scope with its states linked to its list, and no classes', async () => {
+  const view = await mount('/overview?mine=0')
+  const organizations = section(view, 'organizations')!
+  expect(section(view, 'classes')).toBeNull()
+  const table = organizations.querySelector<DataTable>('pb-data-table')!
+  const judged = overview.repositories.filter((entry) => repositoryState(entry))
+  const names = [...new Set(judged.map((entry) => organizationOf(entry)))]
+  expect(table.rows.map((row) => row.key).toSorted()).toEqual(names.toSorted())
+  const [first, second] = table.rows as unknown as {
+    counts: Record<string, number>
+  }[]
+  expect(first!.counts['to-fix']).toBeGreaterThanOrEqual(
+    second!.counts['to-fix']!,
+  )
+  const acme = (await rowsOf(table)).find(
+    (row) => text(row.querySelector('th')) === reportOwner.owner,
+  )!
+  const counts = stateCounts(
+    judged.filter((entry) => organizationOf(entry) === reportOwner.owner),
+  )
+  expect(acme.querySelector('th a')!.getAttribute('href')).toMatch(
+    /^\/overview\?org=acme/u,
+  )
+  const links = [...acme.querySelectorAll('td a')].map((link) =>
+    link.getAttribute('href'),
+  )
+  expect(links).toEqual(
+    (['in-order', 'to-fix', 'not-checked', 'exempt'] as const)
+      .filter((state) => counts[state] > 0)
+      .map((state) =>
+        expect.stringContaining(repositoryListPath({ s: [state] }, 'acme')),
+      ),
+  )
+  expect(table.columns.every((column) => column.compare !== undefined)).toBe(
+    true,
+  )
+  await vi.waitFor(() =>
+    expect(text(acme.querySelector('td:last-child'))).toMatch(
+      /^\d+, (unchanged since|\d+ (more|fewer) than) a week ago$/u,
+    ),
+  )
+})
+
+// @verifies REQ-0019.
+test('lists the classes of one organization with their members, empty classes and unknown properties, and no organizations', async () => {
+  const view = await mount('/overview?org=acme&mine=0')
+  expect(section(view, 'organizations')).toBeNull()
+  await vi.waitFor(() =>
+    expect(
+      section(view, 'classes')!.querySelector('pb-data-table'),
+    ).not.toBeNull(),
+  )
+  const [policy] = summaryOf(reportOwner).policies
+  const rows = await rowsOf(
+    section(view, 'classes')!.querySelector<DataTable>('pb-data-table')!,
+  )
+  expect(rows).toHaveLength(policy!.classes.length)
+  for (const entry of policy!.classes) {
+    const row = rows.find(
+      (candidate) => text(candidate.querySelector('th')) === entry.id,
+    )!
+    const members = row.querySelectorAll('td')[2]!
+    const link = members.querySelector('a')
+    if (entry.members === 0) {
+      expect(link).toBeNull()
+      expect(text(members)).toBe('0')
+    } else {
+      const href = new URL(link!.getAttribute('href')!, location.origin)
+      expect(href.pathname).toBe('/repositories')
+      expect(href.searchParams.get('class')).toBe(classValue(policy!, entry.id))
+      expect(href.searchParams.get('org')).toBe('acme')
+    }
+    expect(text(row.querySelectorAll('td')[3])).toBe(
+      entry.unknown === undefined
+        ? ''
+        : `${entry.unknown} ${entry.unknown === 1 ? 'repository' : 'repositories'}`,
+    )
+  }
+})
+
+// @verifies REQ-0019.
+test('says that classes belong to an organization and that an organization binds no policy', async () => {
+  const one = overview.repositories.filter(
+    (entry) => organizationOf(entry) === reportOwner.owner,
+  )
+  vi.mocked(repositoryOverview).mockResolvedValue({
+    ...overview,
+    repositories: one,
+  })
+  const view = await mount('/overview?mine=0')
+  expect(text(section(view, 'classes'))).toBe(
+    'Classes Classes belong to an organization: choose one to see its classes.',
+  )
+  document.body.replaceChildren()
+
+  vi.mocked(policySummary).mockResolvedValue({ policies: [] })
+  const unbound = await mount('/overview?org=acme&mine=0')
+  await vi.waitFor(() =>
+    expect(text(section(unbound, 'classes'))).toBe(
+      'Classes This organization binds no policy.',
+    ),
+  )
+})
+
+// @verifies REQ-0019.
+test('states the share of checked commits with local runs and links the local checks', async () => {
+  const view = await mount('/overview?org=acme&mine=0')
+  await vi.waitFor(() =>
+    expect(
+      section(view, 'local-checks')!.querySelector('p:not([role])'),
+    ).not.toBeNull(),
+  )
+  const query = new URLSearchParams(
+    vi.mocked(report).mock.calls.find(([kind]) => kind === 'hook-coverage')![1],
+  )
+  const data = fixtureReport('hook-coverage', query) as HookCoverageReport
+  expect(text(section(view, 'local-checks')!.querySelector('p'))).toBe(
+    `${Math.round(data.share! * 100)} % of the ${data.commits.toLocaleString('en')} commits checked in the last 30 days had local runs before the push.`,
+  )
+  const link = section(view, 'local-checks')!.querySelector('a')!
+  expect(text(link)).toBe('Local checks')
+  const href = new URL(link.getAttribute('href')!, location.origin)
+  expect(href.pathname).toBe('/reports/hook-coverage')
+  expect(href.searchParams.get('owner')).toBe('acme')
+  document.body.replaceChildren()
+
+  vi.mocked(report).mockImplementation(async (kind, params) =>
+    kind === 'hook-coverage'
+      ? ({
+          ...(fixtureReport(kind, params) as object),
+          commits: 0,
+          covered: 0,
+          share: null,
+        } as never)
+      : (fixtureReport(kind, params) as never),
+  )
+  const empty = await mount('/overview?mine=0')
+  await vi.waitFor(() =>
+    expect(text(section(empty, 'local-checks')!.querySelector('p'))).toBe(
+      'No commit was checked in the last 30 days.',
+    ),
+  )
+})
+
+// @verifies REQ-0019.
+test('fails each block on its own', async () => {
+  vi.mocked(policySummary).mockRejectedValue(new Error('unavailable'))
+  vi.mocked(report).mockImplementation(async (kind, query) => {
+    if (kind === 'hook-coverage') {
+      throw new Error('unavailable')
+    }
+    return fixtureReport(kind, query) as never
+  })
+  const view = await mount('/overview?org=acme&mine=0')
+  await vi.waitFor(() =>
+    expect(
+      section(view, 'classes')!.querySelector('pb-error-state'),
+    ).not.toBeNull(),
+  )
+  await vi.waitFor(() =>
+    expect(
+      section(view, 'local-checks')!.querySelector('pb-error-state'),
+    ).not.toBeNull(),
+  )
+  await vi.waitFor(() =>
+    expect(
+      view.shadowRoot!.querySelector('#trend pb-time-series'),
+    ).not.toBeNull(),
+  )
+  expect(section(view, 'changes')!.querySelector('pb-error-state')).toBeNull()
+})

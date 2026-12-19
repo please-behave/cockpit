@@ -65,7 +65,12 @@ import {
 import { CockpitView } from './cockpit-view'
 import { reportDateText } from './report-format'
 import { outcomeLabels, policyLabel } from './policy-source'
-import { parseAssignment, releasePath, routePatterns } from './router'
+import {
+  parseAssignment,
+  parseClass,
+  releasePath,
+  routePatterns,
+} from './router'
 
 interface RepositoryRow extends DataTableRow {
   entry: RepositoryOverviewEntry
@@ -283,6 +288,16 @@ const filterFields: FilterField[] = [
     },
   },
   {
+    key: 'class',
+    max: 1,
+    label: (value) => {
+      const policyClass = parseClass(value)
+      return policyClass
+        ? `Class ${policyClass.id} of ${policyLabel(policyClass.policy)}`
+        : value
+    },
+  },
+  {
     key: 'outcome',
     fixed: Object.keys(outcomeLabels),
     max: 1,
@@ -303,6 +318,17 @@ function assignmentFilter(search: string): AssignmentFilter | undefined {
     ? { ...assignment, outcome: outcome as PolicyOutcome }
     : assignment
 }
+
+/** The class filter that the ledger applies when it reads the overview. */
+function classFilter(search: string) {
+  const { chips } = readFilters(search, filterFields)
+  const [value] = filterValues(chips, 'class')
+  return value === undefined ? undefined : parseClass(value)
+}
+
+/** The filters of the overview read; a change reads the overview again. */
+const ledgerFilters = (search: string) =>
+  JSON.stringify([assignmentFilter(search), classFilter(search)])
 
 function filterRows(rows: RepositoryRow[], search: string) {
   const { chips, query } = readFilters(search, filterFields)
@@ -616,8 +642,8 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     if (
       changed.has('search') &&
       changed.get('search') !== undefined &&
-      JSON.stringify(assignmentFilter(changed.get('search') ?? '')) !==
-        JSON.stringify(assignmentFilter(this.search ?? ''))
+      ledgerFilters(changed.get('search') ?? '') !==
+        ledgerFilters(this.search ?? '')
     ) {
       void this.load()
     }
@@ -627,6 +653,7 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     const { repositories } = await repositoryOverview(signal, {
       includeArchived: true,
       assignment: assignmentFilter(this.search ?? ''),
+      policyClass: classFilter(this.search ?? ''),
     })
     const current = repositories.filter((entry) => !entry.archived)
     applyDefaultScope(this, current)
@@ -672,7 +699,11 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     }
     const { rows, mineByDefault } = list
     const search = this.search ?? ''
-    if (rows.length === 0 && !assignmentFilter(search)) {
+    if (
+      rows.length === 0 &&
+      !assignmentFilter(search) &&
+      !classFilter(search)
+    ) {
       return html`<pb-empty-state heading="No repositories"
         message="The repository overview is empty."></pb-empty-state>`
     }

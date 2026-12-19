@@ -45,8 +45,45 @@ function assignmentScope(searchParams, repositories) {
   return scope.slice(start, start + assignment.outcomes[outcome])
 }
 
+const classParameters = ['class_source', 'class_path', 'class_ref', 'class_id']
+
+// Answers the class filter with as many active repositories of the policy's owner as the summary counts.
+function classScope(searchParams, repositories) {
+  const [source, path, ref, id] = classParameters.map((name) =>
+    searchParams.get(name),
+  )
+  const matching =
+    policySummaryFixture.source === source &&
+    policySummaryFixture.path === path &&
+    policySummaryFixture.ref === ref
+  const members = matching
+    ? (policySummaryFixture.classes.find((entry) => entry.id === id)?.members ??
+      0)
+    : 0
+  return repositories
+    .filter(
+      (entry) =>
+        !entry.archived &&
+        entry.platform === 'github' &&
+        entry.repository.startsWith(
+          `github.com/${policyOwners.administrator}/`,
+        ),
+    )
+    .slice(0, members)
+}
+
 export function overviewResponse(searchParams, overview) {
   const includeArchived = searchParams.get('include_archived')
+  const classNamed = classParameters.filter((name) => searchParams.has(name))
+  if (classNamed.length > 0) {
+    return classNamed.length === classParameters.length &&
+      classNamed.every((name) => searchParams.get(name))
+      ? json(200, {
+          ...overview,
+          repositories: classScope(searchParams, overview.repositories),
+        })
+      : code(400, 'invalid_query')
+  }
   const named = assignmentParameters.filter((name) => searchParams.has(name))
   const outcome = searchParams.get('outcome')
   if (

@@ -69,9 +69,13 @@ function repositories(
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/overview?mine=0')
+  // Without a recorded history the verdict gains no change; overview-blocks.test.ts covers it.
   vi.mocked(report).mockImplementation(
     async (kind, query) =>
-      respond(`/v1/reports/${kind}?${query}`)!.body as never,
+      ({
+        ...(respond(`/v1/reports/${kind}?${query}`)!.body as object),
+        recorded_since: null,
+      }) as never,
   )
 })
 
@@ -153,6 +157,7 @@ test('reads the overview and the compliance report of the trend and shows the ve
   expect(attestationPage).not.toHaveBeenCalled()
   expect(vi.mocked(report).mock.calls.map(([kind]) => kind)).toEqual([
     'compliance',
+    'hook-coverage',
   ])
 
   const counts = stateCounts(fixtures.repositories)
@@ -181,11 +186,14 @@ test('reads the overview and the compliance report of the trend and shows the ve
     'pb-scope-switch',
     'div',
     'pb-state-counts',
+    'changes',
     'to-fix',
     'not-checked',
     'p',
     'coming-up',
     'pb-overview-trend',
+    'organizations',
+    'local-checks',
   ])
 })
 

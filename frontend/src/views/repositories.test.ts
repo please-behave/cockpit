@@ -2,10 +2,11 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   fixtureTargets,
+  reportOwner,
   respond,
   reviewTargets,
 } from '../../../tools/preview/fixtures.mjs'
-import type { RepositoryOverview } from '../api/client'
+import type { PolicySummary, RepositoryOverview } from '../api/client'
 import type { DataTable } from '../components/pb-data-table'
 import type { CalendarDate } from '../components/pb-date'
 import type { FilterChange } from '../components/filter-state'
@@ -25,6 +26,7 @@ import { withoutScope } from '../scope'
 import { comingUp } from '../coming-up'
 import { RepositoriesView } from './repositories'
 import {
+  classValue,
   releasePath,
   replacedListParameters,
   repositoryPath,
@@ -738,4 +740,45 @@ test('explains an empty filtered result and offers state and reason filters from
   expect(
     new URLSearchParams((changes[0] as { search: string }).search).get('s'),
   ).toBe('to-fix')
+})
+
+// @verifies REQ-0039.
+test('opens the list of a class with exactly its members that are not archived', async () => {
+  const [policy] = (
+    respond(`/v1/policy-bindings/summary?${new URLSearchParams(reportOwner)}`)!
+      .body as PolicySummary
+  ).policies
+  const member = policy!.classes.find((entry) => entry.members > 0)!
+  const fetch = vi.fn(async (target: string) =>
+    Response.json(respond(target)!.body),
+  )
+  vi.stubGlobal('fetch', fetch)
+  const search = `?${new URLSearchParams({ class: classValue(policy!, member.id) })}`
+  window.history.replaceState(
+    null,
+    '',
+    `/repositories${search}&org=acme&mine=0`,
+  )
+  const view = new RepositoriesView()
+  view.search = search
+  document.body.append(view)
+  const names = () => [
+    ...(view.shadowRoot
+      ?.querySelector('pb-data-table')
+      ?.shadowRoot?.querySelectorAll('tbody th a') ?? []),
+  ]
+  await vi.waitFor(() => expect(names()).toHaveLength(member.members))
+  const read = new URL(String(fetch.mock.calls[0]![0]), location.origin)
+  expect(Object.fromEntries(read.searchParams)).toEqual({
+    include_archived: 'true',
+    class_source: policy!.source,
+    class_path: policy!.path,
+    class_ref: policy!.ref,
+    class_id: member.id,
+  })
+  const bar = view.shadowRoot!.querySelector<FilterBar>('pb-filter-bar')!
+  await bar.updateComplete
+  expect(bar.shadowRoot!.textContent!.replace(/\s+/gu, ' ')).toContain(
+    `class: Class ${member.id} of`,
+  )
 })

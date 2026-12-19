@@ -12,6 +12,7 @@ import '../components/pb-period-control'
 import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-time-series'
 import { ownerName } from '../components/pb-short-name'
+import type { ReadState } from '../keyed-read'
 import { type PeriodDays, periodRange } from '../period'
 import { organizationOf, type Scope } from '../scope'
 import { checkingLabels, outcomeLabels } from './repository-history'
@@ -126,10 +127,38 @@ const trendUnits: Record<TrendView, string> = {
   repositories: 'Repositories',
 }
 
-type TrendState =
-  | { kind: 'loading' }
-  | { kind: 'failed' }
-  | { kind: 'loaded'; report: ComplianceReport; from: string; to: string }
+/** The compliance report of the trend with its period. */
+export interface TrendRead {
+  report: ComplianceReport
+  from: string
+  to: string
+}
+
+/** The query of a report read for the selection over the period ending today. */
+export function periodQuery(query: string, period: PeriodDays) {
+  const { from, to } = periodRange(period, todayUtc())
+  const params = new URLSearchParams(query)
+  params.set('from', from)
+  params.set('to', to)
+  return { params, from, to }
+}
+
+/** Reads the compliance report of the trend. */
+export async function readTrend(
+  query: string,
+  period: PeriodDays,
+  signal: AbortSignal,
+): Promise<TrendRead> {
+  const { params, from, to } = periodQuery(query, period)
+  return { report: await report('compliance', params, signal), from, to }
+}
+
+/** The key of a read for a selection and period, undefined when the selection reads nothing. */
+export function trendKey(selection: TrendSelection, period: PeriodDays) {
+  return selection && 'query' in selection
+    ? `${selection.query} ${period} ${todayUtc()}`
+    : undefined
+}
 
 /**
  * The trend of the overview: the compliance report of the scope over the period, drawn from the
@@ -141,7 +170,8 @@ export class OverviewTrend extends LitElement {
     period: { attribute: false },
     view: { attribute: false },
     empty: { attribute: false },
-    state: { state: true },
+    state: { attribute: false },
+    retry: { attribute: false },
   }
 
   declare selection: TrendSelection
@@ -149,9 +179,8 @@ export class OverviewTrend extends LitElement {
   declare view: TrendView
   /** The empty state of the scope, shown when the report counts no repository. */
   declare empty: TemplateResult | typeof nothing
-  declare private state: TrendState
-  private request?: AbortController
-  private readKey: string | undefined
+  declare state: ReadState<TrendRead>
+  declare retry: (() => void) | undefined
 
   constructor() {
     super()
@@ -159,7 +188,7 @@ export class OverviewTrend extends LitElement {
     this.period = 30
     this.view = 'requirements'
     this.empty = nothing
-    this.state = { kind: 'loading' }
+    this.state = { kind: 'idle' }
     this.addEventListener('option-select', (event) => {
       event.stopPropagation()
       this.dispatchEvent(
@@ -175,52 +204,6 @@ export class OverviewTrend extends LitElement {
   /** The trend lives in the page's own styles, so its text follows the overview. */
   protected override createRenderRoot() {
     return this
-  }
-
-  override disconnectedCallback() {
-    this.request?.abort()
-    this.readKey = undefined
-    super.disconnectedCallback()
-  }
-
-  protected override willUpdate() {
-    const query =
-      this.selection && 'query' in this.selection
-        ? this.selection.query
-        : undefined
-    const key =
-      query === undefined ? undefined : `${query} ${this.period} ${todayUtc()}`
-    if (key !== this.readKey) {
-      this.readKey = key
-      this.request?.abort()
-      if (query !== undefined) {
-        void this.load(query)
-      }
-    }
-  }
-
-  private async load(query: string) {
-    const request = new AbortController()
-    this.request = request
-    this.state = { kind: 'loading' }
-    const { from, to } = periodRange(this.period, todayUtc())
-    const params = new URLSearchParams(query)
-    params.set('from', from)
-    params.set('to', to)
-    try {
-      const data = await report('compliance', params, request.signal)
-      this.state = { kind: 'loaded', report: data, from, to }
-    } catch {
-      if (!request.signal.aborted) {
-        this.state = { kind: 'failed' }
-      }
-    }
-  }
-
-  private readonly retry = () => {
-    if (this.selection && 'query' in this.selection) {
-      void this.load(this.selection.query)
-    }
   }
 
   override render() {
@@ -252,21 +235,16 @@ export class OverviewTrend extends LitElement {
       return html`<p>A history is kept per host, and this organization has owners on ${hostList.format(selection.hosts)}.</p>`
     }
     const state = this.state
-    if (state.kind === 'loading') {
-      return html`<p role="status">Loading the trend…</p>`
-    }
     if (state.kind === 'failed') {
       return html`<pb-error-state heading="Trend unavailable"
         message="Cockpit could not load the trend of this scope." retryable
         @retry=${this.retry}></pb-error-state>`
     }
-    return trendContent(
-      state.report,
-      this.view,
-      state.from,
-      state.to,
-      this.empty,
-    )
+    if (state.kind !== 'loaded') {
+      return html`<p role="status">Loading the trend…</p>`
+    }
+    const { report: data, from, to } = state.value
+    return trendContent(data, this.view, from, to, this.empty)
   }
 }
 

@@ -33,6 +33,7 @@ files:
   - frontend/src/views/overview.ts
   - frontend/src/views/overview-verdict.ts
   - frontend/src/views/overview-trend.ts
+  - frontend/src/views/overview-blocks.ts
 depends_on:
   - COMP-0005
   - COMP-0006
