@@ -15,7 +15,6 @@ import {
   report,
   repositoryOverview,
   writePolicyBinding,
-  type PolicyBinding,
   type PolicyBindingEvent,
   type PolicyBindings,
   type PolicyCompliance,
@@ -37,11 +36,20 @@ import { dialogStyles } from '../styles/dialog'
 import { CockpitView } from './cockpit-view'
 import { organizationOwners } from './overview-blocks'
 import { classesSection } from './policy-compliance'
+import {
+  bindContent,
+  bindFields,
+  missingValues,
+  policiesTable,
+  unbindConsequence,
+} from './policy-bindings'
+import { type DialogProblem, formDialog } from '../form-dialog'
+import { counted } from '../line-breaks'
 import { endedDays, exemptionParts } from './policy-exemptions'
 import { requirementBlocks } from './policy-requirements'
 import { readTrend, type TrendRead, trendContent } from './overview-trend'
 import { todayUtc } from './report-request'
-import { branchPrefix, policyLabel, sourceLink } from './policy-source'
+import { branchPrefix, sourceLink } from './policy-source'
 import { policiesPath, routePatterns } from './router'
 
 const failures: Partial<Record<ApiError['code'], string>> = {
@@ -51,10 +59,6 @@ const failures: Partial<Record<ApiError['code'], string>> = {
     'This organization has reached its policy binding limit.',
   forbidden:
     'Only administrators of this organization can change its policy bindings.',
-}
-
-function policyKey({ source, path, ref }: PolicySource) {
-  return JSON.stringify([source, path, ref])
 }
 
 /** A block that loads apart from the page: its error, its loading line or its content. */
@@ -74,12 +78,14 @@ function blockBody<T>(
 
 type Change = { action: 'bind' } | { action: 'unbind'; policy: PolicySource }
 
+type OrganizationData = { kind: 'organization' } & PolicyBindings & {
+    compliance: PolicyCompliance[]
+    /** The registered versions of the bound policies whole, undefined when one could not be read. */
+    registrations: PolicyRegistration[] | undefined
+  }
+
 type PoliciesData =
-  | ({ kind: 'organization' } & PolicyBindings & {
-        compliance: PolicyCompliance[]
-        /** The registered versions of the bound policies whole, undefined when one could not be read. */
-        registrations: PolicyRegistration[] | undefined
-      })
+  | OrganizationData
   | { kind: 'ambiguous'; owners: PolicyOwner[] }
   | { kind: 'unknown' }
 
@@ -91,7 +97,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     period: { attribute: false },
     change: { state: true },
     saving: { state: true },
-    message: { state: true },
+    problem: { state: true },
     status: { state: true },
     older: { state: true },
     paginationError: { state: true },
@@ -138,6 +144,8 @@ export class PoliciesView extends CockpitView<PoliciesData> {
         }
 
         input { min-inline-size: 0; }
+        .field { display: grid; gap: var(--space-1); }
+        #bind-policy { margin-block-end: var(--space-2); }
 
         .verdict p { margin-block: 0; }
         .verdict { display: grid; gap: var(--space-1); }
@@ -204,7 +212,11 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   }
   declare private change: Change | undefined
   declare private saving?: boolean
-  declare private message: string | undefined
+  declare private problem: DialogProblem | undefined
+  /** The names of the organization's repositories the viewer sees, suggested when binding. */
+  private repositories: string[] = []
+  /** The control that opened the dialog, which gets the focus back. */
+  private opener: HTMLElement | undefined
   declare private status: string | undefined
   declare private older:
     | { events: PolicyBindingEvent[]; next: string | null }
@@ -247,9 +259,16 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       (namedHost !== undefined && namedPlatform !== undefined
         ? { platform: namedPlatform, host: namedHost, owner: this.organization }
         : undefined)
-    return owner
-      ? ({ kind: 'owner', owner } as const)
-      : ({ kind: 'unknown' } as const)
+    if (!owner) {
+      return { kind: 'unknown' } as const
+    }
+    const prefix = `${owner.host}/${owner.owner}/`.toLowerCase()
+    this.repositories = repositories.flatMap(({ repository }) =>
+      repository.toLowerCase().startsWith(prefix)
+        ? [repository.slice(prefix.length)]
+        : [],
+    )
+    return { kind: 'owner', owner } as const
   }
 
   protected override async read(signal: AbortSignal): Promise<PoliciesData> {
@@ -289,14 +308,6 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     }
   }
 
-  protected override headingExtra(data?: PoliciesData) {
-    return data?.kind === 'organization' && data.viewer_administers_owner
-      ? html`<button id="bind-policy" type="button" aria-haspopup="dialog"
-          ?disabled=${this.saving || this.paging}
-          @click=${() => this.open({ action: 'bind' })}>Bind policy</button>`
-      : nothing
-  }
-
   private unresolved(data: Exclude<PoliciesData, { kind: 'organization' }>) {
     if (data.kind === 'unknown') {
       return html`<p>The ledger knows no organization ${this.organization}, or you cannot see a repository of it.</p>`
@@ -318,62 +329,12 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     if (data.kind !== 'organization') {
       return this.unresolved(data)
     }
-    const next = this.older ? this.older.next : data.next_before
-    const history = [...data.history, ...(this.older?.events ?? [])]
     return html`
       ${requirementBlocks(this.organization, data.bindings, data.compliance)}
       ${this.exemptionsSection(data.registrations)}
       ${this.historySection(data.registrations)}
-      ${this.status ? html`<p role="status">${this.status}</p>` : nothing}
-      <section aria-labelledby="bindings-heading">
-        <h2 id="bindings-heading">Active bindings</h2>
-        ${
-          data.bindings.length > 0
-            ? html`<ul class="entries" role="list">
-              ${repeat(
-                data.bindings,
-                (entry) => policyKey(entry.policy),
-                (entry) => this.binding(entry, data.viewer_administers_owner),
-              )}
-            </ul>`
-            : html`<p>No policies are bound to this organization.</p>`
-        }
-      </section>
-      ${
-        data.compliance.length > 0
-          ? html`<section aria-labelledby="classes-heading">
-        <h2 id="classes-heading">Classes</h2>
-        ${classesSection(data.compliance)}
-      </section>`
-          : nothing
-      }
-      <section aria-labelledby="history-heading">
-        <h2 id="history-heading">Binding history</h2>
-        ${
-          history.length > 0
-            ? html`<ol class="entries" role="list">
-          ${repeat(
-            history,
-            (entry) => entry.id,
-            (entry) => html`
-            <li class="panel">
-              <p>${entry.event === 'bound' ? 'Bound' : 'Unbound'} ${sourceLink(entry.policy)}</p>
-              <p>Branch ${entry.policy.ref.slice(branchPrefix.length)} · ${entry.actor_name} ·
-                <pb-relative-time .value=${entry.occurred_at}></pb-relative-time></p>
-            </li>`,
-          )}
-          </ol>`
-            : html`<p>No binding changes recorded.</p>`
-        }
-        ${
-          next
-            ? html`<button type="button" ?disabled=${this.paging || this.saving}
-          @click=${() => this.loadOlder(next)}>Load older changes</button>`
-            : nothing
-        }
-        ${this.paginationError ? html`<p role="alert">${this.paginationError}</p>` : nothing}
-      </section>
-      ${data.viewer_administers_owner ? this.dialog() : nothing}
+      ${this.bindingsSection(data)}
+      ${data.viewer_administers_owner ? this.dialog(data) : nothing}
     `
   }
 
@@ -426,76 +387,157 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     </section>`
   }
 
-  private binding(entry: PolicyBinding, administers: boolean) {
-    const { policy, registration } = entry
-    return html`<li class="binding panel">
-      <div>
-        <p>${sourceLink(policy)}</p>
-        <dl>
-          <dt>Branch</dt><dd>${policy.ref.slice(branchPrefix.length)}</dd>
-          <dt>Bound by</dt><dd>${entry.actor_name} ·
-            <pb-relative-time .value=${entry.occurred_at}></pb-relative-time></dd>
-          <dt>Registration</dt><dd>${
-            registration
-              ? html`${registration.version} · <pb-relative-time .value=${registration.registered_at}></pb-relative-time>`
-              : 'Not registered yet'
-          }</dd>
-        </dl>
-      </div>
+  /** The policies, their classes and the binding history, with the writes for an administrator. */
+  private bindingsSection(data: OrganizationData) {
+    const administers = data.viewer_administers_owner
+    const next = this.older ? this.older.next : data.next_before
+    const history = [...data.history, ...(this.older?.events ?? [])]
+    const busy = Boolean(this.saving || this.paging)
+    return html`<section id="policies-and-classes" aria-labelledby="bindings-heading">
+      <h2 id="bindings-heading">Policies and classes</h2>
+      ${this.status ? html`<p role="status">${this.status}</p>` : nothing}
+      <h3>Policies</h3>
       ${
         administers
-          ? html`<button type="button" aria-haspopup="dialog"
-        aria-label=${`Unbind ${policyLabel(policy)}`}
-        ?disabled=${this.saving || this.paging}
-        @click=${() => this.open({ action: 'unbind', policy })}>Unbind</button>`
-          : nothing
+          ? html`<button id="bind-policy" type="button" aria-haspopup="dialog"
+              ?disabled=${busy}
+              @click=${(event: Event) => this.open({ action: 'bind' }, event)}>Bind policy</button>`
+          : html`<p>Only administrators of ${this.owner?.host}/${this.organization} can bind or unbind its policies.</p>`
       }
-    </li>`
+      ${policiesTable(
+        data.bindings,
+        administers
+          ? (policy, event) => this.open({ action: 'unbind', policy }, event)
+          : undefined,
+        busy,
+      )}
+      <h3>Classes</h3>
+      ${
+        data.compliance.length > 0
+          ? classesSection(
+              this.organization,
+              data.compliance,
+              data.registrations,
+            )
+          : html`<p>No registered policy defines classes for this organization yet.</p>`
+      }
+      <h3 id="history-heading">Binding history</h3>
+      ${
+        history.length > 0
+          ? html`<details class="binding-history">
+          <summary>Show ${counted(history.length, history.length === 1 ? 'change' : 'changes')}, newest first</summary>
+          <ol class="entries" role="list">
+          ${repeat(
+            history,
+            (entry) => entry.id,
+            (entry) => html`
+            <li class="panel">
+              <p>${entry.event === 'bound' ? 'Bound' : 'Unbound'} ${sourceLink(entry.policy)}</p>
+              <p>Branch ${entry.policy.ref.slice(branchPrefix.length)} · ${entry.actor_name} ·
+                <pb-relative-time .value=${entry.occurred_at}></pb-relative-time></p>
+            </li>`,
+          )}
+          </ol>
+          ${
+            next
+              ? html`<button id="load-older" type="button" ?disabled=${busy}
+            @click=${() => this.loadOlder(next)}>Load older changes</button>`
+              : nothing
+          }
+          ${this.paginationError ? html`<p role="alert">${this.paginationError}</p>` : nothing}
+        </details>`
+          : html`<p>No binding changes recorded.</p>`
+      }
+    </section>`
   }
 
-  private async open(change: Change) {
-    this.message = undefined
+  private get bindingDialog() {
+    return this.renderRoot.querySelector<HTMLDialogElement>('#binding-dialog')
+  }
+
+  private async open(change: Change, event: Event) {
+    this.opener = event.currentTarget as HTMLElement
+    this.problem = undefined
     this.status = undefined
     this.change = change
     await this.updateComplete
-    this.renderRoot.querySelector('dialog')?.showModal()
+    this.bindingDialog?.showModal()
   }
 
-  private dialog() {
-    if (!this.change) {
+  private readonly dialogClosed = () => {
+    this.change = undefined
+    this.problem = undefined
+    if (!this.saving) {
+      this.returnFocus()
+    }
+  }
+
+  /** Back to the control that opened the dialog, or to Bind policy where that control is gone. */
+  private returnFocus() {
+    const { opener } = this
+    this.opener = undefined
+    ;(opener?.isConnected
+      ? opener
+      : this.renderRoot.querySelector<HTMLElement>('#bind-policy')
+    )?.focus()
+  }
+
+  private readonly clearProblem = (event: Event) => {
+    if (this.problem?.field === (event.target as HTMLElement).id) {
+      this.problem = undefined
+    }
+  }
+
+  private dialog(data: OrganizationData) {
+    const { change, owner } = this
+    if (!change || !owner) {
       return nothing
     }
-    const { change } = this
-    return html`<dialog aria-labelledby="change-heading"
-      @cancel=${(event: Event) => {
-        if (this.saving) {
-          event.preventDefault()
-        }
-      }}
-      @close=${() => {
-        this.change = undefined
-      }}>
-      <form @submit=${(event: SubmitEvent) => this.submit(event, change)}>
-        <h2 id="change-heading">${change.action === 'bind' ? 'Bind policy' : 'Unbind policy'}</h2>
-        ${
-          change.action === 'bind'
-            ? html`
-          <label>Repository <input name="source" placeholder="github.com/owner/repository" required autofocus></label>
-          <label>Branch <input name="branch" placeholder="main" required></label>
-          <label>Directory <input name="path" value="." aria-describedby="directory-hint" required></label>
-          <p id="directory-hint">Use a dot (.) for the repository root.</p>
-        `
-            : html`<p>Unbind ${policyLabel(change.policy)} from ${this.organization}?</p>`
-        }
-        ${this.message ? html`<p role="alert">${this.message}</p>` : nothing}
-        <div class="actions">
-          <button type="button" ?autofocus=${change.action === 'unbind'}
-            ?disabled=${this.saving}
-            @click=${() => this.renderRoot.querySelector('dialog')?.close()}>Cancel</button>
-          <button type="submit" ?disabled=${this.saving}>${change.action === 'bind' ? 'Bind policy' : 'Unbind policy'}</button>
-        </div>
-      </form>
-    </dialog>`
+    const binding = change.action === 'bind'
+    return html`<div @input=${this.clearProblem}>${formDialog({
+      id: 'binding-dialog',
+      title: binding ? 'Bind policy' : 'Unbind policy',
+      submitLabel: binding ? 'Bind policy' : 'Unbind policy',
+      destructive: !binding,
+      saving: Boolean(this.saving),
+      problem: this.problem,
+      content: binding
+        ? bindContent(
+            owner,
+            data.bindings.length,
+            this.repositories,
+            this.problem,
+          )
+        : html`<p>Unbind ${sourceLink(change.policy)} from ${this.organization}?</p>
+          ${unbindConsequence(change.policy, this.organization, data.compliance)}`,
+      submit: (event) => void this.submit(event, change),
+      closed: this.dialogClosed,
+    })}</div>`
+  }
+
+  /** The policy the bind form names, or the field to fix first. */
+  private bindRequest(form: FormData) {
+    const value = (key: keyof typeof bindFields) =>
+      String(form.get(key) ?? '').trim()
+    const missing = (
+      Object.keys(bindFields) as (keyof typeof bindFields)[]
+    ).find((key) => value(key) === '')
+    if (missing) {
+      return {
+        problem: {
+          message: missingValues[missing],
+          field: bindFields[missing],
+        },
+      }
+    }
+    const { owner } = this
+    return {
+      policy: {
+        source: `${owner?.host}/${owner?.owner}/${value('repository')}`,
+        path: value('directory'),
+        ref: `${branchPrefix}${value('branch')}`,
+      },
+    }
   }
 
   private async submit(event: SubmitEvent, change: Change) {
@@ -504,41 +546,50 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     if (this.operation || !owner) {
       return
     }
-    const form = new FormData(event.currentTarget as HTMLFormElement)
-    const branch = String(form.get('branch') ?? '').trim()
-    const policy =
+    const request =
       change.action === 'unbind'
-        ? change.policy
-        : {
-            source: String(form.get('source') ?? '').trim(),
-            path: String(form.get('path') ?? '').trim(),
-            ref: `${branchPrefix}${branch}`,
-          }
-    const request = new AbortController()
-    this.operation = request
+        ? { policy: change.policy }
+        : this.bindRequest(new FormData(event.currentTarget as HTMLFormElement))
+    if (!request.policy) {
+      this.problem = request.problem
+      await this.updateComplete
+      this.renderRoot
+        .querySelector<HTMLElement>(`#${request.problem?.field}`)
+        ?.focus()
+      return
+    }
+    const operation = new AbortController()
+    this.operation = operation
     this.saving = true
-    this.message = undefined
-    let saved = false
+    this.problem = undefined
     try {
-      await writePolicyBinding(owner, policy, change.action, request.signal)
-      saved = true
-      this.status =
-        change.action === 'bind' ? 'Policy bound.' : 'Policy unbound.'
-      this.renderRoot.querySelector('dialog')?.close()
+      await writePolicyBinding(
+        owner,
+        request.policy,
+        change.action,
+        operation.signal,
+      )
+      this.bindingDialog?.close()
       await this.load(true)
+      this.status =
+        change.action === 'bind'
+          ? 'Policy bound. It is not registered yet.'
+          : 'Policy unbound.'
     } catch (error) {
-      if (!request.signal.aborted) {
-        this.message =
-          (error instanceof ApiError && failures[error.code]) ||
-          'The change could not be saved. Try again.'
+      if (!operation.signal.aborted) {
+        this.problem = {
+          message:
+            (error instanceof ApiError && failures[error.code]) ||
+            'The change could not be saved. Try again.',
+        }
       }
     } finally {
       this.saving = false
       this.operation = undefined
     }
-    if (saved && !request.signal.aborted) {
+    if (!this.change && !operation.signal.aborted) {
       await this.updateComplete
-      this.renderRoot.querySelector<HTMLElement>('#bind-policy')?.focus()
+      this.returnFocus()
     }
   }
 

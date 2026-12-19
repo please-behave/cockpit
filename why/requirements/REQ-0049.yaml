@@ -41,10 +41,8 @@ description: >-
   upcoming requirement it says so in one sentence. An organization without a
   registered bound policy shows neither block.
 
-  The Classes section lists for each registered policy, under its source and
-  the version the summary evaluates, each class with its type and member
-  count and flags an empty class and an attribute class with repositories
-  whose properties are unknown, with their number. Dynamic text is escaped
+  The classes of the registered policies are part of the block Policies and
+  classes of REQ-0046. Dynamic text is escaped
   under REQ-0004. The browser read keeps the ledger's fields, values and order
   and follows REQ-0012 and REQ-0013.
 rationale: >-

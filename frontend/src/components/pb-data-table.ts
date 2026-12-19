@@ -304,6 +304,13 @@ export class DataTable<
         outline-offset: -1px;
       }
 
+      /* An action of the row's object, drawn as a control unlike the quiet filter and sort buttons. */
+      button.action {
+        padding: 0 var(--control-padding-inline);
+        border: 1px solid var(--border);
+        background: var(--surface);
+      }
+
       button:focus-visible {
         outline: var(--focus-ring);
         outline-offset: calc(-1 * var(--focus-offset));

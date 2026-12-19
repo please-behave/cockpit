@@ -29,15 +29,26 @@ description: >-
   organization's policies page in place of its own history entry, so Back does
   not return to the list. With none it says that no organization is visible.
   Loading, a failed read and refresh behave as on the other views (REQ-0012,
-  REQ-0013, REQ-0020). Each binding identifies the repository, branch
-  and directory and links to policy.toml on the code host at the bound branch.
-  It shows the actor, binding time and the highest registered version with its
-  registration time, or says that it has not been registered yet. The page
-  shows bound and unbound events newest first, with actor and time, and lets
-  the viewer load older events. It handles an empty binding list.
+  REQ-0013, REQ-0020). The block Policies and classes is last on the page.
+  Policies is a table with one row per binding: the repository, shortened
+  with its full path in a popup and linked to policy.toml on the code host at
+  the bound branch, the directory, the branch, the highest registered version
+  with its registration time or "Not registered yet", and who bound it when;
+  a sentence below it says that a policy not registered yet requires nothing
+  and applies once a CI run of its repository registers it from the bound
+  branch. Classes lists each class of each registered policy of CON-0021 with
+  its type, its definition from the registered version of CON-0031 (every
+  repository except forks, the property and its values, or the listed
+  repositories; when that version cannot be read the definition says so), its
+  repositories as a count linked to the repository list with org and class,
+  or 0 as plain text, and a note for a class that matches no repository or
+  whose properties are unknown for some repositories. Binding history is
+  folded, newest first, with the number of changes shown in its summary, the
+  actor and time of each bound and unbound event, and Load older changes.
+  Each part says so in one sentence when it is empty.
 rationale: >-
-  A viewer can see which policy sources the owner follows and trace changes
-  to those bindings.
+  A viewer can see which policy sources the owner follows, what each class
+  covers and trace changes to those bindings (P2-W32, P4-W17, P4-W21).
 decisions:
   - why:DEC-0037
   - why:DEC-0044

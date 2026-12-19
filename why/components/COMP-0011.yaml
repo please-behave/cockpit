@@ -22,6 +22,7 @@ files:
   - frontend/src/views/policies.ts
   - frontend/src/views/policy-compliance.ts
   - frontend/src/views/policy-exemptions.ts
+  - frontend/src/views/policy-bindings.ts
   - frontend/src/views/policy-requirements.ts
   - frontend/src/views/policy-link.ts
   - frontend/src/views/policy-source.ts

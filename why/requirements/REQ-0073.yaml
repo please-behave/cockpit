@@ -4,7 +4,9 @@ area: operations
 description: >-
   A dialog that changes a setting is a modal form built as one shared block
   with the dialog styles of the cockpit: a heading that names the dialog, its
-  fields, one alert and the actions Save and Cancel. Escape and Cancel close
+  fields, one alert, a confirming action that names what it does, such as Save
+  monitoring or Unbind policy, and Cancel. A confirming action that removes
+  something is marked as destructive by text and color. Escape and Cancel close
   it without a change and return focus to the control that opened it. A field
   that needs a value reports a missing one beside the field before any
   request, is marked invalid, described by the message and focused, and the

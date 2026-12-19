@@ -1,17 +1,31 @@
 id: REQ-0047
-name: Organization Policy Binding Maintenance
+name: Binding and Unbinding Policies in Dialogs
 area: operations
 description: >-
-  The organization policies page answers how an administrator adds or removes
-  a policy binding. It offers binding by repository, branch and directory
-  and removal with confirmation only when CON-0018 reports that the viewer
-  administers the owner. It displays the validation or binding-limit outcome
-  reported by CON-0019, reports lost administration access, and reloads the
-  bindings and history after success. The write uses the authenticated
+  The block Policies and classes of the policies page (REQ-0046) offers Bind
+  policy and an Unbind action per binding only when CON-0018 reports that the
+  viewer administers the owner; every other viewer reads one sentence that only
+  administrators of the organization can bind or unbind its policies. Both
+  writes are dialogs of REQ-0073. Bind asks for the repository by its name
+  inside the organization, with suggestions from the repositories of the owner
+  in the overview of CON-0014, the branch, and the directory with "." for the
+  root, prefilled; it says how many of the 100 policies the ledger allows are
+  bound and that a policy applies once its repository registers it. A missing
+  value is reported beside its field. Unbind states before its confirming
+  action how many requirements of the policy, in force or upcoming, stop
+  applying, names the number of repositories where an assignment uses a class
+  of every repository so that none is counted twice, says that history and past
+  statements keep what applied, and for a policy not registered yet that no
+  requirement stops applying; its confirming action Unbind policy is marked as
+  destructive. The dialog shows the validation or binding-limit outcome and a
+  lost administration access reported by CON-0019. After success the page
+  reloads the bindings and history, announces the result, a new binding as
+  not registered yet, and returns focus. The write uses the authenticated
   viewer's identity, follows REQ-0041, and is authorized by the ledger.
 rationale: >-
   Organization administrators can choose the policy sources that apply to
-  their owner while the policies themselves stay in code.
+  their owner while the policies themselves stay in code, and see what an
+  unbinding takes away before they confirm it (P1-W26, P4-W17).
 decisions:
   - why:DEC-0037
   - why:DEC-0044

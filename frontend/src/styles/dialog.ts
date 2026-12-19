@@ -13,5 +13,12 @@ export const dialogStyles = css`
     }
 
     dialog::backdrop { background: var(--dialog-backdrop); }
+
+    dialog .problem { color: var(--status-failed); }
+
+    dialog button.destructive {
+      border-color: var(--status-failed);
+      color: var(--status-failed);
+    }
   }
 `

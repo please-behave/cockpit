@@ -11,7 +11,10 @@ export interface FormDialog {
   /** The id of the dialog; its heading and problem ids derive from it. */
   id: string
   title: string
+  /** Names the confirming action, such as "Save monitoring" or "Unbind policy". */
   submitLabel: string
+  /** Marks the confirming action as one that removes something. */
+  destructive?: boolean
   saving: boolean
   problem: DialogProblem | undefined
   content: TemplateResult
@@ -21,12 +24,13 @@ export interface FormDialog {
 
 /**
  * The shared dialog block: a modal form with a heading, its fields, one alert for a refused or failed
- * write and the actions Save and Cancel. Escape and Cancel close it without a change.
+ * write, the confirming action it names and Cancel. Escape and Cancel close it without a change.
  */
 export function formDialog({
   id,
   title,
   submitLabel,
+  destructive = false,
   saving,
   problem,
   content,
@@ -43,7 +47,8 @@ export function formDialog({
           : nothing
       }
       <div class="actions">
-        <button type="submit" ?disabled=${saving}>${submitLabel}</button>
+        <button type="submit" class=${destructive ? 'destructive' : nothing}
+          ?disabled=${saving}>${submitLabel}</button>
         <button type="button" @click=${(event: Event) =>
           (event.currentTarget as HTMLElement)
             .closest('dialog')

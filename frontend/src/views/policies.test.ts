@@ -10,6 +10,7 @@ import {
 import type {
   ComplianceReport,
   ExemptionReport,
+  PolicyBindings,
   PolicyOutcome,
   PolicySummary,
 } from '../api/client'
@@ -94,16 +95,36 @@ async function policies(app: CockpitApp) {
   return root
 }
 
-const active = (root: ShadowRoot) =>
-  root.querySelector('[aria-labelledby="bindings-heading"]')!
-const history = (root: ShadowRoot) => [...root.querySelectorAll('ol li')]
+const block = (root: ShadowRoot) => root.querySelector('#policies-and-classes')!
+const history = (root: ShadowRoot) => [
+  ...root.querySelectorAll('.binding-history ol li'),
+]
 const action = (root: ParentNode, selector: string) =>
   root.querySelector<HTMLButtonElement>(selector)!
 const text = (element: Node | null) =>
   element?.textContent?.trim().replace(/\s+/gu, ' ')
+const dialog = (root: ShadowRoot) =>
+  root.querySelector<HTMLDialogElement>('#binding-dialog[open]')
+const field = (root: ShadowRoot, id: string) =>
+  root.querySelector<HTMLInputElement>(`#${id}`)!
+
+/** The Unbind button of a row of the policies table. */
+async function unbindButton(
+  root: ShadowRoot,
+  { source, path }: { source: string; path: string },
+) {
+  const rows = await tableRows(root, 'policy-bindings')
+  return rows
+    .find(
+      (row) =>
+        cells(row)[0] === source.split('/').slice(1).join('/') &&
+        cells(row)[1] === path,
+    )
+    ?.querySelector<HTMLButtonElement>('button')
+}
 
 // @verifies REQ-0046, REQ-0047.
-test('renders source, actor, registration and paged history without viewer write controls', async () => {
+test('lists one row per binding, folds the paged binding history and offers a viewer no write control', async () => {
   const { app, fetch } = await open(reviewTargets.policiesViewer, '2')
   const root = await policies(app)
   expect(root.querySelector('h1')?.textContent).toBe(policyOwners.viewer)
@@ -114,27 +135,40 @@ test('renders source, actor, registration and paged history without viewer write
       ),
     ),
   ).toEqual(['Policies', policyOwners.viewer])
-  expect(
-    active(root)
-      .querySelector('a[href*="governance/main"]')
-      ?.getAttribute('href'),
-  ).toBe(
-    'https://github.com/acme/governance/blob/refs/heads/governance/main/policies/release%20checks/policy.toml',
+  const { bindings } = respond(
+    `/v1/policy-bindings?${new URLSearchParams({ platform: 'github', host: 'github.com', owner: policyOwners.viewer, limit: '2' })}`,
+  )!.body as PolicyBindings
+  const rows = (await tableRows(root, 'policy-bindings')).map(cells)
+  expect(rows.map((row) => row.slice(1, 3))).toEqual(
+    bindings.map(({ policy }) => [policy.path, policy.ref.slice(11)]),
   )
-  expect(text(active(root))).toContain('Morgan Lee')
-  expect(text(active(root))).toContain('2.1')
-  expect(text(active(root))).toContain('Not registered yet')
-  expect(
-    [...active(root).querySelectorAll('pb-relative-time')].map(
-      (time) => (time as HTMLElement & { value: string }).value,
+  expect(rows.map((row) => row[3]?.split(',')[0])).toEqual(
+    bindings.map(({ registration }) =>
+      registration ? registration.version : 'Not registered yet',
     ),
-  ).toContain('2026-10-05T10:00:00Z')
+  )
+  expect(rows.map((row) => row[4]?.split(',')[0])).toEqual(
+    bindings.map((entry) => entry.actor_name),
+  )
+  expect(rows.every((row) => row.length === 5)).toBe(true)
+  expect(text(block(root))).toContain(
+    'A policy that is not registered yet requires nothing.',
+  )
+  expect(text(block(root))).toContain(
+    `Only administrators of github.com/${policyOwners.viewer} can bind or unbind its policies.`,
+  )
   expect(root.querySelector('button[aria-haspopup]')).toBeNull()
+  expect(root.querySelector('dialog')).toBeNull()
+  const folded = root.querySelector('details.binding-history')!
+  expect(folded.hasAttribute('open')).toBe(false)
+  expect(text(folded.querySelector('summary'))).toBe(
+    'Show 2 changes, newest first',
+  )
   expect(history(root).map((item) => text(item)?.split(' ')[0])).toEqual([
     'Bound',
     'Unbound',
   ])
-  action(root, 'section:last-child > button').click()
+  action(root, '#load-older').click()
   await vi.waitFor(() =>
     expect(history(root).map((item) => text(item)?.split(' ')[0])).toEqual([
       'Bound',
@@ -149,67 +183,150 @@ test('renders source, actor, registration and paged history without viewer write
 })
 
 // @verifies REQ-0046.
-test('renders empty bindings and history', async () => {
+test('says so for an organization without bindings, classes or binding changes', async () => {
   const { app } = await open(reviewTargets.policiesEmpty)
   const root = await policies(app)
-  expect(text(active(root))).toContain('No policies are bound')
-  expect(
-    text(root.querySelector('[aria-labelledby="history-heading"]')!),
-  ).toContain('No binding changes recorded')
+  const shown = text(block(root))
+  expect(shown).toContain('No policy is bound for this organization.')
+  expect(shown).toContain(
+    'No registered policy defines classes for this organization yet.',
+  )
+  expect(shown).toContain('No binding changes recorded.')
 })
 
-// @verifies REQ-0046, REQ-0047.
-test('lets an administrator fix a validation error, bind, cancel removal and confirm unbinding', async () => {
+// @verifies REQ-0047, REQ-0073.
+test('binds by repository name after naming each missing field beside it, and lists the policy as not registered yet', async () => {
   const { app, fetch } = await open(reviewTargets.policies)
   const root = await policies(app)
-  action(root, '#bind-policy').click()
-  const form = await vi.waitFor(() => {
-    const dialog = root.querySelector('dialog[open]')
-    expect(dialog).not.toBeNull()
-    return dialog!.querySelector('form')!
-  })
-  function fill(name: string, value: string) {
-    form.querySelector<HTMLInputElement>(`[name="${name}"]`)!.value = value
-  }
-  fill('source', 'github.com/acme/new-policy')
-  fill('branch', 'feature/policy')
-  fill('path', '../invalid')
-  action(form, '[type="submit"]').click()
+  const opener = action(root, '#bind-policy')
+  opener.click()
+  await vi.waitFor(() => expect(dialog(root)).not.toBeNull())
+  const { bindings } = respond(
+    `/v1/policy-bindings?${new URLSearchParams({ platform: 'github', host: 'github.com', owner: policyOwners.administrator })}`,
+  )!.body as PolicyBindings
+  expect(text(dialog(root)!.querySelector('p'))).toBe(
+    `${bindings.length} of 100 allowed policies are bound for ${policyOwners.administrator}. A policy applies once its repository registers it.`,
+  )
+  expect(
+    [...root.querySelectorAll('#bind-repositories option')].length,
+  ).toBeGreaterThan(0)
+  expect(field(root, 'bind-directory').value).toBe('.')
+  action(root, '#binding-dialog [type="submit"]').click()
   await vi.waitFor(() =>
-    expect(text(form.querySelector('[role="alert"]')!)).toContain(
+    expect(text(root.querySelector('#bind-repository-problem'))).toBe(
+      'Enter the name of the repository that holds the policy.',
+    ),
+  )
+  const repository = field(root, 'bind-repository')
+  expect(repository.getAttribute('aria-invalid')).toBe('true')
+  expect(repository.getAttribute('aria-describedby')).toContain(
+    'bind-repository-problem',
+  )
+  expect(root.activeElement).toBe(repository)
+  repository.value = 'new-policy'
+  repository.dispatchEvent(
+    new Event('input', { bubbles: true, composed: true }),
+  )
+  await vi.waitFor(() =>
+    expect(root.querySelector('#bind-repository-problem')).toBeNull(),
+  )
+  action(root, '#binding-dialog [type="submit"]').click()
+  await vi.waitFor(() =>
+    expect(text(root.querySelector('#bind-branch-problem'))).toBe(
+      'Enter the branch the policy is read from.',
+    ),
+  )
+  field(root, 'bind-branch').value = 'feature/policy'
+  field(root, 'bind-directory').value = '../invalid'
+  action(root, '#binding-dialog [type="submit"]').click()
+  await vi.waitFor(() =>
+    expect(text(root.querySelector('#binding-dialog-alert'))).toContain(
       'ledger rejected',
     ),
   )
-  expect(form.querySelector<HTMLInputElement>('[name="branch"]')!.value).toBe(
-    'feature/policy',
+  expect(dialog(root)).not.toBeNull()
+  expect(field(root, 'bind-branch').value).toBe('feature/policy')
+  field(root, 'bind-directory').value = 'governance'
+  action(root, '#binding-dialog [type="submit"]').click()
+  await vi.waitFor(() => expect(dialog(root)).toBeNull())
+  const written = fetch.mock.calls.filter(
+    ([, init]) => (init as RequestInit | undefined)?.method === 'POST',
   )
-  fill('path', 'governance')
-  action(form, '[type="submit"]').click()
-  const unbind = 'button[aria-label*="Unbind github.com/acme/new-policy"]'
+  expect(
+    JSON.parse(String((written.at(-1)![1] as RequestInit).body)).policy,
+  ).toEqual({
+    source: `github.com/${policyOwners.administrator}/new-policy`,
+    path: 'governance',
+    ref: 'refs/heads/feature/policy',
+  })
   await vi.waitFor(() =>
-    expect(active(root).querySelector(unbind)).not.toBeNull(),
+    expect(text(root.querySelector('[role="status"]'))).toBe(
+      'Policy bound. It is not registered yet.',
+    ),
   )
-  expect(text(history(root)[0]!)).toContain('Bound github.com/acme/new-policy')
+  const added = (await tableRows(root, 'policy-bindings'))
+    .map(cells)
+    .find((row) => row[0] === `${policyOwners.administrator}/new-policy`)
+  expect(added?.[3]).toBe('Not registered yet')
+  expect(text(history(root)[0]!)).toContain(
+    `Bound github.com/${policyOwners.administrator}/new-policy`,
+  )
+  expect(root.activeElement).toBe(action(root, '#bind-policy'))
+})
 
-  action(active(root), unbind).click()
-  await vi.waitFor(() =>
-    expect(text(root.querySelector('dialog[open] h2')!)).toBe('Unbind policy'),
+// @verifies REQ-0047, REQ-0073.
+test('states what stops applying before unbinding, cancels without a change and marks the confirming action', async () => {
+  const { app, fetch } = await open(reviewTargets.policies)
+  const root = await policies(app)
+  const {
+    policies: [registered],
+  } = respond(summaryTarget(policyOwners.administrator))!.body as PolicySummary
+  const requirements = registered!.assignments.reduce(
+    (total, entry) =>
+      total + (entry.stage ? 1 : 0) + (entry.next === null ? 0 : 1),
+    0,
   )
-  action(root, 'dialog button[type="button"]').click()
+  const everyRepository = registered!.classes.find(
+    (entry) => entry.type === 'all',
+  )!
+  const button = (await unbindButton(root, registered!))!
+  button.click()
+  await vi.waitFor(() => expect(dialog(root)).not.toBeNull())
+  expect(text(root.querySelector('#binding-dialog-title'))).toBe(
+    'Unbind policy',
+  )
+  expect(text(root.querySelector('#binding-dialog-consequence'))).toBe(
+    `${requirements} requirements of this policy stop applying to the ${everyRepository.members} repositories of ${policyOwners.administrator}. History and past statements keep what applied.`,
+  )
+  const confirm = action(root, '#binding-dialog [type="submit"]')
+  expect(text(confirm)).toBe('Unbind policy')
+  expect(confirm.classList.contains('destructive')).toBe(true)
+  action(root, '#binding-dialog button[type="button"]').click()
+  await vi.waitFor(() => expect(dialog(root)).toBeNull())
   expect(fetch.mock.calls.some(([target]) => target.endsWith('/remove'))).toBe(
     false,
   )
-  expect(active(root).querySelector(unbind)).not.toBeNull()
-  action(active(root), unbind).click()
+  expect((button.getRootNode() as ShadowRoot).activeElement).toBe(button)
+
+  const pending = (await tableRows(root, 'policy-bindings'))
+    .map(cells)
+    .findIndex((row) => row[3] === 'Not registered yet')
+  ;(await tableRows(root, 'policy-bindings'))
+    [pending]!.querySelector<HTMLButtonElement>('button')!
+    .click()
+  await vi.waitFor(() => expect(dialog(root)).not.toBeNull())
+  expect(text(root.querySelector('#binding-dialog-consequence'))).toBe(
+    'Its repository has not registered it, so no requirement stops applying. History and past statements keep what applied.',
+  )
+  action(root, '#binding-dialog [type="submit"]').click()
   await vi.waitFor(() =>
-    expect(root.querySelector('dialog[open]')).not.toBeNull(),
+    expect(text(root.querySelector('[role="status"]'))).toBe('Policy unbound.'),
   )
-  action(root, 'dialog button[type="submit"]').click()
-  await vi.waitFor(() => expect(active(root).querySelector(unbind)).toBeNull())
-  expect(text(history(root)[0]!)).toContain(
-    'Unbound github.com/acme/new-policy',
-  )
+  expect(text(history(root)[0]!)).toContain('Unbound')
   expect(text(history(root)[0]!)).toContain('Preview Administrator')
+  expect([...root.querySelectorAll('dialog')].map((entry) => entry.id)).toEqual(
+    [],
+  )
 })
 
 const summaryTarget = (owner: string) =>
@@ -464,8 +581,8 @@ test('resolves the organization by the repository overview, and asks for the hos
   )
 })
 
-// @verifies REQ-0049.
-test('flags empty classes and attribute classes with unknown properties', async () => {
+// @verifies REQ-0046.
+test('defines each class, links its repositories by the same count and flags empty classes and unknown properties', async () => {
   const { app } = await open(reviewTargets.policies)
   const root = await policies(app)
   const {
@@ -476,8 +593,8 @@ test('flags empty classes and attribute classes with unknown properties', async 
     policy!.classes.map((entry) => entry.id),
   )
   for (const [index, entry] of policy!.classes.entries()) {
-    const note = rows[index]![3] ?? ''
-    expect(rows[index]![2]).toBe(String(entry.members))
+    const note = rows[index]![4] ?? ''
+    expect(rows[index]![3]).toBe(String(entry.members))
     expect(note.includes('Empty')).toBe(entry.members === 0)
     expect(note.includes(`Properties unknown for ${entry.unknown}`)).toBe(
       (entry.unknown ?? 0) > 0,
@@ -485,6 +602,37 @@ test('flags empty classes and attribute classes with unknown properties', async 
   }
   expect(policy!.classes.some((entry) => entry.members === 0)).toBe(true)
   expect(policy!.classes.some((entry) => (entry.unknown ?? 0) > 0)).toBe(true)
+
+  const { classes: definitions } = policyRegistrationFixture.document
+  expect(rows.map((row) => row[2])).toEqual(
+    policy!.classes.map(({ id }) => {
+      const definition = definitions[id]!
+      if (definition.type === 'all') {
+        return 'Every repository of the organization except forks'
+      }
+      return definition.type === 'attribute'
+        ? `Property ${definition.name} is ${definition.values.join(' or ')}`
+        : `Listed: ${definition.repositories.join(', ') || 'no repository'}`
+    }),
+  )
+  const links = (await tableRows(root, 'policy-classes')).map((row) =>
+    row.cells[3]!.querySelector('a'),
+  )
+  for (const [index, entry] of policy!.classes.entries()) {
+    const link = links[index]
+    expect(link === null).toBe(entry.members === 0)
+    if (link) {
+      const href = new URL(link.href)
+      expect(href.pathname).toBe('/repositories')
+      expect(href.searchParams.get('org')).toBe(policyOwners.administrator)
+      expect(JSON.parse(href.searchParams.get('class')!)).toEqual([
+        policy!.source,
+        policy!.path,
+        policy!.ref,
+        entry.id,
+      ])
+    }
+  }
 })
 
 const unavailable = { status: 503, body: { code: 'ledger_unavailable' } }
@@ -603,11 +751,11 @@ test('draws the requirements per day with the days a requirement started marked 
   )
   expect(series.markers.length).toBeGreaterThan(0)
   expect(series.markers.every((day) => started.includes(day))).toBe(true)
-  const block = text(root.querySelector('#history'))!
-  expect(block).toContain(
+  const historyText = text(root.querySelector('#history'))!
+  expect(historyText).toContain(
     'Marked days, on which a requirement started: baseline 2.0 on',
   )
-  expect(block).toMatch(/History starts \S/u)
+  expect(historyText).toMatch(/History starts \S/u)
   expect(root.querySelector('#history pb-period-control')).not.toBeNull()
 })
 
