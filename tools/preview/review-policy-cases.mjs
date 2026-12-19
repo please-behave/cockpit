@@ -8,22 +8,40 @@ export const policyCases = [
   ...Object.entries({
     Policies: reviewTargets.policies,
     'Policies (viewer)': reviewTargets.policiesViewer,
-    'Policies (empty)': reviewTargets.policiesEmpty,
   }).map(([name, path]) => [
     name,
     path,
     'pb-policies',
-    path === reviewTargets.policiesEmpty
-      ? 'section > p'
-      : `.entries > li, ${tableRows}`,
-    'Active policy bindings, assignment and class rows of the compliance summary, and binding history',
+    `#verdict, .entries > li, ${tableRows}`,
+    'Verdict, the requirements in force and coming up, active policy bindings, the classes of the policy and binding history',
   ]),
+  [
+    'Policies (empty)',
+    reviewTargets.policiesEmpty,
+    'pb-policies',
+    '#verdict, section > p',
+    'Verdict of an organization without a bound policy, and the empty bindings and history',
+  ],
+  [
+    'Policies (not registered)',
+    reviewTargets.policiesPending,
+    'pb-policies',
+    '#verdict, .entries > li',
+    'Verdict of a bound policy that its repository has not registered yet',
+  ],
+  [
+    'Policies (all met)',
+    reviewTargets.policiesMet,
+    'pb-policies',
+    '#verdict, #required-now summary, #coming-up > p',
+    'Verdict with every requirement met, the requirements collapsed to one line, and no upcoming requirement',
+  ],
   [
     'Policies (ten assignments)',
     reviewTargets.policiesLarge,
     'pb-policies',
     tableRows,
-    'A bound policy with ten assignments, long Rule Set names and readiness counts for the next stage',
+    'A bound policy with ten requirements, long Rule Set names and the readiness for each upcoming requirement',
   ],
   [
     'Repository (no policy, administrator)',

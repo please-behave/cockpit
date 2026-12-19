@@ -32,10 +32,10 @@ function organizationsOf(
     if (!owner) {
       continue
     }
-    const path = policiesPath(owner)
-    const organization = organizations.get(path) ?? { owner, repositories: 0 }
+    const key = policiesPath(owner, true)
+    const organization = organizations.get(key) ?? { owner, repositories: 0 }
     organization.repositories += 1
-    organizations.set(path, organization)
+    organizations.set(key, organization)
   }
   return [...organizations.values()].sort(
     (left, right) =>
@@ -65,9 +65,9 @@ function organizationRows(organizations: readonly Organization[]) {
   return organizations.map(({ owner, repositories }): OrganizationRow => {
     const shared = names.filter((other) => other === owner.owner).length > 1
     const name = shared ? `${owner.owner} (${owner.host})` : owner.owner
-    const href = policiesPath(owner)
+    const href = policiesPath(owner, shared)
     return {
-      key: href,
+      key: policiesPath(owner, true),
       name,
       repositories,
       cells: [

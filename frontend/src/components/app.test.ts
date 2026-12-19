@@ -191,10 +191,7 @@ test('updates the header links for direct routes, link clicks, and history trave
     ['/repositories/detail?repository=org%2Frepo', ['/repositories']],
     ['/releases/repository?repository=org%2Frepo', ['/repositories']],
     ['/policies', ['/policies']],
-    [
-      '/organizations/policies?platform=github&host=github.com&owner=org',
-      ['/policies'],
-    ],
+    ['/policies/org', ['/policies']],
     ['/rules', ['/rules']],
     ['/rules/detail', ['/rules']],
     ['/rule-sets/detail', ['/rules']],

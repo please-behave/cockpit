@@ -4,6 +4,7 @@ import {
   ApiError,
   policyBindings,
   policySummary,
+  repositoryOverview,
   writePolicyBinding,
   type PolicyBinding,
   type PolicyBindingEvent,
@@ -12,11 +13,17 @@ import {
   type PolicyOwner,
   type PolicySource,
 } from '../api/client'
+import '../components/pb-breadcrumb'
 import '../components/pb-relative-time'
+import { scoped } from '../scope'
+import { disclosureStyles } from '../styles/controls'
 import { dialogStyles } from '../styles/dialog'
 import { CockpitView } from './cockpit-view'
-import { complianceSection } from './policy-compliance'
+import { organizationOwners } from './overview-blocks'
+import { classesSection } from './policy-compliance'
+import { requirementBlocks } from './policy-requirements'
 import { branchPrefix, policyLabel, sourceLink } from './policy-source'
+import { policiesPath, routePatterns } from './router'
 
 const failures: Partial<Record<ApiError['code'], string>> = {
   invalid_policy_binding:
@@ -33,11 +40,18 @@ function policyKey({ source, path, ref }: PolicySource) {
 
 type Change = { action: 'bind' } | { action: 'unbind'; policy: PolicySource }
 
-type PoliciesData = PolicyBindings & { compliance: PolicyCompliance[] }
+type PoliciesData =
+  | ({ kind: 'organization' } & PolicyBindings & {
+        compliance: PolicyCompliance[]
+      })
+  | { kind: 'ambiguous'; owners: PolicyOwner[] }
+  | { kind: 'unknown' }
 
 export class PoliciesView extends CockpitView<PoliciesData> {
   static override properties = {
-    owner: { attribute: false },
+    organization: { attribute: false },
+    host: { attribute: false },
+    platform: { attribute: false },
     change: { state: true },
     saving: { state: true },
     message: { state: true },
@@ -50,6 +64,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   static override styles = [
     CockpitView.styles as CSSResult,
     dialogStyles,
+    disclosureStyles,
     css`
       @layer components {
         section { margin-block-start: var(--space-4); }
@@ -87,6 +102,9 @@ export class PoliciesView extends CockpitView<PoliciesData> {
 
         input { min-inline-size: 0; }
 
+        .verdict p { margin-block: 0; }
+        .verdict { display: grid; gap: var(--space-1); }
+        details.met { margin-block-start: var(--space-2); }
         .policy h3 { overflow-wrap: anywhere; }
         .policy pb-data-table + pb-data-table { margin-block-start: var(--space-3); }
         form h2, form p { margin-block: 0; }
@@ -94,7 +112,12 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     `,
   ]
 
-  declare owner: PolicyOwner
+  declare organization: string
+  /** The host and platform the address names, where the organization alone is not enough. */
+  declare host: string | undefined
+  declare platform: string | undefined
+  /** The owner the address resolved to. */
+  private owner: PolicyOwner | undefined
   declare private change: Change | undefined
   declare private saving?: boolean
   declare private message: string | undefined
@@ -112,36 +135,94 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   }
 
   protected override heading() {
-    return `Policies for ${this.owner.owner}`
+    return this.organization
   }
 
-  protected override async read(signal: AbortSignal) {
+  protected override breadcrumb() {
+    return html`<pb-breadcrumb .crumbs=${[
+      { label: 'Policies', href: routePatterns.organizations },
+      { label: this.organization },
+    ]}></pb-breadcrumb>`
+  }
+
+  /** The owner of the address: the organization on its only host, or the host and platform the address names. */
+  private async resolve(signal: AbortSignal) {
+    const { host: namedHost, platform: namedPlatform } = this
+    const { repositories } = await repositoryOverview(signal)
+    const owners = organizationOwners(repositories, this.organization).filter(
+      (candidate) =>
+        namedHost === undefined ||
+        (candidate.host === namedHost && candidate.platform === namedPlatform),
+    )
+    if (owners.length > 1) {
+      return { kind: 'ambiguous', owners } as const
+    }
+    // An address with its host and platform names the organization in full, also one the overview does not hold.
+    const owner =
+      owners[0] ??
+      (namedHost !== undefined && namedPlatform !== undefined
+        ? { platform: namedPlatform, host: namedHost, owner: this.organization }
+        : undefined)
+    return owner
+      ? ({ kind: 'owner', owner } as const)
+      : ({ kind: 'unknown' } as const)
+  }
+
+  protected override async read(signal: AbortSignal): Promise<PoliciesData> {
+    const resolved = await this.resolve(signal)
+    if (resolved.kind !== 'owner') {
+      return resolved
+    }
+    const { owner } = resolved
     const [bindings, summary] = await Promise.all([
-      policyBindings(this.owner, signal),
-      policySummary(this.owner, signal),
+      policyBindings(owner, signal),
+      policySummary(owner, signal),
     ])
     if (!signal.aborted) {
+      this.owner = owner
       this.older = undefined
       this.paginationError = undefined
     }
-    return { ...bindings, compliance: summary.policies }
+    return {
+      kind: 'organization',
+      ...bindings,
+      compliance: summary.policies,
+    }
   }
 
   protected override headingExtra(data?: PoliciesData) {
-    return data?.viewer_administers_owner
+    return data?.kind === 'organization' && data.viewer_administers_owner
       ? html`<button id="bind-policy" type="button" aria-haspopup="dialog"
           ?disabled=${this.saving || this.paging}
           @click=${() => this.open({ action: 'bind' })}>Bind policy</button>`
       : nothing
   }
 
+  private unresolved(data: Exclude<PoliciesData, { kind: 'organization' }>) {
+    if (data.kind === 'unknown') {
+      return html`<p>The ledger knows no organization ${this.organization}, or you cannot see a repository of it.</p>`
+    }
+    return html`<section aria-labelledby="candidates-heading">
+      <h2 id="candidates-heading">Organizations named ${this.organization}</h2>
+      <p>More than one code host holds an organization of this name. Choose one.</p>
+      <ul>${data.owners.map(
+        (owner) =>
+          html`<li><a data-route href=${scoped(policiesPath(owner, true))}>${owner.host}/${owner.owner}</a></li>`,
+      )}</ul>
+    </section>`
+  }
+
   protected override content(data?: PoliciesData) {
     if (!data) {
       return html`${nothing}`
     }
+    if (data.kind !== 'organization') {
+      return this.unresolved(data)
+    }
     const next = this.older ? this.older.next : data.next_before
     const history = [...data.history, ...(this.older?.events ?? [])]
     return html`
+      ${requirementBlocks(this.organization, data.bindings, data.compliance)}
       ${this.status ? html`<p role="status">${this.status}</p>` : nothing}
       <section aria-labelledby="bindings-heading">
         <h2 id="bindings-heading">Active bindings</h2>
@@ -157,10 +238,14 @@ export class PoliciesView extends CockpitView<PoliciesData> {
             : html`<p>No policies are bound to this organization.</p>`
         }
       </section>
-      <section aria-labelledby="compliance-heading">
-        <h2 id="compliance-heading">Compliance</h2>
-        ${complianceSection(data.compliance)}
-      </section>
+      ${
+        data.compliance.length > 0
+          ? html`<section aria-labelledby="classes-heading">
+        <h2 id="classes-heading">Classes</h2>
+        ${classesSection(data.compliance)}
+      </section>`
+          : nothing
+      }
       <section aria-labelledby="history-heading">
         <h2 id="history-heading">Binding history</h2>
         ${
@@ -250,7 +335,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
           <label>Directory <input name="path" value="." aria-describedby="directory-hint" required></label>
           <p id="directory-hint">Use a dot (.) for the repository root.</p>
         `
-            : html`<p>Unbind ${policyLabel(change.policy)} from ${this.owner.owner}?</p>`
+            : html`<p>Unbind ${policyLabel(change.policy)} from ${this.organization}?</p>`
         }
         ${this.message ? html`<p role="alert">${this.message}</p>` : nothing}
         <div class="actions">
@@ -265,7 +350,8 @@ export class PoliciesView extends CockpitView<PoliciesData> {
 
   private async submit(event: SubmitEvent, change: Change) {
     event.preventDefault()
-    if (this.operation) {
+    const { owner } = this
+    if (this.operation || !owner) {
       return
     }
     const form = new FormData(event.currentTarget as HTMLFormElement)
@@ -284,12 +370,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     this.message = undefined
     let saved = false
     try {
-      await writePolicyBinding(
-        this.owner,
-        policy,
-        change.action,
-        request.signal,
-      )
+      await writePolicyBinding(owner, policy, change.action, request.signal)
       saved = true
       this.status =
         change.action === 'bind' ? 'Policy bound.' : 'Policy unbound.'
@@ -312,7 +393,8 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   }
 
   private async loadOlder(before: string) {
-    if (this.operation) {
+    const { owner } = this
+    if (this.operation || !owner) {
       return
     }
     const request = new AbortController()
@@ -320,7 +402,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     this.paging = true
     this.paginationError = undefined
     try {
-      const page = await policyBindings(this.owner, request.signal, before)
+      const page = await policyBindings(owner, request.signal, before)
       this.older = {
         events: [...(this.older?.events ?? []), ...page.history],
         next: page.next_before,

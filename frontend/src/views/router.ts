@@ -49,7 +49,13 @@ export type Route =
     }
   | { view: 'organizations' }
   | { view: 'glossary' }
-  | { view: 'policies'; owner: PolicyOwner }
+  | {
+      view: 'policies'
+      organization: string
+      /** The host and platform the address names, where the organization alone is not enough. */
+      host?: string
+      platform?: string
+    }
   | { view: 'release'; repository: string; version: string }
   | { view: 'detail'; id: string }
   | { view: 'commit'; repository: string; commit: string }
@@ -186,8 +192,13 @@ function reportRepository(params: URLSearchParams) {
     : undefined
 }
 
-export function policiesPath({ platform, host, owner }: PolicyOwner) {
-  return `${routePatterns.policies}?${new URLSearchParams({ platform, host, owner })}`
+/** The policies page of an organization; `full` also names its host and platform. */
+export function policiesPath(
+  { platform, host, owner }: PolicyOwner,
+  full = false,
+) {
+  const path = `/policies/${encodeURIComponent(owner)}`
+  return full ? `${path}?${new URLSearchParams({ platform, host })}` : path
 }
 
 export function repositoryOwner(
@@ -349,14 +360,15 @@ export function parseClass(value: string): ClassFilter | undefined {
   return undefined
 }
 
+/** The repository list of one requirement of a policy, optionally of one outcome. */
 export function assignmentListPath(
   policy: PolicySource,
   position: number,
-  outcome: PolicyOutcome,
+  outcome?: PolicyOutcome,
 ) {
   return `${routePatterns.repositories}?${new URLSearchParams({
     assignment: assignmentValue(policy, position),
-    outcome,
+    ...(outcome === undefined ? {} : { outcome }),
   })}`
 }
 
@@ -378,7 +390,7 @@ export const routePatterns = {
   repository: /^\/repositories\/(?<organization>[^/]+)\/(?<name>[^/]+)$/u,
   organizations: '/policies',
   glossary: '/glossary',
-  policies: '/organizations/policies',
+  policies: /^\/policies\/(?<organization>[^/]+)$/u,
   release: '/releases/detail',
   commit: '/commits/detail',
   rules: '/rules',
@@ -431,15 +443,6 @@ function parameterRoute(path: string, search: string): Route | undefined {
   }
   if (path === routePatterns.glossary) {
     return { view: 'glossary' }
-  }
-  if (path === routePatterns.policies) {
-    const values = exactParameters(search, ['platform', 'host', 'owner'])
-    return values
-      ? {
-          view: 'policies',
-          owner: values,
-        }
-      : undefined
   }
   if (path === routePatterns.commit) {
     const values = exactParameters(search, ['repository', 'commit'])
@@ -506,6 +509,22 @@ function decoded(value: string) {
     }
     throw error
   }
+}
+
+/** The policies page of an organization; host and platform are optional and come together. */
+function policiesRoute(path: string, search: string): Route | undefined {
+  const organization = decoded(
+    routePatterns.policies.exec(path)?.groups?.organization ?? '',
+  )
+  if (!organization) {
+    return undefined
+  }
+  const params = new URLSearchParams(search)
+  if (params.size === 0) {
+    return { view: 'policies', organization }
+  }
+  const values = exactParameters(search, ['platform', 'host'])
+  return values ? { view: 'policies', organization, ...values } : undefined
 }
 
 function repositoryRoute(path: string, search: string): Route | undefined {
@@ -579,6 +598,7 @@ export function routeFor(location: string): Route {
     parameterRoute(path, search) ??
     reportRoute(path, search) ??
     ruleRoute(path, search) ??
+    policiesRoute(path, search) ??
     repositoryRoute(path, search) ??
     detailRoute(path) ?? { view: 'not-found' }
   )
@@ -822,6 +842,31 @@ function replacedReportAddress(url: URL): boolean {
   return true
 }
 
+/** The policies page of an organization from the address of earlier releases, which named its owner in full. */
+function replacedPoliciesAddress(url: URL): boolean {
+  if (url.pathname !== '/organizations/policies') {
+    return false
+  }
+  const keys = ['platform', 'host', 'owner'] as const
+  const [platform, host, owner] = keys.map((key) => url.searchParams.get(key))
+  if (
+    !(platform && host && owner) ||
+    keys.some((key) => url.searchParams.getAll(key).length !== 1)
+  ) {
+    return false
+  }
+  const target = new URL(policiesPath({ platform, host, owner }, true), url)
+  for (const key of keys) {
+    url.searchParams.delete(key)
+  }
+  for (const [key, value] of url.searchParams) {
+    target.searchParams.append(key, value)
+  }
+  url.pathname = target.pathname
+  url.search = target.search
+  return true
+}
+
 function replacedOverviewAddress(url: URL): boolean {
   if (url.pathname !== '/') {
     return false
@@ -843,11 +888,12 @@ function replacedListAddress(url: URL): boolean {
   return true
 }
 
-/** Replaces the addresses of earlier releases: `/` by the overview with its scope, the old list filters and repository pages. */
+/** Replaces the addresses of earlier releases: `/` by the overview with its scope, the old list filters, repository and policies pages. */
 function normalizeAddress() {
   const url = new URL(window.location.href)
   if (
     replacedRepositoryAddress(url) ||
+    replacedPoliciesAddress(url) ||
     replacedReportAddress(url) ||
     replacedOverviewAddress(url) ||
     replacedListAddress(url)

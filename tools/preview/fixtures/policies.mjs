@@ -131,6 +131,8 @@ export const policyOwners = {
   viewer: 'policy-viewer',
   empty: 'policy-empty',
   large: 'policy-large',
+  pending: 'policy-pending',
+  met: 'policy-met',
 }
 
 export const policySource = {
@@ -494,20 +496,39 @@ const largePolicyFixture = {
   })),
 }
 
+// Every requirement in force is met by every repository and none is upcoming.
+const metPolicyFixture = {
+  ...policySummaryFixture,
+  classes: policySummaryFixture.classes.slice(0, 2),
+  assignments: policySummaryFixture.assignments.slice(0, 2).map((entry) => ({
+    ...entry,
+    outcomes: {
+      no_evidence: 0,
+      missing: 0,
+      outdated: 0,
+      failing: 0,
+      waived: 0,
+      met: entry.repositories,
+    },
+    next: null,
+  })),
+}
+
+const summaries = new Map([
+  [policyOwners.large, largePolicyFixture],
+  [policyOwners.met, metPolicyFixture],
+])
+
 function policySummaryResponse(events, searchParams) {
   const owner = searchParams.get('owner')
   if (!(owner && searchParams.get('host') && searchParams.get('platform'))) {
     return code(400, 'invalid_query')
   }
+  const registered = latestPolicyBindings(events.get(owner) ?? []).some(
+    (entry) => entry.registration,
+  )
   return json(200, {
-    policies:
-      (events.get(owner) ?? []).length > 0
-        ? [
-            owner === policyOwners.large
-              ? largePolicyFixture
-              : policySummaryFixture,
-          ]
-        : [],
+    policies: registered ? [summaries.get(owner) ?? policySummaryFixture] : [],
   })
 }
 
@@ -602,6 +623,8 @@ export function createPolicyFixture() {
     [policyOwners.viewer, [...policyHistory]],
     [policyOwners.empty, []],
     [policyOwners.large, [...policyHistory]],
+    [policyOwners.pending, policyHistory.slice(0, 1)],
+    [policyOwners.met, policyHistory.slice(2, 3)],
   ])
   return (url, method = 'GET', body = null) => {
     if (method === 'GET' && url.pathname === `${policyApi}/summary`) {

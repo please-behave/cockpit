@@ -10,6 +10,10 @@ description: >-
   repository page of REQ-0033 lives at /repositories/<organization>/<name>; its
   former addresses /repositories/detail?repository=<name> and
   /releases/repository?repository=<name> lead to it without a history entry.
+  The former address of the policies page of REQ-0046,
+  /organizations/policies?platform=<platform>&host=<host>&owner=<owner>, leads
+  without a history entry to /policies/<owner> with that platform and host and
+  keeps its other parameters.
   The report addresses /reports/point-in-time?repository=<name>&date=<day> and
   /reports/compliance with the scope of one repository and a valid period lead
   without a history entry to the repository page as of that day (REQ-0071),

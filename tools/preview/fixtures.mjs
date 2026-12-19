@@ -309,14 +309,19 @@ export function repositoryPage(target) {
 }
 
 // Use populated detail cases, including the repository with evidence in every section.
+// Owners outside the repository overview are named in full, as the overview cannot resolve them.
 const policiesPage = (owner) =>
-  `/organizations/policies?${new URLSearchParams({ platform: 'github', host: 'github.com', owner })}`
+  owner === policyOwners.administrator
+    ? `/policies/${owner}`
+    : `/policies/${owner}?${new URLSearchParams({ platform: 'github', host: 'github.com' })}`
 
 export const reviewTargets = {
   policies: policiesPage(policyOwners.administrator),
   policiesViewer: policiesPage(policyOwners.viewer),
   policiesEmpty: policiesPage(policyOwners.empty),
   policiesLarge: policiesPage(policyOwners.large),
+  policiesPending: policiesPage(policyOwners.pending),
+  policiesMet: policiesPage(policyOwners.met),
   releaseFilters: `/releases?${new URLSearchParams([
     ['repository', 'github.com/acme/missing-evidence'],
     ['repository', 'github.com/acme/failing-evidence'],

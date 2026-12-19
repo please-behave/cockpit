@@ -1590,9 +1590,7 @@ test('lists the upcoming requirements with their readiness and its reason', asyn
 })
 
 const policiesLinks = (root: ShadowRoot) => [
-  ...root.querySelectorAll<HTMLAnchorElement>(
-    'a[href^="/organizations/policies"]',
-  ),
+  ...root.querySelectorAll<HTMLAnchorElement>('a[href^="/policies/"]'),
 ]
 
 // @verifies REQ-0046, REQ-0048.
@@ -1602,9 +1600,7 @@ test('ends the Requirements section with the only link to the policies of an own
   expect(links.map((link) => collapse(link.textContent))).toEqual([
     'Policies of acme',
   ])
-  expect(links[0]!.getAttribute('href')).toBe(
-    '/organizations/policies?platform=github&host=github.com&owner=acme',
-  )
+  expect(links[0]!.getAttribute('href')).toBe('/policies/acme')
   expect(links[0]!.closest('#requirements')!.lastElementChild).toBe(
     links[0]!.parentElement,
   )

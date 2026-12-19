@@ -103,3 +103,9 @@ export function dateMarkup(value: string): TemplateResult {
 export function reportDateMarkup(value: string): TemplateResult {
   return html`<pb-date plain .value=${value}></pb-date>`
 }
+
+/** The distance of a calendar date from today, such as "in 16 days", for text that states it. */
+export function distanceOf(value: string): string {
+  const day = dayOf(value)
+  return day === undefined ? '' : distanceFromToday(day, new Date())
+}

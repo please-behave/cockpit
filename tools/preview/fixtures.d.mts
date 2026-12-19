@@ -16,6 +16,8 @@ export const policyOwners: {
   viewer: string
   empty: string
   large: string
+  pending: string
+  met: string
 }
 export const fixtureCounts: {
   readonly latestReleases: number
@@ -92,6 +94,8 @@ export const reviewTargets: {
   policiesViewer: string
   policiesEmpty: string
   policiesLarge: string
+  policiesPending: string
+  policiesMet: string
   deploymentFilters: string
   rulesAdoption: string
   ruleFilters: string

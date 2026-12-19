@@ -8,16 +8,16 @@ function linksPolicies(entry: RepositoryOverviewEntry) {
   )
 }
 
-/** The policies page paths to link, keyed to the host of their owner, from every overview entry. */
-function linkedPolicyPaths(entries: readonly RepositoryOverviewEntry[]) {
-  const paths = new Map<string, string>()
+/** The owners whose policies page is linked, each named in full, from every overview entry. */
+function linkedOwners(entries: readonly RepositoryOverviewEntry[]) {
+  const owners = new Set<string>()
   for (const entry of entries) {
     const owner = repositoryOwner(entry.repository, entry.platform)
     if (owner && linksPolicies(entry)) {
-      paths.set(policiesPath(owner), owner.host)
+      owners.add(policiesPath(owner, true))
     }
   }
-  return paths
+  return owners
 }
 
 /** The link of the Policy section of one repository, undefined where the owner's page is not linked. */
@@ -27,9 +27,8 @@ export function repositoryPoliciesLink(
   platform: string | null,
 ) {
   const owner = repositoryOwner(repository, platform)
-  const href = owner ? policiesPath(owner) : undefined
-  if (!(owner && href && linkedPolicyPaths(entries).has(href))) {
+  if (!(owner && linkedOwners(entries).has(policiesPath(owner, true)))) {
     return
   }
-  return { href, label: `Policies of ${owner.owner}` }
+  return { href: policiesPath(owner), label: `Policies of ${owner.owner}` }
 }

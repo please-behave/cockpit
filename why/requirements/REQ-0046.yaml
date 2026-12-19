@@ -2,8 +2,17 @@ id: REQ-0046
 name: Organization Policies and Binding History
 area: operations
 description: >-
-  The organization policies page answers which policies apply to an owner, who
-  bound them and when, the highest registered version, and how the bindings changed. Every viewer who can see
+  The policies page of an organization lives at /policies/<organization> and
+  answers which policies apply to an owner, who bound them and when, the
+  highest registered version, and how the bindings changed. The page resolves
+  the organization by the distinct owners of the overview of CON-0014 that
+  carry its name: one owner opens its page, several list one link per host to
+  choose from, and none says that the ledger knows no such organization or the
+  viewer cannot see a repository of it. The parameters platform and host,
+  given together, name the owner in full, also one the overview does not
+  hold; a link names them only where the organization's name alone does not
+  decide the owner. The title is the organization, below the breadcrumb
+  Policies › organization of REQ-0068. Every viewer who can see
   a repository of the owner may read the page, which shows the bindings and
   their history from CON-0018; only binding and unbinding need the viewer to
   administer the owner (REQ-0047). Views link the page for an owner when at

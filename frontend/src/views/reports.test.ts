@@ -289,7 +289,7 @@ test('shows the compliance over time with the outcome and status series, the own
       expect.objectContaining({
         label: `${owner.host}/${owner.owner}`,
         value: owner.days.at(-1)!.outcomes.failing,
-        href: `/organizations/policies?${new URLSearchParams({ platform: owner.platform, host: owner.host, owner: owner.owner })}`,
+        href: `/policies/${owner.owner}?${new URLSearchParams({ platform: owner.platform, host: owner.host })}`,
       }),
     ),
   )

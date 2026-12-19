@@ -106,7 +106,7 @@ function ownerRanking(report: ComplianceReport): RankedItem[] {
   return report.owners.map((owner) => ({
     key: `${owner.platform} ${owner.host} ${owner.owner}`,
     label: `${owner.host}/${owner.owner}`,
-    href: policiesPath(owner),
+    href: policiesPath(owner, true),
     value: owner.days.at(-1)?.outcomes.failing ?? 0,
     tone: 'failed',
   }))

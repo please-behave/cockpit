@@ -52,7 +52,7 @@ function repositoriesByOwner(preview: keyof typeof organizationOverviews) {
   for (const entry of organizationOverviews[preview].repositories) {
     const owner = repositoryOwner(entry.repository, entry.platform)
     if (owner && !entry.archived) {
-      const path = policiesPath(owner)
+      const path = policiesPath(owner, true)
       counts.set(path, (counts.get(path) ?? 0) + 1)
     }
   }
@@ -77,9 +77,15 @@ test('lists the distinct owners with a platform by name, with the host where a n
   const rows = [...table.querySelectorAll('tbody tr')]
   const links = rows.map((row) => row.querySelector('a')!)
   const hrefs = links.map((link) => link.getAttribute('href')!)
-  expect(new Set(hrefs)).toEqual(new Set(counts.keys()))
+  // A name that only one host holds is linked without host; the counts name every owner in full.
+  const full = hrefs.map((href) =>
+    href.includes('?')
+      ? href
+      : [...counts.keys()].find((key) => key.startsWith(`${href}?`))!,
+  )
+  expect(new Set(full)).toEqual(new Set(counts.keys()))
   expect(rows.map((row) => text(row.querySelector('td:last-child')!))).toEqual(
-    hrefs.map((href) => String(counts.get(href))),
+    full.map((href) => String(counts.get(href))),
   )
   const names = links.map((link) => text(link)!)
   expect(names).toEqual(names.toSorted(compareText))
@@ -87,9 +93,16 @@ test('lists the distinct owners with a platform by name, with the host where a n
     'acme (github.com)',
     'acme (github.example.com)',
   ])
-  const owners = hrefs.map(
-    (href) => new URL(href, location.origin).searchParams.get('owner')!,
+  const owners = hrefs.map((href) =>
+    decodeURIComponent(
+      new URL(href, location.origin).pathname.slice('/policies/'.length),
+    ),
   )
+  expect(
+    hrefs
+      .filter((href) => href.includes('?'))
+      .map((href) => text(links[hrefs.indexOf(href)]!)),
+  ).toEqual(names.filter((name) => name.includes('(')))
   const unique = owners.findIndex(
     (owner) => owners.filter((other) => other === owner).length === 1,
   )
@@ -105,7 +118,10 @@ test('opens the policies page of the only organization in place of the list', as
   await vi.waitFor(() =>
     expect(app.shadowRoot!.querySelector('pb-policies')).not.toBeNull(),
   )
-  expect(window.location.pathname + window.location.search).toBe(only)
+  expect(only).toBeDefined()
+  expect(window.location.pathname).toBe(
+    new URL(only!, location.origin).pathname,
+  )
   const back = new Promise((resolve) =>
     window.addEventListener('popstate', resolve, { once: true }),
   )

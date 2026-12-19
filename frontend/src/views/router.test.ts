@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   followHistoryBack,
+  policiesPath,
   repositoryListPath,
   repositoryPath,
   Router,
@@ -149,13 +150,31 @@ test('recognizes the organizations list at /policies', () => {
   expect(routeFor('/policies?preview=organizations-one')).toEqual({
     view: 'organizations',
   })
-  expect(routeFor('/policies/detail')).toEqual({ view: 'not-found' })
-  expect(
-    routeFor('/organizations/policies?platform=github&host=h&owner=o'),
-  ).toEqual({
+  expect(routeFor('/policies/a/b')).toEqual({ view: 'not-found' })
+  expect(routeFor('/organizations/policies')).toEqual({ view: 'not-found' })
+})
+
+// @verifies REQ-0046.
+test('recognizes the policies page of an organization, with host and platform only together', () => {
+  expect(routeFor('/policies/acme')).toEqual({
     view: 'policies',
-    owner: { platform: 'github', host: 'h', owner: 'o' },
+    organization: 'acme',
   })
+  expect(routeFor('/policies/acme?org=acme')).toEqual({
+    view: 'policies',
+    organization: 'acme',
+  })
+  expect(routeFor('/policies/acme?platform=github&host=h')).toEqual({
+    view: 'policies',
+    organization: 'acme',
+    platform: 'github',
+    host: 'h',
+  })
+  expect(routeFor('/policies/acme?host=h')).toEqual({ view: 'not-found' })
+  expect(routeFor('/policies/%E0')).toEqual({ view: 'not-found' })
+  expect(policiesPath({ platform: 'github', host: 'h', owner: 'a b' })).toBe(
+    '/policies/a%20b',
+  )
 })
 
 // @verifies REQ-0046.
@@ -165,11 +184,11 @@ test('replaces the current history entry', () => {
   window.history.replaceState(null, '', '/start')
   window.history.pushState(null, '', '/policies')
   const length = window.history.length
-  router.replace('/organizations/policies?platform=github&host=h&owner=o')
+  router.replace('/policies/o?platform=github&host=h')
   expect(window.history.length).toBe(length)
-  expect(window.location.pathname).toBe('/organizations/policies')
+  expect(window.location.pathname).toBe('/policies/o')
   expect(navigate).toHaveBeenCalledWith(
-    '/organizations/policies?platform=github&host=h&owner=o',
+    '/policies/o?platform=github&host=h',
     undefined,
     false,
   )
@@ -597,6 +616,14 @@ test.each([
     '/repositories/acme/api?host=gitlab.com',
   ],
   ['/repositories/detail', '/repositories/detail'],
+  [
+    '/organizations/policies?platform=github&host=h&owner=o&org=o',
+    '/policies/o?platform=github&host=h&org=o',
+  ],
+  [
+    '/organizations/policies?platform=github&host=h',
+    '/organizations/policies?platform=github&host=h',
+  ],
 ])('replaces the address %s by %s', (start, replaced) => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   window.history.replaceState(null, '', start)

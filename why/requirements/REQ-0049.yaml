@@ -1,33 +1,59 @@
 id: REQ-0049
-name: Compliance per Assignment on the Organization Policies Page
+name: Requirements on the Policies Page
 area: operations
 description: >-
-  The Compliance section of the organization policies page of REQ-0047
-  answers which repositories meet each Rule Set that the owner's policies
-  assign and which lag behind or are not ready for the next stage. It reads
-  CON-0021 for the owner and shows each bound, registered policy with its
-  source under REQ-0046 and the version the summary evaluates. The Assignments
-  table has one row per assignment in policy order: the Rule Set as a link to
-  its page, the classes, the stage in force with its minimum version and date
-  or that none is in force yet, with each date in the display form of calendar
-  dates of REQ-0015, the number of repositories in scope, the
-  counts per outcome Met, Failing, Outdated, Missing, No evidence and Waived
-  (the repositories whose unexpired waiver of why:DEC-0046 replaces the
-  outcome of the stage in force), and the next announced stage with its minimum version and date and how many
-  repositories are ready and not ready for it. Each outcome count links to the
-  repository list of REQ-0039 filtered by that assignment and outcome. The
-  readiness counts carry no link, since the list offers no readiness filter.
-  The Classes table lists each class with its type and member count and flags
-  an empty class and an attribute class with repositories whose properties
-  are unknown, with their number. An owner without a registered bound policy
-  shows one muted line. Dynamic text is escaped under REQ-0004. The browser
-  read keeps the ledger's fields, values and order and follows REQ-0012 and
-  REQ-0013.
+  The policies page of an organization (REQ-0046) answers what is required of
+  whom, from when, and how much of it is met. It reads CON-0021 for the owner
+  and opens with a verdict sentence computed from that summary and the
+  bindings of CON-0018: how many policies are bound for the organization; how
+  many of the requirements in force are not met and how many are waived, a
+  requirement being one assignment in force for one repository; how many
+  distinct Rule Sets the policies require, and of how many repositories where
+  an assignment of a class of every repository gives that number without
+  counting a repository twice; and in how many days the next requirement
+  starts, as in "2 policies are bound for acme. 6 of 15 requirements are not
+  met, 1 is waived. They require 3 Rule Sets of 9 repositories. The next
+  requirement starts in 16 days." It has a form for no bound policy, for bound
+  policies that their repository has not registered yet, which require
+  nothing, for every requirement met, for no requirement in force yet and
+  for no upcoming requirement. A definition line under REQ-0069 says that a
+  requirement is a version of a Rule Set that a policy makes mandatory from a
+  date and that each row is judged by its own requirement alone.
+
+  Required now has one row per assignment in force of each registered policy,
+  never merged across policies: the Rule Set as a link to its page with "Needs
+  <version> or newer", the policy, the classes with the number of
+  repositories it applies to, "required since <date>", how many meet it, and
+  those that do not by outcome in the display terms Version too old, Not
+  passed in full, Not adopted, No CI run and Waived, leaving out an outcome
+  of none. Every count above zero links to the repository list of REQ-0039
+  filtered by that assignment, and by that outcome where it counts one, with
+  the same count; a zero is the digit as text. Rows with something not met or
+  waived come first; the rows that every repository meets collapse into one
+  disclosure that names their number.
+
+  Coming up has one row per assignment with a stage not yet in force, earliest
+  first: the Rule Set with "Needs <version> or newer", the policy, the classes
+  with the number of repositories as a link to the list filtered by that
+  assignment, "required from <date>" with its distance from today, and "N
+  ready · M not ready" as text, since the readiness filter of the list
+  follows a repository's next change rather than one requirement. Without an
+  upcoming requirement it says so in one sentence. An organization without a
+  registered bound policy shows neither block.
+
+  The Classes section lists for each registered policy, under its source and
+  the version the summary evaluates, each class with its type and member
+  count and flags an empty class and an attribute class with repositories
+  whose properties are unknown, with their number. Dynamic text is escaped
+  under REQ-0004. The browser read keeps the ledger's fields, values and order
+  and follows REQ-0012 and REQ-0013.
 rationale: >-
-  Administrators see which repositories meet a required Rule Set and which
-  lag behind or are not ready for the next stage, without opening each
-  repository, and notice classes that select no repository or cannot be
-  evaluated.
+  Administrators and developers see what is required of which repositories
+  from when, how many of those repositories meet it and which upcoming
+  requirement they are not ready for, without opening each repository and
+  without knowing how policies are written: for a requirement, which
+  repositories it catches (P1-W20), how many are ready for a requirement ahead
+  (P1-W27) and what is due soon (P2-W05).
 decisions:
   - DEC-0001
   - why:DEC-0037
