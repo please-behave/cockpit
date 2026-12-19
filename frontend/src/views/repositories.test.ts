@@ -158,6 +158,16 @@ test('shows the state view by state, then name, with reason, latest CI run and m
     )
     expect(row.textContent).not.toContain('—')
   }
+  const unmet = rows().filter(
+    (row) => repositoryState(entryOf(row))!.reason === 'requirement',
+  )
+  expect(
+    unmet.filter((row) => row.cells[2]!.querySelector('pb-relative-time'))
+      .length,
+  ).toBeGreaterThanOrEqual(2)
+  expect(
+    unmet.some((row) => !row.cells[2]!.querySelector('pb-relative-time')),
+  ).toBe(true)
 })
 
 // @verifies REQ-0039.

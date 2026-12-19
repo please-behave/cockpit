@@ -73,6 +73,7 @@ export const policySummaries = {
       policyReason(untrustedSetId, 'missing'),
       policyReason('documentation', 'no_evidence'),
     ],
+    unmet_since: `${daysAgo(40)}T08:15:00Z`,
   },
   'github.com/acme/policy-met': { outcome: 'met', reasons: [] },
   'github.com/acme/policy-missing': {
@@ -85,10 +86,12 @@ export const policySummaries = {
       policyReason('security', 'outdated'),
       policyReason('licensing', 'failing'),
     ],
+    unmet_since: `${daysAgo(12)}T17:40:00Z`,
   },
   'github.com/acme/policy-failing': {
     outcome: 'failing',
     reasons: [policyReason('baseline', 'failing')],
+    unmet_since: null,
   },
   'github.com/acme/policy-no-evidence': {
     outcome: 'no_evidence',

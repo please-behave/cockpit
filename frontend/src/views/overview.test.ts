@@ -217,12 +217,31 @@ test('shows a zero as a muted number without a link', async () => {
 })
 
 // @verifies REQ-0019.
-test('lists ten repositories to fix, those with a since first and oldest first, then by name', async () => {
+test('lists ten repositories to fix, those with a since first and oldest first whatever the reason, then by name', async () => {
+  const unmet = (repository: string, unmetSince?: string | null) =>
+    entry(repository, {
+      policy: {
+        outcome: 'failing',
+        reasons: [
+          {
+            set: {
+              source: 'github.com/acme/rules',
+              path: 'sets',
+              id: 'baseline',
+            },
+            outcome: 'failing',
+          },
+        ],
+        ...(unmetSince === undefined ? {} : { unmet_since: unmetSince }),
+      },
+    })
   const rows = [
     failing('acme/zeta', '2026-11-20T00:00:00Z'),
-    failing('acme/alpha', '2026-11-21T00:00:00Z'),
-    failing('acme/beta', '2026-11-01T00:00:00Z'),
-    ...['d', 'c', 'b', 'a', 'h', 'g', 'f', 'e'].map((name) =>
+    unmet('acme/alpha', '2026-11-21T00:00:00Z'),
+    unmet('acme/beta', '2026-11-01T00:00:00Z'),
+    unmet('acme/no-since-d', null),
+    unmet('acme/no-since-c'),
+    ...['b', 'a', 'h', 'g', 'f', 'e'].map((name) =>
       failing(`acme/no-since-${name}`),
     ),
   ].map(({ since, ...rest }) =>
@@ -247,7 +266,7 @@ test('lists ten repositories to fix, those with a since first and oldest first, 
     'acme/no-since-g',
   ])
   expect(text(toFix.querySelector('ul.rows > li'))).toMatch(
-    /^acme\/beta The latest CI run failed · since$/u,
+    /^acme\/beta baseline: not passed in full · since$/u,
   )
   expect(toFix.querySelector('ul.rows > li pb-relative-time')).not.toBeNull()
   expect(toFix.querySelector('ul.rows > li > a')!.getAttribute('href')).toBe(
@@ -257,9 +276,12 @@ test('lists ten repositories to fix, those with a since first and oldest first, 
     'All 11 to fix',
     '/repositories?s=to-fix&mine=0',
   ])
-  expect(text(toFix.querySelector('p.muted'))).toBe(
-    'Since when a requirement is unmet is on the repository page.',
-  )
+  expect(toFix.textContent).not.toMatch(/repository page/u)
+  expect(
+    [...toFix.querySelectorAll('ul.rows > li')]
+      .filter((row) => text(row.querySelector('a'))!.includes('no-since'))
+      .map((row) => text(row.querySelector('span'))),
+  ).not.toContainEqual(expect.stringMatching(/since|–|—/u))
 })
 
 // @verifies REQ-0019.

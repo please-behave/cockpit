@@ -109,7 +109,8 @@
             "then": { "required": ["reason", "expires"] },
             "else": { "not": { "anyOf": [{ "required": ["reason"] }, { "required": ["expires"] }] } }
           }
-        }
+        },
+        "unmet_since": { "$ref": "#/$defs/optional_timestamp" }
       }
     },
     "check": {

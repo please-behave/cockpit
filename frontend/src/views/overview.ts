@@ -342,7 +342,7 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
               </li>`,
             )}</ul>
             <p><a data-route href=${scoped(stateHref('to-fix'))}>All ${count} to fix</a></p>
-            <p class="muted">Since when a requirement is unmet is on the repository page.</p>`
+`
       }
     </section>`
   }

@@ -48,11 +48,10 @@ description: >-
 
   To fix lists up to ten repositories in that state: the repository as a link
   to its page of REQ-0033, the reason sentence of REQ-0065 and, where the
-  derivation knows it, "since" with the relative time. Rows with a since come
-  first, oldest first; the others follow by name. Below them "All N to fix"
-  links to the list with s=to-fix, and one line says that since when a
-  requirement is unmet is on the repository page. With none, one muted line
-  says "Nothing to fix."
+  derivation knows it, "since" with the relative time, whatever the reason.
+  Rows with a since come first, oldest first; the others follow by name.
+  Below them "All N to fix" links to the list with s=to-fix. With none, one
+  muted line says "Nothing to fix."
 
   Not checked lists one row per reason that occurs, in the order "Never set
   up", "Latest commit not checked for too long", "Repository list out of date"

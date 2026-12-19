@@ -72,7 +72,7 @@ export interface RepositoryOverviewEntry {
   viewer_administers_owner?: boolean
   /** The CODEOWNERS path on the default branch; null when none or not reported yet. */
   ownership_file?: string | null
-  policy?: PolicySnapshot | null
+  policy?: (PolicySnapshot & { unmet_since?: string | null }) | null
   /** The next change of the summary, also when `policy` is null. */
   policy_next?: (PolicySnapshot & { date: string }) | null
 }

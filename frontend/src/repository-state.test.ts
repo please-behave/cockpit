@@ -212,6 +212,28 @@ test('shows no since where the overview carries none', () => {
   ).not.toHaveProperty('since')
 })
 
+test.each([
+  ['present', '2026-11-02T09:00:00Z', '2026-11-02T09:00:00Z'],
+  ['null', null, undefined],
+  ['absent', undefined, undefined],
+])(
+  'takes since for an unmet requirement from unmet_since when %s, never the since of the status',
+  (_, unmetSince, expected) => {
+    const verdict = repositoryState(
+      entry({
+        policy: {
+          outcome: 'missing',
+          reasons: [reason('security', 'missing')],
+          ...(unmetSince === undefined ? {} : { unmet_since: unmetSince }),
+        },
+      }),
+      now,
+    )
+    expect(verdict?.reason).toBe('requirement')
+    expect(verdict?.since).toBe(expected)
+  },
+)
+
 test('gives an archived repository no state', () => {
   expect(repositoryState(entry({ archived: true }), now)).toBeUndefined()
 })

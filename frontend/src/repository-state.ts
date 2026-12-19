@@ -114,7 +114,12 @@ export function repositoryState(
   }
   const requirement = requirementSentence(entry)
   if (requirement !== undefined) {
-    return verdict('to-fix', 'requirement', requirement)
+    return verdict(
+      'to-fix',
+      'requirement',
+      requirement,
+      entry.policy?.unmet_since,
+    )
   }
   if (entry.latest_check?.overall === 'FAIL') {
     return verdict('to-fix', 'ci-failed', 'The latest CI run failed', since)

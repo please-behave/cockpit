@@ -23,7 +23,9 @@ under REQ-0033 and DEC-0011 and nothing else is derived from it. An entry may ca
 `policy`, the ledger's summary against the governance policies bound to its
 owner: `null` when no Rule Set is in force, otherwise the worst `outcome` and
 the `reasons` (Rule Set and outcome) of each required set that is not met; a
-waived set also carries its `reason` and `expires` date and is no finding. An
+waived set also carries its `reason` and `expires` date and is no finding.
+`policy` may carry `unmet_since`, the time since which its failing, missing
+and outdated sets are unmet, or `null` when the ledger does not know it. An
 entry may also carry `policy_next`, the next change of that summary with its
 `date`, `outcome` and `reasons`, also when `policy` is `null`; the repository
 page hints at it under REQ-0042. The Cockpit preserves both unchanged and does
