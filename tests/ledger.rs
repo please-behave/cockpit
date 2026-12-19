@@ -323,6 +323,22 @@ async fn ledger_read_has_a_request_deadline() {
 }
 
 #[tokio::test]
+async fn history_reports_outlast_the_request_deadline_of_other_reads() {
+    let router = Router::new().route(
+        "/v1/reports/compliance",
+        get(|| async {
+            tokio::time::sleep(Duration::from_secs(6)).await;
+            StatusCode::BAD_REQUEST
+        }),
+    );
+    let (ledger, _mock) = mock_ledger(router).await;
+    assert_eq!(
+        ledger.report_response(Report::Compliance, "42", None).await,
+        Err(ReadError::InvalidQuery)
+    );
+}
+
+#[tokio::test]
 async fn reads_the_newest_run_per_execution_point_with_the_repository_query() {
     const QUERY: &str = "repository=github.com%2Forg%2Fsecond";
     let mut pre_commit = summary(ID, "github.com/org/second");

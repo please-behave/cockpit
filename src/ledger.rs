@@ -11,6 +11,8 @@ use uuid::Uuid;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+// The ledger grants the history reports an interim budget of 15 s over the whole fleet.
+const HISTORY_REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 
 tokio::task_local! {
     static REQUEST_ID: Uuid;
@@ -667,19 +669,23 @@ impl LedgerClient {
         }
         url.set_query(without_scope_parameters(query).as_deref());
 
-        let response = correlated(self.client.get(url).header("x-viewer-id", viewer))
-            .send()
-            .await
-            .map_err(|error| {
-                // The reqwest error may contain a URL. Log only the failure class.
-                let reason = if error.is_timeout() {
-                    "timeout"
-                } else {
-                    "request_failed"
-                };
-                tracing::warn!(reason, "ledger read failed");
-                ReadError::Unavailable
-            })?;
+        let mut request = self.client.get(url).header("x-viewer-id", viewer);
+        if matches!(
+            endpoint,
+            Endpoint::ComplianceReport | Endpoint::ViolationReport | Endpoint::ExemptionReport
+        ) {
+            request = request.timeout(HISTORY_REQUEST_TIMEOUT);
+        }
+        let response = correlated(request).send().await.map_err(|error| {
+            // The reqwest error may contain a URL. Log only the failure class.
+            let reason = if error.is_timeout() {
+                "timeout"
+            } else {
+                "request_failed"
+            };
+            tracing::warn!(reason, "ledger read failed");
+            ReadError::Unavailable
+        })?;
 
         match (response.status(), endpoint) {
             (StatusCode::OK, _) => {
