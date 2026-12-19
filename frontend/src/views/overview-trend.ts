@@ -249,8 +249,7 @@ export class OverviewTrend extends LitElement {
     if (state.kind !== 'loaded') {
       return html`<p role="status">Loading the trend…</p>`
     }
-    const { report: data, from, to } = state.value
-    return trendContent(data, this.view, from, to, this.empty)
+    return trendContent(state.value, this.view, this.empty)
   }
 }
 
@@ -266,12 +265,18 @@ function todayValues(data: ComplianceReport, view: TrendView) {
   </ul>`
 }
 
-function trendContent(
-  data: ComplianceReport,
+/** A day on which a requirement started, with what started. */
+export interface TrendMarker {
+  date: string
+  label: string
+}
+
+/** The trend of a report from the day its history starts, or today's numbers while it is young. */
+export function trendContent(
+  { report: data, from, to }: TrendRead,
   view: TrendView,
-  from: string,
-  to: string,
   empty: TemplateResult | typeof nothing,
+  markers: readonly TrendMarker[] = [],
 ) {
   if (data.repositories === 0) {
     return empty
@@ -300,9 +305,22 @@ function trendContent(
     tone: part.tone,
     values: days.map(part.value),
   }))
+  const shown = markers.filter(
+    (marker) => marker.date >= start && marker.date <= to,
+  )
   return html`<pb-time-series class="chart" .heading=${trendHeadings[view]}
       .start=${start} .end=${to} stacked .series=${series}
+      .markers=${shown.map((marker) => marker.date)}
       .valueLabel=${trendUnits[view]}></pb-time-series>
+    ${
+      shown.length > 0
+        ? html`<p>Marked days, on which a requirement started:
+          ${shown.map(
+            (marker, index) =>
+              html`${index > 0 ? '; ' : ''}${marker.label} on ${reportDateMarkup(marker.date)}`,
+          )}.</p>`
+        : nothing
+    }
     <p>History starts ${reportDateMarkup(since)}.</p>`
 }
 

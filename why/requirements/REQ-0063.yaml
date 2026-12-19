@@ -27,7 +27,12 @@ description: >-
   valid period lead without a history entry to /local-checks of REQ-0074
   with org or repository and the period of REQ-0072 that covers the first day
   of the report, and without parameters to /local-checks; with a policy or
-  Rule Set scope they keep opening the report.
+  Rule Set scope they keep opening the report. /reports/exemptions with the
+  scope of one owner and a valid period leads without a history entry to
+  /policies/<owner> with that platform and host at its block Exemptions
+  (REQ-0075). /reports/compliance with a policy scope keeps opening the
+  report: a policy names no organization, since every owner that binds it
+  counts.
   When a
   page request without a live session is redirected to sign-in, the cockpit
   remembers the requested path and query in a sealed cookie that expires with

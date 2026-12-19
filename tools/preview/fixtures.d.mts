@@ -1,5 +1,9 @@
 import type { Interval, RankedItem, Series } from '../../frontend/src/charts'
-import type { RepositoryOverviewEntry } from '../../frontend/src/api/client'
+import type {
+  PolicyRegistration,
+  PolicyWaiver,
+  RepositoryOverviewEntry,
+} from '../../frontend/src/api/client'
 
 export function respond(
   target: string,
@@ -11,6 +15,8 @@ export function createPolicyFixture(): (
   method?: string,
   body?: unknown,
 ) => { status: number; body: unknown } | undefined
+export const policyRegistrationFixture: PolicyRegistration
+export const policyWaivers: readonly PolicyWaiver[]
 export const policyOwners: {
   administrator: string
   viewer: string
@@ -65,6 +71,7 @@ export const reportTargets: {
   violations: string
   violationsCapped: string
   exemptions: string
+  exemptionsOwner: string
   ruleEffectiveness: string
   ruleEffectivenessSelected: string
   ruleEffectivenessCapped: string

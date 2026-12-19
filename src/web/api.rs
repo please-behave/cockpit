@@ -95,6 +95,7 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
         )
         .route("/v1/policy-bindings/remove", post(unbind_policy))
         .route("/v1/policy-bindings/summary", get(policy_summary))
+        .route("/v1/policy-registrations/detail", get(policy_registration))
         .route("/v1/attestations", get(list))
         .route("/v1/attestations/newest-by-point", get(newest_by_point))
         .route(
@@ -314,6 +315,17 @@ async fn policy_summary(
 ) -> Result<Response, ApiError> {
     let body = ledger
         .policy_summary_response(&viewer.id, query.as_deref())
+        .await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn policy_registration(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger
+        .policy_registration_response(&viewer.id, query.as_deref())
         .await?;
     Ok(json_response(StatusCode::OK, body))
 }
@@ -623,6 +635,10 @@ impl IntoResponse for ApiError {
             Self::Ledger(ReadError::InvalidRuleSetIdentity) => (
                 StatusCode::BAD_REQUEST,
                 r#"{"code":"invalid_rule_set_identity"}"#,
+            ),
+            Self::Ledger(ReadError::PolicyVersionNotFound) => (
+                StatusCode::NOT_FOUND,
+                r#"{"code":"policy_version_not_found"}"#,
             ),
             Self::Ledger(ReadError::RuleSetNotFound) => {
                 (StatusCode::NOT_FOUND, r#"{"code":"rule_set_not_found"}"#)

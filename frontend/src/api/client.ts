@@ -1,8 +1,10 @@
 import type {
+  ExemptionReport,
   HookCoverageReport,
   HookFrictionReport,
   RuleEffectivenessReport,
 } from './report-types'
+import type { PolicyRegistration } from './policy-types'
 // Browser API v1: why/contracts/browser/.
 type Overall = 'PASS' | 'FAIL' | 'ERROR'
 
@@ -336,6 +338,7 @@ type ApiErrorCode =
   | 'rule_not_found'
   | 'rule_set_not_found'
   | 'release_not_found'
+  | 'policy_version_not_found'
   | 'invalid_commit'
   | 'invalid_release'
   | 'invalid_rule_set_identity'
@@ -1044,37 +1047,6 @@ export interface PolicyVersion extends PolicySource {
   version: string
 }
 
-export type Exemption =
-  | {
-      kind: 'lenient' | 'ignored'
-      repository: string
-      start: string
-      end: string | null
-      note: string
-      actor: string
-      actor_name: string
-    }
-  | {
-      kind: 'waived'
-      repository: string
-      set: RuleIdentity
-      start: string
-      end: string | null
-      history_start: boolean
-      waiver: {
-        reason: string
-        expires: string
-        policy: PolicyVersion
-        sender: string
-      } | null
-    }
-
-export interface ExemptionReport {
-  repositories: number
-  recorded_since?: string | null
-  exemptions: Exemption[]
-}
-
 export interface PointInTimeReport {
   repositories: 0 | 1
   history: boolean
@@ -1097,12 +1069,18 @@ export interface PointInTimeReport {
 }
 
 export type {
+  Exemption,
+  ExemptionReport,
   HookCoverageReport,
   HookFrictionPoint,
   HookFrictionReport,
   ReportedRule,
   RuleEffectivenessReport,
 } from './report-types'
+export type {
+  PolicyRegistration,
+  PolicyWaiver,
+} from './policy-types'
 
 interface ReportResponses {
   compliance: ComplianceReport
@@ -1129,6 +1107,18 @@ export function pointInTimeReport(
 ): Promise<PointInTimeReport> {
   return read(
     `/v1/reports/point-in-time?${new URLSearchParams({ repository, date })}`,
+    signal,
+    'invalid_query',
+  )
+}
+
+/** Reads one registered policy version whole (CON-0031). */
+export function policyRegistration(
+  { source, path, ref, version }: PolicyVersion,
+  signal: AbortSignal,
+): Promise<PolicyRegistration> {
+  return read(
+    `/v1/policy-registrations/detail?${new URLSearchParams({ source, path, ref, version })}`,
     signal,
     'invalid_query',
   )

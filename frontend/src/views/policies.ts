@@ -1,27 +1,46 @@
-import { css, html, nothing, type CSSResult } from 'lit'
+import {
+  css,
+  html,
+  nothing,
+  type CSSResult,
+  type PropertyValues,
+  type TemplateResult,
+} from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import {
   ApiError,
   policyBindings,
+  policyRegistration,
   policySummary,
+  report,
   repositoryOverview,
   writePolicyBinding,
   type PolicyBinding,
   type PolicyBindingEvent,
   type PolicyBindings,
   type PolicyCompliance,
+  type PolicyRegistration,
+  type ExemptionReport,
   type PolicyOwner,
   type PolicySource,
 } from '../api/client'
 import '../components/pb-breadcrumb'
+import '../components/pb-error-state'
+import '../components/pb-period-control'
 import '../components/pb-relative-time'
+import { dispatchAddressChange } from '../components/filter-state'
+import { KeyedRead, type ReadState } from '../keyed-read'
+import { defaultPeriod, type PeriodDays, periodRange } from '../period'
 import { scoped } from '../scope'
 import { disclosureStyles } from '../styles/controls'
 import { dialogStyles } from '../styles/dialog'
 import { CockpitView } from './cockpit-view'
 import { organizationOwners } from './overview-blocks'
 import { classesSection } from './policy-compliance'
+import { endedDays, exemptionParts } from './policy-exemptions'
 import { requirementBlocks } from './policy-requirements'
+import { readTrend, type TrendRead, trendContent } from './overview-trend'
+import { todayUtc } from './report-request'
 import { branchPrefix, policyLabel, sourceLink } from './policy-source'
 import { policiesPath, routePatterns } from './router'
 
@@ -38,11 +57,28 @@ function policyKey({ source, path, ref }: PolicySource) {
   return JSON.stringify([source, path, ref])
 }
 
+/** A block that loads apart from the page: its error, its loading line or its content. */
+function blockBody<T>(
+  state: ReadState<T>,
+  failed: TemplateResult,
+  loading: string,
+  loaded: (value: T) => TemplateResult | typeof nothing,
+) {
+  if (state.kind === 'failed') {
+    return failed
+  }
+  return state.kind === 'loaded'
+    ? loaded(state.value)
+    : html`<p role="status">${loading}</p>`
+}
+
 type Change = { action: 'bind' } | { action: 'unbind'; policy: PolicySource }
 
 type PoliciesData =
   | ({ kind: 'organization' } & PolicyBindings & {
         compliance: PolicyCompliance[]
+        /** The registered versions of the bound policies whole, undefined when one could not be read. */
+        registrations: PolicyRegistration[] | undefined
       })
   | { kind: 'ambiguous'; owners: PolicyOwner[] }
   | { kind: 'unknown' }
@@ -52,6 +88,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     organization: { attribute: false },
     host: { attribute: false },
     platform: { attribute: false },
+    period: { attribute: false },
     change: { state: true },
     saving: { state: true },
     message: { state: true },
@@ -105,6 +142,13 @@ export class PoliciesView extends CockpitView<PoliciesData> {
         .verdict p { margin-block: 0; }
         .verdict { display: grid; gap: var(--space-1); }
         details.met { margin-block-start: var(--space-2); }
+        #exemptions h3, #history pb-period-control { margin-block-start: var(--space-3); }
+        ul.rows {
+          display: grid;
+          gap: var(--space-2);
+          padding: 0;
+          list-style: none;
+        }
         .policy h3 { overflow-wrap: anywhere; }
         .policy pb-data-table + pb-data-table { margin-block-start: var(--space-3); }
         form h2, form p { margin-block: 0; }
@@ -116,8 +160,48 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   /** The host and platform the address names, where the organization alone is not enough. */
   declare host: string | undefined
   declare platform: string | undefined
+  declare period: PeriodDays
   /** The owner the address resolved to. */
   private owner: PolicyOwner | undefined
+  private readonly exemptions = new KeyedRead<ExemptionReport>(this)
+  private readonly history = new KeyedRead<TrendRead>(this)
+
+  constructor() {
+    super()
+    this.period = defaultPeriod
+  }
+
+  /** Starts the reads of the blocks that load apart from the page, once the owner is known. */
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    const { owner } = this
+    const query = owner ? `${new URLSearchParams({ ...owner })}` : undefined
+    const today = todayUtc()
+    this.exemptions.follow(query && `${query} ${today}`, (signal) => {
+      const { from, to } = periodRange(endedDays, today)
+      const params = new URLSearchParams(query)
+      params.set('from', from)
+      params.set('to', to)
+      return report('exemptions', params, signal)
+    })
+    const { period } = this
+    this.history.follow(query && `${query} ${period} ${today}`, (signal) =>
+      readTrend(query ?? '', period, signal),
+    )
+  }
+
+  private readonly choosePeriod = (event: Event) => {
+    const query = new URLSearchParams()
+    if (this.host !== undefined && this.platform !== undefined) {
+      query.set('platform', this.platform)
+      query.set('host', this.host)
+    }
+    const period = (event as CustomEvent<PeriodDays>).detail
+    if (period !== defaultPeriod) {
+      query.set('period', String(period))
+    }
+    dispatchAddressChange(this, query.size > 0 ? `?${query}` : '')
+  }
   declare private change: Change | undefined
   declare private saving?: boolean
   declare private message: string | undefined
@@ -178,6 +262,18 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       policyBindings(owner, signal),
       policySummary(owner, signal),
     ])
+    const registrations = await Promise.all(
+      bindings.bindings.flatMap(({ policy, registration }) =>
+        registration
+          ? [
+              policyRegistration(
+                { ...policy, version: registration.version },
+                signal,
+              ).catch(() => undefined),
+            ]
+          : [],
+      ),
+    )
     if (!signal.aborted) {
       this.owner = owner
       this.older = undefined
@@ -187,6 +283,9 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       kind: 'organization',
       ...bindings,
       compliance: summary.policies,
+      registrations: registrations.every((entry) => entry !== undefined)
+        ? registrations
+        : undefined,
     }
   }
 
@@ -223,6 +322,8 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     const history = [...data.history, ...(this.older?.events ?? [])]
     return html`
       ${requirementBlocks(this.organization, data.bindings, data.compliance)}
+      ${this.exemptionsSection(data.registrations)}
+      ${this.historySection(data.registrations)}
       ${this.status ? html`<p role="status">${this.status}</p>` : nothing}
       <section aria-labelledby="bindings-heading">
         <h2 id="bindings-heading">Active bindings</h2>
@@ -274,6 +375,55 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       </section>
       ${data.viewer_administers_owner ? this.dialog() : nothing}
     `
+  }
+
+  private exemptionsSection(registrations: PolicyRegistration[] | undefined) {
+    const { state } = this.exemptions
+    return html`<section id="exemptions" aria-labelledby="exemptions-heading">
+      <h2 id="exemptions-heading">Exemptions</h2>
+      <p class="muted">A repository is excused by a waiver that its policy
+        declares in the policy document, or by its monitoring, which an
+        administrator of the organization sets on the repository page.</p>
+      ${blockBody(
+        state,
+        html`<pb-error-state heading="Exemptions unavailable"
+          message="Cockpit could not load the exemptions of this organization." retryable
+          @retry=${this.exemptions.retry}></pb-error-state>`,
+        'Loading the exemptions…',
+        (value) => exemptionParts(value, registrations, todayUtc()),
+      )}
+    </section>`
+  }
+
+  /** The requirements of the organization per day, with the days on which one started marked. */
+  private historySection(registrations: PolicyRegistration[] | undefined) {
+    const { state } = this.history
+    const markers = (registrations ?? []).flatMap(({ document }) =>
+      document.assignments.flatMap(({ rule_set, stages }) =>
+        stages.map(({ date, minimum_version }) => ({
+          date,
+          label: `${rule_set.id} ${minimum_version}`,
+        })),
+      ),
+    )
+    return html`<section id="history" aria-labelledby="history-block-heading">
+      <h2 id="history-block-heading">History</h2>
+      <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+      ${blockBody(
+        state,
+        html`<pb-error-state heading="History unavailable"
+          message="Cockpit could not load the history of this organization." retryable
+          @retry=${this.history.retry}></pb-error-state>`,
+        'Loading the history…',
+        (value) =>
+          trendContent(
+            value,
+            'requirements',
+            html`<p>No repository of this organization has a history.</p>`,
+            markers,
+          ),
+      )}
+    </section>`
   }
 
   private binding(entry: PolicyBinding, administers: boolean) {

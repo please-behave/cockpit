@@ -55,6 +55,8 @@ export type Route =
       /** The host and platform the address names, where the organization alone is not enough. */
       host?: string
       platform?: string
+      /** Absent for the default period. */
+      period?: PeriodDays
     }
   | { view: 'release'; repository: string; version: string }
   | { view: 'detail'; id: string }
@@ -511,20 +513,35 @@ function decoded(value: string) {
   }
 }
 
+/** The parameters of a policies page; an invalid period counts as absent. */
+const policiesKeys = ['platform', 'host', 'period']
+
 /** The policies page of an organization; host and platform are optional and come together. */
 function policiesRoute(path: string, search: string): Route | undefined {
   const organization = decoded(
     routePatterns.policies.exec(path)?.groups?.organization ?? '',
   )
-  if (!organization) {
+  const params = new URLSearchParams(search)
+  const keys = [...params.keys()]
+  const platform = params.get('platform') || undefined
+  const host = params.get('host') || undefined
+  if (
+    !organization ||
+    keys.some((key) => !policiesKeys.includes(key)) ||
+    new Set(keys).size !== keys.length ||
+    (platform === undefined) !== (host === undefined) ||
+    (params.has('platform') && platform === undefined) ||
+    (params.has('host') && host === undefined)
+  ) {
     return undefined
   }
-  const params = new URLSearchParams(search)
-  if (params.size === 0) {
-    return { view: 'policies', organization }
+  const period = periodOf(params.get('period'))
+  return {
+    view: 'policies',
+    organization,
+    ...(platform && host ? { platform, host } : {}),
+    ...(period === defaultPeriod ? {} : { period }),
   }
-  const values = exactParameters(search, ['platform', 'host'])
-  return values ? { view: 'policies', organization, ...values } : undefined
 }
 
 function repositoryRoute(path: string, search: string): Route | undefined {
@@ -812,6 +829,10 @@ function replacedReportAddress(url: URL): boolean {
   if (hookReports.has(url.pathname)) {
     target = hookReportReplacement(params, today)
   }
+  const owner = reportOwnerScope(params)
+  if (owner && url.pathname === routePatterns.exemptionReport) {
+    target = `${policiesPath({ platform: params.get('platform') ?? '', host: params.get('host') ?? '', owner }, true)}#exemptions`
+  }
   if (repository && url.pathname === routePatterns.pointInTimeReport) {
     const date = params.get('date')
     target =
@@ -839,6 +860,7 @@ function replacedReportAddress(url: URL): boolean {
   }
   url.pathname = replaced.pathname
   url.search = replaced.search
+  url.hash = replaced.hash
   return true
 }
 

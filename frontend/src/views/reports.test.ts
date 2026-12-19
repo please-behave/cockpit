@@ -124,6 +124,15 @@ test('opens the catalog from the Reports navigation segment with a link and ques
     ['Hook coverage', '/local-checks', true],
     ['Point in time', '/reports/point-in-time', true],
   ])
+  const exemptions = [...view.shadowRoot!.querySelectorAll('li')].find(
+    (item) => text(item.querySelector('a')) === 'Exemptions',
+  )!
+  expect(
+    [...exemptions.querySelectorAll('p a')].map((link) => [
+      text(link),
+      link.getAttribute('href'),
+    ]),
+  ).toEqual([['policies page', '/policies']])
 })
 
 test('names exactly one complete scope and rejects periods the ledger would refuse', () => {
@@ -397,7 +406,9 @@ test('lists exemptions with escaped notes, reasons and names and a waived interv
     ]),
   )
   const ignored = data.exemptions.findIndex(
-    (exemption) => exemption.kind === 'ignored',
+    (exemption) =>
+      exemption.kind === 'ignored' &&
+      exemption.repository === 'github.com/acme/stale-sync',
   )
   expect(rows[ignored]!.slice(5)).toEqual([
     `Retired in favour of another service ${markup}`,
@@ -721,8 +732,8 @@ test('exports the rule selection and the rules and repositories that the new rep
 })
 
 test('exports the complete ledger answer with scope, period, generation time, visible count and references', async () => {
-  const data = body<ExemptionReport>(reportTargets.exemptions)
-  const query = new URL(reportTargets.exemptions, 'http://preview.invalid')
+  const data = body<ExemptionReport>(reportTargets.exemptionsOwner)
+  const query = new URL(reportTargets.exemptionsOwner, 'http://preview.invalid')
     .searchParams
   const now = new Date('2026-12-17T12:00:00Z')
   const exported = reportExport(

@@ -21,6 +21,7 @@ files:
   - frontend/src/views/organizations.ts
   - frontend/src/views/policies.ts
   - frontend/src/views/policy-compliance.ts
+  - frontend/src/views/policy-exemptions.ts
   - frontend/src/views/policy-requirements.ts
   - frontend/src/views/policy-link.ts
   - frontend/src/views/policy-source.ts
@@ -62,6 +63,7 @@ requirements:
   - REQ-0047
   - REQ-0048
   - REQ-0049
+  - REQ-0075
   - REQ-0067
   - REQ-0069
   - REQ-0070

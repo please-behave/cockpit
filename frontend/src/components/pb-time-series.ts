@@ -33,6 +33,7 @@ export class TimeSeries extends ChartElement {
     stacked: { type: Boolean },
     forecastFrom: { type: String, attribute: 'forecast-from' },
     valueLabel: { type: String, attribute: 'value-label' },
+    markers: { attribute: false },
   }
 
   static override styles = [
@@ -51,7 +52,7 @@ export class TimeSeries extends ChartElement {
         .area.forecast { fill-opacity: 0.35; }
         .line.forecast { stroke-dasharray: 5 4; }
 
-        .forecast-mark {
+        .forecast-mark, .day-mark {
           stroke: var(--text-muted);
           stroke-dasharray: 3 3;
         }
@@ -69,6 +70,8 @@ export class TimeSeries extends ChartElement {
   declare forecastFrom?: string
   /** Names the quantity on the value axis, such as "Repositories". */
   declare valueLabel: string
+  /** Days that changed what is counted, drawn as vertical marks; the page names them in text. */
+  declare markers: readonly string[]
 
   constructor() {
     super()
@@ -77,6 +80,7 @@ export class TimeSeries extends ChartElement {
     this.series = []
     this.stacked = false
     this.valueLabel = ''
+    this.markers = []
   }
 
   private get days() {
@@ -189,6 +193,12 @@ export class TimeSeries extends ChartElement {
       ${dayAxis({ ticks, x, range: [left, right], top, bottom, rem })}
       ${marks}
       ${points}
+      ${this.markers
+        .filter((day) => day >= this.start && day <= this.end)
+        .map(
+          (day) =>
+            svg`<line class="day-mark" x1=${x(day)} x2=${x(day)} y1=${top} y2=${bottom}></line>`,
+        )}
       ${
         forecastDay
           ? svg`<line class="forecast-mark" x1=${x(forecastDay)} x2=${x(forecastDay)} y1=${top - rem * 0.5} y2=${bottom}></line>

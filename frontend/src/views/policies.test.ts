@@ -2,10 +2,17 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   createPolicyFixture,
   policyOwners,
+  policyRegistrationFixture,
+  policyWaivers,
   respond,
   reviewTargets,
 } from '../../../tools/preview/fixtures.mjs'
-import type { PolicyOutcome, PolicySummary } from '../api/client'
+import type {
+  ComplianceReport,
+  ExemptionReport,
+  PolicyOutcome,
+  PolicySummary,
+} from '../api/client'
 import { CockpitApp } from '../components/app'
 import { outcomeLabels } from './repository-history'
 
@@ -31,7 +38,18 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function open(path: string, pageSize?: string, preview?: string) {
+/** Changes the answer to one read, as a test of a state needs. */
+type Alter = (
+  url: URL,
+  result: { status: number; body: unknown },
+) => { status: number; body: unknown }
+
+async function open(
+  path: string,
+  pageSize?: string,
+  preview?: string,
+  alter: Alter = (_url, result) => result,
+) {
   const policyFixture = createPolicyFixture()
   const fetch = vi.fn(async (target: string, init?: RequestInit) => {
     const url = new URL(target, location.origin)
@@ -41,12 +59,14 @@ async function open(path: string, pageSize?: string, preview?: string) {
     if (pageSize && !init?.method && url.pathname === '/v1/policy-bindings') {
       url.searchParams.set('limit', pageSize)
     }
-    const result =
+    const result = alter(
+      url,
       policyFixture(
         url,
         init?.method,
         typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
-      ) ?? respond(`${url.pathname}${url.search}`)!
+      ) ?? respond(`${url.pathname}${url.search}`)!,
+    )
     return result.status === 204
       ? new Response(null, { status: 204 })
       : Response.json(result.body, { status: result.status })
@@ -465,4 +485,175 @@ test('flags empty classes and attribute classes with unknown properties', async 
   }
   expect(policy!.classes.some((entry) => entry.members === 0)).toBe(true)
   expect(policy!.classes.some((entry) => (entry.unknown ?? 0) > 0)).toBe(true)
+})
+
+const unavailable = { status: 503, body: { code: 'ledger_unavailable' } }
+
+/** The rows of a table of a block, once drawn, as their cells' text. */
+async function blockRows(root: ShadowRoot, name: string) {
+  return (await tableRows(root, name)).map(cells)
+}
+
+/** The exemptions report of the administrator's organization over the last 90 days, as the page reads it. */
+function exemptionsOf(fetch: ReturnType<typeof vi.fn>) {
+  const call = fetch.mock.calls
+    .map(([target]) => new URL(target as string, location.origin))
+    .find((url) => url.pathname === '/v1/reports/exemptions')!
+  expect(call.searchParams.get('owner')).toBe(policyOwners.administrator)
+  return respond(`${call.pathname}${call.search}`)!.body as ExemptionReport
+}
+
+// @verifies REQ-0075.
+test('lists who is excused now, who was in the last 90 days and which declared waivers wait to take effect', async () => {
+  const { app, fetch } = await open(reviewTargets.policies)
+  const root = await policies(app)
+  const now = await blockRows(root, 'policy-exemptions-now')
+  const data = exemptionsOf(fetch)
+  const current = data.exemptions.filter((entry) => entry.end === null)
+  const ended = data.exemptions.filter((entry) => entry.end !== null)
+  expect(current.length).toBeGreaterThan(0)
+  expect(ended.length).toBeGreaterThan(0)
+  expect(now.map((row) => row[0])).toEqual(
+    current.map((entry) => entry.repository),
+  )
+  expect(
+    (await blockRows(root, 'policy-exemptions-ended')).map((row) => row[0]),
+  ).toEqual(ended.map((entry) => entry.repository))
+  const waived = current.find((entry) => entry.kind === 'waived')!
+  const waivedRow = now[current.indexOf(waived)]!
+  expect(waivedRow[1]).toBe(
+    `Waiver for ${waived.kind === 'waived' ? waived.set.id : ''}`,
+  )
+  expect(waivedRow[3]).toMatch(/^since \S.*, waived until \S/u)
+
+  const today = new Date().toISOString().slice(0, 10)
+  const declared = policyWaivers.filter(
+    (waiver) =>
+      waiver.expires >= today &&
+      !current.some(
+        (entry) =>
+          entry.kind === 'waived' &&
+          entry.repository === waiver.repository &&
+          entry.set.id === waiver.rule_set.id,
+      ),
+  )
+  expect(declared.length).toBeGreaterThan(0)
+  expect(declared.length).toBeLessThan(policyWaivers.length - 1)
+  const declaredRows = await blockRows(root, 'policy-exemptions-declared')
+  expect(declaredRows.map((row) => [row[0], row[2]])).toEqual(
+    declared.map((waiver) => [waiver.repository, waiver.reason]),
+  )
+  const link = (
+    await tableRows(root, 'policy-exemptions-declared')
+  )[0]!.querySelector('a')!
+  expect(new URL(link.href).pathname).toBe(
+    `/repositories/${declared[0]!.repository.split('/').slice(1).join('/')}`,
+  )
+  expect(text(root.querySelector('#exemptions > p'))).toContain(
+    'waiver that its policy declares',
+  )
+})
+
+// @verifies REQ-0075.
+test('says so in each part without exemptions, and when the registered policy cannot be read', async () => {
+  const empty = await open(reviewTargets.policiesEmpty)
+  const emptyRoot = await policies(empty.app)
+  await vi.waitFor(() =>
+    expect(
+      [...emptyRoot.querySelectorAll('#exemptions > p:not(.muted)')].map(text),
+    ).toEqual([
+      'No repository is excused now.',
+      'No exemption ended in the last 90 days.',
+      'No declared waiver waits to take effect.',
+    ]),
+  )
+  document.body.replaceChildren()
+
+  const failing = await open(
+    reviewTargets.policies,
+    undefined,
+    undefined,
+    (url, result) =>
+      url.pathname === '/v1/policy-registrations/detail' ? unavailable : result,
+  )
+  const root = await policies(failing.app)
+  await vi.waitFor(() =>
+    expect(text(root.querySelector('#exemptions'))).toContain(
+      'The registered policies could not be read',
+    ),
+  )
+  expect(
+    root.querySelector('pb-data-table[name="policy-exemptions-declared"]'),
+  ).toBeNull()
+})
+
+// @verifies REQ-0075.
+test('draws the requirements per day with the days a requirement started marked and says when the history starts', async () => {
+  const { app } = await open(reviewTargets.policies)
+  const root = await policies(app)
+  const series = await vi.waitFor(() => {
+    const chart = root.querySelector<HTMLElement & { markers: string[] }>(
+      '#history pb-time-series',
+    )
+    expect(chart).not.toBeNull()
+    return chart!
+  })
+  const started = policyRegistrationFixture.document.assignments.flatMap(
+    ({ stages }) => stages.map(({ date }) => date),
+  )
+  expect(series.markers.length).toBeGreaterThan(0)
+  expect(series.markers.every((day) => started.includes(day))).toBe(true)
+  const block = text(root.querySelector('#history'))!
+  expect(block).toContain(
+    'Marked days, on which a requirement started: baseline 2.0 on',
+  )
+  expect(block).toMatch(/History starts \S/u)
+  expect(root.querySelector('#history pb-period-control')).not.toBeNull()
+})
+
+// @verifies REQ-0075.
+test("shows today's distribution while the history is young, and keeps the page usable when the history fails", async () => {
+  const today = new Date().toISOString().slice(0, 10)
+  const young = await open(
+    reviewTargets.policies,
+    undefined,
+    undefined,
+    (url, result) =>
+      url.pathname === '/v1/reports/compliance'
+        ? {
+            ...result,
+            body: {
+              ...(result.body as ComplianceReport),
+              recorded_since: today,
+            },
+          }
+        : result,
+  )
+  const youngRoot = await policies(young.app)
+  await vi.waitFor(() =>
+    expect(text(youngRoot.querySelector('#history'))).toContain(
+      'The trend appears from',
+    ),
+  )
+  expect(youngRoot.querySelector('#history pb-time-series')).toBeNull()
+  expect(
+    youngRoot.querySelectorAll('#history ul.rows > li').length,
+  ).toBeGreaterThan(0)
+  document.body.replaceChildren()
+
+  const failing = await open(
+    reviewTargets.policies,
+    undefined,
+    undefined,
+    (url, result) =>
+      url.pathname === '/v1/reports/compliance' ? unavailable : result,
+  )
+  const root = await policies(failing.app)
+  await vi.waitFor(() =>
+    expect(root.querySelector('#history pb-error-state')).not.toBeNull(),
+  )
+  expect(text(root.querySelector('#verdict'))).toContain('policies are bound')
+  expect(
+    root.querySelector('pb-data-table[name="policy-required"]'),
+  ).not.toBeNull()
 })

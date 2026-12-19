@@ -1,4 +1,4 @@
-import type { RuleIdentity } from './client'
+import type { PolicyVersion, RuleIdentity } from './client'
 
 /** A rule version as the rule metadata of a result names it; `source`, `path` and `version` are empty without metadata. */
 export interface ReportedRule extends RuleIdentity {
@@ -85,4 +85,35 @@ export interface HookCoverageReport {
       agent: string | null
     }
   >
+}
+
+export type Exemption =
+  | {
+      kind: 'lenient' | 'ignored'
+      repository: string
+      start: string
+      end: string | null
+      note: string
+      actor: string
+      actor_name: string
+    }
+  | {
+      kind: 'waived'
+      repository: string
+      set: RuleIdentity
+      start: string
+      end: string | null
+      history_start: boolean
+      waiver: {
+        reason: string
+        expires: string
+        policy: PolicyVersion
+        sender: string
+      } | null
+    }
+
+export interface ExemptionReport {
+  repositories: number
+  recorded_since?: string | null
+  exemptions: Exemption[]
 }

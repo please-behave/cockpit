@@ -180,6 +180,7 @@ pub enum ReadError {
     InvalidRuleSetIdentity,
     RuleSetNotFound,
     ReleaseNotFound,
+    PolicyVersionNotFound,
     Unavailable,
 }
 
@@ -261,6 +262,7 @@ enum Endpoint<'a> {
     ViewerAccess,
     PolicyBindings,
     PolicySummary,
+    PolicyRegistration,
     RepositoryPolicy,
     MonitoringHistory,
     ComplianceReport,
@@ -295,6 +297,7 @@ impl Endpoint<'_> {
             Self::ViewerAccess => "CON-0028",
             Self::PolicyBindings => "CON-0036",
             Self::PolicySummary => "CON-0038",
+            Self::PolicyRegistration => "CON-0049",
             Self::RepositoryPolicy => "CON-0037",
             Self::MonitoringHistory => "CON-0041",
             Self::ComplianceReport => "CON-0042",
@@ -367,6 +370,14 @@ impl LedgerClient {
         query: Option<&str>,
     ) -> Result<Bytes, ReadError> {
         self.read(Endpoint::PolicySummary, query, viewer).await
+    }
+
+    pub async fn policy_registration_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::PolicyRegistration, query, viewer).await
     }
 
     pub async fn repository_policy_response(
@@ -649,6 +660,7 @@ impl LedgerClient {
             Endpoint::ViewerAccess => "/v1/viewer/access",
             Endpoint::PolicyBindings => "/v1/policy-bindings",
             Endpoint::PolicySummary => "/v1/policy-bindings/summary",
+            Endpoint::PolicyRegistration => "/v1/policy-registrations/detail",
             Endpoint::RepositoryPolicy => "/v1/repositories/policy",
             Endpoint::MonitoringHistory => "/v1/repositories/monitoring-history",
             Endpoint::ComplianceReport => "/v1/reports/compliance",
@@ -710,6 +722,7 @@ impl LedgerClient {
                 | Endpoint::Deployments
                 | Endpoint::PolicyBindings
                 | Endpoint::PolicySummary
+                | Endpoint::PolicyRegistration
                 | Endpoint::RepositoryPolicy
                 | Endpoint::MonitoringHistory
                 | Endpoint::ComplianceReport
@@ -722,6 +735,9 @@ impl LedgerClient {
             ) => Err(ReadError::InvalidQuery),
             (StatusCode::NOT_FOUND, Endpoint::ReleaseDetail) => Err(ReadError::ReleaseNotFound),
             (StatusCode::NOT_FOUND, Endpoint::Attestation(_)) => Err(ReadError::NotFound),
+            (StatusCode::NOT_FOUND, Endpoint::PolicyRegistration) => {
+                Err(ReadError::PolicyVersionNotFound)
+            }
             (StatusCode::BAD_REQUEST, Endpoint::RuleVersions) => {
                 Err(ReadError::InvalidRuleIdentity)
             }

@@ -532,6 +532,74 @@ function policySummaryResponse(events, searchParams) {
   })
 }
 
+const classDefinitions = {
+  all: { type: 'all' },
+  critical: {
+    type: 'repositories',
+    repositories: ['github.com/acme/widget', 'github.com/acme/gadget'],
+  },
+  retired: { type: 'repositories', repositories: ['github.com/acme/archived'] },
+  services: { type: 'attribute', name: 'tier', values: ['service'] },
+  tooling: { type: 'attribute', name: 'tier', values: ['tooling'] },
+}
+
+/** The waivers of the registered policy: one in effect, one declared for later and one expired. */
+export const policyWaivers = [
+  {
+    repository: 'github.com/acme/policy-waived',
+    rule_set: summarySet('baseline'),
+    reason: 'Vendor fix pending',
+    expires: daysAhead(20),
+  },
+  {
+    repository: 'github.com/acme/widget',
+    rule_set: summarySet('security'),
+    reason: 'The security scanner is replaced next quarter',
+    expires: daysAhead(60),
+  },
+  {
+    repository: 'github.com/acme/gadget',
+    rule_set: summarySet('baseline'),
+    reason: 'Expired exception',
+    expires: daysAgo(5),
+  },
+]
+
+/** The registered version of the policy whole, its stages taken from the summary. */
+export const policyRegistrationFixture = {
+  ...policySource,
+  version: policyRegistration.version,
+  commit: policyRegistration.commit,
+  digest: `v2:sha256:${'c'.repeat(64)}`,
+  registered_at: policyRegistration.registered_at,
+  document: {
+    kind: 'please-behave/policy',
+    format: 2,
+    version: policyRegistration.version,
+    classes: classDefinitions,
+    assignments: policySummaryFixture.assignments.map((entry) => ({
+      rule_set: entry.set,
+      classes: entry.classes,
+      stages: [entry.stage, entry.next]
+        .filter(Boolean)
+        .map(({ date, minimum_version }) => ({ date, minimum_version })),
+    })),
+    waivers: policyWaivers,
+  },
+}
+
+function policyRegistrationResponse(searchParams) {
+  const keys = ['source', 'path', 'ref', 'version']
+  if (keys.some((key) => !searchParams.get(key))) {
+    return code(400, 'invalid_query')
+  }
+  return keys.every(
+    (key) => searchParams.get(key) === policyRegistrationFixture[key],
+  )
+    ? json(200, policyRegistrationFixture)
+    : code(404, 'policy_version_not_found')
+}
+
 function latestPolicyBindings(ownerHistory) {
   const latestByKey = new Map()
   for (const { id: _id, event, ...entry } of ownerHistory) {
@@ -627,6 +695,12 @@ export function createPolicyFixture() {
     [policyOwners.met, policyHistory.slice(2, 3)],
   ])
   return (url, method = 'GET', body = null) => {
+    if (
+      method === 'GET' &&
+      url.pathname === '/v1/policy-registrations/detail'
+    ) {
+      return policyRegistrationResponse(url.searchParams)
+    }
     if (method === 'GET' && url.pathname === `${policyApi}/summary`) {
       return policySummaryResponse(events, url.searchParams)
     }

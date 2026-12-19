@@ -602,7 +602,9 @@ test.each([
   const router = new Router(document.createElement('div'), vi.fn())
   router.connect()
   router.disconnect()
-  expect(window.location.pathname + window.location.search).toBe(replaced)
+  expect(
+    window.location.pathname + window.location.search + window.location.hash,
+  ).toBe(replaced)
 })
 
 // @verifies REQ-0063.
@@ -624,6 +626,18 @@ test.each([
     '/organizations/policies?platform=github&host=h',
     '/organizations/policies?platform=github&host=h',
   ],
+  [
+    '/reports/exemptions?platform=github&host=h&owner=o&from=2026-01-01&to=2026-01-31',
+    '/policies/o?platform=github&host=h#exemptions',
+  ],
+  [
+    '/reports/exemptions?policy_source=s&policy_path=p&policy_ref=r&from=2026-01-01&to=2026-01-31',
+    '/reports/exemptions?policy_source=s&policy_path=p&policy_ref=r&from=2026-01-01&to=2026-01-31',
+  ],
+  [
+    '/reports/compliance?policy_source=s&policy_path=p&policy_ref=r&from=2026-01-01&to=2026-01-31',
+    '/reports/compliance?policy_source=s&policy_path=p&policy_ref=r&from=2026-01-01&to=2026-01-31',
+  ],
 ])('replaces the address %s by %s', (start, replaced) => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   window.history.replaceState(null, '', start)
@@ -631,5 +645,7 @@ test.each([
   const router = new Router(document.createElement('div'), navigate)
   router.connect()
   router.disconnect()
-  expect(window.location.pathname + window.location.search).toBe(replaced)
+  expect(
+    window.location.pathname + window.location.search + window.location.hash,
+  ).toBe(replaced)
 })

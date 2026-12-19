@@ -147,3 +147,8 @@ contracts:
     document: reports.md
     schema: hook-coverage-report.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0052, REQ-0061]
+  - id: CON-0031
+    name: Registered Policy Version
+    document: policy-registration.md
+    schema: policy-registration.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0075]

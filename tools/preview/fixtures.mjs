@@ -81,7 +81,12 @@ export {
   unpolicedAdministeredRepository,
   unpolicedRepository,
 } from './fixtures/repositories.mjs'
-export { createPolicyFixture, policyOwners } from './fixtures/policies.mjs'
+export {
+  createPolicyFixture,
+  policyOwners,
+  policyRegistrationFixture,
+  policyWaivers,
+} from './fixtures/policies.mjs'
 export { pagedHistoryRepository } from './fixtures/monitoring-history.mjs'
 export { chartFixtures, statusPillLabels } from './fixtures/charts.mjs'
 export {

@@ -1,0 +1,45 @@
+id: REQ-0075
+name: Exemptions and History on the Policies Page
+area: operations
+description: >-
+  The policies page of an organization (REQ-0046) shows, after Coming up of
+  REQ-0049, two blocks that each load apart from the rest of the page with
+  their own loading line and an error state with Retry, so that a failed read
+  leaves the page usable.
+
+  Exemptions reads the exemptions report of CON-0026 for the owner and the 90
+  days that end today, through the cache of REQ-0066, and the registered
+  version of each bound policy whole from CON-0031. One sentence says how an
+  exemption is obtained: a waiver that the policy document declares, or the
+  monitoring of the repository, which an administrator of the organization
+  sets on the repository page. Three parts follow, each a table or, without
+  rows, one sentence: In effect now, the open intervals with the repository,
+  the exemption ("Waiver for <Rule Set>", "Monitoring Lenient" or "Monitoring
+  Ignored"), the reason or note, or "Not recorded" for a waived interval
+  without a stored waiver, and since when, for a waiver with "waived until"
+  its end date; Ended in the last 90 days, the closed intervals with their
+  start and end; and Declared, not in effect yet, the waivers of the
+  registered policy versions that have not expired and do not excuse their
+  repository and Rule Set now, with the repository, the Rule Set, the reason
+  and the date until which the waiver holds. Each row links its repository
+  page. When a registered version cannot be read, the third part says that
+  its waivers are not shown.
+
+  History reads the compliance report of CON-0024 for the owner and the period
+  of REQ-0072, chosen by the period control and kept as period in the
+  address, and draws the required Rule Sets per day by outcome as the
+  requirements trend of the overview (REQ-0019) does, with its folded table of
+  REQ-0051, from the day its history starts, which one sentence names. The
+  days within the period on which a stage of an assignment of a registered
+  policy version starts are vertical marks in the chart and are named with
+  Rule Set and version in one sentence below it. A history of fewer than seven
+  recorded days shows today's distribution and the day from which the trend
+  appears.
+rationale: >-
+  Who is excused, since when and why, and which exceptions wait to take
+  effect, sit beside the requirements they excuse (P1-W38, P4-W16), and the
+  development of the organization's requirements shows whether things get
+  better and which requirement changed the picture (P1-W06, P1-W12).
+decisions:
+  - why:DEC-0046
+  - why:DEC-0048

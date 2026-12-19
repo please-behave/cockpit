@@ -4,7 +4,9 @@ area: reports
 description: >-
   The Exemptions report answers which repositories were monitored leniently or
   ignored and which required Rule Sets were waived, when, why and by whom,
-  from CON-0026 (ledger:CON-0044). An interval timeline of REQ-0051 shows one
+  from CON-0026 (ledger:CON-0044), for the scopes of one repository, a policy
+  and a Rule Set; the scope of one owner leads to the policies page of
+  REQ-0075 under REQ-0063. An interval timeline of REQ-0051 shows one
   row per repository with Lenient, Ignored and Waived segments, for the first
   25 repositories in the ledger's order. The table "Exemptions, newest first"
   lists the exemptions in the ledger's order with Repository, Exemption,

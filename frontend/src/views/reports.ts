@@ -1,6 +1,11 @@
 import { type CSSResult, css, html } from 'lit'
 import { CockpitView } from './cockpit-view'
-import { localChecksPath, type ReportName, reportPath } from './router'
+import {
+  localChecksPath,
+  type ReportName,
+  reportPath,
+  routePatterns,
+} from './router'
 import { scoped } from '../scope'
 
 /** The fixed catalog of why:DEC-0048 that the cockpit shows, each with the question it answers. */
@@ -87,6 +92,12 @@ export class ReportsView extends CockpitView {
           ([name, { title, question }]) => html`<li>
             <h2><a data-route href=${scoped(catalogPath(name))}>${title}</a></h2>
             <p class="muted">${question}</p>
+            ${
+              name === 'exemptions'
+                ? html`<p>The exemptions of one organization are on its
+                  <a data-route href=${scoped(routePatterns.organizations)}>policies page</a>.</p>`
+                : ''
+            }
           </li>`,
         )}
       </ul>

@@ -142,7 +142,8 @@ export class CockpitApp extends LitElement {
         return html`<pb-glossary></pb-glossary>`
       case 'policies':
         return html`<pb-policies .organization=${route.organization}
-          .host=${route.host} .platform=${route.platform}></pb-policies>`
+          .host=${route.host} .platform=${route.platform}
+          .period=${route.period ?? defaultPeriod}></pb-policies>`
       case 'repository':
         return (
           this.restored ??
