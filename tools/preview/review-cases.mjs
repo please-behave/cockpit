@@ -102,6 +102,27 @@ const cases = [
     'Coming up with more than five dates, a requirement and a waiver end on one date and the link to all upcoming requirements',
   ],
   [
+    'Overview (trend, repositories)',
+    '/overview?org=acme&period=90&trend=repositories',
+    'pb-overview',
+    '#trend pb-time-series',
+    'The trend of one organization over 90 days in the view of the repositories, with the definition line and the day its history starts',
+  ],
+  [
+    'Overview (young history)',
+    '/overview?org=unpolicied',
+    'pb-overview',
+    '#trend .rows > li',
+    "A history of five days: today's numbers of the trend and the day from which it appears",
+  ],
+  [
+    'Overview (trend failed)',
+    '/overview?preview=trend-error',
+    'pb-overview',
+    '#trend pb-error-state',
+    'A failed trend read: the error state inside the trend block, the rest of the overview usable',
+  ],
+  [
     'Overview (all clear)',
     '/overview?preview=dashboard-clear',
     'pb-overview',

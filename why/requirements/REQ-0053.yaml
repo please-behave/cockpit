@@ -16,8 +16,9 @@ description: >-
   whole period lies before the history, and counts the further days on which
   only some repositories have history. A scope without visible repositories
   shows no statement. The scope of one repository ends in favor of the
-  History section of the repository page (REQ-0070): its address is replaced
-  under REQ-0063.
+  History section of the repository page (REQ-0070), and the scope of one
+  owner in favor of the trend of the overview (REQ-0019): their addresses are
+  replaced under REQ-0063. The other scopes keep opening the report.
 rationale: >-
   Viewers see whether compliance improves and do not mistake days before the
   history for compliant or failing days.

@@ -33,6 +33,10 @@ import {
   watchScope,
 } from '../scope'
 import { CockpitView } from './cockpit-view'
+import { type TrendView, trendSelection, trendViewOf } from './overview-trend'
+import './overview-trend'
+import { defaultPeriod, type PeriodDays, periodOf } from '../period'
+import { dispatchAddressChange } from '../components/filter-state'
 import { type Counts, verdict } from './overview-verdict'
 import { reasonMarkup } from './repositories'
 import { counted } from '../line-breaks'
@@ -112,6 +116,17 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
         }
 
         section > h2 { margin-block: 0 var(--space-2); }
+
+        #trend {
+          display: grid;
+          gap: var(--space-2);
+        }
+
+        .trend-controls {
+          display: flex;
+          flex-wrap: wrap;
+          gap: var(--space-2);
+        }
         p { margin-block: 0; }
 
         ul.rows {
@@ -141,7 +156,57 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     `,
   ]
 
+  static override properties = {
+    search: { type: String },
+  }
+
+  /** The query of the address without the scope: the period and the view of the trend. */
+  declare search: string
+
   private unwatchScope?: () => void
+
+  constructor() {
+    super()
+    this.search = ''
+  }
+
+  private get period(): PeriodDays {
+    return periodOf(new URLSearchParams(this.search).get('period'))
+  }
+
+  private get trend(): TrendView {
+    return trendViewOf(new URLSearchParams(this.search).get('trend'))
+  }
+
+  /** The query with a changed period or trend view, each omitted at its default; the router adds the scope. */
+  private address(period: PeriodDays, trend: TrendView) {
+    const query = new URLSearchParams(this.search)
+    query.delete('period')
+    query.delete('trend')
+    if (period !== defaultPeriod) {
+      query.set('period', String(period))
+    }
+    if (trend !== 'requirements') {
+      query.set('trend', trend)
+    }
+    return query.size > 0 ? `?${query}` : ''
+  }
+
+  private changeAddress(search: string) {
+    dispatchAddressChange(this, search)
+  }
+
+  private readonly choosePeriod = (event: Event) => {
+    this.changeAddress(
+      this.address((event as CustomEvent<PeriodDays>).detail, this.trend),
+    )
+  }
+
+  private readonly chooseTrend = (event: Event) => {
+    this.changeAddress(
+      this.address(this.period, (event as CustomEvent<TrendView>).detail),
+    )
+  }
 
   protected override readonly refreshable = true
 
@@ -306,6 +371,10 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
         judged.map(({ entry }) => entry),
         now,
       )}
+      <pb-overview-trend .selection=${trendSelection(data.repositories, scope)}
+        .period=${this.period} .view=${this.trend}
+        .empty=${scopeEmptyState(this, scope, organizations, 'The ledger has no repositories to show.')}
+        @period-select=${this.choosePeriod} @trend-select=${this.chooseTrend}></pb-overview-trend>
     </div>`
   }
 }

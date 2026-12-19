@@ -115,7 +115,7 @@ export class CockpitApp extends LitElement {
   private view(route: Route) {
     switch (route.view) {
       case 'overview':
-        return html`<pb-overview></pb-overview>`
+        return html`<pb-overview .search=${route.search}></pb-overview>`
       case 'history':
         return (
           this.restored ??

@@ -13,10 +13,15 @@ ledger's report read unchanged (why:DEC-0048):
 | `GET /v1/reports/hook-coverage` | `ledger:CON-0048` | [hook-coverage-report.schema.json](hook-coverage-report.schema.json) |
 | `GET /v1/reports/point-in-time` | `ledger:CON-0045` | [point-in-time-report.schema.json](point-in-time-report.schema.json) |
 
-The query is forwarded as given. The scoped reads name exactly one scope, an
-owner (`platform`, `host`, `owner`), a `repository`, a policy
-(`policy_source`, `policy_path`, `policy_ref`) or a Rule Set
-(`rule_set_source`, `rule_set_path`, `rule_set_id`), and a period `from` to
+The query is forwarded as given. The scoped reads name either exactly one
+object, a `repository`, a policy (`policy_source`, `policy_path`,
+`policy_ref`) or a Rule Set (`rule_set_source`, `rule_set_path`,
+`rule_set_id`), or a selection of filters combined with AND: `all=true` alone
+for every visible repository, an owner (`platform`, `host`, `owner`),
+`mine=true` for the viewer's repositories with at least push access, a class
+(`class_source`, `class_path`, `class_ref`, `class_id`) or a custom property
+(`property`, `value`). A selection counts the repositories that belong to it
+today, also for past days. Every read names a period `from` to
 `to` of calendar dates in UTC, both included, at most 400 days and not after
 today. The rule effectiveness read also takes the parameters `rule_source`,
 `rule_path`, `rule_id`, `rule_version` and `execution_point`, all five or none,

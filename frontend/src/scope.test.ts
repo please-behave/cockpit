@@ -308,7 +308,7 @@ test('an address with one organization filter opens the list scoped to it under 
   expect(parameters().has('org')).toBe(false)
 })
 
-test('the overview narrows with the scope and the request carries no choice', async () => {
+test('the overview narrows with the scope, its read carries no choice and only the trend names it', async () => {
   const app = await open('/overview?mine=1')
   const counts = () =>
     view(app, 'pb-overview').querySelector<StateCounts>('pb-state-counts')
@@ -321,8 +321,17 @@ test('the overview narrows with the scope and the request carries no choice', as
   expect(total(counts()!.counts)).toBeLessThan(
     total(stateCounts(overview.repositories)),
   )
-  for (const [url] of vi.mocked(globalThis.fetch).mock.calls) {
-    expect(String(url)).not.toMatch(/mine|org=/u)
+  const reads = () =>
+    vi.mocked(globalThis.fetch).mock.calls.map(([url]) => String(url))
+  await vi.waitFor(() =>
+    expect(reads()).toContainEqual(
+      expect.stringMatching(/^\/v1\/reports\/compliance\?mine=true&/u),
+    ),
+  )
+  for (const url of reads().filter(
+    (read) => !read.startsWith('/v1/reports/'),
+  )) {
+    expect(url).not.toMatch(/mine|org=/u)
   }
 })
 

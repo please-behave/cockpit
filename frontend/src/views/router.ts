@@ -662,11 +662,45 @@ function replacedRepositoryAddress(url: URL): boolean {
 }
 
 /** The repository page in place of the point in time and the repository scope of the compliance report. */
+/** The owner of a compliance report address whose scope is exactly one owner and a period. */
+function reportOwnerScope(params: URLSearchParams) {
+  const owner = params.get('owner')
+  const keys = [...params.keys()]
+  return keys.length === 5 &&
+    ['platform', 'host', 'owner', 'from', 'to'].every(
+      (key) => params.getAll(key).length === 1 && params.get(key),
+    )
+    ? owner
+    : null
+}
+
+/** The overview of an organization with the period that covers a report period, or undefined for an invalid one. */
+function organizationTrendPath(params: URLSearchParams, today: string) {
+  const owner = reportOwnerScope(params)
+  const from = params.get('from')
+  const to = params.get('to')
+  if (
+    owner === null ||
+    !(isCalendarDate(from) && isCalendarDate(to) && from <= to && to <= today)
+  ) {
+    return
+  }
+  const query = new URLSearchParams({ org: owner })
+  const period = coveringPeriod(from, today)
+  if (period !== defaultPeriod) {
+    query.set('period', String(period))
+  }
+  return `${routePatterns.overview}?${query}`
+}
+
 function replacedReportAddress(url: URL): boolean {
   let target: string | undefined
   const params = url.searchParams
   const repository = reportRepository(params)
   const today = todayUtc()
+  if (url.pathname === routePatterns.complianceReport) {
+    target = organizationTrendPath(params, today)
+  }
   if (repository && url.pathname === routePatterns.pointInTimeReport) {
     const date = params.get('date')
     target =

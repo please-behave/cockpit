@@ -242,7 +242,7 @@ test('shows the compliance over time with the outcome and status series, the own
     `${reportFixtureCounts.acmeRepositories} repositories in scope`,
   )
   expect(facts(root).Scope).toBe(
-    `Owner ${reportOwner.host}/${reportOwner.owner}`,
+    `Rule Set ${reportRuleSet.id} (${reportRuleSet.source}/${reportRuleSet.path})`,
   )
 
   const [outcomes, statuses] = [

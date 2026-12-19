@@ -68,7 +68,7 @@ import '../components/pb-as-of'
 import '../components/pb-error-state'
 import '../components/pb-period-control'
 import { defaultPeriod, type PeriodDays } from '../period'
-import type { FilterChange } from '../components/filter-state'
+import { dispatchAddressChange } from '../components/filter-state'
 import { todayUtc } from './report-request'
 import { repositoryPath, routePatterns } from './router'
 import {
@@ -348,13 +348,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   private changeAddress(search: string) {
-    this.dispatchEvent(
-      new CustomEvent<FilterChange>('filter-change', {
-        detail: { search, history: 'push' },
-        bubbles: true,
-        composed: true,
-      }),
-    )
+    dispatchAddressChange(this, search)
   }
 
   private readonly choosePeriod = (event: Event) => {

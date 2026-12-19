@@ -15,7 +15,10 @@ description: >-
   without a history entry to the repository page as of that day (REQ-0071),
   or today for today's date, and with the period of REQ-0072 that covers the
   first day of the report; without complete parameters both keep opening their
-  report form, whose submission then leads there.
+  report form, whose submission then leads there. /reports/compliance with
+  the scope of one owner and a valid period leads without a history entry to
+  /overview with org set to the owner and the period of REQ-0072 that covers
+  the first day of the report.
   When a
   page request without a live session is redirected to sign-in, the cockpit
   remembers the requested path and query in a sealed cookie that expires with

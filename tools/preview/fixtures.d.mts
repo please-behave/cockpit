@@ -76,6 +76,7 @@ export const reportTargets: {
 }
 export const historyRepository: string
 export const youngHistoryRepository: string
+export const youngOwner: { platform: string; host: string; owner: string }
 export const historyDays: { recorded: string; beforeHistory: string }
 export const reportFixtureCounts: {
   readonly acmeRepositories: number

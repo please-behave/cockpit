@@ -536,6 +536,26 @@ test.each([
     '/reports/compliance?repository=github.com%2Facme%2Fapi',
     '/reports/compliance?repository=github.com%2Facme%2Fapi',
   ],
+  [
+    `/reports/compliance?platform=github&host=github.com&owner=acme&from=${daysBefore(60)}&to=${todayUtc()}`,
+    '/overview?org=acme&period=90',
+  ],
+  [
+    `/reports/compliance?platform=github&host=github.com&owner=acme&from=${daysBefore(29)}&to=${todayUtc()}`,
+    '/overview?org=acme',
+  ],
+  [
+    `/reports/compliance?platform=github&host=github.com&owner=acme&from=${daysBefore(200)}&to=${daysBefore(100)}`,
+    '/overview?org=acme&period=400',
+  ],
+  [
+    '/reports/compliance?platform=github&host=github.com&owner=acme',
+    '/reports/compliance?platform=github&host=github.com&owner=acme',
+  ],
+  [
+    `/reports/violations?platform=github&host=github.com&owner=acme&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/reports/violations?platform=github&host=github.com&owner=acme&from=${daysBefore(10)}&to=${todayUtc()}`,
+  ],
 ])('replaces the report address %s by %s', (start, replaced) => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   window.history.replaceState(null, '', start)

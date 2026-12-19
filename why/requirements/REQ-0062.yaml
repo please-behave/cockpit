@@ -23,7 +23,14 @@ description: >-
   choice of "All organizations" or one organization. A change writes the
   address with a history entry, so Back restores the previous scope. The
   browser filters the overview it has loaded and requests no other data for
-  the scope. On the overview of REQ-0019 the scope applies to the verdict,
+  the scope, except the trend of REQ-0019, which reads the compliance report
+  with all=true for all organizations and all repositories, mine=true for all
+  organizations and My repositories, and the platform, host and owner of the
+  organization's overview entries for one organization, with mine=true for My
+  repositories. Entries without a platform name no owner. An organization
+  with owners on several hosts reads no report, as the ledger keeps a history
+  per host; one without any owner reads none either and says that nothing is
+  recorded for the scope. On the overview of REQ-0019 the scope applies to the verdict,
   the four numbers and the lists; the stale sync notice keeps covering the
   whole overview read. On
   the repository list it narrows the rows before the filter chips of REQ-0036

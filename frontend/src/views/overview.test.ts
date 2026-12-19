@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   ApiError,
   attestationPage,
+  report,
   repositoryOverview,
   type RepositoryOverview,
   type RepositoryOverviewEntry,
@@ -22,6 +23,7 @@ vi.mock(import('../api/client'), async (original) => ({
   ...(await original()),
   repositoryOverview: vi.fn(),
   attestationPage: vi.fn(),
+  report: vi.fn(),
 }))
 
 const overview = vi.mocked(repositoryOverview)
@@ -67,6 +69,10 @@ function repositories(
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/overview?mine=0')
+  vi.mocked(report).mockImplementation(
+    async (kind, query) =>
+      respond(`/v1/reports/${kind}?${query}`)!.body as never,
+  )
 })
 
 afterEach(() => {
@@ -140,11 +146,14 @@ test.each([
 })
 
 // @verifies REQ-0019, REQ-0020.
-test('reads only the overview and shows the verdict, the four numbers and the lists in order', async () => {
+test('reads the overview and the compliance report of the trend and shows the verdict, the four numbers and the lists in order', async () => {
   overview.mockResolvedValue(fixtures)
   const view = await mount()
   expect(overview).toHaveBeenCalledTimes(1)
   expect(attestationPage).not.toHaveBeenCalled()
+  expect(vi.mocked(report).mock.calls.map(([kind]) => kind)).toEqual([
+    'compliance',
+  ])
 
   const counts = stateCounts(fixtures.repositories)
   expect(text(root(view).querySelector('.verdict'))).toBe(verdict(counts))
@@ -176,6 +185,7 @@ test('reads only the overview and shows the verdict, the four numbers and the li
     'not-checked',
     'p',
     'coming-up',
+    'pb-overview-trend',
   ])
 })
 

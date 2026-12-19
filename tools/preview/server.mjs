@@ -106,6 +106,14 @@ function selectPreviewFixture(url, referer) {
     return
   }
   const preview = referrer.searchParams.get('preview')
+  if (
+    preview === 'trend-error' &&
+    referrer.pathname === '/overview' &&
+    url.pathname === '/v1/reports/compliance'
+  ) {
+    url.searchParams.set('preview', preview)
+    return
+  }
   const reads = url.pathname === '/v1/repositories/overview'
   const overview = referrer.pathname === '/overview' && reads
   const repositoryList =

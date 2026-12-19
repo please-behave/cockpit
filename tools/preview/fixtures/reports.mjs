@@ -1,4 +1,4 @@
-import { code, json, markup } from './base.mjs'
+import { code, expectedError, json, markup } from './base.mjs'
 import { policySource, requiredSetFixtures } from './policies.mjs'
 import { releaseRepository } from './releases.mjs'
 import { createHookReports } from './report-hooks.mjs'
@@ -77,6 +77,7 @@ export const youngHistoryRepository = 'github.com/acme/policy-outdated'
 const historyStart = (repository) =>
   startOfToday() -
   (pageHistories[repository] ??
+    (youngRepositories.includes(repository) ? youngDaysAgo : undefined) ??
     (repository === laterHistory.repository
       ? laterHistory.daysAgo
       : historyDaysAgo)) *
@@ -96,12 +97,43 @@ function hash(text) {
   return value
 }
 
-const scopeGroups = [
-  ['platform', 'host', 'owner'],
+const objectGroups = [
   ['repository'],
   ['policy_source', 'policy_path', 'policy_ref'],
   ['rule_set_source', 'rule_set_path', 'rule_set_id'],
 ]
+const attributeFilters = [['all'], ['platform', 'host', 'owner'], ['mine']]
+
+/** The viewer's own repositories among the owner's, for the `mine` filter. */
+const mineRepositories = acmeRepositories.filter((_, index) => index % 2 === 0)
+/** An owner whose history began five days ago, too young for the overview trend to draw. */
+export const youngOwner = {
+  platform: 'github',
+  host: 'github.com',
+  owner: 'unpolicied',
+}
+const youngRepositories = ['github.com/unpolicied/service']
+const youngDaysAgo = 5
+
+/** The repositories of an attribute selection, the filters combined with AND. */
+function selectedRepositories(values) {
+  if (values.all !== undefined) {
+    return [...acmeRepositories, ...fleetRepositories]
+  }
+  let repositories = [...acmeRepositories, ...fleetRepositories]
+  if (values.owner !== undefined) {
+    if (matches(values, reportOwner)) {
+      repositories = acmeRepositories
+    } else if (matches(values, youngOwner)) {
+      repositories = youngRepositories
+    } else {
+      repositories = []
+    }
+  }
+  return values.mine === undefined
+    ? repositories
+    : repositories.filter((repository) => mineRepositories.includes(repository))
+}
 
 const matches = (values, fixture) =>
   Object.entries(fixture).every(([key, value]) => values[key] === value)
@@ -109,23 +141,32 @@ const matches = (values, fixture) =>
 /** The repositories in scope, as the ledger checks the query: exactly one scope, or undefined for a rejected one. */
 function reportScope(params, periodKeys) {
   const keys = [...params.keys()]
-  const named = scopeGroups.filter((candidate) =>
+  const objects = objectGroups.filter((candidate) =>
     candidate.some((key) => params.has(key)),
   )
-  const [group] = named
+  const filters = attributeFilters.filter((candidate) =>
+    candidate.some((key) => params.has(key)),
+  )
+  const named = [...objects, ...filters]
   if (
-    named.length !== 1 ||
-    !group.every((key) => params.get(key)) ||
+    named.length === 0 ||
+    (objects.length > 0 && named.length !== 1) ||
+    (params.has('all') && named.length !== 1) ||
+    !named.every((filter) => filter.every((key) => params.get(key))) ||
+    ['all', 'mine'].some(
+      (key) => params.has(key) && params.get(key) !== 'true',
+    ) ||
     keys.length !== new Set(keys).size ||
-    keys.some((key) => !group.includes(key) && !periodKeys.includes(key))
+    keys.some((key) => !named.flat().includes(key) && !periodKeys.includes(key))
   ) {
     return
   }
-  const values = Object.fromEntries(group.map((key) => [key, params.get(key)]))
-  if (group[0] === 'platform') {
-    return matches(values, reportOwner)
-      ? { repositories: acmeRepositories }
-      : { repositories: [] }
+  const values = Object.fromEntries(
+    named.flat().map((key) => [key, params.get(key)]),
+  )
+  const [group] = named
+  if (objects.length === 0) {
+    return { repositories: selectedRepositories(values) }
   }
   if (group[0] === 'repository') {
     const repository = [
@@ -693,7 +734,10 @@ function ruleSelectionValid(params) {
 export const reportRoutes = new Map([
   [
     '/v1/reports/compliance',
-    ({ searchParams }) => scopedReport(searchParams, complianceReport),
+    ({ searchParams }) =>
+      searchParams.get('preview') === 'trend-error'
+        ? expectedError(503, 'ledger_unavailable', 'Trend error')
+        : scopedReport(searchParams, complianceReport),
   ],
   [
     '/v1/reports/violations',
@@ -770,6 +814,13 @@ export const reportRoutes = new Map([
 ])
 
 const ownerQuery = (owner) => new URLSearchParams(owner)
+/** The compliance report of an owner opens the overview, so its report pages take a Rule Set scope. */
+const ruleSetQuery = ({ source, path, id }) =>
+  new URLSearchParams({
+    rule_set_source: source,
+    rule_set_path: path,
+    rule_set_id: id,
+  })
 const policyQuery = new URLSearchParams({
   policy_source: policySource.source,
   policy_path: policySource.path,
@@ -800,10 +851,10 @@ const withRule = (query, rule) => {
 
 /** Report pages of the preview: typical scopes, an invisible scope, a period before the history and a capped list. */
 export const reportTargets = {
-  compliance: `/reports/compliance?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
+  compliance: `/reports/compliance?${withPeriod(ruleSetQuery(reportRuleSet), -89, 0)}`,
   complianceOwners: `/reports/compliance?${withPeriod(policyQuery, -89, 0)}`,
-  complianceBeforeHistory: `/reports/compliance?${withPeriod(ownerQuery(reportOwner), -120, -historyDaysAgo - 1)}`,
-  complianceInvisible: `/reports/compliance?${withPeriod(ownerQuery(invisibleOwner), -89, 0)}`,
+  complianceBeforeHistory: `/reports/compliance?${withPeriod(ruleSetQuery(reportRuleSet), -120, -historyDaysAgo - 1)}`,
+  complianceInvisible: `/reports/compliance?${withPeriod(ruleSetQuery({ ...reportRuleSet, id: 'unknown' }), -89, 0)}`,
   violations: `/reports/violations?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
   violationsCapped: `/reports/violations?${withPeriod(policyQuery, -89, 0)}`,
   exemptions: `/reports/exemptions?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,

@@ -2,7 +2,7 @@ id: COMP-0009
 name: Attestation and Overview Views
 purpose: "Shows the overview of the repositories and reported attestations: the history and the details of attestations and commits."
 scope:
-  - "States the overview of the repositories with its verdict, numbers and lists, and lists the latest attestations, each with its refresh."
+  - "States the overview of the repositories with its verdict, numbers, lists and trend, and lists the latest attestations, each with its refresh."
   - "Loads attestation history incrementally."
   - "Shows one attestation with its rules, verification and linked registered versions."
   - "Shows the attestations and results associated with a commit and the pushes that sent it out."
@@ -32,6 +32,7 @@ files:
   - frontend/src/views/history.ts
   - frontend/src/views/overview.ts
   - frontend/src/views/overview-verdict.ts
+  - frontend/src/views/overview-trend.ts
 depends_on:
   - COMP-0005
   - COMP-0006

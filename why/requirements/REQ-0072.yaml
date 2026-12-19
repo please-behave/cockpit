@@ -7,7 +7,8 @@ description: >-
   parameter period of the address holds the choice; 30 days is the default
   and is not written, and an invalid value counts as absent. Choosing a
   period writes the address with a history entry and reads only the history
-  again, keeping the rest of the page. On a page that shows a past day
+  again, keeping the rest of the page; on the overview of REQ-0019 that is
+  its trend. On a page that shows a past day
   without a period, the default is the shortest period that reaches back to
   that day.
 rationale: >-

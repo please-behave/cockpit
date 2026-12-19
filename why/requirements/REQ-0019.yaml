@@ -3,8 +3,9 @@ name: Overview
 area: operations
 description: >-
   The overview at /overview answers whether the repositories are in order and,
-  if not, what needs doing. It reads only the repository overview of CON-0014
-  and counts only the repositories of the scope of REQ-0062 that are not
+  if not, what needs doing. It reads the repository overview of CON-0014 and,
+  for the trend, the compliance report of CON-0024 through the cache of
+  REQ-0066, and counts only the repositories of the scope of REQ-0062 that are not
   archived, each in the state of REQ-0065. Without mine in the address it
   derives the default scope from viewer_administers_owner and viewer_permission
   of the overview (REQ-0062). The blocks follow in this order.
@@ -64,6 +65,30 @@ description: >-
   organizations list at /policies. Without a date, one muted line says that
   no requirement starts and no waiver ends in the next 90 days.
 
+  The block Trend follows. It reads the compliance report for the scope as
+  REQ-0062 maps it and for the period of REQ-0072, and offers two views by a
+  control kept as trend in the address: requirements, the default and not
+  written, and repositories. Requirements draws a stacked time series of the
+  required Rule Sets per day by outcome, Met, Waived, Version too old, Not
+  passed in full, Not adopted and No CI run, titled "How did the required Rule
+  Sets develop?". Repositories draws the repositories per day by whether the
+  latest commit was checked, Latest commit checked, Check pending, Not checked
+  for too long, Never set up and Unknown, titled "How did the checking of the
+  repositories develop?", with a definition line that the four states of a
+  repository are not recorded per day and that this view shows whether the
+  latest commit was checked. Repositories without history on a day are not
+  drawn. Each chart is a time series of REQ-0051 with its table. Under it
+  "History starts" names recorded_since, and nothing is drawn before that
+  day; with recorded_since null one sentence says that nothing is recorded
+  for the scope. When fewer than seven days lie between recorded_since and
+  today, a list of today's numbers of the chosen view replaces the chart and
+  names the day from which the trend appears. The block says it is loading
+  while it reads; a failed read shows the shared error state with a retry
+  inside the block and leaves the rest of the page as it is; a report without
+  repositories shows the empty state of the scope. An organization with
+  owners on several hosts reads nothing and says in one sentence that a
+  history is kept per host, naming the hosts.
+
   Without a repository to show, the page shows the scope control and the empty
   states of REQ-0062. A failed read shows the shared error state with a retry,
   and the page says that it is loading while it reads. Every number, row and
@@ -75,7 +100,8 @@ rationale: >-
   how many repositories meet everything, how many do not and how many cannot
   be judged (P1-W02), and a developer sees whether everything of theirs is fine
   and, if not, what (P2-W02), each number opening the repositories behind it;
-  Coming up shows what is due soon and who is not ready for it (P2-W05).
+  Coming up shows what is due soon and who is not ready for it (P2-W05); the
+  trend shows whether the fleet gets better.
 decisions:
   - DEC-0001
   - DEC-0002
