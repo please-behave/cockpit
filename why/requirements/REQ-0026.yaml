@@ -3,15 +3,43 @@ name: Registered Rule Views
 area: registry
 description: >-
   The Rules view answers which Rule Sets and rules are registered, in which
-  versions, and how widely each Rule Set is adopted. It reads all pages of
-  CON-0004 and CON-0007 with archived entries included. The Rule Sets table
-  comes first. Each set links to its detail as "Name · version" and shows
-  the numbers of repositories using and meeting it at check, its member
-  count and its description. A repository uses a set if CON-0008 reports
-  an entry for it and meets it if any of its entries is complete. Each
-  distinct repository counts once per measure regardless of bound version.
-  Sets are ordered by use, descending, then by name. An archived set shows
-  an Archived badge that explains that no repository binds it any more.
+  versions, how widely each Rule Set is required and adopted and how the rules
+  fared. It reads all pages of CON-0004 and CON-0007 with archived entries
+  included. Its head has the breadcrumb Rules, the scope control of REQ-0055,
+  the period control of 30, 90 or 400 days and the age with Refresh under
+  REQ-0066. A verdict follows: "N rules in M Rule Sets." counts the rules and
+  sets that are not archived, followed by "X failed at least once in the last
+  D days, Y never did, Z could not run at least once." from the rule
+  effectiveness report (CON-0028) for the scope and period. A rule counts once
+  however many versions and execution points the report names; a rule that
+  failed counts as failed only, and Z counts those with an ERROR result. When
+  the report holds more entries than it returns, a sentence says that the
+  three numbers count only the rules it names. Without a registered rule the
+  verdict says that no rule is registered yet, and without a run in the
+  period that no rule ran in it.
+
+  The Rule Sets table comes first, with the columns Rule Set, Organization,
+  Required of, Required by, Used by, Met by and Blocked most by. Each set
+  links to its detail as "Name · version". Organization is the owner in the
+  set's source, with its host where two hosts hold that name; the ledger
+  states no owner of a set. Required of and Required by come from the policy
+  summary (CON-0021) of every organization in scope: Required by links the
+  policies page of each organization whose bound policy requires the set,
+  and Required of counts the repositories of the class covering every
+  repository when an assignment uses one, else of the largest assignment,
+  as "at least N" when assignments may overlap; a single assignment links
+  its repository list. A set no policy requires says "Not required" in both.
+  Used by, Met by and Blocked most by come from CON-0008 for the
+  repositories in scope: a repository uses a set if CON-0008 reports an
+  entry for it and meets it if any of its entries is complete. Each distinct
+  repository counts once per measure regardless of bound version. Blocked
+  most by links the member rule version that keeps the most of those
+  repositories from passing the set in full, with their number. A line
+  under the table defines Used by and Met by. Sets are ordered by Used by,
+  descending, then by name; a chosen order is kept in the address as sort
+  and dir. An archived set shows an Archived badge that explains that no
+  repository binds it any more. The table shows no member count or
+  description; the set detail shows them.
 
   The Rules table shows each matching rule that belongs to at least one
   Rule Set once in ledger order, with its linked name or ID and version in

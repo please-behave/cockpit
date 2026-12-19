@@ -22,6 +22,8 @@ export interface RuleEffectivenessReport {
   failed: Ranking<
     RuleEffectivenessEntry & {
       failures: number
+      /** The failures that are ERROR results, the rule could not run. */
+      errors?: number
       failure_rate: number
       last_failure: string
     }

@@ -157,6 +157,12 @@ function open(path: string) {
     if (url === '/v1/rules?limit=100&include_archived=true') {
       return Response.json([])
     }
+    if (url === '/v1/repositories/overview') {
+      return Response.json({
+        heartbeat: { completed_at: null, stale: false },
+        repositories: [],
+      })
+    }
     return Response.json({}, { status: 404 })
   })
   vi.stubGlobal('fetch', fetch)
@@ -166,6 +172,9 @@ function open(path: string) {
   document.body.append(app)
   return { app, fetch }
 }
+
+/** The scope that the Rules page sets by default and its links carry on. */
+const unscope = /&mine=0$/u
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -206,7 +215,9 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
   await vi.waitFor(() =>
     expect(link()?.textContent).toBe(`${markup}\u00a0·\u00a01.10`),
   )
-  expect(link()!.getAttribute('href')).toBe(ruleSetPath(identity, '1.10'))
+  expect(link()!.getAttribute('href')!.replace(unscope, '')).toBe(
+    ruleSetPath(identity, '1.10'),
+  )
   link()!.click()
   const view = await detail(app)
   expect(
@@ -241,16 +252,21 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
   }
   expect(
     adoption.map(
-      ({ row }) => row.querySelector('a')?.getAttribute('href') ?? null,
+      ({ row }) =>
+        row.querySelector('a')?.getAttribute('href')?.replace(unscope, '') ??
+        null,
     ),
   ).toEqual([null, ruleSetPath(identity, '1.10'), ruleSetPath(identity, '1.2')])
   expect(adoption[0]!.cells[0]).toContain('Unregistered')
   expect(adoption[1]!.cells[0]).toContain('Selected')
   expect(adoption[2]!.cells[0]).not.toContain('Selected')
   expect(adoption[2]!.cells[3]).toBe('syntax · 1.1')
-  expect(adoption[2]!.row.querySelectorAll('a')[1]!.getAttribute('href')).toBe(
-    rulePath(member, '1.1'),
-  )
+  expect(
+    adoption[2]!.row
+      .querySelectorAll('a')[1]!
+      .getAttribute('href')!
+      .replace(unscope, ''),
+  ).toBe(rulePath(member, '1.1'))
 
   const repositories = rows(view, 'rule-set-repositories')
   expect(
@@ -303,9 +319,12 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
   expect(members.querySelector('img')).toBeNull()
   expect(members.textContent).toContain(`Role ${markup}`)
   expect(members.textContent).toContain(`Owner ${markup}`)
-  expect(members.querySelector('tbody a')!.getAttribute('href')).toBe(
-    rulePath(member, '1.3'),
-  )
+  expect(
+    members
+      .querySelector('tbody a')!
+      .getAttribute('href')!
+      .replace(unscope, ''),
+  ).toBe(rulePath(member, '1.3'))
   expect(members.querySelectorAll('thead button')).toHaveLength(5)
   const knowledge = view.querySelector('dl.knowledge')!
   expect(knowledge.querySelector('img')).toBeNull()
@@ -335,7 +354,9 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
       `${identity.id}\u00a0·\u00a01.2`,
     ),
   )
-  expect(window.location.search).toBe(`?${query}&version=1.2`)
+  expect(window.location.search.replace(unscope, '')).toBe(
+    `?${query}&version=1.2`,
+  )
   expect(window.history.length).toBe(length)
   expect(fetch).toHaveBeenCalledTimes(requests)
   expect(view.textContent).toContain('Original set')

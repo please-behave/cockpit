@@ -5,8 +5,10 @@ import {
   reviewTargets,
 } from '../../../tools/preview/fixtures.mjs'
 import type {
+  PolicySummary,
   RegisteredRule,
   RegisteredRuleSet,
+  RuleEffectivenessReport,
   RuleSetCompliance,
 } from '../api/client'
 import { CockpitApp } from '../components/app'
@@ -16,6 +18,7 @@ import type { FilterBar } from '../components/pb-filter-bar'
 import type { RuleSetChip } from '../components/pb-rule-set-chip'
 import { controlStyles } from '../styles/controls'
 import { ruleSetPath } from './router'
+import { rulesVerdict } from './rule-set-adoption'
 import { RulesView } from './rules'
 
 afterEach(() => {
@@ -113,7 +116,33 @@ const failure: RuleSetCompliance = {
   ],
 }
 
+/** The reads of the page besides the registry: no repository, no policy and no run. */
+function pageRead(url: URL): unknown {
+  switch (url.pathname) {
+    case '/v1/repositories/overview':
+      return {
+        heartbeat: { completed_at: null, stale: false },
+        repositories: [],
+      }
+    case '/v1/reports/rule-effectiveness':
+      return {
+        repositories: 0,
+        failed: { total: 0, entries: [] },
+        never_failed: { total: 0, entries: [] },
+        series: null,
+      }
+    case '/v1/policy-bindings/summary':
+      return { policies: [] }
+    default:
+      return undefined
+  }
+}
+
 function respondWithRegistry(url: URL): unknown {
+  const page = pageRead(url)
+  if (page !== undefined) {
+    return page
+  }
   switch (url.pathname) {
     case '/v1/rules':
       return rules
@@ -130,7 +159,8 @@ function respondWithRegistry(url: URL): unknown {
 
 function mount(answer: (url: URL) => unknown = respondWithRegistry) {
   const fetch = vi.fn(async (path: string) => {
-    const response = answer(new URL(path, window.location.origin))
+    const url = new URL(path, window.location.origin)
+    const response = pageRead(url) ?? answer(url)
     return response instanceof Response ? response : Response.json(response)
   })
   vi.stubGlobal('fetch', fetch)
@@ -213,7 +243,7 @@ test('refreshes the registry and compliance together while preserving order and 
           ? Response.json({}, { status: 503 })
           : Response.json([success])
       default:
-        throw new Error(`Unexpected request ${path}`)
+        return Response.json(pageRead(new URL(path, window.location.origin)))
     }
   })
   vi.stubGlobal('fetch', fetch)
@@ -249,7 +279,9 @@ test('refreshes the registry and compliance together while preserving order and 
   expect(table.rows[0]!.cells[3]).toBe('Updated description')
   expect(ids(root)).toEqual(order)
   const requests = fetch.mock.calls.map(([path]) => path)
-  const registry = requests.filter((path) => !path.includes('&q='))
+  const registry = requests.filter(
+    (path) => path.startsWith('/v1/rule') && !path.includes('&q='),
+  )
   expect(registry).toEqual([
     ...registry.slice(0, 3),
     ...registry.slice(0, 3),
@@ -331,15 +363,9 @@ test('counts distinct using and meeting repositories from the preview fixture', 
   const rows = await displayedRows(setsTable(root)!)
   expect(
     rows.map((row) =>
-      [...row.cells].slice(1, 4).map((cell) => Number(cell.textContent)),
+      [...row.cells].slice(4, 6).map((cell) => Number(cell.textContent)),
     ),
-  ).toEqual(
-    expected.map(({ set, using, meeting }) => [
-      using,
-      meeting,
-      set.member_count,
-    ]),
-  )
+  ).toEqual(expected.map(({ using, meeting }) => [using, meeting]))
   expect(await labels(root)).toEqual(
     expected.map(({ set }) => `${set.name}\u00a0·\u00a0${set.version}`),
   )
@@ -380,7 +406,9 @@ test('ANDs search terms and different filter keys, and ORs values for one key', 
   expect(root.querySelector('[role=status]')?.textContent).toBe(
     '0 matching Rule Sets, 0 matching rules',
   )
-  expect(fetch).toHaveBeenCalledTimes(4)
+  expect(
+    fetch.mock.calls.filter(([path]) => String(path).startsWith('/v1/rule')),
+  ).toHaveLength(4)
 })
 
 // @verifies REQ-0025, REQ-0026.
@@ -601,4 +629,223 @@ test('adds the set chip from a cell and restores the filtered tables from the UR
   )
   expect(ids(reloadedRoot)).toEqual([review.id])
   expect(await labels(reloadedRoot)).toEqual([releaseLabel])
+})
+
+const effectiveness = (
+  failed: { rule: string; errors: number }[],
+  passed: string[],
+  totals?: { failed: number; never: number },
+): RuleEffectivenessReport => {
+  const rule = (id: string) => ({
+    rule: { source: 'github.com/acme/rules', path: '.', id, version: '1.0' },
+    execution_point: 'ci',
+    runs: 3,
+  })
+  return {
+    repositories: 2,
+    failed: {
+      total: totals?.failed ?? failed.length,
+      entries: failed.map(({ rule: id, errors }) => ({
+        ...rule(id),
+        failures: 1,
+        errors,
+        failure_rate: 1 / 3,
+        last_failure: '2026-12-01',
+      })),
+    },
+    never_failed: {
+      total: totals?.never ?? passed.length,
+      entries: passed.map(rule),
+    },
+    series: null,
+  }
+}
+
+const verdict = (input: Parameters<typeof rulesVerdict>[0]) =>
+  rulesVerdict(input).replaceAll('\u00a0', ' ')
+
+// @verifies REQ-0026.
+test('states the registered rules and how they fared in the period, in every form of the verdict', () => {
+  expect(verdict({ rules: 0, sets: 0, period: 30, report: undefined })).toBe(
+    'No rule is registered yet.',
+  )
+  expect(verdict({ rules: 1, sets: 1, period: 90, report: undefined })).toBe(
+    '1 rule in 1 Rule Set.',
+  )
+  expect(
+    verdict({ rules: 5, sets: 2, period: 30, report: effectiveness([], []) }),
+  ).toBe(
+    '5 rules in 2 Rule Sets. No rule ran in the last 30 days in this scope.',
+  )
+  // The same rule failing at one point and passing at another counts as failed only.
+  expect(
+    verdict({
+      rules: 5,
+      sets: 2,
+      period: 90,
+      report: effectiveness(
+        [
+          { rule: 'a', errors: 1 },
+          { rule: 'b', errors: 0 },
+        ],
+        ['b', 'c'],
+      ),
+    }),
+  ).toBe(
+    '5 rules in 2 Rule Sets. 2 failed at least once in the last 90 days, 1 never did, 1 could not run at least once.',
+  )
+  expect(
+    verdict({
+      rules: 5,
+      sets: 2,
+      period: 400,
+      report: effectiveness([{ rule: 'a', errors: 0 }], ['c'], {
+        failed: 120,
+        never: 1,
+      }),
+    }),
+  ).toBe(
+    '5 rules in 2 Rule Sets. 1 failed at least once in the last 400 days, 1 never did, 0 could not run at least once. These three numbers count only the rules the report names; it holds more.',
+  )
+})
+
+/** The rules page in the app, answered by the preview fixtures. */
+async function fixturePage(path: string) {
+  const fetch = vi.fn(async (target: string) => {
+    const result = respond(target)!
+    return Response.json(result.body, { status: result.status })
+  })
+  vi.stubGlobal('fetch', fetch)
+  window.history.replaceState(null, '', path)
+  const app = new CockpitApp()
+  document.body.append(app)
+  await app.updateComplete
+  const view = app.shadowRoot!.querySelector<RulesView>('pb-rules')!
+  const root = await loaded(view)
+  return { app, view, root, fetch }
+}
+
+const body = <T>(target: string) => respond(target)!.body as T
+
+const cellText = (cell: HTMLTableCellElement) =>
+  cell.textContent!.trim().replace(/\s+/gu, ' ')
+
+// @verifies REQ-0026, REQ-0066.
+test('measures each Rule Set in the scope of one organization and keeps the scope in every link', async () => {
+  const { root, fetch } = await fixturePage('/rules?org=acme&mine=0')
+  const sets = body<RegisteredRuleSet[]>(
+    `${fixtureTargets.ruleSets}?include_archived=true`,
+  ).filter((set) => !set.archived)
+  const summary = body<PolicySummary>(
+    '/v1/policy-bindings/summary?platform=github&host=github.com&owner=acme',
+  )
+  await vi.waitFor(() =>
+    expect(root.querySelector('#verdict')?.textContent).toMatch(
+      /failed at least once/u,
+    ),
+  )
+  const table = setsTable(root)!
+  await vi.waitFor(async () =>
+    expect(
+      (await displayedRows(table)).every(
+        (row) => cellText(row.cells[2]!) !== 'Loading…',
+      ),
+    ).toBe(true),
+  )
+  const rows = await displayedRows(table)
+  expect(rows).toHaveLength(sets.length)
+  for (const row of rows) {
+    const set = sets.find((candidate) =>
+      cellText(row.cells[0]!).startsWith(candidate.name),
+    )!
+    expect(cellText(row.cells[1]!)).toBe(set.source.split('/')[1])
+    const entries = body<RuleSetCompliance[]>(
+      `/v1/rule-sets/compliance?${new URLSearchParams({ source: set.source, path: set.path, id: set.id })}`,
+    ).filter((entry) => entry.repository.split('/')[1] === 'acme')
+    expect(Number(cellText(row.cells[4]!))).toBe(
+      new Set(entries.map((entry) => entry.repository)).size,
+    )
+    expect(Number(cellText(row.cells[5]!))).toBe(
+      new Set(
+        entries
+          .filter((entry) => entry.complete)
+          .map((entry) => entry.repository),
+      ).size,
+    )
+    const requiring = summary.policies.flatMap((policy) =>
+      policy.assignments.filter(
+        (assignment) =>
+          assignment.set.source === set.source &&
+          assignment.set.path === set.path &&
+          assignment.set.id === set.id,
+      ),
+    )
+    if (requiring.length === 0) {
+      expect(cellText(row.cells[2]!)).toBe('Not required')
+      expect(cellText(row.cells[3]!)).toBe('Not required')
+    } else {
+      const policyLink = row.cells[3]!.querySelector('a')!
+      expect(new URL(policyLink.href).pathname).toBe('/policies/acme')
+      expect(new URL(policyLink.href).searchParams.get('org')).toBe('acme')
+      expect(cellText(row.cells[2]!)).toMatch(/^\d+ repositor/u)
+    }
+    const blocker = row.cells[6]!.querySelector('a')
+    if (blocker) {
+      expect(new URL(blocker.href).pathname).toBe('/rules/detail')
+      expect(new URL(blocker.href).searchParams.get('org')).toBe('acme')
+    }
+  }
+  expect(rows.some((row) => cellText(row.cells[2]!) === 'Not required')).toBe(
+    true,
+  )
+  expect(rows.some((row) => cellText(row.cells[2]!) !== 'Not required')).toBe(
+    true,
+  )
+  expect(rows.some((row) => row.cells[6]!.querySelector('a') !== null)).toBe(
+    true,
+  )
+  const reads = fetch.mock.calls.map(
+    ([target]) => new URL(target, location.origin),
+  )
+  expect(
+    reads
+      .find((url) => url.pathname === '/v1/reports/rule-effectiveness')
+      ?.searchParams.get('owner'),
+  ).toBe('acme')
+  expect(
+    reads
+      .filter((url) => url.pathname === '/v1/policy-bindings/summary')
+      .map((url) => url.searchParams.get('owner')),
+  ).toEqual(['acme'])
+  expect(root.querySelector('pb-breadcrumb')).not.toBeNull()
+  expect(root.querySelector('pb-period-control')).not.toBeNull()
+  expect(root.querySelector('pb-scope-switch')).not.toBeNull()
+  expect(root.textContent!.replace(/\s+/gu, ' ')).toContain(
+    'Used by counts the repositories',
+  )
+})
+
+// @verifies REQ-0018, REQ-0026.
+test('orders the Rule Sets by Used by first and keeps a chosen order in the address', async () => {
+  const { root } = await fixturePage('/rules?mine=0')
+  const table = setsTable(root)!
+  const used = async () =>
+    (await displayedRows(table)).map((row) => Number(cellText(row.cells[4]!)))
+  const initial = await used()
+  expect(initial).toEqual([...initial].sort((a, b) => b - a))
+  const header = [...table.shadowRoot!.querySelectorAll('th button')].find(
+    (button) => button.textContent?.includes('Met by'),
+  ) as HTMLButtonElement
+  header.click()
+  await vi.waitFor(() => {
+    const params = new URLSearchParams(window.location.search)
+    expect([params.get('sort'), params.get('dir')]).toEqual(['met-by', 'asc'])
+  })
+  await vi.waitFor(async () => {
+    const met = (await displayedRows(table)).map((row) =>
+      Number(cellText(row.cells[5]!)),
+    )
+    expect(met).toEqual([...met].sort((a, b) => a - b))
+  })
+  expect(new URLSearchParams(window.location.search).get('mine')).toBe('0')
 })

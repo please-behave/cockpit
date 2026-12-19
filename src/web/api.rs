@@ -27,6 +27,7 @@ use crate::{
 const MAX_NOTE_CHARS: usize = 1000;
 const OVERVIEW_LIFETIME: Duration = Duration::from_mins(1);
 const REPORT_LIFETIME: Duration = Duration::from_mins(15);
+const LIST_LIFETIME: Duration = Duration::from_mins(1);
 
 #[derive(Clone)]
 struct ApiState {
@@ -51,6 +52,13 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
         .route("/v1/repositories/overview", get(repository_overview))
         .route_layer(middleware::from_fn_with_state(
             (cache.clone(), OVERVIEW_LIFETIME),
+            cached,
+        ));
+    let lists = Router::new()
+        .route("/v1/policy-bindings/summary", get(policy_summary))
+        .route("/v1/rule-sets/compliance", get(rule_set_compliance))
+        .route_layer(middleware::from_fn_with_state(
+            (cache.clone(), LIST_LIFETIME),
             cached,
         ));
     let reports = Router::new()
@@ -94,7 +102,6 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
             get(policy_bindings).post(bind_policy),
         )
         .route("/v1/policy-bindings/remove", post(unbind_policy))
-        .route("/v1/policy-bindings/summary", get(policy_summary))
         .route("/v1/policy-registrations/detail", get(policy_registration))
         .route("/v1/attestations", get(list))
         .route("/v1/attestations/newest-by-point", get(newest_by_point))
@@ -112,7 +119,6 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
         .route("/v1/rules/detail", get(rule_versions))
         .route("/v1/rule-sets", get(rule_sets))
         .route("/v1/rule-sets/detail", get(rule_set_versions))
-        .route("/v1/rule-sets/compliance", get(rule_set_compliance))
         .route("/v1/releases/latest", get(latest_releases))
         .route("/v1/releases", get(release_history))
         .route("/v1/releases/detail", get(release_detail))
@@ -120,6 +126,7 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
         .route("/v1/commits/pushes", get(commit_pushes))
         .route("/v1/deployments", get(deployments))
         .merge(overview)
+        .merge(lists)
         .merge(reports)
         .method_not_allowed_fallback(|| async { ApiError::MethodNotAllowed })
         .with_state(ApiState { ledger, cache })

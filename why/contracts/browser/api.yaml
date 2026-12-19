@@ -101,7 +101,7 @@ contracts:
     name: Organization Policy Compliance Summary
     document: policy-summary.md
     schema: policy-summary.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0049]
+    requirements: [REQ-0012, REQ-0013, REQ-0026, REQ-0049]
   - id: CON-0022
     name: Commit Pushes
     document: commit-pushes.md
@@ -136,7 +136,7 @@ contracts:
     name: Rule Effectiveness Report
     document: reports.md
     schema: rule-effectiveness-report.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0052, REQ-0059]
+    requirements: [REQ-0012, REQ-0013, REQ-0026, REQ-0052, REQ-0059]
   - id: CON-0029
     name: Hook Friction Report
     document: reports.md

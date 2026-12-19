@@ -1,14 +1,20 @@
-import { type CSSResult, css, html, nothing } from 'lit'
+import { type CSSResult, css, html, nothing, type PropertyValues } from 'lit'
 import {
   ApiError,
   type RegisteredRule,
   type RegisteredRuleSet,
+  type RepositoryOverviewEntry,
+  type RuleEffectivenessReport,
+  type RuleSetCompliance,
   registeredRuleSets,
   registeredRules,
   readRegistryPages,
+  report,
+  repositoryOverview,
   ruleSetCompliance,
 } from '../api/client'
 import {
+  dispatchAddressChange,
   dispatchAddedFilter,
   type FilterField,
   filterValues,
@@ -16,11 +22,18 @@ import {
   readFilters,
   searchTerms,
 } from '../components/filter-state'
-import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
+import type { DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-badge'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
+import '../components/pb-breadcrumb'
+import '../components/pb-period-control'
+import '../components/pb-scope-switch'
+import type { DataTableOrder } from '../components/pb-data-table'
+import { organizationsIn } from '../components/pb-scope-switch'
+import { KeyedRead } from '../keyed-read'
+import { defaultPeriod, type PeriodDays, periodOf } from '../period'
 import { versionedName } from '../components/pb-rule-set-chip'
 import {
   archivedExplanations,
@@ -33,8 +46,28 @@ import {
   type RegistryRuleRow,
   ruleLink,
 } from './rule-columns'
-import { rulePath, ruleSetPath } from './router'
-import { scoped } from '../scope'
+import { repositoryOwner, rulePath, ruleSetPath } from './router'
+import {
+  applyDefaultScope,
+  effectiveScope,
+  inScope,
+  type Scope,
+  scoped,
+  watchScope,
+} from '../scope'
+import { type OwnerPolicies, readClasses } from './overview-blocks'
+import { periodQuery, trendSelection } from './overview-trend'
+import {
+  adoptionDefinition,
+  adoptionOf,
+  defaultSetOrder,
+  organizationNames,
+  requirementOf,
+  ruleSetColumns,
+  rulesVerdict,
+  type SetMeasures,
+  setCells,
+} from './rule-set-adoption'
 
 const complianceConcurrency = 6
 const ruleFilters: readonly FilterField[] = [
@@ -48,11 +81,12 @@ const maxSearchTermLength = 256
 interface SetRow extends DataTableRow {
   set: RegisteredRuleSet
   repositories: Set<string>
-  meeting: number
+  entries: RuleSetCompliance[]
 }
 
 type TermMatches = Map<string, Map<string, RegisteredRule>>
 interface Registry {
+  overview: RepositoryOverviewEntry[]
   sets: SetRow[]
   rules: RegisteredRule[]
   matches: TermMatches
@@ -64,32 +98,65 @@ const compareSetNames = (a: SetRow, b: SetRow) =>
 const compareUse = (a: SetRow, b: SetRow) =>
   a.repositories.size - b.repositories.size
 
-const ruleSetColumns: DataTableColumn<SetRow>[] = [
-  { label: 'Rule Set', share: 28, compare: compareSetNames },
-  {
-    label: 'Repositories using',
-    share: 15,
-    compare: compareUse,
-    sorted: 'descending',
-  },
-  {
-    label: 'Repositories meeting',
-    share: 16,
-    compare: (a, b) => a.meeting - b.meeting,
-  },
-  {
-    label: 'Rules',
-    share: 8,
-    compare: (a, b) => a.set.member_count - b.set.member_count,
-  },
-  {
-    label: 'Description',
-    share: 33,
-    overflow: 'wrap',
-    compare: (a, b) =>
-      (a.set.description ?? '').localeCompare(b.set.description ?? ''),
-  },
-]
+const directions = { asc: 'ascending', desc: 'descending' } as const
+
+/** The order of the Rule Sets table the address names, or the default one. */
+function setOrder(search: string): DataTableOrder {
+  const params = new URLSearchParams(search)
+  const key = params.get('sort')
+  const dir = params.get('dir') ?? 'asc'
+  return key !== null &&
+    ruleSetColumns.some((column) => column.key === key) &&
+    Object.hasOwn(directions, dir)
+    ? { key, direction: directions[dir as keyof typeof directions] }
+    : defaultSetOrder
+}
+
+/** The Rule Sets in order, by the column the order names and then by name. */
+function orderedSets(rows: SetMeasures[], { key, direction }: DataTableOrder) {
+  const compare = ruleSetColumns.find((column) => column.key === key)?.compare
+  const sign = direction === 'descending' ? -1 : 1
+  return [...rows].sort(
+    (a, b) =>
+      sign * (compare?.(a, b) ?? 0) || a.set.name.localeCompare(b.set.name),
+  )
+}
+
+/** Whether a repository of a compliance entry belongs to the scope. */
+function scopeFilter(
+  entries: readonly RepositoryOverviewEntry[],
+  scope: Scope,
+) {
+  const known = new Map(entries.map((entry) => [entry.repository, entry]))
+  return (repository: string) =>
+    inScope(known.get(repository) ?? { repository }, scope)
+}
+
+/** The owners of the organizations the scope covers, whose policy summaries name the requirements. */
+function ownersInScope(
+  entries: readonly RepositoryOverviewEntry[],
+  scope: Scope,
+) {
+  const owners = new Map<
+    string,
+    NonNullable<ReturnType<typeof repositoryOwner>>
+  >()
+  for (const entry of entries) {
+    const owner = inScope(entry, scope)
+      ? repositoryOwner(entry.repository, entry.platform)
+      : undefined
+    if (owner) {
+      owners.set(JSON.stringify(owner), owner)
+    }
+  }
+  return [...owners.values()].sort((a, b) =>
+    `${a.host}/${a.owner}`.localeCompare(`${b.host}/${b.owner}`),
+  )
+}
+
+interface Effectiveness {
+  value: RuleEffectivenessReport
+}
 
 function setLabel(set: { name: string; version: string }) {
   return versionedName(set.name, set.version)
@@ -101,36 +168,24 @@ function archivedBadge(archived: boolean, type: 'Rule Set' | 'Rule') {
     : nothing
 }
 
-function count(value: number) {
-  return value === 0 ? html`<span class="muted">0</span>` : String(value)
-}
-
 async function readSetRow(
   set: RegisteredRuleSet,
   signal: AbortSignal,
 ): Promise<SetRow> {
-  const bindings = await ruleSetCompliance(set, signal)
-  const repositories = new Set(bindings.map((binding) => binding.repository))
-  const meeting = new Set(
-    bindings
-      .filter((binding) => binding.complete)
-      .map((binding) => binding.repository),
-  ).size
+  const entries = await ruleSetCompliance(set, signal)
   return {
     key: setKey(set),
     set,
-    repositories,
-    meeting,
-    cells: [
-      html`<pb-tooltip external-trigger text-value .description=${setLabel(set)}>
-        <a data-route href=${scoped(ruleSetPath(set, set.version))}>${setLabel(set)}</a>
-      </pb-tooltip>${archivedBadge(set.archived, 'Rule Set')}`,
-      count(repositories.size),
-      count(meeting),
-      count(set.member_count),
-      set.description ?? '',
-    ],
+    repositories: new Set(entries.map((entry) => entry.repository)),
+    entries,
+    cells: [],
   }
+}
+
+function setLink(set: RegisteredRuleSet) {
+  return html`<pb-tooltip external-trigger text-value .description=${setLabel(set)}>
+      <a data-route href=${scoped(ruleSetPath(set, set.version))}>${setLabel(set)}</a>
+    </pb-tooltip>${archivedBadge(set.archived, 'Rule Set')}`
 }
 
 function ruleRow(rule: RegisteredRule, shown: RegisteredRule): RegistryRuleRow {
@@ -318,6 +373,12 @@ export class RulesView extends CockpitView<Registry> {
     css`
       @layer components {
         pb-data-table { margin-block: var(--space-4); }
+        .head {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--space-2);
+        }
+        .verdict { margin-block: var(--space-3); }
       }
     `,
   ]
@@ -328,6 +389,9 @@ export class RulesView extends CockpitView<Registry> {
   }
 
   private registry: Registry | undefined
+  private unwatchScope?: () => void
+  private readonly effectiveness = new KeyedRead<Effectiveness>(this)
+  private readonly summaries = new KeyedRead<OwnerPolicies[]>(this)
   private scheduledTerms = ''
   private searchTimer: number | undefined
   private searchRequest: AbortController | undefined
@@ -338,9 +402,22 @@ export class RulesView extends CockpitView<Registry> {
     this.addEventListener('filter-add', (event) =>
       dispatchAddedFilter(this, this.search ?? '', ruleFilters, event),
     )
+    this.addEventListener('order-change', (event) => {
+      const { key, direction } = (event as CustomEvent<DataTableOrder>).detail
+      const params = new URLSearchParams(this.search ?? '')
+      params.set('sort', key)
+      params.set('dir', direction === 'descending' ? 'desc' : 'asc')
+      dispatchAddressChange(this, `?${params}`)
+    })
+  }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.unwatchScope = watchScope(() => this.requestUpdate())
   }
 
   override disconnectedCallback() {
+    this.unwatchScope?.()
     window.clearTimeout(this.searchTimer)
     this.searchRequest?.abort()
     super.disconnectedCallback()
@@ -349,6 +426,54 @@ export class RulesView extends CockpitView<Registry> {
   protected override updated() {
     super.updated()
     this.readMissingTerms()
+  }
+
+  private get period(): PeriodDays {
+    return periodOf(new URLSearchParams(this.search ?? '').get('period'))
+  }
+
+  /** Starts the reads of the verdict and the requirements when the scope or the period changed. */
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    const { registry } = this
+    if (!registry) {
+      return
+    }
+    const scope = effectiveScope(registry.overview)
+    const selection = trendSelection(registry.overview, scope)
+    const query =
+      selection && 'query' in selection ? selection.query : undefined
+    const { period } = this
+    this.effectiveness.follow(
+      query === undefined || registry.rules.length === 0
+        ? undefined
+        : `${query} ${period} ${periodQuery(query, period).to}`,
+      async (signal) => ({
+        value: (await report(
+          'rule-effectiveness',
+          periodQuery(query ?? '', period).params,
+          signal,
+        )) as RuleEffectivenessReport,
+      }),
+    )
+    const owners = ownersInScope(registry.overview, scope)
+    this.summaries.follow(JSON.stringify(owners), (signal) =>
+      readClasses(owners, signal),
+    )
+  }
+
+  private readonly choosePeriod = (event: Event) => {
+    const params = new URLSearchParams(this.search ?? '')
+    const period = (event as CustomEvent<PeriodDays>).detail
+    params.delete('period')
+    if (period !== defaultPeriod) {
+      params.set('period', String(period))
+    }
+    dispatchAddressChange(this, params.size > 0 ? `?${params}` : '')
+  }
+
+  protected override breadcrumb() {
+    return html`<pb-breadcrumb .crumbs=${[{ label: 'Rules' }]}></pb-breadcrumb>`
   }
 
   /** A new search term reads the registered versions it matches once typing pauses. */
@@ -399,7 +524,8 @@ export class RulesView extends CockpitView<Registry> {
     const controller = new AbortController()
     const request = AbortSignal.any([signal, controller.signal])
     try {
-      const [sets, rules, matches] = await Promise.all([
+      const [overview, sets, rules, matches] = await Promise.all([
+        repositoryOverview(request),
         readRegistryPages(registeredRuleSets, request),
         readRegistryPages(registeredRules, request),
         readTermMatches(searchedTerms(this.search), request),
@@ -428,7 +554,9 @@ export class RulesView extends CockpitView<Registry> {
       const names = new Map(
         sets.map((set) => [ruleSetPath(set), setLabel(set)]),
       )
+      applyDefaultScope(this, overview.repositories)
       this.registry = {
+        overview: overview.repositories,
         sets: rows,
         rules: rules.filter((rule) => (rule.rule_sets ?? []).length > 0),
         matches,
@@ -454,6 +582,58 @@ export class RulesView extends CockpitView<Registry> {
     }
   }
 
+  /** The Rule Sets with their measures in scope, in the order of the address. */
+  private setTable(data: Registry, sets: readonly SetRow[]) {
+    const scope = effectiveScope(data.overview)
+    const counts = scopeFilter(data.overview, scope)
+    const summaries = this.summaries.state
+    const organization = organizationNames(data.sets.map(({ set }) => set))
+    const measured = sets.map((row): SetMeasures => {
+      const measures = {
+        key: row.key,
+        set: row.set,
+        organization: organization(row.set),
+        requirement:
+          summaries.kind === 'loaded'
+            ? requirementOf(row.set, summaries.value)
+            : undefined,
+        ...adoptionOf(
+          row.entries.filter(({ repository }) => counts(repository)),
+        ),
+        cells: [],
+      }
+      return {
+        ...measures,
+        cells: setCells(
+          measures,
+          data.rules,
+          summaries.kind === 'failed',
+          setLink(row.set),
+        ),
+      }
+    })
+    const order = setOrder(this.search ?? '')
+    return html`<pb-data-table label="Rule Sets" name="rule-sets" addressed-order
+        .columns=${ruleSetColumns} .order=${order}
+        .rows=${orderedSets(measured, order)} row-header-column="0"></pb-data-table>
+      ${adoptionDefinition}`
+  }
+
+  private verdict(data: Registry) {
+    const state = this.effectiveness.state
+    const sentence = rulesVerdict({
+      rules: data.rules.filter((rule) => !rule.archived).length,
+      sets: data.sets.filter(({ set }) => !set.archived).length,
+      period: this.period,
+      report: state.kind === 'loaded' ? state.value.value : undefined,
+    })
+    return html`<p id="verdict" class="verdict">${sentence}${
+      state.kind === 'failed'
+        ? ' How the rules fared in this period could not be read.'
+        : nothing
+    }</p>`
+  }
+
   protected override content(data?: Registry) {
     if (!data) {
       return html``
@@ -461,17 +641,18 @@ export class RulesView extends CockpitView<Registry> {
     const search = this.search ?? ''
     const { sets, rules } = matchingRows(data, search)
     const hasRegistrations = data.sets.length > 0 || data.rules.length > 0
+    const scope = effectiveScope(data.overview)
     return html`
+      <div class="head">
+        <pb-scope-switch .scope=${scope} .organizations=${organizationsIn(data.overview)}></pb-scope-switch>
+        <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+      </div>
+      ${this.verdict(data)}
       <pb-filter-bar label="Search and filter rules" .fields=${data.fields} .search=${search}></pb-filter-bar>
       <p class="assistive" role="status">${sets.length} matching Rule Sets, ${rules.length} matching rules</p>
       ${this.scheduledTerms ? html`<p role="status">Searching older versions…</p>` : nothing}
       ${this.searchFailed ? html`<p role="status">Older versions could not be searched. Showing the newest versions only.</p>` : nothing}
-      ${
-        sets.length > 0
-          ? html`<pb-data-table label="Rule Sets" name="rule-sets" .columns=${ruleSetColumns}
-            .rows=${sets} row-header-column="0"></pb-data-table>`
-          : nothing
-      }
+      ${sets.length > 0 ? this.setTable(data, sets) : nothing}
       ${
         rules.length > 0
           ? html`<pb-data-table label="Rules" name="registered-rules" .columns=${registryRuleColumns}

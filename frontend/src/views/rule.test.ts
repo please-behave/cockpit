@@ -179,6 +179,12 @@ test('links each Rule Set for the selected version and shows no membership for a
 // @verifies REQ-0004, REQ-0025, REQ-0026.
 test('opens a registered rule and shows the newest version and switches to an older version with escaped text', async () => {
   const registry = (path: string) => {
+    if (path === '/v1/repositories/overview') {
+      return {
+        heartbeat: { completed_at: null, stale: false },
+        repositories: [],
+      }
+    }
     if (path.startsWith('/v1/rule-sets/compliance?')) {
       return []
     }
@@ -195,6 +201,9 @@ test('opens a registered rule and shows the newest version and switches to an ol
     if (path.startsWith('/v1/rules/detail?')) {
       return history
     }
+    if (path.startsWith('/v1/reports/') || path.startsWith('/v1/policy')) {
+      return new Response(null, { status: 503 })
+    }
     return [
       summary,
       {
@@ -205,7 +214,10 @@ test('opens a registered rule and shows the newest version and switches to an ol
       },
     ]
   }
-  const fetch = vi.fn(async (path: string) => Response.json(registry(path)))
+  const fetch = vi.fn(async (path: string) => {
+    const answer = registry(path)
+    return answer instanceof Response ? answer : Response.json(answer)
+  })
   vi.stubGlobal('fetch', fetch)
 
   const app = open('/rules')
@@ -381,7 +393,11 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(first).not.toHaveProperty('References')
   expect(first).not.toHaveProperty('Prompt')
   expect(first).not.toHaveProperty('Blocking')
-  expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+  expect(
+    fetch.mock.calls
+      .map(([path]) => path)
+      .filter((path) => path.startsWith('/v1/rule')),
+  ).toEqual([
     '/v1/rule-sets?limit=100&include_archived=true',
     '/v1/rules?limit=100&include_archived=true',
     `/v1/rule-sets/compliance?${new URLSearchParams({ source: baseline.source, path: baseline.path, id: baseline.id })}`,

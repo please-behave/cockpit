@@ -37,6 +37,8 @@ const SESSION: &str = "__Host-cockpit-session";
 const OVERVIEW: &str = "/v1/repositories/overview";
 const REPORT: &str = "/v1/reports/exemptions";
 const RULES: &str = "/v1/rules";
+const POLICY_SUMMARY: &str = "/v1/policy-bindings/summary";
+const SET_COMPLIANCE: &str = "/v1/rule-sets/compliance";
 const VIEWER: &str = "42";
 const OTHER_VIEWER: &str = "77";
 
@@ -112,6 +114,7 @@ async fn ledger_read(
         (REPORT, false) => json!({
             "repositories": 0, "exemptions": [], "served": served, "viewer": viewer, "padding": padding
         }),
+        (POLICY_SUMMARY, false) => json!({"policies": [], "served": served}),
         _ => json!([]),
     };
     (
@@ -142,6 +145,8 @@ impl Site {
                 .route(OVERVIEW, get(ledger_read))
                 .route(REPORT, get(ledger_read))
                 .route(RULES, get(ledger_read))
+                .route(POLICY_SUMMARY, get(ledger_read))
+                .route(SET_COMPLIANCE, get(ledger_read))
                 .route(
                     "/v1/repositories/monitoring/clear",
                     post(|| async { StatusCode::NO_CONTENT }),
@@ -269,6 +274,38 @@ async fn report_reads_are_kept_for_fifteen_minutes() {
     let (age, report) = site.read(VIEWER, &path).await;
     assert_eq!(age.as_deref(), Some("0"));
     assert_eq!(report["served"], 2);
+}
+
+#[tokio::test]
+async fn policy_summary_and_rule_set_compliance_reads_are_kept_for_a_minute() {
+    let site = Site::start().await;
+    let summary = format!("{POLICY_SUMMARY}?platform=github&host=github.com&owner=org");
+    let compliance = format!("{SET_COMPLIANCE}?source=github.com/org/rules&path=.&id=base");
+
+    for path in [&summary, &compliance] {
+        site.read(VIEWER, path).await;
+    }
+    site.advance(59);
+    for path in [&summary, &compliance] {
+        let (age, _) = site.read(VIEWER, path).await;
+        assert_eq!(age.as_deref(), Some("59"));
+    }
+    site.advance(1);
+    for path in [&summary, &compliance] {
+        let (age, _) = site.read(VIEWER, path).await;
+        assert_eq!(age.as_deref(), Some("0"));
+    }
+    let query = |path: &str| path.split_once('?').unwrap().1.to_owned();
+    assert_eq!(
+        site.ledger
+            .reads(VIEWER, POLICY_SUMMARY, Some(&query(&summary))),
+        2
+    );
+    assert_eq!(
+        site.ledger
+            .reads(VIEWER, SET_COMPLIANCE, Some(&query(&compliance))),
+        2
+    );
 }
 
 #[tokio::test]

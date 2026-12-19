@@ -551,7 +551,7 @@ const cases = [
     '/rules',
     'pb-rules',
     tableRows,
-    'Rule Set adoption rows and rule rows',
+    'Verdict with the period, Rule Sets with requirement and adoption, and rule rows',
   ],
   [
     'Rules with filters',
