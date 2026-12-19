@@ -117,7 +117,10 @@ function ruleLedger(
         heartbeat: { completed_at: null, stale: false },
         repositories: [],
       }
-    } else if (path.startsWith('/v1/reports/')) {
+    } else if (
+      path.startsWith('/v1/reports/') ||
+      path.startsWith('/v1/rules/failures?')
+    ) {
       answer = reports(path)
     }
     return answer instanceof Response ? answer : Response.json(answer)
@@ -433,7 +436,11 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(
     fetch.mock.calls
       .map(([path]) => path)
-      .filter((path) => path.startsWith('/v1/rule')),
+      .filter(
+        (path) =>
+          path.startsWith('/v1/rule') &&
+          !path.startsWith('/v1/rules/failures?'),
+      ),
   ).toEqual([
     '/v1/rule-sets?limit=100&include_archived=true',
     '/v1/rules?limit=100&include_archived=true',
@@ -720,20 +727,25 @@ interface Reported {
   points?: Record<string, Day[]>
   ranked?: object
   friction?: object
-  organizations?: Record<string, object>
+  /** The repositories in which the version failed, or a response that replaces the read. */
+  failures?: object | Response
 }
 
-/** Reports of every repository for the version 1.10 of the rule, and of each organization by owner. */
+/** Reports of every repository for the version 1.10 of the rule. */
 function reportsOf({
   points = {},
   ranked = {},
   friction = {},
-  organizations = {},
+  failures = {},
 }: Reported) {
   return (path: string) => {
     const url = new URL(path, 'https://cockpit.test')
     const point = url.searchParams.get('execution_point')
-    const owner = url.searchParams.get('owner')
+    if (url.pathname === '/v1/rules/failures') {
+      return failures instanceof Response
+        ? failures
+        : { repositories: 2, total: 0, entries: [], ...failures }
+    }
     if (url.pathname.endsWith('/hook-friction')) {
       return {
         repositories: 2,
@@ -761,33 +773,17 @@ function reportsOf({
         },
       }
     }
-    return owner
-      ? { ...report, ...organizations[owner] }
-      : { ...report, ...ranked }
-  }
-}
-
-function overviewWith(owners: string[]) {
-  return {
-    heartbeat: { completed_at: null, stale: false },
-    repositories: owners.map((owner) => ({
-      repository: `github.com/${owner}/service`,
-      platform: 'github',
-      viewer_permission: 'read',
-    })),
+    return { ...report, ...ranked }
   }
 }
 
 async function openRule(
   versions: RegisteredVersion[],
   reports: Reported,
-  { query = '', rules = [] as RegisteredRule[], owners = [] as string[] } = {},
+  { query = '', rules = [] as RegisteredRule[] } = {},
 ) {
   const ledger = ruleLedger(versions, reportsOf(reports))
   const fetch = vi.fn(async (path: string) => {
-    if (path === '/v1/repositories/overview') {
-      return Response.json(overviewWith(owners))
-    }
     if (path.startsWith('/v1/rules?')) {
       return Response.json(rules)
     }
@@ -857,10 +853,9 @@ const failing: Reported = {
 test('states the verdict and the effectiveness per checkpoint of the shown version for the period', async () => {
   const { root, fetch } = await openRule(history, failing)
   await vi.waitFor(() =>
-    expect(verdictOf(root)).toContain('In the last 30 days'),
-  )
-  expect(verdictOf(root)).toBe(
-    'In the last 30 days it ran 16 times and failed 3 times (18.8%), last . 2 of the 3 failures were caught before the push. It could not run once.',
+    expect(verdictOf(root)).toBe(
+      'In the last 30 days it ran 16 times in 2 repositories and failed 3 times (18.8%), last . 2 of the 3 failures were caught before the push. It could not run once.',
+    ),
   )
   const today = new Date().toISOString().slice(0, 10)
   expect(
@@ -914,13 +909,13 @@ test.each([
   [
     'never failed',
     { points: { 'pre-push': [{ runs: 7, failures: 0 }] } },
-    'In the last 30 days it ran 7 times and never failed.',
+    'In the last 30 days it ran 7 times in 2 repositories and never failed.',
   ],
   ['no run', {}, 'It did not run in the last 30 days.'],
   [
     'failed only before the push',
     { points: { 'pre-push': [{ runs: 4, failures: 2 }] } },
-    'In the last 30 days it ran 4 times and failed 2 times (50%), last . All 2 failures were caught before the push.',
+    'In the last 30 days it ran 4 times in 2 repositories and failed 2 times (50%), last . All 2 failures were caught before the push.',
   ],
   [
     'failed only in CI',
@@ -933,12 +928,12 @@ test.each([
         },
       },
     },
-    'In the last 30 days it ran 4 times and failed 2 times (50%), last . None of the 2 failures was caught before the push.',
+    'In the last 30 days it ran 4 times in 2 repositories and failed 2 times (50%), last . None of the 2 failures was caught before the push.',
   ],
   [
     'one failure caught',
     { points: { 'pre-push': [{ runs: 1, failures: 1 }] } },
-    'In the last 30 days it ran once and failed once (100%), last . The failure was caught before the push.',
+    'In the last 30 days it ran once in 2 repositories and failed once (100%), last . The failure was caught before the push.',
   ],
   [
     'one failure in CI',
@@ -951,12 +946,11 @@ test.each([
         },
       },
     },
-    'In the last 30 days it ran 2 times and failed once (50%), last . The failure was not caught before the push.',
+    'In the last 30 days it ran 2 times in 2 repositories and failed once (50%), last . The failure was not caught before the push.',
   ],
 ])('states the verdict for a version that %s', async (_, reports, verdict) => {
   const { root } = await openRule(history, reports)
-  await vi.waitFor(() => expect(verdictOf(root)).not.toContain('Loading'))
-  expect(verdictOf(root)).toBe(verdict)
+  await vi.waitFor(() => expect(verdictOf(root)).toBe(verdict))
 })
 
 // @verifies REQ-0076.
@@ -1050,77 +1044,140 @@ test.each([
   },
 )
 
-// @verifies REQ-0076.
-test('shows where the version fails by organization and what the other organizations show', async () => {
-  const named = (failures: number, errors: number) => ({
-    failed: {
-      total: 1,
-      entries: [
-        {
-          rule: reported,
-          execution_point: 'check',
-          runs: 10,
-          failures,
-          errors,
-          failure_rate: failures / 10,
-          last_failure: '2026-12-03',
-        },
-      ],
-    },
-  })
-  const { root, fetch } = await openRule(
-    history,
-    {
-      organizations: {
-        acme: named(4, 1),
-        beta: {
-          never_failed: {
-            total: 1,
-            entries: [{ rule: reported, execution_point: 'check', runs: 3 }],
-          },
-        },
-        gamma: { failed: { total: 120, entries: [] } },
-      },
-    },
-    { owners: ['acme', 'beta', 'gamma'] },
-  )
-  expect(await rowsOf(root, 'rule-organizations')).toEqual([
-    ['acme', '10', '3', '1', expect.any(String)],
-  ])
-  const where = root
+function whereOf(root: ShadowRoot) {
+  return root
     .querySelector('section[aria-labelledby="where"]')!
     .textContent!.replace(/\s+/gu, ' ')
-  expect(where).toContain(
-    'The failures by organization in this period. The repositories in which it fails and the failing run in each are named here once the ledger serves them.',
+}
+
+const failedRun = '7d1c2a4e-0b3f-4c8d-9e6a-1f2b3c4d5e6f'
+const erroredRun = '2a9e8d7c-6b5a-4f3e-8d2c-1b0a9f8e7d6c'
+
+/** The repositories of the failing version: the failures and errors sum to its verdict. */
+const failingPlaces = {
+  repositories: 3,
+  total: 2,
+  entries: [
+    {
+      repository: 'github.com/acme/widget',
+      runs: 9,
+      failures: 3,
+      errors: 0,
+      last_failure_at: '2026-12-03T10:00:00Z',
+      failed_attestation: failedRun,
+      errored_attestation: null,
+    },
+    {
+      repository: 'github.com/acme/gadget',
+      runs: 5,
+      failures: 1,
+      errors: 1,
+      last_failure_at: '2026-12-01T08:00:00Z',
+      failed_attestation: null,
+      errored_attestation: erroredRun,
+    },
+  ],
+}
+
+// @verifies REQ-0076.
+test('shows where the version fails per repository with its latest failing run', async () => {
+  const { root, fetch } = await openRule(history, {
+    ...failing,
+    failures: failingPlaces,
+  })
+  await vi.waitFor(() =>
+    expect(verdictOf(root)).toContain('ran 16 times in 3 repositories'),
   )
-  expect(where).toContain('It did not fail in 1 other organization.')
-  expect(where).toContain(
-    'In 1 organization the report holds more rules than it names, and this version is not among them.',
+  const rows = await rowsOf(root, 'rule-repositories')
+  expect(rows).toEqual([
+    [
+      expect.stringContaining('widget'),
+      '3',
+      '0',
+      expect.any(String),
+      'Failed run',
+    ],
+    [
+      expect.stringContaining('gadget'),
+      '0',
+      '1',
+      expect.any(String),
+      'Run that could not run the rule',
+    ],
+  ])
+  const sum = (column: number) =>
+    rows.reduce((total, row) => total + Number(row[column]), 0)
+  expect(verdictOf(root)).toContain(`failed ${sum(1)} times`)
+  expect(verdictOf(root)).toContain(
+    sum(2) === 1
+      ? 'It could not run once.'
+      : `It could not run ${sum(2)} times.`,
   )
-  const owners = fetch.mock.calls
-    .map(([path]) => new URL(path, 'https://cockpit.test').searchParams)
-    .filter((params) => params.has('owner'))
-    .map((params) => params.get('owner'))
-  expect(owners.sort()).toEqual(['acme', 'beta', 'gamma'])
+  const table = root.querySelector<DataTable>(
+    'pb-data-table[name="rule-repositories"]',
+  )!
+  const runs = [...table.shadowRoot!.querySelectorAll('tbody tr')].map((row) =>
+    row.querySelector('td:last-child a')?.getAttribute('href'),
+  )
+  expect(runs).toEqual([
+    `/attestations/${failedRun}`,
+    `/attestations/${erroredRun}`,
+  ])
+  expect(whereOf(root)).not.toContain('Shown are')
+  expect(whereOf(root)).not.toContain('organization')
+  const read = fetch.mock.calls
+    .map(([path]) => new URL(path, 'https://cockpit.test'))
+    .find((url) => url.pathname === '/v1/rules/failures')!
+  expect([...read.searchParams.keys()]).toEqual([
+    'rule_source',
+    'rule_path',
+    'rule_id',
+    'rule_version',
+    'from',
+    'to',
+  ])
+  expect(read.searchParams.get('rule_version')).toBe('1.10')
 })
 
 // @verifies REQ-0076.
-test('says that the version failed in none of the organizations', async () => {
-  const { root } = await openRule(history, {}, { owners: ['beta', 'delta'] })
+test('says how many repositories are shown when the ledger names fewer than failed', async () => {
+  const { root } = await openRule(history, {
+    ...failing,
+    failures: { ...failingPlaces, total: 120 },
+  })
+  await rowsOf(root, 'rule-repositories')
+  expect(whereOf(root)).toContain('Shown are 2 of 120 repositories.')
+})
+
+// @verifies REQ-0076.
+test('says that the version failed in no repository', async () => {
+  const { root } = await openRule(history, {
+    points: { 'pre-push': [{ runs: 7, failures: 0 }] },
+  })
   await vi.waitFor(() =>
-    expect(
-      root.querySelector('section[aria-labelledby="where"]')?.textContent,
-    ).toContain('It did not fail in any of the'),
-  )
-  const where = root
-    .querySelector('section[aria-labelledby="where"]')!
-    .textContent!.replace(/\s+/gu, ' ')
-  expect(where).toContain(
-    'It did not fail in any of the 2 organizations you can see.',
+    expect(whereOf(root)).toContain(
+      'It did not fail in any repository you can see in the last 30 days.',
+    ),
   )
   expect(
-    root.querySelector('pb-data-table[name="rule-organizations"]'),
+    root.querySelector('pb-data-table[name="rule-repositories"]'),
   ).toBeNull()
+})
+
+// @verifies REQ-0076.
+test('keeps the verdict when the places could not be read', async () => {
+  const { root } = await openRule(history, {
+    ...failing,
+    failures: new Response(null, { status: 503 }),
+  })
+  await vi.waitFor(() =>
+    expect(whereOf(root)).toContain(
+      'Where this version fails could not be read.',
+    ),
+  )
+  await vi.waitFor(() =>
+    expect(verdictOf(root)).toContain('ran 16 times and failed'),
+  )
 })
 
 // @verifies REQ-0072, REQ-0076.

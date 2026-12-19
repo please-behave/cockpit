@@ -121,3 +121,24 @@ export interface ExemptionReport {
   recorded_since?: string | null
   exemptions: Exemption[]
 }
+
+/** A repository in which one rule failed in a period, with the newest failing run (CON-0032). */
+export interface RuleFailureEntry {
+  repository: string
+  runs: number
+  /** Results of FAIL or ERROR; `errors` counts the ERROR part. */
+  failures: number
+  errors: number
+  last_failure_at: string
+  /** The newest attestation with a FAIL result, or null when there is none. */
+  failed_attestation: string | null
+  /** The newest attestation with an ERROR result while there is no FAIL; null otherwise. */
+  errored_attestation: string | null
+}
+
+export interface RuleFailures {
+  /** The visible repositories in which the rule ran in the period. */
+  repositories: number
+  total: number
+  entries: RuleFailureEntry[]
+}

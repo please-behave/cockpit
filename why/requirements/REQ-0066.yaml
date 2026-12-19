@@ -6,7 +6,8 @@ description: >-
   (DEC-0023) as the bytes received, in the memory of one server instance: the
   repository overview of CON-0014, the policy summary of an organization and
   the compliance of a Rule Set (CON-0008) for 60 seconds, and each of the
-  seven report reads under /v1/reports/ for 15 minutes. The Rules view reads
+  seven report reads under /v1/reports/ and where a rule failed (CON-0032) for
+  15 minutes. The Rules view reads
   the latter two for every Rule Set and every organization in scope. Every
   other read, among them single records and the run list, is never cached. The key is the immutable provider
   user ID of the viewer, the ledger path and the query as forwarded, so a

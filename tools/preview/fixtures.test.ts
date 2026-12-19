@@ -12,6 +12,8 @@ import type {
   ReleaseSummary,
   RepositoryOverview,
   RepositoryRuleSets,
+  RuleEffectivenessReport,
+  RuleFailures,
   RuleSetCompliance,
   PointSummary,
   PolicyCompliance,
@@ -86,6 +88,91 @@ function expectRule(rule: RegisteredRule | RegisteredVersion) {
 const newestByPoint = () =>
   fixtureTargets.newestByPoint.flatMap((target) => body<PointSummary[]>(target))
 const allHistory = () => body<Summary[]>(`${fixtureTargets.history}?limit=200`)
+
+/** The query of the rule failures read for the newest version of a rule page fixture over the last 30 days. */
+function failuresQuery(target: string, extra: Record<string, string> = {}) {
+  const rule = body<RegisteredVersion[]>(target).at(-1)!
+  const to = new Date().toISOString().slice(0, 10)
+  const from = new Date(Date.parse(to) - 29 * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+  return {
+    rule,
+    from,
+    to,
+    query: new URLSearchParams({
+      rule_source: rule.source,
+      rule_path: rule.path,
+      rule_id: rule.id,
+      rule_version: rule.version,
+      from,
+      to,
+      ...extra,
+    }),
+  }
+}
+
+// @verifies REQ-0076.
+test('serves where a rule failed per repository, summing to its series, and rejects invalid queries', () => {
+  const { rule, query } = failuresQuery(reviewTargets.ruleFailing)
+  const failures = body<RuleFailures>(`/v1/rules/failures?${query}`)
+  expect(failures.entries.length).toBeGreaterThan(1)
+  expect(failures.total).toBe(failures.entries.length)
+  expect(failures.repositories).toBeGreaterThanOrEqual(failures.total)
+  for (const entry of failures.entries) {
+    expect(entry.failures).toBeGreaterThan(0)
+    expect(entry.errors).toBeLessThanOrEqual(entry.failures)
+    expect(entry.runs).toBeGreaterThanOrEqual(entry.failures)
+    expect(Number.isNaN(Date.parse(entry.last_failure_at))).toBe(false)
+    expect(entry.failed_attestation === null).toBe(
+      entry.failures === entry.errors,
+    )
+    expect(entry.errored_attestation === null).toBe(
+      entry.failures > entry.errors,
+    )
+  }
+  const ranks = failures.entries.map((entry) => [
+    -entry.failures,
+    entry.last_failure_at,
+  ])
+  expect(ranks).toEqual(
+    [...ranks].sort(
+      ([leftFailures, leftLast], [rightFailures, rightLast]) =>
+        Number(leftFailures) - Number(rightFailures) ||
+        String(rightLast).localeCompare(String(leftLast)),
+    ),
+  )
+  const points = [
+    ...new Set(rule.results.map((result) => result.execution_point)),
+  ]
+  const series = points.flatMap((point) => {
+    const params = new URLSearchParams(query)
+    params.append('all', 'true')
+    params.set('execution_point', point)
+    return (
+      body<RuleEffectivenessReport>(`/v1/reports/rule-effectiveness?${params}`)
+        .series?.days ?? []
+    )
+  })
+  const sum = (values: number[]) =>
+    values.reduce((total, value) => total + value, 0)
+  expect(sum(failures.entries.map((entry) => entry.failures))).toBe(
+    sum(series.map((day) => day.failures)),
+  )
+  expect(sum(failures.entries.map((entry) => entry.errors))).toBe(
+    sum(series.map((day) => day.errors ?? 0)),
+  )
+
+  const clean = failuresQuery(reviewTargets.ruleNeverFailed).query
+  expect(body<RuleFailures>(`/v1/rules/failures?${clean}`).entries).toEqual([])
+  for (const invalid of [
+    `${query}&rule_id=again`,
+    `${query}&owner=acme`,
+    new URLSearchParams([...query].filter(([key]) => key !== 'from')),
+  ]) {
+    expect(respond(`/v1/rules/failures?${invalid}`)?.status).toBe(400)
+  }
+})
 
 // @verifies REQ-0026.
 test('serves a failing rule and a rule that never failed with results per version', () => {

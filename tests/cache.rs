@@ -37,6 +37,7 @@ const SESSION: &str = "__Host-cockpit-session";
 const OVERVIEW: &str = "/v1/repositories/overview";
 const REPORT: &str = "/v1/reports/exemptions";
 const RULES: &str = "/v1/rules";
+const RULE_FAILURES: &str = "/v1/rules/failures";
 const POLICY_SUMMARY: &str = "/v1/policy-bindings/summary";
 const SET_COMPLIANCE: &str = "/v1/rule-sets/compliance";
 const VIEWER: &str = "42";
@@ -115,6 +116,9 @@ async fn ledger_read(
             "repositories": 0, "exemptions": [], "served": served, "viewer": viewer, "padding": padding
         }),
         (POLICY_SUMMARY, false) => json!({"policies": [], "served": served}),
+        (RULE_FAILURES, false) => json!({
+            "repositories": 0, "total": 0, "entries": [], "served": served
+        }),
         _ => json!([]),
     };
     (
@@ -145,6 +149,7 @@ impl Site {
                 .route(OVERVIEW, get(ledger_read))
                 .route(REPORT, get(ledger_read))
                 .route(RULES, get(ledger_read))
+                .route(RULE_FAILURES, get(ledger_read))
                 .route(POLICY_SUMMARY, get(ledger_read))
                 .route(SET_COMPLIANCE, get(ledger_read))
                 .route(
@@ -260,20 +265,31 @@ async fn overview_reads_within_a_minute_reach_the_ledger_once() {
 }
 
 #[tokio::test]
-async fn report_reads_are_kept_for_fifteen_minutes() {
+async fn report_and_rule_failure_reads_are_kept_for_fifteen_minutes() {
     let site = Site::start().await;
-    let path = format!("{REPORT}?owner=org");
+    let paths = [
+        format!("{REPORT}?owner=org"),
+        format!(
+            "{RULE_FAILURES}?rule_source=s&rule_path=p&rule_id=i&from=2026-12-01&to=2026-12-01"
+        ),
+    ];
 
-    site.read(VIEWER, &path).await;
+    for path in &paths {
+        site.read(VIEWER, path).await;
+    }
     site.advance(15 * 60 - 1);
-    let (age, report) = site.read(VIEWER, &path).await;
-    assert_eq!(age.as_deref(), Some("899"));
-    assert_eq!(report["served"], 1);
+    for path in &paths {
+        let (age, report) = site.read(VIEWER, path).await;
+        assert_eq!(age.as_deref(), Some("899"), "{path}");
+        assert_eq!(report["served"], 1, "{path}");
+    }
 
     site.advance(1);
-    let (age, report) = site.read(VIEWER, &path).await;
-    assert_eq!(age.as_deref(), Some("0"));
-    assert_eq!(report["served"], 2);
+    for path in &paths {
+        let (age, report) = site.read(VIEWER, path).await;
+        assert_eq!(age.as_deref(), Some("0"), "{path}");
+        assert_eq!(report["served"], 2, "{path}");
+    }
 }
 
 #[tokio::test]

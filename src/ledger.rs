@@ -272,6 +272,7 @@ enum Endpoint<'a> {
     RuleEffectivenessReport,
     HookFrictionReport,
     HookCoverageReport,
+    RuleFailures,
 }
 
 impl Endpoint<'_> {
@@ -307,6 +308,7 @@ impl Endpoint<'_> {
             Self::RuleEffectivenessReport => "CON-0046",
             Self::HookFrictionReport => "CON-0047",
             Self::HookCoverageReport => "CON-0048",
+            Self::RuleFailures => "CON-0050",
         }
     }
 }
@@ -412,6 +414,14 @@ impl LedgerClient {
             Report::HookCoverage => Endpoint::HookCoverageReport,
         };
         self.read(endpoint, query, viewer).await
+    }
+
+    pub async fn rule_failures_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::RuleFailures, query, viewer).await
     }
 
     pub async fn completed_rule_sets_response(&self, viewer: &str) -> Result<Bytes, ReadError> {
@@ -670,6 +680,7 @@ impl LedgerClient {
             Endpoint::RuleEffectivenessReport => "/v1/reports/rule-effectiveness",
             Endpoint::HookFrictionReport => "/v1/reports/hook-friction",
             Endpoint::HookCoverageReport => "/v1/reports/hook-coverage",
+            Endpoint::RuleFailures => "/v1/rules/failures",
         });
         if let Endpoint::Attestation(id) = endpoint {
             url.path_segments_mut()
@@ -731,7 +742,8 @@ impl LedgerClient {
                 | Endpoint::PointInTimeReport
                 | Endpoint::RuleEffectivenessReport
                 | Endpoint::HookFrictionReport
-                | Endpoint::HookCoverageReport,
+                | Endpoint::HookCoverageReport
+                | Endpoint::RuleFailures,
             ) => Err(ReadError::InvalidQuery),
             (StatusCode::NOT_FOUND, Endpoint::ReleaseDetail) => Err(ReadError::ReleaseNotFound),
             (StatusCode::NOT_FOUND, Endpoint::Attestation(_)) => Err(ReadError::NotFound),

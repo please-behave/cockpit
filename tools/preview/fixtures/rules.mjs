@@ -268,6 +268,11 @@ rules.find(([first]) => first.id === 'indentation-style')[1].results = [
   neverFailed('pre-push', 1),
 ]
 
+// A review that could not run: the reports name its results at pre-push, which only ever end in errors.
+rules.find(([first]) => first.id === 'design-review').at(-1).results = [
+  failed('pre-push', 300, 36, '2026-12-18T10:00:00Z'),
+]
+
 // Only the first version mentions tabulators, so a search finds it through an older version.
 // The Rules view lists only rules that belong to a Rule Set, so the rule has to be a member of one.
 rules.find(([first]) => first.id === 'design-review')[0].description =

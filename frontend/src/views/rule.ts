@@ -13,7 +13,8 @@ import {
   readRegistryPages,
   registeredRules,
   registeredVersions,
-  repositoryOverview,
+  type RuleFailures,
+  ruleFailures,
 } from '../api/client'
 import { ruleSourceLinks } from '../commit-link'
 import { dispatchAddressChange } from '../components/filter-state'
@@ -39,13 +40,10 @@ import { defaultPeriod, type PeriodDays, periodOf } from '../period'
 import { newestVersion } from '../version-order'
 import { CockpitView } from './cockpit-view'
 import { knowledgeDocument, knowledgeStyles } from './knowledge'
-import { ownersInScope } from './overview-blocks'
 import { periodQuery } from './overview-trend'
 import {
   effectivenessBlock,
-  type OrganizationFailures,
   type RuleEffect,
-  readOrganizationFailures,
   readRuleEffect,
   ruleVerdict,
   unregisteredVerdict,
@@ -361,7 +359,7 @@ export class RuleView extends CockpitView<RuleDetail> {
   private positioned = false
   private detail: RuleDetail | undefined
   private readonly effect = new KeyedRead<RuleEffect>(this)
-  private readonly places = new KeyedRead<OrganizationFailures[]>(this)
+  private readonly places = new KeyedRead<RuleFailures>(this)
   private readonly unregistered = new KeyedRead<RuleReads>(this)
 
   protected override async read(signal: AbortSignal) {
@@ -412,11 +410,19 @@ export class RuleView extends CockpitView<RuleDetail> {
     this.effect.follow(key, (signal) =>
       readRuleEffect(selected, params, signal),
     )
-    this.places.follow(key, async (signal) => {
-      const overview = await repositoryOverview(signal)
-      const owners = ownersInScope(overview.repositories, { mine: false })
-      return readOrganizationFailures(owners, { from, to }, selected, signal)
-    })
+    this.places.follow(key, (signal) =>
+      ruleFailures(
+        new URLSearchParams({
+          rule_source: selected.source,
+          rule_path: selected.path,
+          rule_id: selected.id,
+          rule_version: selected.version,
+          from,
+          to,
+        }),
+        signal,
+      ),
+    )
   }
 
   private readonly choosePeriod = (event: Event) => {
@@ -500,6 +506,7 @@ export class RuleView extends CockpitView<RuleDetail> {
         },
         this.period,
         this.effect.state,
+        this.places.state,
       )}
       <section aria-labelledby="effectiveness">
         <h2 id="effectiveness">Effectiveness of version ${selected.version}</h2>
@@ -507,7 +514,7 @@ export class RuleView extends CockpitView<RuleDetail> {
       </section>
       <section aria-labelledby="where">
         <h2 id="where">Where it fails</h2>
-        ${whereItFailsBlock(this.places.state)}
+        ${whereItFailsBlock(this.places.state, this.period)}
       </section>
       <section aria-labelledby="why">${ruleKnowledge(selected.knowledge)}</section>
       <section aria-labelledby="definition">

@@ -3,6 +3,7 @@ import type {
   HookCoverageReport,
   HookFrictionReport,
   RuleEffectivenessReport,
+  RuleFailures,
 } from './report-types'
 import type { PolicyRegistration } from './policy-types'
 // Browser API v1: why/contracts/browser/.
@@ -1076,6 +1077,8 @@ export type {
   HookFrictionReport,
   ReportedRule,
   RuleEffectivenessReport,
+  RuleFailureEntry,
+  RuleFailures,
 } from './report-types'
 export type {
   PolicyRegistration,
@@ -1098,6 +1101,14 @@ export function report<Kind extends ReportKind>(
   signal: AbortSignal,
 ): Promise<ReportResponses[Kind]> {
   return read(`/v1/reports/${kind}?${query}`, signal, 'invalid_query')
+}
+
+/** The visible repositories in which one rule failed in a period, read through the cache like a report. */
+export function ruleFailures(
+  query: URLSearchParams,
+  signal: AbortSignal,
+): Promise<RuleFailures> {
+  return read(`/v1/rules/failures?${query}`, signal, 'invalid_query')
 }
 
 export function pointInTimeReport(

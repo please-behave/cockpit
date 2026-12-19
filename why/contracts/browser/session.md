@@ -21,7 +21,8 @@ headers as GET with an empty body.
 
 ## Cached reads
 
-`GET /v1/repositories/overview` and the reads under `/v1/reports/` may be
+`GET /v1/repositories/overview`, the reads under `/v1/reports/` and
+`GET /v1/rules/failures` may be
 answered from the cockpit's memory (REQ-0066). Their successful responses
 carry the standard `Age` header with the seconds since the cockpit read the
 ledger, `Age: 0` when it just did. A request with `Cache-Control: no-cache`

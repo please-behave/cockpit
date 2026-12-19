@@ -90,6 +90,7 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
             "/v1/reports/hook-coverage",
             get(|ledger, viewer, query| report(Report::HookCoverage, ledger, viewer, query)),
         )
+        .route("/v1/rules/failures", get(rule_failures))
         .route_layer(middleware::from_fn_with_state(
             (cache.clone(), REPORT_LIFETIME),
             cached,
@@ -427,6 +428,17 @@ async fn report(
 ) -> Result<Response, ApiError> {
     let body = ledger
         .report_response(report, &viewer.id, query.as_deref())
+        .await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn rule_failures(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger
+        .rule_failures_response(&viewer.id, query.as_deref())
         .await?;
     Ok(json_response(StatusCode::OK, body))
 }

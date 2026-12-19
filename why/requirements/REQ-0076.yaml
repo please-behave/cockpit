@@ -30,9 +30,10 @@ description: >-
   REQ-0072 follows.
 
   Verdict: one sentence for the selected version and period, computed from
-  the same reads as the Effectiveness block: "In the last 30 days it ran 130
-  times and failed 45 times (34.6%), last <day>. 43 of the 45 failures were
-  caught before the push." A failure caught before the push is one at
+  the same reads as the Effectiveness block, with the number of repositories
+  from the read of Where it fails once it has loaded: "In the last 30 days it
+  ran 130 times in 8 repositories and failed 45 times (34.6%), last <day>. 43
+  of the 45 failures were caught before the push." A failure caught before the push is one at
   pre-commit, commit-msg or pre-push. Results that could not run are named
   apart ("It could not run 3 times.") and never added to the failures. A
   version that ran and never failed says so; one that did not run says "It
@@ -44,7 +45,7 @@ description: >-
   title is the ID and its verdict says that it is not registered and gives its
   numbers over every version and checkpoint that the rankings of CON-0028
   (by failures and by errors) name, or that it did not run when the rankings
-  are complete, or that the reports do not name it when they are capped. The
+  are complete, or that the reports do not name it when they are capped; that
   verdict names no number of repositories.
 
   Effectiveness: for each checkpoint at which the version has results in
@@ -62,15 +63,16 @@ description: >-
   complete or that it is not among the rules with the most reruns. A
   definition line explains Failed, Could not run, Rate and local reruns.
 
-  Where it fails: until the ledger names the repositories in which a rule
-  fails, the block says so in one sentence and shows the failures by
-  organization: for each organization of the overview of CON-0014, the
-  CON-0028 ranking of that organization for the period, with one row per
-  organization in which the version failed or could not run (Organization,
-  Runs, Failed, Could not run, Last failed) and one sentence for the
-  organizations in which it did not fail and for those whose ranking is
-  capped without naming it. The block replaces only its content when the
-  repositories become available.
+  Where it fails: one read of CON-0032 for the selected version and period
+  over every visible repository gives one row per repository in which the
+  version failed or could not run, in the ledger's order: Repository (the
+  shared repository reference of REQ-0017), Failed (FAIL results: failures
+  minus errors), Could not run, Last failed and Latest failing run, a link to
+  the newest run with a FAIL result or, when there is none, to the newest run
+  that could not run the rule. When the ledger names fewer repositories than
+  failed, a sentence says how many are shown of how many. A version that
+  failed nowhere says so in one sentence. When all repositories are shown,
+  the Failed and Could not run columns sum to the verdict.
 
   Each of the three reads (Verdict and Effectiveness, Where it fails, the
   unregistered verdict) loads, fails and retries apart from the definition,

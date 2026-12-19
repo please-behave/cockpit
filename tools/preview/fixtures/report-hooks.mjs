@@ -270,6 +270,117 @@ function createFriction(allCommits, { periodDates, recordedSince }) {
   return friction
 }
 
+/** The runs of a rule version on a day: none on a weekend. */
+const dailyRuns = (weekend, hash) => (rule, date) =>
+  weekend(date) ? 0 : 3 + (hash(`${rule.id}${rule.version}${date}`) % 6)
+
+/** The rule versions of the rankings that match the rule identity and the optional version and execution point. */
+function matchingRules(scope, params) {
+  const optional = (key, value) => !params.has(key) || params.get(key) === value
+  return (scope.repositories.length > 60 ? fleetRules : catalog)
+    .map((rule) => ({ ...rule, rule: ruleOf(rule) }))
+    .filter(
+      ({ rule, point }) =>
+        ['source', 'path', 'id'].every(
+          (key) => rule[key] === params.get(`rule_${key}`),
+        ) &&
+        optional('rule_version', rule.version) &&
+        optional('execution_point', point),
+    )
+}
+
+/** Where one rule failed among the visible repositories in the period, from the same daily numbers as the series of the rule effectiveness report. */
+function createRuleFailures(
+  weekend,
+  { historyStart, periodDates, hash, latestRun },
+) {
+  const runsOnDay = dailyRuns(weekend, hash)
+  const results = new Map()
+  const resultOf = (repository) => {
+    const found = results.get(repository) ?? {
+      repository,
+      runs: 0,
+      failures: 0,
+      errors: 0,
+    }
+    results.set(repository, found)
+    return found
+  }
+
+  /** The repositories whose history had started on the day, in an order of the rule. */
+  const ranIn = (scope, rule, date) =>
+    scope.repositories
+      .filter((repository) => Date.parse(date) + day > historyStart(repository))
+      .sort(
+        (left, right) =>
+          hash(`${rule.id}${left}`) - hash(`${rule.id}${right}`) ||
+          left.localeCompare(right),
+      )
+
+  /** Passed runs spread over every repository; the failures of the day go to one of the first fifth. */
+  function addDay(rule, date, repositories) {
+    const runs = runsOnDay(rule.rule, date)
+    const failures = Math.round(runs * rule.failure)
+    const errors = Math.round(failures * (rule.errors ?? 0))
+    for (let run = 0; run < runs - failures; run += 1) {
+      const index = (hash(`${rule.id}${date}`) + run) % repositories.length
+      resultOf(repositories[index]).runs += 1
+    }
+    if (failures === 0) {
+      return
+    }
+    const fifth = Math.max(1, Math.ceil(repositories.length / 5))
+    const failing = resultOf(
+      repositories[hash(`${rule.id}${rule.version}${date}`) % fifth],
+    )
+    failing.runs += failures
+    failing.failures += failures
+    failing.errors += errors
+    failing.lastFailure = date
+    failing.failedDay = failures > errors ? date : failing.failedDay
+  }
+
+  const entryOf = (result) => ({
+    repository: result.repository,
+    runs: result.runs,
+    failures: result.failures,
+    errors: result.errors,
+    last_failure_at: `${result.lastFailure}T10:00:00Z`,
+    failed_attestation: result.failedDay
+      ? latestRun(result.repository, result.failedDay)
+      : null,
+    errored_attestation: result.failedDay
+      ? null
+      : latestRun(result.repository, result.lastFailure),
+  })
+
+  return (scope, period, params) => {
+    results.clear()
+    for (const rule of matchingRules(scope, params)) {
+      for (const date of periodDates(period)) {
+        const repositories = ranIn(scope, rule, date)
+        if (repositories.length > 0) {
+          addDay(rule, date, repositories)
+        }
+      }
+    }
+    const failed = [...results.values()]
+      .filter((result) => result.failures > 0)
+      .map(entryOf)
+      .sort(
+        (left, right) =>
+          right.failures - left.failures ||
+          right.last_failure_at.localeCompare(left.last_failure_at) ||
+          left.repository.localeCompare(right.repository),
+      )
+    return {
+      repositories: results.size,
+      total: failed.length,
+      entries: failed.slice(0, 100),
+    }
+  }
+}
+
 function createRuleEffectiveness(
   weekend,
   { historyStart, periodDates, hash, recordedSince },
@@ -289,8 +400,7 @@ function createRuleEffectiveness(
       (key) => rule[key] === params.get(`rule_${key}`),
     ) && params.get('execution_point') !== null
 
-  const runsOnDay = (rule, date) =>
-    weekend(date) ? 0 : 3 + (hash(`${rule.id}${rule.version}${date}`) % 6)
+  const runsOnDay = dailyRuns(weekend, hash)
 
   function ruleEffectiveness(scope, period, params) {
     const dates = periodDates(period).filter((date) => ranOnDay(scope, date))
@@ -401,5 +511,6 @@ export function createHookReports(env) {
     coverage: createCoverage(allCommits, env),
     friction: createFriction(allCommits, env),
     ruleEffectiveness: createRuleEffectiveness(weekend, env),
+    ruleFailures: createRuleFailures(weekend, env),
   }
 }

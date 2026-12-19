@@ -1,4 +1,5 @@
-import { code, expectedError, json, markup } from './base.mjs'
+import { history } from './attestations.mjs'
+import { code, expectedError, json, markup, uuid } from './base.mjs'
 import { policySource, requiredSetFixtures } from './policies.mjs'
 import { releaseRepository } from './releases.mjs'
 import { repositoryOverview } from './repositories.mjs'
@@ -773,12 +774,41 @@ function scopedReport(params, answer, extraKeys = []) {
     : code(400, 'invalid_query')
 }
 
+/** The newest run of a repository in the attestation fixtures, or a run of the day that the fixtures do not hold. */
+const latestRun = (repository, date) =>
+  history.find((entry) => entry.repository === repository)?.id ??
+  uuid(hash(`${repository}${date}`))
+
 const hookReports = createHookReports({
   historyStart,
   periodDates,
   hash,
   recordedSince,
+  latestRun,
 })
+
+const ruleFailureKeys = {
+  required: ['rule_source', 'rule_path', 'rule_id', 'from', 'to'],
+  optional: ['rule_version', 'execution_point'],
+}
+
+/** The ledger takes each parameter once, the rule and the period always, and rejects any other parameter. */
+function ruleFailures(params) {
+  const keys = [...params.keys()]
+  const known = [...ruleFailureKeys.required, ...ruleFailureKeys.optional]
+  const period = reportPeriod(params)
+  if (
+    !period ||
+    keys.length !== new Set(keys).size ||
+    keys.some((key) => !known.includes(key)) ||
+    ruleFailureKeys.required.some((key) => !params.get(key)) ||
+    ruleFailureKeys.optional.some((key) => params.has(key) && !params.get(key))
+  ) {
+    return code(400, 'invalid_query')
+  }
+  const scope = { repositories: selectedRepositories({ all: 'true' }) }
+  return json(200, hookReports.ruleFailures(scope, period, params))
+}
 
 const ruleSelectionKeys = [
   'rule_source',
@@ -876,6 +906,7 @@ export const reportRoutes = new Map([
           )
         : code(400, 'invalid_query'),
   ],
+  ['/v1/rules/failures', ({ searchParams }) => ruleFailures(searchParams)],
   [
     '/v1/reports/hook-friction',
     ({ searchParams }) => scopedReport(searchParams, hookReports.friction),

@@ -1,19 +1,22 @@
 import { html, nothing, type TemplateResult } from 'lit'
 import {
   type HookFrictionReport,
-  type PolicyOwner,
   type RegisteredVersion,
   type RuleEffectivenessReport,
+  type RuleFailureEntry,
+  type RuleFailures,
   report,
 } from '../api/client'
 import { formatValue, type Series } from '../charts'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import { reportDateMarkup } from '../components/pb-date'
+import { repositoryReference } from '../components/repository-reference'
 import '../components/pb-time-series'
 import type { ReadState } from '../keyed-read'
 import { counted } from '../line-breaks'
 import type { PeriodDays } from '../period'
+import { scoped } from '../scope'
 import { percent } from './report-format'
 import { identityKey, type RuleReads, ruleNumbers } from './rule-numbers'
 import { checkpointName } from './repository-sections'
@@ -172,81 +175,6 @@ export async function readRuleEffect(
   }
 }
 
-/** The failures of the version in one organization, as far as its ranking names the version. */
-export type OrganizationFailures =
-  | {
-      owner: PolicyOwner
-      named: true
-      runs: number
-      failed: number
-      couldNotRun: number
-      lastFailure: string | undefined
-    }
-  | { owner: PolicyOwner; named: false; complete: boolean }
-
-function organizationFailures(
-  owner: PolicyOwner,
-  ranked: RuleEffectivenessReport,
-  version: Version,
-): OrganizationFailures {
-  const failed = ranked.failed.entries.filter((entry) =>
-    sameVersion(entry.rule, version),
-  )
-  const passed = ranked.never_failed.entries.filter((entry) =>
-    sameVersion(entry.rule, version),
-  )
-  if (failed.length + passed.length === 0) {
-    return {
-      owner,
-      named: false,
-      complete:
-        ranked.failed.total <= ranked.failed.entries.length &&
-        ranked.never_failed.total <= ranked.never_failed.entries.length,
-    }
-  }
-  const couldNotRun = failed.reduce(
-    (sum, entry) => sum + (entry.errors ?? 0),
-    0,
-  )
-  return {
-    owner,
-    named: true,
-    runs: [...failed, ...passed].reduce((sum, entry) => sum + entry.runs, 0),
-    failed:
-      failed.reduce((sum, entry) => sum + entry.failures, 0) - couldNotRun,
-    couldNotRun,
-    lastFailure: failed
-      .map((entry) => entry.last_failure)
-      .sort()
-      .at(-1),
-  }
-}
-
-/** Reads the ranking of each organization for the period and finds the version in it. */
-export function readOrganizationFailures(
-  owners: readonly PolicyOwner[],
-  period: { from: string; to: string },
-  version: Version,
-  signal: AbortSignal,
-): Promise<OrganizationFailures[]> {
-  return Promise.all(
-    owners.map(async (owner) => {
-      const params = new URLSearchParams({
-        platform: owner.platform,
-        host: owner.host,
-        owner: owner.owner,
-        from: period.from,
-        to: period.to,
-      })
-      return organizationFailures(
-        owner,
-        await report('rule-effectiveness', params, signal),
-        version,
-      )
-    }),
-  )
-}
-
 /** How many of the failures happened at a checkpoint before the push. */
 function caughtBeforePush(checkpoints: readonly CheckpointNumbers[]) {
   return checkpoints
@@ -294,16 +222,21 @@ function numbersSentence(
   period: PeriodDays,
   { runs, failed, couldNotRun, lastFailed }: Totals,
   caught?: number,
+  repositories?: number,
 ): TemplateResult {
   if (runs === 0) {
     return html`It did not run in the last ${counted(period, 'days')}.`
   }
   const notRun =
     couldNotRun > 0 ? ` It could not run ${times(couldNotRun)}.` : ''
+  const where =
+    repositories === undefined
+      ? ''
+      : ` in ${counted(formatValue(repositories), repositories === 1 ? 'repository' : 'repositories')}`
   if (failed === 0 || lastFailed === undefined) {
-    return html`In the last ${counted(period, 'days')} it ran ${times(runs)} and never failed.${notRun}`
+    return html`In the last ${counted(period, 'days')} it ran ${times(runs)}${where} and never failed.${notRun}`
   }
-  return html`In the last ${counted(period, 'days')} it ran ${times(runs)} and failed
+  return html`In the last ${counted(period, 'days')} it ran ${times(runs)}${where} and failed
     ${times(failed)} (${percent(failed / runs)}), last ${reportDateMarkup(lastFailed)}.
     ${caught === undefined ? '' : caughtSentence(failed, caught)}${notRun}`
 }
@@ -341,6 +274,7 @@ export function ruleVerdict(
   state: RuleState,
   period: PeriodDays,
   effect: ReadState<RuleEffect>,
+  failures: ReadState<RuleFailures>,
 ) {
   const pending =
     effect.kind === 'failed'
@@ -352,6 +286,7 @@ export function ruleVerdict(
           period,
           totalsOf(effect.value.checkpoints),
           caughtBeforePush(effect.value.checkpoints),
+          failures.kind === 'loaded' ? failures.value.repositories : undefined,
         )
       : pending
   return html`<p id="verdict" class="verdict">${stateSentences(state)}${numbers}</p>`
@@ -455,80 +390,70 @@ export function effectivenessBlock(
   `
 }
 
-const organizationColumns: DataTableColumn[] = [
-  { key: 'organization', label: 'Organization', share: 28, overflow: 'wrap' },
-  { key: 'runs', label: 'Runs', share: 14, overflow: 'wrap' },
-  { key: 'failed', label: 'Failed', share: 14, overflow: 'wrap' },
-  { key: 'could-not-run', label: 'Could not run', share: 18, overflow: 'wrap' },
-  { key: 'last-failed', label: 'Last failed', share: 26, overflow: 'wrap' },
+const repositoryColumns: DataTableColumn[] = [
+  { key: 'repository', label: 'Repository', share: 26, overflow: 'wrap' },
+  { key: 'failed', label: 'Failed', share: 12, overflow: 'wrap' },
+  { key: 'could-not-run', label: 'Could not run', share: 16, overflow: 'wrap' },
+  { key: 'last-failed', label: 'Last failed', share: 20, overflow: 'wrap' },
+  { key: 'run', label: 'Latest failing run', share: 26, overflow: 'wrap' },
 ]
 
-function organizationLabel(owner: PolicyOwner, owners: readonly PolicyOwner[]) {
-  const clash = owners.filter((other) => other.owner === owner.owner).length > 1
-  return clash ? `${owner.owner} (${owner.host})` : owner.owner
+/** The newest run in which the rule failed, or could not run when it never failed there. */
+function latestRun({
+  failed_attestation,
+  errored_attestation,
+}: RuleFailureEntry) {
+  const id = failed_attestation ?? errored_attestation
+  if (id === null) {
+    return 'Not reported'
+  }
+  return html`<a data-route href=${scoped(`/attestations/${encodeURIComponent(id)}`)}>${
+    failed_attestation ? 'Failed run' : 'Run that could not run the rule'
+  }</a>`
 }
 
-function failingIn(entries: readonly OrganizationFailures[]) {
-  return entries.filter(
-    (entry): entry is Extract<OrganizationFailures, { named: true }> =>
-      entry.named && entry.failed + entry.couldNotRun > 0,
-  )
+function repositoryRow(entry: RuleFailureEntry): DataTableRow {
+  return {
+    key: entry.repository,
+    cells: [
+      repositoryReference(entry.repository),
+      formatValue(entry.failures - entry.errors),
+      formatValue(entry.errors),
+      reportDateMarkup(entry.last_failure_at.slice(0, 10)),
+      latestRun(entry),
+    ],
+  }
 }
 
-function restSentence(entries: readonly OrganizationFailures[], shown: number) {
-  const unknown = entries.filter(
-    (entry) => !(entry.named || entry.complete),
-  ).length
-  const clean = entries.length - shown - unknown
-  return html`${
-    clean > 0
-      ? `${shown === 0 ? `It did not fail in any of the ${counted(formatValue(clean), clean === 1 ? 'organization' : 'organizations')} you can see` : `It did not fail in ${counted(formatValue(clean), clean === 1 ? 'other organization' : 'other organizations')}`}. `
-      : nothing
-  }${
-    unknown > 0
-      ? `In ${counted(formatValue(unknown), unknown === 1 ? 'organization' : 'organizations')} the report holds more rules than it names, and this version is not among them.`
-      : nothing
-  }`
-}
-
-/** Where the shown version fails, by organization, until the ledger names repositories and runs. */
-export function whereItFailsBlock(effect: ReadState<OrganizationFailures[]>) {
-  const intro = html`<p class="muted">The failures by organization in this period. The repositories in which
-    it fails and the failing run in each are named here once the ledger serves them.</p>`
-  if (effect.kind !== 'loaded') {
-    return html`${intro}<p class="muted">${
-      effect.kind === 'failed'
+/** Where the shown version failed in the period: one row per repository with its latest failing run. */
+export function whereItFailsBlock(
+  failures: ReadState<RuleFailures>,
+  period: PeriodDays,
+) {
+  if (failures.kind !== 'loaded') {
+    return html`<p class="muted">${
+      failures.kind === 'failed'
         ? 'Where this version fails could not be read.'
         : 'Loading…'
     }</p>`
   }
-  const owners = effect.value.map((entry) => entry.owner)
-  const failing = failingIn(effect.value)
-  const rows: DataTableRow[] = failing.map((entry) => ({
-    key: `${entry.owner.host}/${entry.owner.owner}`,
-    cells: [
-      organizationLabel(entry.owner, owners),
-      formatValue(entry.runs),
-      formatValue(entry.failed),
-      formatValue(entry.couldNotRun),
-      entry.lastFailure
-        ? reportDateMarkup(entry.lastFailure)
-        : 'Not in this period',
-    ],
-  }))
+  const { entries, total } = failures.value
+  if (entries.length === 0) {
+    return html`<p>It did not fail in any repository you can see in the last
+      ${counted(period, 'days')}.</p>`
+  }
+  const repositories = (count: number) =>
+    counted(formatValue(count), count === 1 ? 'repository' : 'repositories')
   return html`
-    ${intro}
-    ${
-      rows.length > 0
-        ? html`<pb-data-table label="Failures by organization" name="rule-organizations" hide-caption
-          .columns=${organizationColumns} .rows=${rows} row-header-column="0"></pb-data-table>`
-        : nothing
-    }
-    ${
-      effect.value.length === 0
-        ? html`<p>You can see no organization.</p>`
-        : html`<p>${restSentence(effect.value, rows.length)}</p>`
-    }
+    <p class="muted">The repositories in which it failed or could not run in
+      this period, those with the most failures first.${
+        total > entries.length
+          ? ` Shown are ${formatValue(entries.length)} of ${repositories(total)}.`
+          : ''
+      }</p>
+    <pb-data-table label="Failures by repository" name="rule-repositories" hide-caption
+      .columns=${repositoryColumns} .rows=${entries.map(repositoryRow)}
+      row-header-column="0"></pb-data-table>
   `
 }
 

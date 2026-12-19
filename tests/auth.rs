@@ -880,11 +880,11 @@ async fn browser_monitoring_history_preserves_the_ledger_response_and_maps_error
     }
 }
 
-// @verifies REQ-0012, REQ-0013, REQ-0044, REQ-0052.
-#[tokio::test]
-async fn browser_reports_preserve_the_ledger_responses_and_map_errors() {
+/// One example response of each report read and of where a rule failed, with its route and query.
+fn report_examples() -> Vec<(&'static str, &'static str, Value)> {
     const QUERY: &str = "repository=github.com%2Facme%2Fwidget&from=2026-12-01&to=2026-12-01";
     const POINT_QUERY: &str = "repository=github.com%2Facme%2Fwidget&date=2026-12-01";
+    const RULE_QUERY: &str = "rule_source=github.com%2Facme%2Frules&rule_path=rules&rule_id=lint&from=2026-12-01&to=2026-12-01";
     let day = json!({
         "date": "2026-12-01", "without_history": 0,
         "statuses": {"never_integrated": 0, "unknown": 0, "current": 1, "pending": 0, "overdue": 0},
@@ -893,7 +893,7 @@ async fn browser_reports_preserve_the_ledger_responses_and_map_errors() {
         "monitoring": {"lenient": 0, "ignored": 0}
     });
     let set = json!({"source": "github.com/acme/rules", "path": "sets", "id": "baseline"});
-    let reports = [
+    vec![
         (
             "/v1/reports/compliance",
             QUERY,
@@ -952,6 +952,19 @@ async fn browser_reports_preserve_the_ledger_responses_and_map_errors() {
             }),
         ),
         (
+            "/v1/rules/failures",
+            RULE_QUERY,
+            json!({
+                "repositories": 2, "total": 1,
+                "entries": [{
+                    "repository": "github.com/acme/widget", "runs": 4, "failures": 1, "errors": 0,
+                    "last_failure_at": "2026-12-01T10:00:00Z",
+                    "failed_attestation": "0b9b3c1e-5f0a-4c55-9d2a-6f3e8f1a2b3c",
+                    "errored_attestation": null
+                }]
+            }),
+        ),
+        (
             "/v1/reports/hook-friction",
             QUERY,
             json!({
@@ -970,7 +983,13 @@ async fn browser_reports_preserve_the_ledger_responses_and_map_errors() {
                 "by_sender": {"total": 0, "entries": []}
             }),
         ),
-    ];
+    ]
+}
+
+// @verifies REQ-0012, REQ-0013, REQ-0044, REQ-0052, REQ-0076.
+#[tokio::test]
+async fn browser_reports_preserve_the_ledger_responses_and_map_errors() {
+    let reports = report_examples();
     let mut ledger = Router::new();
     for (route, query, body) in &reports {
         let (query, upstream) = (*query, body.to_string());

@@ -152,3 +152,8 @@ contracts:
     document: policy-registration.md
     schema: policy-registration.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0075]
+  - id: CON-0032
+    name: Rule Failures
+    document: rule-failures.md
+    schema: rule-failures.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0066, REQ-0076]
