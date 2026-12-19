@@ -24,14 +24,7 @@ export const reportCases = [
     reportTargets.compliance,
     'pb-report',
     reportEntries,
-    'Scope, period and visible count, the days without history, outcome and status time series and the owner ranking with their tables',
-  ],
-  [
-    'Compliance over time (two owners)',
-    reportTargets.complianceOwners,
-    'pb-report',
-    reportEntries,
-    'A policy scope over two owners with 68 visible repositories',
+    'A policy scope over two owners: scope, period and visible count, the days without history, outcome and status time series and the owner ranking with their tables',
   ],
   [
     'Compliance over time (before history)',
@@ -45,7 +38,7 @@ export const reportCases = [
     reportTargets.complianceInvisible,
     'pb-report',
     reportEntries,
-    'An owner the viewer cannot see: no visible repository and empty results',
+    'A policy the viewer sees no repository of: no visible repository and empty results',
   ],
   [
     'Violation duration',

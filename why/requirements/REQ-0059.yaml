@@ -4,9 +4,10 @@ area: reports
 description: >-
   The Rule effectiveness report answers which rules failed how often at which
   execution point and which never failed, from CON-0028 (ledger:CON-0046),
-  for the scopes the rules page of REQ-0026 does not show: a repository, a
-  policy, a Rule Set, a class or a custom property. An organization, every
-  visible repository and the viewer's own lead to that page under REQ-0063. It
+  for the scopes no page shows: a repository, a policy, a class or a custom
+  property. An organization, every visible repository and the viewer's own
+  lead to the rules page of REQ-0026, and a Rule Set to the block Rules in this
+  version of its page (REQ-0029), under REQ-0063. It
   shows ranked bars of REQ-0051 of the rule versions with the most failures
   at their execution point, each linked to its rule page where it has one,
   the 25 with the most failures; the table "Rules that failed" with Rule,

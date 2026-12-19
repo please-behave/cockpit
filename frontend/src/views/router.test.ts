@@ -611,6 +611,26 @@ test.each([
     `/reports/rule-effectiveness?all=true&from=${daysBefore(10)}&to=${todayUtc()}&rule_source=s&rule_path=p&rule_id=i&rule_version=1.0&execution_point=ci`,
   ],
   [
+    `/reports/compliance?rule_set_source=s&rule_set_path=p&rule_set_id=i&from=${daysBefore(60)}&to=${todayUtc()}`,
+    '/rule-sets/detail?source=s&path=p&id=i&period=90#met-over-time',
+  ],
+  [
+    `/reports/rule-effectiveness?rule_set_source=s&rule_set_path=p&rule_set_id=i&from=${daysBefore(20)}&to=${todayUtc()}`,
+    '/rule-sets/detail?source=s&path=p&id=i#rules-in-version',
+  ],
+  [
+    `/reports/rule-effectiveness?rule_set_source=s&rule_set_path=p&rule_set_id=i&from=${daysBefore(10)}&to=${todayUtc()}&rank=errors`,
+    `/reports/rule-effectiveness?rule_set_source=s&rule_set_path=p&rule_set_id=i&from=${daysBefore(10)}&to=${todayUtc()}&rank=errors`,
+  ],
+  [
+    '/reports/compliance?rule_set_source=s&rule_set_path=p&rule_set_id=i',
+    '/reports/compliance?rule_set_source=s&rule_set_path=p&rule_set_id=i',
+  ],
+  [
+    `/reports/compliance?policy_source=s&policy_path=p&policy_ref=r&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/reports/compliance?policy_source=s&policy_path=p&policy_ref=r&from=${daysBefore(10)}&to=${todayUtc()}`,
+  ],
+  [
     `/reports/violations?platform=github&host=github.com&owner=acme&from=${daysBefore(10)}&to=${todayUtc()}`,
     `/reports/violations?platform=github&host=github.com&owner=acme&from=${daysBefore(10)}&to=${todayUtc()}`,
   ],

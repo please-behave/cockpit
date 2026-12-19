@@ -891,7 +891,7 @@ export const reportRoutes = new Map([
 ])
 
 const ownerQuery = (owner) => new URLSearchParams(owner)
-/** The compliance report of an owner opens the overview, so its report pages take a Rule Set scope. */
+/** The compliance report of an owner opens the overview and of a Rule Set its page, so its report pages take a policy scope. */
 const ruleSetQuery = ({ source, path, id }) =>
   new URLSearchParams({
     rule_set_source: source,
@@ -902,6 +902,10 @@ const policyQuery = new URLSearchParams({
   policy_source: policySource.source,
   policy_path: policySource.path,
   policy_ref: policySource.ref,
+})
+const unknownPolicyQuery = new URLSearchParams({
+  ...Object.fromEntries(policyQuery),
+  policy_path: 'policies/unknown',
 })
 const withPeriod = (query, from, to) => {
   const period = new URLSearchParams(query)
@@ -928,10 +932,9 @@ const withRule = (query, rule) => {
 
 /** Report pages of the preview: typical scopes, an invisible scope, a period before the history and a capped list. */
 export const reportTargets = {
-  compliance: `/reports/compliance?${withPeriod(ruleSetQuery(reportRuleSet), -89, 0)}`,
-  complianceOwners: `/reports/compliance?${withPeriod(policyQuery, -89, 0)}`,
-  complianceBeforeHistory: `/reports/compliance?${withPeriod(ruleSetQuery(reportRuleSet), -120, -historyDaysAgo - 1)}`,
-  complianceInvisible: `/reports/compliance?${withPeriod(ruleSetQuery({ ...reportRuleSet, id: 'unknown' }), -89, 0)}`,
+  compliance: `/reports/compliance?${withPeriod(policyQuery, -89, 0)}`,
+  complianceBeforeHistory: `/reports/compliance?${withPeriod(policyQuery, -120, -historyDaysAgo - 1)}`,
+  complianceInvisible: `/reports/compliance?${withPeriod(unknownPolicyQuery, -89, 0)}`,
   violations: `/reports/violations?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
   violationsCapped: `/reports/violations?${withPeriod(policyQuery, -89, 0)}`,
   exemptions: `/reports/exemptions?${withPeriod(policyQuery, -89, 0)}`,

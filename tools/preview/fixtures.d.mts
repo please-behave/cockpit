@@ -65,7 +65,6 @@ export const reportedRule: {
 }
 export const reportTargets: {
   compliance: string
-  complianceOwners: string
   complianceBeforeHistory: string
   complianceInvisible: string
   violations: string
@@ -175,6 +174,7 @@ export const reviewTargets: {
   ruleArchived: string
   ruleMissing: string
   ruleSet: string
+  ruleSetUnrequired: string
 }
 
 export const fixtureTargets: {

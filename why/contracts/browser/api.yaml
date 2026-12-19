@@ -116,7 +116,7 @@ contracts:
     name: Compliance Over Time Report
     document: reports.md
     schema: compliance-report.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0052, REQ-0053, REQ-0070]
+    requirements: [REQ-0012, REQ-0013, REQ-0029, REQ-0052, REQ-0053, REQ-0070]
   - id: CON-0025
     name: Violation Duration Report
     document: reports.md
@@ -136,7 +136,7 @@ contracts:
     name: Rule Effectiveness Report
     document: reports.md
     schema: rule-effectiveness-report.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0026, REQ-0052, REQ-0059, REQ-0076]
+    requirements: [REQ-0012, REQ-0013, REQ-0026, REQ-0029, REQ-0052, REQ-0059, REQ-0076]
   - id: CON-0029
     name: Hook Friction Report
     document: reports.md

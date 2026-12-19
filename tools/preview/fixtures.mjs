@@ -433,6 +433,7 @@ export const reviewTargets = {
   ruleExternal: `/v1/rules/detail?${new URLSearchParams(identity('checks/external', 'external-source', undefined, 'gitlab.com/please-behave/rules'))}`,
   ruleMissing: `/v1/rules/detail?${new URLSearchParams(missingRule)}`,
   ruleSet: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/baseline', 'baseline'))}`,
+  ruleSetUnrequired: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/markup', 'markup'))}`,
 }
 
 export const fixtureCounts = {

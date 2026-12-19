@@ -3,7 +3,6 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   historyDaysAgo,
   invisibleOwner,
-  reportFixtureCounts,
   reportOwner,
   reportRepository,
   reportRuleSet,
@@ -142,6 +141,15 @@ test('opens the catalog from the Reports navigation segment with a link and ques
       link.getAttribute('href'),
     ]),
   ).toEqual([['rules page', '/rules']])
+  expect(text(effectiveness)).toContain(
+    'those of the rules of one Rule Set on the page of that Rule Set',
+  )
+  const compliance = [...view.shadowRoot!.querySelectorAll('li')].find(
+    (item) => text(item.querySelector('a')) === 'Compliance over time',
+  )!
+  expect(text(compliance.querySelector('p:not(.muted)'))).toBe(
+    'How one Rule Set was met over time is on the page of that Rule Set, which the rules page lists.',
+  )
 })
 
 test('names exactly one complete scope and rejects periods the ledger would refuse', () => {
@@ -256,12 +264,8 @@ test('shows the compliance over time with the outcome and status series, the own
   await vi.waitFor(() =>
     expect(root.querySelector('pb-time-series')).not.toBeNull(),
   )
-  expect(facts(root).Visible).toBe(
-    `${reportFixtureCounts.acmeRepositories} repositories in scope`,
-  )
-  expect(facts(root).Scope).toBe(
-    `Rule Set ${reportRuleSet.id} (${reportRuleSet.source}/${reportRuleSet.path})`,
-  )
+  expect(facts(root).Visible).toBe(`${data.repositories} repositories in scope`)
+  expect(facts(root).Scope).toMatch(/^Policy /u)
 
   const [outcomes, statuses] = [
     ...root.querySelectorAll<TimeSeries>('pb-time-series'),
@@ -808,7 +812,11 @@ test('exports the complete ledger answer with scope, period, generation time, vi
   expect(click).toHaveBeenCalledTimes(1)
   const file = JSON.parse(await saved[0]!.text())
   expect(file.data).toEqual(body(reportTargets.compliance))
-  expect(file.references.owners).toEqual([reportOwner])
+  expect(file.references.owners).toEqual(
+    body<ComplianceReport>(reportTargets.compliance).owners.map(
+      ({ platform, host, owner }) => ({ platform, host, owner }),
+    ),
+  )
 
   const print = vi.spyOn(window, 'print').mockImplementation(() => {})
   printButton!.click()

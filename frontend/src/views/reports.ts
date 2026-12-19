@@ -101,7 +101,14 @@ export class ReportsView extends CockpitView {
             ${
               name === 'rule-effectiveness'
                 ? html`<p>The numbers of every rule for an organization, every repository or
-                  your own are on the <a data-route href=${scoped(routePatterns.rules)}>rules page</a>.</p>`
+                  your own are on the <a data-route href=${scoped(routePatterns.rules)}>rules page</a>,
+                  those of the rules of one Rule Set on the page of that Rule Set.</p>`
+                : ''
+            }
+            ${
+              name === 'compliance'
+                ? html`<p>How one Rule Set was met over time is on the page of that Rule Set,
+                  which the <a data-route href=${scoped(routePatterns.rules)}>rules page</a> lists.</p>`
                 : ''
             }
           </li>`,

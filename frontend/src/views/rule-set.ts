@@ -9,31 +9,34 @@ import {
   ruleSetCompliance,
   type RegisteredRuleSetVersion,
   type RegisteredVersion,
+  report,
+  type RepositoryOverviewEntry,
+  type RuleEffectivenessReport,
   type RuleIdentity,
   type RuleSetCompliance,
 } from '../api/client'
 import {
   dispatchAddedFilter,
-  filterValues,
-  matchesFilter,
-  readFilters,
-  searchTerms,
-  type FilterField,
+  dispatchAddressChange,
 } from '../components/filter-state'
 import '../components/pb-badge'
 import '../components/pb-breadcrumb'
-import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
+import type {
+  DataTableColumn,
+  DataTableOrder,
+  DataTableRow,
+} from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
 import { versionedName } from '../components/pb-rule-set-chip'
 import '../components/pb-section'
-import '../components/pb-status-pill'
+import '../components/pb-period-control'
 import '../components/pb-time'
-import { memberVerification } from '../components/value-explanations'
 import '../components/pb-widget'
-import { repositoryReference } from '../components/repository-reference'
+import { formatValue } from '../charts'
 import { KeyedRead, type ReadState } from '../keyed-read'
+import { defaultPeriod, type PeriodDays, periodOf } from '../period'
 import { compareVersions, newestVersion } from '../version-order'
 import { CockpitView } from './cockpit-view'
 import { knowledgeDocument, knowledgeStyles } from './knowledge'
@@ -50,7 +53,21 @@ import {
   shareOf,
   versionStance,
 } from './rule-set-requirement'
-import { memberRuleColumns, type MemberRuleRow } from './rule-columns'
+import {
+  failedCell,
+  holdingBackNow,
+  type MemberRow,
+  metOverTimeBlock,
+  orderedAddress,
+  repositoryColumns,
+  repositoryFilters,
+  repositoryOrder,
+  repositoryRow,
+  rulesBlock,
+  shownRepositories,
+} from './rule-set-history'
+import { kindLabel } from './rule-numbers'
+import { periodQuery, readTrend, type TrendRead } from './overview-trend'
 import {
   selectedVersion,
   versionSelector,
@@ -78,15 +95,6 @@ interface AdoptionRow extends DataTableRow {
   meeting: number
   holding?: Holding | undefined
 }
-
-interface BindingRow extends DataTableRow {
-  repository: string
-  version: string
-  complete: boolean
-  holding: number
-}
-
-const boundFilter: FilterField = { key: 'bound' }
 
 const text = (value: unknown) =>
   typeof value === 'string' && value ? value : undefined
@@ -143,13 +151,17 @@ function ruleSetKnowledge(knowledge: Record<string, unknown> = {}) {
   ])
 }
 
+type LatestCheck = RepositoryOverviewEntry['latest_check']
+
 const ruleKey = ({ source, path, id }: RuleIdentity) =>
   JSON.stringify([source, path, id])
 
+/** The members of a version with how often each failed in the period and how many repositories each holds back now. */
 function memberRows(
   version: RegisteredRuleSetVersion,
-  rules: Map<string, RegisteredVersion[]>,
-): MemberRuleRow[] {
+  data: RuleSetDetail,
+  effect: ReadState<RuleEffectivenessReport>,
+): MemberRow[] {
   const roles = new Map<string, string>()
   for (const entry of entries(version.knowledge?.rules)) {
     const record = object(entry)
@@ -160,26 +172,33 @@ function memberRows(
     }
   }
   return version.members.flatMap((member) => {
-    const shown = rules
+    const shown = data.rules
       .get(ruleKey(member))
       ?.find((rule) => rule.version === member.version)
     if (!shown) {
       return []
     }
-    const role = roles.get(member.id) ?? ''
+    const name = versionedName(shown.name || shown.id, shown.version)
+    const role = roles.get(member.id) ?? 'Not stated'
+    const owner = shown.owner ?? 'Not stated'
+    const failed = failedCell(effect, member)
+    const holding = holdingBackNow(data.bindings, member)
     return [
       {
         key: JSON.stringify([...JSON.parse(ruleKey(member)), member.version]),
-        shown,
+        name,
         role,
+        failed: failed.value,
+        holding,
+        owner,
         cells: [
-          html`<a data-route href=${scoped(rulePath(member, member.version))}>${versionedName(shown.name || shown.id, shown.version)}</a>${
+          html`<a data-route href=${scoped(rulePath(member, member.version))}>${name}</a>${
             member.enabled ? nothing : html` <span class="meta">Disabled</span>`
-          }`,
-          html`<pb-badge tone=${shown.kind}>${shown.kind}</pb-badge>`,
-          shown.owner ?? '—',
-          shown.description ?? '',
+          }<div>${kindLabel(shown.kind)}</div>`,
           role,
+          failed.text,
+          formatValue(holding),
+          owner,
         ],
       },
     ]
@@ -313,70 +332,6 @@ const adoptionColumns: DataTableColumn<AdoptionRow>[] = [
   },
 ]
 
-function bindingRow(binding: RuleSetCompliance): BindingRow {
-  const { repository, version, complete, registered } = binding
-  const rules = binding.non_passing_members
-  return {
-    key: JSON.stringify([repository, version]),
-    repository,
-    version,
-    complete,
-    holding: rules.length,
-    filters: { bound: { value: version } },
-    cells: [
-      repositoryReference(repository),
-      html`${version}${registered ? nothing : html` <span class="muted">Unregistered</span>`}`,
-      html`<pb-status-pill .status=${complete ? 'Complete' : 'Incomplete'}></pb-status-pill>`,
-      rules.length === 0
-        ? '—'
-        : html`${rules.map(
-            (rule) => html`<div>
-              <a data-route href=${scoped(rulePath(rule, rule.version))}>${versionedName(rule.id, rule.version)}</a>
-              <pb-status-pill .status=${rule.status}></pb-status-pill>
-              ${memberVerification(rule)}
-            </div>`,
-          )}`,
-    ],
-  }
-}
-
-const bindingColumns: DataTableColumn<BindingRow>[] = [
-  {
-    label: 'Repository',
-    share: 30,
-    compare: (a, b) => a.repository.localeCompare(b.repository),
-  },
-  {
-    label: 'Version',
-    share: 16,
-    filterKey: 'bound',
-    compare: (a, b) => compareVersions(a.version, b.version),
-  },
-  {
-    label: 'Outcome',
-    share: 14,
-    sorted: 'ascending',
-    compare: (a, b) => Number(a.complete) - Number(b.complete),
-  },
-  {
-    label: 'Non-passing rules',
-    share: 40,
-    overflow: 'wrap',
-    compare: (a, b) => a.holding - b.holding,
-  },
-]
-
-function matchingBindings(rows: BindingRow[], search: string) {
-  const { query, chips } = readFilters(search, [boundFilter])
-  const bound = filterValues(chips, 'bound')
-  const terms = searchTerms(query)
-  return rows.filter(
-    (row) =>
-      matchesFilter(bound, row.version) &&
-      terms.every((term) => row.repository.toLowerCase().includes(term)),
-  )
-}
-
 /** Whether the registry lists the Rule Set as archived. */
 async function archivedOf(identity: RuleIdentity, signal: AbortSignal) {
   const sets = await readRegistryPages(registeredRuleSets, signal)
@@ -465,14 +420,41 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
   declare query: string
   declare requestedVersion: string | null
   private detail: RuleSetDetail | undefined
+  private readonly overview = new KeyedRead<RepositoryOverviewEntry[]>(this)
   private readonly requirements = new KeyedRead<SetRequirement[]>(this)
   private readonly lagging = new KeyedRead<Lagging[]>(this)
+  private readonly effect = new KeyedRead<RuleEffectivenessReport>(this)
+  private readonly history = new KeyedRead<TrendRead>(this)
 
   constructor() {
     super()
     this.addEventListener('filter-add', (event) =>
-      dispatchAddedFilter(this, this.query, [boundFilter], event),
+      dispatchAddedFilter(this, this.query, repositoryFilters, event),
     )
+    this.addEventListener('order-change', (event) => {
+      const order = (event as CustomEvent<DataTableOrder>).detail
+      dispatchAddressChange(this, orderedAddress(this.query, order))
+    })
+  }
+
+  /** The requirements, failed also when the repositories they are read for could not be read. */
+  private get requirementState(): ReadState<SetRequirement[]> {
+    const overview = this.overview.state
+    return overview.kind === 'failed' ? overview : this.requirements.state
+  }
+
+  private get period(): PeriodDays {
+    return periodOf(new URLSearchParams(this.query ?? '').get('period'))
+  }
+
+  private readonly choosePeriod = (event: Event) => {
+    const params = new URLSearchParams(this.query ?? '')
+    const period = (event as CustomEvent<PeriodDays>).detail
+    params.delete('period')
+    if (period !== defaultPeriod) {
+      params.set('period', String(period))
+    }
+    dispatchAddressChange(this, `?${params}`)
   }
 
   protected override async read(signal: AbortSignal): Promise<RuleSetDetail> {
@@ -507,16 +489,39 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
   /** Reads the requirements of the Rule Set, then the repositories behind them, once the Rule Set is read. */
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    const { detail } = this
+    const { detail, period } = this
     const [first] = detail?.versions ?? []
-    this.requirements.follow(
+    this.overview.follow(
       first ? this.search : undefined,
+      async (signal) => (await repositoryOverview(signal)).repositories,
+    )
+    const overview = this.overview.state
+    this.requirements.follow(
+      first && overview.kind === 'loaded' ? this.search : undefined,
       async (signal) => {
-        const overview = await repositoryOverview(signal)
-        const owners = ownersInScope(overview.repositories, { mine: false })
+        const owners = ownersInScope(
+          overview.kind === 'loaded' ? overview.value : [],
+          { mine: false },
+        )
         const read = await readClasses(owners, signal)
         return first ? setRequirements(first, read) : []
       },
+    )
+    const scope = first
+      ? new URLSearchParams({
+          rule_set_source: first.source,
+          rule_set_path: first.path,
+          rule_set_id: first.id,
+        }).toString()
+      : ''
+    const { params, to } = periodQuery(scope, period)
+    this.effect.follow(
+      first ? `${scope} ${period} ${to}` : undefined,
+      (signal) => report('rule-effectiveness', params, signal),
+    )
+    this.history.follow(
+      first ? `${scope} ${period} ${to}` : undefined,
+      (signal) => readTrend(scope, period, signal),
     )
     const { state } = this.requirements
     this.lagging.follow(
@@ -561,59 +566,78 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
         shown: selected.version,
       },
       data.bindings,
-      this.requirements.state,
+      this.requirementState,
     )
   }
 
   private repositories(data: RuleSetDetail) {
-    if (data.bindings.length === 0) {
-      return nothing
-    }
     const bound = [
       ...new Set(data.bindings.map(({ version }) => version)),
     ].sort((a, b) => compareVersions(b, a))
-    const rows = data.bindings
-      .map(bindingRow)
-      .sort(
-        (a, b) =>
-          Number(a.complete) - Number(b.complete) ||
-          a.repository.localeCompare(b.repository) ||
-          compareVersions(b.version, a.version),
-      )
-    const matching = matchingBindings(rows, this.query)
+    const overview = this.overview.state
+    const checks: ReadState<ReadonlyMap<string, LatestCheck>> =
+      overview.kind === 'loaded'
+        ? {
+            kind: 'loaded',
+            value: new Map(
+              overview.value.map((entry) => [
+                entry.repository,
+                entry.latest_check,
+              ]),
+            ),
+          }
+        : overview
+    const rows = shownRepositories(
+      data.bindings.map((binding) => repositoryRow(binding, checks)),
+      this.query,
+    )
+    const [bindingFilter, passedFilter] = repositoryFilters
     return html`
       <section aria-labelledby="repositories">
-        <pb-section><h2 slot="heading" id="repositories">Repositories at check</h2></pb-section>
-        <pb-filter-bar label="Search and filter repositories" .fields=${[{ ...boundFilter, values: bound }]}
-          .search=${this.query}></pb-filter-bar>
+        <h2 id="repositories">Repositories</h2>
         ${
-          matching.length > 0
-            ? html`<pb-data-table label="Repositories at check" hide-caption name="rule-set-repositories"
-              .columns=${bindingColumns} .rows=${matching} row-header-column="0"></pb-data-table>`
-            : html`<pb-empty-state heading="No matching repositories"
-              message="Try changing the filters."></pb-empty-state>`
+          data.bindings.length === 0
+            ? html`<p>No repository uses this Rule Set in its latest CI run.</p>`
+            : html`<pb-filter-bar label="Search and filter repositories"
+                .fields=${[{ ...bindingFilter, values: bound }, passedFilter]}
+                .search=${this.query}></pb-filter-bar>
+              ${
+                rows.length > 0
+                  ? html`<pb-data-table label="Repositories" hide-caption name="rule-set-repositories"
+                    addressed-order .order=${repositoryOrder(this.query)}
+                    .columns=${repositoryColumns} .rows=${rows} row-header-column="0"></pb-data-table>`
+                  : html`<pb-empty-state heading="No matching repositories"
+                    message="Try changing the filters."></pb-empty-state>`
+              }`
         }
       </section>`
   }
 
+  /** The stage dates of the requirements that started, as markers of the history. */
+  private markers() {
+    const { state } = this.requirements
+    return state.kind === 'loaded'
+      ? state.value.flatMap(({ assignment }) =>
+          assignment.stage
+            ? [
+                {
+                  date: assignment.stage.date,
+                  label: `${assignment.set.id} ${assignment.stage.minimum_version}`,
+                },
+              ]
+            : [],
+        )
+      : []
+  }
+
   private version(data: RuleSetDetail, selected: RegisteredRuleSetVersion) {
     const latest = selected === newestVersion(data.versions)
-    const members = memberRows(selected, data.rules)
     return html`
       ${versionSelector(this, data.versions, selected)}
       <pb-widget .heading=${`Version ${selected.version}`} ?accent=${latest}>
         ${latest ? html`<pb-badge slot="metadata">Latest</pb-badge>` : nothing}
         <span slot="metadata" class="meta">Registered <pb-time .value=${selected.registered_at}></pb-time></span>
-        <article>
-          <h3>Members</h3>
-          ${
-            members.length > 0
-              ? html`<pb-data-table label="Member rules" hide-caption name="rule-set-members"
-                .columns=${memberRuleColumns} row-header-column="0" .rows=${members}></pb-data-table>`
-              : html`<p>No member rules are registered for this version.</p>`
-          }
-          ${ruleSetKnowledge(selected.knowledge)}
-        </article>
+        <article>${ruleSetKnowledge(selected.knowledge)}</article>
       </pb-widget>`
   }
 
@@ -631,11 +655,17 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
             : nothing
         }
         ${this.verdict(data, selected)}
-        ${adoptionSection(data, selected, this.requirements.state)}
-        ${lagBlock(this.requirements.state, this.lagging.state)}
-        ${requiredByBlock(this.requirements.state)}
+        ${adoptionSection(data, selected, this.requirementState)}
+        ${lagBlock(this.requirementState, this.lagging.state)}
+        ${requiredByBlock(this.requirementState)}
+        <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+        ${rulesBlock(memberRows(selected, data, this.effect.state), this.period, this.effect.state)}
         ${this.repositories(data)}
-        ${this.version(data, selected)}
+        ${metOverTimeBlock(this.history.state, this.markers(), this.history.retry)}
+        <section aria-labelledby="published">
+          <h2 id="published">Why it exists and published versions</h2>
+          ${this.version(data, selected)}
+        </section>
       `
           : nothing
       }

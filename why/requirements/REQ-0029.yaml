@@ -69,33 +69,72 @@ description: >-
   that no policy of the visible organizations requires it.
 
 
-  Repositories follow in one table of every current binding, whichever version
-  is selected: the repository reference of REQ-0017, the bound version,
-  Complete or Incomplete under REQ-0016, and each non-passing rule with its
-  status and a link labeled "Name · version" to the registered rule
-  version. A passing member that is unverified (why:DEC-0051) also carries the
-  Unverified label of REQ-0024 with its reason, unregistered or mismatch. Incomplete repositories come first. The table can be sorted under
-  REQ-0018 and offers the shared filter bar of REQ-0036 with a repository
-  search and the bound version as a filter key. Filters narrow this table only.
+  A period control of REQ-0072 with 30, 90 and 400 days follows; its value is
+  the period parameter of the address and applies to Rules in this version and
+  Met over time.
 
 
-  Members and knowledge of the selected version come last. When several
-  versions are registered, a native Version dropdown in descending numeric
-  order marks the newest as Latest; the version query parameter selects the
-  version on open, and selecting a version replaces the current history entry.
-  The Members table shows the rule columns of the Rules view with the
-  member's role when known and links every member to that rule's registered
-  version. It can be sorted under REQ-0018. The knowledge, including purpose,
-  audience, commonality, admission criteria and reasons for its execution
-  points, uses the presentation of the knowledge on the rule detail. Missing
-  or unfamiliar knowledge fields do not prevent the page from rendering.
+  Rules in this version lists the members of the selected version: the rule
+  as "Name · version" linked to that registered rule version (marked Disabled
+  when disabled), its kind with its weight ("check · deterministic" or
+  "review · judged by a model"), its role from the knowledge or "Not stated",
+  Failed, Holds back now and its owner or "Not stated". Failed sums the
+  failures (FAIL or ERROR) of every version of the rule in the rule
+  effectiveness report of CON-0028 with the Rule Set scope over the period;
+  it reads 0 for a rule that ran and never failed, "No run" for one that did
+  not run, "Not among the reported" when the report names fewer rules than it
+  counts, and "Unknown" when the report could not be read. Holds back now
+  counts the repositories of CON-0008 whose entry names the rule among its
+  non-passing members, which includes an unverified pass. The table is sorted
+  by Holds back now, most first, and can be sorted under REQ-0018.
+
+
+  Repositories lists every current binding of CON-0008, whichever version is
+  selected: the repository reference of REQ-0017, the version in use as "Uses
+  2.1" (with Unregistered for a version that is not registered), "Passed in
+  full" or "Not passed in full" with each non-passing rule, its status and a
+  link labeled "Name · version" to the registered rule version, and the latest
+  CI run of the repository from CON-0014 as a link to its attestation with
+  its age, or "Not in your repository list". A passing member that is
+  unverified (why:DEC-0051) also carries the Unverified label of REQ-0024 with
+  its reason, unregistered or mismatch. The list holds its complete data set:
+  it sorts on every column with the order in the address (sort and dir,
+  REQ-0018), by default the repositories that did not pass in full first, and
+  offers the shared filter bar of REQ-0036 with a repository search and the
+  version in use (bound) and Passed in full or Not passed in full (passed) as
+  filter keys. Filters narrow this list only.
+
+
+  Met over time reads the compliance report of CON-0024 with the Rule Set
+  scope over the period, through the cache of REQ-0066 and apart from the
+  rest of the page, and shows the outcomes of the requirement per day as the
+  stacked time series of REQ-0051 with its folded table, from the first
+  recorded day (History starts), with markers on the days on which a
+  requirement in force started, and while fewer than seven days are recorded
+  the numbers of today instead. A Rule Set that was never required of a
+  visible repository (the report counts no repository) shows one sentence
+  saying so instead of a chart. Under a chart one sentence states that the
+  versions in use over time are not recorded as a history yet and that
+  Adoption by version shows today. A failed read offers a retry.
+
+
+  Why it exists and published versions come last. When several versions are
+  registered, a native Version dropdown in descending numeric order marks the
+  newest as Latest; the version query parameter selects the version on open,
+  and selecting a version replaces the current history entry. The knowledge,
+  including purpose, audience, commonality, admission criteria and reasons for
+  its execution points, uses the presentation of the knowledge on the rule
+  detail. Missing or unfamiliar knowledge fields do not prevent the page from
+  rendering.
 rationale: >-
   A Rule Set author sees how widely the set is adopted, in which version, and
   who lags behind (P3-W01, P3-W02, P3-W03); a governance owner sees which
   policies make it binding and how many repositories are ready for an
   upcoming version (P1-W19, P1-W27); a developer sees whether they are ready
-  and what is missing (P2-W22). Then they understand why the set exists and
-  what it contains.
+  and what is missing (P2-W22). A Rule Set author sees which member holds
+  back the most repositories and how often each failed (P3-W04, P3-W05), and
+  how the requirement was met over time (P1-W41, P2-W38). Then they understand
+  why the set exists and what it contains.
 decisions:
   - DEC-0001
   - DEC-0005

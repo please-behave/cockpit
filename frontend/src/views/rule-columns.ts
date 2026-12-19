@@ -21,13 +21,6 @@ const ruleColumn: DataTableColumn<RuleRow> = {
     (a.shown.name || a.shown.id).localeCompare(b.shown.name || b.shown.id) ||
     compareVersions(a.shown.version, b.shown.version),
 }
-const ownerColumn: DataTableColumn<RuleRow> = {
-  label: 'Owner',
-  part: 'rule-owner',
-  share: 20,
-  overflow: 'wrap',
-  compare: (a, b) => (a.shown.owner ?? '').localeCompare(b.shown.owner ?? ''),
-}
 const descriptionColumn: DataTableColumn<RuleRow> = {
   label: 'Description',
   part: 'rule-description',
@@ -66,20 +59,3 @@ export function localRuleRow(rule: RegisteredRule): LocalRuleRow {
     ],
   }
 }
-
-export type MemberRuleRow = RuleRow & { role: string }
-
-/** The rule columns of the Rules view, with the role in place of the Rule Sets. */
-export const memberRuleColumns: readonly DataTableColumn<MemberRuleRow>[] = [
-  { ...ruleColumn, share: 25 },
-  kindColumn,
-  { ...ownerColumn, share: 15 },
-  { ...descriptionColumn, share: 26 },
-  {
-    label: 'Role',
-    part: 'member-role',
-    share: 25,
-    overflow: 'wrap',
-    compare: (a, b) => a.role.localeCompare(b.role),
-  },
-]

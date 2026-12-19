@@ -6,7 +6,7 @@ description: >-
   catalog at /reports. It stays until the reports are shown with their objects
   (why:DEC-0052). The catalog lists the reports of why:DEC-0048 that the
   cockpit shows, Compliance over time, Violation duration, Exemptions, Rule
-  effectiveness, Hook friction, Hook coverage and Point in time, each as a link to its page with the question it answers; Hook friction and Hook coverage link the page of REQ-0074. Exemptions adds that the exemptions of one organization are on its policies page (REQ-0075) and links the organizations page that leads there. Rule effectiveness adds that the numbers of every rule for an organization, every repository or the viewer's own are on the rules page (REQ-0026) and links it.
+  effectiveness, Hook friction, Hook coverage and Point in time, each as a link to its page with the question it answers; Hook friction and Hook coverage link the page of REQ-0074. Exemptions adds that the exemptions of one organization are on its policies page (REQ-0075) and links the organizations page that leads there. Rule effectiveness adds that the numbers of every rule for an organization, every repository or the viewer's own are on the rules page (REQ-0026), which it links, and those of the rules of one Rule Set on the page of that Rule Set (REQ-0029). Compliance over time adds that how one Rule Set was met over time is on the page of that Rule Set, which the rules page lists, and links the rules page.
   Each report page states its question and offers a form. The point in time
   takes a repository and a day, by default today. The other reports take a
   scope and a period: Scope is Owner, Repository, Policy or Rule Set; an owner

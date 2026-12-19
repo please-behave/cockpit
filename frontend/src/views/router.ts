@@ -615,8 +615,15 @@ export function routeFor(location: string): Route {
   )
 }
 
-/** Page filters of the Rule Set detail; they are not part of its identity. */
-export const ruleSetFilterKeys = ['q', 'bound']
+/** Page filters, order and period of the Rule Set detail; they are not part of its identity. */
+export const ruleSetFilterKeys = [
+  'q',
+  'bound',
+  'passed',
+  'sort',
+  'dir',
+  'period',
+]
 
 export function rulePath(identity: RuleIdentity, version?: string): string {
   return registryPath('/rules/detail', identity, version)
@@ -851,15 +858,60 @@ function rulesReplacement(params: URLSearchParams, today: string) {
   return `${routePatterns.rules}?${query}`
 }
 
+const ruleSetScopeKeys = ['rule_set_source', 'rule_set_path', 'rule_set_id']
+
+/**
+ * The Rule Set page at one of its blocks for a report whose scope is exactly one Rule Set and a
+ * period, with the period that covers the report's dates; undefined for any other address.
+ */
+function ruleSetReplacement(
+  params: URLSearchParams,
+  today: string,
+  block: string,
+) {
+  const from = params.get('from')
+  const to = params.get('to')
+  const keys = [...ruleSetScopeKeys, 'from', 'to']
+  if (
+    params.size !== keys.length ||
+    !keys.every((key) => params.getAll(key).length === 1 && params.get(key)) ||
+    !(isCalendarDate(from) && isCalendarDate(to) && from <= to && to <= today)
+  ) {
+    return
+  }
+  const [source = '', path = '', id = ''] = ruleSetScopeKeys.map(
+    (key) => params.get(key) ?? '',
+  )
+  const target = new URL(
+    ruleSetPath({ source, path, id }),
+    'https://cockpit.invalid',
+  )
+  const period = coveringPeriod(from, today)
+  if (period !== defaultPeriod) {
+    target.searchParams.set('period', String(period))
+  }
+  return `${target.pathname}${target.search}#${block}`
+}
+
 /** The pages that replace a report scoped to one organization or the viewer's selection, by report path. */
 const scopedReportReplacements = new Map<
   string,
   (params: URLSearchParams, today: string) => string | undefined
 >([
-  [routePatterns.complianceReport, organizationTrendPath],
+  [
+    routePatterns.complianceReport,
+    (params, today) =>
+      organizationTrendPath(params, today) ??
+      ruleSetReplacement(params, today, 'met-over-time'),
+  ],
   [routePatterns.hookCoverageReport, hookReportReplacement],
   [routePatterns.hookFrictionReport, hookReportReplacement],
-  [routePatterns.ruleEffectivenessReport, rulesReplacement],
+  [
+    routePatterns.ruleEffectivenessReport,
+    (params, today) =>
+      rulesReplacement(params, today) ??
+      ruleSetReplacement(params, today, 'rules-in-version'),
+  ],
 ])
 
 function replacedReportAddress(url: URL): boolean {

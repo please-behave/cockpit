@@ -241,7 +241,14 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
   expect(view.textContent).toContain(`Description ${markup}`)
   expect(
     [...view.querySelectorAll('h2')].map((heading) => heading.textContent),
-  ).toEqual(['Adoption by version', 'Required by', 'Repositories at check'])
+  ).toEqual([
+    'Adoption by version',
+    'Required by',
+    'Rules in this version',
+    'Repositories',
+    'Met over time',
+    'Why it exists and published versions',
+  ])
   expect(view.querySelector('pb-key-value')).toBeNull()
   expect(view.querySelector('pb-widget .binding, .repositories')).toBeNull()
 
@@ -280,20 +287,23 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
 
   const repositories = rows(view, 'rule-set-repositories')
   expect(
-    repositories.map(
-      ({ row }) =>
-        (row.querySelector('pb-status-pill') as unknown as { status: string })
-          .status,
-    ),
-  ).toEqual(['Incomplete', 'Incomplete', 'Incomplete', 'Complete'])
+    repositories.map(({ cells }) => cells[2]?.split(' ').slice(0, 4).join(' ')),
+  ).toEqual([
+    'Not passed in full',
+    'Not passed in full',
+    'Not passed in full',
+    'Passed in full',
+  ])
   expect(repositories.map(({ cells }) => cells[1])).toEqual([
-    '1.2',
-    '1.2',
-    '2.0 Unregistered',
-    '1.10',
+    'Uses 1.2',
+    'Uses 1.2',
+    'Uses 2.0 Unregistered',
+    'Uses 1.10',
   ])
   const unverified = [
-    ...repositories[0]!.row.querySelectorAll<HTMLElement>('td:last-child div'),
+    ...repositories[0]!.row.querySelectorAll<HTMLElement>(
+      'td:nth-child(3) div',
+    ),
   ]
   expect(
     [...unverified[0]!.querySelectorAll<StatusPill>('pb-status-pill')].map(
@@ -316,16 +326,20 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
     ).description,
   ).toBe(verificationExplanations.mismatch)
   expect(
-    repositories[1]!.row.querySelector('td:last-child pb-tooltip'),
+    repositories[1]!.row.querySelector('td:nth-child(3) pb-tooltip'),
   ).toBeNull()
   expect(repositories[1]!.cells[0]).toContain(failing.split('/').at(-1))
-  expect(repositories[1]!.cells[3]).toContain('syntax · 1.1')
+  expect(repositories[1]!.cells[2]).toContain('syntax · 1.1')
   expect(
-    repositories[1]!.row.querySelector('td:last-child pb-status-pill'),
+    repositories[1]!.row.querySelector('td:nth-child(3) pb-status-pill'),
   ).toHaveProperty('status', 'WARN')
   expect(repositories[1]!.row.querySelector('img')).toBeNull()
+  expect(repositories.map(({ cells }) => cells[3])).toEqual(
+    compliance.map(() => 'Not in your repository list'),
+  )
 
-  const members = view.querySelector('article pb-data-table')!.shadowRoot!
+  const members = view.querySelector('pb-data-table[name="rule-set-members"]')!
+    .shadowRoot!
   expect(members.querySelector('img')).toBeNull()
   expect(members.textContent).toContain(`Role ${markup}`)
   expect(members.textContent).toContain(`Owner ${markup}`)
@@ -492,9 +506,10 @@ const verdictOf = (view: ShadowRoot) =>
 async function openSet(
   answer: (url: string) => unknown = () => undefined,
   version = '',
+  rest = '',
 ) {
   const { app, fetch } = open(
-    `/rule-sets/detail?${query}${version ? `&version=${version}` : ''}`,
+    `/rule-sets/detail?${query}${version ? `&version=${version}` : ''}${rest}`,
     answer,
   )
   const view = await detail(app)
@@ -680,5 +695,220 @@ test.each([
         Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
       }
     }
+  },
+)
+
+const dayMs = 86_400_000
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * dayMs).toISOString().slice(0, 10)
+
+const zeroOutcomes = {
+  met: 0,
+  waived: 0,
+  outdated: 0,
+  failing: 0,
+  missing: 0,
+  no_evidence: 0,
+}
+
+/** A compliance report of the Rule Set over the default period, recorded since the given day. */
+function history(repositories: number, recordedSince: string | null) {
+  return {
+    repositories,
+    recorded_since: recordedSince,
+    days: Array.from({ length: 30 }, (_, index) => ({
+      date: daysAgo(29 - index),
+      without_history: 0,
+      statuses: {
+        current: 0,
+        pending: 0,
+        overdue: 0,
+        unknown: 0,
+        never_integrated: 0,
+      },
+      verdicts: { pass: 0, fail: 0, error: 0 },
+      outcomes: { ...zeroOutcomes, met: repositories },
+      monitoring: { lenient: 0, ignored: 0 },
+    })),
+    owners: [],
+  }
+}
+
+const reportOf = (url: string) =>
+  new URL(url, 'https://cockpit.test').pathname.replace('/v1/reports/', '')
+
+/** Answers the reports of the Rule Set page, falling back to the given ledger. */
+function withReports(
+  reports: { effect?: unknown; compliance?: unknown },
+  ledger: (url: string) => unknown = () => undefined,
+) {
+  return (url: string) => {
+    if (url.startsWith('/v1/reports/')) {
+      const name = reportOf(url)
+      const params = new URL(url, 'https://cockpit.test').searchParams
+      expect([
+        params.get('rule_set_source'),
+        params.get('rule_set_path'),
+        params.get('rule_set_id'),
+      ]).toEqual([identity.source, identity.path, identity.id])
+      const answer = name === 'compliance' ? reports.compliance : reports.effect
+      return answer ?? new Response(null, { status: 503 })
+    }
+    return ledger(url)
+  }
+}
+
+const reported = (version: string, failures: number) => ({
+  rule: { source: member.source, path: member.path, id: member.id, version },
+  execution_point: 'check',
+  runs: 10,
+  failures,
+  failure_rate: failures / 10,
+  last_failure: daysAgo(1),
+})
+
+// @verifies REQ-0029.
+test('shows how often each member failed in the period and how many repositories it holds back now', async () => {
+  const { view, fetch } = await openSet(
+    withReports({
+      effect: {
+        failed: { entries: [reported('1.3', 3), reported('1.1', 2)], total: 2 },
+        never_failed: { entries: [], total: 0 },
+      },
+    }),
+  )
+  await vi.waitFor(() =>
+    expect(rows(view, 'rule-set-members')[0]?.cells[2]).toBe('5'),
+  )
+  const holding = compliance.filter(({ non_passing_members }) =>
+    non_passing_members.some(({ id }) => id === member.id),
+  ).length
+  const [row] = rows(view, 'rule-set-members')
+  expect(row!.cells[0]).toContain('check · deterministic')
+  expect(row!.cells[3]).toBe(String(holding))
+  const header = view
+    .querySelector('pb-data-table[name="rule-set-members"]')!
+    .shadowRoot!.querySelector('th[aria-sort="descending"]')
+  expect(header?.textContent).toContain('Holds back now')
+  const periods = fetch.mock.calls
+    .map(([url]) => new URL(url, 'https://cockpit.test'))
+    .filter(({ pathname }) => pathname === '/v1/reports/rule-effectiveness')
+    .map(({ searchParams }) => [
+      searchParams.get('from'),
+      searchParams.get('to'),
+    ])
+  expect(periods).toEqual([[daysAgo(29), daysAgo(0)]])
+})
+
+// @verifies REQ-0029.
+test.each([
+  [
+    'a member that did not run',
+    {
+      failed: { entries: [], total: 0 },
+      never_failed: { entries: [], total: 0 },
+    },
+    'No run',
+  ],
+  [
+    'a member that ran and never failed',
+    {
+      failed: { entries: [], total: 0 },
+      never_failed: { entries: [reported('1.3', 0)], total: 1 },
+    },
+    '0',
+  ],
+  ['a report that could not be read', undefined, 'Unknown'],
+])('states the failures of %s', async (_, effect, failed) => {
+  const { view } = await openSet(withReports({ effect }))
+  await vi.waitFor(() =>
+    expect(rows(view, 'rule-set-members')[0]?.cells[2]).toBe(failed),
+  )
+})
+
+// @verifies REQ-0018, REQ-0029.
+test('sorts and filters the repositories by the address and writes a new order into it', async () => {
+  const { view } = await openSet(
+    withReports({}),
+    '',
+    '&sort=repository&dir=desc&passed=no',
+  )
+  const incomplete = compliance
+    .filter(({ complete }) => !complete)
+    .map(({ repository }) => repository)
+    .sort()
+    .reverse()
+  await vi.waitFor(() =>
+    expect(rows(view, 'rule-set-repositories')).toHaveLength(incomplete.length),
+  )
+  expect(
+    rows(view, 'rule-set-repositories').map(({ cells }) =>
+      cells[0]!.split('/ ').at(-1),
+    ),
+  ).toEqual(incomplete.map((repository) => repository.split('/').at(-1)))
+  const table = view.querySelector(
+    'pb-data-table[name="rule-set-repositories"]',
+  )!
+  const version = [
+    ...table.shadowRoot!.querySelectorAll<HTMLButtonElement>('thead button'),
+  ].find((button) => button.textContent?.includes('Version'))!
+  version.click()
+  await vi.waitFor(() =>
+    expect(new URLSearchParams(window.location.search).get('sort')).toBe(
+      'uses',
+    ),
+  )
+  expect(new URLSearchParams(window.location.search).get('passed')).toBe('no')
+})
+
+// @verifies REQ-0029.
+test('draws how the requirement was met from the first recorded day with the days on which a requirement started', async () => {
+  const { view } = await openSet(
+    withReports(
+      { compliance: history(5, daysAgo(60)) },
+      required({
+        ...requirement,
+        stage: { ...requirement.stage, date: daysAgo(10) },
+      }),
+    ),
+  )
+  const section = () =>
+    view.querySelector('section[aria-labelledby="met-over-time"]')!
+  await vi.waitFor(() =>
+    expect(section().querySelector('pb-time-series')).not.toBeNull(),
+  )
+  const chart = section().querySelector('pb-time-series') as unknown as {
+    markers: string[]
+    start: string
+  }
+  expect(chart.start).toBe(daysAgo(29))
+  expect(section().textContent?.replace(/\s+/gu, ' ')).toContain(
+    'The versions in use over time are not recorded as a history yet; Adoption by version shows today.',
+  )
+  expect(section().textContent).toContain('History starts')
+  await vi.waitFor(() => expect(chart.markers).toEqual([daysAgo(10)]))
+  expect(section().textContent?.replace(/\s+/gu, ' ')).toContain(
+    `Marked days, on which a requirement started: ${identity.id} 1.10 on`,
+  )
+})
+
+// @verifies REQ-0029.
+test.each([
+  [
+    'never required',
+    () => history(0, null),
+    'It was never required of a repository you can see, so there is nothing to show of how it was met.',
+  ],
+  ['young', () => history(2, daysAgo(2)), 'The trend appears from'],
+])(
+  'states the history of a Rule Set that is %s',
+  async (_, recorded, sentence) => {
+    const { view } = await openSet(withReports({ compliance: recorded() }))
+    const section = () =>
+      view.querySelector('section[aria-labelledby="met-over-time"]')!
+    await vi.waitFor(() =>
+      expect(section().textContent?.replace(/\s+/gu, ' ')).toContain(sentence),
+    )
+    expect(section().querySelector('pb-time-series')).toBeNull()
   },
 )

@@ -83,14 +83,24 @@ const repositoriesOf = (count: number) =>
 
 /** The reason that holds back the most repositories that do not meet the requirement, in the display terms. */
 const reasonSentences: [PolicyOutcome, (count: number) => string][] = [
-  ['missing', (count) => `${formatValue(count)} have not adopted it.`],
+  [
+    'missing',
+    (count) => `${counted(formatValue(count), 'have')} not adopted it.`,
+  ],
   [
     'outdated',
-    (count) => `${formatValue(count)} use a version that is too old.`,
+    (count) =>
+      `${counted(formatValue(count), 'use')} a version that is too old.`,
   ],
-  ['failing', (count) => `${formatValue(count)} have not passed it in full.`],
-  ['no_evidence', (count) => `${formatValue(count)} have no CI run.`],
-  ['waived', (count) => `${formatValue(count)} are waived.`],
+  [
+    'failing',
+    (count) => `${counted(formatValue(count), 'have')} not passed it in full.`,
+  ],
+  [
+    'no_evidence',
+    (count) => `${counted(formatValue(count), 'have')} no CI run.`,
+  ],
+  ['waived', (count) => `${counted(formatValue(count), 'are')} waived.`],
 ]
 
 function largestReason(inForce: readonly InForce[]) {
@@ -117,7 +127,7 @@ function requiredSentence(inForce: readonly InForce[]) {
   return html`Required of ${inForce.length > 1 ? 'at least ' : ''}${repositoriesOf(
     repositories,
   )} in version ${minimumOf(inForce)} or newer since ${dateMarkup(since ?? '')}.
-    ${formatValue(met)} meet it.${largestReason(inForce)}`
+    ${counted(formatValue(met), 'meet')} it.${largestReason(inForce)}`
 }
 
 function usedSentence(bindings: readonly RuleSetCompliance[]) {
@@ -130,7 +140,7 @@ function usedSentence(bindings: readonly RuleSetCompliance[]) {
       .filter(({ complete }) => complete)
       .map(({ repository }) => repository),
   )
-  return `Not required yet. Used by ${repositoriesOf(used.size)}, ${formatValue(passed.size)} pass it in full.`
+  return `Not required yet. Used by ${repositoriesOf(used.size)}, ${counted(formatValue(passed.size), 'pass')} it in full.`
 }
 
 /** What the verdict names before the numbers: an archived Rule Set and an older version. */

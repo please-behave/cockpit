@@ -39,7 +39,13 @@ description: >-
   period of REQ-0072 that covers the first day of the report, and without
   parameters to /rules. With a repository, policy, Rule Set, class or custom
   property scope, a rule selection or a ranking it keeps opening the report,
-  since the scope control of /rules offers none of them.
+  since the scope control of /rules offers none of them. /reports/compliance
+  and /reports/rule-effectiveness with exactly the scope of one Rule Set
+  (rule_set_source, rule_set_path, rule_set_id) and a valid period, and no
+  further parameter, lead without a history entry to the Rule Set page of
+  REQ-0029 at its block Met over time (#met-over-time) or Rules in this version
+  (#rules-in-version), with the period of REQ-0072 that covers the first day of
+  the report; with a further parameter they keep opening the report.
   When a
   page request without a live session is redirected to sign-in, the cockpit
   remembers the requested path and query in a sealed cookie that expires with
