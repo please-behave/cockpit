@@ -7,6 +7,7 @@ import {
 } from '../api/client'
 import type { TimeSeries } from '../components/pb-time-series'
 import {
+  acmeRepositories,
   fixtureTargets,
   reportOwner,
   respond,
@@ -15,7 +16,8 @@ import {
 import { periodRange } from '../period'
 import { OverviewView } from './overview'
 import { trendSelection } from './overview-trend'
-import { checkingLabels, outcomeLabels } from './repository-history'
+import { outcomeLabels } from './repository-history'
+import { repositoryStateLabels, stateCounts } from '../repository-state'
 import { routeFor } from './router'
 
 vi.mock(import('../api/client'), async (original) => ({
@@ -107,7 +109,7 @@ test('reads nothing for an organization with owners on several hosts and names t
 })
 
 // @verifies REQ-0019.
-test('draws the required Rule Sets by default and the checking of the repositories on request', async () => {
+test('draws the required Rule Sets by default and the four states of the repositories on request', async () => {
   const requirements = await chartOf(await mount('/overview?mine=0'))
   expect(requirements.heading).toBe('How did the required Rule Sets develop?')
   expect(requirements.stacked).toBe(true)
@@ -136,13 +138,20 @@ test('draws the required Rule Sets by default and the checking of the repositori
   const view = await mount('/overview?mine=0&trend=repositories')
   const repositories = await chartOf(view)
   expect(repositories.heading).toBe(
-    'How did the checking of the repositories develop?',
+    'How did the state of the repositories develop?',
   )
-  expect(repositories.series.map(({ label }) => label)).toEqual(
-    Object.values(checkingLabels).map(([label]) => label),
-  )
+  expect(repositories.series.map(({ label, tone }) => [label, tone])).toEqual([
+    [repositoryStateLabels['in-order'], 'passed'],
+    [repositoryStateLabels['to-fix'], 'failed'],
+    [repositoryStateLabels['not-checked'], 'not-run'],
+    [repositoryStateLabels.exempt, 'allowed'],
+  ])
+  expect(repositories.stacked).toBe(true)
   expect(text(trendOf(view))).toContain(
-    'The four states of a repository are not recorded per day; this view shows whether the latest commit was checked.',
+    'A day shows the state of each repository at its end in UTC; repositories without history on a day are not drawn.',
+  )
+  expect(text(trendOf(view))).not.toMatch(
+    /not recorded per day|latest commit was checked/u,
   )
 })
 
@@ -213,12 +222,43 @@ test('draws the trend of an organization as the reload of its address does, toda
   const again = await chartOf(await mount(address))
   expect(again.series).toEqual(firstSeries)
   const last = data.days.at(-1)!
-  expect(again.series.map(({ values }) => values.at(-1))).toEqual(
-    Object.keys(checkingLabels).map(
-      (state) => last.statuses[state as keyof typeof last.statuses],
+  const counts = stateCounts(
+    overview.repositories.filter((entry) =>
+      acmeRepositories.includes(entry.repository),
     ),
   )
+  expect(last.states).toEqual({
+    in_order: counts['in-order'],
+    to_fix: counts['to-fix'],
+    not_checked: counts['not-checked'],
+    exempt: counts.exempt,
+  })
+  expect(again.series.map(({ values }) => values.at(-1))).toEqual([
+    last.states!.in_order,
+    last.states!.to_fix,
+    last.states!.not_checked,
+    last.states!.exempt,
+  ])
   expect(again.end).toBe(today())
+})
+
+// @verifies REQ-0019.
+test('says that the states are not available and draws nothing for a report without them', async () => {
+  vi.mocked(report).mockImplementation(async (_kind, query) => {
+    const data = fixtureReport(query)
+    return {
+      ...data,
+      days: data.days.map(({ states: _states, ...day }) => day),
+    } as never
+  })
+  const view = await mount('/overview?mine=0&trend=repositories')
+  await vi.waitFor(() =>
+    expect(text(trendOf(view))).toContain(
+      'The states of the repositories are not available for this period.',
+    ),
+  )
+  expect(trendOf(view).querySelector('pb-time-series')).toBeNull()
+  expect(trendOf(view).querySelector('pb-error-state')).toBeNull()
 })
 
 function stubReport(since: string | null) {
@@ -272,6 +312,24 @@ test('lists the numbers of today instead of a history younger than seven days', 
   expect(text(trendOf(view))).toMatch(
     /History starts .*The trend appears from .*; until then today's numbers:/u,
   )
+  document.body.replaceChildren()
+
+  const states = await mount(
+    `/overview?org=${youngOwner.owner}&mine=0&trend=repositories`,
+  )
+  await vi.waitFor(() =>
+    expect(trendOf(states).querySelector('.rows')).not.toBeNull(),
+  )
+  expect(
+    [...trendOf(states).querySelectorAll('.rows > li')].map((item) =>
+      text(item),
+    ),
+  ).toEqual([
+    `In order: ${last.states!.in_order}`,
+    `To fix: ${last.states!.to_fix}`,
+    `Not checked: ${last.states!.not_checked}`,
+    `Exempt: ${last.states!.exempt}`,
+  ])
 })
 
 // @verifies REQ-0019.

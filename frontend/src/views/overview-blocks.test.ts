@@ -61,7 +61,13 @@ const text = (element: Element | null | undefined) =>
 
 function day(
   date: string,
-  counts: { notMet?: number; waived?: number; overdue?: number },
+  counts: {
+    notMet?: number
+    waived?: number
+    overdue?: number
+    lenient?: number
+    states?: { toFix: number; notChecked: number; exempt?: number }
+  },
 ) {
   return {
     date,
@@ -82,7 +88,17 @@ function day(
       missing: 0,
       no_evidence: 0,
     },
-    monitoring: { lenient: 0, ignored: 0 },
+    monitoring: { lenient: counts.lenient ?? 0, ignored: 0 },
+    ...(counts.states
+      ? {
+          states: {
+            in_order: 0,
+            to_fix: counts.states.toFix,
+            not_checked: counts.states.notChecked,
+            exempt: counts.states.exempt ?? 0,
+          },
+        }
+      : {}),
   }
 }
 
@@ -140,6 +156,42 @@ test('words each change against the day a week ago and leaves out a count zero o
 })
 
 // @verifies REQ-0019.
+test('puts the repositories to fix and not checked first, and counts the exempt from the states', () => {
+  const lines = (
+    before: Parameters<typeof day>[1],
+    now: Parameters<typeof day>[1],
+  ) =>
+    [...changes(loaded(before, now)).querySelectorAll('.changes > li')].map(
+      text,
+    )
+  expect(
+    lines(
+      { lenient: 5, states: { toFix: 4, notChecked: 3, exempt: 1 } },
+      { lenient: 5, states: { toFix: 6, notChecked: 1, exempt: 2 } },
+    ),
+  ).toEqual([
+    expect.stringMatching(/^6 repositories to fix, 2 more than on/u),
+    expect.stringMatching(/^1 repository not checked, 2 fewer than on/u),
+    expect.stringMatching(/^2 repositories exempt, 1 more than on/u),
+  ])
+  expect(
+    lines(
+      { states: { toFix: 2, notChecked: 0 } },
+      { states: { toFix: 2, notChecked: 0 } },
+    ),
+  ).toEqual([expect.stringMatching(/^2 repositories to fix, unchanged since/u)])
+  document.body.replaceChildren()
+
+  // Without states on either day the two lines are left out and the exempt count comes from monitoring.
+  expect(
+    lines(
+      { lenient: 1, states: { toFix: 4, notChecked: 3, exempt: 9 } },
+      { lenient: 3 },
+    ),
+  ).toEqual([expect.stringMatching(/^3 repositories exempt, 2 more than on/u)])
+})
+
+// @verifies REQ-0019.
 test('names the day changes appear from while the history has fewer than eight days', () => {
   const container = changes(loaded({ notMet: 1 }, { notMet: 2 }, daysBefore(6)))
   expect(container.querySelector('.changes')).toBeNull()
@@ -187,15 +239,14 @@ test('equals each change line to the difference of the two days in the table of 
   const data = fixtureReport('compliance', query) as ComplianceReport
   const now = data.days.at(-1)!
   const before = data.days.at(-8)!
-  const notMet = (entry: typeof now) =>
-    entry.outcomes.outdated + entry.outcomes.failing + entry.outcomes.missing
   const [first] = [
     ...section(view, 'changes')!.querySelectorAll('.changes > li'),
   ]
-  const difference = notMet(now) - notMet(before)
+  const toFix = (entry: typeof now) => entry.states!.to_fix
+  const difference = toFix(now) - toFix(before)
   expect(text(first)).toMatch(
     new RegExp(
-      `^${notMet(now)} requirements? not met, ${
+      `^${toFix(now)} repositor(y|ies) to fix, ${
         difference === 0
           ? 'unchanged since'
           : `${Math.abs(difference)} ${difference > 0 ? 'more' : 'fewer'} than on`

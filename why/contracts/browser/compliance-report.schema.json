@@ -160,6 +160,35 @@
                 "minimum": 0
               }
             }
+          },
+          "states": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "in_order",
+              "to_fix",
+              "not_checked",
+              "exempt"
+            ],
+            "description": "The repositories with history by their state at the end of the day; absent for policy and Rule Set scopes.",
+            "properties": {
+              "in_order": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "to_fix": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "not_checked": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "exempt": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         }
       }
@@ -331,6 +360,35 @@
                       "minimum": 0
                     },
                     "ignored": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "states": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "in_order",
+                    "to_fix",
+                    "not_checked",
+                    "exempt"
+                  ],
+                  "description": "The repositories with history by their state at the end of the day; absent for policy and Rule Set scopes.",
+                  "properties": {
+                    "in_order": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "to_fix": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "not_checked": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "exempt": {
                       "type": "integer",
                       "minimum": 0
                     }

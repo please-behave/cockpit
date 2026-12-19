@@ -1010,6 +1010,8 @@ export interface ReportDay {
   verdicts: { pass: number; fail: number; error: number }
   outcomes: Record<PolicyOutcome, number>
   monitoring: { lenient: number; ignored: number }
+  /** The repositories with history by their state at the end of the day; absent for policy and Rule Set scopes. */
+  states?: Record<'in_order' | 'to_fix' | 'not_checked' | 'exempt', number>
 }
 
 export interface ComplianceReport {

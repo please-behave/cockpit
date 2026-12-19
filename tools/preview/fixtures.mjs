@@ -98,6 +98,7 @@ export {
   unclassifiedRepository,
   youngHistoryRepository,
   youngOwner,
+  acmeRepositories,
 } from './fixtures/reports.mjs'
 
 const policyFixture = createPolicyFixture()

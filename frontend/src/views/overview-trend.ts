@@ -15,7 +15,8 @@ import { ownerName } from '../components/pb-short-name'
 import type { ReadState } from '../keyed-read'
 import { type PeriodDays, periodRange } from '../period'
 import { organizationOf, type Scope } from '../scope'
-import { checkingLabels, outcomeLabels } from './repository-history'
+import { outcomeLabels } from './repository-history'
+import { repositoryStateLabels } from '../repository-state'
 
 /** The views of the trend; the first is the default and stays out of the address. */
 const trendViews = ['requirements', 'repositories'] as const
@@ -108,18 +109,23 @@ const trendParts: Record<TrendView, readonly TrendPart[]> = {
     value: (day) => day.outcomes[outcome],
   })),
   repositories: (
-    Object.keys(checkingLabels) as RepositoryOverviewEntry['state'][]
-  ).map((state) => ({
+    [
+      ['in-order', 'in_order', 'passed'],
+      ['to-fix', 'to_fix', 'failed'],
+      ['not-checked', 'not_checked', 'not-run'],
+      ['exempt', 'exempt', 'allowed'],
+    ] as const
+  ).map(([state, field, tone]) => ({
     key: state,
-    label: checkingLabels[state][0],
-    tone: checkingLabels[state][1],
-    value: (day) => day.statuses[state],
+    label: repositoryStateLabels[state],
+    tone,
+    value: (day) => day.states?.[field] ?? 0,
   })),
 }
 
 const trendHeadings: Record<TrendView, string> = {
   requirements: 'How did the required Rule Sets develop?',
-  repositories: 'How did the checking of the repositories develop?',
+  repositories: 'How did the state of the repositories develop?',
 }
 
 const trendUnits: Record<TrendView, string> = {
@@ -219,7 +225,7 @@ export class OverviewTrend extends LitElement {
       </div>
       ${
         this.view === 'repositories'
-          ? html`<p class="muted">The four states of a repository are not recorded per day; this view shows whether the latest commit was checked.</p>`
+          ? html`<p class="muted">A day shows the state of each repository at its end in UTC; repositories without history on a day are not drawn.</p>`
           : nothing
       }
       ${this.body()}
@@ -248,6 +254,8 @@ export class OverviewTrend extends LitElement {
   }
 }
 
+const statesUnavailable = html`<p>The states of the repositories are not available for this period.</p>`
+
 /** Today's numbers of a view, for a history too young to draw. */
 function todayValues(data: ComplianceReport, view: TrendView) {
   const today = data.days.at(-1)
@@ -274,12 +282,18 @@ function trendContent(
   }
   const drawnFrom = addDays(since, youngDays - 1)
   if (drawnFrom > to) {
+    if (view === 'repositories' && !data.days.at(-1)?.states) {
+      return statesUnavailable
+    }
     return html`<p>History starts ${reportDateMarkup(since)}. The trend appears
       from ${reportDateMarkup(drawnFrom)}; until then today's numbers:</p>
       ${todayValues(data, view)}`
   }
   const start = since > from ? since : from
   const days = data.days.filter((day) => day.date >= start)
+  if (view === 'repositories' && days.some((day) => !day.states)) {
+    return statesUnavailable
+  }
   const series: Series[] = trendParts[view].map((part) => ({
     key: part.key,
     label: part.label,

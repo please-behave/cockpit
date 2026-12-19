@@ -1,6 +1,7 @@
 import { code, expectedError, json, markup } from './base.mjs'
 import { policySource, requiredSetFixtures } from './policies.mjs'
 import { releaseRepository } from './releases.mjs'
+import { repositoryOverview } from './repositories.mjs'
 import { createHookReports } from './report-hooks.mjs'
 import { identity } from './rules.mjs'
 
@@ -31,7 +32,8 @@ const releaseSet = identity('sets/release', 'release-checks')
 const securitySet = identity('sets/security', 'security')
 const reportPolicy = { ...policySource, version: '1.2' }
 
-const acmeRepositories = [
+/** The repositories of the report owner's scope; every one is also in the repository overview. */
+export const acmeRepositories = [
   'github.com/acme/widget',
   'github.com/acme/gadget',
   'github.com/acme/pending',
@@ -188,8 +190,11 @@ function reportScope(params, periodKeys) {
       },
       policySource,
     )
-      ? { repositories: [...acmeRepositories, ...fleetRepositories] }
-      : { repositories: [] }
+      ? {
+          repositories: [...acmeRepositories, ...fleetRepositories],
+          partial: true,
+        }
+      : { repositories: [], partial: true }
   }
   return matches(
     {
@@ -199,8 +204,8 @@ function reportScope(params, periodKeys) {
     },
     reportRuleSet,
   )
-    ? { repositories: acmeRepositories, set: reportRuleSet }
-    : { repositories: [] }
+    ? { repositories: acmeRepositories, set: reportRuleSet, partial: true }
+    : { repositories: [], partial: true }
 }
 
 const calendarDate = /^\d{4}-\d{2}-\d{2}$/u
@@ -259,7 +264,49 @@ function emptyDay(date) {
       waived: 0,
     },
     monitoring: { lenient: 0, ignored: 0 },
+    states: { in_order: 0, to_fix: 0, not_checked: 0, exempt: 0 },
   }
+}
+
+const unmetOutcomes = new Set(['failing', 'missing', 'outdated'])
+
+/** The state of an overview entry in the order of the cockpit's derivation (REQ-0065), as the ledger counts it today. */
+function currentState(entry) {
+  if (entry.monitoring === 'ignored') {
+    return 'exempt'
+  }
+  if (
+    entry.policy?.reasons.some((reason) => unmetOutcomes.has(reason.outcome)) ||
+    ['FAIL', 'ERROR'].includes(entry.latest_check?.overall)
+  ) {
+    return 'to_fix'
+  }
+  if (['never_integrated', 'unknown'].includes(entry.state)) {
+    return 'not_checked'
+  }
+  if (entry.state === 'overdue') {
+    return entry.monitoring === 'lenient' ? 'exempt' : 'not_checked'
+  }
+  return 'in_order'
+}
+
+const currentStates = new Map(
+  repositoryOverview.repositories
+    .filter((entry) => !entry.archived)
+    .map((entry) => [entry.repository, currentState(entry)]),
+)
+
+/** The state of a past day from the seeded status and outcomes of that day. */
+function pastState(repository, status, unmet) {
+  if (repository.endsWith('policy-lenient') && status === 'overdue') {
+    return 'exempt'
+  }
+  if (unmet) {
+    return 'to_fix'
+  }
+  return ['overdue', 'unknown', 'never_integrated'].includes(status)
+    ? 'not_checked'
+    : 'in_order'
 }
 
 /** The counts of one day: each repository changes state about once a week and has two required Rule Sets. */
@@ -278,12 +325,20 @@ function complianceDay(date, repositories, onlySet) {
     if (state === 'current') {
       entry.verdicts[seed % 5 === 0 ? 'fail' : 'pass'] += 1
     }
+    let unmet = false
     for (let set = 0; set < (onlySet ? 1 : 2); set += 1) {
-      entry.outcomes[outcomes[(seed + set * 3 + week) % outcomes.length]] += 1
+      const outcome = outcomes[(seed + set * 3 + week) % outcomes.length]
+      entry.outcomes[outcome] += 1
+      unmet ||= unmetOutcomes.has(outcome)
     }
     if (repository.endsWith('policy-lenient')) {
       entry.monitoring.lenient += 1
     }
+    const today = date === dateOf(startOfToday())
+    entry.states[
+      (today && currentStates.get(repository)) ||
+        pastState(repository, state, unmet)
+    ] += 1
   }
   return entry
 }
@@ -301,6 +356,16 @@ const ownerOf = (repository) => {
   return { platform: 'github', host, owner }
 }
 
+/** The ledger counts the four states only for a scope that is a set of repositories. */
+function scopeDay(date, repositories, scope) {
+  const { states: counts, ...rest } = complianceDay(
+    date,
+    repositories,
+    scope.set,
+  )
+  return scope.partial ? rest : { ...rest, states: counts }
+}
+
 function complianceReport(scope, period) {
   const dates = periodDates(period)
   const owners = new Map()
@@ -315,13 +380,11 @@ function complianceReport(scope, period) {
   return {
     repositories: scope.repositories.length,
     recorded_since: recordedSince(scope.repositories),
-    days: dates.map((date) =>
-      complianceDay(date, scope.repositories, scope.set),
-    ),
+    days: dates.map((date) => scopeDay(date, scope.repositories, scope)),
     owners: [...owners.values()].map(({ owner, repositories }) => ({
       ...owner,
       repositories: repositories.length,
-      days: dates.map((date) => complianceDay(date, repositories, scope.set)),
+      days: dates.map((date) => scopeDay(date, repositories, scope)),
     })),
   }
 }

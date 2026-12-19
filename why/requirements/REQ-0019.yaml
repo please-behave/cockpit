@@ -30,18 +30,22 @@ description: >-
   list of REQ-0039 with s set to its state and the scope, and its accessible
   name states the count and the state; zero is the muted digit 0 without a
   link. The verdict and the four numbers come from the same counts. Once the
-  history reaches back a week, the verdict adds the first line of What
-  changed as a sentence, as in "14 requirements not met, 3 more than a week
-  ago."
+  history reaches back a week, the verdict adds the line of What changed for
+  the requirements not met as a sentence, as in "14 requirements not met, 3
+  more than a week ago."
 
   What changed follows the four numbers. From the compliance read of the
   trend it compares today with the day seven days before in one line each for
-  the requirements not met (outdated, failing and missing), the requirements
-  without a CI run, the requirements waived, the repositories never set up,
-  the repositories not checked for too long and the repositories exempt
-  (lenient and ignored), as in "14 requirements not met, 3 more than on
+  the repositories to fix and the repositories not checked from the four
+  states per day, the requirements not met (outdated, failing and missing),
+  the requirements without a CI run, the requirements waived, the
+  repositories never set up, the repositories not checked for too long and
+  the repositories exempt, as in "14 requirements not met, 3 more than on
   11 December 2026", "2 fewer than" or "unchanged since"; a line whose count
-  is zero on both days is left out. The numbers are plain text, and one
+  is zero on both days is left out. The exempt repositories are the state
+  Exempt of both days; when either day carries no states, the lines of the
+  repositories to fix and not checked are left out and the exempt
+  repositories are those monitored leniently or ignored. The numbers are plain text, and one
   sentence says that the repositories behind a change are not named yet.
   While the history has fewer than eight recorded days, one line says from
   which day changes appear.
@@ -87,13 +91,15 @@ description: >-
   written, and repositories. Requirements draws a stacked time series of the
   required Rule Sets per day by outcome, Met, Waived, Version too old, Not
   passed in full, Not adopted and No CI run, titled "How did the required Rule
-  Sets develop?". Repositories draws the repositories per day by whether the
-  latest commit was checked, Latest commit checked, Check pending, Not checked
-  for too long, Never set up and Unknown, titled "How did the checking of the
-  repositories develop?", with a definition line that the four states of a
-  repository are not recorded per day and that this view shows whether the
-  latest commit was checked. Repositories without history on a day are not
-  drawn. Each chart is a time series of REQ-0051 with its table. Under it
+  Sets develop?". Repositories draws a stacked time series of the
+  repositories per day by their state of REQ-0065 at the end of the day, from
+  the states of the report: In order, To fix, Not checked and Exempt, in the
+  words and tones of the four numbers, titled "How did the state of the
+  repositories develop?", with a definition line that a day shows the state
+  of each repository at its end in UTC and that repositories without history
+  on a day are not drawn. When a day of the drawn period carries no states,
+  the view says in one sentence that the states of the repositories are not
+  available for this period and draws nothing. Each chart is a time series of REQ-0051 with its table. Under it
   "History starts" names recorded_since, and nothing is drawn before that
   day; with recorded_since null one sentence says that nothing is recorded
   for the scope. When fewer than seven days lie between recorded_since and

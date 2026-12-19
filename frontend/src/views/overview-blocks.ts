@@ -44,15 +44,32 @@ const addDays = (date: string, days: number) =>
 interface Measure {
   one: string
   many: string
-  value: (day: ReportDay) => number
+  /** The count of a day; with `states` from the four states of both compared days, else undefined where it needs them. */
+  value: (day: ReportDay, states: boolean) => number | undefined
 }
 
 const notMet = (day: ReportDay) =>
   day.outcomes.outdated + day.outcomes.failing + day.outcomes.missing
 
-/** The counts of What changed in their order; the first also words the change of the verdict. */
+const notMetMeasure: Measure = {
+  one: 'requirement not met',
+  many: 'requirements not met',
+  value: notMet,
+}
+
+/** The counts of What changed in their order. */
 const measures: readonly Measure[] = [
-  { one: 'requirement not met', many: 'requirements not met', value: notMet },
+  {
+    one: 'repository to fix',
+    many: 'repositories to fix',
+    value: (day, states) => (states ? day.states?.to_fix : undefined),
+  },
+  {
+    one: 'repository not checked',
+    many: 'repositories not checked',
+    value: (day, states) => (states ? day.states?.not_checked : undefined),
+  },
+  notMetMeasure,
   {
     one: 'requirement without a CI run',
     many: 'requirements without a CI run',
@@ -76,7 +93,9 @@ const measures: readonly Measure[] = [
   {
     one: 'repository exempt',
     many: 'repositories exempt',
-    value: (day) => day.monitoring.lenient + day.monitoring.ignored,
+    value: (day, states) =>
+      (states ? day.states?.exempt : undefined) ??
+      day.monitoring.lenient + day.monitoring.ignored,
   },
 ]
 
@@ -104,22 +123,21 @@ function comparedDays(data: ComplianceReport) {
     : undefined
 }
 
-/** The sentence the verdict gains from the first count of What changed. */
+/** The sentence the verdict gains from the requirements not met of What changed. */
 export function verdictChange(state: ReadState<TrendRead>) {
   if (state.kind !== 'loaded') {
     return nothing
   }
   const days = comparedDays(state.value.report)
-  const [first] = measures
-  if (!(days && first)) {
+  if (!days) {
     return nothing
   }
-  const now = first.value(days.today)
-  const before = first.value(days.before)
+  const now = notMet(days.today)
+  const before = notMet(days.before)
   if (now === 0 && before === 0) {
     return nothing
   }
-  return html` ${counted(now, now === 1 ? first.one : first.many)}, ${difference(now, before, 'a week ago')}.`
+  return html` ${counted(now, now === 1 ? notMetMeasure.one : notMetMeasure.many)}, ${difference(now, before, 'a week ago')}.`
 }
 
 function changeLines(data: ComplianceReport) {
@@ -131,10 +149,13 @@ function changeLines(data: ComplianceReport) {
   if (!days) {
     return html`<p>Changes appear from ${reportDateMarkup(addDays(since, changeDays))}.</p>`
   }
+  const states = Boolean(days.today.states && days.before.states)
   const lines = measures.flatMap((measure) => {
-    const now = measure.value(days.today)
-    const before = measure.value(days.before)
-    return now === 0 && before === 0
+    const now = measure.value(days.today, states)
+    const before = measure.value(days.before, states)
+    return now === undefined ||
+      before === undefined ||
+      (now === 0 && before === 0)
       ? []
       : [
           html`<li>${counted(now, now === 1 ? measure.one : measure.many)}, ${difference(
