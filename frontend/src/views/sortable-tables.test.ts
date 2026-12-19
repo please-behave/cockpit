@@ -52,7 +52,7 @@ const complete: [string, string, string?][] = [
   [
     `/repositories/detail${reviewTargets.repositoryPoints}`,
     'pb-repository',
-    'repository-execution-points',
+    'repository-checkpoints',
   ],
 ]
 
@@ -72,7 +72,7 @@ test('sorting the execution point overview keeps every group in lifecycle order'
   const table = await tableAt(
     `/repositories/detail${reviewTargets.repositoryPoints}`,
     'pb-repository',
-    'repository-execution-points',
+    'repository-checkpoints',
   )
   const groups = () =>
     [...table.shadowRoot!.querySelectorAll('tbody')].map((group) => [

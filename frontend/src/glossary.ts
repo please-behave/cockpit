@@ -144,6 +144,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Passed in full',
     product: 'complete',
+    previously: 'Completed',
     meaning: 'Every rule of the Rule Set has a verified pass in the run.',
   },
   {
@@ -243,7 +244,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Local rules',
     meaning:
-      'Rules defined in the repository itself. They do not count for a requirement.',
+      'Rules defined in the repository itself, listed on its page as its rules of its own. They do not count for a requirement.',
   },
   {
     term: 'Unassigned',

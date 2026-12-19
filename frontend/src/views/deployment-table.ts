@@ -240,10 +240,15 @@ export function groupedDeploymentTable(
     row-header-column="0"></pb-data-table>`
 }
 
+/** The repository page names the sender in the words of its rebuilt sections; the deployment list keeps its own until it is rebuilt. */
+const repositoryColumns = columns.target.map((column) =>
+  column.label === 'Sender' ? { ...column, label: 'Reported by' } : column,
+)
+
 export function repositoryDeploymentTable(
   entries: readonly Deployment[],
   muted: (entry: Deployment) => boolean = () => false,
 ) {
-  return html`<pb-data-table label="Current deployments" name="deployments-target" hide-caption .columns=${columns.target}
+  return html`<pb-data-table label="Current deployments" name="deployments-target" hide-caption .columns=${repositoryColumns}
     .rows=${entries.map((entry) => ({ ...deploymentRow(entry, 'target'), muted: muted(entry) }))} row-header-column="0"></pb-data-table>`
 }

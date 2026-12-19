@@ -38,7 +38,6 @@ import { disclosureStyles, iconControlStyles } from '../styles/controls'
 import { dialogStyles } from '../styles/dialog'
 import '../components/pb-relative-time'
 import '../components/pb-time'
-import '../components/pb-widget'
 import { anchorOf } from '../glossary'
 import {
   compareText,
@@ -59,9 +58,9 @@ import { repositoryVerdict } from './repository-verdict'
 import { todayUtc } from './report-request'
 import { repositoryPath, routePatterns } from './router'
 import {
-  card,
-  executionPoints,
-  recentAttestations,
+  checkpoints,
+  latestRuns,
+  part,
   seeAll,
   visibleRows,
 } from './repository-sections'
@@ -131,7 +130,7 @@ function releaseHistory(entries: ReleaseSummary[], repository: string) {
     ? html`${releaseTable(entries.slice(0, visibleRows), 'Release history')}
       ${
         entries.length > visibleRows
-          ? seeAll('See all releases', '/releases', repository)
+          ? seeAll('All releases of this repository', '/releases', repository)
           : nothing
       }`
     : undefined
@@ -184,21 +183,15 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     css`
     @layer components {
       .canonical { margin: 0; overflow-wrap: anywhere; }
-      .cards {
+      .sections {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        align-items: start;
-        gap: var(--space-4);
+        gap: var(--space-6);
         margin-block-start: var(--space-6);
       }
-      h2 { margin-block: 0 var(--space-2); }
-      .cards > * { grid-column: 1 / -1; }
-      @media (min-width: 80rem) {
-        .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-        .cards > .half { grid-column: span 3; }
-        .cards > .third { grid-column: span 2; }
-        .cards > .two-thirds { grid-column: span 4; }
-      }
+      .sections > section, .part { display: grid; gap: var(--space-3); min-inline-size: 0; }
+      .sections > section > :is(p, h2), .part > :is(p, h3) { margin: 0; }
+      .sections > section > .part { margin-block-start: var(--space-3); }
       .headline {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto auto;
@@ -219,8 +212,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         max-inline-size: var(--measure-prose);
       }
       .verdict > p { margin: 0; }
-      #requirements { display: grid; gap: var(--space-3); min-inline-size: 0; }
-      #requirements > :is(p, h2, h3) { margin: 0; }
       #requirements > h3 { margin-block-start: var(--space-3); }
       @media (min-width: 64rem) {
         .headline {
@@ -449,65 +440,70 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     }
     const data = found
     const { repository } = data
-    return html`${this.verdictPart(data)}<div class="cards">
+    return html`${this.verdictPart(data)}<div class="sections">
       <section id="requirements" aria-labelledby="requirements-heading">
         <h2 id="requirements-heading">Requirements</h2>
         ${requirementsSection(data)}
       </section>
-      ${card(
-        {
-          id: 'execution-points',
-          heading: 'Execution points',
-          empty: 'No execution point has reported for this repository.',
-          span: 'half',
-        },
-        executionPoints(data.points),
-      )}
-      ${card(
-        {
-          id: 'releases',
-          heading: 'Releases',
-          empty: 'No releases have been recorded for this repository.',
-          span: 'half',
-        },
-        releaseHistory(data.releases, repository),
-      )}
-      ${card(
-        {
-          id: 'deployments',
-          heading: 'Deployments',
-          empty: 'No deployments have been recorded for this repository.',
-        },
-        this.currentDeployments(data.deployments, repository),
-      )}
-      ${card(
-        {
-          id: 'recent-attestations',
-          heading: 'Recent attestations',
-          empty: 'No attestations have been reported for this repository.',
-        },
-        recentAttestations(data.recent, repository),
-      )}
-      ${card(
-        {
-          id: 'completed-rule-sets',
-          heading: 'Completed Rule Sets',
-          empty: 'No completed Rule Sets.',
-          span: 'third',
-        },
-        data.completedSets.length > 0
-          ? completedRuleSetChips(data.completedSets, 'row')
-          : undefined,
-      )}
-      ${card(
-        {
-          id: 'local-rules',
-          heading: 'Local rules',
-          empty: 'This repository has no local rules.',
-          span: 'two-thirds',
-        },
-        localRuleTable(data.localRules),
-      )}
+      <section id="checks" aria-labelledby="checks-heading">
+        <h2 id="checks-heading">Checks</h2>
+        ${part(
+          {
+            id: 'by-checkpoint',
+            heading: 'By checkpoint',
+            empty: 'No checkpoint has reported a run yet.',
+          },
+          checkpoints(data.points),
+        )}
+        ${part(
+          {
+            id: 'latest-runs',
+            heading: 'Latest runs',
+            empty: 'No run reported yet.',
+          },
+          latestRuns(data.recent, repository),
+        )}
+        <p class="definition muted">A run is one reported execution of the rules for one
+          commit at one checkpoint. Only CI runs count for a requirement.
+          <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf('Run')}`)}>Glossary</a></p>
+        ${part(
+          {
+            id: 'rule-sets-used',
+            heading: 'Rule Sets used',
+            empty: 'No Rule Set passed in full in the latest CI run.',
+          },
+          data.completedSets.length > 0
+            ? html`<p>Passed in full in the latest CI run</p>${completedRuleSetChips(data.completedSets, 'row')}`
+            : undefined,
+        )}
+        ${part(
+          {
+            id: 'rules-of-its-own',
+            heading: 'Rules of its own',
+            empty: 'This repository has no rules of its own.',
+          },
+          localRuleTable(data.localRules),
+        )}
+      </section>
+      <section id="delivery" aria-labelledby="delivery-heading">
+        <h2 id="delivery-heading">Delivery</h2>
+        ${part(
+          {
+            id: 'releases',
+            heading: 'Releases',
+            empty: 'No release reported yet.',
+          },
+          releaseHistory(data.releases, repository),
+        )}
+        ${part(
+          {
+            id: 'deployments',
+            heading: 'Deployments',
+            empty: 'Nothing deployed yet.',
+          },
+          this.currentDeployments(data.deployments, repository),
+        )}
+      </section>
       ${this.monitoringHistory(data.history)}
     </div>`
   }
@@ -516,25 +512,23 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     const events = [...first.slice(0, historyPageSize), ...(this.older ?? [])]
     const last = this.older ? this.older.at(-1) : first[historyPageSize - 1]
     const more = this.older ? this.hasMore : first.length > historyPageSize
-    return card(
-      {
-        id: 'monitoring-history',
-        heading: 'Monitoring history',
-        empty: 'No monitoring changes have been recorded for this repository.',
-      },
-      events.length > 0
-        ? html`${monitoringHistoryTable(events)}${
-            more && last
-              ? html`<p class="see-all"><button type="button" ?disabled=${this.paging}
+    return html`<section id="monitoring-history" aria-labelledby="monitoring-history-heading">
+      <h2 id="monitoring-history-heading">Monitoring history</h2>
+      ${
+        events.length > 0
+          ? html`${monitoringHistoryTable(events)}${
+              more && last
+                ? html`<p class="see-all"><button type="button" ?disabled=${this.paging}
                   @click=${() => this.loadOlder(last.id)}>Load older changes</button></p>`
-              : nothing
-          }${
-            this.pagingError
-              ? html`<p role="alert">Older changes could not be loaded. Try again.</p>`
-              : nothing
-          }`
-        : undefined,
-    )
+                : nothing
+            }${
+              this.pagingError
+                ? html`<p role="alert">Older changes could not be loaded. Try again.</p>`
+                : nothing
+            }`
+          : html`<p class="muted">No monitoring changes have been recorded for this repository.</p>`
+      }
+    </section>`
   }
 
   private hasMore = false
@@ -727,7 +721,11 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     )}
       ${
         entries.length > visibleRows
-          ? seeAll('See all deployments', '/deployments', repository)
+          ? seeAll(
+              'All deployments of this repository',
+              '/deployments',
+              repository,
+            )
           : nothing
       }`
   }

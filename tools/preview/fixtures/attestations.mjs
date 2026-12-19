@@ -309,6 +309,8 @@ const pointRuns = [
     { sender: 'MacBook', agent: 'Claude', linkedCommit: sha('7') },
   ],
   [['pre-commit'], 'FAIL', 27 * day, { sender: 'workstation-ben' }],
+  // A checkpoint that stopped reporting more than 30 days ago.
+  [['deploy'], 'PASS', 45 * day, {}],
 ]
 
 pointRuns.forEach(([points, overall, minutesAgo, reported], index) => {
