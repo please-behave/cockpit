@@ -1,5 +1,5 @@
 import { html, nothing } from 'lit'
-import type { PolicyOutcome, PointInTimeReport } from '../api/client'
+import type { PolicyOutcome } from '../api/client'
 import { utcDay } from '../charts'
 import { reportDateMarkup } from '../components/pb-date'
 import { outcomeLabels } from './policy-source'
@@ -62,11 +62,6 @@ export const reportOutcomeLabels: Record<
   PolicyOutcome | 'not_required',
   string
 > = { ...outcomeLabels, not_required: 'Not required' }
-
-export const verdictLabels: Record<
-  NonNullable<NonNullable<PointInTimeReport['status']>['verdict']>,
-  string
-> = { PASS: 'Pass', FAIL: 'Fail', ERROR: 'Error' }
 
 const shareFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
 

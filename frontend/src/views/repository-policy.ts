@@ -150,7 +150,7 @@ function classNames(classes: readonly string[]) {
 }
 
 /** Through which class each bound policy applies, one sentence per policy. */
-function classification(policies: PointInTimeReport['policies']) {
+export function classification(policies: PointInTimeReport['policies']) {
   return policies.map((policy) => {
     const name = policyRepository(policy)
     return html`<p class="classification">${

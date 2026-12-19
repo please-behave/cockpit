@@ -36,8 +36,10 @@ description: >-
   which holds at every width and for assistive technology: Requirements
   answers what this repository must meet, through which class, on which CI
   run, what it does not meet yet and what comes next (REQ-0048); Checks, what
-  is checked here; Delivery, what shipped; Monitoring history, how the
-  monitoring setting changed (REQ-0042). Checks and Delivery consist of parts,
+  is checked here; Delivery, what shipped; History, how checking, the
+  requirements and the monitoring changed (REQ-0070), with the monitoring
+  changes of REQ-0042. The address may name a period (REQ-0072) and a past day
+  (REQ-0071). Checks and Delivery consist of parts,
   each with its own heading. A table caption that repeats its heading is
   visually hidden and keeps naming the table for assistive technology.
   REQ-0048 places the only link to the organization policies page of REQ-0046

@@ -85,7 +85,9 @@ export { createPolicyFixture, policyOwners } from './fixtures/policies.mjs'
 export { pagedHistoryRepository } from './fixtures/monitoring-history.mjs'
 export { chartFixtures, statusPillLabels } from './fixtures/charts.mjs'
 export {
+  historyDays,
   historyDaysAgo,
+  historyRepository,
   invisibleOwner,
   reportFixtureCounts,
   reportOwner,
@@ -94,6 +96,7 @@ export {
   reportRuleSet,
   reportTargets,
   unclassifiedRepository,
+  youngHistoryRepository,
 } from './fixtures/reports.mjs'
 
 const policyFixture = createPolicyFixture()
@@ -384,6 +387,7 @@ export const reviewTargets = {
   repositoryPending: `?${new URLSearchParams({ repository: 'github.com/acme/pending' })}`,
   repositoryNeverIntegrated: `?${new URLSearchParams({ repository: 'github.com/acme/no-records' })}`,
   repositoryArchived: `?${new URLSearchParams({ repository: archivedRepository })}`,
+  repositoryYoungHistory: `?${new URLSearchParams({ repository: 'github.com/acme/policy-outdated' })}`,
   repositoryHistoryPaged: `?${new URLSearchParams({ repository: pagedHistoryRepository })}`,
   commit: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: commitId })}`,
   commitVerification: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: verificationCommitId })}`,

@@ -1,4 +1,4 @@
-// @verifies REQ-0020, REQ-0066, REQ-0052, REQ-0053, REQ-0054, REQ-0055, REQ-0056, REQ-0057, REQ-0058, REQ-0059, REQ-0060, REQ-0061.
+// @verifies REQ-0020, REQ-0066, REQ-0052, REQ-0053, REQ-0054, REQ-0055, REQ-0057, REQ-0058, REQ-0059, REQ-0060, REQ-0061.
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   historyDaysAgo,
@@ -16,7 +16,6 @@ import type {
   ExemptionReport,
   HookCoverageReport,
   HookFrictionReport,
-  PointInTimeReport,
   RuleEffectivenessReport,
   ViolationReport,
 } from '../api/client'
@@ -418,59 +417,6 @@ test('lists exemptions with escaped notes, reasons and names and a waived interv
   ).toEqual(expect.arrayContaining(['Lenient', 'Ignored', 'Waived']))
 })
 
-test('states what applied to a repository at the end of a day, a day before its history and an invisible repository', async () => {
-  const { root } = await reportView(reportTargets.pointInTime)
-  const data = body<PointInTimeReport>(reportTargets.pointInTime)
-  await vi.waitFor(() =>
-    expect(root.querySelector('.statement')).not.toBeNull(),
-  )
-  const statement = text(root.querySelector('.statement'))
-  expect(statement).toContain(
-    `${reportRepository} was Overdue at step 2 with a Fail check, under full monitoring.`,
-  )
-  expect(statement).toContain(
-    `${data.sets.length} Rule Sets were required: 1 Met, 1 Waived, 1 Failing, 1 Not recorded.`,
-  )
-  const sets = await rowsOf(
-    root.querySelector('pb-data-table[name="report-point-sets"]'),
-  )
-  expect(sets.map((row) => row[0])).toEqual(
-    data.sets.map((entry) => entry.set.id),
-  )
-  expect(sets.map((row) => row.at(-1))).toEqual([
-    'Met',
-    'Waived',
-    'Failing',
-    'Not recorded',
-  ])
-  const policies = await rowsOf(
-    root.querySelector('pb-data-table[name="report-point-policies"]'),
-  )
-  expect(policies[0]![2]).toBe(`services, class ${markup}`)
-  document.body.replaceChildren()
-
-  const before = await reportView(reportTargets.pointInTimeBeforeHistory)
-  await vi.waitFor(() =>
-    expect(before.root.querySelector('.statement')).not.toBeNull(),
-  )
-  expect(text(before.root.querySelector('.statement'))).toMatch(
-    new RegExp(
-      `^The history of ${reportRepository} had not begun by the end of `,
-      'u',
-    ),
-  )
-  document.body.replaceChildren()
-
-  const unknown = `/reports/point-in-time?${new URLSearchParams({ repository: 'github.com/else/where', date: todayUtc() })}`
-  const invisible = await reportView(unknown)
-  await vi.waitFor(() =>
-    expect(invisible.root.querySelector('.statement')).not.toBeNull(),
-  )
-  expect(text(invisible.root.querySelector('.statement'))).toBe(
-    'No repository named github.com/else/where is visible to you.',
-  )
-})
-
 const plain = (value: string) => value.replaceAll('\u00a0', ' ')
 const rankedLabels = (bars: RankedBars) =>
   bars.items.map((item) => plain(item.label))
@@ -815,24 +761,6 @@ test('exports the complete ledger answer with scope, period, generation time, vi
     ]),
   )
   expect(exported.references.policies).toHaveLength(1)
-
-  const point = body<PointInTimeReport>(reportTargets.pointInTime)
-  const pointQuery = new URL(
-    reportTargets.pointInTime,
-    'http://preview.invalid',
-  ).searchParams
-  const pointExport = reportExport(
-    'Point in time',
-    { report: 'point-in-time', data: point },
-    pointQuery,
-    now,
-  )
-  expect(pointExport.scope).toEqual({ repository: reportRepository })
-  expect(pointExport.period).toEqual({ date: pointQuery.get('date') })
-  expect(pointExport.references.repositories).toEqual([reportRepository])
-  expect(pointExport.references.rule_sets).toEqual(
-    point.sets.map((entry) => entry.set),
-  )
 
   const { root } = await reportView(reportTargets.compliance)
   await vi.waitFor(() => expect(root.querySelector('.actions')).not.toBeNull())

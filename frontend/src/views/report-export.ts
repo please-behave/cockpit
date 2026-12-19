@@ -3,7 +3,6 @@ import type {
   ExemptionReport,
   HookCoverageReport,
   HookFrictionReport,
-  PointInTimeReport,
   PolicyOwner,
   PolicyVersion,
   ReportedRule,
@@ -21,7 +20,6 @@ export type ReportData =
   | { report: 'rule-effectiveness'; data: RuleEffectivenessReport }
   | { report: 'hook-friction'; data: HookFrictionReport }
   | { report: 'hook-coverage'; data: HookCoverageReport }
-  | { report: 'point-in-time'; data: PointInTimeReport }
 
 /** The ledger objects a report names: owners, repositories, Rule Sets, rule versions, policy versions and the provider IDs of actors. */
 interface ReportReferences {
@@ -36,11 +34,11 @@ interface ReportReferences {
 export interface ReportExport {
   report: ReportName
   title: string
-  /** The ledger's query parameters of the scope, or of the repository and date. */
+  /** The ledger's query parameters of the scope. */
   scope: Record<string, string>
   /** The rule version at one execution point that a rule effectiveness report selected for its daily series. */
   selection?: Record<string, string>
-  period: { from: string; to: string } | { date: string }
+  period: { from: string; to: string }
   generated_at: string
   /** Visible repositories in scope (why:DEC-0037). */
   repositories: number
@@ -118,28 +116,7 @@ function exemptionReferences(data: ExemptionReport): Collected {
   return collected
 }
 
-function pointInTimeReferences(
-  data: PointInTimeReport,
-  repository: string | undefined,
-): Collected {
-  return {
-    repositories: repository && data.repositories === 1 ? [repository] : [],
-    rule_sets: data.sets.map((entry) => entry.set),
-    rules: [],
-    policies: [
-      ...data.policies.map(({ source, path, ref, version }) => ({
-        source,
-        path,
-        ref,
-        version,
-      })),
-      ...data.sets.map((entry) => entry.policy),
-    ],
-    actors: [],
-  }
-}
-
-function collect(content: ReportData, repository?: string): Collected {
+function collect(content: ReportData): Collected {
   switch (content.report) {
     case 'violations':
       return {
@@ -157,21 +134,13 @@ function collect(content: ReportData, repository?: string): Collected {
       return { ...emptyReferences(), rules: ruleReferences(content) }
     case 'exemptions':
       return exemptionReferences(content.data)
-    case 'point-in-time':
-      return pointInTimeReferences(content.data, repository)
     default:
       return emptyReferences()
   }
 }
 
-function reportReferences(
-  content: ReportData,
-  scopeRepository?: string,
-): ReportReferences {
-  const { repositories, rule_sets, rules, policies, actors } = collect(
-    content,
-    scopeRepository,
-  )
+function reportReferences(content: ReportData): ReportReferences {
+  const { repositories, rule_sets, rules, policies, actors } = collect(content)
   return {
     owners:
       content.report === 'compliance'
@@ -198,7 +167,7 @@ export function reportExport(
   now: Date,
 ): ReportExport {
   const scope = Object.fromEntries(query)
-  const { from, to, date, ...withSelection } = scope
+  const { from, to, ...withSelection } = scope
   const scopeOnly = Object.fromEntries(
     Object.entries(withSelection).filter(
       ([name]) => !(ruleSelectionNames as readonly string[]).includes(name),
@@ -209,10 +178,7 @@ export function reportExport(
       (ruleSelectionNames as readonly string[]).includes(name),
     ),
   )
-  const period =
-    content.report === 'point-in-time'
-      ? { date: date ?? '' }
-      : { from: from ?? '', to: to ?? '' }
+  const period = { from: from ?? '', to: to ?? '' }
   return {
     report: content.report,
     title,
@@ -221,17 +187,13 @@ export function reportExport(
     period,
     generated_at: now.toISOString(),
     repositories: content.data.repositories,
-    references: reportReferences(content, scopeOnly.repository),
+    references: reportReferences(content),
     data: content.data,
   }
 }
 
 function exportFileName(document: ReportExport): string {
-  const period =
-    'date' in document.period
-      ? document.period.date
-      : `${document.period.from}-to-${document.period.to}`
-  return `report-${document.report}-${period}.json`
+  return `report-${document.report}-${document.period.from}-to-${document.period.to}.json`
 }
 
 /** Saves the export as a JSON file through a temporary object URL. */

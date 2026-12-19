@@ -35,6 +35,7 @@ import type { RepositoryView } from './repository'
 import { repositoryVerdict } from './repository-verdict'
 import { render } from 'lit'
 import { todayUtc } from './report-request'
+import { periodRange } from '../period'
 import { collapsedDateIn } from '../../../tools/preview/fixture-days.mjs'
 
 const repository = 'github.com/acme/return-navigation'
@@ -142,7 +143,7 @@ test.each([
       [...root.querySelectorAll('.sections > section')].map(
         (section) => section.querySelector(':scope > h2')?.textContent,
       ),
-    ).toEqual(['Requirements', 'Checks', 'Delivery', 'Monitoring history'])
+    ).toEqual(['Requirements', 'Checks', 'Delivery', 'History'])
     expect(
       [...root.querySelectorAll('#checks > .part, #delivery > .part')].map(
         (part) => part.querySelector('h3')?.textContent,
@@ -251,6 +252,15 @@ test.each([
       targets.filter((target) => !target.startsWith('/v1/rules?')),
     ).toEqual([
       '/v1/repositories/overview?include_archived=true',
+      ...['compliance', 'violations', 'exemptions'].map(
+        (report) =>
+          `/v1/reports/${report}?${new URLSearchParams({
+            repository,
+            from: periodRange(30, todayUtc()).from,
+            to: todayUtc(),
+            ...(report === 'violations' ? { outcomes: 'all' } : {}),
+          })}`,
+      ),
       '/v1/releases?limit=11&repository=github.com%2Facme%2Freturn-navigation',
       newestPath(repository),
       filteredHistory,

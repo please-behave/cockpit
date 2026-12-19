@@ -1000,6 +1000,8 @@ export interface ReportDay {
 
 export interface ComplianceReport {
   repositories: number
+  /** The first day recorded for the repositories in scope, or null when nothing is recorded. */
+  recorded_since?: string | null
   days: ReportDay[]
   owners: (PolicyOwner & { repositories: number; days: ReportDay[] })[]
 }
@@ -1010,10 +1012,15 @@ export interface Violation {
   start: string
   end: string | null
   history_start: boolean
+  /** The outcome of the interval; with `outcomes=all` any outcome, else failing. */
+  outcome?: PolicyOutcome
+  /** The outcome that ends the interval, `not_required` once no stage requires the Rule Set; null while open. */
+  next_outcome?: PolicyOutcome | 'not_required' | null
 }
 
 export interface ViolationReport {
   repositories: number
+  recorded_since?: string | null
   violations: Violation[]
 }
 
@@ -1048,6 +1055,7 @@ export type Exemption =
 
 export interface ExemptionReport {
   repositories: number
+  recorded_since?: string | null
   exemptions: Exemption[]
 }
 

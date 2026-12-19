@@ -2,11 +2,9 @@ import { type CSSResult, css, html, nothing, type TemplateResult } from 'lit'
 import {
   ApiError,
   type PolicyOwner,
-  pointInTimeReport,
   report as readReport,
   repositoryOverview,
 } from '../api/client'
-import { reportDateMarkup } from '../components/pb-date'
 import type { FilterChange } from '../components/filter-state'
 import { CockpitView } from './cockpit-view'
 import { complianceContent } from './report-compliance'
@@ -14,7 +12,6 @@ import { downloadExport, type ReportData, reportExport } from './report-export'
 import { countLabel, periodMarkup } from './report-format'
 import { hookCoverageContent, hookFrictionContent } from './report-hooks'
 import { exemptionsContent, violationsContent } from './report-intervals'
-import { pointInTimeContent } from './report-point-in-time'
 import { ruleEffectivenessContent } from './report-rules'
 import {
   parsePointInTimeRequest,
@@ -217,18 +214,9 @@ export class ReportView extends CockpitView<Loaded> {
     signal: AbortSignal,
     now: Date,
   ): Promise<ReportData | undefined> {
-    if (this.report === 'point-in-time') {
-      const request = parsePointInTimeRequest(this.search, now)
-      return request.valid
-        ? {
-            report: 'point-in-time',
-            data: await pointInTimeReport(
-              request.repository,
-              request.date,
-              signal,
-            ),
-          }
-        : undefined
+    // A complete point in time request is the repository page as of that day (normalizeAddress).
+    if (this.pointInTime) {
+      return undefined
     }
     const request = parseReportRequest(this.search, now)
     if (!(request.valid && request.scope)) {
@@ -496,18 +484,11 @@ export class ReportView extends CockpitView<Loaded> {
       'repository',
       'repositories',
     )
-    let facts: TemplateResult | typeof nothing
-    if (this.pointInTime) {
-      const request = parsePointInTimeRequest(this.search)
-      facts = html`<dt>Repository</dt><dd>${request.repository}</dd>
-        <dt>Date</dt><dd>${reportDateMarkup(request.date)}</dd>`
-    } else {
-      const { scope, period } = parseReportRequest(this.search)
-      facts = scope
-        ? html`<dt>Scope</dt><dd>${scopeKindLabels[scope.kind]} ${scopeLabel(scope)}</dd>
+    const { scope, period } = parseReportRequest(this.search)
+    const facts = scope
+      ? html`<dt>Scope</dt><dd>${scopeKindLabels[scope.kind]} ${scopeLabel(scope)}</dd>
           <dt>Period</dt><dd>${periodMarkup(period)} (UTC)</dd>`
-        : nothing
-    }
+      : nothing
     return html`<div class="summary">
       <dl>
         ${facts}
@@ -519,17 +500,13 @@ export class ReportView extends CockpitView<Loaded> {
       </div>
     </div>
     ${
-      data.data.repositories === 0 && !this.pointInTime
+      data.data.repositories === 0
         ? html`<p class="statement">You can see no repository in this scope, so the report is empty.</p>`
         : nothing
     }`
   }
 
   private body(data: ReportData, now: Date) {
-    if (data.report === 'point-in-time') {
-      const { repository, date } = parsePointInTimeRequest(this.search)
-      return pointInTimeContent(data.data, repository, date)
-    }
     const { scope, period } = parseReportRequest(this.search)
     if (data.report === 'compliance') {
       return complianceContent(data.data, period)

@@ -12,6 +12,18 @@
       "type": "integer",
       "minimum": 0
     },
+    "recorded_since": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "format": "date",
+          "description": "The first day recorded for the repositories in scope."
+        }
+      ]
+    },
     "violations": {
       "type": "array",
       "items": {
@@ -62,6 +74,36 @@
                 "description": "When the ledger received the attestation."
               }
             ]
+          },
+          "outcome": {
+            "enum": [
+              "no_evidence",
+              "missing",
+              "outdated",
+              "failing",
+              "waived",
+              "met"
+            ],
+            "description": "Failing, or any outcome with outcomes=all."
+          },
+          "next_outcome": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "enum": [
+                  "no_evidence",
+                  "missing",
+                  "outdated",
+                  "failing",
+                  "waived",
+                  "met",
+                  "not_required"
+                ]
+              }
+            ],
+            "description": "The outcome that ended the interval; null while it is open."
           },
           "history_start": {
             "type": "boolean"

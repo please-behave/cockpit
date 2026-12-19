@@ -139,17 +139,10 @@ export const reportCases = [
     'A period before any commit was checked: the statement and the known causes of a gap',
   ],
   [
-    'Point in time',
-    reportTargets.pointInTime,
+    'Point in time (form)',
+    '/reports/point-in-time',
     'pb-report',
-    reportEntries,
-    'The statement of the state of a repository at the end of a day, the policies in force and the required Rule Sets with their outcome',
-  ],
-  [
-    'Point in time (before history)',
-    reportTargets.pointInTimeBeforeHistory,
-    'pb-report',
-    '.statement',
-    'A day before the history of the repository began',
+    'form label',
+    'The form for a repository and a day, which opens the repository page as of that day',
   ],
 ]

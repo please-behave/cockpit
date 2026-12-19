@@ -19,3 +19,4 @@ rationale: >-
   did.
 decisions:
   - why:DEC-0048
+obsolete: true

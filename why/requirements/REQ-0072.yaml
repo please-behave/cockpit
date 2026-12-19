@@ -1,0 +1,15 @@
+id: REQ-0072
+name: Period of a History
+area: operations
+description: >-
+  A page that shows a history chooses its period with one shared control of
+  three options, 30 days, 90 days and 400 days, each ending today in UTC. The
+  parameter period of the address holds the choice; 30 days is the default
+  and is not written, and an invalid value counts as absent. Choosing a
+  period writes the address with a history entry and reads only the history
+  again, keeping the rest of the page. On a page that shows a past day
+  without a period, the default is the shortest period that reaches back to
+  that day.
+rationale: >-
+  Viewers compare recent and long-term changes in the same steps on every
+  page with a history.

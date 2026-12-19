@@ -12,6 +12,18 @@
       "type": "integer",
       "minimum": 0
     },
+    "recorded_since": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "format": "date",
+          "description": "The first day recorded for the repositories in scope."
+        }
+      ]
+    },
     "exemptions": {
       "type": "array",
       "items": {

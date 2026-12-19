@@ -7,7 +7,7 @@ description: >-
   not meet yet and what comes next. It reads the repository's required Rule
   Sets and the CI run they rest on from CON-0020 for every repository,
   including an ignored one of REQ-0042, and the bound policies with their
-  classes from the point-in-time read of CON-0024 for today.
+  classes from the point-in-time read of CON-0027 for today.
   A classification line per bound policy reads "Applies as member of the
   class critical of acme/governance · version 3.", naming every class that
   selects the repository, or "No class of acme/governance selects this

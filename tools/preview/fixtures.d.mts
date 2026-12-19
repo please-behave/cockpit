@@ -73,9 +73,10 @@ export const reportTargets: {
   hookCoverage: string
   hookCoverageCapped: string
   hookCoverageEmpty: string
-  pointInTime: string
-  pointInTimeBeforeHistory: string
 }
+export const historyRepository: string
+export const youngHistoryRepository: string
+export const historyDays: { recorded: string; beforeHistory: string }
 export const reportFixtureCounts: {
   readonly acmeRepositories: number
   readonly policyRepositories: number
@@ -124,6 +125,7 @@ export const reviewTargets: {
   repositoryUnverified: string
   releaseUnverified: string
   repositoryArchived: string
+  repositoryYoungHistory: string
   repositoryHistoryPaged: string
   commit: string
   commitVerification: string

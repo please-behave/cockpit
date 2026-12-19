@@ -6,6 +6,11 @@ import {
   Router,
   routeFor,
 } from './router'
+import { todayUtc } from './report-request'
+
+const dayLength = 86_400_000
+const daysBefore = (days: number) =>
+  new Date(Date.parse(todayUtc()) - days * dayLength).toISOString().slice(0, 10)
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -460,6 +465,84 @@ test('names a repository by organization and name, with the host only where aske
   ]) {
     expect(routeFor(path).view, path).toBe('not-found')
   }
+})
+
+// @verifies REQ-0070, REQ-0071, REQ-0072.
+test('reads the period and the past day of a repository page and drops invalid values', () => {
+  const page = { view: 'repository', organization: 'acme', name: 'api' }
+  expect(routeFor('/repositories/acme/api?period=90')).toEqual({
+    ...page,
+    period: 90,
+  })
+  expect(routeFor('/repositories/acme/api?period=400&host=github.com')).toEqual(
+    { ...page, host: 'github.com', period: 400 },
+  )
+  for (const period of ['30', '7', 'all', '']) {
+    expect(routeFor(`/repositories/acme/api?period=${period}`), period).toEqual(
+      page,
+    )
+  }
+  const yesterday = daysBefore(1)
+  expect(routeFor(`/repositories/acme/api?on=${yesterday}`)).toEqual({
+    ...page,
+    on: yesterday,
+  })
+  // Without a chosen period the history of a past day reaches back to it.
+  expect(routeFor(`/repositories/acme/api?on=${daysBefore(45)}`)).toEqual({
+    ...page,
+    on: daysBefore(45),
+    period: 90,
+  })
+  expect(
+    routeFor(`/repositories/acme/api?on=${daysBefore(45)}&period=30`),
+  ).toEqual({ ...page, on: daysBefore(45) })
+  for (const on of [todayUtc(), '2026-02-30', 'yesterday', '']) {
+    expect(routeFor(`/repositories/acme/api?on=${on}`), on).toEqual(page)
+  }
+  expect(routeFor('/repositories/acme/api?period=90&period=400').view).toBe(
+    'not-found',
+  )
+  expect(
+    repositoryPath('github.com/acme/api', false, { period: 90, on: yesterday }),
+  ).toBe(`/repositories/acme/api?period=90&on=${yesterday}`)
+  expect(repositoryPath('github.com/acme/api', false, { period: 30 })).toBe(
+    '/repositories/acme/api',
+  )
+})
+
+// @verifies REQ-0063, REQ-0070, REQ-0071.
+test.each([
+  [
+    `/reports/point-in-time?repository=github.com%2Facme%2Fapi&date=${daysBefore(3)}&org=acme`,
+    `/repositories/acme/api?host=github.com&on=${daysBefore(3)}&org=acme`,
+  ],
+  [
+    `/reports/point-in-time?repository=github.com%2Facme%2Fapi&date=${todayUtc()}`,
+    '/repositories/acme/api?host=github.com',
+  ],
+  [
+    '/reports/point-in-time?date=2026-01-01',
+    '/reports/point-in-time?date=2026-01-01',
+  ],
+  [
+    `/reports/compliance?repository=github.com%2Facme%2Fapi&from=${daysBefore(60)}&to=${todayUtc()}`,
+    '/repositories/acme/api?host=github.com&period=90',
+  ],
+  [
+    `/reports/compliance?repository=github.com%2Facme%2Fapi&from=${daysBefore(10)}&to=${daysBefore(2)}`,
+    '/repositories/acme/api?host=github.com',
+  ],
+  [
+    '/reports/compliance?repository=github.com%2Facme%2Fapi',
+    '/reports/compliance?repository=github.com%2Facme%2Fapi',
+  ],
+])('replaces the report address %s by %s', (start, replaced) => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  window.history.replaceState(null, '', start)
+  const router = new Router(document.createElement('div'), vi.fn())
+  router.connect()
+  router.disconnect()
+  expect(window.location.pathname + window.location.search).toBe(replaced)
 })
 
 // @verifies REQ-0063.

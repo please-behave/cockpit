@@ -1,5 +1,6 @@
 import { code, json, markup } from './base.mjs'
 import { policySource, requiredSetFixtures } from './policies.mjs'
+import { releaseRepository } from './releases.mjs'
 import { createHookReports } from './report-hooks.mjs'
 import { identity } from './rules.mjs'
 
@@ -63,12 +64,29 @@ const fleetRepositories = Array.from(
     `github.com/fleet/service-${String(index + 1).padStart(2, '0')}`,
 )
 
+/** Repositories whose page reads their history, with the days since it began; only the repository scope names them. */
+const pageHistories = {
+  [releaseRepository]: 120,
+  'github.com/acme/policy-outdated': 4,
+}
+/** The repository page with a history of every kind of change. */
+export const historyRepository = releaseRepository
+/** The repository page whose history is younger than a week. */
+export const youngHistoryRepository = 'github.com/acme/policy-outdated'
+
 const historyStart = (repository) =>
   startOfToday() -
-  (repository === laterHistory.repository
-    ? laterHistory.daysAgo
-    : historyDaysAgo) *
+  (pageHistories[repository] ??
+    (repository === laterHistory.repository
+      ? laterHistory.daysAgo
+      : historyDaysAgo)) *
     day
+
+/** The first day recorded for the repositories in scope, or null when none is visible. */
+const recordedSince = (repositories) =>
+  repositories.length === 0
+    ? null
+    : dateOf(Math.min(...repositories.map(historyStart)))
 
 function hash(text) {
   let value = 7
@@ -110,7 +128,11 @@ function reportScope(params, periodKeys) {
       : { repositories: [] }
   }
   if (group[0] === 'repository') {
-    const repository = [...acmeRepositories, ...fleetRepositories].find(
+    const repository = [
+      ...acmeRepositories,
+      ...fleetRepositories,
+      ...Object.keys(pageHistories),
+    ].find(
       (candidate) =>
         candidate.toLowerCase() === values.repository.toLowerCase(),
     )
@@ -251,6 +273,7 @@ function complianceReport(scope, period) {
   }
   return {
     repositories: scope.repositories.length,
+    recorded_since: recordedSince(scope.repositories),
     days: dates.map((date) =>
       complianceDay(date, scope.repositories, scope.set),
     ),
@@ -305,6 +328,68 @@ const fleetViolations = fleetRepositories.flatMap((repository, index) =>
 )
 
 const byStartDescending = (left, right) => right.start.localeCompare(left.start)
+
+const legacySet = identity('sets/legacy', 'legacy')
+
+/**
+ * The intervals of every outcome of a page history, consistent with the required Rule Sets of the repository:
+ * each current interval begins at its `since`, an earlier one fills the time back to the start of the history,
+ * and one Rule Set stopped being required.
+ */
+function pageIntervals(repository) {
+  const begin = new Date(historyStart(repository)).toISOString()
+  const interval = (set, start, end, outcome, next = null) => ({
+    repository,
+    set,
+    start,
+    end,
+    outcome,
+    next_outcome: next,
+    history_start: start === begin,
+  })
+  const required = (requiredSetFixtures[repository] ?? []).filter(
+    (entry) => entry.minimum && entry.outcome,
+  )
+  return [
+    ...required.flatMap(({ set, outcome, since }) => {
+      if (!since) {
+        return [interval(set, begin, null, outcome)]
+      }
+      const earlier = outcome === 'met' ? 'waived' : 'met'
+      // The release set has a gap after the start of the history: no outcome is recorded for those days.
+      const late = set.id === 'release'
+      return [
+        interval(set, since, null, outcome),
+        interval(
+          set,
+          late
+            ? new Date(historyStart(repository) + 10 * day).toISOString()
+            : begin,
+          since,
+          earlier,
+          outcome,
+        ),
+      ]
+    }),
+    interval(legacySet, begin, daysAgo(40), 'met', 'not_required'),
+  ].sort(byStartDescending)
+}
+
+const pageViolations = Object.keys(pageHistories).flatMap(pageIntervals)
+
+/** The `outcomes` parameter of the violation report: failing or all, once, and all only for one repository. */
+function violationOutcomes(params) {
+  const values = params.getAll('outcomes')
+  if (values.length === 0) {
+    return 'failing'
+  }
+  if (values.length > 1 || !['failing', 'all'].includes(values[0])) {
+    return
+  }
+  return values[0] === 'all' && !params.has('repository')
+    ? undefined
+    : values[0]
+}
 
 function intersects(entry, { from, to }) {
   return (
@@ -373,6 +458,27 @@ const acmeExemptions = [
   },
 ]
 
+const pageExemptions = [
+  {
+    kind: 'lenient',
+    repository: historyRepository,
+    start: daysAgo(50),
+    end: daysAgo(35),
+    note: `Pipeline migration ${markup}`,
+    actor: '1001',
+    actor_name: 'Ada Lovelace',
+  },
+  {
+    kind: 'ignored',
+    repository: historyRepository,
+    start: daysAgo(20),
+    end: daysAgo(18),
+    note: 'Frozen during the audit',
+    actor: '1002',
+    actor_name: 'Grace Hopper',
+  },
+]
+
 const fleetExemptions = fleetRepositories
   .slice(0, 40)
   .map((repository, index) => ({
@@ -397,6 +503,13 @@ function pointInTime(params) {
     keys.length !== 2
   ) {
     return code(400, 'invalid_query')
+  }
+  const page = Object.keys(pageHistories).find(
+    (candidate) => candidate.toLowerCase() === repository.toLowerCase(),
+  )
+  // Today keeps the classes of the repository page; past days follow the page history.
+  if (page && date < dateOf(startOfToday())) {
+    return json(200, pageDay(page, date))
   }
   const known = acmeRepositories.find(
     (candidate) => candidate.toLowerCase() === repository.toLowerCase(),
@@ -476,6 +589,78 @@ function pointInTime(params) {
   })
 }
 
+/** What applied to a page history repository at the end of a day, from the same intervals as its history. */
+function pageDay(repository, date) {
+  const end = Date.parse(date) + day
+  if (end <= historyStart(repository)) {
+    return {
+      repositories: 1,
+      history: false,
+      status: null,
+      monitoring: null,
+      policies: [],
+      sets: [],
+    }
+  }
+  const covers = (entry) =>
+    Date.parse(entry.start) < end &&
+    (entry.end === null || Date.parse(entry.end) >= end)
+  const intervals = pageIntervals(repository)
+  const required = (requiredSetFixtures[repository] ?? []).filter(
+    (entry) => entry.minimum && entry.outcome,
+  )
+  const sets = required.map(({ set, minimum }, assignment) => ({
+    set,
+    minimum_version: minimum.version,
+    stage_date:
+      minimum.date <= date ? minimum.date : dateOf(historyStart(repository)),
+    policy: minimum.policy,
+    assignment,
+    waiver: null,
+    outcome:
+      intervals.find((entry) => matches(entry.set, set) && covers(entry))
+        ?.outcome ?? null,
+  }))
+  const legacy = intervals.find(
+    (entry) => matches(entry.set, legacySet) && covers(entry),
+  )
+  if (legacy) {
+    sets.push({
+      ...sets[0],
+      set: legacySet,
+      assignment: sets.length,
+      outcome: legacy.outcome,
+    })
+  }
+  const exemption = pageExemptions.find(
+    (entry) => entry.repository === repository && covers(entry),
+  )
+  const seed = hash(repository)
+  const week = Math.floor((Date.parse(date) - startOfToday()) / day / 7)
+  const state = states[(seed + week) % states.length]
+  return {
+    repositories: 1,
+    history: true,
+    status: {
+      state,
+      verdict: state === 'current' ? 'PASS' : null,
+      step: state === 'overdue' ? 1 : null,
+    },
+    monitoring: exemption
+      ? { mode: exemption.kind, note: exemption.note }
+      : null,
+    policies: [
+      ...new Map(
+        sets.map(({ policy }) => [
+          `${policy.source} ${policy.path} ${policy.ref}`,
+          { ...policy, classes: classesOf(repository) },
+        ]),
+      ).values(),
+    ],
+    sets,
+  }
+}
+
 function scopedReport(params, answer, extraKeys = []) {
   const scope = reportScope(params, ['from', 'to', ...extraKeys])
   const period = reportPeriod(params)
@@ -512,23 +697,47 @@ export const reportRoutes = new Map([
   ],
   [
     '/v1/reports/violations',
-    ({ searchParams }) =>
-      scopedReport(searchParams, (scope, period) => ({
-        repositories: scope.repositories.length,
-        violations: inScope(
-          [...acmeViolations, ...fleetViolations],
-          scope,
-          period,
-        ),
-      })),
+    ({ searchParams }) => {
+      const requested = violationOutcomes(searchParams)
+      if (requested === undefined) {
+        return code(400, 'invalid_query')
+      }
+      const failing = [
+        ...acmeViolations,
+        ...fleetViolations,
+        ...pageViolations.filter((entry) => entry.outcome === 'failing'),
+      ]
+      return scopedReport(
+        searchParams,
+        (scope, period) => ({
+          repositories: scope.repositories.length,
+          recorded_since: recordedSince(scope.repositories),
+          violations: inScope(
+            requested === 'all'
+              ? [
+                  ...acmeViolations.map((entry) => ({
+                    ...entry,
+                    outcome: 'failing',
+                  })),
+                  ...pageViolations,
+                ]
+              : failing,
+            scope,
+            period,
+          ),
+        }),
+        ['outcomes'],
+      )
+    },
   ],
   [
     '/v1/reports/exemptions',
     ({ searchParams }) =>
       scopedReport(searchParams, (scope, period) => ({
         repositories: scope.repositories.length,
+        recorded_since: recordedSince(scope.repositories),
         exemptions: inScope(
-          [...acmeExemptions, ...fleetExemptions],
+          [...acmeExemptions, ...fleetExemptions, ...pageExemptions],
           scope,
           period,
         ),
@@ -608,8 +817,12 @@ export const reportTargets = {
   hookCoverage: `/reports/hook-coverage?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
   hookCoverageCapped: `/reports/hook-coverage?${withPeriod(policyQuery, -89, 0)}`,
   hookCoverageEmpty: `/reports/hook-coverage?${withPeriod(ownerQuery(reportOwner), -120, -historyDaysAgo - 1)}`,
-  pointInTime: `/reports/point-in-time?${new URLSearchParams({ repository: reportRepository, date: dateIn(0) })}`,
-  pointInTimeBeforeHistory: `/reports/point-in-time?${new URLSearchParams({ repository: reportRepository, date: dateIn(-historyDaysAgo - 10) })}`,
+}
+
+/** The repository page with a page history, as of a day: one with outcomes and one before the history. */
+export const historyDays = {
+  recorded: dateIn(-45),
+  beforeHistory: dateIn(-pageHistories[historyRepository] - 10),
 }
 
 export const reportFixtureCounts = {

@@ -32,6 +32,16 @@ interface VisibleInterval extends Interval {
 }
 
 /** When a state held: one row per object and one segment per interval on a shared UTC day axis. */
+/** The end of an interval in its table: open, or its last day with what followed. */
+function ended({ end, endNote }: Interval) {
+  if (end === undefined) {
+    return 'Open'
+  }
+  return endNote
+    ? html`${reportDateMarkup(end)} <span class="muted">${endNote}</span>`
+    : reportDateMarkup(end)
+}
+
 export class IntervalTimeline extends ChartElement {
   static override properties = {
     ...ChartElement.properties,
@@ -39,6 +49,7 @@ export class IntervalTimeline extends ChartElement {
     end: { type: String },
     rows: { attribute: false },
     labelHeading: { type: String, attribute: 'label-heading' },
+    marked: { type: String },
   }
 
   static override styles = [
@@ -56,6 +67,12 @@ export class IntervalTimeline extends ChartElement {
         }
 
         .open-end { fill: var(--tone); }
+
+        .marked {
+          stroke: var(--text);
+          stroke-width: 2;
+          stroke-dasharray: 4 3;
+        }
       }
     `,
   ]
@@ -67,6 +84,8 @@ export class IntervalTimeline extends ChartElement {
   declare rows: readonly TimelineRow[]
   /** Names what the rows are, such as "Repository". */
   declare labelHeading: string
+  /** A calendar date drawn as a line across the rows, such as the day a page shows. */
+  declare marked: string | undefined
 
   constructor() {
     super()
@@ -98,6 +117,13 @@ export class IntervalTimeline extends ChartElement {
         })
       }
     }
+    if (this.markedVisible) {
+      entries.set('marked', {
+        label: 'Day shown',
+        tone: 'neutral',
+        line: true,
+      })
+    }
     if (
       this.rows.some((row) =>
         this.visible(row).some((interval) => interval.forecast),
@@ -110,6 +136,14 @@ export class IntervalTimeline extends ChartElement {
       })
     }
     return [...entries.values()]
+  }
+
+  private get markedVisible() {
+    return (
+      this.marked !== undefined &&
+      this.marked >= this.start &&
+      this.marked <= this.end
+    )
   }
 
   protected override renderChart() {
@@ -146,6 +180,11 @@ export class IntervalTimeline extends ChartElement {
           })}
         </g>`
       })}
+      ${
+        this.markedVisible && this.marked
+          ? svg`<line class="marked" x1=${(x(this.marked) + x(nextDay(this.marked))) / 2} x2=${(x(this.marked) + x(nextDay(this.marked))) / 2} y1="0" y2=${bottom}></line>`
+          : ''
+      }
       <line class="axis" x1="0" x2=${right} y1=${bottom} y2=${bottom}></line>
     </svg>`
   }
@@ -173,8 +212,10 @@ export class IntervalTimeline extends ChartElement {
         cells: [
           name,
           interval.state,
-          reportDateMarkup(interval.start),
-          interval.end === undefined ? 'Open' : reportDateMarkup(interval.end),
+          interval.startNote
+            ? html`${reportDateMarkup(interval.start)} <span class="muted">${interval.startNote}</span>`
+            : reportDateMarkup(interval.start),
+          ended(interval),
           interval.forecast ? 'Forecast' : 'Recorded',
         ],
       }))

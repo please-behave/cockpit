@@ -53,6 +53,7 @@ test('the navigation review uses a populated evidence list with Evidence current
 
 const monitoringOnlyTargets = [
   reviewTargets.repositoryUnpoliced,
+  reviewTargets.repositoryYoungHistory,
   reviewTargets.repositoryUnclassified,
   reviewTargets.repositoryLenient,
   reviewTargets.repositoryException,

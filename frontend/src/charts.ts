@@ -122,6 +122,10 @@ export interface Interval {
   tone: ChartTone
   /** A change expected from a date alone and not yet recorded (why:DEC-0048). */
   forecast?: boolean
+  /** Said after the first day in the table, such as that the state may have begun earlier. */
+  startNote?: string
+  /** Said after the end in the table, such as what followed. */
+  endNote?: string
 }
 
 export interface ClippedInterval {

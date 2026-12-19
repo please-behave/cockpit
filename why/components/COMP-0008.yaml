@@ -17,6 +17,7 @@ must_not:
   - "Rely on color alone to convey an outcome."
 files:
   - frontend/src/charts.ts
+  - frontend/src/period.ts
   - frontend/src/charts-preview.ts
   - frontend/src/column-widths.ts
   - frontend/src/commit-link.ts
@@ -30,6 +31,8 @@ files:
   - frontend/src/components/pb-column-divider.ts
   - frontend/src/components/pb-filter-bar.ts
   - frontend/src/components/pb-option-group.ts
+  - frontend/src/components/pb-period-control.ts
+  - frontend/src/components/pb-as-of.ts
   - frontend/src/components/pb-presets.ts
   - frontend/src/components/pb-commit-link.ts
   - frontend/src/components/pb-data-table.ts
@@ -68,3 +71,4 @@ requirements:
   - REQ-0036
   - REQ-0051
   - REQ-0068
+  - REQ-0072

@@ -22,6 +22,7 @@ import '../views/rule-set'
 import '../views/rules'
 import './app-shell'
 import type { FilterChange } from './filter-state'
+import { defaultPeriod } from '../period'
 
 export class CockpitApp extends LitElement {
   static override properties = {
@@ -142,7 +143,7 @@ export class CockpitApp extends LitElement {
         return (
           this.restored ??
           html`<pb-repository .organization=${route.organization} .name=${route.name}
-            .host=${route.host}></pb-repository>`
+            .host=${route.host} .period=${route.period ?? defaultPeriod} .on=${route.on}></pb-repository>`
         )
       case 'commit':
         return html`<pb-commit .repository=${route.repository} .commit=${route.commit}
@@ -191,6 +192,14 @@ export class CockpitApp extends LitElement {
     let key = this.path
     if (route.view === 'rule' || route.view === 'rule-set') {
       key = `${route.view}?${route.search}`
+    } else if (route.view === 'repository') {
+      // The period changes only the history, which the page reads again in place.
+      key = JSON.stringify([
+        route.organization,
+        route.name,
+        route.host ?? null,
+        route.on ?? null,
+      ])
     } else if (
       route.view === 'overview' ||
       route.view === 'history' ||

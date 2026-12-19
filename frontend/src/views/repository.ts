@@ -55,6 +55,18 @@ import {
 import { releaseTable } from './releases'
 import { requirementsSection, withoutPolicy } from './repository-policy'
 import { repositoryVerdict } from './repository-verdict'
+import { dayRequirements, dayVerdictSection } from './repository-day'
+import {
+  historyTimeline,
+  pastDayRange,
+  readHistory,
+  type HistoryReads,
+} from './repository-history'
+import '../components/pb-as-of'
+import '../components/pb-error-state'
+import '../components/pb-period-control'
+import { defaultPeriod, type PeriodDays } from '../period'
+import type { FilterChange } from '../components/filter-state'
 import { todayUtc } from './report-request'
 import { repositoryPath, routePatterns } from './router'
 import {
@@ -117,7 +129,15 @@ interface RepositoryRecords {
   recent: Summary[]
   /** One more than a page, so that an older page is known to exist. */
   history: MonitoringEvent[]
+  /** What was recorded for the past day of the address; absent for today. */
+  day: PointInTimeReport | undefined
 }
+
+/** The history section's own read, so that a failure leaves the rest of the page. */
+type HistoryState =
+  | { kind: 'loading' }
+  | { kind: 'failed' }
+  | { kind: 'loaded'; reads: HistoryReads }
 
 /** What the address names: one repository, several on different hosts, or none. */
 type RepositoryData =
@@ -166,6 +186,10 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     organization: { attribute: false },
     name: { attribute: false },
     host: { attribute: false },
+    period: { attribute: false },
+    on: { attribute: false },
+    historyState: { state: true },
+    dayProblem: { state: true },
     draft: { state: true },
     saving: { state: true },
     outcome: { state: true },
@@ -222,6 +246,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         .edit { align-self: center; }
       }
       .see-all { margin-block-start: var(--space-2); }
+      .as-of-form { max-inline-size: 20rem; }
       form { display: grid; gap: var(--space-3); max-inline-size: var(--measure-prose); }
       .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
       fieldset { display: grid; gap: var(--space-2); margin: 0; padding: 0; min-inline-size: 0; }
@@ -236,6 +261,12 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   declare organization: string
   declare name: string
   declare host: string | undefined
+  declare period: PeriodDays
+  /** The past day the page shows; absent for today. */
+  declare on: string | undefined
+  declare private historyState: HistoryState
+  declare private dayProblem: string | undefined
+  private historyRequest: AbortController | undefined
   declare draft: MonitoringDraft | undefined
   declare saving: boolean
   declare outcome:
@@ -251,11 +282,100 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     this.saving = false
     this.paging = false
     this.pagingError = false
+    this.period = defaultPeriod
+    this.historyState = { kind: 'loading' }
   }
 
   override disconnectedCallback() {
     this.pageRequest?.abort()
+    this.historyRequest?.abort()
     super.disconnectedCallback()
+  }
+
+  protected override willUpdate(changed: Map<PropertyKey, unknown>) {
+    if (
+      changed.has('period') &&
+      changed.get('period') !== undefined &&
+      this.repository !== undefined
+    ) {
+      void this.loadHistory(this.repository)
+    }
+  }
+
+  private async loadHistory(repository: string) {
+    this.historyRequest?.abort()
+    const request = new AbortController()
+    this.historyRequest = request
+    this.historyState = { kind: 'loading' }
+    try {
+      const reads = await readHistory(
+        repository,
+        this.period,
+        todayUtc(),
+        request.signal,
+      )
+      this.historyState = { kind: 'loaded', reads }
+    } catch {
+      if (!request.signal.aborted) {
+        this.historyState = { kind: 'failed' }
+      }
+    }
+  }
+
+  /**
+   * The query of this page with a changed period or day; the router adds the scope.
+   * A period of `undefined` leaves it to the default, which for a past day reaches back to it.
+   */
+  private address(change: {
+    period?: PeriodDays | undefined
+    on?: string | undefined
+  }) {
+    const period = 'period' in change ? change.period : this.period
+    const on = 'on' in change ? change.on : this.on
+    const query = new URLSearchParams()
+    if (this.host !== undefined) {
+      query.set('host', this.host)
+    }
+    // With a past day the default period depends on the day, so a chosen period is always written.
+    if (period !== undefined && (period !== defaultPeriod || on)) {
+      query.set('period', String(period))
+    }
+    if (on) {
+      query.set('on', on)
+    }
+    return query.size > 0 ? `?${query}` : ''
+  }
+
+  private changeAddress(search: string) {
+    this.dispatchEvent(
+      new CustomEvent<FilterChange>('filter-change', {
+        detail: { search, history: 'push' },
+        bubbles: true,
+        composed: true,
+      }),
+    )
+  }
+
+  private readonly choosePeriod = (event: Event) => {
+    this.changeAddress(
+      this.address({ period: (event as CustomEvent<PeriodDays>).detail }),
+    )
+  }
+
+  private readonly showDay = (event: SubmitEvent) => {
+    event.preventDefault()
+    const field = (event.currentTarget as HTMLFormElement).elements.namedItem(
+      'on',
+    ) as HTMLInputElement
+    const { value, min, max } = field
+    if (!value || value < min || value > max) {
+      this.dayProblem =
+        'Choose a day from the start of the history to yesterday.'
+      void this.updateComplete.then(() => field.focus())
+      return
+    }
+    this.dayProblem = undefined
+    this.changeAddress(this.address({ on: value, period: undefined }))
   }
 
   /** The canonical name of the page's repository, once the address resolved to one. */
@@ -267,7 +387,12 @@ export class RepositoryView extends CockpitView<RepositoryData> {
 
   protected override breadcrumb() {
     const organization = `${routePatterns.repositories}?${new URLSearchParams({ org: this.organization })}`
-    return html`<pb-breadcrumb .crumbs=${[
+    const today = `${window.location.pathname}${this.address({ on: undefined, period: undefined })}`
+    return html`${
+      this.on
+        ? html`<pb-as-of .day=${this.on} .today=${today}></pb-as-of>`
+        : nothing
+    }<pb-breadcrumb .crumbs=${[
       { label: 'Repositories', href: routePatterns.repositories },
       { label: this.organization, href: organization },
       { label: this.name },
@@ -303,6 +428,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     if (repository === undefined) {
       return { kind: 'unknown' }
     }
+    if (this.repository !== repository || this.historyState.kind === 'failed') {
+      void this.loadHistory(repository)
+    }
     this.repository = repository
     return {
       kind: 'repository',
@@ -315,6 +443,10 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     entries: RepositoryOverviewEntry[],
     signal: AbortSignal,
   ): Promise<RepositoryRecords> {
+    // A past day shows nothing of today: the records of today are not read for it.
+    const past = this.on
+    const today = <T>(read: () => Promise<T>, none: T) =>
+      past === undefined ? read() : Promise.resolve(none)
     const [
       recorded,
       points,
@@ -323,18 +455,35 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       completed,
       registered,
       policy,
-      today,
+      bound,
       history,
+      day,
     ] = await Promise.all([
-      repositoryReleases(repository, visibleRows + 1, signal),
-      newestByExecutionPoint(repository, signal),
-      attestationPage({ limit: visibleRows + 1, repository }, signal),
-      deployments(signal, repository),
-      completedRuleSets(signal),
-      readRegistryPages(registeredRules, signal),
-      repositoryPolicy(repository, signal),
-      pointInTimeReport(repository, todayUtc(), signal),
+      today(() => repositoryReleases(repository, visibleRows + 1, signal), []),
+      today(() => newestByExecutionPoint(repository, signal), []),
+      today(
+        () => attestationPage({ limit: visibleRows + 1, repository }, signal),
+        [],
+      ),
+      today(() => deployments(signal, repository), []),
+      today(() => completedRuleSets(signal), []),
+      today(() => readRegistryPages(registeredRules, signal), []),
+      today(() => repositoryPolicy(repository, signal), {
+        sets: [],
+        latest_check: null,
+      }),
+      today(() => pointInTimeReport(repository, todayUtc(), signal), {
+        repositories: 0,
+        history: false,
+        status: null,
+        monitoring: null,
+        policies: [],
+        sets: [],
+      }),
       monitoringHistory(repository, historyPageSize + 1, signal),
+      past === undefined
+        ? undefined
+        : pointInTimeReport(repository, past, signal),
     ])
     if (!signal.aborted) {
       this.older = undefined
@@ -367,8 +516,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       completedSets:
         completed.find((entry) => entry.repository === repository)?.sets ?? [],
       policy,
-      policies: today.policies,
+      policies: bound.policies,
       history,
+      day,
     }
   }
 
@@ -384,8 +534,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       data.entry?.head?.branch,
       data.entry?.ownership_file,
     )
+    const past = data.day !== undefined
     return html`${
-      data?.entry?.archived
+      !past && data.entry?.archived
         ? html`<pb-badge tone="neutral">Archived</pb-badge>`
         : nothing
     }
@@ -402,7 +553,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
           : nothing
       }</p>
       ${
-        data?.entry?.viewer_administers
+        !past && data.entry?.viewer_administers
           ? html`<button type="button" class="icon-control edit" aria-label="Edit monitoring"
           aria-haspopup="dialog" @click=${this.openDialog}><pb-icon name="edit"></pb-icon></button>`
           : nothing
@@ -439,6 +590,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       return this.unresolved(found)
     }
     const data = found
+    if (data.day) {
+      return this.pastDay(data, data.day)
+    }
     const { repository } = data
     return html`${this.verdictPart(data)}<div class="sections">
       <section id="requirements" aria-labelledby="requirements-heading">
@@ -504,16 +658,77 @@ export class RepositoryView extends CockpitView<RepositoryData> {
           this.currentDeployments(data.deployments, repository),
         )}
       </section>
-      ${this.monitoringHistory(data.history)}
+      ${this.historySection(data)}
     </div>`
+  }
+
+  private pastDay(data: RepositoryRecords, day: PointInTimeReport) {
+    if (day.repositories === 0) {
+      return html`<p class="unresolved">The ledger knows no repository ${this.organization}/${this.name}, or you cannot see it.</p>`
+    }
+    if (!day.history) {
+      return html`${dayVerdictSection(day)}<div class="sections">${this.historySection(data)}</div>`
+    }
+    return html`${dayVerdictSection(day)}<div class="sections">
+      <section id="requirements" aria-labelledby="requirements-heading">
+        <h2 id="requirements-heading">Requirements</h2>
+        ${dayRequirements(day)}
+      </section>
+      <p id="today-only" class="muted">Checks and delivery are shown for today only.</p>
+      ${this.historySection(data)}
+    </div>`
+  }
+
+  private historySection(data: RepositoryRecords) {
+    const state = this.historyState
+    const reads = state.kind === 'loaded' ? state.reads : undefined
+    return html`<section id="history" aria-labelledby="history-heading">
+      <h2 id="history-heading">History</h2>
+      <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+      ${
+        state.kind === 'loading'
+          ? html`<p role="status">Loading the history…</p>`
+          : nothing
+      }${
+        state.kind === 'failed'
+          ? html`<pb-error-state heading="History unavailable"
+              message="Cockpit could not load the history of this repository." retryable
+              @retry=${this.retryHistory}></pb-error-state>`
+          : nothing
+      }${reads ? historyTimeline(reads, this.on) : nothing}
+      ${this.dayForm(reads)}
+      ${this.monitoringHistory(data.history)}
+    </section>`
+  }
+
+  private readonly retryHistory = () => {
+    if (this.repository !== undefined) {
+      void this.loadHistory(this.repository)
+    }
+  }
+
+  private dayForm(reads: HistoryReads | undefined) {
+    const range = pastDayRange(reads, todayUtc())
+    if (!range || range.min > range.max) {
+      return nothing
+    }
+    const problem = this.dayProblem
+    return html`<form class="as-of-form" novalidate aria-label="Show as of a past day" @submit=${this.showDay}>
+      <label class="field">Show as of
+        <input name="on" type="date" min=${range.min} max=${range.max} .value=${this.on ?? ''}
+          aria-invalid=${problem ? 'true' : nothing}
+          aria-describedby=${problem ? 'day-problem' : nothing}></label>
+      ${problem ? html`<p id="day-problem" role="alert">${problem}</p>` : nothing}
+      <div class="actions"><button type="submit">Show</button></div>
+    </form>`
   }
 
   private monitoringHistory(first: MonitoringEvent[]) {
     const events = [...first.slice(0, historyPageSize), ...(this.older ?? [])]
     const last = this.older ? this.older.at(-1) : first[historyPageSize - 1]
     const more = this.older ? this.hasMore : first.length > historyPageSize
-    return html`<section id="monitoring-history" aria-labelledby="monitoring-history-heading">
-      <h2 id="monitoring-history-heading">Monitoring history</h2>
+    return html`<section class="part" id="monitoring-history" aria-labelledby="monitoring-history-heading">
+      <h3 id="monitoring-history-heading">Monitoring changes</h3>
       ${
         events.length > 0
           ? html`${monitoringHistoryTable(events)}${

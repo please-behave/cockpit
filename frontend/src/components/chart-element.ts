@@ -19,6 +19,8 @@ export interface LegendEntry {
   label: string
   tone: ChartTone
   forecast?: boolean
+  /** A line across the chart, such as a marked day, rather than an area. */
+  line?: boolean
 }
 
 /**
@@ -87,6 +89,12 @@ export abstract class ChartElement extends LitElement {
 
       .swatch.forecast {
         border-style: dashed;
+        background: var(--surface-transparent);
+      }
+
+      .swatch.line {
+        border: 0;
+        border-inline-start: 2px dashed var(--text);
         background: var(--surface-transparent);
       }
 
@@ -244,7 +252,7 @@ export function rootFontSize(): number {
 export function legend(entries: readonly LegendEntry[]) {
   return html`<ul class="legend" aria-hidden="true">${entries.map(
     (entry) =>
-      html`<li class="tone-${entry.tone}"><span class="swatch ${entry.forecast ? 'forecast' : ''}"></span>${entry.label}</li>`,
+      html`<li class="tone-${entry.tone}"><span class="swatch ${entry.forecast ? 'forecast' : ''} ${entry.line ? 'line' : ''}"></span>${entry.label}</li>`,
   )}</ul>`
 }
 

@@ -15,6 +15,12 @@ import {
   type StateReason,
 } from '../repository-state'
 import {
+  coveringPeriod,
+  defaultPeriod,
+  periodOf,
+  type PeriodDays,
+} from '../period'
+import {
   currentScope,
   noOrganization,
   scopeKeys,
@@ -29,7 +35,16 @@ export type Route =
   | { view: 'repositories'; search: string }
   | { view: 'releases'; search: string }
   | { view: 'deployments'; search: string }
-  | { view: 'repository'; organization: string; name: string; host?: string }
+  | {
+      view: 'repository'
+      organization: string
+      name: string
+      host?: string
+      /** Absent for the default period. */
+      period?: PeriodDays
+      /** A past day the page shows, up to yesterday. */
+      on?: string
+    }
   | { view: 'organizations' }
   | { view: 'glossary' }
   | { view: 'policies'; owner: PolicyOwner }
@@ -114,10 +129,59 @@ export function followHistoryBack(event: MouseEvent) {
  * The page of a repository: its organization and short name; `host` is written only when the
  * caller knows that another host holds the same organization and name.
  */
-export function repositoryPath(repository: string, withHost = false) {
+/** The page of a repository; the period is omitted when it is the default. */
+export function repositoryPath(
+  repository: string,
+  withHost = false,
+  {
+    period,
+    on,
+  }: { period?: PeriodDays | undefined; on?: string | undefined } = {},
+) {
   const path = `${routePatterns.repositories}/${encodeURIComponent(ownerName(repository))}/${encodeURIComponent(shortName(repository))}`
-  const host = repository.split('/')[0] ?? ''
-  return withHost ? `${path}?${new URLSearchParams({ host })}` : path
+  const query = new URLSearchParams()
+  if (withHost) {
+    query.set('host', repository.split('/')[0] ?? '')
+  }
+  if (period !== undefined && period !== defaultPeriod) {
+    query.set('period', String(period))
+  }
+  if (on) {
+    query.set('on', on)
+  }
+  return query.size > 0 ? `${path}?${query}` : path
+}
+
+const calendarDate = /^\d{4}-\d{2}-\d{2}$/u
+
+const todayUtc = () => new Date().toISOString().slice(0, 10)
+
+/** A valid calendar date in the form YYYY-MM-DD. */
+function isCalendarDate(value: string | null): value is string {
+  return (
+    value !== null &&
+    calendarDate.test(value) &&
+    new Date(`${value}T00:00:00Z`).toISOString().startsWith(value)
+  )
+}
+
+/** A past day the repository page can show: a valid calendar date before today (UTC). */
+function pastDay(value: string | null): string | undefined {
+  return isCalendarDate(value) && value < todayUtc() ? value : undefined
+}
+
+/** The one repository a report address names as its whole scope, or undefined. */
+function reportRepository(params: URLSearchParams) {
+  const repository = params.get('repository')?.trim()
+  const otherScope = [...params.keys()].some(
+    (key) =>
+      ['platform', 'host', 'owner'].includes(key) ||
+      key.startsWith('policy_') ||
+      key.startsWith('rule_set_'),
+  )
+  return repository && params.getAll('repository').length === 1 && !otherScope
+    ? repository
+    : undefined
 }
 
 export function policiesPath({ platform, host, owner }: PolicyOwner) {
@@ -412,14 +476,36 @@ function repositoryRoute(path: string, search: string): Route | undefined {
     return undefined
   }
   const params = new URLSearchParams(search)
-  if (params.size === 0) {
-    return { view: 'repository', organization, name }
+  const keys = [...params.keys()]
+  if (
+    keys.some((key) => !repositoryKeys.includes(key)) ||
+    new Set(keys).size !== keys.length ||
+    params.get('host') === ''
+  ) {
+    return undefined
   }
-  const values = exactParameters(search, ['host'])
-  return values
-    ? { view: 'repository', organization, name, ...values }
+  const host = params.get('host') ?? undefined
+  const period = params.has('period')
+    ? periodOf(params.get('period'))
     : undefined
+  const on = pastDay(params.get('on'))
+  // Without a chosen period the history of a past day reaches back to that day, so the timeline marks it.
+  const shown =
+    period ?? (on === undefined ? undefined : coveringPeriod(on, todayUtc()))
+  return {
+    view: 'repository',
+    organization,
+    name,
+    ...(host === undefined ? {} : { host }),
+    ...(shown === undefined || shown === defaultPeriod
+      ? {}
+      : { period: shown }),
+    ...(on === undefined ? {} : { on }),
+  }
 }
+
+/** The parameters of a repository page; an invalid period or day counts as absent. */
+const repositoryKeys = ['host', 'period', 'on']
 
 function detailRoute(path: string): Route | undefined {
   const detail = routePatterns.attestation.exec(path)?.groups?.id
@@ -575,6 +661,42 @@ function replacedRepositoryAddress(url: URL): boolean {
   return true
 }
 
+/** The repository page in place of the point in time and the repository scope of the compliance report. */
+function replacedReportAddress(url: URL): boolean {
+  let target: string | undefined
+  const params = url.searchParams
+  const repository = reportRepository(params)
+  const today = todayUtc()
+  if (repository && url.pathname === routePatterns.pointInTimeReport) {
+    const date = params.get('date')
+    target =
+      isCalendarDate(date) && date <= today
+        ? repositoryPath(repository, true, { on: pastDay(date) })
+        : undefined
+  } else if (repository && url.pathname === routePatterns.complianceReport) {
+    const from = params.get('from')
+    const to = params.get('to')
+    target =
+      isCalendarDate(from) && isCalendarDate(to) && from <= to && to <= today
+        ? repositoryPath(repository, true, {
+            period: coveringPeriod(from, today),
+          })
+        : undefined
+  }
+  if (target === undefined) {
+    return false
+  }
+  const replaced = new URL(target, url)
+  for (const key of scopeKeys) {
+    for (const value of url.searchParams.getAll(key)) {
+      replaced.searchParams.append(key, value)
+    }
+  }
+  url.pathname = replaced.pathname
+  url.search = replaced.search
+  return true
+}
+
 function replacedOverviewAddress(url: URL): boolean {
   if (url.pathname !== '/') {
     return false
@@ -601,6 +723,7 @@ function normalizeAddress() {
   const url = new URL(window.location.href)
   if (
     replacedRepositoryAddress(url) ||
+    replacedReportAddress(url) ||
     replacedOverviewAddress(url) ||
     replacedListAddress(url)
   ) {

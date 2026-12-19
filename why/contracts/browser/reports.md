@@ -20,11 +20,18 @@ owner (`platform`, `host`, `owner`), a `repository`, a policy
 `to` of calendar dates in UTC, both included, at most 400 days and not after
 today. The rule effectiveness read also takes the parameters `rule_source`,
 `rule_path`, `rule_id`, `rule_version` and `execution_point`, all five or none,
-to select the series of one rule version. The point in time takes `repository`
-and `date`.
+to select the series of one rule version. The violation read also takes
+`outcomes`: `failing`, the default, returns the intervals in which a required
+Rule Set failed; `all`, allowed only with the `repository` scope, returns the
+intervals of every outcome. Each interval carries its `outcome` and, once it
+ended, the `next_outcome` that followed it, `not_required` when no stage
+required the Rule Set any more; `next_outcome` is null while the interval is
+open. The point in time takes `repository` and `date`.
 
 Every response states in `repositories` how many repositories in scope the
-viewer can see. A scope the viewer cannot see, including an unknown one,
+viewer can see, and the compliance, violation and exemption reports state in
+`recorded_since` the first day recorded for them, null when nothing is
+recorded. A scope the viewer cannot see, including an unknown one,
 returns `0` and empty results. Violations and exemptions are not paged;
 rankings hold at most 100 entries and state their total. Notes, reasons and
 names are untrusted text and are escaped when displayed.

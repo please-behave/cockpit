@@ -1,0 +1,29 @@
+id: REQ-0071
+name: Repository as of a Day
+area: operations
+description: >-
+  The parameter on=<day> of the repository page (REQ-0033) shows the
+  repository at the end of a past day in UTC; a value that is no calendar day
+  or not before today counts as absent. A bar that stays visible while the
+  page scrolls names the day as "As of the end of <day>, UTC" and links back to
+  today. The page reads the point in time report of CON-0027
+  (ledger:CON-0045) for the day and shows: the verdict "On that day: " with
+  the recorded checking status and the requirements counted by outcome, a
+  requirement without a recorded outcome counted as not recorded for this
+  day; the monitoring mode and note of that day; the sentence that the
+  version in use and the run it rested on are not recorded; under
+  Requirements the policies in force with their version and the classes the
+  repository belonged to, and one row per required Rule Set with the minimum
+  version, the date its stage took effect, the policy, a waiver with its
+  reason and end and the outcome, or "Not recorded for this day". Checks and
+  Delivery are replaced by one sentence that they are shown for today only,
+  and History stays with the day marked on its timeline. A day before the
+  history of the repository says that its history starts later. Badges and
+  controls that hold only for today, the archived badge and the monitoring
+  edit button, are hidden. Notes, reasons and classes are escaped under
+  REQ-0004.
+rationale: >-
+  Auditors answer what applied to a repository on a past date and whether it
+  was met (P4-W01) on the page of the repository.
+decisions:
+  - why:DEC-0048

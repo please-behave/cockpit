@@ -1,4 +1,9 @@
-import { repositoryPage, reviewTargets } from './fixtures.mjs'
+import {
+  historyDays,
+  historyRepository,
+  repositoryPage,
+  reviewTargets,
+} from './fixtures.mjs'
 import { monitoringCases } from './review-monitoring-cases.mjs'
 import { policyCases } from './review-policy-cases.mjs'
 import { reportCases } from './review-report-cases.mjs'
@@ -347,7 +352,7 @@ const cases = [
     repositoryPage(reviewTargets.repository),
     'pb-repository',
     repositoryEntries,
-    'Verdict To fix counting the unmet requirements, the reason sentence of every outcome, the met requirement collapsed, an upcoming requirement, then Checks with checkpoints, latest runs, Rule Sets used and rules of its own, and Delivery with releases and deployments',
+    'Verdict To fix counting the unmet requirements, the reason sentence of every outcome, the met requirement collapsed, an upcoming requirement, then Checks with checkpoints, latest runs, Rule Sets used and rules of its own, Delivery with releases and deployments, and History with the timeline of 30 days and the monitoring changes',
   ],
   [
     'Repository (to fix)',
@@ -404,6 +409,34 @@ const cases = [
     'pb-repository',
     'tbody > tr:has(td), #monitoring-history button',
     'Required Rule Set rows and monitoring history rows of a repository with fourteen changes, the first page of ten and the button for older changes',
+  ],
+  [
+    'Repository (history)',
+    `${repositoryPage(`?${new URLSearchParams({ repository: historyRepository })}`)}?period=90`,
+    'pb-repository',
+    'pb-interval-timeline, #history pb-period-control, #history form, #monitoring-history tbody > tr:has(td)',
+    'History of 90 days with the period control, rows for checking, each requirement with outcomes that began before the history, a gap, one no longer required, and monitoring, the date field and the monitoring changes',
+  ],
+  [
+    'Repository (young history)',
+    repositoryPage(reviewTargets.repositoryYoungHistory),
+    'pb-repository',
+    '#history > p, #history li',
+    'A history younger than a week: its start, the day the timeline appears and the current outcomes',
+  ],
+  [
+    'Repository (as of a day)',
+    `${repositoryPage(`?${new URLSearchParams({ repository: historyRepository })}`)}?${new URLSearchParams({ on: historyDays.recorded })}`,
+    'pb-repository',
+    '#verdict, #facts, tbody > tr:has(td), #today-only, pb-interval-timeline',
+    'The bar naming the day, the verdict of that day with its lenient monitoring, the policies and required Rule Sets with their outcomes, the today-only sentence and the timeline with the day marked',
+  ],
+  [
+    'Repository (day before the history)',
+    `${repositoryPage(`?${new URLSearchParams({ repository: historyRepository })}`)}?${new URLSearchParams({ on: historyDays.beforeHistory })}`,
+    'pb-repository',
+    '#verdict, #history',
+    'A day before the history of the repository began: the bar and the sentence that the history starts later',
   ],
   ...monitoringCases,
   ...policyCases,

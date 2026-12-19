@@ -10,6 +10,7 @@ scope:
   - "Shows and edits a repository's monitoring and archived state, and the history of its monitoring changes."
   - "States the verdict of a repository and shows its requirements: the classes through which they apply, the deciding CI run, required now and upcoming."
   - "Shows the compliance per policy assignment of an organization."
+  - "Shows the history of a repository over a period and the repository as of a past day."
 out_of_scope:
   - description: "Overview of the repositories."
     owner: COMP-0009
@@ -31,6 +32,8 @@ files:
   - frontend/src/repository-state.ts
   - frontend/src/views/repository.ts
   - frontend/src/views/since.ts
+  - frontend/src/views/repository-day.ts
+  - frontend/src/views/repository-history.ts
   - frontend/src/views/repository-monitoring-history.ts
   - frontend/src/views/repository-policy.ts
   - frontend/src/views/repository-sections.ts
@@ -60,3 +63,5 @@ requirements:
   - REQ-0049
   - REQ-0067
   - REQ-0069
+  - REQ-0070
+  - REQ-0071

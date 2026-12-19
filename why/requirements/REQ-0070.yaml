@@ -1,0 +1,36 @@
+id: REQ-0070
+name: History of a Repository
+area: operations
+description: >-
+  The History section of the repository page (REQ-0033) follows Delivery and
+  answers since when a repository fails a requirement and whether it was ever
+  fine. It starts with the period control of REQ-0072 and reads, through the
+  cache of the cockpit, three reports of CON-0024 for this repository and the
+  period: the violation report with outcomes=all, the compliance report and
+  the exemptions report. Their read is apart from the rest of the page: while
+  it runs the section says so, and a failed read shows an error state with a
+  retry inside the section and leaves the other sections.
+  An interval timeline of REQ-0051 shows three kinds of rows. Checking joins
+  consecutive days of one status of the compliance report into a segment, in
+  the words of the overview trend: Latest commit checked, Check pending, Not
+  checked for too long, Never set up and Unknown; days without history have
+  no segment. One row per required Rule Set, linked to its page, shows the
+  intervals of each outcome of the violation report in the words Met, Waived,
+  Version too old, Not passed in full, Not adopted and No CI run; an interval
+  that began with the history adds "or earlier" to its first day, and one
+  followed by not_required adds "no longer required" to its end. Monitoring
+  shows the intervals of lenient and ignored monitoring of the exemptions
+  report. Under the timeline "History starts" and the first recorded day of
+  `recorded_since`; without one the section says that nothing is recorded
+  yet. A history of fewer than seven recorded days shows no timeline: it
+  names its first day, the day the timeline appears and lists the current
+  outcomes instead. A date field "Show as of" from the first recorded day to
+  yesterday opens the repository as of that day (REQ-0071) and reports a day
+  outside that range next to the field. The part Monitoring changes of
+  REQ-0042 closes the section.
+rationale: >-
+  Governance owners see since when a repository fails and whether it was ever
+  fine (P1-W11) on the page of the repository, without assembling three
+  reports.
+decisions:
+  - why:DEC-0048
