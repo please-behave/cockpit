@@ -1,0 +1,50 @@
+id: REQ-0074
+name: Local Checks
+area: reports
+description: >-
+  The page /local-checks answers whether local checks run before a push and
+  what they cost in reruns. Its current navigation segment is Repositories;
+  the repository list and the Local checks block of REQ-0019 link it. It takes
+  the scope of the address, mapped to the report reads as the trend of
+  REQ-0019 maps it, the period of REQ-0072 and optionally repository for one
+  repository, and reads the hook coverage report of CON-0030 and the hook
+  friction report of CON-0029 through the cache of REQ-0066; each block loads,
+  fails with its own retry and is empty on its own.
+
+  A verdict states the share of checked commits with local runs and the local
+  runs a commit needed on average, as in "62 % of the 1,240 commits checked in
+  the last 30 days had local runs before the push; a commit needed 1.4 local
+  runs on average.", or "No commit was checked in this period." A definition
+  line says that local runs are reported by the hooks themselves and count for
+  no requirement, that a commit without a linked run is a gap in the record
+  and not evidence of a skipped hook, and links the glossary entry "Local
+  checks before push", which names the known causes of a gap.
+
+  Local checks before push shows a time series of REQ-0051 with the share per
+  day from the first day of the read's recorded_since or the period, whichever
+  is later, with "History starts" and that day; with fewer than seven recorded
+  days it names the day from which the chart appears instead of drawing it,
+  and without a recorded day it says that nothing is recorded. Across a scope
+  ranked bars follow with the repositories with the lowest share, each linking
+  this page for that repository, and when the ledger ranks more repositories
+  than are shown one line says how many are shown of how many.
+
+  Local reruns lists per checkpoint the commits with runs, those with more
+  than one run, the runs per commit and the share with repeats; a time series
+  of the runs per commit per day with its own "History starts"; and ranked
+  bars of the rules that most often did not pass before a push, each linking
+  its rule page, with the same line on how many are shown.
+
+  By reporter appears only with repository in the address. For a viewer whose
+  viewer_permission on that repository is push, maintain or admin it lists the
+  entries of by_sender of that repository with the reporter, the agent marked
+  "self-reported" and their share; for any other viewer one sentence says that
+  this breakdown is shown to people who can push to the repository. Across a
+  scope no reporter or agent is named. The page never calls a gap a bypass.
+rationale: >-
+  Local checks belong to the repositories they measure: owners see where local
+  evidence is missing and what reruns cost, without reading a missing run as
+  intent, and reporters are named only to those who can push to the
+  repository.
+decisions:
+  - why:DEC-0048

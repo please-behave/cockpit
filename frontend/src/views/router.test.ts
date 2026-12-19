@@ -510,7 +510,7 @@ test('reads the period and the past day of a repository page and drops invalid v
   )
 })
 
-// @verifies REQ-0063, REQ-0070, REQ-0071.
+// @verifies REQ-0063, REQ-0070, REQ-0071, REQ-0074.
 test.each([
   [
     `/reports/point-in-time?repository=github.com%2Facme%2Fapi&date=${daysBefore(3)}&org=acme`,
@@ -551,6 +551,27 @@ test.each([
   [
     '/reports/compliance?platform=github&host=github.com&owner=acme',
     '/reports/compliance?platform=github&host=github.com&owner=acme',
+  ],
+  [
+    `/reports/hook-coverage?platform=github&host=github.com&owner=acme&from=${daysBefore(60)}&to=${todayUtc()}`,
+    '/local-checks?org=acme&period=90',
+  ],
+  [
+    `/reports/hook-friction?platform=github&host=github.com&owner=acme&from=${daysBefore(20)}&to=${todayUtc()}`,
+    '/local-checks?org=acme',
+  ],
+  [
+    `/reports/hook-coverage?repository=github.com%2Facme%2Fapi&from=${daysBefore(200)}&to=${daysBefore(100)}`,
+    '/local-checks?repository=github.com%2Facme%2Fapi&period=400',
+  ],
+  ['/reports/hook-friction', '/local-checks'],
+  [
+    `/reports/hook-coverage?policy_source=github.com%2Facme%2Fpolicies&policy_path=policy.toml&policy_ref=main&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/reports/hook-coverage?policy_source=github.com%2Facme%2Fpolicies&policy_path=policy.toml&policy_ref=main&from=${daysBefore(10)}&to=${todayUtc()}`,
+  ],
+  [
+    '/reports/hook-coverage?platform=github&host=github.com&owner=acme',
+    '/reports/hook-coverage?platform=github&host=github.com&owner=acme',
   ],
   [
     `/reports/violations?platform=github&host=github.com&owner=acme&from=${daysBefore(10)}&to=${todayUtc()}`,

@@ -5,6 +5,7 @@ scope:
   - "Lists the report catalog and offers the scope and period form of each report."
   - "Shows compliance over time, violation duration, exemptions, rule effectiveness, hook friction and hook coverage with charts and tables, and offers the point in time form, which opens the repository page."
   - "Exports a report as JSON and prepares it for printing."
+  - "Shows the local checks of a scope or one repository from the hook coverage and hook friction reports."
 out_of_scope:
   - description: "Drawing the charts."
     owner: COMP-0008
@@ -19,6 +20,7 @@ files:
   - frontend/src/views/report-export.ts
   - frontend/src/views/report-format.ts
   - frontend/src/views/report-hooks.ts
+  - frontend/src/views/local-checks.ts
   - frontend/src/views/report-intervals.ts
   - frontend/src/views/report-request.ts
   - frontend/src/views/report-rules.ts
@@ -40,3 +42,4 @@ requirements:
   - REQ-0059
   - REQ-0060
   - REQ-0061
+  - REQ-0074

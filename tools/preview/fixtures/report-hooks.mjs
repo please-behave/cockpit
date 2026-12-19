@@ -80,7 +80,7 @@ function createCommits({ historyStart, periodDates, hash }) {
   return { weekend, allCommits }
 }
 
-function createCoverage(allCommits, { periodDates }) {
+function createCoverage(allCommits, { periodDates, recordedSince }) {
   const share = (covered, commits) => (commits === 0 ? null : covered / commits)
 
   function coverage(scope, period) {
@@ -115,6 +115,7 @@ function createCoverage(allCommits, { periodDates }) {
     })
     return {
       repositories: scope.repositories.length,
+      recorded_since: recordedSince(scope.repositories),
       commits: commits.length,
       covered: count(commits),
       share: share(count(commits), commits.length),
@@ -143,7 +144,7 @@ function createCoverage(allCommits, { periodDates }) {
   return coverage
 }
 
-function createFriction(allCommits, { periodDates }) {
+function createFriction(allCommits, { periodDates, recordedSince }) {
   /** Runs at each execution point of a commit: one run, repeated when its seed says so. */
   function runsOf(commit) {
     return points.flatMap((point, index) => {
@@ -208,6 +209,7 @@ function createFriction(allCommits, { periodDates }) {
       )
     return {
       repositories: scope.repositories.length,
+      recorded_since: recordedSince(scope.repositories),
       commits: commits.length,
       points: pointCounts(commits),
       days: periodDates(period).map((date) => {

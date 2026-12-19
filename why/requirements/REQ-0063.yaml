@@ -18,7 +18,12 @@ description: >-
   report form, whose submission then leads there. /reports/compliance with
   the scope of one owner and a valid period leads without a history entry to
   /overview with org set to the owner and the period of REQ-0072 that covers
-  the first day of the report.
+  the first day of the report. /reports/hook-coverage and
+  /reports/hook-friction with the scope of one owner or one repository and a
+  valid period lead without a history entry to /local-checks of REQ-0074
+  with org or repository and the period of REQ-0072 that covers the first day
+  of the report, and without parameters to /local-checks; with a policy or
+  Rule Set scope they keep opening the report.
   When a
   page request without a live session is redirected to sign-in, the cockpit
   remembers the requested path and query in a sealed cookie that expires with

@@ -115,7 +115,8 @@ function selectPreviewFixture(url, referer) {
     return
   }
   const reads = url.pathname === '/v1/repositories/overview'
-  const overview = referrer.pathname === '/overview' && reads
+  const overview =
+    ['/overview', '/local-checks'].includes(referrer.pathname) && reads
   const repositoryList =
     ['/repositories', '/policies'].includes(referrer.pathname) && reads
   if (preview && (overview || (repositoryList && preview !== 'volume'))) {

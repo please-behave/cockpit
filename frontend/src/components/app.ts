@@ -4,6 +4,7 @@ import { addressChanged, type ScopeChange } from '../scope'
 import { type Origin, type Route, Router, routeFor } from '../views/router'
 import '../views/commit'
 import '../views/overview'
+import '../views/local-checks'
 import '../views/detail'
 import '../views/glossary'
 import '../views/deployments'
@@ -116,6 +117,8 @@ export class CockpitApp extends LitElement {
     switch (route.view) {
       case 'overview':
         return html`<pb-overview .search=${route.search}></pb-overview>`
+      case 'local-checks':
+        return html`<pb-local-checks .search=${route.search}></pb-local-checks>`
       case 'history':
         return (
           this.restored ??
@@ -202,6 +205,7 @@ export class CockpitApp extends LitElement {
       ])
     } else if (
       route.view === 'overview' ||
+      route.view === 'local-checks' ||
       route.view === 'history' ||
       route.view === 'releases' ||
       route.view === 'repositories' ||

@@ -36,6 +36,7 @@ export type Route =
   | { view: 'repositories'; search: string }
   | { view: 'releases'; search: string }
   | { view: 'deployments'; search: string }
+  | { view: 'local-checks'; search: string }
   | {
       view: 'repository'
       organization: string
@@ -369,6 +370,7 @@ export function commitPath(repository: string, commit: string) {
 
 export const routePatterns = {
   overview: '/overview',
+  localChecks: '/local-checks',
   history: '/attestations',
   repositories: '/repositories',
   releases: '/releases',
@@ -395,9 +397,16 @@ export const routePatterns = {
 
 const searchViews = new Map<
   string,
-  'overview' | 'history' | 'repositories' | 'releases' | 'deployments' | 'rules'
+  | 'overview'
+  | 'history'
+  | 'repositories'
+  | 'releases'
+  | 'deployments'
+  | 'rules'
+  | 'local-checks'
 >([
   [routePatterns.overview, 'overview'],
+  [routePatterns.localChecks, 'local-checks'],
   [routePatterns.history, 'history'],
   [routePatterns.repositories, 'repositories'],
   [routePatterns.releases, 'releases'],
@@ -724,6 +733,54 @@ function organizationTrendPath(params: URLSearchParams, today: string) {
   return `${routePatterns.overview}?${query}`
 }
 
+/** The page of local checks of the scope in the address, or of one repository, over a period. */
+export function localChecksPath(
+  options: { repository?: string; period?: PeriodDays } = {},
+) {
+  const query = new URLSearchParams()
+  if (options.repository !== undefined) {
+    query.set('repository', options.repository)
+  }
+  if (options.period !== undefined && options.period !== defaultPeriod) {
+    query.set('period', String(options.period))
+  }
+  return query.size === 0
+    ? routePatterns.localChecks
+    : `${routePatterns.localChecks}?${query}`
+}
+
+/** The page of local checks for an owner or repository scope of a hook report, or undefined for another scope. */
+function hookReportReplacement(params: URLSearchParams, today: string) {
+  if (params.size === 0) {
+    return routePatterns.localChecks
+  }
+  const owner = reportOwnerScope(params)
+  const repository = reportRepository(params)
+  const from = params.get('from')
+  const to = params.get('to')
+  const valid =
+    isCalendarDate(from) && isCalendarDate(to) && from <= to && to <= today
+  if (!valid || (owner === null && repository === undefined)) {
+    return
+  }
+  if (repository !== undefined && params.size !== 3) {
+    return
+  }
+  const query = new URLSearchParams(
+    owner === null ? { repository: repository ?? '' } : { org: owner },
+  )
+  const period = coveringPeriod(from, today)
+  if (period !== defaultPeriod) {
+    query.set('period', String(period))
+  }
+  return `${routePatterns.localChecks}?${query}`
+}
+
+const hookReports = new Set<string>([
+  routePatterns.hookCoverageReport,
+  routePatterns.hookFrictionReport,
+])
+
 function replacedReportAddress(url: URL): boolean {
   let target: string | undefined
   const params = url.searchParams
@@ -731,6 +788,9 @@ function replacedReportAddress(url: URL): boolean {
   const today = todayUtc()
   if (url.pathname === routePatterns.complianceReport) {
     target = organizationTrendPath(params, today)
+  }
+  if (hookReports.has(url.pathname)) {
+    target = hookReportReplacement(params, today)
   }
   if (repository && url.pathname === routePatterns.pointInTimeReport) {
     const date = params.get('date')

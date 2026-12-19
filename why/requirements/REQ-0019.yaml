@@ -128,9 +128,8 @@ description: >-
   Local checks closes the page with one sentence from the hook coverage
   report for the scope and period of the trend, as in "62 % of the 1,240
   commits checked in the last 30 days had local runs before the push.", or one
-  muted line when no commit was checked, and a link "Local checks" to the hook
-  coverage report: with the scope of one owner when the trend reads exactly
-  one owner, else to its form, as the report takes no other selection.
+  muted line when no commit was checked, and a link "Local checks" to the
+  page of REQ-0074 with the same scope and period.
 
   Without a repository to show, the page shows the scope control and the empty
   states of REQ-0062. A failed read shows the shared error state with a retry,

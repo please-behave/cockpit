@@ -21,13 +21,29 @@ import type { Period } from './report-request'
 import { repositoryPath, rulePath } from './router'
 
 /** Runs per commit that had runs, over the execution points of a day, or `null` on a day without runs. */
-function meanRuns(points: readonly HookFrictionPoint[]): number | null {
+export function meanRuns(
+  points: readonly HookFrictionPoint[],
+  decimals = 2,
+): number | null {
   const commits = points.reduce(
     (sum, point) => sum + point.commits_with_runs,
     0,
   )
   const runs = points.reduce((sum, point) => sum + point.runs, 0)
-  return commits === 0 ? null : Math.round((runs / commits) * 100) / 100
+  const scale = 10 ** decimals
+  return commits === 0 ? null : Math.round((runs / commits) * scale) / scale
+}
+
+/** The rule versions with the most runs not passed, each linking its rule page where the rule is known. */
+export function failingRules(rules: HookFrictionReport['rules']): RankedItem[] {
+  return rules.entries.slice(0, rankingLimit).map((entry) => ({
+    key: JSON.stringify([entry.rule, entry.execution_point]),
+    label: `${versionedName(entry.rule.id, entry.rule.version)} (${entry.execution_point})`,
+    ...(entry.rule.source
+      ? { href: rulePath(entry.rule, entry.rule.version) }
+      : {}),
+    value: entry.runs_not_passed,
+  }))
 }
 
 const pointColumns: DataTableColumn[] = [
@@ -70,16 +86,7 @@ export function hookFrictionContent(
       values: report.days.map((day) => meanRuns(day.points)),
     },
   ]
-  const rules: RankedItem[] = report.rules.entries
-    .slice(0, rankingLimit)
-    .map((entry) => ({
-      key: JSON.stringify([entry.rule, entry.execution_point]),
-      label: `${versionedName(entry.rule.id, entry.rule.version)} (${entry.execution_point})`,
-      ...(entry.rule.source
-        ? { href: rulePath(entry.rule, entry.rule.version) }
-        : {}),
-      value: entry.runs_not_passed,
-    }))
+  const rules = failingRules(report.rules)
   return html`
     <p class="statement">${countLabel(report.commits, 'commit was', 'commits were')} first pushed in this period.
       A run is a local hook run linked to such a commit; a commit has a repeat when it has more than one run at an execution point.

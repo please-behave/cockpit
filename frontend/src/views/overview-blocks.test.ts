@@ -333,8 +333,8 @@ test('states the share of checked commits with local runs and links the local ch
   const link = section(view, 'local-checks')!.querySelector('a')!
   expect(text(link)).toBe('Local checks')
   const href = new URL(link.getAttribute('href')!, location.origin)
-  expect(href.pathname).toBe('/reports/hook-coverage')
-  expect(href.searchParams.get('owner')).toBe('acme')
+  expect(href.pathname).toBe('/local-checks')
+  expect(href.searchParams.get('org')).toBe('acme')
   document.body.replaceChildren()
 
   vi.mocked(report).mockImplementation(async (kind, params) =>

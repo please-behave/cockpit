@@ -11,7 +11,8 @@ description: >-
   the most runs not passed at their execution point; and the table "Runs per
   execution point" lists Commits with runs, With repeats, Repeat share, Runs,
   Runs not passed and Mean runs. The statement names the hook coverage report
-  for commits without runs.
+  for commits without runs. The report takes a policy or Rule Set scope; an
+  owner or repository scope leads to the page of REQ-0074 (REQ-0063).
 rationale: >-
   Owners see whether local checks cost many reruns and which rules cause them.
 decisions:

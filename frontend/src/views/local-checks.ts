@@ -1,0 +1,473 @@
+import { css, html, nothing, type CSSResult, type PropertyValues } from 'lit'
+import {
+  type HookCoverageReport,
+  type HookFrictionPoint,
+  type HookFrictionReport,
+  report,
+  repositoryOverview,
+  type RepositoryOverview,
+} from '../api/client'
+import { formatValue, type RankedItem, type Series } from '../charts'
+import { dispatchAddressChange } from '../components/filter-state'
+import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
+import '../components/pb-data-table'
+import { reportDateMarkup } from '../components/pb-date'
+import '../components/pb-empty-state'
+import '../components/pb-error-state'
+import '../components/pb-period-control'
+import '../components/pb-ranked-bars'
+import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
+import '../components/pb-scope-switch'
+import '../components/pb-time-series'
+import { KeyedRead, type ReadState } from '../keyed-read'
+import { defaultPeriod, type PeriodDays, periodOf } from '../period'
+import {
+  applyDefaultScope,
+  effectiveScope,
+  isMine,
+  type Scope,
+  scoped,
+  watchScope,
+} from '../scope'
+import { CockpitView } from './cockpit-view'
+import { periodQuery, trendSelection } from './overview-trend'
+import { percent, percentValue, rankingLimit } from './report-format'
+import { failingRules, meanRuns } from './report-hooks'
+import { localChecksPath, routePatterns } from './router'
+
+/** A history younger than this many recorded days is listed instead of drawn. */
+const youngDays = 7
+const dayLength = 86_400_000
+
+const addDays = (date: string, days: number) =>
+  new Date(Date.parse(date) + days * dayLength).toISOString().slice(0, 10)
+
+const numbers = new Intl.NumberFormat('en')
+
+interface Reads<T> {
+  value: T
+  from: string
+  to: string
+}
+
+/** The report reads of the page: the scope as the overview trend maps it, or one repository. */
+function readQuery(
+  overview: RepositoryOverview,
+  scope: Scope,
+  repository: string | undefined,
+) {
+  if (repository !== undefined) {
+    return `${new URLSearchParams({ repository })}`
+  }
+  if (overview.repositories.length === 0) {
+    return
+  }
+  const selection = trendSelection(overview.repositories, scope)
+  return selection && 'query' in selection ? selection.query : undefined
+}
+
+/** Where the drawn history starts, or what to say instead while it is too young or absent. */
+function historyStart(
+  since: string | null | undefined,
+  from: string,
+  to: string,
+) {
+  if (since === null || since === undefined) {
+    return {
+      note: html`<p class="muted">Nothing is recorded for this scope yet.</p>`,
+    }
+  }
+  const drawnFrom = addDays(since, youngDays - 1)
+  if (drawnFrom > to) {
+    return {
+      note: html`<p>History starts ${reportDateMarkup(since)}. The chart appears from ${reportDateMarkup(drawnFrom)}.</p>`,
+    }
+  }
+  return {
+    start: since > from ? since : from,
+    note: html`<p>History starts ${reportDateMarkup(since)}.</p>`,
+  }
+}
+
+const pointColumns: DataTableColumn[] = [
+  { label: 'Checkpoint', share: 24, overflow: 'wrap' },
+  { label: 'Commits with runs', share: 19 },
+  { label: 'With more than one run', share: 21 },
+  { label: 'Runs per commit', share: 18 },
+  { label: 'Share with repeats', share: 18 },
+]
+
+function pointRows(points: readonly HookFrictionPoint[]): DataTableRow[] {
+  return points.map((point) => ({
+    key: point.execution_point,
+    cells: [
+      point.execution_point,
+      formatValue(point.commits_with_runs),
+      formatValue(point.commits_with_repeats),
+      formatValue(Math.round(point.mean_runs * 10) / 10),
+      percent(point.repeat_share),
+    ],
+  }))
+}
+
+const senderColumns: DataTableColumn[] = [
+  { label: 'Reporter', share: 34, overflow: 'wrap' },
+  { label: 'Agent', share: 30, overflow: 'wrap' },
+  { label: 'Checked commits', share: 18 },
+  { label: 'Share with local runs', share: 18, sorted: 'ascending' },
+]
+
+/** States how many entries a ranking shows of how many there are. */
+function shownOf(shown: number, total: number, noun: string) {
+  return total > shown
+    ? html`<p class="muted">Shows ${shown} of ${numbers.format(total)} ${noun}.</p>`
+    : nothing
+}
+
+function failed(heading: string, message: string, retry: () => void) {
+  return html`<pb-error-state heading=${heading} message=${message} retryable
+    @retry=${retry}></pb-error-state>`
+}
+
+/** The local checks of a scope: how many checked commits had local runs and how often they ran. */
+export class LocalChecksView extends CockpitView<RepositoryOverview> {
+  static override properties = {
+    search: { type: String },
+  }
+
+  static override styles = [
+    CockpitView.styles as CSSResult,
+    css`
+      @layer components {
+        .local-checks {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--space-6);
+        }
+
+        section {
+          display: grid;
+          gap: var(--space-2);
+        }
+
+        section > h2 { margin-block: 0; }
+        p { margin-block: 0; }
+      }
+    `,
+  ]
+
+  /** The query of the address without the scope: the period and the repository. */
+  declare search: string
+
+  protected override readonly refreshable = true
+  private unwatchScope?: () => void
+  private overview: RepositoryOverview | undefined
+  private readonly coverage = new KeyedRead<Reads<HookCoverageReport>>(this)
+  private readonly friction = new KeyedRead<Reads<HookFrictionReport>>(this)
+
+  constructor() {
+    super()
+    this.search = ''
+  }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.unwatchScope = watchScope(() => this.requestUpdate())
+  }
+
+  override disconnectedCallback() {
+    this.unwatchScope?.()
+    super.disconnectedCallback()
+  }
+
+  private get period(): PeriodDays {
+    return periodOf(new URLSearchParams(this.search).get('period'))
+  }
+
+  private get repository(): string | undefined {
+    return new URLSearchParams(this.search).get('repository') || undefined
+  }
+
+  protected override heading() {
+    return this.repository === undefined
+      ? 'Local checks'
+      : `Local checks of ${this.repository}`
+  }
+
+  protected override async read(signal: AbortSignal) {
+    const overview = await repositoryOverview(signal)
+    applyDefaultScope(this, overview.repositories)
+    this.overview = overview
+    return overview
+  }
+
+  /** Starts the two report reads when the scope, the repository or the period changed. */
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    if (!this.overview) {
+      return
+    }
+    const query = readQuery(
+      this.overview,
+      effectiveScope(this.overview.repositories),
+      this.repository,
+    )
+    const period = this.period
+    const key =
+      query === undefined
+        ? undefined
+        : `${query} ${period} ${periodQuery(query, period).to}`
+    const read =
+      <T>(kind: 'hook-coverage' | 'hook-friction') =>
+      async (signal: AbortSignal): Promise<Reads<T>> => {
+        const { params, from, to } = periodQuery(query ?? '', period)
+        return { value: (await report(kind, params, signal)) as T, from, to }
+      }
+    this.coverage.follow(key, read<HookCoverageReport>('hook-coverage'))
+    this.friction.follow(key, read<HookFrictionReport>('hook-friction'))
+  }
+
+  private readonly choosePeriod = (event: Event) => {
+    const query = new URLSearchParams(this.search)
+    const period = (event as CustomEvent<PeriodDays>).detail
+    query.delete('period')
+    if (period !== defaultPeriod) {
+      query.set('period', String(period))
+    }
+    dispatchAddressChange(this, query.size > 0 ? `?${query}` : '')
+  }
+
+  private verdict() {
+    const coverage = this.coverage.state
+    if (coverage.kind !== 'loaded') {
+      return nothing
+    }
+    const { commits, share } = coverage.value.value
+    if (share === null) {
+      return html`<p class="verdict">No commit was checked in this period.</p>`
+    }
+    const friction = this.friction.state
+    const runs =
+      friction.kind === 'loaded'
+        ? meanRuns(friction.value.value.points, 1)
+        : null
+    return html`<p class="verdict">${Math.round(share * 100)}\u00a0% of the ${numbers.format(commits)}\u00a0${
+      commits === 1 ? 'commit' : 'commits'
+    } checked in the last ${this.period}\u00a0days had local runs before the push${
+      runs === null
+        ? '.'
+        : html`; a commit needed ${formatValue(runs)} local ${runs === 1 ? 'run' : 'runs'} on average.`
+    }</p>`
+  }
+
+  private coverageSection(empty: ReturnType<typeof scopeEmptyState>) {
+    const state = this.coverage.state
+    return html`<section aria-labelledby="coverage">
+      <h2 id="coverage">Local checks before push</h2>
+      ${this.blockBody(
+        state,
+        this.coverage.retry,
+        'Local checks before push unavailable',
+        empty,
+        (reads) => {
+          const data = reads.value
+          const history = historyStart(
+            data.recorded_since,
+            reads.from,
+            reads.to,
+          )
+          const start = history.start
+          const series: Series[] = [
+            {
+              key: 'share',
+              label: 'Commits with local runs',
+              tone: 'neutral',
+              values: data.days
+                .filter((day) => start !== undefined && day.date >= start)
+                .map((day) =>
+                  day.share === null ? null : percentValue(day.share),
+                ),
+            },
+          ]
+          const repositories: RankedItem[] = data.by_repository.entries
+            .slice(0, rankingLimit)
+            .map((entry) => ({
+              key: entry.repository,
+              label: entry.repository,
+              href: localChecksPath({
+                repository: entry.repository,
+                period: this.period,
+              }),
+              value: percentValue(1 - entry.share),
+            }))
+          return html`${
+            start === undefined
+              ? nothing
+              : html`<pb-time-series class="chart" .heading=${'What share of the checked commits had local runs per day?'}
+                .start=${start} .end=${reads.to} .series=${series}
+                .valueLabel=${'Percent of commits'}></pb-time-series>`
+          }
+          ${history.note}
+          ${
+            repositories.length === 0 || this.repository !== undefined
+              ? nothing
+              : html`<pb-ranked-bars class="chart" .heading=${'Which repositories had the lowest share of commits with local runs?'}
+                  .items=${repositories} .labelHeading=${'Repository'}
+                  .valueHeading=${'Commits without local runs (%)'}></pb-ranked-bars>
+                ${shownOf(repositories.length, data.by_repository.total, 'repositories')}`
+          }`
+        },
+      )}
+    </section>`
+  }
+
+  private frictionSection(empty: ReturnType<typeof scopeEmptyState>) {
+    const state = this.friction.state
+    return html`<section aria-labelledby="reruns">
+      <h2 id="reruns">Local reruns</h2>
+      ${this.blockBody(
+        state,
+        this.friction.retry,
+        'Local reruns unavailable',
+        empty,
+        (reads) => {
+          const data = reads.value
+          const history = historyStart(
+            data.recorded_since,
+            reads.from,
+            reads.to,
+          )
+          const start = history.start
+          const series: Series[] = [
+            {
+              key: 'mean-runs',
+              label: 'Runs per commit',
+              tone: 'neutral',
+              values: data.days
+                .filter((day) => start !== undefined && day.date >= start)
+                .map((day) => meanRuns(day.points, 1)),
+            },
+          ]
+          const rules = failingRules(data.rules)
+          return html`<pb-data-table label="Local reruns per checkpoint" name="local-check-points" hide-caption
+            .columns=${pointColumns} .rows=${pointRows(data.points)} row-header-column="0"></pb-data-table>
+          ${
+            start === undefined
+              ? nothing
+              : html`<pb-time-series class="chart" .heading=${'How many local runs did a pushed commit have per day?'}
+                  .start=${start} .end=${reads.to} .series=${series}
+                  .valueLabel=${'Runs per commit'}></pb-time-series>`
+          }
+          ${history.note}
+          ${
+            rules.length === 0
+              ? nothing
+              : html`<pb-ranked-bars class="chart" .heading=${'Which rules most often did not pass before a push?'}
+                  .items=${rules} .labelHeading=${'Rule (checkpoint)'}
+                  .valueHeading=${'Runs not passed'}></pb-ranked-bars>
+                ${shownOf(rules.length, data.rules.total, 'rules')}`
+          }`
+        },
+      )}
+    </section>`
+  }
+
+  private blockBody<T extends { repositories: number }>(
+    state: ReadState<Reads<T>>,
+    retry: () => void,
+    heading: string,
+    empty: ReturnType<typeof scopeEmptyState>,
+    content: (reads: Reads<T>) => ReturnType<typeof html>,
+  ) {
+    if (state.kind === 'failed') {
+      return failed(
+        heading,
+        'Cockpit could not load this part of the local checks.',
+        retry,
+      )
+    }
+    if (state.kind === 'idle') {
+      return empty
+    }
+    if (state.kind === 'loading') {
+      return html`<p role="status">Loading…</p>`
+    }
+    return state.value.value.repositories === 0 ? empty : content(state.value)
+  }
+
+  /** The reporters of one repository, only for a viewer who can push to it. */
+  private reporterSection(overview: RepositoryOverview) {
+    const repository = this.repository
+    if (repository === undefined) {
+      return nothing
+    }
+    const entry = overview.repositories.find(
+      (candidate) =>
+        candidate.repository.toLowerCase() === repository.toLowerCase(),
+    )
+    let body: ReturnType<typeof html>
+    const coverage = this.coverage.state
+    if (!(entry && isMine(entry))) {
+      body = html`<p>This breakdown is shown to people who can push to the repository.</p>`
+    } else if (coverage.kind === 'loaded') {
+      const rows: DataTableRow[] = coverage.value.value.by_sender.entries
+        .filter(
+          (sender) =>
+            sender.repository.toLowerCase() === repository.toLowerCase(),
+        )
+        .map((sender, index) => ({
+          key: `${index}`,
+          cells: [
+            sender.sender,
+            sender.agent === null
+              ? html`<span class="muted">None named</span>`
+              : `${sender.agent} (self-reported)`,
+            formatValue(sender.commits),
+            percent(sender.share),
+          ],
+        }))
+      body =
+        rows.length === 0
+          ? html`<p class="muted">No reporter checked a commit in this period.</p>`
+          : html`<pb-data-table label="By reporter" name="local-check-reporters" hide-caption
+              .columns=${senderColumns} .rows=${rows} row-header-column="0"></pb-data-table>`
+    } else {
+      body = html`${nothing}`
+    }
+    return html`<section aria-labelledby="reporters">
+      <h2 id="reporters">By reporter</h2>
+      ${body}
+    </section>`
+  }
+
+  protected override content(overview?: RepositoryOverview) {
+    if (!overview) {
+      return html``
+    }
+    const scope = effectiveScope(overview.repositories)
+    const organizations = organizationsIn(overview.repositories)
+    const empty = scopeEmptyState(
+      this,
+      scope,
+      organizations,
+      'No repository in this scope has local checks to show.',
+    )
+    return html`<div class="local-checks">
+      ${
+        this.repository === undefined
+          ? html`<pb-scope-switch .scope=${scope} .organizations=${organizations}></pb-scope-switch>`
+          : html`<p><a data-route href=${scoped(routePatterns.localChecks)}>All local checks</a></p>`
+      }
+      <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+      ${this.verdict()}
+      <p class="muted">Local runs are reported by the hooks themselves and count for no requirement.
+        A commit without a linked run is a gap in the record, not evidence of a skipped hook;
+        the <a data-route href=${scoped(`${routePatterns.glossary}#local-checks-before-push`)}>glossary</a> names the known causes.</p>
+      ${this.coverageSection(empty)}
+      ${this.frictionSection(empty)}
+      ${this.reporterSection(overview)}
+    </div>`
+  }
+}
+
+customElements.define('pb-local-checks', LocalChecksView)

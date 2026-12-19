@@ -47,6 +47,7 @@ export interface HookFrictionPoint {
 
 export interface HookFrictionReport {
   repositories: number
+  recorded_since?: string | null
   commits: number
   points: HookFrictionPoint[]
   days: { date: string; commits: number; points: HookFrictionPoint[] }[]
@@ -66,6 +67,7 @@ interface HookCoverageCount {
 
 export interface HookCoverageReport {
   repositories: number
+  recorded_since?: string | null
   commits: number
   covered: number
   share: number | null

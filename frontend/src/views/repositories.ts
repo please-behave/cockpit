@@ -66,6 +66,7 @@ import { CockpitView } from './cockpit-view'
 import { reportDateText } from './report-format'
 import { outcomeLabels, policyLabel } from './policy-source'
 import {
+  localChecksPath,
   parseAssignment,
   parseClass,
   releasePath,
@@ -728,6 +729,7 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
           : nothing
       }
       ${table}
+      <p><a data-route href=${scoped(localChecksPath())}>Local checks</a> of these repositories before the push.</p>
     `
   }
 }

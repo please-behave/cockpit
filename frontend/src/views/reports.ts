@@ -1,6 +1,6 @@
 import { type CSSResult, css, html } from 'lit'
 import { CockpitView } from './cockpit-view'
-import { type ReportName, reportPath } from './router'
+import { localChecksPath, type ReportName, reportPath } from './router'
 import { scoped } from '../scope'
 
 /** The fixed catalog of why:DEC-0048 that the cockpit shows, each with the question it answers. */
@@ -45,6 +45,13 @@ export const reportCatalog: Record<
   },
 }
 
+/** The hook reports of an owner or repository live on the local checks page (REQ-0074). */
+function catalogPath(name: ReportName) {
+  return name === 'hook-friction' || name === 'hook-coverage'
+    ? localChecksPath()
+    : reportPath(name)
+}
+
 export class ReportsView extends CockpitView {
   static override styles = [
     CockpitView.styles as CSSResult,
@@ -78,7 +85,7 @@ export class ReportsView extends CockpitView {
           ][]
         ).map(
           ([name, { title, question }]) => html`<li>
-            <h2><a data-route href=${scoped(reportPath(name))}>${title}</a></h2>
+            <h2><a data-route href=${scoped(catalogPath(name))}>${title}</a></h2>
             <p class="muted">${question}</p>
           </li>`,
         )}

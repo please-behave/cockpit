@@ -120,8 +120,8 @@ test('opens the catalog from the Reports navigation segment with a link and ques
     ['Violation duration', '/reports/violations', true],
     ['Exemptions', '/reports/exemptions', true],
     ['Rule effectiveness', '/reports/rule-effectiveness', true],
-    ['Hook friction', '/reports/hook-friction', true],
-    ['Hook coverage', '/reports/hook-coverage', true],
+    ['Hook friction', '/local-checks', true],
+    ['Hook coverage', '/local-checks', true],
     ['Point in time', '/reports/point-in-time', true],
   ])
 })

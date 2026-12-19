@@ -30,6 +30,7 @@ import {
   classValue,
   repositoryListPath,
   repositoryOwner,
+  localChecksPath,
   routePatterns,
 } from './router'
 
@@ -430,15 +431,6 @@ export function readLocalChecks(
 
 const numbers = new Intl.NumberFormat('en')
 
-/** The hook coverage report of the same scope, or its form where the report names no such scope. */
-function localChecksPath(query: string, period: PeriodDays) {
-  const params = new URLSearchParams(query)
-  const owner = ['platform', 'host', 'owner'].every((key) => params.has(key))
-  return owner && params.size === 3
-    ? `${routePatterns.hookCoverageReport}?${periodQuery(query, period).params}`
-    : routePatterns.hookCoverageReport
-}
-
 /** One sentence on the share of checked commits that had local runs before the push. */
 export function localChecksSection(
   query: string | undefined,
@@ -467,7 +459,7 @@ export function localChecksSection(
     ${
       query === undefined
         ? nothing
-        : html`<p><a data-route href=${scoped(localChecksPath(query, period))}>Local checks</a></p>`
+        : html`<p><a data-route href=${scoped(localChecksPath({ period }))}>Local checks</a></p>`
     }
   </section>`
 }

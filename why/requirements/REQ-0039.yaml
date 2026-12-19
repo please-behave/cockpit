@@ -75,7 +75,8 @@ description: >-
   CON-0014, reads it again when the class changes, and a value that names no
   class is ignored. Within one organization of REQ-0062 the list then holds
   exactly the members of the class that are not archived; the Classes block of
-  REQ-0019 links it. The due filter names the date of a repository's
+  REQ-0019 links it. Below the table a link "Local checks" opens the page of
+  REQ-0074 with the scope of the list. The due filter names the date of a repository's
   next policy change (policy_next of CON-0014) and the ready filter, Ready
   (yes) or Not ready (no), whether the repository is ready for it: it is when
   the outcome of that change is met or waived. Both apply in the browser to

@@ -24,7 +24,7 @@ const segments: {
     label: 'Repositories',
     href: '/repositories',
     icon: 'repositories',
-    views: ['repositories', 'repository'],
+    views: ['repositories', 'repository', 'local-checks'],
   },
   {
     label: 'Policies',
@@ -400,6 +400,7 @@ export class CockpitAppShell extends LitElement {
       'deployments',
       'rules',
       'repository',
+      'local-checks',
       'reports',
       'report',
     ].includes(this.currentView)

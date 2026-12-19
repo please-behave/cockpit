@@ -13,7 +13,9 @@ description: >-
   and Share, lowest share first. The page explains that coverage measures
   missing local evidence and never intent, lists the known causes of a gap
   that the ledger names, and never calls a gap a bypass. When the ledger
-  returns fewer entries than it ranks, a note says so.
+  returns fewer entries than it ranks, a note says so. The report takes a
+  policy or Rule Set scope; an owner or repository scope leads to the page of
+  REQ-0074 (REQ-0063).
 rationale: >-
   Owners see where local evidence is missing without reading a missing run as
   a bypass.

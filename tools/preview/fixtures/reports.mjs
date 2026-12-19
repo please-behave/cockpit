@@ -710,7 +710,12 @@ function scopedReport(params, answer, extraKeys = []) {
     : code(400, 'invalid_query')
 }
 
-const hookReports = createHookReports({ historyStart, periodDates, hash })
+const hookReports = createHookReports({
+  historyStart,
+  periodDates,
+  hash,
+  recordedSince,
+})
 
 const ruleSelectionKeys = [
   'rule_source',
@@ -862,12 +867,12 @@ export const reportTargets = {
   ruleEffectivenessSelected: `/reports/rule-effectiveness?${withRule(withPeriod(ownerQuery(reportOwner), -89, 0), reportedRule)}`,
   ruleEffectivenessCapped: `/reports/rule-effectiveness?${withPeriod(policyQuery, -89, 0)}`,
   ruleEffectivenessEmpty: `/reports/rule-effectiveness?${withPeriod(ownerQuery(invisibleOwner), -89, 0)}`,
-  hookFriction: `/reports/hook-friction?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
+  hookFriction: `/reports/hook-friction?${withPeriod(ruleSetQuery(reportRuleSet), -89, 0)}`,
   hookFrictionCapped: `/reports/hook-friction?${withPeriod(policyQuery, -89, 0)}`,
-  hookFrictionEmpty: `/reports/hook-friction?${withPeriod(ownerQuery(reportOwner), -120, -historyDaysAgo - 1)}`,
-  hookCoverage: `/reports/hook-coverage?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
+  hookFrictionEmpty: `/reports/hook-friction?${withPeriod(ruleSetQuery(reportRuleSet), -120, -historyDaysAgo - 1)}`,
+  hookCoverage: `/reports/hook-coverage?${withPeriod(ruleSetQuery(reportRuleSet), -89, 0)}`,
   hookCoverageCapped: `/reports/hook-coverage?${withPeriod(policyQuery, -89, 0)}`,
-  hookCoverageEmpty: `/reports/hook-coverage?${withPeriod(ownerQuery(reportOwner), -120, -historyDaysAgo - 1)}`,
+  hookCoverageEmpty: `/reports/hook-coverage?${withPeriod(ruleSetQuery(reportRuleSet), -120, -historyDaysAgo - 1)}`,
 }
 
 /** The repository page with a page history, as of a day: one with outcomes and one before the history. */
