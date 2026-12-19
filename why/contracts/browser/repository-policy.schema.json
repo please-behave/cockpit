@@ -12,6 +12,9 @@
       "items": {
         "$ref": "#/$defs/required_set"
       }
+    },
+    "latest_check": {
+      "anyOf": [{ "type": "null" }, { "$ref": "repository-overview.schema.json#/$defs/check" }]
     }
   },
   "$defs": {

@@ -1,0 +1,11 @@
+id: REQ-0069
+name: Definition Line
+area: operations
+description: >-
+  A page that uses terms of the vocabulary explains them once in a visible,
+  muted line below its verdict and links the glossary entry of the first term
+  with the word "Glossary". The repository page explains "requirement" and
+  "state" this way.
+rationale: >-
+  Every term is explained once on the page where it appears, and the glossary
+  holds the rest.

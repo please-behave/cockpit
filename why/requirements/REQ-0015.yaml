@@ -47,8 +47,8 @@ description: >-
   and the same visible focus ring as the buttons in both themes and forced colors.
   The current segment uses the page surface and semibold text so it is
   distinguishable beyond color alone. It exposes aria-current="page". Overview
-  is current on the overview. Repositories is current on the list and both
-  repository detail addresses. Policies is current on the organizations list
+  is current on the overview. Repositories is current on the list and the
+  repository page. Policies is current on the organizations list
   and the organization policies page. Rules is current on the rules list, the
   rule page and the Rule Set page. Evidence is current on the attestation list
   and page, the release list and page, the deployment list and the commit page,

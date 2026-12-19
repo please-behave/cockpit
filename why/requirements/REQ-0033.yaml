@@ -2,9 +2,23 @@ id: REQ-0033
 name: Repository Page
 area: operations
 description: >-
-  A repository opens directly at /repositories/detail with its URL-encoded
-  canonical name in the repository query parameter. The page shows the
-  shortened name of REQ-0017 and the full canonical name below it. An exact
+  A repository opens at /repositories/<organization>/<name>, the URL-encoded
+  organization and short name of its canonical name. The page resolves them
+  against the overview of CON-0014 with archived repositories included,
+  ignoring case. When repositories on two hosts share organization and name,
+  the address carries the parameter host; without it the page lists the
+  candidates, each as a link to its address with host. An address with host
+  names the repository in full, also one the overview does not hold. An
+  address that names no repository the viewer can see says that the ledger
+  knows no such repository. The addresses /repositories/detail?repository=…
+  and /releases/repository?repository=… of earlier releases are replaced
+  without a history entry by the address of the repository with its host,
+  keeping the other parameters. repositoryPath writes the address.
+  The page answers in the order of the anatomy of the restructure: where,
+  verdict, now, then the records. Above the title the breadcrumb of REQ-0068
+  reads Repositories, the organization, which opens the repository list scoped
+  to it under REQ-0062, and the short name as the current page. The title is
+  the short name of REQ-0017 with the full canonical name beside it. An exact
   github.com/<owner>/<name> value under DEC-0011 links to that repository in
   a new tab, with the external-link icon and an accessible name that announces
   the new tab. Other values appear as plain text. Next to that link a link
@@ -15,25 +29,23 @@ description: >-
   `CODEOWNERS` or `docs/CODEOWNERS` and the repository value is verified; a
   `null` or absent path, which also means not reported yet, and any other value
   show nothing, and the page never claims a file is missing. The cockpit does
-  not parse the file. The full name wraps within
-  the available width. Existing /releases/repository addresses open the same
-  repository page. Its header, with the status chips and the Archived chip,
-  follows REQ-0042 and answers whether the repository is in order and why not.
-  Nine sections follow the header, each with one heading and in this reading
-  order, which holds at every width and for assistive technology: Policy
-  answers what this repository must meet and what it does not meet yet;
-  Announced stages, what comes next and whether the repository is ready for
-  it; Execution points, which points report and when each last reported;
+  not parse the file. The full name wraps within the available width. The
+  verdict, the monitoring line and the definition line of REQ-0042 follow the
+  title.
+  Nine sections follow, each with one heading and in this reading
+  order, which holds at every width and for assistive technology: Requirements
+  answers what this repository must meet, through which class, on which CI
+  run, what it does not meet yet and what comes next (REQ-0048); Execution
+  points, which points report and when each last reported;
   Releases, what was released recently and with which evidence; Deployments,
   what runs where; Recent attestations, what happened run by run; Completed
   Rule Sets, which Rule Sets the repository follows; Local rules, which rules
   of its own it has; Monitoring history, how the monitoring setting changed
   (REQ-0042). A table caption that repeats its section heading is
   visually hidden and keeps naming the table for assistive technology.
-  The Policy and Announced stages sections follow REQ-0048, which also places
-  the only link to the organization policies page of REQ-0046 at the end of
-  the Policy section; none sits in the header or between it and the first
-  section.
+  REQ-0048 places the only link to the organization policies page of REQ-0046
+  at the end of the Requirements section; none sits in the header or between
+  it and the first section.
   The Execution points section is an overview from CON-0017: one table grouped
   by execution point, with a group for every execution point the repository
   reported and one for attestations without an execution point when present.
@@ -97,10 +109,10 @@ description: >-
   until a viewer sorts. The deployments table can be sorted by every column
   under REQ-0018.
 rationale: >-
-  Viewers can see a repository's reported runs, releases and deployment
-  targets from a single address, and read first what the repository must
-  meet and what comes next, then what it reported, released and deployed,
-  and last what it follows.
+  Viewers reach a repository at an address that names it the way people do,
+  read first whether it is in order and what it must meet, then what it
+  reported, released and deployed, and last what it follows; links of earlier
+  releases keep working.
 decisions:
   - DEC-0001
   - DEC-0002

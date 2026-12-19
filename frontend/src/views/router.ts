@@ -7,6 +7,7 @@ import type {
   RuleIdentity,
 } from '../api/client'
 import type { FilterChange } from '../components/filter-state'
+import { ownerName, shortName } from '../components/pb-short-name'
 import type { DashboardHealth } from '../repository-health'
 import {
   reasonStates,
@@ -28,7 +29,7 @@ export type Route =
   | { view: 'repositories'; search: string }
   | { view: 'releases'; search: string }
   | { view: 'deployments'; search: string }
-  | { view: 'repository'; repository: string }
+  | { view: 'repository'; organization: string; name: string; host?: string }
   | { view: 'organizations' }
   | { view: 'glossary' }
   | { view: 'policies'; owner: PolicyOwner }
@@ -109,8 +110,14 @@ export function followHistoryBack(event: MouseEvent) {
   window.history.back()
 }
 
-export function repositoryPath(repository: string) {
-  return `/repositories/detail?${new URLSearchParams({ repository })}`
+/**
+ * The page of a repository: its organization and short name; `host` is written only when the
+ * caller knows that another host holds the same organization and name.
+ */
+export function repositoryPath(repository: string, withHost = false) {
+  const path = `${routePatterns.repositories}/${encodeURIComponent(ownerName(repository))}/${encodeURIComponent(shortName(repository))}`
+  const host = repository.split('/')[0] ?? ''
+  return withHost ? `${path}?${new URLSearchParams({ host })}` : path
 }
 
 export function policiesPath({ platform, host, owner }: PolicyOwner) {
@@ -271,11 +278,10 @@ export const routePatterns = {
   repositories: '/repositories',
   releases: '/releases',
   deployments: '/deployments',
-  repository: '/repositories/detail',
+  repository: /^\/repositories\/(?<organization>[^/]+)\/(?<name>[^/]+)$/u,
   organizations: '/policies',
   glossary: '/glossary',
   policies: '/organizations/policies',
-  repositoryReleaseHistory: '/releases/repository',
   release: '/releases/detail',
   commit: '/commits/detail',
   rules: '/rules',
@@ -329,15 +335,6 @@ function parameterRoute(path: string, search: string): Route | undefined {
           view: 'policies',
           owner: values,
         }
-      : undefined
-  }
-  if (
-    path === routePatterns.repository ||
-    path === routePatterns.repositoryReleaseHistory
-  ) {
-    const values = exactParameters(search, ['repository'])
-    return values
-      ? { view: 'repository', repository: values.repository }
       : undefined
   }
   if (path === routePatterns.commit) {
@@ -395,6 +392,35 @@ function ruleRoute(path: string, search: string): Route | undefined {
   }
 }
 
+/** A decoded path segment; empty when it is malformed. */
+function decoded(value: string) {
+  try {
+    return decodeURIComponent(value)
+  } catch (error) {
+    if (error instanceof URIError) {
+      return ''
+    }
+    throw error
+  }
+}
+
+function repositoryRoute(path: string, search: string): Route | undefined {
+  const groups = routePatterns.repository.exec(path)?.groups
+  const organization = decoded(groups?.organization ?? '')
+  const name = decoded(groups?.name ?? '')
+  if (!(organization && name)) {
+    return undefined
+  }
+  const params = new URLSearchParams(search)
+  if (params.size === 0) {
+    return { view: 'repository', organization, name }
+  }
+  const values = exactParameters(search, ['host'])
+  return values
+    ? { view: 'repository', organization, name, ...values }
+    : undefined
+}
+
 function detailRoute(path: string): Route | undefined {
   const detail = routePatterns.attestation.exec(path)?.groups?.id
   if (!detail) {
@@ -427,6 +453,7 @@ export function routeFor(location: string): Route {
     parameterRoute(path, search) ??
     reportRoute(path, search) ??
     ruleRoute(path, search) ??
+    repositoryRoute(path, search) ??
     detailRoute(path) ?? { view: 'not-found' }
   )
 }
@@ -526,22 +553,59 @@ export function replacedListParameters(
   return params
 }
 
-/** Replaces the addresses of earlier releases: `/` by the overview with its scope, and the old list filters. */
+/** Addresses of earlier releases that named a repository by its canonical name. */
+const replacedRepositoryPaths = ['/repositories/detail', '/releases/repository']
+
+/** The page of a repository from the addresses of earlier releases that named it by its canonical name. */
+function replacedRepositoryAddress(url: URL): boolean {
+  if (!replacedRepositoryPaths.includes(url.pathname)) {
+    return false
+  }
+  const repository = url.searchParams.get('repository')
+  if (!repository) {
+    return false
+  }
+  const target = new URL(repositoryPath(repository, true), url)
+  url.searchParams.delete('repository')
+  for (const [key, value] of url.searchParams) {
+    target.searchParams.append(key, value)
+  }
+  url.pathname = target.pathname
+  url.search = target.search
+  return true
+}
+
+function replacedOverviewAddress(url: URL): boolean {
+  if (url.pathname !== '/') {
+    return false
+  }
+  url.pathname = routePatterns.overview
+  url.searchParams.delete('status')
+  return true
+}
+
+function replacedListAddress(url: URL): boolean {
+  if (url.pathname !== routePatterns.repositories) {
+    return false
+  }
+  const replaced = replacedListParameters(url.search)
+  if (replaced === undefined) {
+    return false
+  }
+  url.search = replaced.toString()
+  return true
+}
+
+/** Replaces the addresses of earlier releases: `/` by the overview with its scope, the old list filters and repository pages. */
 function normalizeAddress() {
   const url = new URL(window.location.href)
-  if (url.pathname === '/') {
-    url.pathname = routePatterns.overview
-    url.searchParams.delete('status')
-  } else if (url.pathname === routePatterns.repositories) {
-    const replaced = replacedListParameters(url.search)
-    if (replaced === undefined) {
-      return
-    }
-    url.search = replaced.toString()
-  } else {
-    return
+  if (
+    replacedRepositoryAddress(url) ||
+    replacedOverviewAddress(url) ||
+    replacedListAddress(url)
+  ) {
+    window.history.replaceState(window.history.state, '', url)
   }
-  window.history.replaceState(window.history.state, '', url)
 }
 
 export class Router {

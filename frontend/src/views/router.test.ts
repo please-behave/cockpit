@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   followHistoryBack,
   repositoryListPath,
+  repositoryPath,
   Router,
   routeFor,
 } from './router'
@@ -112,7 +113,7 @@ const rule =
   '/rules/detail?source=example&path=checks%2Fexample&id=example&version=1.0'
 
 const commit = '/commits/detail?repository=github.com%2Fteam%2Fapp&commit=abc'
-const repository = '/repositories/detail?repository=github.com%2Fteam%2Fapp'
+const repository = '/repositories/team/app'
 
 test('requires a single repository and commit in the commit route', () => {
   expect(routeFor(commit)).toEqual({
@@ -356,9 +357,11 @@ test('the back link follows history for an ordinary activation and preserves mod
 
 // @verifies REQ-0062.
 test('reads every view without the scope parameters', () => {
-  expect(
-    routeFor('/repositories/detail?repository=github.com%2Fa%2Fb&org=a&mine=1'),
-  ).toEqual({ view: 'repository', repository: 'github.com/a/b' })
+  expect(routeFor('/repositories/a/b?org=a&mine=1')).toEqual({
+    view: 'repository',
+    organization: 'a',
+    name: 'b',
+  })
   expect(routeFor('/commits/detail?repository=r&commit=abc&mine=0')).toEqual({
     view: 'commit',
     repository: 'r',
@@ -427,4 +430,55 @@ test('the repository list path names its organization with org', () => {
   expect(repositoryListPath({ s: ['to-fix'] })).not.toMatch(
     /organization|org=/u,
   )
+})
+
+// @verifies REQ-0033, REQ-0063.
+test('names a repository by organization and name, with the host only where asked for', () => {
+  const name = 'github.com/org +?&#%<b>é/repo +?&#'
+  expect(repositoryPath('github.com/acme/api')).toBe('/repositories/acme/api')
+  expect(repositoryPath('gitlab.com/acme/api', true)).toBe(
+    '/repositories/acme/api?host=gitlab.com',
+  )
+  expect(routeFor(repositoryPath(name))).toEqual({
+    view: 'repository',
+    organization: 'org +?&#%<b>é',
+    name: 'repo +?&#',
+  })
+  expect(routeFor(repositoryPath('gitlab.com/acme/api', true))).toEqual({
+    view: 'repository',
+    organization: 'acme',
+    name: 'api',
+    host: 'gitlab.com',
+  })
+  for (const path of [
+    '/repositories/acme/api?host=a&host=b',
+    '/repositories/acme/api?host=',
+    '/repositories/acme/api?other=1',
+    '/repositories/acme/api/more',
+    '/repositories/acme/%E0%A4%A',
+    '/repositories/detail',
+  ]) {
+    expect(routeFor(path).view, path).toBe('not-found')
+  }
+})
+
+// @verifies REQ-0063.
+test.each([
+  [
+    '/repositories/detail?repository=github.com%2Facme%2Fapi&org=acme',
+    '/repositories/acme/api?host=github.com&org=acme',
+  ],
+  [
+    '/releases/repository?repository=gitlab.com%2Facme%2Fapi',
+    '/repositories/acme/api?host=gitlab.com',
+  ],
+  ['/repositories/detail', '/repositories/detail'],
+])('replaces the address %s by %s', (start, replaced) => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  window.history.replaceState(null, '', start)
+  const navigate = vi.fn()
+  const router = new Router(document.createElement('div'), navigate)
+  router.connect()
+  router.disconnect()
+  expect(window.location.pathname + window.location.search).toBe(replaced)
 })

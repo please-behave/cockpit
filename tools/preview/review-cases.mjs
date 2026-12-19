@@ -1,4 +1,4 @@
-import { reviewTargets } from './fixtures.mjs'
+import { repositoryPage, reviewTargets } from './fixtures.mjs'
 import { monitoringCases } from './review-monitoring-cases.mjs'
 import { policyCases } from './review-policy-cases.mjs'
 import { reportCases } from './review-report-cases.mjs'
@@ -344,21 +344,28 @@ const cases = [
   ],
   [
     'Repository',
-    `/repositories/detail${reviewTargets.repository}`,
+    repositoryPage(reviewTargets.repository),
     'pb-repository',
     repositoryEntries,
-    'Policy chip Not met naming the first unmet Rule Set and three more, in agreement with the required Rule Sets, plus Rule Set chips and deployment, release and attestation rows, including Sender values',
+    'Verdict To fix counting the unmet requirements, the reason sentence of every outcome, the met requirement collapsed, an upcoming requirement, plus Rule Set chips and deployment, release and attestation rows',
+  ],
+  [
+    'Repository (to fix)',
+    repositoryPage(reviewTargets.repositoryCiError),
+    'pb-repository',
+    '#verdict, #facts',
+    'Verdict To fix with the reason sentence of a CI run that ended with an error, and the monitoring line',
   ],
   [
     'Repository (hook runs)',
-    `/repositories/detail${reviewTargets.repositoryHooks}`,
+    repositoryPage(reviewTargets.repositoryHooks),
     'pb-repository',
     repositoryEntries,
     'Repository rows including linked and unlinked hook runs in Recent attestations',
   ],
   [
     'Repository (execution points)',
-    `/repositories/detail${reviewTargets.repositoryPoints}`,
+    repositoryPage(reviewTargets.repositoryPoints),
     'pb-repository',
     repositoryEntries,
     'Execution point groups with a pre-commit point silent for weeks, two contexts, a shared attestation and runs without an execution point',
@@ -368,32 +375,32 @@ const cases = [
     `/releases/repository${reviewTargets.repository}`,
     'pb-repository',
     repositoryEntries,
-    'Policy chip Not met naming the first unmet Rule Set and three more, in agreement with the required Rule Sets, plus Rule Set chips and deployment, release and attestation rows, including Sender values',
+    'An address of the previous cockpit that opens the same page as Repository',
   ],
   [
     'Repository (long GitHub path)',
-    `/repositories/detail${reviewTargets.repositoryLong}`,
+    repositoryPage(reviewTargets.repositoryLong),
     'pb-repository',
     repositoryEntries,
     'Attestation rows and a long canonical repository path',
   ],
   [
     'Repository (other host)',
-    `/repositories/detail${reviewTargets.repositoryOtherHost}`,
+    repositoryPage(reviewTargets.repositoryOtherHost),
     'pb-repository',
     repositoryEntries,
     'Attestation rows and a canonical repository path for another host',
   ],
   [
     'Repository (some sections)',
-    `/repositories/detail${reviewTargets.repositorySomeSections}`,
+    repositoryPage(reviewTargets.repositorySomeSections),
     'pb-repository',
     `${repositoryEntries}, section > p.muted`,
     'Cards beside the muted lines of sections without records: releases and deployments without execution points or attestations',
   ],
   [
     'Repository (monitoring history)',
-    `/repositories/detail${reviewTargets.repositoryHistoryPaged}`,
+    repositoryPage(reviewTargets.repositoryHistoryPaged),
     'pb-repository',
     'tbody > tr:has(td), #monitoring-history button',
     'Required Rule Set rows and monitoring history rows of a repository with fourteen changes, the first page of ten and the button for older changes',

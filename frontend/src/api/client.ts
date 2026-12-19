@@ -649,6 +649,8 @@ export interface RequiredSet {
 
 export interface RepositoryPolicy {
   sets: RequiredSet[]
+  /** The CI run the outcomes rest on; null without one. */
+  latest_check?: RepositoryOverviewEntry['latest_check']
 }
 
 export function repositoryPolicy(

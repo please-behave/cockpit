@@ -15,7 +15,6 @@ import type {
   Summary,
 } from '../api/client'
 import { CockpitApp } from '../components/app'
-import type { CockpitTime } from '../components/pb-time'
 import type { CommitLink } from '../components/pb-commit-link'
 import type { CalendarDate } from '../components/pb-date'
 import type { Tooltip } from '../components/pb-tooltip'
@@ -29,13 +28,14 @@ import {
 import { ruleSetListStyles } from '../components/pb-rule-set-summary'
 import type { RuleSetSummary } from '../components/pb-rule-set-summary'
 import type { StatusPill } from '../components/pb-status-pill'
-import {
-  monitoringExplanations,
-  stateExplanations,
-  stateLabels,
-} from '../repository-health'
-import { releasePath, repositoryPath, routeFor, ruleSetPath } from './router'
+import type { Breadcrumb } from '../components/pb-breadcrumb'
+import type { RepositoryOverviewEntry, RequiredSet } from '../api/client'
+import { repositoryState, repositoryStateLabels } from '../repository-state'
+import { releasePath, repositoryPath, ruleSetPath } from './router'
 import type { RepositoryView } from './repository'
+import { repositoryVerdict } from './repository-verdict'
+import { render } from 'lit'
+import { todayUtc } from './report-request'
 import { collapsedDateIn } from '../../../tools/preview/fixture-days.mjs'
 
 const repository = 'github.com/acme/return-navigation'
@@ -137,7 +137,7 @@ test.each([
     expect(link.querySelector('pb-icon')?.getAttribute('name')).toBe(
       'external-link',
     )
-    expect(root.querySelector('section > h2')?.textContent).toBe('Monitoring')
+    expect(root.querySelector('section > h2')?.textContent).toBe('State')
     expect(
       [...root.querySelectorAll<HTMLElement>('.cards > *')].map((section) =>
         section instanceof Widget
@@ -145,8 +145,7 @@ test.each([
           : section.querySelector('h2')?.textContent,
       ),
     ).toEqual([
-      'Policy',
-      'Announced stages',
+      'Requirements',
       'Execution points',
       'Releases',
       'Deployments',
@@ -250,13 +249,14 @@ test.each([
     expect(
       targets.filter((target) => !target.startsWith('/v1/rules?')),
     ).toEqual([
+      '/v1/repositories/overview?include_archived=true',
       '/v1/releases?limit=11&repository=github.com%2Facme%2Freturn-navigation',
       newestPath(repository),
       filteredHistory,
       filteredDeployments,
       '/v1/repositories/completed-rule-sets',
-      '/v1/repositories/overview?include_archived=true',
       `/v1/repositories/policy?${new URLSearchParams({ repository })}`,
+      `/v1/reports/point-in-time?${new URLSearchParams({ repository, date: todayUtc() })}`,
       `/v1/repositories/monitoring-history?${new URLSearchParams({ repository, limit: '11' })}`,
       `${filteredDeployments}&before=${firstPage.at(-1)!.id}`,
     ])
@@ -368,7 +368,7 @@ test('shows each current target with its release or commit and reported evidence
 const longHistory = 'github.com/acme/long-history'
 
 test('limits releases and deployments to ten rows with a link to each filtered list', async () => {
-  const { root } = await open(repositoryPath(longHistory))
+  const { root } = await open(repositoryPath(longHistory, true))
   const sections = ['releases', 'deployments'].map((name) => {
     const section = root.querySelector(`#${name}`)!
     return {
@@ -629,7 +629,7 @@ test.each([
   [
     'github.com/acme/missing-evidence',
     [
-      'No stage is announced',
+      'No policy applies',
       'No execution point has reported',
       'No attestations have been reported',
     ],
@@ -645,7 +645,7 @@ test.each([
 ])(
   'shows the applicable empty sections as muted lines for %s',
   async (name, empty) => {
-    const { root } = await open(repositoryPath(name))
+    const { root } = await open(repositoryPath(name, true))
     expect(root.querySelector('pb-empty-state')).toBeNull()
     const lines = [...root.querySelectorAll('section > p.muted')].map(
       (line) => line.textContent,
@@ -721,17 +721,10 @@ test('leaves repository names from other hosts and names with markup as plain te
   const markup = summaries.find((summary) =>
     summary.repository.includes('<img'),
   )!.repository
-  for (const path of [
-    `/repositories/detail${reviewTargets.repositoryOtherHost}`,
-    repositoryPath(markup),
-  ]) {
-    const canonicalName = new URL(
-      path,
-      window.location.origin,
-    ).searchParams.get('repository')
-    const { root } = await open(path)
+  for (const canonicalName of ['gitlab.com/acme/elsewhere', markup]) {
+    const { root } = await open(repositoryPath(canonicalName))
     expect(root.querySelector('h1')?.textContent).toBe(
-      canonicalName?.split('/').at(-1),
+      canonicalName.split('/').at(-1),
     )
     expect(root.querySelector('.canonical')?.textContent).toBe(canonicalName)
     expect(root.querySelector('.canonical a')).toBeNull()
@@ -740,145 +733,304 @@ test('leaves repository names from other hosts and names with markup as plain te
   }
 })
 
-test('round-trips the canonical name and rejects ambiguous addresses', () => {
-  const name = 'host/org/repo +?&/#%<b>é'
-  expect(routeFor(repositoryPath(name))).toEqual({
-    view: 'repository',
-    repository: name,
-  })
-  expect(routeFor('/repositories/detail?repository=x&repository=y').view).toBe(
-    'not-found',
-  )
-  expect(routeFor('/repositories/detail?repository=').view).toBe('not-found')
-})
-
 const monitoringPath = (name: string) =>
   repositoryPath(`github.com/acme/${name}`)
-
-function monitoringSection(root: ShadowRoot) {
-  return root.querySelector('section[aria-labelledby="monitoring"]')!
-}
 
 const collapse = (text: string | null) =>
   (text ?? '').replace(/\s+/gu, ' ').trim()
 
-interface Chip {
-  value: string
-  icon: string | null | undefined
-  detail: string[]
+/** The text a viewer reads, with the text of custom elements such as times and dates. */
+function readText(node: Node): string {
+  if (node instanceof Element && node.shadowRoot) {
+    const shown = node.shadowRoot.querySelector('time, code, a')
+    if (shown) {
+      return shown.textContent ?? ''
+    }
+  }
+  return [...node.childNodes]
+    .map((child) =>
+      child.nodeType === Node.TEXT_NODE ? child.textContent : readText(child),
+    )
+    .join('')
 }
 
-function chips(root: ShadowRoot) {
-  return Object.fromEntries(
-    [...monitoringSection(root).querySelectorAll('pb-fact-chip')].map(
-      (chip) => [
-        chip.getAttribute('label')!,
-        {
-          value: collapse(
-            [...chip.childNodes]
-              .filter(
-                (node) =>
-                  node.nodeType !== Node.COMMENT_NODE &&
-                  !(node instanceof Element && node.slot === 'detail'),
-              )
-              .map((node) => node.textContent)
-              .join(''),
-          ),
-          icon: chip.querySelector('pb-icon')?.getAttribute('name'),
-          detail: [...chip.querySelectorAll('[slot="detail"]:not(.since)')].map(
-            (element) => collapse(shownText(element)),
-          ),
-        } satisfies Chip,
-      ],
+async function verdictOf(root: ShadowRoot) {
+  const verdict = root.querySelector('#verdict')!
+  await Promise.all(
+    [...verdict.querySelectorAll<CalendarDate>('pb-date')].map(
+      (date) => date.updateComplete,
     ),
-  ) as Record<'Health' | 'Evidence' | 'Policy' | 'Monitoring', Chip>
+  )
+  return collapse(readText(verdict))
 }
 
-function note(root: ShadowRoot) {
-  const element = monitoringSection(root).querySelector('p.note')
-  return element ? element.textContent.trim().replace(/\s+/gu, ' ') : undefined
+function factsOf(root: ShadowRoot) {
+  const facts = root.querySelector('#facts')
+  return facts ? collapse(readText(facts)) : undefined
 }
+
+function overviewEntries() {
+  return (
+    respond('/v1/repositories/overview?include_archived=true')!.body as {
+      repositories: RepositoryOverviewEntry[]
+    }
+  ).repositories
+}
+
+// @verifies REQ-0042, REQ-0067.
+test.each(
+  overviewEntries()
+    .filter((entry) => !entry.archived)
+    .map((entry) => entry.repository),
+)('states the state of %s as the repository list does', async (name) => {
+  const { root } = await open(repositoryPath(name))
+  const entry = overviewEntries().find(
+    (candidate) => candidate.repository === name,
+  )!
+  expect(await verdictOf(root)).toMatch(
+    new RegExp(
+      `^${repositoryStateLabels[repositoryState(entry)!.state]}: `,
+      'u',
+    ),
+  )
+  expect(root.querySelector('pb-fact-chip')).toBeNull()
+})
+
+// @verifies REQ-0042, REQ-0067.
+test.each([
+  [
+    'return-navigation',
+    'To fix: 4 of 5 requirements are not met, the oldest open since before the history starts.',
+  ],
+  ['gadget', 'To fix: The latest CI run ended with an error.'],
+  ['no-records', 'Not checked: Never set up: no CI run was reported.'],
+  ['stale-sync', 'Not checked: The repository list is out of date.'],
+  [
+    'never-synced',
+    /^Exempt: Ignored: Not part of the release process\. Set by Ada Lovelace /u,
+  ],
+  [
+    'policy-met',
+    /^In order: its 1 requirement is met, and the latest commit was checked /u,
+  ],
+  [
+    'policy-waived',
+    /^In order: all 2 requirements are waived, and the latest commit was checked /u,
+  ],
+  [
+    'pending',
+    'In order: no requirement is in force yet, and the latest commit is not checked yet and within its grace period.',
+  ],
+  ['archived', 'Archived: the repository counts in no state, list or report.'],
+] as const)(
+  'states the verdict of %s in one sentence',
+  async (name, verdict) => {
+    const { root } = await open(monitoringPath(name))
+    if (typeof verdict === 'string') {
+      expect(await verdictOf(root)).toBe(verdict)
+    } else {
+      expect(await verdictOf(root)).toMatch(verdict)
+    }
+  },
+)
+
+// @verifies REQ-0067.
+test('states the verdict of a repository without a policy with its latest CI run', async () => {
+  const { root } = await open(repositoryPath(unpolicedRepository))
+  expect(await verdictOf(root)).toMatch(
+    /^In order: the latest CI run passed, reported .+\. No policy applies\.$/u,
+  )
+})
+
+// @verifies REQ-0042, REQ-0067.
+test('states the exemption of a lenient repository whose latest commit is unchecked', async () => {
+  const { root } = await open(
+    repositoryPath('github.com/acme/lenient-overdue'),
+    undefined,
+    'dashboard-capped',
+  )
+  expect(await verdictOf(root)).toMatch(
+    /^Exempt: Lenient: the latest commit is unchecked, which is no finding here \(Not part of the release process\)\. Set by Ada Lovelace .+\.$/u,
+  )
+})
+
+// @verifies REQ-0067.
+test('counts in the verdict the oldest day since which a requirement is open', async () => {
+  const entry = overviewEntries().find(
+    (candidate) => candidate.repository === repository,
+  )!
+  const { sets } = respond(
+    `/v1/repositories/policy?${new URLSearchParams({ repository })}`,
+  )!.body as { sets: RequiredSet[] }
+  const dated = sets.filter(({ since }) => since)
+  const unmetSets = dated.filter(({ outcome }) => outcome !== 'met')
+  const [oldest] = unmetSets
+    .map(({ since }) => since!.slice(0, 10))
+    .sort((left, right) => left.localeCompare(right))
+  const container = document.createElement('p')
+  document.body.append(container)
+  render(repositoryVerdict(entry, dated, true), container)
+  expect(collapse(container.textContent)).toBe(
+    `To fix: ${unmetSets.length} of ${dated.length} requirements are not met, the oldest since .`,
+  )
+  expect(container.querySelector<CalendarDate>('pb-date')?.value).toBe(oldest)
+})
+
+// @verifies REQ-0042.
+test.each([
+  ['return-navigation', 'Monitoring: Full.'],
+  [
+    'stale-sync',
+    /^Monitoring: Lenient: Not part of the release process\. Set by Ada Lovelace .+\.$/u,
+  ],
+  [
+    'policy-waiver-soon',
+    new RegExp(
+      `^Monitoring: Full\\. At risk: Waiver expires ${collapsedDateIn(20)}: security `,
+      'u',
+    ),
+  ],
+  [
+    'policy-stage-soon',
+    new RegExp(
+      `^Monitoring: Full\\. At risk: Stage takes effect ${collapsedDateIn(10)}`,
+      'u',
+    ),
+  ],
+] as const)(
+  'states the monitoring of %s in one line of facts',
+  async (name, facts) => {
+    const { root } = await open(monitoringPath(name))
+    await Promise.all(
+      [...root.querySelectorAll<CalendarDate>('#facts pb-date')].map(
+        (date) => date.updateComplete,
+      ),
+    )
+    if (typeof facts === 'string') {
+      expect(factsOf(root)).toBe(facts)
+    } else {
+      expect(factsOf(root)).toMatch(facts)
+    }
+  },
+)
+
+// @verifies REQ-0068, REQ-0069.
+test('places the breadcrumb above the title and a definition line that links the glossary', async () => {
+  const { root } = await open(repositoryPath(repository))
+  const breadcrumb = root.querySelector<Breadcrumb>('pb-breadcrumb')!
+  await breadcrumb.updateComplete
+  const items = [...breadcrumb.shadowRoot!.querySelectorAll('li')]
+  expect(
+    items.map((item) => [
+      collapse(item.textContent),
+      item.querySelector('a')?.getAttribute('href') ?? null,
+    ]),
+  ).toEqual([
+    ['Repositories', '/repositories'],
+    ['acme', '/repositories?org=acme'],
+    ['return-navigation', null],
+  ])
+  expect(
+    breadcrumb.shadowRoot!.querySelector('nav')?.getAttribute('aria-label'),
+  ).toBe('Breadcrumb')
+  expect(items.at(-1)!.querySelector('[aria-current="page"]')).not.toBeNull()
+  expect(
+    breadcrumb.compareDocumentPosition(root.querySelector('h1')!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  const definition = root.querySelector('.definition')!
+  expect(collapse(definition.textContent)).toMatch(
+    /^A requirement is a version of a Rule Set .+ The state, In order, To fix, Not checked or Exempt, .+ Glossary$/u,
+  )
+  expect(definition.querySelector('a')?.getAttribute('href')).toBe(
+    '/glossary#requirements',
+  )
+})
+
+// @verifies REQ-0033.
+test.each([
+  '/repositories/detail?repository=github.com%2Facme%2Freturn-navigation',
+  '/releases/repository?repository=github.com%2Facme%2Freturn-navigation',
+])('replaces the address %s by the address of the repository', async (path) => {
+  const { root } = await open(path)
+  expect(window.location.pathname).toBe('/repositories/acme/return-navigation')
+  expect(window.location.search).toBe('?host=github.com')
+  expect(root.querySelector('h1')?.textContent).toBe('return-navigation')
+})
+
+async function openUnresolved(path: string, extra: string[]) {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (target: string) => {
+      const fixture = respond(target)!
+      const body = target.startsWith('/v1/repositories/overview')
+        ? {
+            ...(fixture.body as object),
+            repositories: [
+              ...(fixture.body as { repositories: object[] }).repositories,
+              ...extra.map((name) => ({
+                ...overviewEntries().find(
+                  (entry) => entry.repository === repository,
+                ),
+                repository: name,
+              })),
+            ],
+          }
+        : fixture.body
+      return Response.json(body, { status: fixture.status })
+    }),
+  )
+  window.history.replaceState(null, '', path)
+  const app = new CockpitApp()
+  document.body.append(app)
+  await app.updateComplete
+  const view = app.shadowRoot!.querySelector('pb-repository')!
+  await vi.waitFor(() =>
+    expect(
+      view.shadowRoot!.querySelector(
+        '.unresolved, #releases :is(pb-data-table, p.muted)',
+      ),
+    ).not.toBeNull(),
+  )
+  return view.shadowRoot!
+}
+
+// @verifies REQ-0033.
+test('lists the candidates when two hosts hold the organization and name, and opens one by its host', async () => {
+  const other = 'gitlab.com/acme/return-navigation'
+  const root = await openUnresolved('/repositories/acme/return-navigation', [
+    other,
+  ])
+  expect(
+    [...root.querySelectorAll<HTMLAnchorElement>('.unresolved li a')].map(
+      (link) => [link.textContent, link.getAttribute('href')],
+    ),
+  ).toEqual([
+    [repository, '/repositories/acme/return-navigation?host=github.com'],
+    [other, '/repositories/acme/return-navigation?host=gitlab.com'],
+  ])
+  document.body.replaceChildren()
+  const chosen = await openUnresolved(
+    '/repositories/acme/return-navigation?host=gitlab.com',
+    [other],
+  )
+  expect(chosen.querySelector('.canonical')?.textContent?.trim()).toBe(other)
+})
+
+// @verifies REQ-0033.
+test('says that the ledger knows no repository of the address', async () => {
+  const root = await openUnresolved('/repositories/acme/nothing', [])
+  expect(collapse(root.querySelector('.unresolved')!.textContent)).toBe(
+    'The ledger knows no repository acme/nothing, or you cannot see it.',
+  )
+})
 
 function edit(root: ShadowRoot) {
   root
     .querySelector<HTMLButtonElement>('button[aria-label="Edit monitoring"]')!
     .click()
 }
-
-test('shows Health, Evidence, Policy and Monitoring as chips with their details, and the note only when not monitored', async () => {
-  const full = await open(repositoryPath(repository))
-  const section = monitoringSection(full.root)
-  expect(chips(full.root)).toEqual({
-    Health: {
-      value: '',
-      icon: undefined,
-      detail: ['Policy: security outdated and 3 more.'],
-    },
-    Evidence: {
-      value: 'Current',
-      icon: undefined,
-      detail: [stateExplanations.current],
-    },
-    Policy: {
-      value: 'Not met',
-      icon: 'cross',
-      detail: ['Policy: security outdated and 3 more.'],
-    },
-    Monitoring: {
-      value: 'Monitored',
-      icon: undefined,
-      detail: [monitoringExplanations.full],
-    },
-  })
-  expect(section.querySelector<StatusPill>('pb-status-pill')!.status).toBe(
-    'FAIL',
-  )
-  expect(note(full.root)).toBeUndefined()
-  expect(section.querySelector('form')?.closest('dialog')).not.toBeNull()
-  full.app.remove()
-
-  const lenient = await open(monitoringPath('stale-sync'))
-  expect(chips(lenient.root).Monitoring).toMatchObject({
-    value: 'Lenient',
-    icon: 'sliders',
-  })
-  expect(chips(lenient.root).Evidence).toEqual({
-    value: 'Unknown',
-    icon: 'question',
-    detail: [stateExplanations.unknown],
-  })
-  expect(chips(lenient.root).Health.detail).toEqual([stateExplanations.unknown])
-  expect(note(lenient.root)).toMatch(
-    /^Note: Not part of the release process · Set by Ada Lovelace ·/u,
-  )
-  expect(
-    monitoringSection(lenient.root)
-      .querySelector('pb-time')
-      ?.shadowRoot?.querySelector('time')
-      ?.getAttribute('datetime'),
-  ).toMatch(/^\d{4}-/u)
-  lenient.app.remove()
-
-  const ignored = await open(monitoringPath('never-synced'))
-  expect(chips(ignored.root).Monitoring).toMatchObject({
-    value: 'Ignored',
-    icon: 'eye-off',
-  })
-  expect(note(ignored.root)).toMatch(/^Note: /u)
-})
-
-test.each([
-  ['pending', 'pending', 'clock'],
-  ['widget', 'overdue', 'clock'],
-  ['no-records', 'never_integrated', 'dash'],
-] as const)('explains the %s evidence state', async (name, state, icon) => {
-  const { root } = await open(monitoringPath(name))
-  expect(chips(root).Evidence).toEqual({
-    value: stateLabels[state],
-    icon,
-    detail: [stateExplanations[state]],
-  })
-})
 
 test('opens the dialog from a pencil button with an accessible name', async () => {
   const { root } = await open(repositoryPath(repository))
@@ -1045,12 +1197,12 @@ test('offers the monitoring controls only to an administrator of the repository'
     readOnly.root.querySelector('button[aria-label="Edit monitoring"]'),
   ).toBeNull()
   expect(readOnly.root.querySelector('dialog')).toBeNull()
-  expect(chips(readOnly.root).Monitoring).toBeDefined()
+  expect(factsOf(readOnly.root)).toBe('Monitoring: Full.')
 })
 
 // @verifies REQ-0033.
 test('lists attestations in ledger order without attention order or muting', async () => {
-  const { root } = await open(repositoryPath('github.com/acme/recovered'))
+  const { root } = await open(repositoryPath('github.com/acme/recovered', true))
   const [latest, recent] = [
     overviewTable(root),
     root.querySelector<DataTable>('#recent-attestations pb-data-table')!,
@@ -1076,25 +1228,6 @@ test('lists attestations in ledger order without attention order or muting', asy
 test('shows no link to all attestations when ten or fewer exist', async () => {
   const { root } = await open(repositoryPath('github.com/acme/gadget'))
   expect(root.querySelector('#recent-attestations .see-all')).toBeNull()
-})
-
-// @verifies REQ-0042.
-test('states the suppressed finding of an exception next to the Monitoring fact', async () => {
-  const exception = await open(
-    monitoringPath('lenient-overdue'),
-    undefined,
-    'dashboard-capped',
-  )
-  const suppressed = exception.root.querySelector('#suppressed-finding')!
-  expect(collapse(suppressed.textContent)).toBe(
-    'Suppressed finding: Overdue (step 4 of 4). Note: Not part of the release process',
-  )
-  expect(monitoringSection(exception.root).contains(suppressed)).toBe(true)
-  exception.app.remove()
-
-  const lenient = await open(monitoringPath('stale-sync'))
-  expect(lenient.root.querySelector('#suppressed-finding')).toBeNull()
-  lenient.app.remove()
 })
 
 function policyTable(root: ShadowRoot, name: string) {
@@ -1132,80 +1265,88 @@ async function tableRows(table: DataTable) {
   )
 }
 
-// @verifies REQ-0048.
-test('shows each required set with its minimum, source, bound version and outcome', async () => {
+const policyOf = (name: string) =>
+  respond(
+    `/v1/repositories/policy?${new URLSearchParams({ repository: name })}`,
+  )!.body as {
+    sets: {
+      since?: string | null
+      minimum: unknown
+      waiver: unknown
+      outcome: string
+    }[]
+    latest_check: { id: string; commit: string } | null
+  }
+
+// @verifies REQ-0048, REQ-0067.
+test('lists the unmet requirements of Required now with a reason sentence, and collapses the met ones', async () => {
   const { root, fetch } = await open(repositoryPath(repository))
   expect(fetch).toHaveBeenCalledWith(
     `/v1/repositories/policy?${new URLSearchParams({ repository })}`,
     expect.anything(),
   )
-  const table = policyTable(root, 'required-rule-sets')!
+  const table = policyTable(root, 'required-now')!
   const rows = await tableRows(table)
-  expect(rows.map(([set, outcome]) => [set, outcome])).toEqual([
-    ['baseline', 'Met'],
-    ['security', 'Outdated'],
-    ['release', 'Failing: lint 1.1 FAIL, audit 1.0 ERROR'],
-    ['<img src=x onerror=alert(1)>', 'Missing'],
-    ['documentation', 'No evidence'],
-  ])
-  const unverified = (
-    await open(repositoryPath('github.com/acme/unverified-baseline'))
-  ).root
-  expect(
-    (await tableRows(policyTable(unverified, 'required-rule-sets')!)).map(
-      ([set, outcome]) => [set, outcome],
-    ),
-  ).toEqual([
+  expect(rows.map(([set, reason]) => [set, reason])).toEqual([
+    ['security', 'Version too old: uses 1.2, needs 1.5 or newer'],
+    ['release', 'Not passed in full: lint 1.1 FAIL, audit 1.0 ERROR'],
     [
-      'baseline',
-      'Failing: license-file 2.0 PASS, unverified (unregistered), no-secrets 1.0 PASS, unverified (mismatch)',
+      '<img src=x onerror=alert(1)>',
+      'Not adopted: the latest CI run does not use it; needs 1.0 or newer',
     ],
+    ['documentation', 'No CI run'],
   ])
-  const waived = (await open(repositoryPath('github.com/acme/policy-waived')))
-    .root
-  expect(
-    (await tableRows(policyTable(waived, 'required-rule-sets')!)).map(
-      ([set, outcome]) => [set, outcome],
-    ),
-  ).toEqual([
-    [
-      'licensing',
-      `Waived: Vendored component is replaced in the next quarter. Expires ${collapsedDateIn(46)}, not ready for the stage then in force`,
-    ],
-    [
-      'privacy',
-      `Waived: Covered by the audit of the parent project. Expires ${collapsedDateIn(196)}, ready for the stage then in force`,
-    ],
-  ])
-  const expired = (
-    await open(repositoryPath('github.com/acme/policy-waiver-expired'))
-  ).root
-  expect(
-    (await tableRows(policyTable(expired, 'required-rule-sets')!)).map(
-      ([set, outcome]) => [set, outcome],
-    ),
-  ).toEqual([['retention', 'Missing']])
   expect(table.columns.map(({ label }) => label)).toEqual([
     'Rule Set',
-    'Outcome',
-    'Outcome since',
-    'Bound',
-    'Minimum',
-    'In force since',
+    'Reason',
+    'Open since',
+    'Required since',
     'Source',
   ])
   expect(table.columns.reduce((sum, { share }) => sum + share, 0)).toBe(100)
-  expect(rows).toContainEqual([
-    'baseline',
-    'Met',
-    collapsedDateIn(-15),
-    '2.1',
-    '2.0',
-    collapsedDateIn(-15),
-    'acme/governance · version 3',
+  const { sets } = policyOf(repository)
+  const inForce = sets.filter((entry) => entry.minimum !== null)
+  const met = root.querySelector<HTMLDetailsElement>(
+    '#requirements details.met',
+  )!
+  expect(met.open).toBe(false)
+  expect(collapse(met.querySelector('summary')!.textContent)).toBe(
+    '1 requirement met',
+  )
+  const metRows = await tableRows(policyTable(root, 'met-requirements')!)
+  expect(metRows).toEqual([
+    [
+      'baseline',
+      'Met: uses 2.1',
+      collapsedDateIn(-15),
+      collapsedDateIn(-15),
+      'acme/governance · version 3',
+    ],
   ])
-  expect(rows.map(([, , , , , since]) => since)).toEqual([
-    collapsedDateIn(-15),
+  expect(rows.length + metRows.length).toBe(inForce.length)
+  expect(await verdictOf(root)).toMatch(
+    new RegExp(
+      `^To fix: ${rows.length} of ${inForce.length} requirements`,
+      'u',
+    ),
+  )
+  const openSince = [
+    ...table.shadowRoot!.querySelectorAll<HTMLElement>(
+      'tbody tr td:nth-of-type(2)',
+    ),
+  ].map(
+    (cell) =>
+      cell.querySelector<CalendarDate>('pb-date')?.value ??
+      cell.textContent?.trim(),
+  )
+  expect(openSince).toEqual(
+    inForce
+      .filter((entry) => entry.outcome !== 'met')
+      .map((entry) =>
+        entry.since ? entry.since.slice(0, 10) : 'History starts later.',
+      ),
+  )
+  expect(rows.map(([, , , required]) => required)).toEqual([
     collapsedDateIn(-45),
     collapsedDateIn(-1),
     collapsedDateIn(-106),
@@ -1218,26 +1359,122 @@ test('shows each required set with its minimum, source, bound version and outcom
     'github.com/acme/governance/policies/release checks/policy.toml on governance/main',
   )
   expect(table.shadowRoot!.querySelector('img')).toBeNull()
-  const link = table.shadowRoot!.querySelector<HTMLAnchorElement>(
-    'tbody tr:first-child td a',
-  )!
-  expect(link.getAttribute('href')).toBe(
-    'https://github.com/acme/governance/blob/refs/heads/governance/main/policies/release%20checks/policy.toml',
-  )
 })
 
 // @verifies REQ-0048.
-test('lists announced stages with their readiness, including a set that is not yet required', async () => {
+test.each([
+  [
+    'unverified-baseline',
+    [
+      [
+        'baseline',
+        'Not passed in full: license-file 2.0 PASS, unverified (unregistered), no-secrets 1.0 PASS, unverified (mismatch)',
+      ],
+    ],
+  ],
+  [
+    'policy-waived',
+    [
+      [
+        'licensing',
+        `Waived until ${collapsedDateIn(46)}: Vendored component is replaced in the next quarter. Not ready for that day.`,
+      ],
+      [
+        'privacy',
+        `Waived until ${collapsedDateIn(196)}: Covered by the audit of the parent project. Ready for that day.`,
+      ],
+    ],
+  ],
+  [
+    'policy-waiver-expired',
+    [
+      [
+        'retention',
+        'Not adopted: the latest CI run does not use it; needs 1.0 or newer',
+      ],
+    ],
+  ],
+] as const)(
+  'states the reason of each requirement of %s as a sentence',
+  async (name, expected) => {
+    const { root } = await open(monitoringPath(name))
+    expect(
+      (await tableRows(policyTable(root, 'required-now')!)).map(
+        ([set, reason]) => [set, reason],
+      ),
+    ).toEqual(expected)
+  },
+)
+
+// @verifies REQ-0048.
+test.each([
+  [
+    'return-navigation',
+    'Applies as member of the classes critical and services of acme/governance · version 1.2.',
+  ],
+  [
+    'policy-missing',
+    'Applies as member of the class critical of acme/governance · version 1.2.',
+  ],
+  ['overdue-final', 'No class of acme/governance selects this repository.'],
+  [
+    'policy-met',
+    'Applies as member of the classes services and class <img src=x onerror=alert(1)> of acme/governance · version 1.2.',
+  ],
+] as const)(
+  'names the class through which the policy applies to %s',
+  async (name, line) => {
+    const { root, fetch } = await open(monitoringPath(name))
+    expect(
+      [...root.querySelectorAll('.classification')].map((element) =>
+        collapse(element.textContent),
+      ),
+    ).toEqual([line])
+    expect(root.querySelector('#requirements img')).toBeNull()
+    expect(fetch).toHaveBeenCalledWith(
+      `/v1/reports/point-in-time?${new URLSearchParams({ repository: `github.com/acme/${name}`, date: todayUtc() })}`,
+      expect.anything(),
+    )
+  },
+)
+
+// @verifies REQ-0048.
+test('names the CI run that the outcomes rest on, with links to the run and its commit', async () => {
   const { root } = await open(repositoryPath(repository))
-  expect(await tableRows(policyTable(root, 'announced-stages')!)).toEqual([
+  const check = policyOf(repository).latest_check!
+  const line = root.querySelector('.deciding-run')!
+  expect(collapse(line.textContent)).toMatch(
+    /^Judged on the CI run of commit , reported \.$/u,
+  )
+  expect(line.querySelector('a')?.getAttribute('href')).toBe(
+    `/attestations/${check.id}`,
+  )
+  expect(line.querySelector<CommitLink>('pb-commit-link')?.commit).toBe(
+    check.commit,
+  )
+  expect(line.querySelector<RelativeTime>('pb-relative-time')?.value).toEqual(
+    expect.any(String),
+  )
+  document.body.replaceChildren()
+  const unchecked = await open(monitoringPath('never-synced'))
+  expect(policyOf('github.com/acme/never-synced').latest_check).toBeNull()
+  expect(
+    collapse(unchecked.root.querySelector('.deciding-run')!.textContent),
+  ).toBe('No CI run was reported.')
+})
+
+// @verifies REQ-0048.
+test('lists the upcoming requirements with their readiness and its reason', async () => {
+  const { root } = await open(repositoryPath(repository))
+  const table = policyTable(root, 'upcoming-requirements')!
+  expect(await tableRows(table)).toEqual([
     ['baseline · 3.0', collapsedDateIn(16), 'Ready'],
-    ['baseline · 4.0', collapsedDateIn(106), 'Not ready'],
-    ['upcoming · 1.0', collapsedDateIn(1), 'Not ready'],
+    ['baseline · 4.0', collapsedDateIn(106), 'Not ready: uses 2.1'],
+    ['upcoming · 1.0', collapsedDateIn(1), 'Not ready: not adopted yet'],
   ])
-  const table = policyTable(root, 'announced-stages')!
   expect(table.columns.map(({ label }) => label)).toEqual([
-    'Stage',
-    'From',
+    'Rule Set',
+    'Required from',
     'Ready',
   ])
   expect(table.columns.reduce((sum, { share }) => sum + share, 0)).toBe(100)
@@ -1251,21 +1488,11 @@ test('lists announced stages with their readiness, including a set that is not y
       id: 'baseline',
     }),
   )
+  document.body.replaceChildren()
+  const none = await open(monitoringPath('policy-met'))
   expect(
-    table.shadowRoot!.querySelector('tbody tr:first-child .muted')?.textContent,
-  ).toBe('Ready')
-  const required = await tableRows(policyTable(root, 'required-rule-sets')!)
-  expect(required.some(([set]) => set === 'upcoming')).toBe(false)
-})
-
-// @verifies REQ-0048.
-test('states that no policy applies to a repository without bindings', async () => {
-  const { root } = await open(repositoryPath('github.com/acme/widget'))
-  const section = root.querySelector('#policy')!
-  expect(collapse(section.querySelector('p.muted')!.textContent)).toBe(
-    'No policy applies to this repository.',
-  )
-  expect(section.querySelector('pb-data-table')).toBeNull()
+    collapse(none.root.querySelector('#requirements > p.muted')!.textContent),
+  ).toBe('No requirement is announced for this repository.')
 })
 
 const policiesLinks = (root: ShadowRoot) => [
@@ -1275,7 +1502,7 @@ const policiesLinks = (root: ShadowRoot) => [
 ]
 
 // @verifies REQ-0046, REQ-0048.
-test('ends the Policy section with the only link to the policies of an owner with a policy', async () => {
+test('ends the Requirements section with the only link to the policies of an owner with a policy', async () => {
   const { root } = await open(repositoryPath(repository))
   const links = policiesLinks(root)
   expect(links.map((link) => collapse(link.textContent))).toEqual([
@@ -1284,32 +1511,35 @@ test('ends the Policy section with the only link to the policies of an owner wit
   expect(links[0]!.getAttribute('href')).toBe(
     '/organizations/policies?platform=github&host=github.com&owner=acme',
   )
-  expect(links[0]!.closest('#policy')).not.toBeNull()
-  expect(links[0]!.closest('#policy')!.lastElementChild).toBe(
+  expect(links[0]!.closest('#requirements')!.lastElementChild).toBe(
     links[0]!.parentElement,
   )
 })
 
 // @verifies REQ-0046, REQ-0048.
-test('links no policies page for an owner without a policy and an unprivileged viewer', async () => {
+test('states in one muted line that no policy applies, without a policies link for an unprivileged viewer', async () => {
   const { root } = await open(repositoryPath(unpolicedRepository))
-  expect(collapse(root.querySelector('#policy p.muted')!.textContent)).toBe(
+  const section = root.querySelector('#requirements')!
+  expect(collapse(section.querySelector('p.muted')!.textContent)).toBe(
     'No policy applies to this repository.',
   )
+  expect(
+    section.querySelector('pb-data-table, .classification, .deciding-run'),
+  ).toBeNull()
   expect(policiesLinks(root)).toEqual([])
 })
 
 // @verifies REQ-0046, REQ-0048.
-test('links the policies page below the empty Policy section for an administrator of the owner', async () => {
+test('links the policies page below the empty Requirements section for an administrator of the owner', async () => {
   const { root } = await open(repositoryPath(unpolicedAdministeredRepository))
-  const section = root.querySelector('#policy')!
+  const section = root.querySelector('#requirements')!
   expect(collapse(section.querySelector('p.muted')!.textContent)).toBe(
     'No policy applies to this repository.',
   )
   expect(
     policiesLinks(root).map((link) => [
       collapse(link.textContent),
-      link.closest('#policy'),
+      link.closest('#requirements'),
     ]),
   ).toEqual([['Policies of unpolicied-admin', section]])
 })
@@ -1320,132 +1550,6 @@ test('places no policies link outside the sections', async () => {
   expect(
     policiesLinks(root).every((link) => link.closest('.cards > *') !== null),
   ).toBe(true)
-  expect(
-    [...root.querySelectorAll('a')].some((link) =>
-      link.textContent?.includes('Organization policies'),
-    ),
-  ).toBe(false)
-})
-
-// @verifies REQ-0048.
-test('still shows the policy state of an ignored repository', async () => {
-  const { root } = await open(monitoringPath('never-synced'))
-  expect(collapse(monitoringSection(root).textContent)).toContain('Ignored')
-  expect(
-    await tableRows(policyTable(root, 'required-rule-sets')!),
-  ).toHaveLength(1)
-})
-
-// @verifies REQ-0042, REQ-0019. A hint is no finding and shows in the Policy chip, not in the Health detail.
-test.each([
-  ['policy-missing', 'Not met', 'cross', 'Policy: security missing.'],
-  [
-    'policy-stage-soon',
-    'At risk',
-    'warning',
-    `Stage takes effect ${collapsedDateIn(10)}`,
-  ],
-  [
-    'policy-waiver-soon',
-    'At risk',
-    'warning',
-    `Waiver expires ${collapsedDateIn(20)}`,
-  ],
-  [
-    'policy-waived',
-    'Waived',
-    'sliders',
-    `2 Rule Sets waived, the earliest waiver expires ${collapsedDateIn(46)}.`,
-  ],
-  ['policy-met', 'Met', undefined, 'Every required Rule Set is met.'],
-  [
-    'policy-stage-ready',
-    'None',
-    undefined,
-    `No policy stage is in force; the first stage takes effect ${collapsedDateIn(10)}.`,
-  ],
-  [
-    'policy-stage-later',
-    'None',
-    undefined,
-    `No policy stage is in force; the first stage takes effect ${collapsedDateIn(45)}.`,
-  ],
-  ['archived', 'None', undefined, 'No policy stage is in force.'],
-] as const)(
-  'shows the Policy chip of %s as %s with its detail',
-  async (name, value, icon, detail) => {
-    const { root } = await open(repositoryPath(`github.com/acme/${name}`))
-    const { Policy, Health } = chips(root)
-    expect(Policy.value).toBe(value)
-    expect(Policy.icon).toBe(icon)
-    expect(Policy.detail[0]).toContain(detail)
-    expect(root.querySelector('#policy-hint')).toBeNull()
-    expect(Health.detail).toEqual(
-      name === 'policy-missing'
-        ? ['Policy: security missing.']
-        : [expect.not.stringContaining('Hint')],
-    )
-  },
-)
-
-const sinceOf = (element: Element | null | undefined) => ({
-  text: collapse(element?.textContent ?? ''),
-  time: element?.querySelector<CockpitTime>('pb-time')?.value,
-})
-
-// @verifies REQ-0042.
-test('shows since when the status holds and that the history starts later without a value', async () => {
-  const dated = await open(repositoryPath(repository))
-  const { repositories } = respond('/v1/repositories/overview')!.body as {
-    repositories: { repository: string; since?: string | null }[]
-  }
-  const since = repositories.find(
-    (entry) => entry.repository === repository,
-  )!.since
-  expect(since).toEqual(expect.any(String))
-  const status = monitoringSection(dated.root).querySelector('.since')
-  expect(sinceOf(status)).toEqual({ text: 'Status since', time: since })
-  dated.app.remove()
-
-  const earlier = await open(monitoringPath('no-records'))
-  expect(
-    collapse(
-      monitoringSection(earlier.root).querySelector('.since')?.textContent ??
-        '',
-    ),
-  ).toBe('Status history starts later.')
-})
-
-// @verifies REQ-0048.
-test('shows since for each required Rule Set outcome and that the history starts later without one', async () => {
-  const { root } = await open(repositoryPath(repository))
-  const table = policyTable(root, 'required-rule-sets')!
-  await table.updateComplete
-  const { sets } = respond(
-    `/v1/repositories/policy?${new URLSearchParams({ repository })}`,
-  )!.body as {
-    sets: { set: { id: string }; since?: string | null; minimum: unknown }[]
-  }
-  const inForce = sets.filter((entry) => entry.minimum !== null)
-  const cells = [
-    ...table.shadowRoot!.querySelectorAll<HTMLElement>(
-      'tbody tr td:nth-of-type(2)',
-    ),
-  ]
-  expect(cells).toHaveLength(inForce.length)
-  expect(
-    cells.map(
-      (cell) =>
-        cell.querySelector<CalendarDate>('pb-date')?.value ??
-        cell.textContent?.trim(),
-    ),
-  ).toEqual(
-    inForce.map((entry) =>
-      entry.since ? entry.since.slice(0, 10) : 'History starts later.',
-    ),
-  )
-  expect(inForce.some((entry) => typeof entry.since === 'string')).toBe(true)
-  expect(inForce.some((entry) => !entry.since)).toBe(true)
 })
 
 async function historyRows(root: ShadowRoot) {

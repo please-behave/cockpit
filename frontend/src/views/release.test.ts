@@ -52,13 +52,11 @@ test('shows a complete release with its commit, sender, evidence link and Rule S
   const root = await open(releasePath(repository, '2.0'))
   expect(root.querySelector('h1:not(.assistive)')?.textContent).toBe('2.0')
   expect(
-    root.querySelector(
-      'a[href="/repositories/detail?repository=github.com%2Facme%2Freturn-navigation"]',
-    ),
+    root.querySelector('a[href="/repositories/acme/return-navigation"]'),
   ).not.toBeNull()
   const facts = root.querySelector('pb-key-value')!.shadowRoot!
   const repositoryLink = facts.querySelector(
-    'a[href="/repositories/detail?repository=github.com%2Facme%2Freturn-navigation"]',
+    'a[href="/repositories/acme/return-navigation"]',
   )
   expect(repositoryLink?.textContent).toBe('return-navigation')
   expect(repositoryLink?.getAttribute('aria-label')).toBe(repository)

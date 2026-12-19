@@ -233,7 +233,7 @@ test('lists ten repositories to fix, those with a since first and oldest first, 
   )
   expect(toFix.querySelector('ul.rows > li pb-relative-time')).not.toBeNull()
   expect(toFix.querySelector('ul.rows > li > a')!.getAttribute('href')).toBe(
-    '/repositories/detail?repository=acme%2Fbeta&mine=0',
+    '/repositories/acme/beta?mine=0',
   )
   expect(links(toFix).at(-1)).toEqual([
     'All 11 to fix',

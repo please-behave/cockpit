@@ -39,6 +39,9 @@ export const readOnlyRepository: string
 export const pagedHistoryRepository: string
 export const unpolicedRepository: string
 export const unpolicedAdministeredRepository: string
+export const unclassifiedRepository: string
+/** The page of the repository a target names, at the address the cockpit writes. */
+export function repositoryPage(target: string): string
 export const statusPillLabels: readonly string[]
 export const historyDaysAgo: number
 export const reportOwner: { platform: string; host: string; owner: string }
@@ -113,6 +116,9 @@ export const reviewTargets: {
   repositoryPolicyMet: string
   repositoryStageLater: string
   repositoryUnpolicedAdministered: string
+  repositoryUnpoliced: string
+  repositoryUnclassified: string
+  repositoryCiError: string
   repositoryWaived: string
   repositoryWaiverExpired: string
   repositoryUnverified: string

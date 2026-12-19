@@ -1,49 +1,49 @@
-import { reviewTargets } from './fixtures.mjs'
+import { repositoryPage, reviewTargets } from './fixtures.mjs'
 
-export const monitoringEntries = '[aria-labelledby="monitoring"] pb-fact-chip'
+export const monitoringEntries = '#verdict, #facts'
 
 /** @type {[string, string, string, string, string][]} */
 export const monitoringCases = [
   [
     'Repository (lenient)',
-    `/repositories/detail${reviewTargets.repositoryLenient}`,
+    repositoryPage(reviewTargets.repositoryLenient),
     'pb-repository',
     monitoringEntries,
-    'Health, Evidence, Policy and Monitoring chips with the lenient setting; its note, who set it and when are in the Monitoring popup',
+    'Verdict Exempt for the lenient setting, and the monitoring line with its note, who set it and when',
   ],
   [
     'Repository (exception)',
-    `/repositories/detail${reviewTargets.repositoryException}`,
+    repositoryPage(reviewTargets.repositoryException),
     'pb-repository',
     monitoringEntries,
-    'Health, Evidence, Policy and Monitoring chips with the suppressed overdue finding stated next to them',
+    'Verdict Exempt for a lenient repository whose latest commit is unchecked, with who set the monitoring and when',
   ],
   [
     'Repository (ignored)',
-    `/repositories/detail${reviewTargets.repositoryIgnored}`,
+    repositoryPage(reviewTargets.repositoryIgnored),
     'pb-repository',
     monitoringEntries,
-    'Health, Evidence, Policy and Monitoring chips with the ignored setting; its note, who set it and when are in the Monitoring popup',
+    'Verdict Exempt for the ignored setting with its note, and the monitoring line with who set it and when',
   ],
   [
     'Repository (pending)',
-    `/repositories/detail${reviewTargets.repositoryPending}`,
+    repositoryPage(reviewTargets.repositoryPending),
     'pb-repository',
     monitoringEntries,
-    'Health, Evidence, Policy and Monitoring chips with the pending evidence state',
+    'Verdict In order while the latest commit is within its grace period',
   ],
   [
     'Repository (never integrated)',
-    `/repositories/detail${reviewTargets.repositoryNeverIntegrated}`,
+    repositoryPage(reviewTargets.repositoryNeverIntegrated),
     'pb-repository',
     monitoringEntries,
-    'Health, Evidence, Policy and Monitoring chips with the never integrated evidence state',
+    'Verdict Not checked for a repository that never reported a CI run',
   ],
   [
     'Repository (archived)',
-    `/repositories/detail${reviewTargets.repositoryArchived}`,
+    repositoryPage(reviewTargets.repositoryArchived),
     'pb-repository',
     monitoringEntries,
-    'Archived chip next to the heading and the four chips',
+    'Archived badge next to the heading and a verdict without a state',
   ],
 ]

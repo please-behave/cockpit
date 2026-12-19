@@ -187,6 +187,7 @@ test('updates the header links for direct routes, link clicks, and history trave
   expect(current()).toEqual(['/repositories'])
 
   for (const [path, expected] of [
+    ['/repositories/org/repo', ['/repositories']],
     ['/repositories/detail?repository=org%2Frepo', ['/repositories']],
     ['/releases/repository?repository=org%2Frepo', ['/repositories']],
     ['/policies', ['/policies']],
@@ -549,7 +550,7 @@ test.each(['/', '/repositories'])(
     await vi.waitFor(() =>
       expect(
         deepLinks(app.shadowRoot!).filter((link) =>
-          link.getAttribute('href')?.startsWith('/repositories/detail'),
+          link.getAttribute('href')?.startsWith('/repositories/acme/'),
         ).length,
       ).toBeGreaterThan(0),
     )

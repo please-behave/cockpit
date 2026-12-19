@@ -1,5 +1,5 @@
 import { code, json, markup } from './base.mjs'
-import { policySource } from './policies.mjs'
+import { policySource, requiredSetFixtures } from './policies.mjs'
 import { createHookReports } from './report-hooks.mjs'
 import { identity } from './rules.mjs'
 
@@ -40,6 +40,22 @@ const acmeRepositories = [
   'github.com/acme/stale-sync',
   'github.com/acme/policy-met',
 ]
+/** A repository that a bound policy selects through none of its classes. */
+export const unclassifiedRepository = 'github.com/acme/overdue-final'
+/** The classes through which the policy selects a repository outside the report scope, as of today. */
+const classesOf = (repository) => {
+  if (repository === unclassifiedRepository) {
+    return []
+  }
+  return repository.endsWith('/return-navigation')
+    ? ['critical', 'services']
+    : ['critical']
+}
+const classified = [
+  unclassifiedRepository,
+  ...Object.keys(requiredSetFixtures),
+].filter((repository) => !acmeRepositories.includes(repository))
+
 /** The policy scope adds a fleet whose violations exceed what the timeline and the table show. */
 const fleetRepositories = Array.from(
   { length: 60 },
@@ -385,6 +401,16 @@ function pointInTime(params) {
   const known = acmeRepositories.find(
     (candidate) => candidate.toLowerCase() === repository.toLowerCase(),
   )
+  if (!known && classified.includes(repository) && date === dateIn(0)) {
+    return json(200, {
+      repositories: 1,
+      history: true,
+      status: null,
+      monitoring: null,
+      policies: [{ ...reportPolicy, classes: classesOf(repository) }],
+      sets: [],
+    })
+  }
   const empty = {
     history: false,
     status: null,

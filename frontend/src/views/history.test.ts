@@ -198,9 +198,7 @@ test('shows one row per attestation with its columns, links and tooltips', async
   const link = first!.querySelector<HTMLAnchorElement>(
     'pb-tooltip > a[data-route]',
   )!
-  expect(link.getAttribute('href')).toBe(
-    '/repositories/detail?repository=github.com%2Facme%2Fwidget',
-  )
+  expect(link.getAttribute('href')).toBe('/repositories/acme/widget')
   expect(link.textContent).toBe('widget')
   expect(link.getAttribute('aria-label')).toBe('github.com/acme/widget')
   expect(first!.querySelector('.repository-prefix')?.textContent).toBe('acme/')

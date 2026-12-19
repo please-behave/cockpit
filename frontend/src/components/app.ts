@@ -141,7 +141,8 @@ export class CockpitApp extends LitElement {
       case 'repository':
         return (
           this.restored ??
-          html`<pb-repository .repository=${route.repository}></pb-repository>`
+          html`<pb-repository .organization=${route.organization} .name=${route.name}
+            .host=${route.host}></pb-repository>`
         )
       case 'commit':
         return html`<pb-commit .repository=${route.repository} .commit=${route.commit}

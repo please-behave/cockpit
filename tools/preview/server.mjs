@@ -88,7 +88,7 @@ const volumeParameters = [
   'delay',
 ]
 // A detail page takes no preview parameter, so these repositories select the fixture that holds them.
-const cappedOnlyRepositories = new Set(['github.com/acme/lenient-overdue'])
+const cappedOnlyPages = new Set(['/repositories/acme/lenient-overdue'])
 
 function selectPreviewFixture(url, referer) {
   if (
@@ -99,9 +99,8 @@ function selectPreviewFixture(url, referer) {
   }
   const referrer = new URL(referer)
   if (
-    referrer.pathname === '/repositories/detail' &&
     url.pathname === '/v1/repositories/overview' &&
-    cappedOnlyRepositories.has(referrer.searchParams.get('repository'))
+    cappedOnlyPages.has(referrer.pathname)
   ) {
     url.searchParams.set('preview', 'dashboard-capped')
     return

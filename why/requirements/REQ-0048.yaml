@@ -1,47 +1,59 @@
 id: REQ-0048
-name: Required Rule Sets on the Repository Page
+name: Requirements of a Repository
 area: operations
 description: >-
-  The Policy section of the repository page of REQ-0033 answers what applies
-  to this repository from when, and what it does not meet yet. It reads the
-  repository's required Rule Sets from CON-0020 for every repository,
-  including an ignored one of REQ-0042. The Required Rule Sets table has one
-  row for each Rule Set with a minimum in force, with the columns Rule Set,
-  Outcome, Bound, Minimum, In force since and Source in this order: the Rule Set
-  as a link to its page, the outcome, the bound version, the minimum version, the
-  day it came into force and the policy source with its version. In force since
-  and the other calendar dates of this section follow the display form of
-  calendar dates of REQ-0015. The source shows the policy repository as
-  organization/repository and the policy version, as in "acme/governance ·
-  version 3". It links to policy.toml on the code host at the bound branch under
+  The Requirements section of the repository page of REQ-0033 answers what
+  applies to this repository, why, on which CI run it is judged, what it does
+  not meet yet and what comes next. It reads the repository's required Rule
+  Sets and the CI run they rest on from CON-0020 for every repository,
+  including an ignored one of REQ-0042, and the bound policies with their
+  classes from the point-in-time read of CON-0024 for today.
+  A classification line per bound policy reads "Applies as member of the
+  class critical of acme/governance · version 3.", naming every class that
+  selects the repository, or "No class of acme/governance selects this
+  repository." when none does. A line names the deciding run: "Judged on the
+  CI run of commit abc1234, reported 2 hours ago." from `latest_check`, the run
+  as a link to its page and the commit as a link to the commit page, or "No CI
+  run was reported." when `latest_check` is null.
+  Required now has one row for each Rule Set with a minimum in force: the
+  unmet ones first, then the waived ones, in the ledger's order. The met ones
+  collapse into one disclosure "N requirements met" that opens them in a table
+  of the same columns. A row shows the Rule Set as a link to its page, the
+  reason as a sentence, Open since (Met since in the met table) from the
+  `since` of CON-0020 as a calendar date or "History starts later." when the
+  ledger has no value, Required since with the day the stage came into force,
+  and the policy source with its version, as in "acme/governance · version 3".
+  The source links to policy.toml on the code host at the bound branch under
   REQ-0046, shows plain text when the value is not a verified link target and
-  gives the full path of the file in its popup. The outcome is
-  Met, Failing, Outdated, Missing, No evidence or Waived, as a word and not only by
-  color; a failing Rule Set names its non-passing members with their version
-  and status; a passing member that is unverified (why:DEC-0051) adds "unverified"
-  and its reason, unregistered or mismatch. A waived Rule Set shows its reason, the date the waiver expires
-  and whether the repository is ready for the stage then in force. A waiver
-  that has expired is no longer reported and the set shows its outcome again.
-  The Announced stages section follows the Policy section with its own
-  table, one row for each stage with the columns Stage, From and Ready. Stage is the Rule Set with its
-  minimum version as "Name · version", linked to the Rule Set. From is the
-  date the stage takes effect. Ready shows whether the repository is ready for
-  it, as the words Ready, subdued, and Not ready. A Rule Set that only a stage
-  requires appears there and not in the first table. A repository without any
-  binding policy shows one muted line that says no policy applies, and
-  Announced stages one muted line that says no stage is announced. The Policy
-  section ends with a section link "Policies of" and the owner to the
-  organization policies page of REQ-0046, shown under the link rule of that
-  requirement, so also below the line that says no policy applies when the
-  viewer administers the owner. Each outcome of the first table is followed by "Since" and the time since
-  which it holds, from the `since` of CON-0020 in the viewer's local time with
-  the exact time on demand under DEC-0022, or by "History starts later." when
-  the ledger has no value. The shares of each table add up to 100 under REQ-0018.
-  Dynamic text is escaped under REQ-0004. The browser read keeps the ledger's fields,
-  values and order and follows REQ-0012 and REQ-0013.
+  gives the full path of the file in its popup. The reason sentence names the
+  versions: "Version too old: uses 1.2, needs 1.5 or newer"; "Not passed in
+  full: " and the non-passing members with version and status, a passing
+  member that is unverified (why:DEC-0051) adding "unverified" and its reason,
+  unregistered or mismatch; "Not adopted: the latest CI run does not use it;
+  needs 1.5 or newer"; "No CI run"; "Waived until " the expiry date, the
+  reason and whether the repository is ready for that day; "Met: uses 1.6". A
+  waiver that has expired is no longer reported and the set shows its outcome
+  again. Without a requirement in force one muted line says so.
+  Upcoming requirements has one row per announced stage with the columns Rule
+  Set, Required from and Ready: the Rule Set with the minimum version as "Name
+  · version", linked to the Rule Set, the date the stage takes effect, and
+  Ready or Not ready; Not ready adds "uses 1.2" when the Rule Set is in force
+  with a bound version, else "not adopted yet". Without an announced stage one
+  muted line says so.
+  A repository without a bound policy and without required Rule Sets shows one
+  muted line that no policy applies instead of all of this. The section ends
+  with a link "Policies of" and the owner to the organization policies page of
+  REQ-0046, shown under the link rule of that requirement, so also below the
+  line that says no policy applies when the viewer administers the owner.
+  Calendar dates follow the display form of REQ-0015, the shares of each table
+  add up to 100 under REQ-0018, and dynamic text is escaped under REQ-0004.
+  The browser reads keep the ledger's fields, values and order and follow
+  REQ-0012 and REQ-0013.
 rationale: >-
-  Owners see which required Rule Sets apply to a repository, since when, and
-  what is missing to meet them before the next stage takes effect.
+  A reader learns why a policy applies to the repository, which run decides,
+  and for every unmet requirement the reason in words with the versions and
+  since when, without combining six columns. It serves P1-W19, P2-W07, P2-W18
+  and P2-W21 of the personas.
 decisions:
   - DEC-0001
   - DEC-0011

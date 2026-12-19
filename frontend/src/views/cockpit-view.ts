@@ -135,6 +135,8 @@ export abstract class CockpitView<T = never> extends LitElement {
   protected abstract heading(data?: T): string
   /** A view that defines this keeps its headline and the returned content in one row. */
   protected headingExtra?(data?: T): TemplateResult | typeof nothing
+  /** The object hierarchy above the page, shown above its title. */
+  protected breadcrumb?(data?: T): TemplateResult | typeof nothing
   protected abstract content(data?: T): TemplateResult
   protected read?(signal: AbortSignal, refresh: boolean): Promise<T>
 
@@ -404,6 +406,7 @@ export abstract class CockpitView<T = never> extends LitElement {
   override render() {
     const headline = html`<h1 tabindex="-1" class=${this.headingVisible ? nothing : 'assistive'}>${this.heading(this.data)}</h1>`
     return html`
+      ${this.breadcrumb ? this.breadcrumb(this.data) : nothing}
       ${
         this.headingExtra
           ? html`<div class="headline">${headline}${this.headingExtra(this.data)}</div>`

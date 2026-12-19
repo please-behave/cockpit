@@ -1,6 +1,11 @@
 import { expect, test, vi } from 'vitest'
 import { routeFor, routePatterns } from '../../frontend/src/views/router'
-import { fixtureTargets, respond, reviewTargets } from './fixtures.mjs'
+import {
+  fixtureTargets,
+  repositoryPage,
+  respond,
+  reviewTargets,
+} from './fixtures.mjs'
 import { viewManifest } from './review-cases.mjs'
 import {
   inventory,
@@ -47,6 +52,8 @@ test('the navigation review uses a populated evidence list with Evidence current
 })
 
 const monitoringOnlyTargets = [
+  reviewTargets.repositoryUnpoliced,
+  reviewTargets.repositoryUnclassified,
   reviewTargets.repositoryLenient,
   reviewTargets.repositoryException,
   reviewTargets.repositoryIgnored,
@@ -123,11 +130,22 @@ test('the manifest covers every router pattern with a working fixture address', 
   ])) {
     expect(respond(`/v1${path}`)?.status, path).toBe(answerFor(selector, 404))
   }
+  const listed = (
+    respond('/v1/repositories/overview?include_archived=true')!.body as {
+      repositories: { repository: string }[]
+    }
+  ).repositories.map(({ repository }) => repository)
   const repositoryViews = entries.flatMap(({ path }) => {
     const route = routeFor(path)
-    return route.view === 'repository'
-      ? [{ path, repository: route.repository }]
-      : []
+    if (route.view !== 'repository') {
+      return []
+    }
+    const named = `/${route.organization}/${route.name}`
+    const repository =
+      route.host === undefined
+        ? listed.find((candidate) => candidate.endsWith(named))
+        : `${route.host}${named}`
+    return [{ path, repository: repository ?? named }]
   })
   for (const { path, repository } of repositoryViews) {
     const query = new URLSearchParams({ repository })
@@ -135,12 +153,12 @@ test('the manifest covers every router pattern with a working fixture address', 
     const deployments = respond(`/v1/deployments?${query}`)
     expect(releases?.status, path).toBe(200)
     expect(deployments?.status, path).toBe(200)
-    const primary = path === `/repositories/detail${reviewTargets.repository}`
+    const primary = path === repositoryPage(reviewTargets.repository)
     expect(primary ? releases?.body : undefined, path).not.toEqual([])
     expect(primary ? deployments?.body : undefined, path).not.toEqual([])
-    const monitoringOnly = monitoringOnlyTargets.some((target) =>
-      path.endsWith(target),
-    )
+    const monitoringOnly = monitoringOnlyTargets
+      .map(repositoryPage)
+      .includes(path)
     expect(
       monitoringOnly ? undefined : respond(`/v1/attestations?${query}`)?.body,
       path,
@@ -207,8 +225,8 @@ test('counts only entries that fit completely between the viewport edges', () =>
 test('inventories repository links with and without an organization prefix', async () => {
   const fixture = document.createElement('div')
   fixture.innerHTML = `
-    <span class="repository-reference"><span class="repository-prefix">acme/</span><a href="/repositories/detail" style="border-radius: 3px">one</a></span>
-    <span class="repository-reference"><a href="/repositories/detail" style="border-radius: 12px">two</a></span>`
+    <span class="repository-reference"><span class="repository-prefix">acme/</span><a href="/repositories/acme/one" style="border-radius: 3px">one</a></span>
+    <span class="repository-reference"><a href="/repositories/acme/two" style="border-radius: 12px">two</a></span>`
   document.body.append(fixture)
   vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([
     rect(0, 25),

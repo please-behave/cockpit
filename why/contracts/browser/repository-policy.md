@@ -9,11 +9,16 @@ from, the bound version, the outcome with its non-passing members (a member with
 (reason, expiry date, policy and readiness for the expiry, or `null`) and the
 announced stages with their readiness. `since` is the time since which the
 outcome holds, or `null` when the ledger's history has no interval for it. A Rule Set that only an announced stage
-requires has no minimum, bound version or outcome.
+requires has no minimum, bound version or outcome. `latest_check` names the
+newest attestation containing `check` that the outcomes rest on, in the shape
+of `latest_check` of the [repository overview](repository-overview.md), or
+`null` without one; for `waived` it is the attestation the outcome without the
+waiver would rest on. The field is optional, so its absence keeps the
+compatibility version.
 
 A repository the viewer cannot see, an unknown repository, an archived
 repository and a repository without a binding policy return an empty `sets`
-list. A malformed query returns HTTP 400 with `{"code":"invalid_query"}`. A
+list; `latest_check` is `null` for the first three. A malformed query returns HTTP 400 with `{"code":"invalid_query"}`. A
 response that does not match the schema returns HTTP 503 with
 `{"code":"ledger_unavailable"}`.
 

@@ -17,7 +17,7 @@ import type {
   PolicyCompliance,
   Summary,
 } from '../../frontend/src/api/client'
-import { repositoryHealth } from '../../frontend/src/repository-health'
+import { repositoryState } from '../../frontend/src/repository-state'
 import { compareVersions } from '../../frontend/src/version-order'
 import { periodDays } from '../../frontend/src/charts'
 import {
@@ -1278,9 +1278,9 @@ test('serves dashboard cases for large, all-clear, unsynced and empty overviews'
   expect(
     new Set(large.repositories.map((entry) => entry.repository)).size,
   ).toBe(large.repositories.length)
-  expect(new Set(large.repositories.map(repositoryHealth))).toEqual(
-    new Set(['failed', 'warning', 'not-run', 'passed']),
-  )
+  expect(
+    new Set(large.repositories.map((entry) => repositoryState(entry)?.state)),
+  ).toEqual(new Set(['to-fix', 'not-checked', 'exempt', 'in-order']))
 
   const clear = overview('clear')
   expect(clear.heartbeat).toMatchObject({
@@ -1289,7 +1289,9 @@ test('serves dashboard cases for large, all-clear, unsynced and empty overviews'
   })
   expect(clear.repositories.length).toBeGreaterThan(0)
   expect(
-    clear.repositories.every((entry) => repositoryHealth(entry) === 'passed'),
+    clear.repositories.every(
+      (entry) => repositoryState(entry)?.state === 'in-order',
+    ),
   ).toBe(true)
 
   const unsynced = overview('unsynced')
@@ -1363,7 +1365,6 @@ test('serves the volume overview with a skewed mix of states in the client shape
   expect(failing.length).toBeGreaterThan(0)
   expect(failing.length).toBeLessThan(repositories.length / 4)
   for (const entry of repositories) {
-    repositoryHealth(entry)
     expect(
       entry.latest_check === null ||
         /^[0-9a-f-]{36}$/u.test(entry.latest_check.id),
@@ -1510,7 +1511,7 @@ test('serves required sets for bound repositories and none for the others', () =
   expect(ignored).toHaveLength(1)
   expect(
     body<{ sets: unknown[] }>('/v1/repositories/policy?repository=x/y/z'),
-  ).toEqual({ sets: [] })
+  ).toEqual({ sets: [], latest_check: null })
   expect(respond('/v1/repositories/policy')!.status).toBe(400)
 })
 

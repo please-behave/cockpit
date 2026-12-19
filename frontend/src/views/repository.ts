@@ -5,6 +5,7 @@ import {
   completedRuleSets,
   deployments,
   newestByExecutionPoint,
+  pointInTimeReport,
   readRegistryPages,
   repositoryPolicy,
   registeredRules,
@@ -15,8 +16,9 @@ import {
   writeMonitoring,
   type CompletedRuleSet,
   type MonitoringEvent,
+  type PointInTimeReport,
   type RegisteredRule,
-  type RequiredSet,
+  type RepositoryPolicy,
   type Deployment,
   type ReleaseSummary,
   type RepositoryOverviewEntry,
@@ -24,6 +26,7 @@ import {
 } from '../api/client'
 import { githubRepositoryUrl, ownershipFileUrl } from '../commit-link'
 import '../components/pb-badge'
+import '../components/pb-breadcrumb'
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-icon'
@@ -31,31 +34,18 @@ import {
   completedRuleSetChips,
   ruleSetListStyles,
 } from '../components/pb-rule-set-summary'
-import { shortName } from '../components/pb-short-name'
-import { iconControlStyles } from '../styles/controls'
+import { disclosureStyles, iconControlStyles } from '../styles/controls'
 import { dialogStyles } from '../styles/dialog'
-import '../components/pb-status-pill'
 import '../components/pb-relative-time'
 import '../components/pb-time'
 import '../components/pb-widget'
-import '../components/pb-fact-chip'
+import { anchorOf } from '../glossary'
 import {
-  healthExplanation,
-  policyChipDetail,
-  policyChipIcons,
-  policyChipLabels,
-  policyChipValue,
-  healthStatuses,
+  compareText,
   monitoringExplanations,
-  monitoringIcons,
-  monitoringLabels,
-  repositoryHealth,
-  isException,
-  suppressedFinding,
-  stateExplanations,
-  stateIcons,
-  stateLabels,
+  upcomingChangeHint,
 } from '../repository-health'
+import { scoped } from '../scope'
 import { CockpitView } from './cockpit-view'
 import {
   compareEvidence,
@@ -64,7 +54,10 @@ import {
   targetLabel,
 } from './deployment-table'
 import { releaseTable } from './releases'
-import { announcedStages, policySection } from './repository-policy'
+import { requirementsSection, withoutPolicy } from './repository-policy'
+import { repositoryVerdict } from './repository-verdict'
+import { todayUtc } from './report-request'
+import { repositoryPath, routePatterns } from './router'
 import {
   card,
   executionPoints,
@@ -79,14 +72,20 @@ import {
   historyPageSize,
   monitoringHistoryTable,
 } from './repository-monitoring-history'
-import { sinceMarkup } from './since'
 
 type Monitoring = RepositoryOverviewEntry['monitoring']
 
+/** The monitoring of a repository in the words of the cockpit. */
+const monitoringWords = {
+  full: 'Full',
+  lenient: 'Lenient',
+  ignored: 'Ignored',
+} satisfies Record<Monitoring, string>
+
 const monitoringModes = [
-  ['full', monitoringLabels.full, monitoringExplanations.full],
-  ['lenient', monitoringLabels.lenient, monitoringExplanations.lenient],
-  ['ignored', monitoringLabels.ignored, monitoringExplanations.ignored],
+  ['full', monitoringWords.full, monitoringExplanations.full],
+  ['lenient', monitoringWords.lenient, monitoringExplanations.lenient],
+  ['ignored', monitoringWords.ignored, monitoringExplanations.ignored],
 ] as const satisfies readonly (readonly [Monitoring, string, string])[]
 
 const noteMissing = 'Enter a note that says why this mode applies.'
@@ -103,19 +102,29 @@ interface MonitoringDraft {
   note: string
 }
 
-interface RepositoryData {
+interface RepositoryRecords {
+  /** The canonical name the address resolves to. */
+  repository: string
   entry: RepositoryOverviewEntry | undefined
   policiesLink: SectionLink | undefined
   releases: ReleaseSummary[]
   deployments: Deployment[]
   completedSets: CompletedRuleSet[]
-  policy: RequiredSet[]
+  policy: RepositoryPolicy
+  /** The policies bound today with the classes that select the repository. */
+  policies: PointInTimeReport['policies']
   localRules: RegisteredRule[]
   points: PointSummary[]
   recent: Summary[]
   /** One more than a page, so that an older page is known to exist. */
   history: MonitoringEvent[]
 }
+
+/** What the address names: one repository, several on different hosts, or none. */
+type RepositoryData =
+  | ({ kind: 'repository' } & RepositoryRecords)
+  | { kind: 'ambiguous'; candidates: string[] }
+  | { kind: 'unknown' }
 
 function releaseHistory(entries: ReleaseSummary[], repository: string) {
   return entries.length > 0
@@ -136,26 +145,28 @@ function localRuleTable(rules: RegisteredRule[]) {
     : undefined
 }
 
-function suppressedNote(entry: RepositoryOverviewEntry) {
-  return html`<p id="suppressed-finding" class="note muted">${suppressedFinding(entry)} Note: ${entry.monitoring_note}</p>`
-}
-
-function monitoringNote(entry: RepositoryOverviewEntry) {
-  const setBy = entry.monitoring_set_by_name ?? entry.monitoring_set_by
-  return html`<p slot="detail" class="note muted">Note: ${entry.monitoring_note ?? ''}${
-    setBy
-      ? html` · Set by ${setBy}${
-          entry.monitoring_set_at
-            ? html` · <pb-time .value=${entry.monitoring_set_at}></pb-time>`
-            : nothing
-        }`
-      : nothing
-  }</p>`
+/** The repositories of the overview that the organization and name of the address name, on any host. */
+function candidatesOf(
+  entries: readonly RepositoryOverviewEntry[],
+  organization: string,
+  name: string,
+) {
+  const wanted = `/${organization}/${name}`.toLowerCase()
+  return entries
+    .map(({ repository }) => repository)
+    .filter(
+      (repository) =>
+        repository.toLowerCase().endsWith(wanted) &&
+        repository.split('/').length === 3,
+    )
+    .sort(compareText)
 }
 
 export class RepositoryView extends CockpitView<RepositoryData> {
   static override properties = {
-    repository: { attribute: false },
+    organization: { attribute: false },
+    name: { attribute: false },
+    host: { attribute: false },
     draft: { state: true },
     saving: { state: true },
     outcome: { state: true },
@@ -168,6 +179,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     CockpitView.styles as CSSResult,
     ruleSetListStyles,
     iconControlStyles,
+    disclosureStyles,
     dialogStyles,
     css`
     @layer components {
@@ -190,7 +202,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       .headline {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto auto;
-        grid-template-areas: 'name badge edit' 'link link link' 'facts facts facts';
+        grid-template-areas: 'name badge edit' 'link link link';
         align-items: center;
         align-content: start;
         gap: var(--space-2) var(--space-3);
@@ -199,19 +211,21 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       .headline > pb-badge { grid-area: badge; justify-self: start; }
       .canonical { grid-area: link; }
       .edit { grid-area: edit; }
-      .monitoring {
-        grid-area: facts;
-        display: flex;
-        flex-wrap: wrap;
+      .verdict {
+        display: grid;
+        margin-block-start: var(--space-3);
         gap: var(--space-2);
         min-inline-size: 0;
-        margin-block-start: 0;
+        max-inline-size: var(--measure-prose);
       }
-      .monitoring [role='status'], .monitoring #suppressed-finding { flex-basis: 100%; margin: 0; }
+      .verdict > p { margin: 0; }
+      #requirements { display: grid; gap: var(--space-3); min-inline-size: 0; }
+      #requirements > :is(p, h2, h3) { margin: 0; }
+      #requirements > h3 { margin-block-start: var(--space-3); }
       @media (min-width: 64rem) {
         .headline {
           grid-template-columns: fit-content(50%) auto minmax(0, 1fr) auto;
-          grid-template-areas: 'name badge link edit' 'facts facts facts facts';
+          grid-template-areas: 'name badge link edit';
           align-items: baseline;
         }
         .edit { align-self: center; }
@@ -228,7 +242,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   `,
   ]
 
-  declare repository: string
+  declare organization: string
+  declare name: string
+  declare host: string | undefined
   declare draft: MonitoringDraft | undefined
   declare saving: boolean
   declare outcome:
@@ -251,21 +267,72 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     super.disconnectedCallback()
   }
 
+  /** The canonical name of the page's repository, once the address resolved to one. */
+  private repository: string | undefined
+
   protected override heading() {
-    return shortName(this.repository)
+    return this.name
+  }
+
+  protected override breadcrumb() {
+    const organization = `${routePatterns.repositories}?${new URLSearchParams({ org: this.organization })}`
+    return html`<pb-breadcrumb .crumbs=${[
+      { label: 'Repositories', href: routePatterns.repositories },
+      { label: this.organization, href: organization },
+      { label: this.name },
+    ]}></pb-breadcrumb>`
   }
 
   protected override async read(signal: AbortSignal): Promise<RepositoryData> {
-    const { repository } = this
+    const overview = await repositoryOverview(signal, {
+      includeArchived: true,
+    })
+    const candidates = candidatesOf(
+      overview.repositories,
+      this.organization,
+      this.name,
+    )
+    const { host } = this
+    const named =
+      host === undefined
+        ? candidates
+        : candidates.filter(
+            (candidate) =>
+              candidate.split('/')[0]?.toLowerCase() === host.toLowerCase(),
+          )
+    if (named.length > 1) {
+      return { kind: 'ambiguous', candidates: named }
+    }
+    // An address with its host names the repository in full, also one the repository list does not hold.
+    const repository =
+      named[0] ??
+      (host === undefined
+        ? undefined
+        : `${host}/${this.organization}/${this.name}`)
+    if (repository === undefined) {
+      return { kind: 'unknown' }
+    }
+    this.repository = repository
+    return {
+      kind: 'repository',
+      ...(await this.records(repository, overview.repositories, signal)),
+    }
+  }
+
+  private async records(
+    repository: string,
+    entries: RepositoryOverviewEntry[],
+    signal: AbortSignal,
+  ): Promise<RepositoryRecords> {
     const [
       recorded,
       points,
       recent,
       current,
       completed,
-      overview,
       registered,
       policy,
+      today,
       history,
     ] = await Promise.all([
       repositoryReleases(repository, visibleRows + 1, signal),
@@ -273,27 +340,26 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       attestationPage({ limit: visibleRows + 1, repository }, signal),
       deployments(signal, repository),
       completedRuleSets(signal),
-      repositoryOverview(signal, { includeArchived: true }),
       readRegistryPages(registeredRules, signal),
       repositoryPolicy(repository, signal),
+      pointInTimeReport(repository, todayUtc(), signal),
       monitoringHistory(repository, historyPageSize + 1, signal),
     ])
     if (!signal.aborted) {
       this.older = undefined
       this.pagingError = false
     }
-    const own = overview.repositories.find(
-      (candidate) => candidate.repository === repository,
-    )
+    const own = entries.find((candidate) => candidate.repository === repository)
     current.sort(
       (a, b) =>
         compareEvidence(a, b) ||
         targetLabel(a.target).localeCompare(targetLabel(b.target)),
     )
     return {
+      repository,
       entry: own,
       policiesLink: repositoryPoliciesLink(
-        overview.repositories,
+        entries,
         repository,
         own?.platform ?? null,
       ),
@@ -309,17 +375,23 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       ),
       completedSets:
         completed.find((entry) => entry.repository === repository)?.sets ?? [],
-      policy: policy.sets,
+      policy,
+      policies: today.policies,
       history,
     }
   }
 
-  protected override headingExtra(data?: RepositoryData) {
-    const url = githubRepositoryUrl(this.repository)
+  protected override headingExtra(found?: RepositoryData) {
+    if (found?.kind !== 'repository') {
+      return nothing
+    }
+    const data = found
+    const { repository } = data
+    const url = githubRepositoryUrl(repository)
     const ownershipUrl = ownershipFileUrl(
-      this.repository,
-      data?.entry?.head?.branch,
-      data?.entry?.ownership_file,
+      repository,
+      data.entry?.head?.branch,
+      data.entry?.ownership_file,
     )
     return html`${
       data?.entry?.archived
@@ -328,9 +400,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     }
       <p class="canonical muted">${
         url
-          ? html`<a href=${url} target="_blank" rel="noopener noreferrer">${this.repository}
+          ? html`<a href=${url} target="_blank" rel="noopener noreferrer">${repository}
               <pb-icon name="external-link"></pb-icon><span class="assistive">(opens in a new tab)</span></a>`
-          : this.repository
+          : repository
       }${
         ownershipUrl
           ? html` <a class="ownership" href=${ownershipUrl} target="_blank" rel="noopener noreferrer"
@@ -344,28 +416,44 @@ export class RepositoryView extends CockpitView<RepositoryData> {
           aria-haspopup="dialog" @click=${this.openDialog}><pb-icon name="edit"></pb-icon></button>`
           : nothing
       }
-      ${data?.entry ? this.monitoring(data.entry) : nothing}`
+`
   }
 
-  protected override content(data?: RepositoryData) {
-    if (!data) {
+  private verdictPart(data: RepositoryRecords) {
+    return data.entry
+      ? this.verdict(data.entry, data)
+      : html`<section class="verdict" aria-label="State"><p id="verdict">The repository list
+          does not hold this repository, so it has no state.</p></section>`
+  }
+
+  private unresolved(found: Exclude<RepositoryData, { kind: 'repository' }>) {
+    if (found.kind === 'unknown') {
+      return html`<p class="unresolved">The ledger knows no repository ${this.organization}/${this.name}, or you cannot see it.</p>`
+    }
+    return html`<section class="unresolved" aria-labelledby="candidates-heading">
+      <h2 id="candidates-heading">Repositories named ${this.organization}/${this.name}</h2>
+      <p>More than one code host holds a repository of this name. Choose one.</p>
+      <ul>${found.candidates.map(
+        (candidate) =>
+          html`<li><a data-route href=${scoped(repositoryPath(candidate, true))}>${candidate}</a></li>`,
+      )}</ul>
+    </section>`
+  }
+
+  protected override content(found?: RepositoryData) {
+    if (!found) {
       return html``
     }
-    const { repository } = this
-    const policy = policySection(data.policy, data.policiesLink)
-    return html`<div class="cards">
-      ${card(
-        { id: 'policy', heading: 'Policy', empty: policy },
-        data.policy.length > 0 ? policy : undefined,
-      )}
-      ${card(
-        {
-          id: 'announced-stages',
-          heading: 'Announced stages',
-          empty: 'No stage is announced for this repository.',
-        },
-        announcedStages(data.policy),
-      )}
+    if (found.kind !== 'repository') {
+      return this.unresolved(found)
+    }
+    const data = found
+    const { repository } = data
+    return html`${this.verdictPart(data)}<div class="cards">
+      <section id="requirements" aria-labelledby="requirements-heading">
+        <h2 id="requirements-heading">Requirements</h2>
+        ${requirementsSection(data)}
+      </section>
       ${card(
         {
           id: 'execution-points',
@@ -390,7 +478,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
           heading: 'Deployments',
           empty: 'No deployments have been recorded for this repository.',
         },
-        this.currentDeployments(data.deployments),
+        this.currentDeployments(data.deployments, repository),
       )}
       ${card(
         {
@@ -452,7 +540,8 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   private hasMore = false
 
   private async loadOlder(before: string) {
-    if (this.pageRequest) {
+    const { repository } = this
+    if (this.pageRequest || repository === undefined) {
       return
     }
     const request = new AbortController()
@@ -461,7 +550,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     this.pagingError = false
     try {
       const page = await monitoringHistory(
-        this.repository,
+        repository,
         historyPageSize + 1,
         request.signal,
         before,
@@ -478,40 +567,42 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     }
   }
 
-  private monitoring(entry: RepositoryOverviewEntry) {
-    const status = healthStatuses[repositoryHealth(entry)]
-    const stateIcon = stateIcons[entry.state]
-    const monitoringIcon = monitoringIcons[entry.monitoring]
-    const now = new Date()
-    const policy = policyChipValue(entry, now)
-    const policyIcon = policyChipIcons[policy]
+  private verdict(entry: RepositoryOverviewEntry, data: RepositoryRecords) {
     const saved = this.outcome?.kind === 'saved'
     return html`
-      <section class="monitoring" aria-labelledby="monitoring">
-        <h2 id="monitoring" class="assistive">Monitoring</h2>
-        <pb-fact-chip label="Health">
-          <pb-status-pill .status=${status.outcome}></pb-status-pill>
-          <p slot="detail">${healthExplanation(entry)}</p>
-          <p slot="detail" class="muted since">${sinceMarkup(entry.since, 'Status')}</p>
-        </pb-fact-chip>
-        <pb-fact-chip label="Evidence">
-          ${stateIcon ? html`<pb-icon name=${stateIcon}></pb-icon>` : nothing}${stateLabels[entry.state]}
-          <p slot="detail">${stateExplanations[entry.state]}</p>
-        </pb-fact-chip>
-        <pb-fact-chip label="Policy">
-          ${policyIcon ? html`<pb-icon name=${policyIcon}></pb-icon>` : nothing}${policyChipLabels[policy]}
-          <p slot="detail" id="policy-detail">${policyChipDetail(entry, now)}</p>
-        </pb-fact-chip>
-        <pb-fact-chip label="Monitoring">
-          ${monitoringIcon ? html`<pb-icon name=${monitoringIcon}></pb-icon>` : nothing}${monitoringLabels[entry.monitoring]}
-          <p slot="detail">${monitoringExplanations[entry.monitoring]}</p>
-          ${entry.monitoring === 'full' ? nothing : monitoringNote(entry)}
-        </pb-fact-chip>
-        ${isException(entry) ? suppressedNote(entry) : nothing}
+      <section class="verdict" aria-labelledby="verdict-heading">
+        <h2 id="verdict-heading" class="assistive">State</h2>
+        <p id="verdict">${repositoryVerdict(entry, data.policy.sets, !withoutPolicy(data))}</p>
+        ${entry.archived ? nothing : this.facts(entry)}
+        <p class="definition muted">A requirement is a version of a Rule Set that a policy
+          requires of this repository. The state, In order, To fix, Not checked or Exempt, follows
+          from the requirements and the latest CI run.
+          <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf('Requirements')}`)}>Glossary</a></p>
         ${saved ? html`<p id="monitoring-outcome" role="status">${this.outcome?.message}</p>` : nothing}
         ${entry.viewer_administers ? this.monitoringDialog(entry) : nothing}
       </section>
     `
+  }
+
+  private facts(entry: RepositoryOverviewEntry) {
+    const now = new Date()
+    const setBy = entry.monitoring_set_by_name ?? entry.monitoring_set_by
+    const detail =
+      entry.monitoring === 'full'
+        ? nothing
+        : html`: ${entry.monitoring_note ?? ''}${
+            setBy
+              ? html`. Set by ${setBy}${
+                  entry.monitoring_set_at
+                    ? html` <pb-time .value=${entry.monitoring_set_at}></pb-time>`
+                    : nothing
+                }`
+              : nothing
+          }`
+    const hint = upcomingChangeHint(entry, now)
+    return html`<p id="facts">Monitoring: ${monitoringWords[entry.monitoring]}${detail}.${
+      hint ? html` At risk: ${hint}` : nothing
+    }</p>`
   }
 
   private values(entry: RepositoryOverviewEntry): MonitoringDraft {
@@ -626,7 +717,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     }
   }
 
-  private currentDeployments(entries: Deployment[]) {
+  private currentDeployments(entries: Deployment[], repository: string) {
     if (entries.length === 0) {
       return
     }
@@ -636,7 +727,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     )}
       ${
         entries.length > visibleRows
-          ? seeAll('See all deployments', '/deployments', this.repository)
+          ? seeAll('See all deployments', '/deployments', repository)
           : nothing
       }`
   }

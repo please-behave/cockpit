@@ -14,6 +14,7 @@ import type { RelativeTime } from '../components/pb-relative-time'
 import type { StatusPill } from '../components/pb-status-pill'
 import type { Tooltip } from '../components/pb-tooltip'
 import { DetailView } from './detail'
+import { repositoryPath } from './router'
 import './overview'
 
 vi.mock(import('../api/client'), async (original) => ({
@@ -179,7 +180,7 @@ test.each(['light', 'dark'])(
         ?.textContent?.replace(/\s+/gu, ''),
     ).toBe(repository.replace(/\s+/gu, ''))
     expect(canonicalName!.querySelector('a')?.getAttribute('href')).toBe(
-      `/repositories/detail?${new URLSearchParams({ repository })}`,
+      repositoryPath(repository),
     )
     const commit = commitValue!.querySelector<CommitLink>('pb-commit-link')!
     await commit.updateComplete

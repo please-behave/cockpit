@@ -1,0 +1,13 @@
+id: REQ-0068
+name: Breadcrumb
+area: operations
+description: >-
+  A detail page shows a breadcrumb above its title: the object hierarchy, never
+  the path the viewer came by. It is a navigation landmark named "Breadcrumb"
+  with an ordered list; every level but the last is a link that keeps the scope
+  parameters of REQ-0062, and the last names the current page with
+  aria-current="page". The levels are separated by a symbol that is not read as
+  text, wrap within the available width and use the meta text size.
+rationale: >-
+  Readers see where an object sits and move up one level without the back
+  button, the same way on every page.

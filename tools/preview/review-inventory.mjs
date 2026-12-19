@@ -71,7 +71,7 @@ function objectType(element) {
   if (target === '/rule-sets/detail') {
     return 'Rule Set'
   }
-  if (target === '/repositories/detail' || target === '/releases/repository') {
+  if (/^\/repositories\/[^/]+\/[^/]+$/u.test(target ?? '')) {
     return 'Repository'
   }
   if (target === '/releases/detail') {

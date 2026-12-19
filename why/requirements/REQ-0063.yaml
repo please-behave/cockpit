@@ -6,7 +6,11 @@ description: >-
   cockpit, and a rebuild keeps them working with the parameters the router
   accepts: the commit page /commits/detail?repository=<key>&commit=<full id>
   and the rule page
-  /rules/detail?source=<source>&path=<path>&id=<id>&version=<version>. When a
+  /rules/detail?source=<source>&path=<path>&id=<id>&version=<version>. The
+  repository page of REQ-0033 lives at /repositories/<organization>/<name>; its
+  former addresses /repositories/detail?repository=<name> and
+  /releases/repository?repository=<name> lead to it without a history entry.
+  When a
   page request without a live session is redirected to sign-in, the cockpit
   remembers the requested path and query in a sealed cookie that expires with
   the sign-in state, never in a URL parameter, and returns the viewer there

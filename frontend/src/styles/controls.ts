@@ -56,3 +56,20 @@ export const iconControlStyles = css`
     }
   }
 `
+
+/** A native disclosure whose summary reads as a link and keeps the minimum target size. */
+export const disclosureStyles = css`
+  @layer components {
+    summary {
+      inline-size: fit-content;
+      min-block-size: var(--target-min-size);
+      cursor: pointer;
+      color: var(--accent-link);
+    }
+    summary:hover { color: var(--accent-link-hover); }
+    summary:focus-visible {
+      outline: var(--focus-ring);
+      outline-offset: var(--focus-offset);
+    }
+  }
+`

@@ -2,16 +2,6 @@ import { html, type TemplateResult } from 'lit'
 import { counted, keepTogether } from './line-breaks'
 import { dateMarkup } from './components/pb-date'
 import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
-import type { IconName } from './components/icons'
-
-export type RepositoryHealth = 'passed' | 'warning' | 'failed' | 'not-run'
-
-function reportsFailure(entry: RepositoryOverviewEntry): boolean {
-  return (
-    entry.latest_check?.overall === 'FAIL' ||
-    entry.latest_check?.overall === 'ERROR'
-  )
-}
 
 const policyOutcomeLabels = {
   no_evidence: 'no evidence',
@@ -36,22 +26,6 @@ function policyReasons(entry: RepositoryOverviewEntry): PolicyReason[] {
 
 function hasPolicyFinding(entry: RepositoryOverviewEntry): boolean {
   return policyReasons(entry).length > 0
-}
-
-function hasWaiver(entry: RepositoryOverviewEntry): boolean {
-  return (entry.policy?.reasons ?? []).some(
-    ({ outcome }) => outcome === 'waived',
-  )
-}
-
-/** The first unmet set and its outcome, for example "Policy: security missing". */
-function policyFinding(entry: RepositoryOverviewEntry): string {
-  const [first, ...more] = policyReasons(entry)
-  if (first === undefined) {
-    return ''
-  }
-  const text = `Policy: ${first.set.id} ${policyOutcomeLabels[first.outcome]}`
-  return more.length > 0 ? `${text} and ${counted(more.length, 'more')}` : text
 }
 
 const hintWindowDays = 30
@@ -96,140 +70,30 @@ function dated(before: string, date: string, after: string): TemplateResult {
   return html`${keepTogether(before)} ${dateMarkup(date)}${keepTogether(after)}`
 }
 
-export type PolicyChipValue = 'not-met' | 'at-risk' | 'waived' | 'met' | 'none'
-
-export const policyChipLabels = {
-  'not-met': 'Not met',
-  'at-risk': 'At risk',
-  waived: 'Waived',
-  met: 'Met',
-  none: 'None',
-} satisfies Record<PolicyChipValue, string>
-
-/** Only a deviation from the default (Met and None) carries an icon. */
-export const policyChipIcons = {
-  'not-met': 'cross',
-  'at-risk': 'warning',
-  waived: 'sliders',
-  met: undefined,
-  none: undefined,
-} satisfies Record<PolicyChipValue, IconName | undefined>
-
-function waivers(entry: RepositoryOverviewEntry): PolicyReason[] {
-  return (entry.policy?.reasons ?? []).filter(
-    ({ outcome }) => outcome === 'waived',
-  )
-}
-
-/** The value of the Policy chip, first match wins; the hint of at-risk is no finding. */
-export function policyChipValue(
+/**
+ * The hint at the next change of a repository's requirements, as one sentence; undefined when a
+ * requirement is not met now or no change within 30 days finds the repository unready.
+ */
+export function upcomingChangeHint(
   entry: RepositoryOverviewEntry,
   now: Date,
-): PolicyChipValue {
-  if (hasPolicyFinding(entry)) {
-    return 'not-met'
-  }
-  if (policyHint(entry, now) !== undefined) {
-    return 'at-risk'
-  }
-  if (!entry.policy) {
-    return 'none'
-  }
-  return hasWaiver(entry) ? 'waived' : 'met'
-}
-
-function hintDetail(hint: PolicyHint | undefined): TemplateResult {
-  if (hint === undefined) {
-    return html``
+): TemplateResult | undefined {
+  const hint = policyHint(entry, now)
+  if (hasPolicyFinding(entry) || hint === undefined) {
+    return
   }
   const { expiry, date, first, more } = hint
   const rest = `: ${first.set.id} ${policyOutcomeLabels[first.outcome]}${more > 0 ? ` and ${counted(more, 'more')}` : ''}.`
   return dated(expiry ? 'Waiver expires' : 'Stage takes effect', date, rest)
 }
 
-/** One sentence that explains the value of the Policy chip. */
-export function policyChipDetail(
-  entry: RepositoryOverviewEntry,
-  now: Date,
-): TemplateResult {
-  const value = policyChipValue(entry, now)
-  switch (value) {
-    case 'not-met':
-      return keepTogether(`${policyFinding(entry)}.`)
-    case 'at-risk':
-      return hintDetail(policyHint(entry, now))
-    case 'waived': {
-      const [earliest] = waivers(entry)
-        .map(({ expires }) => expires)
-        .filter((expires) => expires !== undefined)
-        .sort(compareText)
-      const count = waivers(entry).length
-      const waived = `${counted(count, count === 1 ? 'Rule Set' : 'Rule Sets')} waived`
-      return earliest
-        ? dated(`${waived}, the earliest waiver expires`, earliest, '.')
-        : keepTogether(`${waived}.`)
-    }
-    case 'met':
-      return html`Every required Rule Set is met.`
-    default: {
-      const first = entry.policy_next?.date
-      return first
-        ? dated(
-            'No policy stage is in force; the first stage takes effect',
-            first,
-            '.',
-          )
-        : html`No policy stage is in force.`
-    }
-  }
-}
-
-export function repositoryHealth(
-  entry: RepositoryOverviewEntry,
-): RepositoryHealth {
-  if (entry.state === 'unknown') {
-    return 'not-run'
-  }
-  if (
-    entry.state === 'never_integrated' ||
-    reportsFailure(entry) ||
-    hasPolicyFinding(entry)
-  ) {
-    return 'failed'
-  }
-  if (entry.state === 'overdue') {
-    return entry.overdue_step === entry.overdue_steps ? 'failed' : 'warning'
-  }
-  return 'passed'
-}
-
-/** An exception is a finding that lenient monitoring suppresses: the head is overdue and no verdict or policy reports a failure. */
-export type DashboardHealth = RepositoryHealth | 'exception'
-
-export function isException(entry: RepositoryOverviewEntry): boolean {
-  return (
-    entry.monitoring === 'lenient' &&
-    entry.state === 'overdue' &&
-    !reportsFailure(entry) &&
-    !hasPolicyFinding(entry)
-  )
-}
-
-export const healthStatuses = {
-  failed: { outcome: 'FAIL', icon: 'cross', rank: 0 },
-  warning: { outcome: 'WARN', icon: 'warning', rank: 1 },
-  'not-run': { outcome: 'NOT_RUN', icon: 'circle', rank: 2 },
-  exception: { outcome: 'EXCEPTION', icon: 'sliders', rank: 3 },
-  passed: { outcome: 'PASS', icon: 'check', rank: 4 },
-} satisfies Record<
-  DashboardHealth,
-  { outcome: string; icon: IconName; rank: number }
->
-
-/** What a lenient repository's suppressed finding says, for previews and the repository page. */
-export function suppressedFinding(entry: RepositoryOverviewEntry): string {
-  return `Suppressed finding: ${stateLabels.overdue} (step ${counted(entry.overdue_step, 'of')} ${entry.overdue_steps}).`
-}
+/** The health values that addresses of earlier releases name in their list filters. */
+export type DashboardHealth =
+  | 'passed'
+  | 'warning'
+  | 'failed'
+  | 'not-run'
+  | 'exception'
 
 export const stateLabels = {
   current: 'Current',
@@ -237,17 +101,6 @@ export const stateLabels = {
   overdue: 'Overdue',
   never_integrated: 'Never integrated',
   unknown: 'Unknown',
-} satisfies Record<RepositoryOverviewEntry['state'], string>
-
-export const stateExplanations = {
-  current: 'The latest head has direct check evidence.',
-  pending:
-    'The latest head has no direct evidence yet and the grace period has not elapsed.',
-  overdue:
-    'The latest head has no direct evidence and the grace period has elapsed.',
-  never_integrated: 'No attestation contains a check.',
-  unknown:
-    'No recent sync covers this repository, or no head has been observed.',
 } satisfies Record<RepositoryOverviewEntry['state'], string>
 
 export const monitoringLabels = {
@@ -261,46 +114,6 @@ export const monitoringExplanations = {
   lenient: 'A head without direct evidence is no finding.',
   ignored: 'The repository appears in no dashboard finding.',
 } satisfies Record<RepositoryOverviewEntry['monitoring'], string>
-
-/** Only a deviation from the default carries an icon. */
-export const stateIcons = {
-  current: undefined,
-  pending: 'clock',
-  overdue: 'clock',
-  never_integrated: 'dash',
-  unknown: 'question',
-} satisfies Record<RepositoryOverviewEntry['state'], IconName | undefined>
-
-export const monitoringIcons = {
-  full: undefined,
-  lenient: 'sliders',
-  ignored: 'eye-off',
-} satisfies Record<RepositoryOverviewEntry['monitoring'], IconName | undefined>
-
-/** The reason for the derived health of REQ-0019, in the order the derivation decides it. */
-export function healthExplanation(entry: RepositoryOverviewEntry): string {
-  const health = repositoryHealth(entry)
-  if (health === 'not-run') {
-    return stateExplanations.unknown
-  }
-  if (health === 'failed') {
-    if (entry.state === 'never_integrated') {
-      return stateExplanations.never_integrated
-    }
-    if (reportsFailure(entry)) {
-      return 'The latest check failed or reported an error.'
-    }
-    return hasPolicyFinding(entry)
-      ? `${policyFinding(entry)}.`
-      : `${stateExplanations.overdue} This is the last grace period step.`
-  }
-  if (health === 'warning') {
-    return `${stateExplanations.overdue} Grace period step ${counted(entry.overdue_step, 'of')} ${entry.overdue_steps}.`
-  }
-  return entry.state === 'pending'
-    ? stateExplanations.pending
-    : 'The latest check passed.'
-}
 
 function compareCodePoints(left: string, right: string): number {
   const rightCharacters = right[Symbol.iterator]()

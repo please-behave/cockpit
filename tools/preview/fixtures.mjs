@@ -27,6 +27,7 @@ import {
   organizationOverviews,
   repositoryOverview,
   unpolicedAdministeredRepository,
+  unpolicedRepository,
 } from './fixtures/repositories.mjs'
 import { volumeRequest } from './volume.mjs'
 import {
@@ -68,7 +69,7 @@ import {
   releaseRepository,
 } from './fixtures/releases.mjs'
 import { identity, rules, scan } from './fixtures/rules.mjs'
-import { reportRoutes } from './fixtures/reports.mjs'
+import { reportRoutes, unclassifiedRepository } from './fixtures/reports.mjs'
 import {
   monitoringHistoryResponse,
   pagedHistoryRepository,
@@ -92,6 +93,7 @@ export {
   reportRepository,
   reportRuleSet,
   reportTargets,
+  unclassifiedRepository,
 } from './fixtures/reports.mjs'
 
 const policyFixture = createPolicyFixture()
@@ -170,8 +172,14 @@ function ruleSetComplianceResponse(searchParams) {
 
 function repositoryPolicyResponse(searchParams) {
   const repository = searchParams.get('repository')
+  const entry = repositoryOverview.repositories.find(
+    (candidate) => candidate.repository === repository && !candidate.archived,
+  )
   return repository
-    ? json(200, { sets: requiredSetFixtures[repository] ?? [] })
+    ? json(200, {
+        sets: requiredSetFixtures[repository] ?? [],
+        latest_check: entry?.latest_check ?? null,
+      })
     : code(400, 'invalid_query')
 }
 
@@ -280,6 +288,21 @@ export const fixtureTargets = {
   ),
 }
 
+/**
+ * The page of the repository a target names, at the address the cockpit writes; the host is added
+ * where the repository list does not hold the repository, so that the address still names it.
+ */
+export function repositoryPage(target) {
+  const repository = new URLSearchParams(target).get('repository') ?? ''
+  const [host = '', organization = '', name = ''] = repository.split('/')
+  const path = `/repositories/${encodeURIComponent(organization)}/${encodeURIComponent(name)}`
+  return repositoryOverview.repositories.some(
+    (entry) => entry.repository === repository,
+  )
+    ? path
+    : `${path}?${new URLSearchParams({ host })}`
+}
+
 // Use populated detail cases, including the repository with evidence in every section.
 const policiesPage = (owner) =>
   `/organizations/policies?${new URLSearchParams({ platform: 'github', host: 'github.com', owner })}`
@@ -352,6 +375,9 @@ export const reviewTargets = {
   repositoryPolicyMet: `?${new URLSearchParams({ repository: 'github.com/acme/policy-met' })}`,
   repositoryStageLater: `?${new URLSearchParams({ repository: 'github.com/acme/policy-stage-later' })}`,
   repositoryUnpolicedAdministered: `?${new URLSearchParams({ repository: unpolicedAdministeredRepository })}`,
+  repositoryUnpoliced: `?${new URLSearchParams({ repository: unpolicedRepository })}`,
+  repositoryUnclassified: `?${new URLSearchParams({ repository: unclassifiedRepository })}`,
+  repositoryCiError: `?${new URLSearchParams({ repository: 'github.com/acme/gadget' })}`,
   repositoryWaived: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waived' })}`,
   repositoryWaiverExpired: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waiver-expired' })}`,
   repositoryUnverified: `?${new URLSearchParams({ repository: unverifiedRepository })}`,

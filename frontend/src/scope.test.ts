@@ -361,8 +361,13 @@ async function follow(app: CockpitApp, prefix: string) {
 
 test('a walk through a repository, an attestation and a rule keeps the scope', async () => {
   const app = await open('/?org=acme&mine=0')
-  await follow(app, '/repositories/detail')
-  await follow(app, '/attestations/')
+  await follow(app, '/repositories/acme/')
+  // The repository page also links the run its requirements rest on; follow a run it lists.
+  const repository = `github.com${window.location.pathname.slice('/repositories'.length)}`
+  const [recent] = respond(
+    `/v1/attestations?${new URLSearchParams({ limit: '11', repository })}`,
+  )!.body as { id: string }[]
+  await follow(app, `/attestations/${recent!.id}`)
   await follow(app, '/rules/detail')
   await follow(app, '/repositories?')
   expect(window.location.pathname).toBe('/repositories')

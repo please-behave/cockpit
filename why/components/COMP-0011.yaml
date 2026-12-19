@@ -8,7 +8,7 @@ scope:
   - "Lists the organizations of the viewer and links their policies pages."
   - "Shows and maintains organization policy bindings and their history."
   - "Shows and edits a repository's monitoring and archived state, and the history of its monitoring changes."
-  - "Shows the required Rule Sets and announced stages of a repository."
+  - "States the verdict of a repository and shows its requirements: the classes through which they apply, the deciding CI run, required now and upcoming."
   - "Shows the compliance per policy assignment of an organization."
 out_of_scope:
   - description: "Overview of the repositories."
@@ -34,6 +34,7 @@ files:
   - frontend/src/views/repository-monitoring-history.ts
   - frontend/src/views/repository-policy.ts
   - frontend/src/views/repository-sections.ts
+  - frontend/src/views/repository-verdict.ts
   - frontend/src/views/sender.ts
 depends_on:
   - COMP-0005
@@ -57,3 +58,5 @@ requirements:
   - REQ-0047
   - REQ-0048
   - REQ-0049
+  - REQ-0067
+  - REQ-0069

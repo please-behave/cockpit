@@ -1,30 +1,44 @@
-import { html, nothing } from 'lit'
-import type { RequiredSet } from '../api/client'
+import { html, nothing, type TemplateResult } from 'lit'
+import type {
+  PointInTimeReport,
+  RepositoryPolicy,
+  RequiredSet,
+} from '../api/client'
 import type { DataTableColumn } from '../components/pb-data-table'
 import type { SectionLink } from '../components/pb-section'
+import '../components/pb-commit-link'
 import '../components/pb-data-table'
+import '../components/pb-relative-time'
 import { dateMarkup } from '../components/pb-date'
 import { memberVerificationText } from '../components/value-explanations'
-import { keepTogether, versioned } from '../line-breaks'
-import { outcomeLabels, policyRepositoryLink } from './policy-source'
+import { counted, keepTogether, versioned } from '../line-breaks'
+import { policyRepository, policyRepositoryLink } from './policy-source'
 import { ruleSetPath } from './router'
 import { sinceDayMarkup } from './since'
 import { scoped } from '../scope'
 
+type LatestCheck = NonNullable<RepositoryPolicy['latest_check']>
+
 const requiredColumns: DataTableColumn[] = [
-  { label: 'Rule Set', share: 15, overflow: 'wrap' },
-  { label: 'Outcome', share: 26, overflow: 'wrap' },
-  { label: 'Outcome since', share: 14 },
-  { label: 'Bound', share: 6 },
-  { label: 'Minimum', share: 8 },
-  { label: 'In force since', share: 9 },
+  { label: 'Rule Set', share: 16, overflow: 'wrap' },
+  { label: 'Reason', share: 38, overflow: 'wrap' },
+  { label: 'Open since', share: 12 },
+  { label: 'Required since', share: 12 },
   { label: 'Source', share: 22, overflow: 'wrap' },
 ]
 
-const stageColumns: DataTableColumn[] = [
-  { label: 'Stage', share: 82, overflow: 'wrap' },
-  { label: 'From', share: 10 },
-  { label: 'Ready', share: 8 },
+const metColumns: DataTableColumn[] = [
+  { label: 'Rule Set', share: 16, overflow: 'wrap' },
+  { label: 'Reason', share: 38, overflow: 'wrap' },
+  { label: 'Met since', share: 12 },
+  { label: 'Required since', share: 12 },
+  { label: 'Source', share: 22, overflow: 'wrap' },
+]
+
+const upcomingColumns: DataTableColumn[] = [
+  { label: 'Rule Set', share: 40, overflow: 'wrap' },
+  { label: 'Required from', share: 20 },
+  { label: 'Ready', share: 40, overflow: 'wrap' },
 ]
 
 const setKey = ({ source, path, id }: RequiredSet['set']) =>
@@ -34,21 +48,60 @@ function setLink(set: RequiredSet['set'], version?: string) {
   return html`<a data-route href=${scoped(ruleSetPath(set))}>${versioned(set.id, version)}</a>`
 }
 
-function outcomeCell(entry: RequiredSet) {
+/** The Rule Sets with a minimum in force: the requirements that the verdict counts. */
+export function requiredNow(sets: readonly RequiredSet[]): RequiredSet[] {
+  return sets.filter((entry) => entry.minimum !== null)
+}
+
+function isWaived(entry: RequiredSet) {
+  return entry.waiver !== null
+}
+
+function isMet(entry: RequiredSet) {
+  return !isWaived(entry) && entry.outcome === 'met'
+}
+
+/** The requirements in force that are neither met nor waived. */
+export function unmet(sets: readonly RequiredSet[]): RequiredSet[] {
+  return requiredNow(sets).filter((entry) => !(isWaived(entry) || isMet(entry)))
+}
+
+function needs(entry: RequiredSet) {
+  return `needs ${entry.minimum?.version ?? ''} or newer`
+}
+
+/** Why a requirement in force has its outcome, as one sentence with the versions. */
+function reasonSentence(entry: RequiredSet): TemplateResult {
   const { waiver } = entry
   if (waiver !== null) {
-    return html`${keepTogether(`${outcomeLabels.waived}: ${waiver.reason}. Expires`)} ${dateMarkup(waiver.expires)}${keepTogether(`, ${waiver.ready ? 'ready' : 'not ready'} for the stage then in force`)}`
+    const reason = /[.!?]$/u.test(waiver.reason)
+      ? waiver.reason
+      : `${waiver.reason}.`
+    return html`${keepTogether('Waived until')} <span class="nowrap">${dateMarkup(waiver.expires)}:</span>${keepTogether(` ${reason} ${waiver.ready ? 'Ready' : 'Not ready'} for that day.`)}`
   }
-  if (entry.outcome === null) {
-    return 'Not yet in force'
+  switch (entry.outcome) {
+    case 'outdated':
+      return keepTogether(
+        `Version too old: uses ${entry.bound_version ?? ''}, ${needs(entry)}`,
+      )
+    case 'failing':
+      return keepTogether(
+        `Not passed in full: ${entry.non_passing_members
+          .map(
+            (member) =>
+              `${member.id} ${member.version} ${member.status}${memberVerificationText(member)}`,
+          )
+          .join(', ')}`,
+      )
+    case 'missing':
+      return keepTogether(
+        `Not adopted: the latest CI run does not use it; ${needs(entry)}`,
+      )
+    case 'met':
+      return keepTogether(`Met: uses ${entry.bound_version ?? ''}`)
+    default:
+      return html`No CI run`
   }
-  const members = entry.non_passing_members.map(
-    (member) =>
-      `${member.id} ${member.version} ${member.status}${memberVerificationText(member)}`,
-  )
-  return members.length > 0
-    ? keepTogether(`${outcomeLabels[entry.outcome]}: ${members.join(', ')}`)
-    : outcomeLabels[entry.outcome]
 }
 
 function requiredRow(entry: RequiredSet) {
@@ -57,10 +110,8 @@ function requiredRow(entry: RequiredSet) {
     key: setKey(entry.set),
     cells: [
       setLink(entry.set),
-      outcomeCell(entry),
+      reasonSentence(entry),
       sinceDayMarkup(entry.since),
-      entry.bound_version ?? '',
-      minimum?.version ?? '',
       minimum ? dateMarkup(minimum.date) : '',
       minimum
         ? html`${policyRepositoryLink(minimum.policy)} · ${keepTogether(`version ${minimum.policy.version}`)}`
@@ -69,17 +120,107 @@ function requiredRow(entry: RequiredSet) {
   }
 }
 
-function stageRows(sets: RequiredSet[]) {
+function readiness(entry: RequiredSet, ready: boolean) {
+  if (ready) {
+    return 'Ready'
+  }
+  return entry.minimum !== null && entry.bound_version !== null
+    ? keepTogether(`Not ready: uses ${entry.bound_version}`)
+    : 'Not ready: not adopted yet'
+}
+
+function upcomingRows(sets: readonly RequiredSet[]) {
   return sets.flatMap((entry) =>
     entry.announced.map((stage) => ({
       key: JSON.stringify([setKey(entry.set), stage.date]),
       cells: [
         setLink(entry.set, stage.minimum_version),
         dateMarkup(stage.date),
-        stage.ready ? html`<span class="muted">Ready</span>` : 'Not ready',
+        readiness(entry, stage.ready),
       ] as const,
     })),
   )
+}
+
+function classNames(classes: readonly string[]) {
+  const [last, ...rest] = [...classes].reverse()
+  return rest.length === 0
+    ? `the class ${last}`
+    : `the classes ${[...rest].reverse().join(', ')} and ${last}`
+}
+
+/** Through which class each bound policy applies, one sentence per policy. */
+function classification(policies: PointInTimeReport['policies']) {
+  return policies.map((policy) => {
+    const name = policyRepository(policy)
+    return html`<p class="classification">${
+      policy.classes.length > 0
+        ? keepTogether(
+            `Applies as member of ${classNames(policy.classes)} of ${name} · version ${policy.version}.`,
+          )
+        : keepTogether(`No class of ${name} selects this repository.`)
+    }</p>`
+  })
+}
+
+/** The CI run that every outcome rests on, with links to the run and its commit. */
+function decidingRun(repository: string, check: LatestCheck | null) {
+  if (check === null) {
+    return html`<p class="deciding-run">No CI run was reported.</p>`
+  }
+  return html`<p class="deciding-run">Judged on the
+    <a data-route href=${scoped(`/attestations/${encodeURIComponent(check.id)}`)}>CI run</a> of commit
+    <pb-commit-link .repository=${repository} .commit=${check.commit}></pb-commit-link>, reported <pb-relative-time .value=${check.received_at}></pb-relative-time>.</p>`
+}
+
+function requiredTable(rows: readonly RequiredSet[]) {
+  return html`<pb-data-table label="Required now" name="required-now" hide-caption
+    .columns=${requiredColumns} .rows=${rows.map(requiredRow)}
+    row-header-column="0"></pb-data-table>`
+}
+
+function metRequirements(met: readonly RequiredSet[]) {
+  if (met.length === 0) {
+    return nothing
+  }
+  const label = counted(
+    met.length,
+    met.length === 1 ? 'requirement met' : 'requirements met',
+  )
+  return html`<details class="met">
+    <summary>${label}</summary>
+    <pb-data-table label="Met requirements" name="met-requirements" hide-caption
+      .columns=${metColumns} .rows=${met.map(requiredRow)}
+      row-header-column="0"></pb-data-table>
+  </details>`
+}
+
+function requiredNowPart(sets: readonly RequiredSet[]) {
+  const inForce = requiredNow(sets)
+  const open = unmet(sets)
+  const waived = inForce.filter(isWaived)
+  const met = inForce.filter(isMet)
+  const listed = [...open, ...waived]
+  return html`<h3 id="required-now-heading">Required now</h3>
+    ${
+      inForce.length === 0
+        ? html`<p class="muted">No requirement is in force yet.</p>`
+        : nothing
+    }
+    ${listed.length > 0 ? requiredTable(listed) : nothing}
+    ${metRequirements(met)}`
+}
+
+function upcomingPart(sets: readonly RequiredSet[]) {
+  const rows = upcomingRows(sets)
+  return html`<h3 id="upcoming-heading">Upcoming requirements</h3>
+    ${
+      rows.length > 0
+        ? html`<pb-data-table label="Upcoming requirements" name="upcoming-requirements"
+            hide-caption .columns=${upcomingColumns} .rows=${rows}
+            row-header-column="0"></pb-data-table>`
+        : html`<p class="muted">No requirement is announced for this repository.</p>`
+    }`
 }
 
 function policiesLink(link?: SectionLink) {
@@ -88,26 +229,27 @@ function policiesLink(link?: SectionLink) {
     : nothing
 }
 
-export function policySection(sets: RequiredSet[], link?: SectionLink) {
-  const inForce = sets.filter((entry) => entry.minimum !== null)
-  return html`${
-    inForce.length > 0
-      ? html`<pb-data-table label="Required Rule Sets" name="required-rule-sets" hide-caption
-        .columns=${requiredColumns} .rows=${inForce.map(requiredRow)}
-        row-header-column="0"></pb-data-table>`
-      : html`<p class="muted">${
-          sets.length > 0
-            ? 'No Rule Set is required yet.'
-            : 'No policy applies to this repository.'
-        }</p>`
-  }${policiesLink(link)}`
+export interface RequirementsData {
+  repository: string
+  policy: RepositoryPolicy
+  policies: PointInTimeReport['policies']
+  policiesLink: SectionLink | undefined
 }
 
-export function announcedStages(sets: RequiredSet[]) {
-  const stages = stageRows(sets)
-  return stages.length > 0
-    ? html`<pb-data-table label="Announced stages" name="announced-stages" hide-caption
-        .columns=${stageColumns} .rows=${stages}
-        row-header-column="0"></pb-data-table>`
-    : undefined
+/** Whether no policy applies to the repository: none is bound and none requires a Rule Set. */
+export function withoutPolicy({ policy, policies }: RequirementsData) {
+  return policy.sets.length === 0 && policies.length === 0
+}
+
+/** The requirements of a repository: why they apply, the run they rest on, now and upcoming. */
+export function requirementsSection(data: RequirementsData) {
+  if (withoutPolicy(data)) {
+    return html`<p class="muted">No policy applies to this repository.</p>${policiesLink(data.policiesLink)}`
+  }
+  const { sets } = data.policy
+  return html`${classification(data.policies)}
+    ${decidingRun(data.repository, data.policy.latest_check ?? null)}
+    ${requiredNowPart(sets)}
+    ${upcomingPart(sets)}
+    ${policiesLink(data.policiesLink)}`
 }

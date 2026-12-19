@@ -51,7 +51,7 @@ export function sourceLink(policy: PolicySource) {
 }
 
 /** The policy repository as "organization/repository", or the source when it has another form. */
-function policyRepository({ source }: PolicySource) {
+export function policyRepository({ source }: PolicySource) {
   const [, ...path] = source.split('/')
   return path.length === 2 ? path.join('/') : source
 }
