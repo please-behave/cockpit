@@ -67,23 +67,7 @@ export function localRuleRow(rule: RegisteredRule): LocalRuleRow {
   }
 }
 
-export type RegistryRuleRow = RuleRow & { setNames: string }
 export type MemberRuleRow = RuleRow & { role: string }
-
-export const registryRuleColumns: readonly DataTableColumn<RegistryRuleRow>[] =
-  [
-    { ...ruleColumn, share: 25 },
-    kindColumn,
-    { ...ownerColumn, share: 15 },
-    { ...descriptionColumn, share: 26 },
-    {
-      label: 'Rule Sets',
-      share: 25,
-      overflow: 'wrap',
-      filterKey: 'set',
-      compare: (a, b) => a.setNames.localeCompare(b.setNames),
-    },
-  ]
 
 /** The rule columns of the Rules view, with the role in place of the Rule Sets. */
 export const memberRuleColumns: readonly DataTableColumn<MemberRuleRow>[] = [

@@ -592,6 +592,35 @@ test.each([
     '/reports/hook-coverage?platform=github&host=github.com&owner=acme',
     '/reports/hook-coverage?platform=github&host=github.com&owner=acme',
   ],
+  ['/reports/rule-effectiveness', '/rules'],
+  [
+    `/reports/rule-effectiveness?platform=github&host=github.com&owner=acme&from=${daysBefore(60)}&to=${todayUtc()}`,
+    '/rules?org=acme&period=90',
+  ],
+  [
+    `/reports/rule-effectiveness?all=true&from=${daysBefore(20)}&to=${todayUtc()}`,
+    '/rules?mine=0',
+  ],
+  [
+    `/reports/rule-effectiveness?mine=true&from=${daysBefore(200)}&to=${daysBefore(100)}`,
+    '/rules?mine=1&period=400',
+  ],
+  [
+    `/reports/rule-effectiveness?class_source=s&class_path=p&class_ref=r&class_id=c&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/reports/rule-effectiveness?class_source=s&class_path=p&class_ref=r&class_id=c&from=${daysBefore(10)}&to=${todayUtc()}`,
+  ],
+  [
+    `/reports/rule-effectiveness?property=team&value=core&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/reports/rule-effectiveness?property=team&value=core&from=${daysBefore(10)}&to=${todayUtc()}`,
+  ],
+  [
+    `/reports/rule-effectiveness?repository=github.com%2Facme%2Fapi&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/reports/rule-effectiveness?repository=github.com%2Facme%2Fapi&from=${daysBefore(10)}&to=${todayUtc()}`,
+  ],
+  [
+    `/reports/rule-effectiveness?all=true&from=${daysBefore(10)}&to=${todayUtc()}&rule_source=s&rule_path=p&rule_id=i&rule_version=1.0&execution_point=ci`,
+    `/reports/rule-effectiveness?all=true&from=${daysBefore(10)}&to=${todayUtc()}&rule_source=s&rule_path=p&rule_id=i&rule_version=1.0&execution_point=ci`,
+  ],
   [
     `/reports/violations?platform=github&host=github.com&owner=acme&from=${daysBefore(10)}&to=${todayUtc()}`,
     `/reports/violations?platform=github&host=github.com&owner=acme&from=${daysBefore(10)}&to=${todayUtc()}`,

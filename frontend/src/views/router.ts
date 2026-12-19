@@ -813,22 +813,66 @@ function hookReportReplacement(params: URLSearchParams, today: string) {
   return `${routePatterns.localChecks}?${query}`
 }
 
-const hookReports = new Set<string>([
-  routePatterns.hookCoverageReport,
-  routePatterns.hookFrictionReport,
+/**
+ * The rules page for a rule effectiveness report whose scope it shows: one organization, every
+ * visible repository or the viewer's own, over the period that covers the report's dates. Any
+ * other scope, a rule selection or a ranking keeps the report.
+ */
+function rulesReplacement(params: URLSearchParams, today: string) {
+  if (params.size === 0) {
+    return routePatterns.rules
+  }
+  const from = params.get('from')
+  const to = params.get('to')
+  if (
+    !(isCalendarDate(from) && isCalendarDate(to) && from <= to && to <= today)
+  ) {
+    return
+  }
+  const owner = reportOwnerScope(params)
+  const selection = [...params.keys()].filter(
+    (key) => key !== 'from' && key !== 'to',
+  )
+  const only = (key: 'all' | 'mine') =>
+    selection.length === 1 &&
+    selection[0] === key &&
+    params.getAll(key).length === 1 &&
+    params.get(key) === 'true'
+  let scope: Record<string, string> | undefined
+  if (owner !== null) {
+    scope = { org: owner }
+  } else if (only('all')) {
+    scope = { mine: '0' }
+  } else if (only('mine')) {
+    scope = { mine: '1' }
+  }
+  if (scope === undefined) {
+    return
+  }
+  const query = new URLSearchParams(scope)
+  const period = coveringPeriod(from, today)
+  if (period !== defaultPeriod) {
+    query.set('period', String(period))
+  }
+  return `${routePatterns.rules}?${query}`
+}
+
+/** The pages that replace a report scoped to one organization or the viewer's selection, by report path. */
+const scopedReportReplacements = new Map<
+  string,
+  (params: URLSearchParams, today: string) => string | undefined
+>([
+  [routePatterns.complianceReport, organizationTrendPath],
+  [routePatterns.hookCoverageReport, hookReportReplacement],
+  [routePatterns.hookFrictionReport, hookReportReplacement],
+  [routePatterns.ruleEffectivenessReport, rulesReplacement],
 ])
 
 function replacedReportAddress(url: URL): boolean {
-  let target: string | undefined
   const params = url.searchParams
   const repository = reportRepository(params)
   const today = todayUtc()
-  if (url.pathname === routePatterns.complianceReport) {
-    target = organizationTrendPath(params, today)
-  }
-  if (hookReports.has(url.pathname)) {
-    target = hookReportReplacement(params, today)
-  }
+  let target = scopedReportReplacements.get(url.pathname)?.(params, today)
   const owner = reportOwnerScope(params)
   if (owner && url.pathname === routePatterns.exemptionReport) {
     target = `${policiesPath({ platform: params.get('platform') ?? '', host: params.get('host') ?? '', owner }, true)}#exemptions`
@@ -854,6 +898,10 @@ function replacedReportAddress(url: URL): boolean {
   }
   const replaced = new URL(target, url)
   for (const key of scopeKeys) {
+    // A report's own `mine=true` is its scope, which the target already carries.
+    if (replaced.searchParams.has(key)) {
+      continue
+    }
     for (const value of url.searchParams.getAll(key)) {
       replaced.searchParams.append(key, value)
     }

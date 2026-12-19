@@ -32,7 +32,14 @@ description: >-
   /policies/<owner> with that platform and host at its block Exemptions
   (REQ-0075). /reports/compliance with a policy scope keeps opening the
   report: a policy names no organization, since every owner that binds it
-  counts.
+  counts. /reports/rule-effectiveness with the scope of one owner, of every
+  visible repository (all=true) or of the viewer's own (mine=true) and a
+  valid period, and no further parameter, leads without a history entry to
+  /rules of REQ-0026 with org set to the owner, mine=0 or mine=1, and the
+  period of REQ-0072 that covers the first day of the report, and without
+  parameters to /rules. With a repository, policy, Rule Set, class or custom
+  property scope, a rule selection or a ranking it keeps opening the report,
+  since the scope control of /rules offers none of them.
   When a
   page request without a live session is redirected to sign-in, the cockpit
   remembers the requested path and query in a sealed cookie that expires with

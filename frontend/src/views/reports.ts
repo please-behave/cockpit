@@ -98,6 +98,12 @@ export class ReportsView extends CockpitView {
                   <a data-route href=${scoped(routePatterns.organizations)}>policies page</a>.</p>`
                 : ''
             }
+            ${
+              name === 'rule-effectiveness'
+                ? html`<p>The numbers of every rule for an organization, every repository or
+                  your own are on the <a data-route href=${scoped(routePatterns.rules)}>rules page</a>.</p>`
+                : ''
+            }
           </li>`,
         )}
       </ul>

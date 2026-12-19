@@ -18,6 +18,7 @@ import type { FilterBar } from '../components/pb-filter-bar'
 import type { RuleSetChip } from '../components/pb-rule-set-chip'
 import { controlStyles } from '../styles/controls'
 import { ruleSetPath } from './router'
+import type { RuleReads } from './rule-numbers'
 import { rulesVerdict } from './rule-set-adoption'
 import { RulesView } from './rules'
 
@@ -133,6 +134,14 @@ function pageRead(url: URL): unknown {
       }
     case '/v1/policy-bindings/summary':
       return { policies: [] }
+    case '/v1/reports/hook-friction':
+      return {
+        repositories: 0,
+        commits: 0,
+        points: [],
+        days: [{ date: '2026-12-01', commits: 0, points: [] }],
+        rules: { total: 0, entries: [] },
+      }
     default:
       return undefined
   }
@@ -228,14 +237,14 @@ test('refreshes the registry and compliance together while preserving order and 
     ...check,
     id: `rule-${index}`,
     name: `Check ${index}`,
-    description: 'Initial description',
+    owner: 'Initial owner',
   }))
-  let description = 'Initial description'
+  let owner = 'Initial owner'
   let fail = false
   const fetch = vi.fn(async (path: string) => {
     switch (new URL(path, window.location.origin).pathname) {
       case '/v1/rules':
-        return Response.json(members.map((rule) => ({ ...rule, description })))
+        return Response.json(members.map((rule) => ({ ...rule, owner })))
       case '/v1/rule-sets':
         return Response.json([baseline])
       case '/v1/rule-sets/compliance':
@@ -263,20 +272,20 @@ test('refreshes the registry and compliance together while preserving order and 
     .shadowRoot!.querySelector('pb-refresh-status')!
     .shadowRoot!.querySelector('button')!
 
-  description = 'Updated description'
+  owner = 'Updated owner'
   refresh.click()
-  await vi.waitFor(() => expect(table.rows[0]!.cells[3]).toBe(description))
+  await vi.waitFor(() => expect(table.rows[0]!.cells[2]).toBe(owner))
   expect(ids(root)).toEqual(order)
   expect(rulesTable(root)).toBe(table)
   expect(search.value).toBe('Check')
 
-  description = 'Unconfirmed description'
+  owner = 'Unconfirmed owner'
   fail = true
   refresh.click()
   await vi.waitFor(() =>
     expect(root.textContent).toContain('Showing the last data received'),
   )
-  expect(table.rows[0]!.cells[3]).toBe('Updated description')
+  expect(table.rows[0]!.cells[2]).toBe('Updated owner')
   expect(ids(root)).toEqual(order)
   const requests = fetch.mock.calls.map(([path]) => path)
   const registry = requests.filter(
@@ -305,7 +314,9 @@ test('shows adoption first and each Rule Set member once, without local rules', 
   const rows = await displayedRows(table)
   expect(ids(root)).toEqual(setMembers.map((rule) => rule.id))
   expect(rows).toHaveLength(setMembers.length)
-  expect(rows[1]!.querySelector('pb-badge')?.textContent).toBe('review')
+  expect(rows[1]!.querySelector('pb-badge')?.textContent).toBe(
+    'review · judged by a model',
+  )
   expect(
     [...rows[1]!.querySelectorAll<RuleSetChip>('pb-rule-set-chip')].map(
       (chip) => chip.label,
@@ -631,33 +642,47 @@ test('adds the set chip from a cell and restores the filtered tables from the UR
   expect(await labels(reloadedRoot)).toEqual([releaseLabel])
 })
 
-const effectiveness = (
+/** The reads of a period in which rules failed, could not run or passed; every rule ran three times. */
+const ruleReads = (
   failed: { rule: string; errors: number }[],
   passed: string[],
   totals?: { failed: number; never: number },
-): RuleEffectivenessReport => {
-  const rule = (id: string) => ({
+): RuleReads => {
+  const rule = (id: string, point: string) => ({
     rule: { source: 'github.com/acme/rules', path: '.', id, version: '1.0' },
-    execution_point: 'ci',
+    execution_point: point,
     runs: 3,
   })
-  return {
+  const entries = failed.map(({ rule: id, errors }) => ({
+    ...rule(id, 'ci'),
+    failures: 1,
+    errors,
+    failure_rate: 1 / 3,
+    last_failure: '2026-12-01',
+  }))
+  const effectiveness: RuleEffectivenessReport = {
     repositories: 2,
-    failed: {
-      total: totals?.failed ?? failed.length,
-      entries: failed.map(({ rule: id, errors }) => ({
-        ...rule(id),
-        failures: 1,
-        errors,
-        failure_rate: 1 / 3,
-        last_failure: '2026-12-01',
-      })),
-    },
+    failed: { total: totals?.failed ?? failed.length, entries },
     never_failed: {
       total: totals?.never ?? passed.length,
-      entries: passed.map(rule),
+      entries: passed.map((id) => rule(id, 'pre-push')),
     },
     series: null,
+  }
+  const erring = entries.filter(({ errors }) => errors > 0)
+  return {
+    effectiveness,
+    errors: {
+      ...effectiveness,
+      failed: { total: erring.length, entries: erring },
+    },
+    friction: {
+      repositories: 2,
+      commits: 0,
+      points: [],
+      days: [{ date: '2026-12-01', commits: 0, points: [] }],
+      rules: { total: 0, entries: [] },
+    },
   }
 }
 
@@ -666,24 +691,25 @@ const verdict = (input: Parameters<typeof rulesVerdict>[0]) =>
 
 // @verifies REQ-0026.
 test('states the registered rules and how they fared in the period, in every form of the verdict', () => {
-  expect(verdict({ rules: 0, sets: 0, period: 30, report: undefined })).toBe(
+  expect(verdict({ rules: 0, sets: 0, period: 30, reads: undefined })).toBe(
     'No rule is registered yet.',
   )
-  expect(verdict({ rules: 1, sets: 1, period: 90, report: undefined })).toBe(
+  expect(verdict({ rules: 1, sets: 1, period: 90, reads: undefined })).toBe(
     '1 rule in 1 Rule Set.',
   )
   expect(
-    verdict({ rules: 5, sets: 2, period: 30, report: effectiveness([], []) }),
+    verdict({ rules: 5, sets: 2, period: 30, reads: ruleReads([], []) }),
   ).toBe(
     '5 rules in 2 Rule Sets. No rule ran in the last 30 days in this scope.',
   )
-  // The same rule failing at one point and passing at another counts as failed only.
+  // A rule that failed at one checkpoint and passed at another counts as failed only,
+  // and a result that could not run is no failure.
   expect(
     verdict({
       rules: 5,
       sets: 2,
       period: 90,
-      report: effectiveness(
+      reads: ruleReads(
         [
           { rule: 'a', errors: 1 },
           { rule: 'b', errors: 0 },
@@ -692,14 +718,14 @@ test('states the registered rules and how they fared in the period, in every for
       ),
     }),
   ).toBe(
-    '5 rules in 2 Rule Sets. 2 failed at least once in the last 90 days, 1 never did, 1 could not run at least once.',
+    '5 rules in 2 Rule Sets. 1 failed at least once in the last 90 days, 1 never did, 1 could not run at least once.',
   )
   expect(
     verdict({
       rules: 5,
       sets: 2,
       period: 400,
-      report: effectiveness([{ rule: 'a', errors: 0 }], ['c'], {
+      reads: ruleReads([{ rule: 'a', errors: 0 }], ['c'], {
         failed: 120,
         never: 1,
       }),
@@ -848,4 +874,239 @@ test('orders the Rule Sets by Used by first and keeps a chosen order in the addr
     expect(met).toEqual([...met].sort((a, b) => a - b))
   })
   expect(new URLSearchParams(window.location.search).get('mine')).toBe('0')
+})
+
+/** The answers of the reads the page made, by kind, from the fixtures. */
+function readsMade(fetch: ReturnType<typeof vi.fn>) {
+  const urls = fetch.mock.calls.map(([target]) => String(target))
+  const effectiveness = urls.filter((url) =>
+    url.startsWith('/v1/reports/rule-effectiveness?'),
+  )
+  const pick = <T>(url: string | undefined) => body<T>(url!)
+  return {
+    effectiveness: pick<RuleEffectivenessReport>(
+      effectiveness.find((url) => !url.includes('rank=')),
+    ),
+    errors: pick<RuleEffectivenessReport>(
+      effectiveness.find((url) => url.includes('rank=errors')),
+    ),
+    friction: pick<RuleReads['friction']>(
+      urls.find((url) => url.startsWith('/v1/reports/hook-friction?')),
+    ),
+  }
+}
+
+async function ruleRows(root: ShadowRoot) {
+  const table = rulesTable(root)!
+  await vi.waitFor(async () =>
+    expect(
+      (await displayedRows(table)).every(
+        (row) => cellText(row.cells[4]!) !== 'Loading…',
+      ),
+    ).toBe(true),
+  )
+  return displayedRows(table)
+}
+
+const rowOf = (rows: HTMLTableRowElement[], name: string) =>
+  rows.find((row) => cellText(row.cells[0]!).startsWith(name))!
+
+async function presetCounts(root: ShadowRoot) {
+  const presets = root.querySelector('pb-presets')!
+  await (presets as unknown as { updateComplete: Promise<unknown> })
+    .updateComplete
+  return Object.fromEntries(
+    [...presets.shadowRoot!.querySelectorAll('a')].map((link) => [
+      cellText(link.querySelector('.label') as HTMLTableCellElement),
+      {
+        count: Number(link.querySelector('.count')?.textContent),
+        href: link.getAttribute('href')!,
+      },
+    ]),
+  )
+}
+
+// @verifies REQ-0026.
+test('shows the numbers of each rule with failures apart from results that could not run, and marks identifiers that are not registered', async () => {
+  const { root, fetch } = await fixturePage('/rules?org=acme&mine=0')
+  const rows = await ruleRows(root)
+  const reads = readsMade(fetch)
+  const entries = (path: string) => [
+    ...new Map(
+      [...reads.effectiveness.failed.entries, ...reads.errors.failed.entries]
+        .filter((entry) => entry.rule.path === path)
+        .map((entry) => [entry.execution_point + entry.rule.version, entry]),
+    ).values(),
+  ]
+  const license = entries('checks/license')
+  const failed = license.reduce(
+    (sum, entry) => sum + entry.failures - (entry.errors ?? 0),
+    0,
+  )
+  const couldNotRun = license.reduce(
+    (sum, entry) => sum + (entry.errors ?? 0),
+    0,
+  )
+  expect(couldNotRun).toBeGreaterThan(0)
+  const licenseRow = rowOf(rows, 'License file present')
+  expect(
+    [...licenseRow.cells].slice(4, 7).map((cell) => Number(cellText(cell))),
+  ).toEqual([
+    license.reduce((sum, entry) => sum + entry.runs, 0),
+    failed,
+    couldNotRun,
+  ])
+  expect(cellText(licenseRow.cells[1]!)).toBe('check · deterministic')
+  expect(cellText(licenseRow.cells[9]!)).toBe(
+    String(
+      reads.friction.rules.entries
+        .filter((entry) => entry.rule.path === 'checks/license')
+        .reduce((sum, entry) => sum + entry.runs_not_passed, 0),
+    ),
+  )
+
+  const designReview = rowOf(rows, 'Design review')
+  expect(cellText(designReview.cells[1]!)).toBe('review · judged by a model')
+  expect(cellText(designReview.cells[5]!)).toBe('0')
+  expect(Number(cellText(designReview.cells[6]!))).toBeGreaterThan(0)
+  expect(cellText(designReview.cells[8]!)).toBe('Not in this period')
+
+  const neverFailed = rowOf(rows, 'No secrets')
+  expect(
+    [...neverFailed.cells].slice(5, 7).map((cell) => cellText(cell)),
+  ).toEqual(['0', '0'])
+  expect(cellText(rowOf(rows, 'Rule with a very long name').cells[4]!)).toBe(
+    'No run in this period',
+  )
+
+  const bare = reads.effectiveness.failed.entries.find(
+    (entry) => !entry.rule.source,
+  )!
+  const unregistered = rowOf(rows, bare.rule.id)
+  expect(cellText(unregistered.cells[0]!)).toBe(
+    `${bare.rule.id} Not registered`,
+  )
+  expect(unregistered.querySelector('a')).toBeNull()
+  expect(root.textContent!.replace(/\s+/gu, ' ')).toContain(
+    'A rule marked Not registered ran under an identifier',
+  )
+})
+
+// @verifies REQ-0026, REQ-0018.
+test('answers each preset with the count it shows, in its own order, and keeps the choice in the address', async () => {
+  const { root, view } = await fixturePage('/rules?org=acme&mine=0')
+  await ruleRows(root)
+  const counts = await presetCounts(root)
+  expect(Object.keys(counts)).toEqual([
+    'All',
+    'Fail most',
+    'Never fail',
+    'Could not run',
+    'Cause most local reruns',
+    'Unverified',
+  ])
+  const columns: Record<string, number | undefined> = {
+    'Fail most': 5,
+    'Never fail': 4,
+    'Could not run': 6,
+    'Cause most local reruns': 9,
+  }
+  for (const [label, { count, href }] of Object.entries(counts)) {
+    expect(count).toBeGreaterThan(0)
+    view.search = new URL(href, window.location.origin).search
+    await view.updateComplete
+    const rows = await ruleRows(root)
+    expect(rows).toHaveLength(count)
+    const column = columns[label]
+    if (column !== undefined) {
+      const values = rows.map((row) => Number(cellText(row.cells[column]!)))
+      expect(values).toEqual([...values].sort((a, b) => b - a))
+      expect(values.every((value) => value > 0)).toBe(true)
+    }
+    if (label === 'Never fail') {
+      expect(
+        rows.every(
+          (row) =>
+            cellText(row.cells[5]!) === '0' && cellText(row.cells[6]!) === '0',
+        ),
+      ).toBe(true)
+    }
+  }
+  expect(new URLSearchParams(view.search).get('preset')).toBe('unverified')
+  expect(new URLSearchParams(view.search).get('org')).toBe('acme')
+})
+
+// @verifies REQ-0026.
+test('states how many rules a preset shows of how many the report holds when it holds more', async () => {
+  const { root, view, fetch } = await fixturePage('/rules?mine=0')
+  await ruleRows(root)
+  const reads = readsMade(fetch)
+  expect(reads.effectiveness.failed.total).toBeGreaterThan(
+    reads.effectiveness.failed.entries.length,
+  )
+  const counts = await presetCounts(root)
+  view.search = new URL(
+    counts['Fail most']!.href,
+    window.location.origin,
+  ).search
+  await view.updateComplete
+  const rows = await ruleRows(root)
+  expect(cellText(root.querySelector('.limit') as HTMLTableCellElement)).toBe(
+    `Shows ${rows.length} rules: the report names ${reads.effectiveness.failed.entries.length} of ${reads.effectiveness.failed.total} rule versions at a checkpoint that failed or could not run and returns at most 100.`,
+  )
+  expect(
+    rows.some(
+      (row) =>
+        cellText(row.cells[4]!) === 'Not among the rules the report names',
+    ),
+  ).toBe(false)
+  view.search = '?mine=0'
+  await view.updateComplete
+  const all = await ruleRows(root)
+  expect(root.querySelector('.limit')).toBeNull()
+  expect(
+    all.some(
+      (row) =>
+        cellText(row.cells[4]!) === 'Not among the rules the report names',
+    ),
+  ).toBe(true)
+})
+
+// @verifies REQ-0026.
+test('says when no rule answers a preset and when the reports behind the numbers could not be read', async () => {
+  const { view } = mount()
+  view.search = '?preset=fail-most'
+  const root = await loaded(view)
+  await vi.waitFor(() =>
+    expect(root.textContent).toContain(
+      'No rule in this scope and period answers this question.',
+    ),
+  )
+  const counts = await presetCounts(root)
+  expect(counts['Fail most']!.count).toBe(0)
+  expect(counts.All!.count).toBe(setMembers.length)
+  document.body.replaceChildren()
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) => {
+      const url = new URL(path, window.location.origin)
+      return url.pathname.startsWith('/v1/reports/')
+        ? Response.json({}, { status: 503 })
+        : Response.json(pageRead(url) ?? respondWithRegistry(url))
+    }),
+  )
+  const failing = new RulesView()
+  document.body.append(failing)
+  const failedRoot = await loaded(failing)
+  await vi.waitFor(async () =>
+    expect(
+      (await displayedRows(rulesTable(failedRoot)!)).map((row) =>
+        cellText(row.cells[4]!),
+      ),
+    ).toEqual(setMembers.map(() => 'Unknown: the reports could not be read')),
+  )
+  expect(failedRoot.querySelector('#verdict')?.textContent).toContain(
+    'How the rules fared in this period could not be read.',
+  )
 })

@@ -4,7 +4,6 @@ import {
   type RegisteredRule,
   type RegisteredRuleSet,
   type RepositoryOverviewEntry,
-  type RuleEffectivenessReport,
   type RuleSetCompliance,
   registeredRuleSets,
   registeredRules,
@@ -30,6 +29,7 @@ import '../components/pb-filter-bar'
 import '../components/pb-breadcrumb'
 import '../components/pb-period-control'
 import '../components/pb-scope-switch'
+import '../components/pb-presets'
 import type { DataTableOrder } from '../components/pb-data-table'
 import { organizationsIn } from '../components/pb-scope-switch'
 import { KeyedRead } from '../keyed-read'
@@ -41,11 +41,27 @@ import {
 } from '../components/value-explanations'
 import { compareVersions } from '../version-order'
 import { CockpitView } from './cockpit-view'
+import { ruleLink } from './rule-columns'
 import {
-  registryRuleColumns,
-  type RegistryRuleRow,
-  ruleLink,
-} from './rule-columns'
+  identityKey,
+  inPreset,
+  kindLabel,
+  type NumberedRuleRow,
+  type NumberState,
+  numberCells,
+  numberedRuleColumns,
+  numbersDefinition,
+  presetItems,
+  presetLimit,
+  presetOf,
+  presetOrder,
+  type RuleNumbers,
+  type RuleReads,
+  rerunsOf,
+  ruleNumbers,
+  unregisteredRules,
+  unverifiedRules,
+} from './rule-numbers'
 import { repositoryOwner, rulePath, ruleSetPath } from './router'
 import {
   applyDefaultScope,
@@ -100,16 +116,44 @@ const compareUse = (a: SetRow, b: SetRow) =>
 
 const directions = { asc: 'ascending', desc: 'descending' } as const
 
-/** The order of the Rule Sets table the address names, or the default one. */
-function setOrder(search: string): DataTableOrder {
+/** The parameters that keep the order of each table in the address. */
+const orderParams = {
+  'rule-sets': ['sort', 'dir'],
+  'registered-rules': ['rule-sort', 'rule-dir'],
+} as const
+
+/** The order of a table the address names, if its column exists. */
+function addressedOrder(
+  search: string,
+  table: keyof typeof orderParams,
+  columns: readonly { key?: string }[],
+): DataTableOrder | undefined {
   const params = new URLSearchParams(search)
-  const key = params.get('sort')
-  const dir = params.get('dir') ?? 'asc'
+  const [sortParam, dirParam] = orderParams[table]
+  const key = params.get(sortParam)
+  const dir = params.get(dirParam) ?? 'asc'
   return key !== null &&
-    ruleSetColumns.some((column) => column.key === key) &&
+    columns.some((column) => column.key === key) &&
     Object.hasOwn(directions, dir)
     ? { key, direction: directions[dir as keyof typeof directions] }
-    : defaultSetOrder
+    : undefined
+}
+
+/** The rules in order, by the column the order names; without one in the order of the registry. */
+function orderedRules(
+  rows: NumberedRuleRow[],
+  order: DataTableOrder | undefined,
+) {
+  const compare = numberedRuleColumns.find(
+    (column) => column.key === order?.key,
+  )?.compare
+  if (!(order && compare)) {
+    return rows
+  }
+  const sign = order.direction === 'descending' ? -1 : 1
+  return [...rows].sort(
+    (a, b) => sign * compare(a, b) || a.name.localeCompare(b.name),
+  )
 }
 
 /** The Rule Sets in order, by the column the order names and then by name. */
@@ -154,8 +198,19 @@ function ownersInScope(
   )
 }
 
-interface Effectiveness {
-  value: RuleEffectivenessReport
+/** Reads the three reports behind the numbers of the rules for a scope and period. */
+async function readRuleReports(
+  params: URLSearchParams,
+  signal: AbortSignal,
+): Promise<RuleReads> {
+  const byErrors = new URLSearchParams(params)
+  byErrors.set('rank', 'errors')
+  const [effectiveness, errors, friction] = await Promise.all([
+    report('rule-effectiveness', params, signal),
+    report('rule-effectiveness', byErrors, signal),
+    report('hook-friction', params, signal),
+  ])
+  return { effectiveness, errors, friction }
 }
 
 function setLabel(set: { name: string; version: string }) {
@@ -188,32 +243,97 @@ function setLink(set: RegisteredRuleSet) {
     </pb-tooltip>${archivedBadge(set.archived, 'Rule Set')}`
 }
 
-function ruleRow(rule: RegisteredRule, shown: RegisteredRule): RegistryRuleRow {
+/** The numbers of the rules from the reads, once they are loaded. */
+interface NumberContext {
+  state: NumberState
+  numbers: Map<string, RuleNumbers>
+  reruns: Map<string, number>
+}
+
+function numberContext(state: NumberState): NumberContext {
+  return {
+    state,
+    numbers: state.reads ? ruleNumbers(state.reads) : new Map(),
+    reruns: state.reads ? rerunsOf(state.reads) : new Map(),
+  }
+}
+
+function withNumberCells(
+  row: Omit<NumberedRuleRow, 'cells'>,
+  lead: NumberedRuleRow['cells'],
+  state: NumberState,
+): NumberedRuleRow {
+  const numbered = { ...row, cells: [] }
+  return { ...numbered, cells: [...lead, ...numberCells(numbered, state)] }
+}
+
+function ruleRow(
+  rule: RegisteredRule,
+  shown: RegisteredRule,
+  context: NumberContext,
+): NumberedRuleRow {
   const href = rulePath(shown, shown === rule ? undefined : shown.version)
   const sets = rule.rule_sets ?? []
-  const labels = sets.map(setLabel)
-  return {
-    key: href,
-    shown,
-    setNames: labels.join(', '),
-    filters: {
-      set: sets.map((set) => ({
-        value: ruleSetPath(set),
-        label: setLabel(set),
-      })),
+  const identity = identityKey(rule)
+  return withNumberCells(
+    {
+      key: href,
+      name: shown.name || shown.id,
+      version: shown.version,
+      kind: shown.kind,
+      owner: shown.owner,
+      setNames: sets.map(setLabel).join(', '),
+      identity,
+      numbers: context.numbers.get(identity),
+      reruns: context.reruns.get(identity),
+      filters: {
+        set: sets.map((set) => ({
+          value: ruleSetPath(set),
+          label: setLabel(set),
+        })),
+      },
     },
-    cells: [
+    [
       html`${ruleLink(shown, href)}${
         shown === rule
           ? nothing
           : html` <span class="muted">Not the newest version. The newest is ${rule.version}.</span>`
       }${archivedBadge(rule.archived, 'Rule')}`,
-      html`<pb-badge tone=${shown.kind}>${shown.kind}</pb-badge>`,
-      shown.owner ?? '—',
-      shown.description ?? '',
+      kindLabel(shown.kind),
+      shown.owner ?? 'No owner registered',
       html`${sets.map((set) => html`<pb-rule-set-chip .label=${setLabel(set)} .href=${ruleSetPath(set, set.version)}></pb-rule-set-chip>`)}`,
     ],
-  }
+    context.state,
+  )
+}
+
+/** A row for an identifier that ran in the period but is not registered. */
+function unregisteredRow(
+  rule: { source: string; path: string; id: string; version: string },
+  context: NumberContext,
+): NumberedRuleRow {
+  const identity = identityKey(rule)
+  return withNumberCells(
+    {
+      key: `unregistered ${identity}`,
+      name: rule.id,
+      version: rule.version,
+      kind: undefined,
+      owner: undefined,
+      setNames: '',
+      identity,
+      numbers: context.numbers.get(identity),
+      reruns: context.reruns.get(identity),
+    },
+    [
+      html`${rule.version ? versionedName(rule.id, rule.version) : rule.id}
+        <span class="muted">Not registered</span>`,
+      '',
+      '',
+      '',
+    ],
+    context.state,
+  )
 }
 
 function ruleKey({ source, path, id }: RegisteredRule) {
@@ -290,7 +410,7 @@ function matchSetMember(
   return shown
 }
 
-function matchingRows(data: Registry, search: string) {
+function matchingRows(data: Registry, search: string, context: NumberContext) {
   const { query, chips } = readFilters(search, data.fields)
   const terms = searchTerms(query)
   const kinds = filterValues(chips, 'kind')
@@ -311,7 +431,7 @@ function matchingRows(data: Registry, search: string) {
   )
 
   const termSearch = { terms, matches: data.matches }
-  const rules: RegistryRuleRow[] = []
+  const rules: NumberedRuleRow[] = []
   for (const rule of data.rules) {
     const memberships = rule.rule_sets ?? []
     if (!matchesFilter(kinds, rule.kind)) {
@@ -325,7 +445,22 @@ function matchingRows(data: Registry, search: string) {
     }
     const shown = matchSetMember(rule, termSearch, setTerms, matchingSets)
     if (shown && matchesFilter(archived, String(rule.archived))) {
-      rules.push(ruleRow(rule, shown))
+      rules.push(ruleRow(rule, shown, context))
+    }
+  }
+  const { reads } = context.state
+  if (
+    reads &&
+    kinds.length === 0 &&
+    selectedSets.length === 0 &&
+    matchesFilter(archived, 'false')
+  ) {
+    const registered = new Set(data.rules.map(identityKey))
+    for (const rule of unregisteredRules(reads, registered)) {
+      const id = rule.id.toLowerCase()
+      if (terms.every((term) => id.includes(term))) {
+        rules.push(unregisteredRow(rule, context))
+      }
     }
   }
   return {
@@ -390,7 +525,7 @@ export class RulesView extends CockpitView<Registry> {
 
   private registry: Registry | undefined
   private unwatchScope?: () => void
-  private readonly effectiveness = new KeyedRead<Effectiveness>(this)
+  private readonly numbers = new KeyedRead<RuleReads>(this)
   private readonly summaries = new KeyedRead<OwnerPolicies[]>(this)
   private scheduledTerms = ''
   private searchTimer: number | undefined
@@ -404,9 +539,12 @@ export class RulesView extends CockpitView<Registry> {
     )
     this.addEventListener('order-change', (event) => {
       const { key, direction } = (event as CustomEvent<DataTableOrder>).detail
+      const table = (event.composedPath()[0] as Element).getAttribute('name')
+      const [sortParam, dirParam] =
+        orderParams[table === 'registered-rules' ? table : 'rule-sets']
       const params = new URLSearchParams(this.search ?? '')
-      params.set('sort', key)
-      params.set('dir', direction === 'descending' ? 'desc' : 'asc')
+      params.set(sortParam, key)
+      params.set(dirParam, direction === 'descending' ? 'desc' : 'asc')
       dispatchAddressChange(this, `?${params}`)
     })
   }
@@ -444,17 +582,12 @@ export class RulesView extends CockpitView<Registry> {
     const query =
       selection && 'query' in selection ? selection.query : undefined
     const { period } = this
-    this.effectiveness.follow(
+    this.numbers.follow(
       query === undefined || registry.rules.length === 0
         ? undefined
         : `${query} ${period} ${periodQuery(query, period).to}`,
-      async (signal) => ({
-        value: (await report(
-          'rule-effectiveness',
-          periodQuery(query ?? '', period).params,
-          signal,
-        )) as RuleEffectivenessReport,
-      }),
+      (signal) =>
+        readRuleReports(periodQuery(query ?? '', period).params, signal),
     )
     const owners = ownersInScope(registry.overview, scope)
     this.summaries.follow(JSON.stringify(owners), (signal) =>
@@ -612,20 +745,30 @@ export class RulesView extends CockpitView<Registry> {
         ),
       }
     })
-    const order = setOrder(this.search ?? '')
+    const order =
+      addressedOrder(this.search ?? '', 'rule-sets', ruleSetColumns) ??
+      defaultSetOrder
     return html`<pb-data-table label="Rule Sets" name="rule-sets" addressed-order
         .columns=${ruleSetColumns} .order=${order}
         .rows=${orderedSets(measured, order)} row-header-column="0"></pb-data-table>
       ${adoptionDefinition}`
   }
 
+  private get numberState(): NumberState {
+    const state = this.numbers.state
+    return {
+      reads: state.kind === 'loaded' ? state.value : undefined,
+      failed: state.kind === 'failed',
+    }
+  }
+
   private verdict(data: Registry) {
-    const state = this.effectiveness.state
+    const state = this.numbers.state
     const sentence = rulesVerdict({
       rules: data.rules.filter((rule) => !rule.archived).length,
       sets: data.sets.filter(({ set }) => !set.archived).length,
       period: this.period,
-      report: state.kind === 'loaded' ? state.value.value : undefined,
+      reads: this.numberState.reads,
     })
     return html`<p id="verdict" class="verdict">${sentence}${
       state.kind === 'failed'
@@ -634,12 +777,43 @@ export class RulesView extends CockpitView<Registry> {
     }</p>`
   }
 
+  /** The rules with their numbers, narrowed to the preset and ordered as the address says. */
+  private ruleTable(data: Registry, rules: NumberedRuleRow[]) {
+    const search = this.search ?? ''
+    const counts = scopeFilter(data.overview, effectiveScope(data.overview))
+    const unverified = unverifiedRules(
+      data.sets.flatMap(({ entries }) =>
+        entries.filter(({ repository }) => counts(repository)),
+      ),
+    )
+    const preset = presetOf(search)
+    const shown = rules.filter((row) => inPreset(row, preset, unverified))
+    const order =
+      addressedOrder(search, 'registered-rules', numberedRuleColumns) ??
+      presetOrder[preset]
+    const limit = presetLimit(preset, shown.length, this.numberState.reads)
+    return html`<pb-presets label="Questions about rules" .items=${presetItems(rules, search, unverified)}></pb-presets>
+      ${
+        shown.length > 0
+          ? html`<pb-data-table label="Rules" name="registered-rules" addressed-order
+              .columns=${numberedRuleColumns} .order=${order}
+              .rows=${orderedRules(shown, order)} row-header-column="0"></pb-data-table>`
+          : html`<p>No rule in this scope and period answers this question.</p>`
+      }
+      ${limit ? html`<p class="limit">${limit}</p>` : nothing}
+      ${numbersDefinition}`
+  }
+
   protected override content(data?: Registry) {
     if (!data) {
       return html``
     }
     const search = this.search ?? ''
-    const { sets, rules } = matchingRows(data, search)
+    const { sets, rules } = matchingRows(
+      data,
+      search,
+      numberContext(this.numberState),
+    )
     const hasRegistrations = data.sets.length > 0 || data.rules.length > 0
     const scope = effectiveScope(data.overview)
     return html`
@@ -653,12 +827,7 @@ export class RulesView extends CockpitView<Registry> {
       ${this.scheduledTerms ? html`<p role="status">Searching older versions…</p>` : nothing}
       ${this.searchFailed ? html`<p role="status">Older versions could not be searched. Showing the newest versions only.</p>` : nothing}
       ${sets.length > 0 ? this.setTable(data, sets) : nothing}
-      ${
-        rules.length > 0
-          ? html`<pb-data-table label="Rules" name="registered-rules" .columns=${registryRuleColumns}
-            .rows=${rules} row-header-column="0"></pb-data-table>`
-          : nothing
-      }
+      ${rules.length > 0 ? this.ruleTable(data, rules) : nothing}
       ${
         sets.length === 0 && rules.length === 0
           ? html`<pb-empty-state

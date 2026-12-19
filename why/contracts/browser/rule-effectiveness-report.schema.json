@@ -81,6 +81,10 @@
                 "type": "integer",
                 "minimum": 1
               },
+              "errors": {
+                "type": "integer",
+                "minimum": 0
+              },
               "failure_rate": {
                 "type": "number",
                 "minimum": 0,
@@ -228,6 +232,10 @@
                     "minimum": 0
                   },
                   "failures": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "errors": {
                     "type": "integer",
                     "minimum": 0
                   }

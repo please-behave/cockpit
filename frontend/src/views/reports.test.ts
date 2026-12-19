@@ -133,6 +133,15 @@ test('opens the catalog from the Reports navigation segment with a link and ques
       link.getAttribute('href'),
     ]),
   ).toEqual([['policies page', '/policies']])
+  const effectiveness = [...view.shadowRoot!.querySelectorAll('li')].find(
+    (item) => text(item.querySelector('a')) === 'Rule effectiveness',
+  )!
+  expect(
+    [...effectiveness.querySelectorAll('p a')].map((link) => [
+      text(link),
+      link.getAttribute('href'),
+    ]),
+  ).toEqual([['rules page', '/rules']])
 })
 
 test('names exactly one complete scope and rejects periods the ledger would refuse', () => {
@@ -483,7 +492,7 @@ test('ranks rules by failures, lists those that failed and never failed and offe
   const selected = new URLSearchParams(link.getAttribute('href')!.split('?')[1])
   expect(selected.get('rule_id')).toBe(first.rule.id)
   expect(selected.get('execution_point')).toBe(first.execution_point)
-  expect(selected.get('owner')).toBe(reportOwner.owner)
+  expect(selected.get('repository')).toBe(reportRepository)
   expect(selected.get('from')).toBe(
     new URLSearchParams(reportTargets.ruleEffectiveness.split('?')[1]).get(
       'from',

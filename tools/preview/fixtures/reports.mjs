@@ -789,6 +789,15 @@ const ruleSelectionKeys = [
 ]
 
 /** The ledger takes all five rule parameters or none, and a rule ID and execution point that are not empty. */
+/** The ledger ranks by failures or by errors, and rejects any other or a repeated rank. */
+function rankValid(params) {
+  const ranks = params.getAll('rank')
+  return (
+    ranks.length === 0 ||
+    (ranks.length === 1 && ['failures', 'errors'].includes(ranks[0]))
+  )
+}
+
 function ruleSelectionValid(params) {
   const given = ruleSelectionKeys.filter((key) => params.has(key))
   return (
@@ -858,12 +867,12 @@ export const reportRoutes = new Map([
   [
     '/v1/reports/rule-effectiveness',
     ({ searchParams }) =>
-      ruleSelectionValid(searchParams)
+      ruleSelectionValid(searchParams) && rankValid(searchParams)
         ? scopedReport(
             searchParams,
             (scope, period) =>
               hookReports.ruleEffectiveness(scope, period, searchParams),
-            ruleSelectionKeys,
+            [...ruleSelectionKeys, 'rank'],
           )
         : code(400, 'invalid_query'),
   ],
@@ -927,10 +936,11 @@ export const reportTargets = {
   violationsCapped: `/reports/violations?${withPeriod(policyQuery, -89, 0)}`,
   exemptions: `/reports/exemptions?${withPeriod(policyQuery, -89, 0)}`,
   exemptionsOwner: `/reports/exemptions?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
-  ruleEffectiveness: `/reports/rule-effectiveness?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
+  /** A repository scope keeps the report, since the rules page shows no repository scope. */
+  ruleEffectiveness: `/reports/rule-effectiveness?${withPeriod(new URLSearchParams({ repository: reportRepository }), -89, 0)}`,
   ruleEffectivenessSelected: `/reports/rule-effectiveness?${withRule(withPeriod(ownerQuery(reportOwner), -89, 0), reportedRule)}`,
   ruleEffectivenessCapped: `/reports/rule-effectiveness?${withPeriod(policyQuery, -89, 0)}`,
-  ruleEffectivenessEmpty: `/reports/rule-effectiveness?${withPeriod(ownerQuery(invisibleOwner), -89, 0)}`,
+  ruleEffectivenessEmpty: `/reports/rule-effectiveness?${withPeriod(new URLSearchParams({ repository: `${invisibleOwner.host}/${invisibleOwner.owner}/hidden` }), -89, 0)}`,
   hookFriction: `/reports/hook-friction?${withPeriod(ruleSetQuery(reportRuleSet), -89, 0)}`,
   hookFrictionCapped: `/reports/hook-friction?${withPeriod(policyQuery, -89, 0)}`,
   hookFrictionEmpty: `/reports/hook-friction?${withPeriod(ruleSetQuery(reportRuleSet), -120, -historyDaysAgo - 1)}`,

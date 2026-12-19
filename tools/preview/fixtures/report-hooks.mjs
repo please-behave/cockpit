@@ -1,4 +1,4 @@
-import { markup } from './base.mjs'
+import { markup, ruleSource } from './base.mjs'
 
 const day = 86_400_000
 const rulesSource = 'github.com/acme/rules'
@@ -23,6 +23,33 @@ const catalog = [
   { id: 'dependency-pins', version: '1.4', point: 'pre-push', failure: 0 },
   { id: 'changelog-entry', version: '1.0', point: 'pre-push', failure: 0 },
   { id: 'no-large-files', version: '1.2', point: 'pre-commit', failure: 0 },
+  // Registered rules of the rules fixtures, so the rules page shows their numbers.
+  {
+    id: 'license-file',
+    version: '2.0',
+    point: 'pre-commit',
+    failure: 0.25,
+    errors: 0.4,
+    source: ruleSource,
+    path: 'checks/license',
+  },
+  {
+    id: 'no-secrets',
+    version: '1.0',
+    point: 'pre-push',
+    failure: 0,
+    source: ruleSource,
+    path: 'checks/security',
+  },
+  {
+    id: 'design-review',
+    version: '2.0',
+    point: 'pre-push',
+    failure: 0.12,
+    errors: 1,
+    source: ruleSource,
+    path: 'reviews/design',
+  },
   // A result without rule metadata is listed under its result ID.
   {
     id: '6f1c2b9e-0d4a-4c7e-9b1a-2f6d8e3a5c70',
@@ -33,9 +60,9 @@ const catalog = [
   },
 ]
 
-const ruleOf = ({ id, version, bare }) => ({
-  source: bare ? '' : rulesSource,
-  path: bare ? '' : 'rules',
+const ruleOf = ({ id, version, bare, source, path }) => ({
+  source: bare ? '' : (source ?? rulesSource),
+  path: bare ? '' : (path ?? 'rules'),
   id,
   version,
 })
@@ -249,6 +276,7 @@ function createRuleEffectiveness(weekend, { historyStart, periodDates, hash }) {
         rule: ruleOf(rule),
         point: rule.point,
         failure: rule.failure,
+        errorShare: rule.errors ?? 0,
       }),
     )
     const summaries =
@@ -266,12 +294,15 @@ function createRuleEffectiveness(weekend, { historyStart, periodDates, hash }) {
                 (date, index) =>
                   runsOnDay(entry.rule, date) > 0 && index % 3 === 0,
               )
-            return { ...entry, runs, failures, lastFailure }
+            const errors = Math.floor(failures * entry.errorShare)
+            return { ...entry, runs, failures, errors, lastFailure }
           })
+    const byErrors = params.get('rank') === 'errors'
     const failed = summaries
-      .filter((entry) => entry.failures > 0)
+      .filter((entry) => (byErrors ? entry.errors : entry.failures) > 0)
       .sort(
         (left, right) =>
+          (byErrors ? right.errors - left.errors : 0) ||
           right.failures - left.failures ||
           right.runs - left.runs ||
           left.rule.id.localeCompare(right.rule.id),
@@ -316,6 +347,7 @@ function createRuleEffectiveness(weekend, { historyStart, periodDates, hash }) {
           execution_point: entry.point,
           runs: entry.runs,
           failures: entry.failures,
+          errors: entry.errors,
           failure_rate: entry.failures / entry.runs,
           last_failure: entry.lastFailure ?? period.to,
         })),

@@ -25,7 +25,11 @@ today, also for past days. Every read names a period `from` to
 `to` of calendar dates in UTC, both included, at most 400 days and not after
 today. The rule effectiveness read also takes the parameters `rule_source`,
 `rule_path`, `rule_id`, `rule_version` and `execution_point`, all five or none,
-to select the series of one rule version. The violation read also takes
+to select the series of one rule version, and `rank`: `failures`, the
+default, or `errors`, which lists in `failed` only the rule versions with an
+`ERROR` result, ranked by them. A failure is a `FAIL` or an `ERROR` result,
+and `errors` states how many of the `failures` are `ERROR` results, in each
+entry of `failed` and each day of the series. The violation read also takes
 `outcomes`: `failing`, the default, returns the intervals in which a required
 Rule Set failed; `all`, allowed only with the `repository` scope, returns the
 intervals of every outcome. Each interval carries its `outcome` and, once it

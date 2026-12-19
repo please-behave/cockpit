@@ -1,0 +1,418 @@
+import { html, type TemplateResult } from 'lit'
+import type {
+  HookFrictionReport,
+  RegisteredRule,
+  RuleEffectivenessReport,
+  RuleSetCompliance,
+} from '../api/client'
+import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
+import type { Preset } from '../components/pb-presets'
+import { reportDateMarkup } from '../components/pb-date'
+import { counted } from '../line-breaks'
+import { percent } from './report-format'
+
+/** What the page reads for the numbers of its rules: the default ranking, the ranking by errors and the local reruns. */
+export interface RuleReads {
+  effectiveness: RuleEffectivenessReport
+  errors: RuleEffectivenessReport
+  friction: HookFrictionReport
+}
+
+/** The numbers of one rule over every version and checkpoint the reports name. */
+export interface RuleNumbers {
+  runs: number
+  /** FAIL results only; the results that could not run are apart. */
+  failed: number
+  couldNotRun: number
+  lastFailed: string | undefined
+}
+
+interface Identity {
+  source: string
+  path: string
+  id: string
+}
+
+export const identityKey = ({ source, path, id }: Identity) =>
+  JSON.stringify([source, path, id])
+
+type FailedEntry = RuleEffectivenessReport['failed']['entries'][number]
+
+/** Every rule version at a checkpoint either ranking names once, with the counts the ledger stated. */
+function entriesOf({ effectiveness, errors }: RuleReads) {
+  const entries = new Map<
+    string,
+    Pick<FailedEntry, 'rule' | 'runs' | 'failures' | 'errors'> & {
+      last_failure?: string
+    }
+  >()
+  const entryKey = (entry: Pick<FailedEntry, 'rule' | 'execution_point'>) =>
+    JSON.stringify([entry.rule, entry.execution_point])
+  for (const entry of [
+    ...effectiveness.failed.entries,
+    ...errors.failed.entries,
+  ]) {
+    entries.set(entryKey(entry), entry)
+  }
+  for (const entry of effectiveness.never_failed.entries) {
+    entries.set(entryKey(entry), { ...entry, failures: 0, errors: 0 })
+  }
+  return entries.values()
+}
+
+/** The numbers of each rule the reports name, keyed by its identity. */
+export function ruleNumbers(reads: RuleReads) {
+  const numbers = new Map<string, RuleNumbers>()
+  for (const entry of entriesOf(reads)) {
+    const key = identityKey(entry.rule)
+    const known = numbers.get(key) ?? {
+      runs: 0,
+      failed: 0,
+      couldNotRun: 0,
+      lastFailed: undefined,
+    }
+    const couldNotRun = entry.errors ?? 0
+    const failed = entry.failures - couldNotRun
+    const lastFailed =
+      failed > 0 &&
+      entry.last_failure !== undefined &&
+      (known.lastFailed === undefined || entry.last_failure > known.lastFailed)
+        ? entry.last_failure
+        : known.lastFailed
+    numbers.set(key, {
+      runs: known.runs + entry.runs,
+      failed: known.failed + failed,
+      couldNotRun: known.couldNotRun + couldNotRun,
+      lastFailed,
+    })
+  }
+  return numbers
+}
+
+/** The local reruns each rule caused, keyed by its identity. */
+export function rerunsOf({ friction }: RuleReads) {
+  const reruns = new Map<string, number>()
+  for (const entry of friction.rules.entries) {
+    const key = identityKey(entry.rule)
+    reruns.set(key, (reruns.get(key) ?? 0) + entry.runs_not_passed)
+  }
+  return reruns
+}
+
+/** The rules a report names that the registry does not hold, newest version first per identity. */
+export function unregisteredRules(
+  reads: RuleReads,
+  registered: ReadonlySet<string>,
+) {
+  const found = new Map<string, Identity & { version: string }>()
+  const named = [
+    ...reads.effectiveness.failed.entries,
+    ...reads.errors.failed.entries,
+    ...reads.effectiveness.never_failed.entries,
+    ...reads.friction.rules.entries,
+  ]
+  for (const { rule } of named) {
+    const key = identityKey(rule)
+    if (!(registered.has(key) || found.has(key))) {
+      found.set(key, rule)
+    }
+  }
+  return [...found.values()]
+}
+
+/** The rules whose pass in the latest CI run of a repository in scope is not verified. */
+export function unverifiedRules(entries: readonly RuleSetCompliance[]) {
+  return new Set(
+    entries.flatMap((entry) =>
+      entry.non_passing_members
+        .filter((member) => member.status === 'PASS')
+        .map(identityKey),
+    ),
+  )
+}
+
+const complete = (ranking: { total: number; entries: readonly unknown[] }) =>
+  ranking.total <= ranking.entries.length
+
+/** One row of the rules table: a registered rule or an identifier that ran without registration. */
+export interface NumberedRuleRow extends DataTableRow {
+  name: string
+  version: string
+  kind: RegisteredRule['kind'] | undefined
+  owner: string | undefined
+  setNames: string
+  identity: string
+  numbers: RuleNumbers | undefined
+  reruns: number | undefined
+}
+
+/** The state of the reads behind the numbers, for the cells of every row. */
+export interface NumberState {
+  reads: RuleReads | undefined
+  failed: boolean
+}
+
+const presetChoices = [
+  { key: 'all', label: 'All' },
+  { key: 'fail-most', label: 'Fail most' },
+  { key: 'never-fail', label: 'Never fail' },
+  { key: 'could-not-run', label: 'Could not run' },
+  { key: 'reruns', label: 'Cause most local reruns' },
+  { key: 'unverified', label: 'Unverified' },
+] as const
+
+type PresetKey = (typeof presetChoices)[number]['key']
+
+export function presetOf(search: string): PresetKey {
+  const value = new URLSearchParams(search).get('preset')
+  return presetChoices.find(({ key }) => key === value)?.key ?? 'all'
+}
+
+/** Whether a row answers the question of a preset. */
+export function inPreset(
+  row: NumberedRuleRow,
+  preset: PresetKey,
+  unverified: ReadonlySet<string>,
+) {
+  const { numbers, reruns } = row
+  switch (preset) {
+    case 'fail-most':
+      return (numbers?.failed ?? 0) > 0
+    case 'never-fail':
+      return (
+        numbers !== undefined &&
+        numbers.failed === 0 &&
+        numbers.couldNotRun === 0
+      )
+    case 'could-not-run':
+      return (numbers?.couldNotRun ?? 0) > 0
+    case 'reruns':
+      return (reruns ?? 0) > 0
+    case 'unverified':
+      return unverified.has(row.identity)
+    default:
+      return true
+  }
+}
+
+/** The order of a preset when the address names none. */
+export const presetOrder: Record<
+  PresetKey,
+  { key: string; direction: 'descending' } | undefined
+> = {
+  all: undefined,
+  'fail-most': { key: 'failed', direction: 'descending' },
+  'never-fail': { key: 'runs', direction: 'descending' },
+  'could-not-run': { key: 'could-not-run', direction: 'descending' },
+  reruns: { key: 'reruns', direction: 'descending' },
+  unverified: undefined,
+}
+
+/** The presets with the rows each would show, as links that keep every other parameter. */
+export function presetItems(
+  rows: readonly NumberedRuleRow[],
+  search: string,
+  unverified: ReadonlySet<string>,
+): Preset[] {
+  const current = presetOf(search)
+  return presetChoices.map(({ key, label }) => {
+    const params = new URLSearchParams(search)
+    params.delete('preset')
+    params.delete('rule-sort')
+    params.delete('rule-dir')
+    if (key !== 'all') {
+      params.set('preset', key)
+    }
+    return {
+      label,
+      href: `/rules${params.size > 0 ? `?${params}` : ''}`,
+      count: rows.filter((row) => inPreset(row, key, unverified)).length,
+      current: key === current,
+    }
+  })
+}
+
+const rankings: Partial<
+  Record<
+    PresetKey,
+    [(reads: RuleReads) => { total: number; entries: unknown[] }, string]
+  >
+> = {
+  'fail-most': [
+    (reads) => reads.effectiveness.failed,
+    'rule versions at a checkpoint that failed or could not run',
+  ],
+  'never-fail': [
+    (reads) => reads.effectiveness.never_failed,
+    'rule versions at a checkpoint that never failed',
+  ],
+  'could-not-run': [
+    (reads) => reads.errors.failed,
+    'rule versions at a checkpoint that could not run',
+  ],
+  reruns: [
+    (reads) => reads.friction.rules,
+    'rule versions at a checkpoint that caused local reruns',
+  ],
+}
+
+/** States how many rules a preset shows of how many the report holds, when it holds more than it returns. */
+export function presetLimit(
+  preset: PresetKey,
+  shown: number,
+  reads: RuleReads | undefined,
+) {
+  const ranking = rankings[preset]
+  if (!(ranking && reads)) {
+    return
+  }
+  const [read, noun] = ranking
+  const { total, entries } = read(reads)
+  return complete({ total, entries })
+    ? undefined
+    : `Shows ${counted(shown, shown === 1 ? 'rule' : 'rules')}: the report names ${entries.length} of ${total} ${noun} and returns at most 100.`
+}
+
+/** Why a rule has no numbers: the reads are pending or failed, or the reports name it nowhere. */
+function missing({ reads, failed }: NumberState) {
+  if (failed) {
+    return 'Unknown: the reports could not be read'
+  }
+  if (!reads) {
+    return 'Loading…'
+  }
+  return complete(reads.effectiveness.failed) &&
+    complete(reads.effectiveness.never_failed)
+    ? 'No run in this period'
+    : 'Not among the rules the report names'
+}
+
+function rerunsCell(row: NumberedRuleRow, state: NumberState) {
+  if (row.reruns !== undefined) {
+    return String(row.reruns)
+  }
+  if (!state.reads) {
+    return state.failed ? 'Unknown' : ''
+  }
+  return complete(state.reads.friction.rules) ? '0' : 'Not named by the report'
+}
+
+/** The number cells of a row, from Runs to Local reruns. */
+export function numberCells(
+  row: NumberedRuleRow,
+  state: NumberState,
+): (string | TemplateResult)[] {
+  const { numbers } = row
+  if (!numbers) {
+    return [missing(state), '', '', '', '', rerunsCell(row, state)]
+  }
+  return [
+    String(numbers.runs),
+    String(numbers.failed),
+    String(numbers.couldNotRun),
+    percent(numbers.failed / numbers.runs),
+    numbers.lastFailed === undefined
+      ? 'Not in this period'
+      : reportDateMarkup(numbers.lastFailed),
+    rerunsCell(row, state),
+  ]
+}
+
+/** The kind with the weight of its results. */
+export function kindLabel(kind: RegisteredRule['kind']) {
+  return html`<pb-badge tone=${kind}>${
+    kind === 'check' ? 'check · deterministic' : 'review · judged by a model'
+  }</pb-badge>`
+}
+
+const byNumber =
+  (value: (row: NumberedRuleRow) => number | undefined) =>
+  (a: NumberedRuleRow, b: NumberedRuleRow) =>
+    (value(a) ?? -1) - (value(b) ?? -1)
+
+export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
+  {
+    key: 'rule',
+    label: 'Rule',
+    part: 'rule-name',
+    share: 18,
+    overflow: 'wrap',
+    compare: (a, b) => a.name.localeCompare(b.name),
+  },
+  {
+    key: 'kind',
+    label: 'Kind',
+    share: 10,
+    overflow: 'wrap',
+    compare: (a, b) => (a.kind ?? '').localeCompare(b.kind ?? ''),
+  },
+  {
+    key: 'owner',
+    label: 'Owner',
+    part: 'rule-owner',
+    share: 11,
+    overflow: 'wrap',
+    compare: (a, b) => (a.owner ?? '').localeCompare(b.owner ?? ''),
+  },
+  {
+    key: 'sets',
+    label: 'In Rule Sets',
+    share: 14,
+    overflow: 'wrap',
+    filterKey: 'set',
+    compare: (a, b) => a.setNames.localeCompare(b.setNames),
+  },
+  {
+    key: 'runs',
+    label: 'Runs',
+    share: 8,
+    overflow: 'wrap',
+    compare: byNumber((row) => row.numbers?.runs),
+  },
+  {
+    key: 'failed',
+    label: 'Failed',
+    share: 6,
+    overflow: 'wrap',
+    compare: byNumber((row) => row.numbers?.failed),
+  },
+  {
+    key: 'could-not-run',
+    label: 'Could not run',
+    share: 7,
+    overflow: 'wrap',
+    compare: byNumber((row) => row.numbers?.couldNotRun),
+  },
+  {
+    key: 'rate',
+    label: 'Rate',
+    share: 6,
+    compare: byNumber((row) =>
+      row.numbers ? row.numbers.failed / row.numbers.runs : undefined,
+    ),
+  },
+  {
+    key: 'last-failed',
+    label: 'Last failed',
+    share: 12,
+    overflow: 'wrap',
+    compare: (a, b) =>
+      (a.numbers?.lastFailed ?? '').localeCompare(b.numbers?.lastFailed ?? ''),
+  },
+  {
+    key: 'reruns',
+    label: 'Local reruns',
+    share: 8,
+    overflow: 'wrap',
+    compare: byNumber((row) => row.reruns),
+  },
+]
+
+/** The definition line under the rules table. */
+export const numbersDefinition = html`<p class="muted">The numbers count every
+  version of a rule at every checkpoint in the period. Failed counts the results
+  that failed; Could not run those that could not reach a verdict, apart from
+  them. Rate is Failed per run. Local reruns counts the commits whose local runs
+  did not pass because of the rule. A rule marked Not registered ran under an
+  identifier that no registration names, so it has no page, kind, owner or Rule
+  Set.</p>`
