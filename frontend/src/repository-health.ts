@@ -104,15 +104,18 @@ export const stateLabels = {
 } satisfies Record<RepositoryOverviewEntry['state'], string>
 
 export const monitoringLabels = {
-  full: 'Monitored',
+  full: 'Full',
   lenient: 'Lenient',
   ignored: 'Ignored',
 } satisfies Record<RepositoryOverviewEntry['monitoring'], string>
 
+/** What each monitoring mode does to the state of a repository. */
 export const monitoringExplanations = {
-  full: 'Every check and evidence rule applies.',
-  lenient: 'A head without direct evidence is no finding.',
-  ignored: 'The repository appears in no dashboard finding.',
+  full: 'Every finding counts.',
+  lenient:
+    'An unchecked latest commit is no finding; unmet requirements and failed runs still count.',
+  ignored:
+    'The repository is exempt and appears in no count of To fix or Not checked.',
 } satisfies Record<RepositoryOverviewEntry['monitoring'], string>
 
 function compareCodePoints(left: string, right: string): number {

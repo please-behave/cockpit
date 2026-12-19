@@ -9,7 +9,7 @@ description: >-
   is not forwarded. Browser reads are forwarded to the ledger otherwise
   unchanged; the cache of REQ-0066 answers a read only with an entry kept for
   the same viewer. A monitoring write names the viewer as its actor. The
-  repository page of REQ-0042 offers the "Edit monitoring" control and its
+  repository page of REQ-0042 offers the "Change monitoring" control and its
   dialog only when the repository's overview entry reports that the viewer
   administers it; other viewers see the monitoring values without a control.
   A write the ledger rejects because the viewer is not an administrator answers

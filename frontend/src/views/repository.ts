@@ -34,8 +34,10 @@ import {
   completedRuleSetChips,
   ruleSetListStyles,
 } from '../components/pb-rule-set-summary'
-import { disclosureStyles, iconControlStyles } from '../styles/controls'
+import { disclosureStyles } from '../styles/controls'
 import { dialogStyles } from '../styles/dialog'
+import { type DialogProblem, fieldProblem, formDialog } from '../form-dialog'
+import { repositoryState, repositoryStateLabels } from '../repository-state'
 import '../components/pb-relative-time'
 import '../components/pb-time'
 import { anchorOf } from '../glossary'
@@ -99,10 +101,11 @@ const monitoringModes = [
   ['ignored', monitoringWords.ignored, monitoringExplanations.ignored],
 ] as const satisfies readonly (readonly [Monitoring, string, string])[]
 
-const noteMissing = 'Enter a note that says why this mode applies.'
+const reasonField = 'monitoring-reason'
+const reasonMissing = 'Enter a reason that says why this mode applies.'
 const failures: Partial<Record<ApiError['code'], string>> = {
   invalid_monitoring:
-    'The ledger rejected this setting. Check the note and try again.',
+    'The ledger rejected this setting. Check the reason and try again.',
   repository_not_found: 'The ledger knows no such repository.',
   forbidden:
     'The change was refused. Only administrators of this repository can change its monitoring.',
@@ -192,7 +195,8 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     dayProblem: { state: true },
     draft: { state: true },
     saving: { state: true },
-    outcome: { state: true },
+    problem: { state: true },
+    announcement: { state: true },
     older: { state: true },
     paging: { state: true },
     pagingError: { state: true },
@@ -201,7 +205,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   static override styles = [
     CockpitView.styles as CSSResult,
     ruleSetListStyles,
-    iconControlStyles,
     disclosureStyles,
     dialogStyles,
     css`
@@ -218,8 +221,8 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       .sections > section > .part { margin-block-start: var(--space-3); }
       .headline {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto auto;
-        grid-template-areas: 'name badge edit' 'link link link';
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: 'name badge' 'link link';
         align-items: center;
         align-content: start;
         gap: var(--space-2) var(--space-3);
@@ -227,7 +230,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       .headline > h1 { grid-area: name; }
       .headline > pb-badge { grid-area: badge; justify-self: start; }
       .canonical { grid-area: link; }
-      .edit { grid-area: edit; }
       .verdict {
         display: grid;
         margin-block-start: var(--space-3);
@@ -239,11 +241,10 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       #requirements > h3 { margin-block-start: var(--space-3); }
       @media (min-width: 64rem) {
         .headline {
-          grid-template-columns: fit-content(50%) auto minmax(0, 1fr) auto;
-          grid-template-areas: 'name badge link edit';
+          grid-template-columns: fit-content(50%) auto minmax(0, 1fr);
+          grid-template-areas: 'name badge link';
           align-items: baseline;
         }
-        .edit { align-self: center; }
       }
       .see-all { margin-block-start: var(--space-2); }
       .as-of-form { max-inline-size: 20rem; }
@@ -269,9 +270,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   private historyRequest: AbortController | undefined
   declare draft: MonitoringDraft | undefined
   declare saving: boolean
-  declare outcome:
-    | { kind: 'saved' | 'invalid' | 'failed'; message: string }
-    | undefined
+  declare problem: DialogProblem | undefined
+  /** The status message after a saved change. */
+  declare announcement: string | undefined
   declare private older: MonitoringEvent[] | undefined
   declare private paging: boolean
   declare private pagingError: boolean
@@ -552,12 +553,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
               <pb-icon name="external-link"></pb-icon></a>`
           : nothing
       }</p>
-      ${
-        !past && data.entry?.viewer_administers
-          ? html`<button type="button" class="icon-control edit" aria-label="Edit monitoring"
-          aria-haspopup="dialog" @click=${this.openDialog}><pb-icon name="edit"></pb-icon></button>`
-          : nothing
-      }
 `
   }
 
@@ -777,7 +772,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   private verdict(entry: RepositoryOverviewEntry, data: RepositoryRecords) {
-    const saved = this.outcome?.kind === 'saved'
     return html`
       <section class="verdict" aria-labelledby="verdict-heading">
         <h2 id="verdict-heading" class="assistive">State</h2>
@@ -787,8 +781,8 @@ export class RepositoryView extends CockpitView<RepositoryData> {
           requires of this repository. The state, In order, To fix, Not checked or Exempt, follows
           from the requirements and the latest CI run.
           <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf('Requirements')}`)}>Glossary</a></p>
-        ${saved ? html`<p id="monitoring-outcome" role="status">${this.outcome?.message}</p>` : nothing}
-        ${entry.viewer_administers ? this.monitoringDialog(entry) : nothing}
+        <p id="monitoring-status" role="status">${this.announcement ?? nothing}</p>
+        ${entry.viewer_administers && !entry.archived ? this.monitoringDialog(entry) : nothing}
       </section>
     `
   }
@@ -811,6 +805,11 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     const hint = upcomingChangeHint(entry, now)
     return html`<p id="facts">Monitoring: ${monitoringWords[entry.monitoring]}${detail}.${
       hint ? html` At risk: ${hint}` : nothing
+    }${
+      entry.viewer_administers
+        ? html` <button type="button" id="change-monitoring" aria-haspopup="dialog"
+            @click=${this.openDialog}>Change monitoring</button>`
+        : ' Only administrators of this repository can change it.'
     }</p>`
   }
 
@@ -824,99 +823,126 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   private get dialog() {
-    return this.renderRoot.querySelector('dialog')
+    return this.renderRoot.querySelector<HTMLDialogElement>(
+      '#monitoring-dialog',
+    )
+  }
+
+  private focusChangeButton() {
+    this.renderRoot.querySelector<HTMLElement>('#change-monitoring')?.focus()
   }
 
   private readonly openDialog = () => {
     this.draft = undefined
-    this.outcome = undefined
+    this.problem = undefined
+    this.announcement = undefined
     this.dialog?.showModal()
   }
 
   private readonly dialogClosed = () => {
     this.draft = undefined
-    if (this.outcome?.kind !== 'saved') {
-      this.outcome = undefined
+    this.problem = undefined
+    this.focusChangeButton()
+  }
+
+  /** The state the repository will have once the chosen mode is saved. */
+  private resultingState(
+    entry: RepositoryOverviewEntry,
+    draft: MonitoringDraft,
+  ) {
+    const result = repositoryState({
+      ...entry,
+      monitoring: draft.mode,
+      monitoring_note: draft.mode === 'full' ? null : draft.note.trim() || null,
+    })
+    if (!result) {
+      return nothing
     }
+    const label = repositoryStateLabels[result.state]
+    return html`<p id="monitoring-result">After saving, the state is ${label}${
+      result.sentence ? `: ${result.sentence}` : ''
+    }.</p>`
   }
 
   private monitoringDialog(entry: RepositoryOverviewEntry) {
-    const { mode, note } = this.values(entry)
-    const invalid = this.outcome?.kind === 'invalid'
-    const failed = this.outcome && this.outcome.kind !== 'saved'
-    return html`
-      <dialog aria-labelledby="monitoring-title" @close=${this.dialogClosed}>
-        <form novalidate @submit=${(event: SubmitEvent) => this.submit(event, entry)}>
-          <h2 id="monitoring-title">Edit monitoring</h2>
-          <fieldset>
-            <legend>Monitoring</legend>
-            ${monitoringModes.map(
-              ([value, label, hint]) => html`
-              <div class="mode">
-                <input type="radio" name="mode" id=${`mode-${value}`} .value=${value}
-                  .checked=${mode === value} ?autofocus=${entry.monitoring === value}
-                  @change=${() => {
-                    this.draft = { ...this.values(entry), mode: value }
-                  }}>
-                <label for=${`mode-${value}`}>${label}<small class="muted">${hint}</small></label>
-              </div>`,
-            )}
-          </fieldset>
-          ${
-            mode === 'full'
-              ? nothing
-              : html`<div class="field">
-            <label for="monitoring-note">Note (required)</label>
-            <textarea id="monitoring-note" name="note" maxlength="1000"
-              .value=${note} required
-              aria-invalid=${invalid ? 'true' : 'false'}
-              aria-describedby=${invalid ? 'monitoring-outcome' : nothing}
-              @input=${(event: InputEvent) => {
-                this.draft = {
-                  ...this.values(entry),
-                  note: (event.target as HTMLTextAreaElement).value,
-                }
-              }}></textarea>
-          </div>`
-          }
-          ${
-            failed
-              ? html`<p id="monitoring-outcome" role="alert">${this.outcome?.message}</p>`
-              : nothing
-          }
-          <div class="actions">
-            <button type="submit" ?disabled=${this.saving}>Save monitoring</button>
-            <button type="button" @click=${() => this.dialog?.close()}>Cancel</button>
-          </div>
-        </form>
-      </dialog>
-    `
+    const draft = this.values(entry)
+    const { mode, note } = draft
+    const reason = fieldProblem(this.problem, reasonField)
+    const content = html`<fieldset>
+        <legend>Monitoring</legend>
+        ${monitoringModes.map(
+          ([value, label, consequence]) => html`
+          <div class="mode">
+            <input type="radio" name="mode" id=${`mode-${value}`} .value=${value}
+              .checked=${mode === value} ?autofocus=${entry.monitoring === value}
+              aria-describedby=${`mode-${value}-consequence`}
+              @change=${() => {
+                this.draft = { ...this.values(entry), mode: value }
+              }}>
+            <label for=${`mode-${value}`}>${label}<small id=${`mode-${value}-consequence`}
+              class="muted">${consequence}</small></label>
+          </div>`,
+        )}
+      </fieldset>
+      ${
+        mode === 'full'
+          ? nothing
+          : html`<div class="field">
+        <label for=${reasonField}>Reason (required)</label>
+        <textarea id=${reasonField} name="reason" maxlength="1000"
+          .value=${note} required
+          aria-invalid=${reason.invalid}
+          aria-describedby=${reason.describedBy ?? nothing}
+          @input=${(event: InputEvent) => {
+            this.draft = {
+              ...this.values(entry),
+              note: (event.target as HTMLTextAreaElement).value,
+            }
+            if (this.problem?.field === reasonField) {
+              this.problem = undefined
+            }
+          }}></textarea>
+        ${reason.message}
+      </div>`
+      }
+      ${this.resultingState(entry, draft)}`
+    return formDialog({
+      id: 'monitoring-dialog',
+      title: 'Change monitoring',
+      submitLabel: 'Save monitoring',
+      saving: this.saving,
+      problem: this.problem,
+      content,
+      submit: (event) => void this.submit(event, entry),
+      closed: this.dialogClosed,
+    })
   }
 
   private async submit(event: SubmitEvent, entry: RepositoryOverviewEntry) {
     event.preventDefault()
     const { mode, note } = this.values(entry)
     if (mode !== 'full' && note.trim() === '') {
-      this.outcome = { kind: 'invalid', message: noteMissing }
+      this.problem = { message: reasonMissing, field: reasonField }
       await this.updateComplete
-      this.renderRoot.querySelector<HTMLElement>('#monitoring-note')?.focus()
+      this.renderRoot.querySelector<HTMLElement>(`#${reasonField}`)?.focus()
       return
     }
     this.saving = true
-    this.outcome = undefined
+    this.problem = undefined
     try {
       const { repository } = entry
       await writeMonitoring(
         mode === 'full' ? { repository } : { repository, mode, note },
         new AbortController().signal,
       )
-      this.outcome = { kind: 'saved', message: 'Monitoring saved.' }
       this.dialog?.close()
-      await this.load(true)
+      await this.load(true, true)
+      this.announcement = `Monitoring is now ${monitoringWords[mode]}.`
+      await this.updateComplete
+      this.focusChangeButton()
     } catch (error) {
       const code = error instanceof ApiError ? error.code : undefined
-      this.outcome = {
-        kind: code === 'invalid_monitoring' ? 'invalid' : 'failed',
+      this.problem = {
         message:
           (code && failures[code]) ??
           'The change could not be saved. Try again.',

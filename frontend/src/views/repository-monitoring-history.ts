@@ -10,7 +10,7 @@ export const historyPageSize = 10
 const columns: DataTableColumn[] = [
   { label: 'Time', share: 22 },
   { label: 'Change', share: 16 },
-  { label: 'Note', share: 36, overflow: 'wrap' },
+  { label: 'Reason', share: 36, overflow: 'wrap' },
   { label: 'Changed by', share: 26, overflow: 'wrap' },
 ]
 

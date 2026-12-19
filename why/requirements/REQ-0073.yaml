@@ -1,0 +1,17 @@
+id: REQ-0073
+name: Dialog Block
+area: operations
+description: >-
+  A dialog that changes a setting is a modal form built as one shared block
+  with the dialog styles of the cockpit: a heading that names the dialog, its
+  fields, one alert and the actions Save and Cancel. Escape and Cancel close
+  it without a change and return focus to the control that opened it. A field
+  that needs a value reports a missing one beside the field before any
+  request, is marked invalid, described by the message and focused, and the
+  message goes away as the viewer types. A refused or failed write is an
+  alert inside the open dialog, which stays open. After a successful write the
+  dialog closes, a status message announces the result and focus returns to
+  the control that opened it.
+rationale: >-
+  Every dialog of the cockpit behaves the same for keyboard and screen reader
+  users, so a viewer learns it once.

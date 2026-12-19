@@ -9,7 +9,7 @@ export const monitoringCases = [
     repositoryPage(reviewTargets.repositoryLenient),
     'pb-repository',
     monitoringEntries,
-    'Verdict Exempt for the lenient setting, and the monitoring line with its note, who set it and when',
+    'Verdict Exempt for the lenient setting, and the monitoring line with its reason, who set it and when and the Change monitoring button',
   ],
   [
     'Repository (exception)',
@@ -23,7 +23,7 @@ export const monitoringCases = [
     repositoryPage(reviewTargets.repositoryIgnored),
     'pb-repository',
     monitoringEntries,
-    'Verdict Exempt for the ignored setting with its note, and the monitoring line with who set it and when',
+    'Verdict Exempt for the ignored setting with its reason, and the monitoring line with who set it and when and the Change monitoring button',
   ],
   [
     'Repository (pending)',
@@ -37,7 +37,7 @@ export const monitoringCases = [
     repositoryPage(reviewTargets.repositoryNeverIntegrated),
     'pb-repository',
     monitoringEntries,
-    'Verdict Not checked for a repository that never reported a CI run',
+    'Verdict Not checked for a repository that never reported a CI run, and the monitoring line of a viewer who does not administer it',
   ],
   [
     'Repository (archived)',

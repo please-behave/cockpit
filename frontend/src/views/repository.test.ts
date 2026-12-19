@@ -903,10 +903,10 @@ test('counts in the verdict the oldest day since which a requirement is open', a
 
 // @verifies REQ-0042.
 test.each([
-  ['return-navigation', 'Monitoring: Full.'],
+  ['return-navigation', 'Monitoring: Full. Change monitoring'],
   [
     'stale-sync',
-    /^Monitoring: Lenient: Not part of the release process\. Set by Ada Lovelace .+\.$/u,
+    /^Monitoring: Lenient: Not part of the release process\. Set by Ada Lovelace .+\. Change monitoring$/u,
   ],
   [
     'policy-waiver-soon',
@@ -1052,33 +1052,83 @@ test('says that the ledger knows no repository of the address', async () => {
 })
 
 function edit(root: ShadowRoot) {
-  root
-    .querySelector<HTMLButtonElement>('button[aria-label="Edit monitoring"]')!
-    .click()
+  root.querySelector<HTMLButtonElement>('#change-monitoring')!.click()
 }
 
-test('opens the dialog from a pencil button with an accessible name', async () => {
+const reasonOf = (root: ShadowRoot) =>
+  root.querySelector<HTMLTextAreaElement>('#monitoring-reason')
+
+// @verifies REQ-0042, REQ-0073.
+test('opens the dialog from the Change monitoring button in the monitoring line', async () => {
   const { root } = await open(repositoryPath(repository))
   const button = root.querySelector<HTMLButtonElement>(
-    'button[aria-label="Edit monitoring"]',
+    '#facts #change-monitoring',
   )!
-  expect(button.querySelector('pb-icon')?.getAttribute('name')).toBe('edit')
+  expect(button.textContent).toBe('Change monitoring')
+  expect(button.getAttribute('aria-haspopup')).toBe('dialog')
   const dialog = root.querySelector('dialog')!
   expect(dialog.hasAttribute('open')).toBe(false)
-  expect(dialog.getAttribute('aria-labelledby')).toBe('monitoring-title')
+  expect(
+    collapse(
+      root.querySelector(`#${dialog.getAttribute('aria-labelledby')}`)!
+        .textContent,
+    ),
+  ).toBe('Change monitoring')
   button.click()
   expect(dialog.hasAttribute('open')).toBe(true)
-  expect(root.querySelector('#monitoring-note')).toBeNull()
+  expect(reasonOf(root)).toBeNull()
+  expect(collapse(root.textContent)).not.toContain('Monitored')
 })
 
-test('shows the note field only for Lenient and Ignored and discards changes on Cancel', async () => {
+// @verifies REQ-0042.
+test.each([
+  ['full', 'Every finding counts.'],
+  [
+    'lenient',
+    'An unchecked latest commit is no finding; unmet requirements and failed runs still count.',
+  ],
+  [
+    'ignored',
+    'The repository is exempt and appears in no count of To fix or Not checked.',
+  ],
+])(
+  'states the consequence of %s and the state after saving',
+  async (mode, consequence) => {
+    const { app, root } = await open(monitoringPath('stale-sync'))
+    const { view } = await fillOpen(app, root, mode, 'Mirror only')
+    await view.updateComplete
+    const radio = root.querySelector(`#mode-${mode}`)!
+    expect(
+      collapse(
+        root.querySelector(`#${radio.getAttribute('aria-describedby')}`)!
+          .textContent,
+      ),
+    ).toBe(consequence)
+    const entry = overviewEntries().find(
+      (candidate) => candidate.repository === 'github.com/acme/stale-sync',
+    )!
+    const after = repositoryState({
+      ...entry,
+      monitoring: mode as RepositoryOverviewEntry['monitoring'],
+      monitoring_note: mode === 'full' ? null : 'Mirror only',
+    })!
+    expect(
+      collapse(root.querySelector('#monitoring-result')!.textContent),
+    ).toBe(
+      `After saving, the state is ${repositoryStateLabels[after.state]}${after.sentence ? `: ${after.sentence}` : ''}.`,
+    )
+  },
+)
+
+// @verifies REQ-0073.
+test('shows the reason field only for Lenient and Ignored and discards changes on Cancel', async () => {
   const { app, root } = await open(monitoringPath('stale-sync'))
   const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
   edit(root)
-  expect(root.querySelector('#monitoring-note')).not.toBeNull()
+  expect(reasonOf(root)).not.toBeNull()
   fill(root, 'full')
   await view.updateComplete
-  expect(root.querySelector('#monitoring-note')).toBeNull()
+  expect(reasonOf(root)).toBeNull()
   root
     .querySelector<HTMLButtonElement>('.actions button[type="button"]')!
     .click()
@@ -1088,6 +1138,7 @@ test('shows the note field only for Lenient and Ignored and discards changes on 
   expect(root.querySelector<HTMLInputElement>('#mode-lenient')!.checked).toBe(
     true,
   )
+  expect(root.activeElement).toBe(root.querySelector('#change-monitoring'))
 })
 
 function fill(root: ShadowRoot, mode: string, text?: string) {
@@ -1097,7 +1148,10 @@ function fill(root: ShadowRoot, mode: string, text?: string) {
   if (text === undefined) {
     return null
   }
-  const field = root.querySelector<HTMLTextAreaElement>('#monitoring-note')!
+  const field = reasonOf(root)
+  if (!field) {
+    return null
+  }
   field.value = text
   field.dispatchEvent(new InputEvent('input'))
   return field
@@ -1117,46 +1171,59 @@ async function fillOpen(
   app: CockpitApp,
   root: ShadowRoot,
   mode: string,
-  noteText?: string,
+  reason?: string,
 ) {
   const view = app.shadowRoot!.querySelector<RepositoryView>('pb-repository')!
   edit(root)
   await view.updateComplete
   fill(root, mode)
   await view.updateComplete
-  const field = noteText === undefined ? undefined : fill(root, mode, noteText)
+  const field = reason === undefined ? undefined : fill(root, mode, reason)
   await view.updateComplete
   return { view, field }
 }
 
-test('requires a note for Lenient and Ignored before writing', async () => {
+// @verifies REQ-0042, REQ-0073.
+test('requires a reason for Lenient and Ignored before writing and clears the problem while typing', async () => {
   const { app, root, fetch } = await open(repositoryPath(repository))
   const { view, field } = await fillOpen(app, root, 'lenient', '   ')
   await submit(root, view)
   await vi.waitFor(() =>
-    expect(root.querySelector('[role="alert"]')?.textContent).toBe(
-      'Enter a note that says why this mode applies.',
+    expect(root.querySelector('#monitoring-reason-problem')?.textContent).toBe(
+      'Enter a reason that says why this mode applies.',
     ),
   )
   expect(field!.getAttribute('aria-invalid')).toBe('true')
-  expect(field!.getAttribute('aria-describedby')).toBe('monitoring-outcome')
+  expect(field!.getAttribute('aria-describedby')).toBe(
+    'monitoring-reason-problem',
+  )
   expect(root.activeElement).toBe(field)
   expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(
     false,
   )
+  fill(root, 'lenient', 'M')
+  await view.updateComplete
+  expect(root.querySelector('#monitoring-reason-problem')).toBeNull()
+  expect(field!.getAttribute('aria-invalid')).toBe('false')
 })
 
-test('sets a mode with its note through the write route, closes the dialog and announces success', async () => {
+// @verifies REQ-0042, REQ-0073.
+test('sets a mode with its reason, reads the overview again past the cache and announces the new mode', async () => {
   const write = vi.fn(() => new Response(null, { status: 204 }))
-  const { app, root } = await open(repositoryPath(repository), write)
+  const { app, root, fetch } = await open(repositoryPath(repository), write)
   const { view } = await fillOpen(app, root, 'ignored', ' Mirror only ')
+  const before = fetch.mock.calls.length
   await submit(root, view)
   await vi.waitFor(() =>
-    expect(
-      root.querySelector('[role="status"]#monitoring-outcome')?.textContent,
-    ).toBe('Monitoring saved.'),
+    expect(root.querySelector('#monitoring-status')?.textContent).toBe(
+      'Monitoring is now Ignored.',
+    ),
+  )
+  expect(root.querySelector('#monitoring-status')!.getAttribute('role')).toBe(
+    'status',
   )
   expect(root.querySelector('dialog')!.hasAttribute('open')).toBe(false)
+  expect(root.activeElement).toBe(root.querySelector('#change-monitoring'))
   const [target, init] = write.mock.calls[0] as unknown as [string, RequestInit]
   expect(target).toBe('/v1/repositories/monitoring')
   expect(JSON.parse(init.body as string)).toEqual({
@@ -1164,13 +1231,19 @@ test('sets a mode with its note through the write route, closes the dialog and a
     mode: 'ignored',
     note: ' Mirror only ',
   })
+  const reread = fetch.mock.calls
+    .slice(before)
+    .find(([called]) => String(called).startsWith('/v1/repositories/overview'))
+  expect(reread).toBeDefined()
+  expect(new Headers(reread![1]?.headers).get('cache-control')).toBe('no-cache')
 })
 
-test('choosing Monitored clears the setting without a note', async () => {
+// @verifies REQ-0042.
+test('choosing Full clears the setting without a reason', async () => {
   const write = vi.fn(() => new Response(null, { status: 204 }))
   const { app, root } = await open(monitoringPath('stale-sync'), write)
   const { view } = await fillOpen(app, root, 'full')
-  expect(root.querySelector('#monitoring-note')).toBeNull()
+  expect(reasonOf(root)).toBeNull()
   await submit(root, view)
   await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
   const [target, init] = write.mock.calls[0] as unknown as [string, RequestInit]
@@ -1180,22 +1253,18 @@ test('choosing Monitored clears the setting without a note', async () => {
   })
 })
 
+// @verifies REQ-0073.
 test.each([
-  [
-    400,
-    'alert',
-    'The ledger rejected this setting. Check the note and try again.',
-  ],
-  [404, 'alert', 'The ledger knows no such repository.'],
+  [400, 'The ledger rejected this setting. Check the reason and try again.'],
+  [404, 'The ledger knows no such repository.'],
   [
     403,
-    'alert',
     'The change was refused. Only administrators of this repository can change its monitoring.',
   ],
-  [503, 'alert', 'The change could not be saved. Try again.'],
+  [503, 'The change could not be saved. Try again.'],
 ])(
-  'reports a write answered with HTTP %i accessibly inside the open dialog',
-  async (status, role, message) => {
+  'reports a write answered with HTTP %i as an alert inside the open dialog',
+  async (status, message) => {
     const { app, root } = await open(
       repositoryPath(repository),
       () => new Response(null, { status }),
@@ -1203,26 +1272,26 @@ test.each([
     const { view } = await fillOpen(app, root, 'lenient', 'Reason')
     await submit(root, view)
     await vi.waitFor(() =>
-      expect(root.querySelector(`[role="${role}"]`)?.textContent).toBe(message),
+      expect(root.querySelector('dialog [role="alert"]')?.textContent).toBe(
+        message,
+      ),
     )
     expect(root.querySelector('dialog')!.hasAttribute('open')).toBe(true)
   },
 )
 
-// @verifies REQ-0044.
-test('offers the monitoring controls only to an administrator of the repository', async () => {
+// @verifies REQ-0042, REQ-0044.
+test('offers the monitoring controls only to an administrator and tells others why not', async () => {
   const administered = await open(repositoryPath(repository))
-  expect(
-    administered.root.querySelector('button[aria-label="Edit monitoring"]'),
-  ).not.toBeNull()
+  expect(administered.root.querySelector('#change-monitoring')).not.toBeNull()
   expect(administered.root.querySelector('dialog')).not.toBeNull()
 
   const readOnly = await open(repositoryPath(readOnlyRepository))
-  expect(
-    readOnly.root.querySelector('button[aria-label="Edit monitoring"]'),
-  ).toBeNull()
+  expect(readOnly.root.querySelector('#change-monitoring')).toBeNull()
   expect(readOnly.root.querySelector('dialog')).toBeNull()
-  expect(factsOf(readOnly.root)).toBe('Monitoring: Full.')
+  expect(factsOf(readOnly.root)).toBe(
+    'Monitoring: Full. Only administrators of this repository can change it.',
+  )
 })
 
 // @verifies REQ-0033.
@@ -1597,7 +1666,7 @@ test('lists the monitoring history newest first with set, change and clear, esca
   expect(table!.columns.map(({ label }) => label)).toEqual([
     'Time',
     'Change',
-    'Note',
+    'Reason',
     'Changed by',
   ])
   expect(table!.columns.reduce((sum, { share }) => sum + share, 0)).toBe(100)
@@ -1606,7 +1675,7 @@ test('lists the monitoring history newest first with set, change and clear, esca
       cells.slice(1).map((cell) => collapse(cell.textContent)),
     ),
   ).toEqual([
-    ['Monitored (cleared)', '', 'Grace <img src=x onerror=alert(1)>'],
+    ['Full (cleared)', '', 'Grace <img src=x onerror=alert(1)>'],
     [
       'Ignored',
       'Retired in favour of another service <img src=x onerror=alert(1)>',

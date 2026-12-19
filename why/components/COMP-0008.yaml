@@ -18,6 +18,7 @@ must_not:
 files:
   - frontend/src/charts.ts
   - frontend/src/period.ts
+  - frontend/src/form-dialog.ts
   - frontend/src/charts-preview.ts
   - frontend/src/column-widths.ts
   - frontend/src/commit-link.ts
@@ -72,3 +73,4 @@ requirements:
   - REQ-0051
   - REQ-0068
   - REQ-0072
+  - REQ-0073
