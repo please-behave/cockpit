@@ -31,7 +31,7 @@ contracts:
     name: Registered Rule Sets
     document: rule-sets.md
     schema: rule-sets.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0020, REQ-0025, REQ-0026]
+    requirements: [REQ-0012, REQ-0013, REQ-0020, REQ-0025, REQ-0026, REQ-0029]
   - id: CON-0008
     name: Rule Set Compliance by Repository
     document: rule-set-compliance.md
@@ -66,7 +66,7 @@ contracts:
     name: Repository Overview
     document: repository-overview.md
     schema: repository-overview.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0019, REQ-0020, REQ-0039, REQ-0062, REQ-0076]
+    requirements: [REQ-0012, REQ-0013, REQ-0019, REQ-0020, REQ-0029, REQ-0039, REQ-0062, REQ-0076]
   - id: CON-0015
     name: Commit Detail
     document: commit-detail.md
@@ -101,7 +101,7 @@ contracts:
     name: Organization Policy Compliance Summary
     document: policy-summary.md
     schema: policy-summary.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0026, REQ-0049]
+    requirements: [REQ-0012, REQ-0013, REQ-0026, REQ-0029, REQ-0049]
   - id: CON-0022
     name: Commit Pushes
     document: commit-pushes.md

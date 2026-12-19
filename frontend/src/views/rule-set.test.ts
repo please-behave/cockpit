@@ -129,7 +129,10 @@ function expectedAdoption() {
   })
 }
 
-function open(path: string) {
+function open(
+  path: string,
+  answer: (url: string) => unknown = () => undefined,
+) {
   const summary: RegisteredRuleSet = {
     ...identity,
     version: '1.10',
@@ -139,6 +142,10 @@ function open(path: string) {
     scan: { through: 10, registrations: 2 },
   }
   const fetch = vi.fn(async (url: string) => {
+    const given = answer(url)
+    if (given !== undefined) {
+      return given instanceof Response ? given : Response.json(given)
+    }
     if (url === `/v1/rule-sets/detail?${query}`) {
       return Response.json(versions)
     }
@@ -234,7 +241,7 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
   expect(view.textContent).toContain(`Description ${markup}`)
   expect(
     [...view.querySelectorAll('h2')].map((heading) => heading.textContent),
-  ).toEqual(['Adoption by version', 'Repositories at check'])
+  ).toEqual(['Adoption by version', 'Required by', 'Repositories at check'])
   expect(view.querySelector('pb-key-value')).toBeNull()
   expect(view.querySelector('pb-widget .binding, .repositories')).toBeNull()
 
@@ -247,8 +254,11 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
   ] of expected.entries()) {
     const { cells } = adoption[index]!
     expect(cells[0]).toContain(`· ${version}`)
-    expect(cells.slice(1, 3)).toEqual([String(using), String(meeting)])
-    expect(cells[4]).toBe(blockers > 0 ? String(blockers) : '—')
+    expect(cells[1]).toMatch(new RegExp(`^${using} · `, 'u'))
+    expect([cells[2], cells[3]]).toEqual([String(meeting), 'Not required'])
+    expect(cells[4]).toMatch(
+      blockers > 0 ? new RegExp(`· ${blockers}$`, 'u') : /^None$/u,
+    )
   }
   expect(
     adoption.map(
@@ -260,7 +270,7 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
   expect(adoption[0]!.cells[0]).toContain('Unregistered')
   expect(adoption[1]!.cells[0]).toContain('Selected')
   expect(adoption[2]!.cells[0]).not.toContain('Selected')
-  expect(adoption[2]!.cells[3]).toBe('syntax · 1.1')
+  expect(adoption[2]!.cells[4]).toBe('syntax · 1.1 · 2')
   expect(
     adoption[2]!.row
       .querySelectorAll('a')[1]!
@@ -419,3 +429,256 @@ test('shows a missing set without querying current bindings', async () => {
   )
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+
+const policy = {
+  source: 'github.com/team/policies',
+  path: 'policies/build',
+  ref: 'refs/heads/main',
+  version: '3',
+}
+const requirement = {
+  position: 0,
+  set: identity,
+  classes: ['all'],
+  stage: { date: '2026-10-01', minimum_version: '1.10' },
+  repositories: 5,
+  outcomes: {
+    met: 1,
+    outdated: 2,
+    missing: 2,
+    failing: 0,
+    waived: 0,
+    no_evidence: 0,
+  },
+  next: { date: '2027-02-01', minimum_version: '2.0', ready: 1, not_ready: 4 },
+}
+const absent = 'github.com/team/absent'
+
+/** A ledger in which the policy of the organization team requires the Rule Set. */
+function required(assignment: object = requirement) {
+  return (url: string) => {
+    const { pathname, searchParams } = new URL(url, 'https://cockpit.test')
+    if (pathname === '/v1/policy-bindings/summary') {
+      return {
+        policies: [
+          {
+            ...policy,
+            classes: [{ id: 'all', type: 'all', members: 5 }],
+            assignments: [assignment],
+          },
+        ],
+      }
+    }
+    if (pathname !== '/v1/repositories/overview') {
+      return
+    }
+    const lagging = {
+      outdated: [failing, 'github.com/team/also-failing'],
+      missing: [absent],
+    }[searchParams.get('outcome') ?? ''] ?? ['github.com/team/passing']
+    return {
+      heartbeat: { completed_at: null, stale: false },
+      repositories: lagging.map((repository) => ({
+        repository,
+        platform: 'github',
+      })),
+    }
+  }
+}
+
+const verdictOf = (view: ShadowRoot) =>
+  view.querySelector('#verdict')?.textContent?.replace(/\s+/gu, ' ').trim()
+
+async function openSet(
+  answer: (url: string) => unknown = () => undefined,
+  version = '',
+) {
+  const { app, fetch } = open(
+    `/rule-sets/detail?${query}${version ? `&version=${version}` : ''}`,
+    answer,
+  )
+  const view = await detail(app)
+  await vi.waitFor(() => expect(verdictOf(view)).not.toContain('Loading'))
+  return { view, fetch }
+}
+
+// @verifies REQ-0029.
+test('says of whom the Rule Set is required, in which version, since when, how many meet it and why the rest do not', async () => {
+  const { view } = await openSet(required())
+  expect(verdictOf(view)).toBe(
+    'Required of 5 repositories in version 1.10 or newer since . 1 meet it. Of the rest, 2 have not adopted it.',
+  )
+  expect(
+    (view.querySelector('#verdict pb-date') as HTMLElement & { value: string })
+      .value,
+  ).toBe('2026-10-01')
+  const crumbs = view.querySelector('pb-breadcrumb')!.shadowRoot!
+  expect(
+    [...crumbs.querySelectorAll('li')].map((item) => [
+      item.textContent?.replace(/\s+/gu, ' ').trim().replace(/ ›$/u, ''),
+      item.querySelector('a')?.getAttribute('href')?.split('?')[0] ?? null,
+    ]),
+  ).toEqual([
+    ['Rules', '/rules'],
+    [`${markup} · 1.10`, null],
+  ])
+  expect(view.textContent).not.toContain('Back to')
+})
+
+// @verifies REQ-0029.
+test('shows each version in use against the requirement and a row for the repositories that do not use it', async () => {
+  const { view } = await openSet(required())
+  await vi.waitFor(() =>
+    expect(rows(view, 'rule-set-adoption').at(-1)?.cells[0]).toBe('None'),
+  )
+  const total = compliance.length + requirement.outcomes.missing
+  const share = (count: number) => `${Math.round((1000 * count) / total) / 10}%`
+  expect(
+    rows(view, 'rule-set-adoption').map(({ cells }) => [cells[1], cells[3]]),
+  ).toEqual([
+    [`1 · ${share(1)}`, 'meets 1.10 or newer'],
+    [`1 · ${share(1)}`, 'meets 1.10 or newer'],
+    [`2 · ${share(2)}`, 'too old'],
+    [`2 · ${share(2)}`, 'Not adopted'],
+  ])
+})
+
+// @verifies REQ-0029.
+test('names who lags behind a requirement in force with its reason and links the lists of each outcome', async () => {
+  const { view, fetch } = await openSet(required())
+  await vi.waitFor(() =>
+    expect(
+      view.querySelector('pb-data-table[name="rule-set-lagging"]'),
+    ).not.toBeNull(),
+  )
+  expect(rows(view, 'rule-set-lagging').map(({ cells }) => cells)).toEqual([
+    ['team/ also-failing', 'Uses 1.2, needs 1.10 or newer'],
+    [`team/ ${failing.split('/').at(-1)}`, 'Uses 1.2, needs 1.10 or newer'],
+    ['team/ absent', 'Not adopted'],
+  ])
+  const section = view.querySelector('section[aria-labelledby="lagging"]')!
+  expect(section.textContent?.replace(/\s+/gu, ' ')).toContain(
+    'Since when each one lags is not shown: no read serves that date for a Rule Set.',
+  )
+  const links = [...section.querySelectorAll<HTMLAnchorElement>('.lists a')]
+  expect(links.map((link) => link.textContent?.replace(/\s+/gu, ' '))).toEqual([
+    '2 with a version too old',
+    '2 not adopted',
+  ])
+  expect(
+    links.map((link) => new URL(link.href).searchParams.get('outcome')),
+  ).toEqual(['outdated', 'missing'])
+  const outcomes = fetch.mock.calls
+    .map(([url]) => new URL(url, 'https://cockpit.test').searchParams)
+    .filter((params) => params.has('assignment'))
+    .map((params) => params.get('outcome'))
+  expect(outcomes.sort()).toEqual(['missing', 'outdated'])
+})
+
+// @verifies REQ-0029.
+test('lists every requirement with its date, the policy that makes it, its classes and the readiness of an upcoming one', async () => {
+  const { view } = await openSet(required())
+  await vi.waitFor(() =>
+    expect(
+      view.querySelector('pb-data-table[name="rule-set-required-by"]'),
+    ).not.toBeNull(),
+  )
+  const requiredBy = rows(view, 'rule-set-required-by')
+  expect(
+    requiredBy.map(({ cells }) => [
+      cells[0],
+      cells[1]?.split(' ')[0],
+      cells[4],
+    ]),
+  ).toEqual([
+    [`${identity.id} Needs 1.10 or newer`, 'required', 'In force'],
+    [`${identity.id} Needs 2.0 or newer`, 'required', '1 ready · 4 not ready'],
+  ])
+  expect(requiredBy[0]!.cells[1]).toContain('required since')
+  expect(requiredBy[1]!.cells[1]).toContain('required from')
+  expect(requiredBy[0]!.cells[3]).toContain('all ·')
+  const policyLink =
+    requiredBy[0]!.row.querySelectorAll<HTMLAnchorElement>('a')[1]!
+  expect(policyLink.getAttribute('href')?.split('?')[0]).toBe('/policies/team')
+  expect(policyLink.textContent).toBe('team/policies')
+  expect(
+    policyLink.closest('pb-tooltip')?.getAttribute('description') ??
+      (policyLink.closest('pb-tooltip') as { description?: string } | null)
+        ?.description,
+  ).toBe('github.com/team/policies/policies/build/policy.toml on main')
+})
+
+// @verifies REQ-0029.
+test.each([
+  [
+    'used by some',
+    () => undefined,
+    '',
+    'Not required yet. Used by 4 repositories, 1 pass it in full.',
+  ],
+  [
+    'used by none',
+    (url: string) =>
+      url.startsWith('/v1/rule-sets/compliance?') ? [] : undefined,
+    '',
+    'Not required yet. No repository uses it.',
+  ],
+  [
+    'archived',
+    (url: string) =>
+      url === '/v1/rule-sets?limit=100&include_archived=true'
+        ? [
+            {
+              ...identity,
+              version: '1.10',
+              name: markup,
+              member_count: 1,
+              archived: true,
+              scan: { through: 10, registrations: 2 },
+            },
+          ]
+        : undefined,
+    '',
+    'This Rule Set is archived and left out of every count and list. Not required yet. Used by 4 repositories, 1 pass it in full.',
+  ],
+  [
+    'an older version',
+    () => undefined,
+    '1.2',
+    'This is version 1.2; the newest is 1.10. Not required yet. Used by 4 repositories, 1 pass it in full.',
+  ],
+  [
+    'unknown',
+    (url: string) =>
+      url.startsWith('/v1/repositories/overview')
+        ? new Response(null, { status: 503 })
+        : undefined,
+    '',
+    'Whether it is required could not be read.',
+  ],
+])(
+  'states the verdict for a Rule Set that is %s',
+  async (_, answer, version, verdict) => {
+    const scrolled = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    )
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: vi.fn(),
+    })
+    try {
+      const { view } = await openSet(answer, version)
+      expect(verdictOf(view)).toBe(verdict)
+      expect(
+        view.querySelector('section[aria-labelledby="lagging"]'),
+      ).toBeNull()
+    } finally {
+      if (scrolled) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', scrolled)
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+      }
+    }
+  },
+)

@@ -1,7 +1,10 @@
-import { css, html, nothing, type CSSResult } from 'lit'
+import { css, html, nothing, type CSSResult, type PropertyValues } from 'lit'
 import {
   ApiError,
+  readRegistryPages,
+  registeredRuleSets,
   registeredRuleSetVersions,
+  repositoryOverview,
   registeredVersions,
   ruleSetCompliance,
   type RegisteredRuleSetVersion,
@@ -18,6 +21,7 @@ import {
   type FilterField,
 } from '../components/filter-state'
 import '../components/pb-badge'
+import '../components/pb-breadcrumb'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
@@ -29,9 +33,23 @@ import '../components/pb-time'
 import { memberVerification } from '../components/value-explanations'
 import '../components/pb-widget'
 import { repositoryReference } from '../components/repository-reference'
+import { KeyedRead, type ReadState } from '../keyed-read'
 import { compareVersions, newestVersion } from '../version-order'
 import { CockpitView } from './cockpit-view'
 import { knowledgeDocument, knowledgeStyles } from './knowledge'
+import { ownersInScope, readClasses } from './overview-blocks'
+import {
+  lagBlock,
+  type Lagging,
+  notAdopted,
+  readLagging,
+  requiredByBlock,
+  type SetRequirement,
+  setRequirements,
+  setVerdict,
+  shareOf,
+  versionStance,
+} from './rule-set-requirement'
 import { memberRuleColumns, type MemberRuleRow } from './rule-columns'
 import {
   selectedVersion,
@@ -43,6 +61,7 @@ import { scoped } from '../scope'
 
 interface RuleSetDetail {
   versions: RegisteredRuleSetVersion[]
+  archived: boolean
   bindings: RuleSetCompliance[]
   /** The registered versions of every member rule, by rule identity. */
   rules: Map<string, RegisteredVersion[]>
@@ -186,16 +205,26 @@ function holdingBack(bindings: RuleSetCompliance[]): Holding | undefined {
   )[0]
 }
 
+function holdingCell(holding: Holding | undefined) {
+  return holding
+    ? html`<a data-route href=${scoped(rulePath(holding.rule, holding.rule.version))}>${versionedName(holding.rule.id, holding.rule.version)}</a>
+      <span class="nowrap">· ${holding.repositories}</span>`
+    : 'None'
+}
+
 function adoptionRows(
   detail: RuleSetDetail,
   selected: RegisteredRuleSetVersion,
+  requirements: ReadState<SetRequirement[]>,
 ): AdoptionRow[] {
   const registered = new Map(
     detail.versions.map((version) => [version.version, version]),
   )
   const newest = newestVersion(detail.versions)
   const bound = [...new Set(detail.bindings.map(({ version }) => version))]
-  return bound
+  const none = notAdopted(requirements)
+  const total = detail.bindings.length + none
+  const rows: AdoptionRow[] = bound
     .sort((a, b) => compareVersions(b, a))
     .map((version) => {
       const bindings = detail.bindings.filter(
@@ -224,52 +253,61 @@ function adoptionRows(
               ? html` <pb-badge>Selected</pb-badge>`
               : nothing
           }`,
-          String(bindings.length),
+          `${bindings.length} · ${shareOf(bindings.length, total)}`,
           String(meeting),
-          holding
-            ? html`<a data-route href=${scoped(rulePath(holding.rule, holding.rule.version))}>${versionedName(holding.rule.id, holding.rule.version)}</a>`
-            : '—',
-          holding ? String(holding.repositories) : '—',
+          versionStance(version, requirements),
+          holdingCell(holding),
         ],
       }
     })
+  if (none > 0) {
+    rows.push({
+      key: 'none',
+      version: '',
+      using: none,
+      meeting: 0,
+      cells: [
+        'None',
+        `${none} · ${shareOf(none, total)}`,
+        'Not used',
+        'Not adopted',
+        'Not used',
+      ],
+    })
+  }
+  return rows
 }
 
 const adoptionColumns: DataTableColumn<AdoptionRow>[] = [
   {
     label: 'Version',
-    share: 30,
+    share: 22,
     overflow: 'wrap',
     sorted: 'descending',
     compare: (a, b) => compareVersions(a.version, b.version),
   },
   {
-    label: 'Repositories using',
-    share: 15,
+    label: 'Repositories',
+    share: 18,
+    overflow: 'wrap',
     compare: (a, b) => a.using - b.using,
   },
   {
-    label: 'Repositories meeting',
-    share: 15,
+    label: 'Passed in full',
+    share: 13,
+    overflow: 'wrap',
     compare: (a, b) => a.meeting - b.meeting,
   },
   {
-    label: 'Holding back most',
-    share: 28,
+    label: 'Against the requirement',
+    share: 23,
     overflow: 'wrap',
-    compare: (a, b) =>
-      (a.holding
-        ? versionedName(a.holding.rule.id, a.holding.rule.version)
-        : ''
-      ).localeCompare(
-        b.holding
-          ? versionedName(b.holding.rule.id, b.holding.rule.version)
-          : '',
-      ),
+    compare: (a, b) => compareVersions(a.version, b.version),
   },
   {
-    label: 'Held back',
-    share: 12,
+    label: 'Blocked most by',
+    share: 24,
+    overflow: 'wrap',
     compare: (a, b) =>
       (a.holding?.repositories ?? 0) - (b.holding?.repositories ?? 0),
   },
@@ -339,6 +377,18 @@ function matchingBindings(rows: BindingRow[], search: string) {
   )
 }
 
+/** Whether the registry lists the Rule Set as archived. */
+async function archivedOf(identity: RuleIdentity, signal: AbortSignal) {
+  const sets = await readRegistryPages(registeredRuleSets, signal)
+  return sets.some(
+    (set) =>
+      set.source === identity.source &&
+      set.path === identity.path &&
+      set.id === identity.id &&
+      set.archived,
+  )
+}
+
 async function readMemberRules(
   versions: RegisteredRuleSetVersion[],
   signal: AbortSignal,
@@ -367,15 +417,20 @@ async function readMemberRules(
 function adoptionSection(
   data: RuleSetDetail,
   selected: RegisteredRuleSetVersion,
+  requirements: ReadState<SetRequirement[]>,
 ) {
+  const rows = adoptionRows(data, selected, requirements)
   return html`
     <section aria-labelledby="adoption">
       <pb-section><h2 slot="heading" id="adoption">Adoption by version</h2></pb-section>
       ${
-        data.bindings.length > 0
+        rows.length > 0
           ? html`<pb-data-table label="Adoption by version" hide-caption name="rule-set-adoption"
-            .columns=${adoptionColumns} .rows=${adoptionRows(data, selected)} row-header-column="0"></pb-data-table>`
-          : html`<p>No repositories currently apply this Rule Set at check.</p>`
+            .columns=${adoptionColumns} .rows=${rows} row-header-column="0"></pb-data-table>
+            <p class="muted">The share is of the repositories that use the Rule Set or
+              of which it is required. Blocked most by names the member rule that
+              keeps the most repositories of a version from passing in full.</p>`
+          : html`<p>No repository uses this Rule Set in its latest CI run.</p>`
       }
     </section>`
 }
@@ -396,6 +451,9 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
       .plain-text { white-space: pre-wrap; }
       :host { overflow-wrap: anywhere; }
       section, pb-widget { margin-block-start: var(--space-4); }
+      .verdict { margin-block: var(--space-3); }
+      h2 { margin-block: 0 var(--space-2); }
+      .lists { margin-block: var(--space-2) 0; padding-inline-start: var(--space-4); }
       h3 { margin-block: 0; }
       pb-data-table, pb-filter-bar { margin-block-start: var(--space-3); }
     }
@@ -406,6 +464,9 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
   /** The whole query: the identity, the version and the filters of the repositories. */
   declare query: string
   declare requestedVersion: string | null
+  private detail: RuleSetDetail | undefined
+  private readonly requirements = new KeyedRead<SetRequirement[]>(this)
+  private readonly lagging = new KeyedRead<Lagging[]>(this)
 
   constructor() {
     super()
@@ -423,9 +484,10 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     if (!first) {
       throw new ApiError('request_failed')
     }
-    const [bindings, rules] = await Promise.all([
+    const [bindings, rules, archived] = await Promise.all([
       ruleSetCompliance(first, signal),
       readMemberRules(versions, signal),
+      archivedOf(first, signal),
     ])
     for (const { members } of versions) {
       for (const member of members) {
@@ -438,7 +500,43 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
         }
       }
     }
-    return { versions, bindings, rules }
+    this.detail = { versions, archived, bindings, rules }
+    return this.detail
+  }
+
+  /** Reads the requirements of the Rule Set, then the repositories behind them, once the Rule Set is read. */
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    const { detail } = this
+    const [first] = detail?.versions ?? []
+    this.requirements.follow(
+      first ? this.search : undefined,
+      async (signal) => {
+        const overview = await repositoryOverview(signal)
+        const owners = ownersInScope(overview.repositories, { mine: false })
+        const read = await readClasses(owners, signal)
+        return first ? setRequirements(first, read) : []
+      },
+    )
+    const { state } = this.requirements
+    this.lagging.follow(
+      detail && state.kind === 'loaded'
+        ? JSON.stringify([this.search, state.value])
+        : undefined,
+      (signal) =>
+        readLagging(
+          state.kind === 'loaded' ? state.value : [],
+          detail?.bindings ?? [],
+          signal,
+        ),
+    )
+  }
+
+  protected override breadcrumb(data?: RuleSetDetail) {
+    return html`<pb-breadcrumb .crumbs=${[
+      { label: 'Rules', href: '/rules' },
+      { label: this.heading(data) },
+    ]}></pb-breadcrumb>`
   }
 
   protected override heading(data?: RuleSetDetail) {
@@ -446,6 +544,25 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     return selected
       ? versionedName(selected.name || selected.id, selected.version)
       : 'Registered Rule Set'
+  }
+
+  private verdict(data: RuleSetDetail, selected: RegisteredRuleSetVersion) {
+    const newest = newestVersion(data.versions)
+    return setVerdict(
+      {
+        archived: data.archived,
+        newest:
+          newest && newest !== selected
+            ? {
+                version: newest.version,
+                href: ruleSetPath(newest, newest.version),
+              }
+            : undefined,
+        shown: selected.version,
+      },
+      data.bindings,
+      this.requirements.state,
+    )
   }
 
   private repositories(data: RuleSetDetail) {
@@ -504,7 +621,6 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     const selected = selectedVersion(data?.versions, this.requestedVersion)
     return html`
       ${selected?.description ? html`<p class="plain-text">${selected.description}</p>` : nothing}
-      <p><a data-route href=${scoped('/rules')}>Back to registered rules</a></p>
       ${
         data && selected
           ? html`
@@ -514,7 +630,10 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
             ? html`<p>Version <code>${this.requestedVersion}</code> is unavailable.</p>`
             : nothing
         }
-        ${adoptionSection(data, selected)}
+        ${this.verdict(data, selected)}
+        ${adoptionSection(data, selected, this.requirements.state)}
+        ${lagBlock(this.requirements.state, this.lagging.state)}
+        ${requiredByBlock(this.requirements.state)}
         ${this.repositories(data)}
         ${this.version(data, selected)}
       `

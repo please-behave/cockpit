@@ -164,13 +164,13 @@ function policiesVerdict(
 const glossaryLink = (term: string) =>
   html`<a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf(term)}`)}>Glossary</a>`
 
-function needs({ assignment }: Requirement, version: string) {
+export function needs({ assignment }: Requirement, version: string) {
   return html`<a data-route href=${scoped(ruleSetPath(assignment.set))}>${assignment.set.id}</a>
     ${keepTogether(`Needs ${version} or newer`)}`
 }
 
 /** The repositories a requirement applies to, as a link to the list of exactly them. */
-function appliesTo({ policy, assignment }: Requirement) {
+export function appliesTo({ policy, assignment }: Requirement) {
   const count = assignment.repositories
   const label = counted(count, count === 1 ? 'repository' : 'repositories')
   return html`${assignment.classes.join(', ')} ·
@@ -182,7 +182,7 @@ function appliesTo({ policy, assignment }: Requirement) {
 }
 
 /** A count of one outcome: a link to the list of its repositories, or the digit 0 as plain text. */
-function outcomeCount(
+export function outcomeCount(
   { policy, assignment }: Requirement,
   outcome: PolicyOutcome,
   label: string,

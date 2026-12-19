@@ -2,28 +2,71 @@ id: REQ-0029
 name: Registered Rule Set Detail
 area: registry
 description: >-
-  The page answers who uses a Rule Set, in which version, who meets it and
-  which rule most often holds repositories back. The Rules view links each
-  registered Rule Set to its detail page. The page reads CON-0009 and uses
-  "Name · version" as its headline, using the set ID when the selected
-  version has no display name. It shows the description when present and
-  defaults to the newest version. An unavailable version prompts a notice and
-  falls back to the newest. Registered text is shown as escaped plain text
-  under REQ-0015.
+  The page answers whether a Rule Set is required, in which version and since
+  when, who uses it in which version, who lags behind the requirement and which
+  policies require it. The Rules view links each registered Rule Set to its
+  detail page. The page reads CON-0009 and uses "Name · version" as its
+  headline, using the set ID when the selected version has no display name.
+  The breadcrumb of REQ-0068 reads Rules › Rule Set. It shows the description
+  when present and defaults to the newest version. An unavailable version
+  prompts a notice and falls back to the newest. Registered text is shown as
+  escaped plain text under REQ-0015.
 
 
-  Adoption by version comes first. It reads the bindings of CON-0008, which
+  The verdict comes first. The requirements are the assignments that name the
+  Rule Set in the policy summaries of CON-0021, read through the cache of
+  REQ-0066, of the organizations whose repositories the viewer sees in
+  CON-0014. When a stage of one of them is in force, it reads "Required of N
+  repositories in version X or newer since <date>. M meet it.", where N sums
+  the repositories of the requirements in force ("at least" when there are
+  several), X is the lowest minimum version and the date the earliest stage
+  in force, and M sums their outcome met; the largest other outcome follows
+  in the terms of the target vocabulary, for example "Of the rest, 2 have not
+  adopted it." Otherwise it reads "Not required yet. Used by N repositories, M
+  pass it in full." from the bindings of CON-0008, or "Not required yet. No
+  repository uses it." An archived Rule Set (CON-0007) and a selected version
+  older than the newest, linked, are named before the numbers. A failed read
+  of the requirements says that whether it is required could not be read.
+
+
+  Adoption by version follows. It reads the bindings of CON-0008, which
   reports one entry per repository and bound version for the newest attestation
   at check. A table has one row per bound version, newest first: the version
   as "Name · version" linked to that version of the page, the number of
-  repositories using it, the number meeting it, and the rule that holds back
-  most of them with the number of repositories it holds back, linked as
-  "Name · version" to that registered rule version. A repository meets a
-  version when its entry is complete; a rule holds a repository back when it
-  is among the entry's non-passing members. A bound version that is not
-  registered says so and is not linked. The row of the selected version is
-  marked. The read has no history, so the table describes the current
-  bindings only.
+  repositories using it, its share of all rows, the number passing it in full,
+  its standing against the requirement ("meets X or newer", "too old" or "Not
+  required"), and the rule that blocks most of them with the number of
+  repositories it blocks, linked as "Name · version" to that registered rule
+  version, or None. A repository passes a version in full when its entry is
+  complete; a rule blocks a repository when it is among the entry's
+  non-passing members. A row None counts the required repositories that have
+  not adopted the Rule Set, the outcome missing of the requirements in force.
+  A bound version that is not registered says so and is not linked. The row of
+  the selected version is marked. The read has no history, so the table
+  describes the current bindings only.
+
+
+  Who lags follows while a requirement is in force and is absent otherwise. It
+  reads, for each requirement in force, the repositories of CON-0014 with the
+  assignment filter and the outcomes outdated and missing, and lists at most
+  ten of them: those with a version too old first, the oldest bound version
+  first, then those that have not adopted it, each with its repository
+  reference and the reason "Uses 1.2, needs 2.0 or newer" or "Not adopted".
+  No read serves the date since when a repository lags for a Rule Set scope
+  (the violation report counts failing intervals only outside the repository
+  scope), so the block lists without that date and says so. For each
+  requirement in force it links the counts of both outcomes to the repository
+  list filtered to that assignment and outcome.
+
+
+  Required by lists one row per requirement: a stage in force with "required
+  since" and an upcoming stage with "required from" and its date, each with
+  the Rule Set and its minimum version, the policy as its shortened
+  repository with the full path in a popup, linked to the policies page of
+  its organization, the classes it applies to with the count of their
+  repositories linked to the list of exactly them, and for an upcoming stage
+  its readiness "N ready · M not ready". Without a requirement the block says
+  that no policy of the visible organizations requires it.
 
 
   Repositories follow in one table of every current binding, whichever version
@@ -47,9 +90,12 @@ description: >-
   points, uses the presentation of the knowledge on the rule detail. Missing
   or unfamiliar knowledge fields do not prevent the page from rendering.
 rationale: >-
-  Viewers can see how far a Rule Set is adopted in each version, which
-  repositories meet it and which rules need attention, and then understand why
-  the set exists and what it contains.
+  A Rule Set author sees how widely the set is adopted, in which version, and
+  who lags behind (P3-W01, P3-W02, P3-W03); a governance owner sees which
+  policies make it binding and how many repositories are ready for an
+  upcoming version (P1-W19, P1-W27); a developer sees whether they are ready
+  and what is missing (P2-W22). Then they understand why the set exists and
+  what it contains.
 decisions:
   - DEC-0001
   - DEC-0005

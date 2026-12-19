@@ -22,6 +22,7 @@ files:
   - frontend/src/views/rule-columns.ts
   - frontend/src/views/rules.ts
   - frontend/src/views/rule-set-adoption.ts
+  - frontend/src/views/rule-set-requirement.ts
   - frontend/src/views/rule-numbers.ts
   - frontend/src/views/rule-effect.ts
 depends_on:
