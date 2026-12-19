@@ -71,13 +71,6 @@ export class CockpitApp extends LitElement {
       current?.view === 'history'
     ) {
       view = this.renderRoot.querySelector('pb-history')
-    } else if (
-      target.view === 'rule' &&
-      typeof origin === 'object' &&
-      'attestationPath' in origin &&
-      origin.attestationPath === this.path
-    ) {
-      view = this.renderRoot.querySelector('pb-attestation')
     }
     if (
       target.view === 'commit' &&
@@ -158,9 +151,8 @@ export class CockpitApp extends LitElement {
       case 'rules':
         return html`<pb-rules .search=${route.search}></pb-rules>`
       case 'rule':
-        return html`<pb-rule .search=${route.search} .requestedVersion=${route.version}
-        @version-change=${this.selectVersion}
-        .origin=${typeof this.origin === 'object' && 'attestationPath' in this.origin ? this.origin : undefined}></pb-rule>`
+        return html`<pb-rule .search=${route.search} .query=${route.query} .requestedVersion=${route.version}
+        @version-change=${this.selectVersion}></pb-rule>`
       case 'rule-set':
         return html`<pb-rule-set .search=${route.search} .query=${route.query} .requestedVersion=${route.version}
         @version-change=${this.selectVersion}></pb-rule-set>`

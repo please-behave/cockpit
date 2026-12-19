@@ -59,7 +59,7 @@ const lifecycle = ['pre-commit', 'pre-push', 'check']
 const noVariant = 'no variant'
 
 /** The word the cockpit shows for an execution point: the value check is the CI run. */
-function checkpointName(point: string) {
+export function checkpointName(point: string) {
   return point === 'check' ? 'CI' : point
 }
 

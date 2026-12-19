@@ -1,0 +1,127 @@
+id: REQ-0076
+name: Rule Page
+area: registry
+description: >-
+  The rule page at /rules/detail answers what a rule does to the repositories
+  that run it. Its address and parameters (source, path, id, version) stay as
+  they are, so addresses in existing CI logs open it; period of REQ-0072 is
+  the only parameter it adds, and it is never sent to the registry read. The
+  page has no scope: it counts every repository the viewer can see. It
+  answers in the order Where, Verdict, Effectiveness, Where it fails, Why this
+  rule exists and Definition.
+
+  Where: the breadcrumb of REQ-0068 is Rules, linking the rules page, followed
+  by the rule, the same whatever page linked here; no return link exists.
+  The title is the selected version's registered name or local ID with its
+  version in the same form, followed by its description as an introduction
+  when present and a fact strip with Kind, Blocking for reviews, Registered,
+  Repository, Path, Definition, Rule ID, Commit and Digest, in that order.
+  Kind reads "check · deterministic" or "review · judged by a model".
+  Repository is the shared repository reference of REQ-0017; Path and Rule ID
+  are plain text. Commit and Digest belong to the selected version: the
+  commit is shortened to seven characters with the full value per the display
+  forms, and the digest is shortened with its full value in a popup. For a
+  source that is a validated GitHub repository with a hexadecimal commit,
+  DEC-0011 applies: the repository, the rule directory at the commit and the
+  rule's rule.toml in that directory at the commit link to GitHub, and the
+  commit links to its GitHub commit page. Each path segment is encoded; a path
+  that is not a plain repository-relative path, a source outside GitHub or an
+  invalid commit shows plain text without a link. The period control of
+  REQ-0072 follows.
+
+  Verdict: one sentence for the selected version and period, computed from
+  the same reads as the Effectiveness block: "In the last 30 days it ran 130
+  times and failed 45 times (34.6%), last <day>. 43 of the 45 failures were
+  caught before the push." A failure caught before the push is one at
+  pre-commit, commit-msg or pre-push. Results that could not run are named
+  apart ("It could not run 3 times.") and never added to the failures. A
+  version that ran and never failed says so; one that did not run says "It
+  did not run in the last 30 days." Sentences before the numbers name an
+  archived rule (from the archived flag of CON-0004, found through its search
+  by the rule ID), a first registration fewer than seven days ago with its
+  day, and an older version with a link to the newest. An identifier that is
+  not registered (CON-0005 answers rule_not_found) gets no error page: its
+  title is the ID and its verdict says that it is not registered and gives its
+  numbers over every version and checkpoint that the rankings of CON-0028
+  (by failures and by errors) name, or that it did not run when the rankings
+  are complete, or that the reports do not name it when they are capped. The
+  verdict names no number of repositories.
+
+  Effectiveness: for each checkpoint at which the version has results in
+  CON-0005 or that the CON-0028 ranking names, one series read of CON-0028
+  for the version at that checkpoint gives exact daily counts; FAIL results
+  are its failures minus its errors. A table lists per checkpoint Runs,
+  Failed, Rate (Failed per run, "No run" without runs), Could not run and Last
+  failed ("Not in this period" without a failure), with CI for the checkpoint
+  check. A chart of the days of the period shows Runs, Failed and Could not
+  run summed over the checkpoints, with its folded table of REQ-0051. A
+  sentence states "History starts" with the recorded_since of CON-0028, or
+  that nothing is recorded, and the local reruns of the version from the
+  hook friction ranking of CON-0029: its runs not passed and commits when the
+  ranking names it, otherwise that it caused none when the ranking is
+  complete or that it is not among the rules with the most reruns. A
+  definition line explains Failed, Could not run, Rate and local reruns.
+
+  Where it fails: until the ledger names the repositories in which a rule
+  fails, the block says so in one sentence and shows the failures by
+  organization: for each organization of the overview of CON-0014, the
+  CON-0028 ranking of that organization for the period, with one row per
+  organization in which the version failed or could not run (Organization,
+  Runs, Failed, Could not run, Last failed) and one sentence for the
+  organizations in which it did not fail and for those whose ranking is
+  capped without naming it. The block replaces only its content when the
+  repositories become available.
+
+  Each of the three reads (Verdict and Effectiveness, Where it fails, the
+  unregistered verdict) loads, fails and retries apart from the definition,
+  and a failed read says what could not be read.
+
+  Why this rule exists shows the known knowledge fields of the selected
+  version: purpose, problem, value, conditions and their reasons, success
+  criteria, out of scope, limitations, placement and references, or one
+  sentence that the registration states no reason. On wide screens, small
+  muted labels sit beside the knowledge text; on narrow screens, labels sit
+  above the text. It tolerates absent and unfamiliar fields and renders
+  registered text as escaped plain text in both themes.
+
+  Definition shows one version in a widget and defaults to the newest. When
+  several versions exist, a native keyboard-operable dropdown named Version
+  lists them in descending numeric order with their registration times and
+  marks the newest as Latest. The version query parameter selects the version
+  on open. Changing the selection replaces the current history entry. If the
+  requested version is unavailable, the view shows a notice and displays the
+  newest. The newest version's widget has a Latest badge and an accent
+  stripe. The widget shows the name, the kind, Used in with one chip linking
+  to each registered Rule Set version reported by CON-0005 for the selected
+  version (chips of REQ-0015) or "No registered Rule Set", the registration
+  time, the owner as escaped plain text that wraps without truncation
+  (omitted when absent), the description and, for a review, its effective
+  blocking value as a toned text badge with the shared tooltip of REQ-0016
+  and its prompt in its own block with line breaks preserved. The version is
+  displayed as registered, in two or three parts under why:DEC-0039, wherever
+  it appears. Versions compare numerically by three parts with a missing part
+  as zero, so 1.2 and 1.2.0 are equal; the dropdown, the Latest badge and
+  every other comparison use that order, and the newest version is the
+  highest one, whatever its registration time. A Registered files block
+  states that a result is verified when the files that ran match the
+  registered rule and shows the registered definition and the file manifest as
+  escaped plain text: each file's path and hash, with shared files marked as
+  such. A version registered without them, under the v1 digest, instead says
+  that its registration predates file coverage.
+rationale: >-
+  A rule author sees which rules fail often or cannot run and where (P3-W04,
+  P3-W05, P3-W06), a governance owner whether a failing rule is a pattern
+  across organizations (P1-W14), and a developer what the rule asks for, why
+  it exists and where it is defined (P2-W08, P2-W16, P3-W24), on one page
+  with a stable address.
+decisions:
+  - DEC-0005
+  - DEC-0006
+  - DEC-0029
+  - why:DEC-0009
+  - why:DEC-0011
+  - why:DEC-0012
+  - why:DEC-0014
+  - why:DEC-0015
+  - why:DEC-0016
+  - why:DEC-0039

@@ -16,12 +16,12 @@ contracts:
     name: Registered Rules
     document: rules.md
     schema: rules.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0020, REQ-0025, REQ-0026]
+    requirements: [REQ-0012, REQ-0013, REQ-0020, REQ-0025, REQ-0026, REQ-0076]
   - id: CON-0005
     name: Registered Rule Versions
     document: rule.md
     schema: rule.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0025, REQ-0026, REQ-0027]
+    requirements: [REQ-0012, REQ-0013, REQ-0025, REQ-0027, REQ-0076]
   - id: CON-0006
     name: Completed Rule Sets by Repository
     document: completed-rule-sets.md
@@ -66,7 +66,7 @@ contracts:
     name: Repository Overview
     document: repository-overview.md
     schema: repository-overview.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0019, REQ-0020, REQ-0039, REQ-0062]
+    requirements: [REQ-0012, REQ-0013, REQ-0019, REQ-0020, REQ-0039, REQ-0062, REQ-0076]
   - id: CON-0015
     name: Commit Detail
     document: commit-detail.md
@@ -136,12 +136,12 @@ contracts:
     name: Rule Effectiveness Report
     document: reports.md
     schema: rule-effectiveness-report.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0026, REQ-0052, REQ-0059]
+    requirements: [REQ-0012, REQ-0013, REQ-0026, REQ-0052, REQ-0059, REQ-0076]
   - id: CON-0029
     name: Hook Friction Report
     document: reports.md
     schema: hook-friction-report.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0026, REQ-0052, REQ-0060]
+    requirements: [REQ-0012, REQ-0013, REQ-0026, REQ-0052, REQ-0060, REQ-0076]
   - id: CON-0030
     name: Hook Coverage Report
     document: reports.md

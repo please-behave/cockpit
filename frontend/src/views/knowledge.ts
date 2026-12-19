@@ -35,7 +35,7 @@ export const knowledgeStyles = css`
   }
 `
 
-/** The knowledge of a registered rule or Rule Set; sections without content are left out. */
+/** The knowledge of a registered rule or Rule Set; sections without content are left out, and an empty heading leaves the heading to the page. */
 export function knowledgeDocument(
   sections: readonly KnowledgeSection[],
   heading = 'Knowledge',
@@ -54,7 +54,7 @@ export function knowledgeDocument(
     ]
   })
   return shown.length > 0
-    ? html`<h3>${heading}</h3>
+    ? html`${heading ? html`<h3>${heading}</h3>` : nothing}
         <dl class="knowledge definitions meta-terms">${shown}</dl>`
     : nothing
 }

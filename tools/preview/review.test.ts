@@ -129,7 +129,11 @@ test('the manifest covers every router pattern with a working fixture address', 
     'rule',
     'rule-set',
   ])) {
-    expect(respond(`/v1${path}`)?.status, path).toBe(answerFor(selector, 404))
+    // The rule page answers an identifier the ledger does not know with a verdict.
+    const unregistered = `/v1${path}` === reviewTargets.ruleMissing
+    expect(respond(`/v1${path}`)?.status, path).toBe(
+      unregistered ? 404 : answerFor(selector, 404),
+    )
   }
   const listed = (
     respond('/v1/repositories/overview?include_archived=true')!.body as {

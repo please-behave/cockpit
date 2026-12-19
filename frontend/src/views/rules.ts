@@ -8,7 +8,6 @@ import {
   registeredRuleSets,
   registeredRules,
   readRegistryPages,
-  report,
   repositoryOverview,
   ruleSetCompliance,
 } from '../api/client'
@@ -57,12 +56,13 @@ import {
   presetOrder,
   type RuleNumbers,
   type RuleReads,
+  readRuleReports,
   rerunsOf,
   ruleNumbers,
   unregisteredRules,
   unverifiedRules,
 } from './rule-numbers'
-import { repositoryOwner, rulePath, ruleSetPath } from './router'
+import { rulePath, ruleSetPath } from './router'
 import {
   applyDefaultScope,
   effectiveScope,
@@ -71,7 +71,11 @@ import {
   scoped,
   watchScope,
 } from '../scope'
-import { type OwnerPolicies, readClasses } from './overview-blocks'
+import {
+  type OwnerPolicies,
+  ownersInScope,
+  readClasses,
+} from './overview-blocks'
 import { periodQuery, trendSelection } from './overview-trend'
 import {
   adoptionDefinition,
@@ -174,43 +178,6 @@ function scopeFilter(
   const known = new Map(entries.map((entry) => [entry.repository, entry]))
   return (repository: string) =>
     inScope(known.get(repository) ?? { repository }, scope)
-}
-
-/** The owners of the organizations the scope covers, whose policy summaries name the requirements. */
-function ownersInScope(
-  entries: readonly RepositoryOverviewEntry[],
-  scope: Scope,
-) {
-  const owners = new Map<
-    string,
-    NonNullable<ReturnType<typeof repositoryOwner>>
-  >()
-  for (const entry of entries) {
-    const owner = inScope(entry, scope)
-      ? repositoryOwner(entry.repository, entry.platform)
-      : undefined
-    if (owner) {
-      owners.set(JSON.stringify(owner), owner)
-    }
-  }
-  return [...owners.values()].sort((a, b) =>
-    `${a.host}/${a.owner}`.localeCompare(`${b.host}/${b.owner}`),
-  )
-}
-
-/** Reads the three reports behind the numbers of the rules for a scope and period. */
-async function readRuleReports(
-  params: URLSearchParams,
-  signal: AbortSignal,
-): Promise<RuleReads> {
-  const byErrors = new URLSearchParams(params)
-  byErrors.set('rank', 'errors')
-  const [effectiveness, errors, friction] = await Promise.all([
-    report('rule-effectiveness', params, signal),
-    report('rule-effectiveness', byErrors, signal),
-    report('hook-friction', params, signal),
-  ])
-  return { effectiveness, errors, friction }
 }
 
 function setLabel(set: { name: string; version: string }) {

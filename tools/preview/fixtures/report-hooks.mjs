@@ -50,6 +50,23 @@ const catalog = [
     source: ruleSource,
     path: 'reviews/design',
   },
+  {
+    id: 'versioned-review',
+    version: '2.0',
+    point: 'pre-push',
+    failure: 0.08,
+    errors: 0.3,
+    source: ruleSource,
+    path: 'reviews/versioned',
+  },
+  {
+    id: 'indentation-style',
+    version: '2.0',
+    point: 'pre-commit',
+    failure: 0,
+    source: ruleSource,
+    path: 'checks/style',
+  },
   // A result without rule metadata is listed under its result ID.
   {
     id: '6f1c2b9e-0d4a-4c7e-9b1a-2f6d8e3a5c70',
@@ -67,13 +84,16 @@ const ruleOf = ({ id, version, bare, source, path }) => ({
   version,
 })
 
-/** The fleet adds rule versions beyond what the ledger returns of a ranking. */
-const fleetRules = Array.from({ length: 130 }, (_, index) => ({
-  id: `fleet-rule-${String(index + 1).padStart(3, '0')}`,
-  version: `1.${index % 7}`,
-  point: points[index % 2],
-  failure: 0.4 - (index % 40) / 120,
-}))
+/** The fleet runs the registered rules and adds rule versions beyond what the ledger returns of a ranking. */
+const fleetRules = [
+  ...catalog.filter((rule) => rule.source === ruleSource),
+  ...Array.from({ length: 130 }, (_, index) => ({
+    id: `fleet-rule-${String(index + 1).padStart(3, '0')}`,
+    version: `1.${index % 7}`,
+    point: points[index % 2],
+    failure: 0.4 - (index % 40) / 120,
+  })),
+]
 
 function createCommits({ historyStart, periodDates, hash }) {
   const weekend = (date) => [0, 6].includes(new Date(date).getUTCDay())
@@ -250,7 +270,10 @@ function createFriction(allCommits, { periodDates, recordedSince }) {
   return friction
 }
 
-function createRuleEffectiveness(weekend, { historyStart, periodDates, hash }) {
+function createRuleEffectiveness(
+  weekend,
+  { historyStart, periodDates, hash, recordedSince },
+) {
   /** Rule versions that ran in the scope: all of them from the start of the history on, none before it. */
   function ranOnDay(scope, date) {
     return (
@@ -330,16 +353,20 @@ function createRuleEffectiveness(weekend, { historyStart, periodDates, hash }) {
             )
             const runs =
               known && ranOnDay(scope, date) ? runsOnDay(known.rule, date) : 0
+            // Rounded per day, so that a rule with a low failure rate still fails on some days.
+            const failures = known ? Math.round(runs * known.failure) : 0
             return {
               date,
               runs,
-              failures: known ? Math.floor(runs * known.failure) : 0,
+              failures,
+              errors: known ? Math.round(failures * known.errorShare) : 0,
             }
           }),
         }
       : null
     return {
       repositories: scope.repositories.length,
+      recorded_since: recordedSince(scope.repositories),
       failed: {
         total: failed.length,
         entries: failed.slice(0, 100).map((entry) => ({

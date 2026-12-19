@@ -22,7 +22,7 @@ import {
   repositoryStateLabels,
   stateCounts,
 } from '../repository-state'
-import { organizationOf, scoped } from '../scope'
+import { inScope, organizationOf, type Scope, scoped } from '../scope'
 import type { TrendRead } from './overview-trend'
 import { periodQuery } from './overview-trend'
 import { policyLabel } from './policy-source'
@@ -33,6 +33,25 @@ import {
   localChecksPath,
   routePatterns,
 } from './router'
+
+/** The owners of the organizations the scope covers, in the order of their names. */
+export function ownersInScope(
+  entries: readonly RepositoryOverviewEntry[],
+  scope: Scope,
+) {
+  const owners = new Map<string, PolicyOwner>()
+  for (const entry of entries) {
+    const owner = inScope(entry, scope)
+      ? repositoryOwner(entry.repository, entry.platform)
+      : undefined
+    if (owner) {
+      owners.set(JSON.stringify(owner), owner)
+    }
+  }
+  return [...owners.values()].sort((a, b) =>
+    `${a.host}/${a.owner}`.localeCompare(`${b.host}/${b.owner}`),
+  )
+}
 
 /** A change is measured over this many days, today against the day this many days before. */
 const changeDays = 7

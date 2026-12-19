@@ -307,7 +307,7 @@ export type NonPassingMember = RuleIdentity & { version: string } & (
 export type FileManifest = Record<string, string>
 
 /** The runs of a rule version at one execution point, aggregated by the ledger. */
-export interface RuleResult {
+interface RuleResult {
   execution_point: string
   runs: number
   failures: number

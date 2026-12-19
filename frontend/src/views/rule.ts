@@ -1,20 +1,30 @@
-import { css, html, nothing, type CSSResult, type TemplateResult } from 'lit'
 import {
-  registeredVersions,
+  css,
+  html,
+  nothing,
+  type CSSResult,
+  type PropertyValues,
+  type TemplateResult,
+} from 'lit'
+import {
+  ApiError,
   type FileManifest,
   type RegisteredVersion,
-  type RuleResult,
+  readRegistryPages,
+  registeredRules,
+  registeredVersions,
+  repositoryOverview,
 } from '../api/client'
 import { ruleSourceLinks } from '../commit-link'
+import { dispatchAddressChange } from '../components/filter-state'
 import '../components/pb-badge'
+import '../components/pb-breadcrumb'
 import '../components/pb-commit-link'
-import '../components/pb-data-table'
-import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-external-link'
 import '../components/pb-fact-strip'
 import type { Fact } from '../components/pb-fact-strip'
+import '../components/pb-period-control'
 import { versionedName } from '../components/pb-rule-set-chip'
-import '../components/pb-relative-time'
 import '../components/pb-time'
 import '../components/pb-tooltip'
 import '../components/pb-widget'
@@ -24,21 +34,30 @@ import {
   blockingExplanations,
   explainValue,
 } from '../components/value-explanations'
-import { executionPointLabel } from '../reported-attestation'
+import { KeyedRead } from '../keyed-read'
+import { defaultPeriod, type PeriodDays, periodOf } from '../period'
 import { newestVersion } from '../version-order'
 import { CockpitView } from './cockpit-view'
 import { knowledgeDocument, knowledgeStyles } from './knowledge'
+import { ownersInScope } from './overview-blocks'
+import { periodQuery } from './overview-trend'
 import {
-  followHistoryBack,
-  ruleSetPath,
-  type AttestationOrigin,
-} from './router'
+  effectivenessBlock,
+  type OrganizationFailures,
+  type RuleEffect,
+  readOrganizationFailures,
+  readRuleEffect,
+  ruleVerdict,
+  unregisteredVerdict,
+  whereItFailsBlock,
+} from './rule-effect'
+import { kindLabel, type RuleReads, readRuleReports } from './rule-numbers'
+import { rulePath, ruleSetPath } from './router'
 import {
   selectedVersion,
   versionSelector,
   versionSelectorStyles,
 } from './registry-version'
-import { scoped } from '../scope'
 
 const knowledgeFields = {
   purpose: 'Purpose',
@@ -53,47 +72,6 @@ const knowledgeFields = {
 } as const
 
 const digestPrefix = 7
-
-const resultColumns: DataTableColumn[] = [
-  { label: executionPointLabel, share: 34, overflow: 'wrap' },
-  { label: 'Runs', share: 14 },
-  { label: 'Failures', share: 16 },
-  { label: 'Last failure', share: 36, overflow: 'wrap' },
-]
-
-function resultRow({
-  execution_point,
-  runs,
-  failures,
-  last_failure_at,
-  never_failed,
-}: RuleResult) {
-  return {
-    key: execution_point,
-    cells: [
-      execution_point,
-      String(runs),
-      String(failures),
-      never_failed || !last_failure_at
-        ? 'Never failed'
-        : html`<pb-relative-time .value=${last_failure_at}></pb-relative-time>`,
-    ] as const,
-  }
-}
-
-/** What the ledger counted for the version: runs and failures for each execution point. */
-function ruleResults(results: RuleResult[]) {
-  return html`
-    <h3>Results</h3>
-    ${
-      results.length > 0
-        ? html`<pb-data-table label="Results" name="rule-results" hide-caption
-          .columns=${resultColumns} .rows=${results.map(resultRow)}
-          row-header-column="0"></pb-data-table>`
-        : html`<p class="muted">No results have been reported for this version.</p>`
-    }
-  `
-}
 
 /** Keeps the scheme and the start of the hash; the tooltip holds the full value. */
 function shortDigest(digest: string) {
@@ -143,16 +121,19 @@ function knowledgeEntries(
 }
 
 function ruleKnowledge(knowledge: Record<string, unknown> | undefined) {
-  if (!knowledge) {
-    return nothing
-  }
-  return knowledgeDocument(
+  const document = knowledgeDocument(
     Object.entries(knowledgeFields).map(([key, label]) => ({
       label,
-      paragraph: text(knowledge[key]),
-      items: knowledgeEntries(key, knowledge[key]),
+      paragraph: text(knowledge?.[key]),
+      items: knowledgeEntries(key, knowledge?.[key]),
     })),
+    '',
   )
+  return html`<h2 id="why">Why this rule exists</h2>${
+    document === nothing
+      ? html`<p>The registration of this version states no reason for the rule.</p>`
+      : document
+  }`
 }
 
 function manifestEntries(manifest: FileManifest | undefined) {
@@ -166,17 +147,21 @@ function registeredFiles(version: RegisteredVersion) {
   if (!(definition || files || shared_files)) {
     return html`<p>This version's registration predates file coverage.</p>`
   }
-  return knowledgeDocument(
-    [
-      {
-        label: 'Definition',
-        paragraph: definition ? JSON.stringify(definition, null, 2) : undefined,
-      },
-      { label: 'Files', items: manifestEntries(files) },
-      { label: 'Shared files', items: manifestEntries(shared_files) },
-    ],
-    'Registered files',
-  )
+  return html`<p class="muted">A result of this version is verified when the
+      files that ran match the registered rule.</p>
+    ${knowledgeDocument(
+      [
+        {
+          label: 'Definition',
+          paragraph: definition
+            ? JSON.stringify(definition, null, 2)
+            : undefined,
+        },
+        { label: 'Files', items: manifestEntries(files) },
+        { label: 'Shared files', items: manifestEntries(shared_files) },
+      ],
+      'Registered files',
+    )}`
 }
 
 function provenance(version: RegisteredVersion): Fact[] {
@@ -237,11 +222,62 @@ function provenance(version: RegisteredVersion): Fact[] {
   ]
 }
 
-export class RuleView extends CockpitView<RegisteredVersion[]> {
+/** The registered versions of a rule, empty for an identifier nobody registered, and whether it is archived. */
+interface RuleDetail {
+  versions: RegisteredVersion[]
+  archived: boolean
+}
+
+/** Whether the registry lists the rule as archived, found through the registry search by its ID. */
+async function archivedOf(identity: URLSearchParams, signal: AbortSignal) {
+  const id = identity.get('id')
+  if (!id) {
+    return false
+  }
+  const found = await readRegistryPages(
+    (before, pageSignal) => registeredRules(before, pageSignal, id),
+    signal,
+  )
+  return found.some(
+    (rule) =>
+      rule.source === identity.get('source') &&
+      rule.path === identity.get('path') &&
+      rule.id === id &&
+      rule.archived,
+  )
+}
+
+async function readVersions(identity: URLSearchParams, signal: AbortSignal) {
+  try {
+    return await registeredVersions(identity, signal)
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'rule_not_found') {
+      return []
+    }
+    throw error
+  }
+}
+
+const recentDays = 7
+const dayLength = 86_400_000
+
+/** The day of the first registration when it lies fewer than seven days back. */
+function registeredRecently(versions: readonly RegisteredVersion[]) {
+  const first = versions
+    .map((version) => version.registered_at)
+    .sort()
+    .at(0)
+  return first !== undefined &&
+    Date.now() - Date.parse(first) < recentDays * dayLength
+    ? first.slice(0, 10)
+    : undefined
+}
+
+export class RuleView extends CockpitView<RuleDetail> {
   static override properties = {
     search: { attribute: false },
+    query: { attribute: false },
     requestedVersion: { attribute: false },
-    origin: { attribute: false },
   }
   static override styles = [
     CockpitView.styles as CSSResult,
@@ -249,13 +285,30 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
     knowledgeStyles,
     css`
       @layer components {
+        .head {
+          margin-block-start: var(--space-4);
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--space-3);
+          justify-items: start;
+        }
+        .verdict {
+          margin-block: var(--space-3);
+        }
+        section {
+          margin-block: var(--space-5);
+        }
+        h2 {
+          margin-block: 0 var(--space-2);
+        }
         pb-widget {
           margin-block: var(--space-4);
         }
         h3 {
           margin-block: 0;
         }
-        pb-data-table {
+        pb-data-table,
+        pb-time-series {
           margin-block: var(--space-2) var(--space-4);
         }
         article > dl:first-child {
@@ -291,15 +344,7 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
         pb-fact-strip {
           margin-block-start: var(--space-4);
         }
-
         .memberships {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: var(--space-2);
-        }
-
-        .memberships dd {
           display: flex;
           flex-wrap: wrap;
           gap: var(--space-2);
@@ -310,19 +355,95 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
   ]
 
   declare search: string
+  /** The whole query of the address, with the version and the period. */
+  declare query: string
   declare requestedVersion: string | null
-  declare origin?: AttestationOrigin
   private positioned = false
+  private detail: RuleDetail | undefined
+  private readonly effect = new KeyedRead<RuleEffect>(this)
+  private readonly places = new KeyedRead<OrganizationFailures[]>(this)
+  private readonly unregistered = new KeyedRead<RuleReads>(this)
 
-  protected override read(signal: AbortSignal) {
-    return registeredVersions(new URLSearchParams(this.search), signal)
+  protected override async read(signal: AbortSignal) {
+    const identity = new URLSearchParams(this.search)
+    const [versions, archived] = await Promise.all([
+      readVersions(identity, signal),
+      archivedOf(identity, signal),
+    ])
+    this.detail = { versions, archived }
+    return this.detail
   }
 
-  protected override heading(versions?: RegisteredVersion[]) {
-    const selected = selectedVersion(versions, this.requestedVersion)
-    return selected
-      ? versionedName(selected.name || selected.id, selected.version)
-      : 'Registered rule'
+  private get period(): PeriodDays {
+    return periodOf(new URLSearchParams(this.query ?? '').get('period'))
+  }
+
+  /** Starts the reads of the period when the shown version or the period changed. */
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    const { detail, period } = this
+    if (!detail) {
+      return
+    }
+    const { params, from, to } = periodQuery('all=true', period)
+    const selected = selectedVersion(detail.versions, this.requestedVersion)
+    this.followVersion(selected, period, { params, from, to })
+    this.unregistered.follow(
+      selected ? undefined : `${this.search} ${period} ${to}`,
+      (signal) => readRuleReports(params, signal),
+    )
+  }
+
+  private followVersion(
+    selected: RegisteredVersion | undefined,
+    period: PeriodDays,
+    { params, from, to }: ReturnType<typeof periodQuery>,
+  ) {
+    if (!selected) {
+      this.effect.follow(undefined, () => Promise.reject())
+      this.places.follow(undefined, () => Promise.reject())
+      return
+    }
+    const key = JSON.stringify([
+      rulePath(selected, selected.version),
+      period,
+      to,
+    ])
+    this.effect.follow(key, (signal) =>
+      readRuleEffect(selected, params, signal),
+    )
+    this.places.follow(key, async (signal) => {
+      const overview = await repositoryOverview(signal)
+      const owners = ownersInScope(overview.repositories, { mine: false })
+      return readOrganizationFailures(owners, { from, to }, selected, signal)
+    })
+  }
+
+  private readonly choosePeriod = (event: Event) => {
+    const params = new URLSearchParams(this.query ?? '')
+    const period = (event as CustomEvent<PeriodDays>).detail
+    params.delete('period')
+    if (period !== defaultPeriod) {
+      params.set('period', String(period))
+    }
+    dispatchAddressChange(this, `?${params}`)
+  }
+
+  protected override heading(detail?: RuleDetail) {
+    const selected = selectedVersion(detail?.versions, this.requestedVersion)
+    if (selected) {
+      return versionedName(selected.name || selected.id, selected.version)
+    }
+    return detail
+      ? (new URLSearchParams(this.search).get('id') ?? 'Rule')
+      : 'Rule'
+  }
+
+  protected override breadcrumb(detail?: RuleDetail) {
+    return html`<pb-breadcrumb .crumbs=${[
+      { label: 'Rules', href: '/rules' },
+      { label: this.heading(detail) },
+    ]}></pb-breadcrumb>`
   }
 
   protected override updated() {
@@ -342,47 +463,69 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
     void this.updateComplete.then(() => target.focusHeading())
   }
 
-  protected override content(versions?: RegisteredVersion[]) {
+  protected override content(detail?: RuleDetail) {
+    if (!detail) {
+      return html``
+    }
+    const { versions, archived } = detail
     const selected = selectedVersion(versions, this.requestedVersion)
+    const head = html`<div class="head">
+      <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+    </div>`
+    if (!selected) {
+      return html`${head}${unregisteredVerdict(
+        new URLSearchParams(this.search),
+        this.period,
+        this.unregistered.state,
+      )}`
+    }
     const latest = newestVersion(versions)
     const requested = this.requestedVersion
+    const { from, to } = periodQuery('', this.period)
     return html`
-      ${selected ? this.summary(selected) : nothing}
-      <p>
+      ${this.summary(selected)}
+      ${head}
+      ${ruleVerdict(
+        {
+          archived,
+          registeredRecently: registeredRecently(versions),
+          newest:
+            latest && latest !== selected
+              ? {
+                  version: latest.version,
+                  href: rulePath(latest, latest.version),
+                }
+              : undefined,
+          shown: selected.version,
+        },
+        this.period,
+        this.effect.state,
+      )}
+      <section aria-labelledby="effectiveness">
+        <h2 id="effectiveness">Effectiveness of version ${selected.version}</h2>
+        ${effectivenessBlock(this.effect.state, { from, to })}
+      </section>
+      <section aria-labelledby="where">
+        <h2 id="where">Where it fails</h2>
+        ${whereItFailsBlock(this.places.state)}
+      </section>
+      <section aria-labelledby="why">${ruleKnowledge(selected.knowledge)}</section>
+      <section aria-labelledby="definition">
+        <h2 id="definition">Definition</h2>
         ${
-          this.origin
-            ? html`<a
-              href=${scoped(this.origin.attestationPath)}
-              @click=${followHistoryBack}
-              >Back to attestation</a
-            >`
-            : html`<a data-route href=${scoped('/rules')}>Back to registered rules</a>`
+          requested !== null && selected.version !== requested
+            ? html`<p>Version <code>${requested}</code> is unavailable.</p>`
+            : nothing
         }
-      </p>
-      ${
-        selected && versions
-          ? html`
-            ${
-              requested !== null && selected.version !== requested
-                ? html`<p>Version <code>${requested}</code> is unavailable.</p>`
-                : nothing
-            }
-            ${versionSelector(this, versions, selected)}
-            ${this.version(selected, requested, selected === latest)}
-          `
-          : nothing
-      }
+        ${versionSelector(this, versions, selected)}
+        ${this.version(selected, requested, selected === latest)}
+      </section>
     `
   }
 
   private summary(version: RegisteredVersion) {
     const facts: Fact[] = [
-      {
-        term: 'Kind',
-        description: html`<pb-badge tone=${version.kind}
-          >${version.kind}</pb-badge
-        >`,
-      },
+      { term: 'Kind', description: kindLabel(version.kind) },
     ]
     if (version.kind === 'review') {
       facts.push({
@@ -405,30 +548,28 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
           : nothing
       }
       <pb-fact-strip .items=${facts}></pb-fact-strip>
-      ${this.memberships(version)}
     `
   }
 
   private memberships(version: RegisteredVersion) {
     const sets = version.rule_sets ?? []
-    if (sets.length === 0) {
-      return nothing
-    }
-    return html`
-      <dl class="memberships definitions">
-        <dt>Part of</dt>
-        <dd>
-          ${sets.map(
-            (set) => html`
-              <pb-rule-set-chip
-                .label=${versionedName(set.name || set.id, set.version)}
-                .href=${ruleSetPath(set, set.version)}
-              ></pb-rule-set-chip>
-            `,
-          )}
-        </dd>
-      </dl>
-    `
+    return html`<div>
+      <dt>Used in</dt>
+      <dd class="memberships">
+        ${
+          sets.length === 0
+            ? 'No registered Rule Set'
+            : sets.map(
+                (set) => html`
+                  <pb-rule-set-chip
+                    .label=${versionedName(set.name || set.id, set.version)}
+                    .href=${ruleSetPath(set, set.version)}
+                  ></pb-rule-set-chip>
+                `,
+              )
+        }
+      </dd>
+    </div>`
   }
 
   private blockingBadge(blocking: boolean | undefined) {
@@ -468,8 +609,9 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
             }
             <div>
               <dt>Kind</dt>
-              <dd><pb-badge tone=${version.kind}>${version.kind}</pb-badge></dd>
+              <dd>${kindLabel(version.kind)}</dd>
             </div>
+            ${this.memberships(version)}
             <div>
               <dt>Registered</dt>
               <dd><pb-time .value=${version.registered_at}></pb-time></dd>
@@ -505,8 +647,6 @@ export class RuleView extends CockpitView<RegisteredVersion[]> {
                 : nothing
             }
           </dl>
-          ${ruleResults(version.results)}
-          ${ruleKnowledge(version.knowledge)}
           ${registeredFiles(version)}
         </article>
       </pb-widget>

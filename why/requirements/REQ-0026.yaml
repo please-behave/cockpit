@@ -102,63 +102,7 @@ description: >-
   matches sets with a member of that kind. The set filter selects sets
   and their member rules, and the Rules table offers a filter button for
   each membership. The live status reports the matching set and rule counts.
-
-  The rule detail uses CON-0005 and uses the selected version's registered name or local ID as
-  the headline with its version in the same form, its description as an introduction when present, and a
-  fact strip with Kind, Blocking for reviews, Registered, Repository, Path,
-  Definition, Rule ID, Commit and Digest, in that order. Repository is the
-  shared repository reference of REQ-0017; Path and Rule ID are plain text. Commit and Digest belong to
-  the selected version: the commit is shortened to seven characters with the
-  full value per the display forms, and the digest is shortened with its full
-  value in a popup. For a source that is a validated GitHub repository with
-  a hexadecimal commit, DEC-0011 applies: the repository, the rule directory at the commit and the
-  rule's rule.toml in that directory at the commit link to GitHub, and the
-  commit links to its GitHub commit page. Each path segment is encoded; a path that is
-  not a plain repository-relative path, a source outside GitHub or an invalid
-  commit shows plain text without a link. The "Part of" field shows one
-  chip linking to each registered Rule Set version reported by CON-0005 for
-  the selected rule version and is absent without memberships. The chips follow REQ-0015. The detail shows one version in a
-  widget and defaults to the newest. When several versions exist, a native
-  keyboard-operable dropdown named Version lists them in descending numeric
-  order with their registration times and marks the newest as Latest. The
-  version query parameter selects the version on open. Changing the selection
-  replaces the current history entry and preserves its origin. If the requested
-  version is unavailable, the view shows a notice and displays the newest.
-  The newest version's widget has a Latest badge and an accent stripe. The
-  selected version shows its kind as a toned text badge, its description and
-  registration time, its owner, and, for a review, its effective blocking
-  value as a toned text badge. The blocking value in the fact strip and
-  version widget uses the shared tooltip in REQ-0016 to explain its effect on
-  the build. The version widget renders the reported owner as escaped plain text that
-  wraps without truncation and omits the field when the owner is absent.
-  A Results block shows what the
-  ledger counted for the selected version (CON-0008), one row for each
-  execution point in the columns Execution point, Runs, Failures and Last
-  failure; a version that never failed at a point says "Never failed" in
-  place of a time, and a version without runs says that no results were
-  reported. The block follows the version facts and precedes the knowledge. A review prompt has
-  its own block and preserves line breaks. The version is displayed as
-  registered, in two or three parts under why:DEC-0039, wherever it appears.
-  Versions compare numerically by three parts with a missing part as zero,
-  so 1.2 and 1.2.0 are equal. The Version dropdown, the Latest badge and
-  every other comparison use that order, and the newest version is the
-  highest one, whatever its registration time. For the selected version, a
-  Registered files block shows the registered definition and the file
-  manifest as escaped plain text: each file's path and hash, with shared
-  files marked as such. A version registered without them, under the v1
-  digest, instead says that its registration predates file coverage. The detail displays
-  known knowledge fields including purpose, problem, value, conditions and
-  their reasons, success criteria, out of scope, limitations, placement and
-  references. On wide screens, small muted labels sit beside the knowledge
-  text. On narrow screens, labels sit above the text. The detail tolerates
-  absent and unfamiliar fields and renders
-  registered text as escaped plain text in both themes.
-  The rule detail links back to the attestation when opened from an
-  attestation result. The router keeps the source address in the history
-  entry and follows browser history on ordinary activation, restoring the
-  attestation's scroll position when returning to the loaded view. Modified
-  clicks follow the link normally. Without an attestation origin, the
-  detail links to the registered rules list.
+  The rule detail is REQ-0076.
 rationale: >-
   Viewers can compare Rule Set adoption and inspect what rule owners
   registered for each version.

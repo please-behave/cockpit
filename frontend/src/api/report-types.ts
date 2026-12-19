@@ -19,6 +19,8 @@ interface RuleEffectivenessEntry {
 
 export interface RuleEffectivenessReport {
   repositories: number
+  /** The day of the earliest first run of a rule in the repositories in scope. */
+  recorded_since?: string | null
   failed: Ranking<
     RuleEffectivenessEntry & {
       failures: number
@@ -33,7 +35,7 @@ export interface RuleEffectivenessReport {
   series: {
     rule: ReportedRule
     execution_point: string
-    days: { date: string; runs: number; failures: number }[]
+    days: { date: string; runs: number; failures: number; errors?: number }[]
   } | null
 }
 

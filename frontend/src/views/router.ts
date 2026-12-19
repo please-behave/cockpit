@@ -62,7 +62,7 @@ export type Route =
   | { view: 'detail'; id: string }
   | { view: 'commit'; repository: string; commit: string }
   | { view: 'rules'; search: string }
-  | { view: 'rule'; search: string; version: string | null }
+  | { view: 'rule'; search: string; version: string | null; query: string }
   | {
       view: 'rule-set'
       search: string
@@ -84,14 +84,11 @@ export type ReportName =
   | 'hook-coverage'
   | 'point-in-time'
 
-export interface AttestationOrigin {
-  attestationPath: string
-}
 export interface CommitOrigin {
   commitFrom: string
 }
 
-export type Origin = 'history' | AttestationOrigin | CommitOrigin
+export type Origin = 'history' | CommitOrigin
 
 function commitOriginView(path: string) {
   const { view } = routeFor(path)
@@ -108,10 +105,6 @@ function originOf(state: unknown): Origin | undefined {
   const commitFrom = (origin as Partial<CommitOrigin> | null)?.commitFrom
   if (typeof commitFrom === 'string' && commitOriginView(commitFrom)) {
     return { commitFrom }
-  }
-  const path = (origin as Partial<AttestationOrigin> | null)?.attestationPath
-  if (typeof path === 'string' && routeFor(path).view === 'detail') {
-    return { attestationPath: path }
   }
   return undefined
 }
@@ -488,7 +481,8 @@ function ruleRoute(path: string, search: string): Route | undefined {
   const version = identity.get('version')
   identity.delete('version')
   if (path === routePatterns.rule) {
-    return { view: 'rule', search: identity.toString(), version }
+    identity.delete('period')
+    return { view: 'rule', search: identity.toString(), version, query: search }
   }
   for (const key of ruleSetFilterKeys) {
     identity.delete(key)
@@ -1085,9 +1079,6 @@ export class Router {
     }
     if (next === 'commit' && commitOriginView(from)) {
       return { origin: { commitFrom: from } }
-    }
-    if (next === 'rule' && current === 'detail') {
-      return { origin: { attestationPath: from } }
     }
     return null
   }

@@ -38,9 +38,10 @@ required the Rule Set any more; `next_outcome` is null while the interval is
 open. The point in time takes `repository` and `date`.
 
 Every response states in `repositories` how many repositories in scope the
-viewer can see, and the compliance, violation and exemption reports state in
-`recorded_since` the first day recorded for them, null when nothing is
-recorded. A scope the viewer cannot see, including an unknown one,
+viewer can see, and the compliance, violation, exemption and rule
+effectiveness reports state in `recorded_since` the first day recorded for
+them, for rule effectiveness the earliest first run of a rule in them, null
+when nothing is recorded. A scope the viewer cannot see, including an unknown one,
 returns `0` and empty results. Violations and exemptions are not paged;
 rankings hold at most 100 entries and state their total. Notes, reasons and
 names are untrusted text and are escaped when displayed.

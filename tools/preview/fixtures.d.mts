@@ -171,6 +171,8 @@ export const reviewTargets: {
   ruleFiles: string
   ruleFailing: string
   ruleNeverFailed: string
+  ruleOlder: string
+  ruleArchived: string
   ruleMissing: string
   ruleSet: string
 }

@@ -207,24 +207,20 @@ test('keeps the commit and rule pages as stable link targets', () => {
     repository: 'github.com/a/b',
     commit: '0123456789abcdef',
   })
-  expect(routeFor(`/rules/detail?${identity}`)).toEqual({
+  expect(routeFor(`/rules/detail?${identity}&period=90`)).toEqual({
     view: 'rule',
     search: 'source=github.com%2Fa%2Fb&path=rules.toml&id=r',
     version: '1.0.0',
+    query: `?${identity}&period=90`,
   })
 })
 
-// @verifies REQ-0010, REQ-0026, REQ-0037.
+// @verifies REQ-0010, REQ-0037.
 test.each([
   ['/attestations', commit, { commitFrom: '/attestations' }],
   ['/attestations/id', commit, { commitFrom: '/attestations/id' }],
   [repository, commit, { commitFrom: repository }],
   ['/attestations', '/attestations/id', 'history'],
-  [
-    '/attestations/%7Bid%7D?ref=example',
-    rule,
-    { attestationPath: '/attestations/%7Bid%7D?ref=example' },
-  ],
 ] as const)(
   'records the origin when going from %s to %s and keeps it across a reload',
   (start, target, origin) => {
@@ -254,8 +250,8 @@ test.each([
   },
 )
 
-// @verifies REQ-0026.
-test('replaces the rule version in history and keeps the attestation as the Back destination', async () => {
+// @verifies REQ-0076.
+test('replaces the rule version in history and records no origin from an attestation', async () => {
   const from = '/attestations/id'
   window.history.replaceState(null, '', from)
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
@@ -274,15 +270,12 @@ test('replaces the rule version in history and keeps the attestation as the Back
     router.selectVersion('2.0')
     const selected = rule.replace('version=1.0', 'version=2.0')
     expect(window.history.length).toBe(length)
-    expect(navigate).toHaveBeenLastCalledWith(
-      selected,
-      { attestationPath: from },
-      false,
-    )
+    expect(navigate).toHaveBeenLastCalledWith(selected, undefined, false)
     expect(routeFor(selected)).toEqual({
       view: 'rule',
       search: 'source=example&path=checks%2Fexample&id=example',
       version: '2.0',
+      query: '?source=example&path=checks%2Fexample&id=example&version=2.0',
     })
 
     const back = new Promise<void>((resolve) =>
@@ -329,12 +322,7 @@ test.each([
 test.each([
   ['history', 'history'],
   ['dashboard', undefined],
-  [
-    { attestationPath: '/attestations/id' },
-    { attestationPath: '/attestations/id' },
-  ],
-  [{ attestationPath: '/rules' }, undefined],
-  [{ attestationPath: '//example.com/attestations/id' }, undefined],
+  [{ attestationPath: '/attestations/id' }, undefined],
   ['elsewhere', undefined],
 ])(
   'accepts only known origins from the navigation state: %j',
@@ -357,7 +345,7 @@ test('accepts no origin without navigation state', () => {
   expect(navigate).toHaveBeenLastCalledWith('/overview', undefined, false)
 })
 
-// @verifies REQ-0026.
+// @verifies REQ-0037.
 test('the back link follows history for an ordinary activation and preserves modified clicks', () => {
   const back = vi.spyOn(window.history, 'back').mockImplementation(() => {})
   for (const modifier of [
@@ -395,6 +383,7 @@ test('reads every view without the scope parameters', () => {
     view: 'rule',
     search: 'source=s&path=p&id=r',
     version: null,
+    query: '?source=s&path=p&id=r',
   })
   expect(routeFor('/attestations?sender=x&org=a&mine=1')).toEqual({
     view: 'history',

@@ -1,9 +1,10 @@
 import { html, type TemplateResult } from 'lit'
-import type {
-  HookFrictionReport,
-  RegisteredRule,
-  RuleEffectivenessReport,
-  RuleSetCompliance,
+import {
+  type HookFrictionReport,
+  type RegisteredRule,
+  report,
+  type RuleEffectivenessReport,
+  type RuleSetCompliance,
 } from '../api/client'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import type { Preset } from '../components/pb-presets'
@@ -16,6 +17,21 @@ export interface RuleReads {
   effectiveness: RuleEffectivenessReport
   errors: RuleEffectivenessReport
   friction: HookFrictionReport
+}
+
+/** Reads the three reports behind the numbers of the rules for a scope and period. */
+export async function readRuleReports(
+  params: URLSearchParams,
+  signal: AbortSignal,
+): Promise<RuleReads> {
+  const byErrors = new URLSearchParams(params)
+  byErrors.set('rank', 'errors')
+  const [effectiveness, errors, friction] = await Promise.all([
+    report('rule-effectiveness', params, signal),
+    report('rule-effectiveness', byErrors, signal),
+    report('hook-friction', params, signal),
+  ])
+  return { effectiveness, errors, friction }
 }
 
 /** The numbers of one rule over every version and checkpoint the reports name. */
