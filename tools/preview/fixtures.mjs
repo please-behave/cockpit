@@ -73,7 +73,11 @@ import {
   releaseRepository,
 } from './fixtures/releases.mjs'
 import { identity, rules, scan } from './fixtures/rules.mjs'
-import { reportRoutes, unclassifiedRepository } from './fixtures/reports.mjs'
+import {
+  propertyHolders,
+  reportRoutes,
+  unclassifiedRepository,
+} from './fixtures/reports.mjs'
 import {
   monitoringHistoryResponse,
   pagedHistoryRepository,
@@ -125,18 +129,41 @@ export function respond(target) {
   return slow && response ? { ...response, delay: 750 } : response
 }
 
+/** Applies the custom property filter, which combines with every other filter with AND. */
+function propertyResponse(searchParams, overview) {
+  const named = ['property', 'value'].filter((name) => searchParams.get(name))
+  if (named.length === 0) {
+    return overviewResponse(searchParams, overview)
+  }
+  if (named.length === 1) {
+    return code(400, 'invalid_query')
+  }
+  const holders = propertyHolders(
+    searchParams.get('property'),
+    searchParams.get('value'),
+  )
+  const archived = searchParams.get('include_archived') === 'true'
+  return overviewResponse(searchParams, {
+    ...overview,
+    repositories: overview.repositories.filter(
+      (entry) =>
+        holders.includes(entry.repository) && (archived || !entry.archived),
+    ),
+  })
+}
+
 function overviewFixtureResponse(searchParams) {
   const preview = searchParams.get('preview')
   if (preview === 'repositories-error') {
     return expectedError(503, 'ledger_unavailable', 'Repository overview error')
   }
   if (Object.hasOwn(dashboardOverviews, preview)) {
-    return overviewResponse(searchParams, dashboardOverviews[preview])
+    return propertyResponse(searchParams, dashboardOverviews[preview])
   }
   if (Object.hasOwn(organizationOverviews, preview)) {
-    return overviewResponse(searchParams, organizationOverviews[preview])
+    return propertyResponse(searchParams, organizationOverviews[preview])
   }
-  return overviewResponse(searchParams, repositoryOverview)
+  return propertyResponse(searchParams, repositoryOverview)
 }
 
 function previewListResponse(pathname, searchParams) {

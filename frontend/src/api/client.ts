@@ -520,13 +520,20 @@ export function repositoryOverview(
     includeArchived = false,
     assignment,
     policyClass,
+    property,
   }: {
     includeArchived?: boolean
     assignment?: AssignmentFilter | undefined
     policyClass?: ClassFilter | undefined
+    /** A custom property value of the code host, which the ledger applies as it is today. */
+    property?: { name: string; value: string } | undefined
   } = {},
 ): Promise<RepositoryOverview> {
   const query = new URLSearchParams()
+  if (property) {
+    query.set('property', property.name)
+    query.set('value', property.value)
+  }
   if (policyClass) {
     query.set('class_source', policyClass.policy.source)
     query.set('class_path', policyClass.policy.path)

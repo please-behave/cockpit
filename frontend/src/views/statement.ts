@@ -99,22 +99,21 @@ function ownersOf(entries: readonly RepositoryOverviewEntry[]): PolicyOwner[] {
   )
 }
 
-/** The repositories of a scope as the overview holds them; undefined for a custom property, which no read lists. */
+/** The repositories of a scope as the overview holds them, a class and a custom property as of today. */
 async function membersOf(
   scope: StatementScope,
   entries: RepositoryOverviewEntry[],
   signal: AbortSignal,
-): Promise<RepositoryOverviewEntry[] | undefined> {
+): Promise<RepositoryOverviewEntry[]> {
   if (scope.kind === 'repository') {
     return entries.filter((entry) => entry.repository === scope.repository)
   }
-  if (scope.property) {
-    return undefined
-  }
-  const listed = scope.policyClass
-    ? (await repositoryOverview(signal, { policyClass: scope.policyClass }))
-        .repositories
-    : entries
+  const { policyClass, property } = scope
+  const listed =
+    policyClass || property
+      ? (await repositoryOverview(signal, { policyClass, property }))
+          .repositories
+      : entries
   const chosen = setScope(scope, entries)
   return listed.filter((entry) => inScope(entry, chosen))
 }
@@ -246,10 +245,8 @@ export class StatementView extends CockpitView<StatementData> {
   private readonly compliance = new KeyedRead<ComplianceReport>(this)
   private readonly violations = new KeyedRead<ViolationReport>(this)
   private readonly requirements = new KeyedRead<Required>(this)
-  /** The repositories of the scope as the overview holds them; undefined for a custom property, which no read lists. */
-  private readonly members = new KeyedRead<
-    RepositoryOverviewEntry[] | undefined
-  >(this)
+  /** The repositories of the scope as the overview holds them. */
+  private readonly members = new KeyedRead<RepositoryOverviewEntry[]>(this)
   private readonly exemptions = new KeyedRead<ExemptionReport>(this)
   private readonly rules = new KeyedRead<RuleEffectivenessReport>(this)
   private readonly releaseList = new KeyedRead<StatementReleases>(this)
@@ -344,8 +341,11 @@ export class StatementView extends CockpitView<StatementData> {
       }
     }
     const known = this.known?.entries ?? []
-    const members =
-      (await membersOf({ ...scope, property: undefined }, known, signal)) ?? []
+    const members = await membersOf(
+      { ...scope, property: undefined },
+      known,
+      signal,
+    )
     const owners = ownersOf(members)
     return {
       kind: 'set',
@@ -447,6 +447,7 @@ export class StatementView extends CockpitView<StatementData> {
               this.loaded(this.compliance),
               period,
               todayUtc(),
+              scope.kind === 'set' ? scope.property : undefined,
             ),
         ),
       )}

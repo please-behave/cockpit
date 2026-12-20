@@ -44,7 +44,11 @@ outcome when `outcome` is given, among them `waived`. The optional
 [class filter](https://github.com/please-behave/ledger/blob/main/why/contracts/read/repository-overview.md#class-and-property-filters)
 are forwarded unchanged: the ledger then returns only the repositories that
 the class of that policy selects today, the members that the policy summary of
-CON-0021 counts, never archived ones. A rejected query returns HTTP
+CON-0021 counts, never archived ones. The optional `property` and `value`
+parameters of the same section name a custom property value of the code host
+and are forwarded unchanged as well: the ledger then returns only the
+repositories whose property has that value today, archived ones only with
+`include_archived=true`. The filters combine with AND. A rejected query returns HTTP
 400 with `{"code":"invalid_query"}`. An empty inventory without attestations
 returns an empty `repositories` array.
 

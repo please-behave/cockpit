@@ -58,12 +58,14 @@ export function notCheckedGroups(members: readonly RepositoryOverviewEntry[]) {
 /**
  * Section 5: the repositories that are Not checked, by reason. The reasons with names describe
  * today; for an earlier end of the period only the count of the compliance report is known.
+ * A custom property selects its repositories as it is today.
  */
 export function notJudgedContent(
-  members: readonly RepositoryOverviewEntry[] | undefined,
+  members: readonly RepositoryOverviewEntry[],
   compliance: ComplianceReport | undefined,
   period: Period,
   today: string,
+  property?: { name: string; value: string },
 ) {
   const last = compliance?.days.at(-1)?.states
   const count =
@@ -73,14 +75,14 @@ export function notJudgedContent(
   if (period.to !== today) {
     return html`${count}<p>The repositories behind this number and their reasons are named only for today.</p>`
   }
-  if (members === undefined) {
-    return html`${count}<p>No read names the repositories of a custom property, so their reasons are not listed.</p>`
-  }
+  const asOfToday = property
+    ? html`<p>The repositories whose ${property.name} is ${property.value} are taken as they are today, because the ledger keeps no history of custom properties.</p>`
+    : nothing
   const groups = notCheckedGroups(members)
   if (groups.length === 0) {
-    return html`<p>Every repository in scope could be judged today.</p>`
+    return html`${asOfToday}<p>Every repository in scope could be judged today.</p>`
   }
-  return html`<ul class="reasons">${groups.map(
+  return html`${asOfToday}<ul class="reasons">${groups.map(
     ({ reason, repositories }) => html`<li>
       <h3>${reasonLabels[reason]}: ${repositories.length}</h3>
       <ul>${repositories.map((repository) => html`<li>${repositoryLink(repository)}</li>`)}</ul>

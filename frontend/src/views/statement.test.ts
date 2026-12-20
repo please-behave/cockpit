@@ -20,7 +20,11 @@ import type {
 import { CockpitApp } from '../components/app'
 import type { DataTable } from '../components/pb-data-table'
 import type { TimeSeries } from '../components/pb-time-series'
-import { repositoryStateLabels, stateCounts } from '../repository-state'
+import {
+  repositoryState,
+  repositoryStateLabels,
+  stateCounts,
+} from '../repository-state'
 import { inScope } from '../scope'
 import { requiredOn } from './release-requirements'
 import { routeFor } from './router'
@@ -610,19 +614,68 @@ test('lists the repositories that could not be judged by reason today, and only 
   expect(earlier.root.querySelector('#not-judged .reasons')).toBeNull()
 })
 
-test('says that a custom property does not name its repositories but lists its releases', async () => {
+// @verifies REQ-0079.
+test('names the repositories of a custom property as the overview with the same filter holds them today', async () => {
+  const blobs: Blob[] = []
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+    blobs.push(blob as Blob)
+    return 'blob:statement'
+  })
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const property = new URLSearchParams({
+    property: propertyFixture.name,
+    value: propertyFixture.value,
+  })
   const { fetch, root } = await open(
     `/statement?${new URLSearchParams({ mine: '0', prop: `${propertyFixture.name}:${propertyFixture.value}` })}`,
   )
   await settled(root)
-  expect(textOf(root.querySelector('#not-judged'))).toContain(
-    'No read names the repositories of a custom property',
+  const [read] = reads(fetch, '/v1/repositories/overview').filter((url) =>
+    url.searchParams.has('property'),
   )
-  const [read] = reads(fetch, '/v1/reports/releases')
   expect(read!.searchParams.get('property')).toBe(propertyFixture.name)
-  expect(textOf(root.querySelector('#releases'))).not.toContain(
-    'are not listed',
+  expect(read!.searchParams.get('value')).toBe(propertyFixture.value)
+  const holders = (
+    respond(`/v1/repositories/overview?${property}`)!.body as RepositoryOverview
+  ).repositories
+  const notChecked = holders
+    .filter((entry) => repositoryState(entry)?.state === 'not-checked')
+    .map((entry) => entry.repository)
+  expect(notChecked.length).toBeGreaterThan(0)
+  expect(
+    [...root.querySelectorAll('#not-judged .reasons > li > ul > li')].map(
+      textOf,
+    ),
+  ).toEqual(notChecked)
+  const section = textOf(root.querySelector('#not-judged'))
+  expect(section).toContain(
+    `The repositories whose ${propertyFixture.name} is ${propertyFixture.value} are taken as they are today`,
   )
+  expect(section).not.toContain('No read names')
+
+  root.querySelectorAll<HTMLButtonElement>('.actions button')[1]!.click()
+  const exported = JSON.parse(await blobs[0]!.text()) as {
+    sections: { what_could_not_be_judged: { repositories: string[] }[] }
+  }
+  expect(
+    exported.sections.what_could_not_be_judged.flatMap(
+      ({ repositories }) => repositories,
+    ),
+  ).toEqual(notChecked)
+})
+
+// @verifies REQ-0079.
+test('keeps the other sections when the overview read with a property filter fails', async () => {
+  const { root } = await open(
+    `/statement?${new URLSearchParams({ mine: '0', prop: `${propertyFixture.name}:${propertyFixture.value}` })}`,
+    { '/v1/repositories/overview?property': new Error('ledger unavailable') },
+  )
+  await settled(root)
+  const broken = [...root.querySelectorAll('section[id]')]
+    .filter((section) => section.querySelector('pb-error-state'))
+    .map((section) => section.id)
+  expect(broken).toEqual(['not-judged'])
 })
 
 // @verifies REQ-0079.

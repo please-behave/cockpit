@@ -57,8 +57,11 @@ description: >-
   repository overview (CON-0014). For a period that ends before today the
   section gives the number of Not checked repositories on the last day from
   the compliance report and says that the repositories behind it are named
-  only for today. A set chosen by a custom property says that no read names
-  its repositories.
+  only for today. A set chosen by a class or a custom property takes its
+  repositories from the overview read with the same filter, and a set chosen
+  by a custom property says that its repositories are taken as they are today,
+  because the ledger keeps no history of custom properties. A failed overview
+  read affects only this section.
   6 Exemptions: the waivers and monitoring modes in effect during the period
   from the exemption report (CON-0026): repository, kind (with the Rule Set
   of a waiver), from, until or "Still in effect", and the reason.

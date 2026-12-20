@@ -120,6 +120,12 @@ const attributeFilters = [
 /** The custom property value of the code host that the fixtures know, and its repositories. */
 export const propertyFixture = { name: 'team', value: 'core' }
 
+/** The repositories whose custom property has the value today; only the fixture property has any. */
+export const propertyHolders = (name, value) =>
+  name === propertyFixture.name && value === propertyFixture.value
+    ? acmeRepositories.slice(0, 3)
+    : []
+
 /** The viewer's own repositories among the owner's, for the `mine` filter. */
 const mineRepositories = acmeRepositories.filter((_, index) => index % 2 === 0)
 /** An owner whose history began five days ago, too young for the overview trend to draw. */
@@ -161,11 +167,7 @@ function selectedRepositories(values) {
     )
   }
   if (values.property !== undefined) {
-    const holders =
-      values.property === propertyFixture.name &&
-      values.value === propertyFixture.value
-        ? acmeRepositories.slice(0, 3)
-        : []
+    const holders = propertyHolders(values.property, values.value)
     repositories = repositories.filter((repository) =>
       holders.includes(repository),
     )
