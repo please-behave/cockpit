@@ -39,16 +39,23 @@ export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
 /**
  * What a column holds besides text, from which the table derives its readable minimum width, with
  * the cell padding: a date in full such as "30 September 2026" on one line, a number of up to six
- * digits, a status pill with its icon such as "Not recorded", or a short identifier such as a commit
- * of seven characters or a version.
+ * digits, a status pill with its icon such as "Not recorded", a short identifier such as a commit
+ * of seven characters or a version, or a repository reference with the start of its organization,
+ * the end of its name and a filter button.
  */
-export type ColumnContent = 'date' | 'number' | 'status' | 'identifier'
+export type ColumnContent =
+  | 'date'
+  | 'number'
+  | 'status'
+  | 'identifier'
+  | 'repository'
 
 const contentMinimumWidths: Record<ColumnContent, number> = {
   date: 160,
   number: 64,
   status: 112,
   identifier: 88,
+  repository: 176,
 }
 
 /** About nine characters of text plus the cell padding, so a cut header or value still reads as a word. */

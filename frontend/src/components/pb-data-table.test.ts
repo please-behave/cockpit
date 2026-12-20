@@ -530,7 +530,8 @@ test('derives each minimum from what the column holds and scrolls inside its reg
   window.localStorage.clear()
   const table = named()
   table.columns = [
-    { label: 'Name', share: 30 },
+    { label: 'Name', share: 20 },
+    { label: 'Repository', share: 10, holds: 'repository' },
     { label: 'Since', share: 20, holds: 'date' },
     { label: 'Runs', share: 10, holds: 'number' },
     { label: 'Result', share: 15, holds: 'status' },
@@ -540,7 +541,15 @@ test('derives each minimum from what the column holds and scrolls inside its reg
   table.rows = [
     {
       key: 'a',
-      cells: ['A', '30 September 2026', '12', 'PASS', 'abcdef0', 'Note'],
+      cells: [
+        'A',
+        'acme/widget',
+        '30 September 2026',
+        '12',
+        'PASS',
+        'abcdef0',
+        'Note',
+      ],
     },
   ]
   document.body.append(table)
@@ -558,7 +567,7 @@ test('derives each minimum from what the column holds and scrolls inside its reg
 
   resize(320)
   await vi.waitFor(() =>
-    expect(proportionRules(table)).toContain('--table-minimum-width: 640px'),
+    expect(proportionRules(table)).toContain('--table-minimum-width: 816px'),
   )
   expect(region.getAttribute('aria-labelledby')).toBe('caption scroll-note')
   expect(table.shadowRoot!.getElementById('scroll-note')?.textContent).toBe(

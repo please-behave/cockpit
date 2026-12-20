@@ -10,7 +10,7 @@ decision: >-
   neighbouring columns. A column declares a default share of the table width
   and one overflow behavior, truncating with an ellipsis or wrapping, and what
   it holds besides text, out of a few kinds: a date in full, a number, a status
-  pill or a short identifier. From these declarations the table derives a
+  pill, a short identifier or a repository reference. From these declarations the table derives a
   readable minimum width for every column. Where the minimums of all columns do
   not fit, the table scrolls sideways inside its own region with its first
   column kept in view, and the page never scrolls sideways. A column declares

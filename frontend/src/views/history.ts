@@ -38,7 +38,12 @@ const pageSize = 100
 
 const columns: DataTableColumn[] = [
   { label: 'Time', share: 11, sorted: 'descending' },
-  { label: 'Repository', share: 24, filterKey: 'repository' },
+  {
+    label: 'Repository',
+    share: 24,
+    filterKey: 'repository',
+    holds: 'repository',
+  },
   { label: 'Commit', share: 10, holds: 'identifier' },
   { label: 'Checkpoint', share: 15, filterKey: 'checkpoint' },
   { label: 'Variant', share: 15, filterKey: 'variant' },

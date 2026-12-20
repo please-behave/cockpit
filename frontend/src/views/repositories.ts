@@ -121,6 +121,7 @@ const nameColumn: DataTableColumn<RepositoryRow> = {
   key: 'name',
   label: 'Repository',
   share: 24,
+  holds: 'repository',
   compare: compareNames,
 }
 

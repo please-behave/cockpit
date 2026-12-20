@@ -414,7 +414,13 @@ export function effectivenessBlock(
 }
 
 const repositoryColumns: DataTableColumn[] = [
-  { key: 'repository', label: 'Repository', share: 26, overflow: 'wrap' },
+  {
+    key: 'repository',
+    label: 'Repository',
+    share: 26,
+    overflow: 'wrap',
+    holds: 'repository',
+  },
   {
     key: 'failed',
     label: 'Failed',

@@ -88,7 +88,7 @@ export const deploymentColumns: DataTableColumn<DeploymentRow>[] = [
     'Repository',
     18,
     (a, b) => a.repository.localeCompare(b.repository),
-    { filterKey: 'repository' },
+    { filterKey: 'repository', holds: 'repository' },
   ),
   column(
     'release',

@@ -18,7 +18,9 @@ description: >-
   the longest date in full, such as 30 September 2026, about eighteen characters,
   on one line; a number keeps about six digits; a status pill keeps its icon and
   the longest status label; a short identifier, such as a commit of seven
-  characters or a version, keeps about ten characters. A column that holds a
+  characters or a version, keeps about ten characters; a repository reference
+  keeps the start of its organization, the last ten characters of its name and
+  a filter button. A column that holds a
   kind and wraps keeps the larger of the two minimums. Every minimum includes the
   cell padding. No cell breaks a number inside its digits. The divider is a focusable separator that exposes the two columns
   it sits between and its current value, and viewers reach it from either side

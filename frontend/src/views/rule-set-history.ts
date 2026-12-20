@@ -234,6 +234,7 @@ export const repositoryColumns: DataTableColumn<RepositoryRow>[] = [
     label: 'Repository',
     share: 28,
     overflow: 'wrap',
+    holds: 'repository',
     compare: (a, b) => a.repository.localeCompare(b.repository),
   },
   {

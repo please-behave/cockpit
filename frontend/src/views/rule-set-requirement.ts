@@ -280,7 +280,13 @@ function reasonOf({ outcome, uses, needs: version }: Lagging) {
 }
 
 const lagColumns: DataTableColumn[] = [
-  { key: 'repository', label: 'Repository', share: 50, overflow: 'wrap' },
+  {
+    key: 'repository',
+    label: 'Repository',
+    share: 50,
+    overflow: 'wrap',
+    holds: 'repository',
+  },
   { key: 'reason', label: 'Reason', share: 50, overflow: 'wrap' },
 ]
 

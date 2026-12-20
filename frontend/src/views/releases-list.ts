@@ -83,7 +83,7 @@ export const releaseColumns: DataTableColumn<ReleaseRow>[] = [
     'Repository',
     17,
     (a, b) => a.entry.repository.localeCompare(b.entry.repository),
-    { filterKey: 'repository' },
+    { filterKey: 'repository', holds: 'repository' },
   ),
   column(
     'released',

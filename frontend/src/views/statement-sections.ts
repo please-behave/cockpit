@@ -274,7 +274,7 @@ export function requiredContent(required: Required, period: Period) {
 const stretchLimit = 100
 
 const stretchColumns: DataTableColumn[] = [
-  { label: 'Repository', share: 22, overflow: 'wrap' },
+  { label: 'Repository', share: 22, overflow: 'wrap', holds: 'repository' },
   { label: 'Rule Set', share: 12, overflow: 'wrap' },
   { label: 'Outcome', share: 14, overflow: 'wrap' },
   { label: 'From', share: 20, overflow: 'wrap', holds: 'date' },

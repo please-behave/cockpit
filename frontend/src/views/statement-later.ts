@@ -99,7 +99,12 @@ const exemptionLabels: Record<Exemption['kind'], string> = {
 
 function exemptionColumns(names: boolean): DataTableColumn[] {
   return [
-    { label: 'Repository', share: names ? 22 : 26, overflow: 'wrap' },
+    {
+      label: 'Repository',
+      share: names ? 22 : 26,
+      overflow: 'wrap',
+      holds: 'repository',
+    },
     { label: 'Kind', share: 14, overflow: 'wrap' },
     { label: 'From', share: 17, overflow: 'wrap', holds: 'date' },
     { label: 'Until', share: 17, overflow: 'wrap', holds: 'date' },
