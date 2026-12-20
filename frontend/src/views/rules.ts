@@ -732,7 +732,7 @@ export class RulesView extends CockpitView<Registry> {
   private verdict(data: Registry) {
     const state = this.numbers.state
     const sentence = rulesVerdict({
-      rules: data.rules.filter((rule) => !rule.archived).length,
+      rules: data.rules,
       sets: data.sets.filter(({ set }) => !set.archived).length,
       period: this.period,
       reads: this.numberState.reads,

@@ -41,6 +41,8 @@ export interface RuleNumbers {
   failed: number
   couldNotRun: number
   lastFailed: string | undefined
+  /** The newest day with a result that failed or could not run: the ledger's last failure covers both. */
+  lastFailure: string | undefined
 }
 
 interface Identity {
@@ -86,6 +88,7 @@ export function ruleNumbers(reads: RuleReads) {
       failed: 0,
       couldNotRun: 0,
       lastFailed: undefined,
+      lastFailure: undefined,
     }
     const couldNotRun = entry.errors ?? 0
     const failed = entry.failures - couldNotRun
@@ -95,11 +98,16 @@ export function ruleNumbers(reads: RuleReads) {
       (known.lastFailed === undefined || entry.last_failure > known.lastFailed)
         ? entry.last_failure
         : known.lastFailed
+    const lastFailure = [known.lastFailure, entry.last_failure]
+      .filter((day) => day !== undefined)
+      .sort()
+      .at(-1)
     numbers.set(key, {
       runs: known.runs + entry.runs,
       failed: known.failed + failed,
       couldNotRun: known.couldNotRun + couldNotRun,
       lastFailed,
+      lastFailure,
     })
   }
   return numbers
@@ -327,9 +335,9 @@ export function numberCells(
     String(numbers.failed),
     String(numbers.couldNotRun),
     percent(numbers.failed / numbers.runs),
-    numbers.lastFailed === undefined
+    numbers.lastFailure === undefined
       ? 'Not in this period'
-      : reportDateMarkup(numbers.lastFailed),
+      : reportDateMarkup(numbers.lastFailure),
     rerunsCell(row, state),
   ]
 }
@@ -409,11 +417,13 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
   },
   {
     key: 'last-failed',
-    label: 'Last failed',
+    label: 'Last failed or could not run',
     share: 12,
     overflow: 'wrap',
     compare: (a, b) =>
-      (a.numbers?.lastFailed ?? '').localeCompare(b.numbers?.lastFailed ?? ''),
+      (a.numbers?.lastFailure ?? '').localeCompare(
+        b.numbers?.lastFailure ?? '',
+      ),
   },
   {
     key: 'reruns',
@@ -428,7 +438,8 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
 export const numbersDefinition = html`<p class="muted">The numbers count every
   version of a rule at every checkpoint in the period. Failed counts the results
   that failed; Could not run those that could not reach a verdict, apart from
-  them. Rate is Failed per run. Local reruns counts the commits whose local runs
+  them. Rate is Failed per run. Last failed or could not run is the newest day
+  with either. Local reruns counts the commits whose local runs
   did not pass because of the rule. A rule marked Not registered ran under an
   identifier that no registration names, so it has no page, kind, owner or Rule
   Set.</p>`

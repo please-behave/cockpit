@@ -53,21 +53,23 @@ description: >-
   for the version at that checkpoint gives exact daily counts; FAIL results
   are its failures minus its errors. A table lists per checkpoint Runs,
   Failed, Rate (Failed per run, "No run" without runs), Could not run and Last
-  failed ("Not in this period" without a failure), with CI for the checkpoint
-  check. A chart of the days of the period shows Runs, Failed and Could not
+  failed or could not run (the newest day with a failure or an error, "Not in
+  this period" without either), with CI for the checkpoint check. A chart of the days of the period shows Runs, Failed and Could not
   run summed over the checkpoints, with its folded table of REQ-0051. A
   sentence states "History starts" with the recorded_since of CON-0028, or
   that nothing is recorded, and the local reruns of the version from the
   hook friction ranking of CON-0029: its runs not passed and commits when the
   ranking names it, otherwise that it caused none when the ranking is
   complete or that it is not among the rules with the most reruns. A
-  definition line explains Failed, Could not run, Rate and local reruns.
+  definition line explains Failed, Could not run, Rate, Last failed or could
+  not run and local reruns.
 
   Where it fails: one read of CON-0032 for the selected version and period
   over every visible repository gives one row per repository in which the
   version failed or could not run, in the ledger's order: Repository (the
   shared repository reference of REQ-0017), Failed (FAIL results: failures
-  minus errors), Could not run, Last failed and Latest failing run, a link to
+  minus errors), Could not run, Last failed or could not run (the ledger's
+  last failure, which covers both) and Latest failing run, a link to
   the newest run with a FAIL result or, when there is none, to the newest run
   that could not run the rule. When the ledger names fewer repositories than
   failed, a sentence says how many are shown of how many. A version that

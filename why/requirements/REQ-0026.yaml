@@ -8,13 +8,17 @@ description: >-
   included. Its head has the breadcrumb Rules, the scope control of REQ-0055,
   the period control of 30, 90 or 400 days and the age with Refresh under
   REQ-0066. A verdict follows: "N rules in M Rule Sets." counts the rules and
-  sets that are not archived, followed by "X failed at least once in the last
-  D days, Y never did, Z could not run at least once." from the rule
-  effectiveness report (CON-0028) for the scope and period. A rule counts once
-  however many versions and execution points the report names; a rule that
-  failed counts as failed only, and Z counts those with an ERROR result. When
-  the report holds more entries than it returns, a sentence says that the
-  three numbers count only the rules it names. Without a registered rule the
+  sets that are not archived, followed by "Of them, X failed at least once in
+  the last D days, Y never did, Z could not run at least once." from the rule
+  effectiveness report (CON-0028) for the scope and period. X, Y and Z count
+  only those registered rules that are not archived, so they never exceed N.
+  A rule counts once however many versions and execution points the report
+  names; a rule that failed counts as failed only, and Z counts those with an
+  ERROR result. When the report holds more entries than it returns, a
+  sentence says that the three numbers count only the rules it names.
+  Identifiers that ran in the period without a registration are counted
+  apart: "K identifiers ran without being registered.", absent when there is
+  none. Without a registered rule the
   verdict says that no rule is registered yet, and without a run in the
   period that no rule ran in it.
 
@@ -46,7 +50,7 @@ description: >-
   ID and version in the same form), Kind ("check · deterministic" or
   "review · judged by a model"), Owner, In Rule Sets (links to the Rule Sets
   in its latest-version memberships), Runs, Failed, Could not run, Rate,
-  Last failed and Local reruns. Local rules, which belong to no Rule Set,
+  Last failed or could not run and Local reruns. Local rules, which belong to no Rule Set,
   appear on the page of their repository under REQ-0033 and not in this
   view. An archived rule's badge explains that no Rule Set bound by a
   repository contains it any more. An absent owner says that no owner is
@@ -57,14 +61,15 @@ description: >-
   are never added up in the browser. They count every version of a rule at
   every checkpoint the reports name: Failed counts the FAIL results, which
   are the failures less the errors, and Could not run counts the ERROR
-  results apart from them; Rate is Failed per run; Last failed is the
-  newest last failure at a checkpoint where it failed; Local reruns adds up
+  results apart from them; Rate is Failed per run; Last failed or could not
+  run is the newest last failure the reports name, a day with a FAIL or an
+  ERROR result, because the ledger's last failure covers both; Local reruns adds up
   the runs not passed of the hook friction report. A rule the reports name
   nowhere shows "No run in this period" when they returned every entry, and
   otherwise "Not among the rules the report names"; it shows no other
   number, and Local reruns shows 0 when the hook friction report returned
-  every entry. A rule without failures says "Not in this period" for Last
-  failed. While the reads run the rule says Loading…, and when they fail it
+  every entry. A rule without such a result says "Not in this period" for
+  Last failed or could not run. While the reads run the rule says Loading…, and when they fail it
   says that the reports could not be read. An identifier that ran in the
   period but that no registration names is a row of its own after the
   registered rules, marked "Not registered" without a link, kind, owner or

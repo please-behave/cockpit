@@ -13,7 +13,12 @@ import { counted } from '../line-breaks'
 import { scoped } from '../scope'
 import type { OwnerPolicies } from './overview-blocks'
 import { policyRepository } from './policy-source'
-import { type RuleReads, ruleNumbers } from './rule-numbers'
+import {
+  identityKey,
+  type RuleReads,
+  ruleNumbers,
+  unregisteredRules,
+} from './rule-numbers'
 import { assignmentListPath, policiesPath, rulePath } from './router'
 
 const sameIdentity = (left: RuleIdentity, right: RuleIdentity) =>
@@ -314,7 +319,13 @@ export const adoptionDefinition = html`<p class="muted">Used by counts the
   which every rule of it passed in full.</p>`
 
 interface VerdictInput {
-  rules: number
+  /** Every registered rule, archived ones included. */
+  rules: readonly {
+    source: string
+    path: string
+    id: string
+    archived: boolean
+  }[]
   sets: number
   period: number
   reads: RuleReads | undefined
@@ -325,10 +336,13 @@ const partial = (ranking: { total: number; entries: readonly unknown[] }) =>
 
 /** The verdict of the page: what is registered and how the rules fared in the period. */
 export function rulesVerdict({ rules, sets, period, reads }: VerdictInput) {
-  if (rules === 0) {
+  const active = new Set(
+    rules.filter((rule) => !rule.archived).map(identityKey),
+  )
+  if (active.size === 0) {
     return 'No rule is registered yet.'
   }
-  const registered = `${plural(rules, 'rule', 'rules')} in ${plural(sets, 'Rule Set', 'Rule Sets')}.`
+  const registered = `${plural(active.size, 'rule', 'rules')} in ${plural(sets, 'Rule Set', 'Rule Sets')}.`
   if (!reads) {
     return registered
   }
@@ -336,7 +350,13 @@ export function rulesVerdict({ rules, sets, period, reads }: VerdictInput) {
   if (failed.total === 0 && neverFailed.total === 0) {
     return `${registered} No rule ran in the last ${counted(period, 'days')} in this scope.`
   }
-  const numbers = [...ruleNumbers(reads).values()]
+  const unregistered = unregisteredRules(
+    reads,
+    new Set(rules.map(identityKey)),
+  ).length
+  const numbers = [...ruleNumbers(reads)]
+    .filter(([key]) => active.has(key))
+    .map(([, entry]) => entry)
   const count = (test: (entry: (typeof numbers)[number]) => boolean) =>
     numbers.filter(test).length
   const failing = count((entry) => entry.failed > 0)
@@ -346,9 +366,13 @@ export function rulesVerdict({ rules, sets, period, reads }: VerdictInput) {
   const erring = count((entry) => entry.couldNotRun > 0)
   const incomplete =
     partial(failed) || partial(neverFailed) || partial(reads.errors.failed)
-  return `${registered} ${counted(failing, 'failed')} at least once in the last ${counted(period, 'days')}, ${counted(passing, 'never did')}, ${counted(erring, 'could not run')} at least once.${
+  return `${registered} Of them, ${counted(failing, 'failed')} at least once in the last ${counted(period, 'days')}, ${counted(passing, 'never did')}, ${counted(erring, 'could not run')} at least once.${
     incomplete
       ? ' These three numbers count only the rules the report names; it holds more.'
+      : ''
+  }${
+    unregistered > 0
+      ? ` ${plural(unregistered, 'identifier', 'identifiers')} ran without being registered.`
       : ''
   }`
 }

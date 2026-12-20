@@ -1140,6 +1140,33 @@ test('shows where the version fails per repository with its latest failing run',
 })
 
 // @verifies REQ-0076.
+test('dates the newest result that failed or could not run, as the ledger does, and names the column so', async () => {
+  const { root } = await openRule(history, {
+    points: { 'pre-push': [{ runs: 2, failures: 1, errors: 1 }] },
+    failures: {
+      ...failingPlaces,
+      total: 1,
+      entries: [failingPlaces.entries[1]],
+    },
+  })
+  for (const name of ['rule-checkpoints', 'rule-repositories']) {
+    await rowsOf(root, name)
+    const table = root.querySelector<DataTable>(
+      `pb-data-table[name="${name}"]`,
+    )!
+    const column = table.columns.findIndex(({ key }) => key === 'last-failed')
+    expect(table.columns[column]?.label).toBe('Last failed or could not run')
+    const row = [...table.shadowRoot!.querySelectorAll('tbody tr')].find(
+      (candidate) =>
+        candidate.querySelector('pb-date') !== null ||
+        candidate.textContent?.includes('pre-push'),
+    )!
+    const cells = [...row.querySelectorAll('th, td')]
+    expect(cells[column]?.querySelector('pb-date')).not.toBeNull()
+  }
+})
+
+// @verifies REQ-0076.
 test('says how many repositories are shown when the ledger names fewer than failed', async () => {
   const { root } = await openRule(history, {
     ...failing,

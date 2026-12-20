@@ -689,16 +689,31 @@ const ruleReads = (
 const verdict = (input: Parameters<typeof rulesVerdict>[0]) =>
   rulesVerdict(input).replaceAll('\u00a0', ' ')
 
+/** Registered rules with the IDs given, in the source of `ruleReads`; `archived` marks the archived ones. */
+const registeredRules = (active: string[], archived: string[] = []) =>
+  [...active, ...archived].map((id) => ({
+    source: 'github.com/acme/rules',
+    path: '.',
+    id,
+    archived: archived.includes(id),
+  }))
+
 // @verifies REQ-0026.
 test('states the registered rules and how they fared in the period, in every form of the verdict', () => {
-  expect(verdict({ rules: 0, sets: 0, period: 30, reads: undefined })).toBe(
+  const five = registeredRules(['a', 'b', 'c', 'd', 'e'], ['old'])
+  expect(verdict({ rules: [], sets: 0, period: 30, reads: undefined })).toBe(
     'No rule is registered yet.',
   )
-  expect(verdict({ rules: 1, sets: 1, period: 90, reads: undefined })).toBe(
-    '1 rule in 1 Rule Set.',
-  )
   expect(
-    verdict({ rules: 5, sets: 2, period: 30, reads: ruleReads([], []) }),
+    verdict({
+      rules: registeredRules(['a']),
+      sets: 1,
+      period: 90,
+      reads: undefined,
+    }),
+  ).toBe('1 rule in 1 Rule Set.')
+  expect(
+    verdict({ rules: five, sets: 2, period: 30, reads: ruleReads([], []) }),
   ).toBe(
     '5 rules in 2 Rule Sets. No rule ran in the last 30 days in this scope.',
   )
@@ -706,7 +721,7 @@ test('states the registered rules and how they fared in the period, in every for
   // and a result that could not run is no failure.
   expect(
     verdict({
-      rules: 5,
+      rules: five,
       sets: 2,
       period: 90,
       reads: ruleReads(
@@ -718,11 +733,29 @@ test('states the registered rules and how they fared in the period, in every for
       ),
     }),
   ).toBe(
-    '5 rules in 2 Rule Sets. 1 failed at least once in the last 90 days, 1 never did, 1 could not run at least once.',
+    '5 rules in 2 Rule Sets. Of them, 1 failed at least once in the last 90 days, 1 never did, 1 could not run at least once.',
+  )
+  // Identifiers without a registration, and archived rules, are not counted among the registered rules.
+  expect(
+    verdict({
+      rules: five,
+      sets: 2,
+      period: 30,
+      reads: ruleReads(
+        [
+          { rule: 'b', errors: 0 },
+          { rule: 'x', errors: 0 },
+          { rule: 'old', errors: 0 },
+        ],
+        ['y'],
+      ),
+    }),
+  ).toBe(
+    '5 rules in 2 Rule Sets. Of them, 1 failed at least once in the last 30 days, 0 never did, 0 could not run at least once. 2 identifiers ran without being registered.',
   )
   expect(
     verdict({
-      rules: 5,
+      rules: five,
       sets: 2,
       period: 400,
       reads: ruleReads([{ rule: 'a', errors: 0 }], ['c'], {
@@ -731,7 +764,7 @@ test('states the registered rules and how they fared in the period, in every for
       }),
     }),
   ).toBe(
-    '5 rules in 2 Rule Sets. 1 failed at least once in the last 400 days, 1 never did, 0 could not run at least once. These three numbers count only the rules the report names; it holds more.',
+    '5 rules in 2 Rule Sets. Of them, 1 failed at least once in the last 400 days, 1 never did, 0 could not run at least once. These three numbers count only the rules the report names; it holds more.',
   )
 })
 
@@ -969,7 +1002,16 @@ test('shows the numbers of each rule with failures apart from results that could
   expect(cellText(designReview.cells[1]!)).toBe('review · judged by a model')
   expect(cellText(designReview.cells[5]!)).toBe('0')
   expect(Number(cellText(designReview.cells[6]!))).toBeGreaterThan(0)
-  expect(cellText(designReview.cells[8]!)).toBe('Not in this period')
+  // The ledger's last failure covers results that could not run, so a rule that only could not run shows it.
+  const designDays = entries('reviews/design').map(
+    (entry) => entry.last_failure,
+  )
+  expect(designDays.length).toBeGreaterThan(0)
+  expect(
+    designReview.cells[8]!.querySelector<HTMLElement & { value: string }>(
+      'pb-date',
+    )?.value,
+  ).toBe(designDays.sort().at(-1))
 
   const neverFailed = rowOf(rows, 'No secrets')
   expect(

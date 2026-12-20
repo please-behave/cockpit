@@ -39,6 +39,8 @@ export interface CheckpointNumbers {
   failed: number
   couldNotRun: number
   lastFailed: string | undefined
+  /** The newest day with a result that failed or could not run. */
+  lastFailure: string | undefined
 }
 
 /** Local reruns of the rule version, or how many rules the report names when it does not name this one. */
@@ -103,6 +105,7 @@ function checkpointNumbers(
     failed: days.reduce((sum, day) => sum + failedOn(day), 0),
     couldNotRun: days.reduce((sum, day) => sum + (day.errors ?? 0), 0),
     lastFailed: days.findLast((day) => failedOn(day) > 0)?.date,
+    lastFailure: days.findLast((day) => day.failures > 0)?.date,
   }
 }
 
@@ -298,7 +301,12 @@ const checkpointColumns: DataTableColumn[] = [
   { key: 'failed', label: 'Failed', share: 12, overflow: 'wrap' },
   { key: 'rate', label: 'Rate', share: 12, overflow: 'wrap' },
   { key: 'could-not-run', label: 'Could not run', share: 16, overflow: 'wrap' },
-  { key: 'last-failed', label: 'Last failed', share: 26, overflow: 'wrap' },
+  {
+    key: 'last-failed',
+    label: 'Last failed or could not run',
+    share: 26,
+    overflow: 'wrap',
+  },
 ]
 
 function checkpointRow(point: CheckpointNumbers): DataTableRow {
@@ -310,8 +318,8 @@ function checkpointRow(point: CheckpointNumbers): DataTableRow {
       formatValue(point.failed),
       point.runs > 0 ? percent(point.failed / point.runs) : 'No run',
       formatValue(point.couldNotRun),
-      point.lastFailed
-        ? reportDateMarkup(point.lastFailed)
+      point.lastFailure
+        ? reportDateMarkup(point.lastFailure)
         : 'Not in this period',
     ],
   }
@@ -386,6 +394,7 @@ export function effectivenessBlock(
     <p>${historyStart(recordedSince)} ${rerunSentence(reruns)}</p>
     <p class="muted">Failed counts FAIL results; Could not run counts the results
       that ended in an error, which are not violations. Rate is Failed per run.
+      Last failed or could not run is the newest day with either.
       Local reruns count further local runs of a commit after one that did not pass.</p>
   `
 }
@@ -394,7 +403,12 @@ const repositoryColumns: DataTableColumn[] = [
   { key: 'repository', label: 'Repository', share: 26, overflow: 'wrap' },
   { key: 'failed', label: 'Failed', share: 12, overflow: 'wrap' },
   { key: 'could-not-run', label: 'Could not run', share: 16, overflow: 'wrap' },
-  { key: 'last-failed', label: 'Last failed', share: 20, overflow: 'wrap' },
+  {
+    key: 'last-failed',
+    label: 'Last failed or could not run',
+    share: 20,
+    overflow: 'wrap',
+  },
   { key: 'run', label: 'Latest failing run', share: 26, overflow: 'wrap' },
 ]
 
