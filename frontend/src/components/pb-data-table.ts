@@ -36,21 +36,36 @@ export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
   rows: readonly Row[]
 }
 
-/** About three characters plus the cell padding. */
-const truncatingMinimumWidth = 48
+/**
+ * What a column holds besides text, from which the table derives its readable minimum width, with
+ * the cell padding: a date in full such as "30 September 2026" on one line, a number of up to six
+ * digits, a status pill with its icon such as "Not recorded", or a short identifier such as a commit
+ * of seven characters or a version.
+ */
+export type ColumnContent = 'date' | 'number' | 'status' | 'identifier'
+
+const contentMinimumWidths: Record<ColumnContent, number> = {
+  date: 160,
+  number: 64,
+  status: 112,
+  identifier: 88,
+}
+
+/** About nine characters of text plus the cell padding, so a cut header or value still reads as a word. */
+const truncatingMinimumWidth = 96
 
 /** About twelve characters plus the cell padding, so a wrapping value breaks at word or path boundaries. */
 const wrappingMinimumWidth = 120
 
-/** The longest date in full, such as "30 September 2026", plus the cell padding, so a date stays on one line. */
-const fullDateMinimumWidth = 160
-
 function minimumWidthOf(column: DataTableColumn<never>) {
-  if (column.fullDate) {
-    return fullDateMinimumWidth
+  if (column.overflow === 'wrap') {
+    return Math.max(
+      wrappingMinimumWidth,
+      column.holds ? contentMinimumWidths[column.holds] : 0,
+    )
   }
-  return column.overflow === 'wrap'
-    ? wrappingMinimumWidth
+  return column.holds
+    ? contentMinimumWidths[column.holds]
     : truncatingMinimumWidth
 }
 
@@ -60,8 +75,8 @@ export interface DataTableColumn<Row extends DataTableRow = DataTableRow> {
   share: number
   /** Ends overflowing text in an ellipsis (default) or lets it continue on the next line. */
   overflow?: 'truncate' | 'wrap'
-  /** Holds a date in full: the column never narrows below the width that keeps that date on one line. */
-  fullDate?: boolean
+  /** What the column holds besides text; the table derives the column's minimum width from it. */
+  holds?: ColumnContent
   /** Optional CSS part name for the column header and cells, for the typography of their content. */
   part?: string
   /** Only opt in when the table contains the complete data set. */
@@ -240,6 +255,22 @@ export class DataTable<
         outline-offset: calc(-1 * var(--focus-offset));
       }
 
+      /* While the table scrolls inside its region, the first column stays in view. */
+      /* Without a z-index of their own body cells stay below the header pinned over the rows. */
+      :is(thead, tbody) > tr > :first-child:not([scope='rowgroup']) {
+        position: sticky;
+        inset-inline-start: 0;
+      }
+
+      /* Sticky positioning stacks the cell, so lift it to keep its divider above the next header. */
+      thead > tr > :first-child {
+        z-index: 1;
+      }
+
+      tbody > tr > :first-child:not([scope='rowgroup']) {
+        background: var(--surface);
+      }
+
       .scroll:focus-visible {
         outline: var(--focus-ring);
         outline-offset: calc(-1 * var(--focus-offset));
@@ -359,6 +390,8 @@ export class DataTable<
   private resizeObserver?: ResizeObserver
   private regionObserver?: ResizeObserver
   private readonly widthSheet = new CSSStyleSheet()
+  /** Whether the minimums of the columns exceed the region, so the table scrolls inside it. */
+  private scrollsSideways = false
   private proportions: number[] = []
   private proportionsName = ''
   private dragBase: number[] = []
@@ -585,6 +618,7 @@ export class DataTable<
     const total = minimums.reduce((sum, width) => sum + width, 0)
     const effective = squeezed ?? minimums.map((width) => width / total)
     const scrolls = squeezed === null
+    this.scrollsSideways = scrolls
     this.widthSheet.replaceSync(
       [
         `table { --table-minimum-width: ${scrolls ? total : 0}px }`,
@@ -727,7 +761,9 @@ export class DataTable<
           )}</tr>`,
       )
     return html`
-      <div class="scroll" role="region" aria-labelledby="caption" tabindex="0"
+      <span id="scroll-note" hidden>scrolls sideways</span>
+      <div class="scroll" role="region"
+        aria-labelledby=${this.scrollsSideways ? 'caption scroll-note' : 'caption'} tabindex="0"
         @scroll=${this.rememberScroll} @focusin=${this.revealFocus}>
         <table>
           <caption id="caption" class=${this.hideCaption ? 'assistive' : nothing}>${this.label}</caption>
@@ -741,6 +777,7 @@ export class DataTable<
                   : html`${label}${direction ? html` <pb-icon name=${`sort-${direction}`}></pb-icon>` : nothing}`
                 return html`
                   <th scope="col" class=${cellClass(column, index)} part=${part ?? nothing}
+                    data-minimum=${minimumWidthOf(column)}
                     aria-sort=${direction ?? nothing}><div class="header-label">${content}</div>${this.divider(columns, index)}</th>`
               })}</tr>
           </thead>

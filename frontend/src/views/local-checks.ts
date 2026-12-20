@@ -91,10 +91,10 @@ function historyStart(
 
 const pointColumns: DataTableColumn[] = [
   { label: 'Checkpoint', share: 24, overflow: 'wrap' },
-  { label: 'Commits with runs', share: 19 },
-  { label: 'With more than one run', share: 21 },
-  { label: 'Runs per commit', share: 18 },
-  { label: 'Share with repeats', share: 18 },
+  { label: 'Commits with runs', share: 19, holds: 'number' },
+  { label: 'With more than one run', share: 21, holds: 'number' },
+  { label: 'Runs per commit', share: 18, holds: 'number' },
+  { label: 'Share with repeats', share: 18, holds: 'number' },
 ]
 
 function pointRows(points: readonly HookFrictionPoint[]): DataTableRow[] {
@@ -113,8 +113,13 @@ function pointRows(points: readonly HookFrictionPoint[]): DataTableRow[] {
 const senderColumns: DataTableColumn[] = [
   { label: 'Reporter', share: 34, overflow: 'wrap' },
   { label: 'Agent', share: 30, overflow: 'wrap' },
-  { label: 'Checked commits', share: 18 },
-  { label: 'Share with local runs', share: 18, sorted: 'ascending' },
+  { label: 'Checked commits', share: 18, holds: 'number' },
+  {
+    label: 'Share with local runs',
+    share: 18,
+    holds: 'number',
+    sorted: 'ascending',
+  },
 ]
 
 /** States how many entries a ranking shows of how many there are. */

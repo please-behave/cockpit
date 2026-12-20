@@ -19,7 +19,7 @@ const notRecorded = 'Not recorded for this day'
 const columns: DataTableColumn[] = [
   { label: 'Rule Set', share: 18, overflow: 'wrap' },
   { label: 'Outcome', share: 20, overflow: 'wrap' },
-  { label: 'Required since', share: 14, fullDate: true },
+  { label: 'Required since', share: 14, holds: 'date' },
   { label: 'Policy', share: 20, overflow: 'wrap' },
   { label: 'Waiver', share: 28, overflow: 'wrap' },
 ]

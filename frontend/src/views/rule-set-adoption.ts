@@ -210,12 +210,14 @@ export const ruleSetColumns: DataTableColumn<SetMeasures>[] = [
     key: 'used-by',
     label: 'Used by',
     share: 9,
+    holds: 'number',
     compare: (a, b) => a.usedBy - b.usedBy,
   },
   {
     key: 'met-by',
     label: 'Met by',
     share: 9,
+    holds: 'number',
     compare: (a, b) => a.metBy - b.metBy,
   },
   {

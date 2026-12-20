@@ -1,6 +1,7 @@
 import { html } from 'lit'
 import type { Deployment, ReleaseVerdict } from '../api/client'
 import type {
+  ColumnContent,
   DataTableColumn,
   DataTableGroup,
   DataTableOrder,
@@ -62,7 +63,7 @@ function column(
   label: string,
   share: number,
   compare: (a: Deployment, b: Deployment) => number,
-  filterKey?: string,
+  { filterKey, holds }: { filterKey?: string; holds?: ColumnContent } = {},
 ): DataTableColumn<DeploymentRow> {
   return {
     key,
@@ -70,6 +71,7 @@ function column(
     share,
     compare: (a, b) => compare(a.entry, b.entry),
     ...(filterKey ? { filterKey } : {}),
+    ...(holds ? { holds } : {}),
   }
 }
 
@@ -79,23 +81,28 @@ export const deploymentColumns: DataTableColumn<DeploymentRow>[] = [
     'Target',
     16,
     (a, b) => targetLabel(a.target).localeCompare(targetLabel(b.target)),
-    'target',
+    { filterKey: 'target' },
   ),
   column(
     'repository',
     'Repository',
     18,
     (a, b) => a.repository.localeCompare(b.repository),
-    'repository',
+    { filterKey: 'repository' },
   ),
-  column('release', 'Release', 12, (a, b) =>
-    (a.version ?? a.reported_commit ?? '').localeCompare(
-      b.version ?? b.reported_commit ?? '',
-      undefined,
-      { numeric: true },
-    ),
+  column(
+    'release',
+    'Release',
+    12,
+    (a, b) =>
+      (a.version ?? a.reported_commit ?? '').localeCompare(
+        b.version ?? b.reported_commit ?? '',
+        undefined,
+        { numeric: true },
+      ),
+    { holds: 'identifier' },
   ),
-  column('check', 'Check', 11, compareEvidence),
+  column('check', 'Check', 11, compareEvidence, { holds: 'status' }),
   {
     key: 'evidenced',
     label: 'Evidenced',
@@ -117,7 +124,7 @@ export const deploymentColumns: DataTableColumn<DeploymentRow>[] = [
     (a, b) =>
       a.sender.localeCompare(b.sender) ||
       compareAuthMethods(a.auth_method, b.auth_method),
-    'reported-by',
+    { filterKey: 'reported-by' },
   ),
   column('state', 'State', 14, (a, b) =>
     stateLabels[stateOf(a)].localeCompare(stateLabels[stateOf(b)]),

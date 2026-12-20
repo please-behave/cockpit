@@ -18,7 +18,8 @@ const columns = [
   ['header', 'Header'],
   ['toolbar', 'Toolbar'],
   ['wrapped', 'Wrapped'],
-  ['overflow', 'Overflow'],
+  ['pageOverflow', 'Page overflow'],
+  ['regionScroll', 'Table scroll'],
 ]
 const table = document.querySelector('#measurements')
 const views = document.querySelector('#views')

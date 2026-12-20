@@ -40,7 +40,7 @@ const classColumns: DataTableColumn[] = [
   { label: 'Class', share: 16, overflow: 'wrap' },
   { label: 'Type', share: 16, overflow: 'wrap' },
   { label: 'Definition', share: 30, overflow: 'wrap' },
-  { label: 'Repositories', share: 14 },
+  { label: 'Repositories', share: 14, holds: 'number' },
   { label: 'Note', share: 24, overflow: 'wrap' },
 ]
 

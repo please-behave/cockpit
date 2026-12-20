@@ -72,11 +72,13 @@ const runColumns: DataTableColumn<RunRow>[] = [
   {
     label: 'Result',
     share: 16,
+    holds: 'status',
     compare: (a, b) => a.run.overall.localeCompare(b.run.overall),
   },
   {
     label: 'Rules not passed',
     share: 18,
+    holds: 'number',
     compare: (a, b) => notPassed(a.run) - notPassed(b.run),
   },
   {

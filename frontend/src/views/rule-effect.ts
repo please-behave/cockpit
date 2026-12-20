@@ -298,16 +298,28 @@ export function ruleVerdict(
 
 const checkpointColumns: DataTableColumn[] = [
   { key: 'checkpoint', label: 'Checkpoint', share: 22, overflow: 'wrap' },
-  { key: 'runs', label: 'Runs', share: 12, overflow: 'wrap' },
-  { key: 'failed', label: 'Failed', share: 12, overflow: 'wrap' },
-  { key: 'rate', label: 'Rate', share: 12, overflow: 'wrap' },
-  { key: 'could-not-run', label: 'Could not run', share: 16, overflow: 'wrap' },
+  { key: 'runs', label: 'Runs', share: 12, holds: 'number', overflow: 'wrap' },
+  {
+    key: 'failed',
+    label: 'Failed',
+    share: 12,
+    holds: 'number',
+    overflow: 'wrap',
+  },
+  { key: 'rate', label: 'Rate', share: 12, holds: 'number', overflow: 'wrap' },
+  {
+    key: 'could-not-run',
+    label: 'Could not run',
+    share: 16,
+    holds: 'number',
+    overflow: 'wrap',
+  },
   {
     key: 'last-failed',
     label: 'Last failed or could not run',
     share: 26,
     overflow: 'wrap',
-    fullDate: true,
+    holds: 'date',
   },
 ]
 
@@ -403,14 +415,26 @@ export function effectivenessBlock(
 
 const repositoryColumns: DataTableColumn[] = [
   { key: 'repository', label: 'Repository', share: 26, overflow: 'wrap' },
-  { key: 'failed', label: 'Failed', share: 12, overflow: 'wrap' },
-  { key: 'could-not-run', label: 'Could not run', share: 16, overflow: 'wrap' },
+  {
+    key: 'failed',
+    label: 'Failed',
+    share: 12,
+    holds: 'number',
+    overflow: 'wrap',
+  },
+  {
+    key: 'could-not-run',
+    label: 'Could not run',
+    share: 16,
+    holds: 'number',
+    overflow: 'wrap',
+  },
   {
     key: 'last-failed',
     label: 'Last failed or could not run',
     share: 20,
     overflow: 'wrap',
-    fullDate: true,
+    holds: 'date',
   },
   { key: 'run', label: 'Failing runs', share: 26, overflow: 'wrap' },
 ]

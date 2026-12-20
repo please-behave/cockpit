@@ -19,8 +19,8 @@ const dayLength = 24 * 60 * 60_000
 
 const runColumns = [
   { label: 'Reported', share: 14 },
-  { label: 'Commit', share: 12 },
-  { label: 'Result', share: 10 },
+  { label: 'Commit', share: 12, holds: 'identifier' },
+  { label: 'Result', share: 10, holds: 'status' },
   { label: 'Checkpoint', share: 22, overflow: 'wrap' },
   { label: 'Reported by', share: 22 },
   { label: 'Variant', share: 20 },
@@ -82,11 +82,13 @@ const pointColumns: DataTableColumn<PointRow>[] = [
   {
     label: 'Result',
     share: 14,
+    holds: 'status',
     compare: (a, b) => a.summary.overall.localeCompare(b.summary.overall),
   },
   {
     label: 'Commit',
     share: 14,
+    holds: 'identifier',
     compare: (a, b) =>
       (attestationCommit(a.summary) ?? '').localeCompare(
         attestationCommit(b.summary) ?? '',

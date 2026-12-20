@@ -44,11 +44,13 @@ export const runResultColumns: DataTableColumn<ResultRow>[] = [
   {
     label: 'Result',
     share: 14,
+    holds: 'status',
     compare: (a, b) => a.result.status.localeCompare(b.result.status),
   },
   {
     label: 'Verification',
     share: 26,
+    holds: 'status',
     overflow: 'wrap',
     compare: (a, b) =>
       a.result.verification.status.localeCompare(b.result.verification.status),

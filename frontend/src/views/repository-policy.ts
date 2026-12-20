@@ -23,22 +23,22 @@ type LatestCheck = NonNullable<RepositoryPolicy['latest_check']>
 const requiredColumns: DataTableColumn[] = [
   { label: 'Rule Set', share: 16, overflow: 'wrap' },
   { label: 'Reason', share: 38, overflow: 'wrap' },
-  { label: 'Open since', share: 12, fullDate: true },
-  { label: 'Required since', share: 12, fullDate: true },
+  { label: 'Open since', share: 12, holds: 'date' },
+  { label: 'Required since', share: 12, holds: 'date' },
   { label: 'Source', share: 22, overflow: 'wrap' },
 ]
 
 const metColumns: DataTableColumn[] = [
   { label: 'Rule Set', share: 16, overflow: 'wrap' },
   { label: 'Reason', share: 38, overflow: 'wrap' },
-  { label: 'Met since', share: 12, fullDate: true },
-  { label: 'Required since', share: 12, fullDate: true },
+  { label: 'Met since', share: 12, holds: 'date' },
+  { label: 'Required since', share: 12, holds: 'date' },
   { label: 'Source', share: 22, overflow: 'wrap' },
 ]
 
 const upcomingColumns: DataTableColumn[] = [
   { label: 'Rule Set', share: 40, overflow: 'wrap' },
-  { label: 'Required from', share: 20, fullDate: true },
+  { label: 'Required from', share: 20, holds: 'date' },
   { label: 'Ready', share: 40, overflow: 'wrap' },
 ]
 

@@ -193,8 +193,8 @@ export class IntervalTimeline extends ChartElement {
     const columns: DataTableColumn[] = [
       { label: this.labelHeading, share: 32 },
       { label: 'State', share: 20, overflow: 'wrap' },
-      { label: 'From', share: 16, overflow: 'wrap', fullDate: true },
-      { label: 'Ended', share: 16, overflow: 'wrap', fullDate: true },
+      { label: 'From', share: 16, overflow: 'wrap', holds: 'date' },
+      { label: 'Ended', share: 16, overflow: 'wrap', holds: 'date' },
       { label: 'Kind', share: 16 },
     ]
     const rows: DataTableRow[] = this.rows.flatMap((row) => {

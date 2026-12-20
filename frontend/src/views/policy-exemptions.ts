@@ -50,7 +50,7 @@ const columns: DataTableColumn[] = [
   { label: 'Repository', share: 24, overflow: 'wrap' },
   { label: 'Exemption', share: 20, overflow: 'wrap' },
   { label: 'Reason', share: 34, overflow: 'wrap' },
-  { label: 'When', share: 22, overflow: 'wrap', fullDate: true },
+  { label: 'When', share: 22, overflow: 'wrap', holds: 'date' },
 ]
 
 const repositoryLink = (repository: string, withHost = false) =>

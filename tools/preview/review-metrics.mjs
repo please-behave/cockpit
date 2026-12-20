@@ -189,10 +189,15 @@ function verdictGaps(document) {
   }).length
 }
 
-/** Largest horizontal scroll distance in the page or any nested scroll region. */
-function horizontalOverflow(document, styleFor) {
+/** How far the page itself scrolls sideways; a table that scrolls inside its own region does not count. */
+function pageOverflow(document) {
   const page = document.documentElement
-  let overflow = Math.max(0, page.scrollWidth - page.clientWidth)
+  return Math.max(0, page.scrollWidth - page.clientWidth)
+}
+
+/** Largest horizontal scroll distance of a scroll region inside the page, such as a wide table. */
+function regionScroll(document, styleFor) {
+  let overflow = 0
   for (const element of queryDeep(document.body, '*')) {
     if (!element.clientWidth) {
       continue
@@ -305,9 +310,19 @@ function verticalDefects(rows) {
 function measureTables(document) {
   return queryDeep(document.body, 'pb-data-table').map((element) => {
     const root = element.shadowRoot
-    const columnWidths = [...(root?.querySelectorAll('thead th') ?? [])].map(
-      (cell) => round(cell.getBoundingClientRect().width),
+    const headers = [...(root?.querySelectorAll('thead th') ?? [])]
+    const columnWidths = headers.map((cell) =>
+      round(cell.getBoundingClientRect().width),
     )
+    // A table in a closed disclosure is skipped by the browser and sizes its columns only once opened.
+    const rendered = element.checkVisibility?.() !== false
+    const belowMinimum = headers.filter((cell) => {
+      if (!rendered) {
+        return false
+      }
+      const { width } = cell.getBoundingClientRect()
+      return width > 0 && width < Number(cell.dataset.minimum ?? 0) - 1
+    }).length
     const bodyRows = [...(root?.querySelectorAll('tbody tr') ?? [])]
     const tallest = bodyRows.reduce(
       (height, row) => Math.max(height, row.getBoundingClientRect().height),
@@ -317,6 +332,7 @@ function measureTables(document) {
     return {
       label: root?.querySelector('caption')?.textContent.trim() ?? '',
       columns: columnWidths,
+      belowMinimum,
       maxRowHeight: round(tallest),
       rows: verticalDefects(bodyRows),
       dividers,
@@ -362,7 +378,8 @@ export function measure(document, entries, root) {
     headline: headlineHeight(root),
     height: page.scrollHeight,
     wrapped: rendered.filter((entry) => wraps(entry, styleFor)).length,
-    overflow: horizontalOverflow(document, styleFor),
+    pageOverflow: pageOverflow(document),
+    regionScroll: regionScroll(document, styleFor),
     brokenValues: brokenValues(document, styleFor),
     verdictGaps: verdictGaps(document),
     tables: measureTables(document),
@@ -384,6 +401,7 @@ export function failures(measurements, unexpectedMessages = []) {
     headline,
     brokenValues: split = [],
     verdictGaps: gaps = 0,
+    pageOverflow: pageScroll = 0,
     tables = [],
   } of measurements) {
     const add = (reason) => problems.push({ view, width, theme, reason })
@@ -400,6 +418,9 @@ export function failures(measurements, unexpectedMessages = []) {
         `${split.length} values broken across lines, for example ${[...new Set(split)].slice(0, 3).join(' | ')}`,
       )
     }
+    if (pageScroll > 0) {
+      add(`page scrolls sideways by ${pageScroll} px`)
+    }
     if (gaps > 0) {
       add(
         `${gaps} linked numbers in the verdict with a gap before the next word`,
@@ -412,7 +433,12 @@ export function failures(measurements, unexpectedMessages = []) {
 
 function tableFailures(tables) {
   const reasons = []
-  for (const { label, dividers, rows } of tables) {
+  for (const { label, dividers, rows, belowMinimum } of tables) {
+    if (belowMinimum > 0) {
+      reasons.push(
+        `${belowMinimum} columns narrower than their minimum in table ${label}`,
+      )
+    }
     if (rows?.overflowing > 0) {
       reasons.push(
         `${rows.overflowing} rows with content outside the row in table ${label}`,

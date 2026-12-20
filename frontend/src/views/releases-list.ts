@@ -5,6 +5,7 @@ import type {
   ReleaseVerdict,
 } from '../api/client'
 import type {
+  ColumnContent,
   DataTableColumn,
   DataTableOrder,
   DataTableRow,
@@ -48,9 +49,16 @@ function column(
   label: string,
   share: number,
   compare: (a: ReleaseRow, b: ReleaseRow) => number,
-  filterKey?: string,
+  { filterKey, holds }: { filterKey?: string; holds?: ColumnContent } = {},
 ): DataTableColumn<ReleaseRow> {
-  return { key, label, share, compare, ...(filterKey ? { filterKey } : {}) }
+  return {
+    key,
+    label,
+    share,
+    compare,
+    ...(filterKey ? { filterKey } : {}),
+    ...(holds ? { holds } : {}),
+  }
 }
 
 const checkOrder: readonly Check[] = ['FAIL', 'ERROR', 'none', 'PASS']
@@ -60,17 +68,22 @@ const verdictRank = ({ verdict }: ListedRelease) =>
 
 /** Every column the list can show; Check and Evidenced only where their read returns them. */
 export const releaseColumns: DataTableColumn<ReleaseRow>[] = [
-  column('release', 'Release', 13, (a, b) =>
-    a.entry.version.localeCompare(b.entry.version, undefined, {
-      numeric: true,
-    }),
+  column(
+    'release',
+    'Release',
+    13,
+    (a, b) =>
+      a.entry.version.localeCompare(b.entry.version, undefined, {
+        numeric: true,
+      }),
+    { holds: 'identifier' },
   ),
   column(
     'repository',
     'Repository',
     17,
     (a, b) => a.entry.repository.localeCompare(b.entry.repository),
-    'repository',
+    { filterKey: 'repository' },
   ),
   column(
     'released',
@@ -85,6 +98,7 @@ export const releaseColumns: DataTableColumn<ReleaseRow>[] = [
     (a, b) =>
       checkOrder.indexOf(checkOf(a.entry)) -
       checkOrder.indexOf(checkOf(b.entry)),
+    { holds: 'status' },
   ),
   column(
     'evidenced',
@@ -92,8 +106,12 @@ export const releaseColumns: DataTableColumn<ReleaseRow>[] = [
     11,
     (a, b) => verdictRank(a.entry) - verdictRank(b.entry),
   ),
-  column('commit', 'Commit', 9, (a, b) =>
-    a.entry.commit.localeCompare(b.entry.commit),
+  column(
+    'commit',
+    'Commit',
+    9,
+    (a, b) => a.entry.commit.localeCompare(b.entry.commit),
+    { holds: 'identifier' },
   ),
   column(
     'reported-by',
@@ -102,7 +120,7 @@ export const releaseColumns: DataTableColumn<ReleaseRow>[] = [
     (a, b) =>
       a.entry.sender.localeCompare(b.entry.sender) ||
       compareAuthMethods(a.entry.auth_method, b.entry.auth_method),
-    'reported-by',
+    { filterKey: 'reported-by' },
   ),
   column('where', 'Where it runs', 14, (a, b) =>
     a.places

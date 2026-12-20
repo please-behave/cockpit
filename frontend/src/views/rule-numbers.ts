@@ -390,6 +390,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
     key: 'runs',
     label: 'Runs',
     share: 8,
+    holds: 'number',
     overflow: 'wrap',
     compare: byNumber((row) => row.numbers?.runs),
   },
@@ -397,6 +398,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
     key: 'failed',
     label: 'Failed',
     share: 6,
+    holds: 'number',
     overflow: 'wrap',
     compare: byNumber((row) => row.numbers?.failed),
   },
@@ -404,6 +406,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
     key: 'could-not-run',
     label: 'Could not run',
     share: 7,
+    holds: 'number',
     overflow: 'wrap',
     compare: byNumber((row) => row.numbers?.couldNotRun),
   },
@@ -411,6 +414,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
     key: 'rate',
     label: 'Rate',
     share: 6,
+    holds: 'number',
     compare: byNumber((row) =>
       row.numbers ? row.numbers.failed / row.numbers.runs : undefined,
     ),
@@ -420,7 +424,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
     label: 'Last failed or could not run',
     share: 12,
     overflow: 'wrap',
-    fullDate: true,
+    holds: 'date',
     compare: (a, b) =>
       (a.numbers?.lastFailure ?? '').localeCompare(
         b.numbers?.lastFailure ?? '',
@@ -430,6 +434,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
     key: 'reruns',
     label: 'Local reruns',
     share: 8,
+    holds: 'number',
     overflow: 'wrap',
     compare: byNumber((row) => row.reruns),
   },

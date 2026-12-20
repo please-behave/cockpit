@@ -368,7 +368,7 @@ test('moves one boundary by pointer and key without changing the table width and
 
   divider.dispatchEvent(new PointerEvent('pointermove', { clientX: 900 }))
   await table.updateComplete
-  expect(proportionRules(table)).toMatch(/column-1 \{ inline-size: 4\.8%/u)
+  expect(proportionRules(table)).toMatch(/column-1 \{ inline-size: 9\.6%/u)
   divider.dispatchEvent(new PointerEvent('pointerup', { clientX: 900 }))
   expect(
     JSON.parse(window.localStorage.getItem('cockpit-columns-sample')!),
@@ -379,7 +379,7 @@ test('moves one boundary by pointer and key without changing the table width and
   )
   await table.updateComplete
   await divider.updateComplete
-  expect(divider.getAttribute('aria-valuenow')).toBe('74')
+  expect(divider.getAttribute('aria-valuenow')).toBe('69')
   const stored = JSON.parse(
     window.localStorage.getItem('cockpit-columns-sample')!,
   )
@@ -437,7 +437,7 @@ function wrappingTable() {
 }
 
 // @verifies REQ-0018.
-test('stops a divider at about twelve characters for a wrapping column and at three for a truncating one', async () => {
+test('stops a divider at about twelve characters for a wrapping column and at about nine for a truncating one', async () => {
   window.localStorage.clear()
   const table = wrappingTable()
   document.body.append(table)
@@ -463,8 +463,8 @@ test('stops a divider at about twelve characters for a wrapping column and at th
   )
   second!.dispatchEvent(new PointerEvent('pointermove', { clientX: 1500 }))
   await table.updateComplete
-  expect(proportionRules(table)).toMatch(/column-2 \{ inline-size: 4\.8%/u)
-  expect(proportionRules(table)).toMatch(/column-1 \{ inline-size: 27\.2%/u)
+  expect(proportionRules(table)).toMatch(/column-2 \{ inline-size: 9\.6%/u)
+  expect(proportionRules(table)).toMatch(/column-1 \{ inline-size: 22\.4%/u)
   vi.restoreAllMocks()
   window.localStorage.clear()
 })
@@ -475,8 +475,8 @@ test('stops a divider where a column that holds a date in full keeps that date o
   const table = named()
   table.columns = [
     { label: 'Name', share: 50 },
-    { label: 'Required since', share: 30, fullDate: true },
-    { label: 'Notes', share: 20, overflow: 'wrap', fullDate: true },
+    { label: 'Required since', share: 30, holds: 'date' },
+    { label: 'Notes', share: 20, overflow: 'wrap', holds: 'date' },
   ]
   table.rows = [{ key: 'a', cells: ['A', '30 September 2026', 'C'] }]
   document.body.append(table)
@@ -511,5 +511,66 @@ test('falls back to the defaults when stored proportions undercut the minimum of
   await table.updateComplete
   expect(proportionRules(table)).toMatch(/column-1 \{ inline-size: 30%/u)
   vi.restoreAllMocks()
+  window.localStorage.clear()
+})
+
+// @verifies REQ-0018.
+test('derives each minimum from what the column holds and scrolls inside its region, saying so, where they do not fit', async () => {
+  const observers: (() => void)[] = []
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        observers.push(callback)
+      }
+      observe() {}
+      disconnect() {}
+    },
+  )
+  window.localStorage.clear()
+  const table = named()
+  table.columns = [
+    { label: 'Name', share: 30 },
+    { label: 'Since', share: 20, holds: 'date' },
+    { label: 'Runs', share: 10, holds: 'number' },
+    { label: 'Result', share: 15, holds: 'status' },
+    { label: 'Commit', share: 10, holds: 'identifier' },
+    { label: 'Notes', share: 15, overflow: 'wrap' },
+  ]
+  table.rows = [
+    {
+      key: 'a',
+      cells: ['A', '30 September 2026', '12', 'PASS', 'abcdef0', 'Note'],
+    },
+  ]
+  document.body.append(table)
+  await table.updateComplete
+  const region = table.shadowRoot!.querySelector<HTMLElement>('.scroll')!
+  const resize = (width: number) => {
+    Object.defineProperty(region, 'clientWidth', {
+      value: width,
+      configurable: true,
+    })
+    for (const observe of observers) {
+      observe()
+    }
+  }
+
+  resize(320)
+  await vi.waitFor(() =>
+    expect(proportionRules(table)).toContain('--table-minimum-width: 640px'),
+  )
+  expect(region.getAttribute('aria-labelledby')).toBe('caption scroll-note')
+  expect(table.shadowRoot!.getElementById('scroll-note')?.textContent).toBe(
+    'scrolls sideways',
+  )
+  expect(region.tabIndex).toBe(0)
+
+  resize(1000)
+  await vi.waitFor(() =>
+    expect(region.getAttribute('aria-labelledby')).toBe('caption'),
+  )
+  expect(proportionRules(table)).toContain('--table-minimum-width: 0px')
+  vi.unstubAllGlobals()
   window.localStorage.clear()
 })

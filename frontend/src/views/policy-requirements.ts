@@ -210,7 +210,7 @@ const requiredColumns: DataTableColumn[] = [
   { label: 'Requirement', share: 22, overflow: 'wrap' },
   { label: 'Policy', share: 14, overflow: 'wrap' },
   { label: 'Applies to', share: 18, overflow: 'wrap' },
-  { label: 'Required since', share: 14, overflow: 'wrap', fullDate: true },
+  { label: 'Required since', share: 14, overflow: 'wrap', holds: 'date' },
   { label: 'Met', share: 8 },
   { label: 'Not met or waived', share: 24, overflow: 'wrap' },
 ]
@@ -286,7 +286,7 @@ const upcomingColumns: DataTableColumn[] = [
   { label: 'Requirement', share: 24, overflow: 'wrap' },
   { label: 'Policy', share: 16, overflow: 'wrap' },
   { label: 'Applies to', share: 20, overflow: 'wrap' },
-  { label: 'Required from', share: 20, overflow: 'wrap', fullDate: true },
+  { label: 'Required from', share: 20, overflow: 'wrap', holds: 'date' },
   { label: 'Readiness', share: 20, overflow: 'wrap' },
 ]
 

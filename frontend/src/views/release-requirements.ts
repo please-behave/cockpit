@@ -123,14 +123,14 @@ const outcomeColumns: DataTableColumn<RequirementRow>[] = [
   { label: 'Rule Set', share: 22, overflow: 'wrap' },
   { label: 'Outcome for this commit', share: 34, overflow: 'wrap' },
   { label: 'Policy and class', share: 28, overflow: 'wrap' },
-  { label: 'Required since', share: 16, fullDate: true },
+  { label: 'Required since', share: 16, holds: 'date' },
 ]
 
 const requiredColumns: DataTableColumn<RequirementRow>[] = [
   { label: 'Rule Set', share: 22, overflow: 'wrap' },
   { label: 'Waiver', share: 34, overflow: 'wrap' },
   { label: 'Policy and class', share: 28, overflow: 'wrap' },
-  { label: 'Required since', share: 16, fullDate: true },
+  { label: 'Required since', share: 16, holds: 'date' },
 ]
 
 function classesOf(report: PointInTimeReport, required: DaySet) {

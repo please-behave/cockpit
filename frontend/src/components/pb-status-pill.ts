@@ -61,6 +61,12 @@ export class StatusPill extends LitElement {
       .error { color: var(--status-error); }
       .warning { color: var(--status-warning); }
       .not-run { color: var(--status-not-run); }
+      /* A status the cockpit does not know keeps its reported value, which may be too long for one line. */
+      .unknown > span {
+        min-inline-size: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
       .allowed { color: var(--status-allowed); }
     }
   `

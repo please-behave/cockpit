@@ -98,8 +98,8 @@ function exemptionColumns(names: boolean): DataTableColumn[] {
   return [
     { label: 'Repository', share: names ? 22 : 26, overflow: 'wrap' },
     { label: 'Kind', share: 14, overflow: 'wrap' },
-    { label: 'From', share: 17, overflow: 'wrap', fullDate: true },
-    { label: 'Until', share: 17, overflow: 'wrap', fullDate: true },
+    { label: 'From', share: 17, overflow: 'wrap', holds: 'date' },
+    { label: 'Until', share: 17, overflow: 'wrap', holds: 'date' },
     { label: 'Reason', share: names ? 20 : 26, overflow: 'wrap' },
     ...(names
       ? [{ label: 'Set by', share: 10, overflow: 'wrap' } as const]
@@ -162,7 +162,7 @@ export type StatementReleases = ReleasesReport
 
 const releaseColumns: DataTableColumn[] = [
   { label: 'Release', share: 40, overflow: 'wrap' },
-  { label: 'Released', share: 28, overflow: 'wrap', fullDate: true },
+  { label: 'Released', share: 28, overflow: 'wrap', holds: 'date' },
   { label: 'Evidenced', share: 32, overflow: 'wrap' },
 ]
 
@@ -198,9 +198,9 @@ export function releasesContent(report: StatementReleases): TemplateResult {
 const ruleColumns: DataTableColumn[] = [
   { label: 'Rule', share: 34, overflow: 'wrap' },
   { label: 'Checkpoint', share: 18, overflow: 'wrap' },
-  { label: 'Runs', share: 14 },
-  { label: 'Failed', share: 16 },
-  { label: 'Could not run', share: 18 },
+  { label: 'Runs', share: 14, holds: 'number' },
+  { label: 'Failed', share: 16, holds: 'number' },
+  { label: 'Could not run', share: 18, holds: 'number' },
 ]
 
 /** Section 8: the rules with runs, those that failed and those that could not run, with the limit of the ranking. */

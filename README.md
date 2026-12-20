@@ -102,8 +102,9 @@ ago, and their policy scope holds more violations than a report's timeline and t
 Open `/preview/review` to see every fixture view in light and dark at widths of
 1440, 1024, 640 and 320 CSS pixels. The measurements table reports how many
 entries fit in the initial 900-pixel viewport, header and toolbar heights,
-how many rendered entries have wrapped text, and the largest horizontal scroll
-distance in the page or any nested scroll region. Each view lists the entries
+how many rendered entries have wrapped text, how far the page itself scrolls
+sideways (Page overflow) and the largest sideways scroll of a region inside it,
+such as a wide table (Table scroll). Each view lists the entries
 it counts. The sheet measures a frame until two measurements two animation
 frames apart agree, so the numbers do not depend on how busy the browser is; a
 frame whose layout does not settle is listed as failed instead. The sheet
@@ -122,15 +123,16 @@ When the batch is complete, the page sets `data-review-ready="true"` on `<html>`
 fills `<script type="application/json" id="measurements-json">` with every
 measured number: one entry per view, width and theme with the table metrics,
 the height of the whole page and of the page header (the headline row of a
-view, else its heading), the width of each data table column and its tallest row, how many of
+view, else its heading), the width of each data table column, how many columns are narrower
+than their minimum and its tallest row, how many of
 its column dividers do not answer a pointer on both sides, how many of its
 body rows have content outside the row or content pushed down by a taller
 neighbour cell, the rendered values a line break splits between a number and
 its word, a name and its version, inside a date or inside the digits of a
 number, the failed frame count and the console message counts. Its `failures` list names only the
 entries that need a look, each with view, width, theme and reason: a failed
-frame, a page header that collapsed or grew past its limit, unreachable
-dividers, table rows whose content leaves the row or sits below the top of its cell, values split across lines, an unexpected console message. A run without problems has an empty
+frame, a page that scrolls sideways, a page header that collapsed or grew past its limit,
+table columns narrower than their minimum, unreachable dividers, table rows whose content leaves the row or sits below the top of its cell, values split across lines, an unexpected console message. A run without problems has an empty
 list. Wait once for the marker, then read `failures` first and the rest of the
 JSON only when needed.
 
@@ -205,11 +207,13 @@ theme with the button in the navigation. The choice is kept in the browser's
 local storage.
 Every table shows a divider on every boundary between two columns; dragging it
 or using the arrow keys moves that boundary. A column declares a default share
-of the table width and whether its text truncates or wraps, and a table has a
+of the table width, whether its text truncates or wraps and what it holds
+(`holds`: a date, a number, a status or an identifier), and a table has a
 required `name`. The proportions are kept in the browser's local storage under
 `cockpit-columns-` followed by that name; tables with the same columns share one
-name. Narrow tables keep their proportions down to about three characters per
-column and then scroll horizontally.
+name. Narrow tables keep their proportions down to the minimum the table derives
+for each column and then scroll horizontally inside their region, with the first
+column kept in view.
 
 ## Run locally
 

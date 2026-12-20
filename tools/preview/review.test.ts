@@ -341,13 +341,17 @@ test('measures nested scroll overflow through shadow roots and accounts for vert
       headline: null,
       height: 2310,
       wrapped: 1,
-      overflow: 290,
+      pageOverflow: 4,
+      regionScroll: 290,
       brokenValues: [],
       verdictGaps: 0,
       tables: [],
     })
     scroll.remove()
-    expect(measure(page, []).overflow).toBe(4)
+    expect(measure(page, [])).toMatchObject({
+      pageOverflow: 4,
+      regionScroll: 0,
+    })
   } finally {
     vi.restoreAllMocks()
   }
@@ -546,12 +550,12 @@ test('distinguishes a marked HTTP failure from other console messages', async ()
 })
 
 // Verifies REQ-0035.
-test('measures column widths and the tallest row of a data table in its shadow root', () => {
+test('measures column widths, columns below their minimum and the tallest row of a data table in its shadow root', () => {
   const page = document.implementation.createHTMLDocument()
   const host = page.createElement('pb-data-table')
   page.body.append(host)
   host.attachShadow({ mode: 'open' }).innerHTML =
-    '<table><caption> Rules </caption><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr id="a"><td>1</td></tr><tr id="b"><td>2</td></tr></tbody></table>'
+    '<table><caption> Rules </caption><thead><tr><th data-minimum="96">A</th><th data-minimum="96">B</th></tr></thead><tbody><tr id="a"><td>1</td></tr><tr id="b"><td>2</td></tr></tbody></table>'
   const shadow = host.shadowRoot!
   const sizes: Record<string, DOMRect> = {
     A: rect(0, 10, 120.456),
@@ -569,6 +573,7 @@ test('measures column widths and the tallest row of a data table in its shadow r
     {
       label: 'Rules',
       columns: [120.46, 80],
+      belowMinimum: 1,
       maxRowHeight: 48.33,
       rows: { overflowing: 0, pushedDown: 0 },
       dividers: { count: 0, unreachable: 0 },
@@ -743,6 +748,25 @@ test('lists only failures, including a page header that grows or collapses', () 
       width: 1440,
       reason: '3 values broken across lines, for example 7 ready | 2027-01-01',
     },
+  ])
+  expect(
+    failures([
+      {
+        ...clean,
+        pageOverflow: 12,
+        regionScroll: 400,
+        tables: [
+          {
+            label: 'Releases',
+            belowMinimum: 2,
+            dividers: { count: 0, unreachable: 0 },
+          },
+        ],
+      },
+    ]).map(({ reason }) => reason),
+  ).toEqual([
+    'page scrolls sideways by 12 px',
+    '2 columns narrower than their minimum in table Releases',
   ])
   expect(failures([{ ...clean, verdictGaps: 2 }])).toEqual([
     {

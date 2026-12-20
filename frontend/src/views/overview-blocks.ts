@@ -390,6 +390,7 @@ const classColumns: DataTableColumn<ClassRow>[] = [
   {
     label: 'Members',
     share: 12,
+    holds: 'number',
     compare: (left, right) => left.members - right.members,
   },
   { label: 'Unknown properties', share: 18, overflow: 'wrap' },

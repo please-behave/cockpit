@@ -72,6 +72,7 @@ const facts: DataTableColumn<DeploymentRow>[] = [
   {
     label: 'Evidence',
     share: 12,
+    holds: 'status',
     compare: (a, b) => compareEvidence(a.entry, b.entry),
   },
   {
@@ -84,6 +85,7 @@ const facts: DataTableColumn<DeploymentRow>[] = [
   {
     label: 'Version or commit',
     share: 18,
+    holds: 'identifier',
     compare: (a, b) => compareDeploymentReference(a.entry, b.entry),
   },
   {

@@ -345,7 +345,7 @@ const requiredByColumns: DataTableColumn[] = [
     label: 'Since or from',
     share: 22,
     overflow: 'wrap',
-    fullDate: true,
+    holds: 'date',
   },
   { key: 'policy', label: 'Policy', share: 20, overflow: 'wrap' },
   { key: 'applies-to', label: 'Applies to', share: 20, overflow: 'wrap' },
