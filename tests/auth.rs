@@ -1880,7 +1880,8 @@ async fn browser_release_detail_preserves_the_ledger_response_and_maps_errors() 
                     "version": "1.0", "status": "FAIL"
                 }]
             }]
-        }
+        },
+        "verdict": {"state": "not_full", "required": 1, "met": 0, "waived": 0}
     });
     let mut missing = release.clone();
     missing.as_object_mut().unwrap().remove("evidence");
