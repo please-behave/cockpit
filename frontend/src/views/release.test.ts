@@ -5,6 +5,7 @@ import type {
   PointInTimeReport,
   ReleaseDetail,
   RepositoryOverview,
+  RequiredRuleSet,
 } from '../api/client'
 import { CockpitApp } from '../components/app'
 import type { Crumb } from '../components/pb-breadcrumb'
@@ -123,46 +124,79 @@ test('places the release under its repository, offers no return link and states 
 })
 
 const detailPath = '/v1/releases/detail'
-const withVerdict = (
-  state: ReleaseDetail['verdict']['state'],
-  requiredSets: number,
-  metSets: number,
-  waivedSets = 0,
-) => ({
-  ...released,
-  verdict: {
-    state,
-    required: requiredSets,
-    met: metSets,
-    waived: waivedSets,
-  },
+type RequiredSet = RequiredRuleSet
+
+const listed = (
+  id: string,
+  minimum: string,
+  facts: Partial<RequiredSet> = {},
+): RequiredSet => ({
+  ...released.verdict.sets![0]!,
+  set: { ...released.verdict.sets![0]!.set, path: `sets/${id}`, id },
+  minimum_version: minimum,
+  waiver: null,
+  met: false,
+  bound: null,
+  ...facts,
 })
+
+/** A detail whose verdict lists the given Rule Sets and counts them as the ledger does. */
+const withSets = (sets: RequiredSet[]) => {
+  const met = sets.filter((entry) => entry.met).length
+  const waived = sets.filter((entry) => entry.waiver).length
+  return {
+    ...released,
+    verdict: {
+      state: met + waived === sets.length ? 'full' : 'not_full',
+      required: sets.length,
+      met,
+      waived,
+      sets,
+    },
+  }
+}
+
+const passed = { version: '1.0', complete: true }
+const plannedWaiver = { reason: 'Migration planned.', expires: '2099-01-31' }
+const withVerdict = (requiredSets: number, metSets: number, waivedSets = 0) =>
+  withSets(
+    Array.from({ length: requiredSets }, (_, index) =>
+      listed(`set-${index}`, '1.0', {
+        met: index < metSets,
+        bound: index < metSets ? passed : null,
+        waiver:
+          index >= metSets && index < metSets + waivedSets
+            ? plannedWaiver
+            : null,
+      }),
+    ),
+  )
 
 // @verifies REQ-0032, REQ-0067.
 test.each([
   [
     'every required Rule Set met',
-    withVerdict('full', 1, 1),
+    withVerdict(1, 1),
     `Evidenced in full: the 1 Rule Set required on was met for commit ${short}.`,
   ],
   [
     'a waiver',
-    withVerdict('full', 2, 1, 1),
+    withVerdict(2, 1, 1),
     `Evidenced in full: all 2 Rule Sets required on were met for commit ${short}, 1 of them by a waiver.`,
   ],
   [
     'one Rule Set not met',
-    withVerdict('not_full', 2, 1),
+    withVerdict(2, 1),
     `Not evidenced in full: 1 of 2 Rule Sets required on was not met for commit ${short}.`,
   ],
   [
     'no Rule Set met',
-    withVerdict('not_full', 2, 0),
+    withVerdict(2, 0),
     `Not evidenced in full: 2 of 2 Rule Sets required on were not met for commit ${short}.`,
   ],
   [
     'nothing required',
-    withVerdict('full', 0, 0),
+    withVerdict(0, 0),
     'Nothing was required of return-navigation on .',
   ],
 ] as const)(
@@ -185,16 +219,18 @@ test.each([
 )
 
 // @verifies REQ-0032.
-test('states the verdict of the ledger even when what was required cannot be read', async () => {
+test('states the verdict and what was required from the release detail even when the point in time report cannot be read', async () => {
   const root = await open(releasePath(repository, '2.0'), {
     [reportPath]: new Error('ledger unavailable'),
   })
-  const { required: requiredSets, met: metSets } = released.verdict
+  const { required: requiredSets, met, waived } = released.verdict
   expect(textOf(root.querySelector('#verdict'))).toBe(
-    `Not evidenced in full: ${requiredSets! - metSets!} of ${requiredSets} Rule Sets required on were not met for commit ${short}.`,
+    `Not evidenced in full: ${requiredSets! - met! - waived!} of ${requiredSets} Rule Sets required on were not met for commit ${short}.`,
   )
-  expect(textOf(root.querySelector('#required ~ p'))).toBe(
-    'What was required on this day could not be read.',
+  const table = root.querySelector<DataTable>('#required ~ pb-data-table')!
+  await table.updateComplete
+  expect(table.shadowRoot!.querySelectorAll('tbody tr')).toHaveLength(
+    requiredSets!,
   )
 })
 
@@ -216,7 +252,7 @@ test.each([
   [
     'no state recorded by the end of the day',
     () => releasePath(repository, '2.0'),
-    { [detailPath]: { ...released, verdict: notKnowable } },
+    { [detailPath]: { ...released, verdict: { ...notKnowable, sets: null } } },
     'Not knowable: no state of return-navigation is recorded by the end of .',
   ],
 ] as const)(
@@ -319,39 +355,52 @@ test('names when it was released, its commit, where it runs and the previous rel
   )
 })
 
-const outdatedAndMissing = () =>
-  report([required('baseline', '2.0'), required('release', '2.0')])
-
 const columnsOf = (table: DataTable) =>
   [...table.shadowRoot!.querySelectorAll('thead th')].map(textOf)
 
-const firstCells = (table: DataTable) =>
+const outcomeCells = (table: DataTable) =>
   [...table.shadowRoot!.querySelectorAll('tbody tr')].map((row) =>
     textOf(row.querySelector('td')),
   )
 
-const unmatched =
-  'The outcome per Rule Set could not be matched to the verdict, so it is not shown.'
-
 // @verifies REQ-0032.
-test('explains the verdict with the outcome per Rule Set when its counts match the verdict', async () => {
-  const root = await open(releasePath(repository, '2.0'), {
-    [detailPath]: withVerdict('not_full', 2, 0),
-    [reportPath]: outdatedAndMissing(),
-  })
+test('explains the verdict with the Rule Sets it lists, naming each outcome from the facts of the ledger', async () => {
+  const root = await open(releasePath(repository, '2.0'))
   const table = root.querySelector<DataTable>('#required ~ pb-data-table')!
   await table.updateComplete
   expect(columnsOf(table)).toEqual([
     'Rule Set',
     'Outcome for this commit',
-    'Policy and class',
-    'Required since',
+    'Policy',
   ])
-  expect(firstCells(table)).toEqual([
+  expect(
+    [...table.shadowRoot!.querySelectorAll('tbody th')].map((cell) =>
+      textOf(cell)?.replaceAll('\u00a0', ' '),
+    ),
+  ).toEqual(
+    released.verdict.sets!.map(
+      ({ set, minimum_version }) => `${set.id} · ${minimum_version}`,
+    ),
+  )
+  expect(
+    outcomeCells(table).map((cell) => cell?.replaceAll('\u00a0', ' ')),
+  ).toEqual([
+    'Waived The move to the new baseline waits for the next build image. Until .',
+    'Met The CI run bound version 2.0, and it passed in full.',
     'Version too old The CI run bound version 1.0; 2.0 or later was required.',
     'Not adopted The CI run did not bind it.',
+    'Not passed in full The CI run bound version 1.0, and it did not pass in full.',
   ])
-  expect(textOf(root.querySelector('#required'))).not.toContain(unmatched)
+  expect(root.textContent).not.toContain('could not be matched')
+})
+
+// @verifies REQ-0032.
+test('lists the Rule Sets the CI run bound that the verdict does not list', async () => {
+  const root = await open(releasePath(repository, '2.0'), {
+    [detailPath]: withSets([
+      listed('baseline', '1.0', { met: true, bound: passed }),
+    ]),
+  })
   const security = released.evidence!.rule_sets.find(
     ({ id }) => id === 'security',
   )!
@@ -364,39 +413,16 @@ test('explains the verdict with the outcome per Rule Set when its counts match t
 })
 
 // @verifies REQ-0032.
-test.each([
-  ['its counts differ from the verdict', withVerdict('not_full', 2, 1)],
-  ['the verdict is not knowable', { ...released, verdict: notKnowable }],
-])(
-  'lists what was required with its waiver and without the outcome when %s',
-  async (_case, detail) => {
-    const root = await open(releasePath(repository, '2.0'), {
-      [detailPath]: detail,
-      [reportPath]: report([
-        required('baseline', '2.0', {
-          reason: 'Migration planned.',
-          expires: '2099-01-31',
-        }),
-        required('release', '2.0'),
-      ]),
-    })
-    const table = root.querySelector<DataTable>('#required ~ pb-data-table')!
-    await table.updateComplete
-    expect(textOf(root.querySelector('#required ~ p'))).toBe(unmatched)
-    expect(columnsOf(table)).toEqual([
-      'Rule Set',
-      'Waiver',
-      'Policy and class',
-      'Required since',
-    ])
-    expect(firstCells(table)).toEqual(['Migration planned. Until .', 'None'])
-    expect(
-      table.shadowRoot!.querySelector<HTMLElement & { value: string }>(
-        'tbody td pb-date',
-      )?.value,
-    ).toBe('2099-01-31')
-  },
-)
+test('shows no list of required Rule Sets when the verdict is not knowable', async () => {
+  const root = await open(releasePath(repository, '2.0'), {
+    [detailPath]: { ...released, verdict: { ...notKnowable, sets: null } },
+  })
+  expect(root.querySelector('#required ~ pb-data-table')).toBeNull()
+  expect(textOf(root.querySelector('#required ~ p'))).toBe(
+    'Which Rule Sets were required is not knowable, as the verdict says.',
+  )
+  expect(root.querySelector('.unrequired')).toBeNull()
+})
 
 test('says that the previous release had the same requirements', async () => {
   const root = await open(releasePath(repository, '2.0'))

@@ -1164,7 +1164,8 @@ test('serves the push records of a commit in the client shape', () => {
   ).toBe(400)
 })
 
-test('serves release details with the complete evidence in the client shape', () => {
+// @verifies REQ-0032.
+test('serves release details with the complete evidence and a verdict list that adds up to its counts', () => {
   const details = fixtureTargets.releaseDetails.map((target) =>
     body<ReleaseDetail>(target),
   )
@@ -1176,6 +1177,7 @@ test('serves release details with the complete evidence in the client shape', ()
   )
   for (const detail of details) {
     expect(detail.commit).toMatch(/^[0-9a-f]{40}$/u)
+    expectListMatchesCounts(detail.verdict)
     if (detail.evidence === null) {
       continue
     }
@@ -1220,6 +1222,19 @@ function expectVerdictShape(verdict: ReleaseVerdict) {
   )
 }
 
+/** The required Rule Sets of a release detail add up to the counts of its verdict. */
+function expectListMatchesCounts(verdict: ReleaseDetail['verdict']) {
+  if (verdict.state === 'not_knowable') {
+    expect(verdict.sets).toBeNull()
+    return
+  }
+  expect(verdict.sets).toHaveLength(verdict.required)
+  expect(verdict.sets.filter(({ met }) => met)).toHaveLength(verdict.met)
+  expect(verdict.sets.filter(({ waiver }) => waiver)).toHaveLength(
+    verdict.waived,
+  )
+}
+
 test('states the verdict of a release alike on its detail, the latest releases and the releases report', () => {
   const latest = body<Required<ReleaseSummary>[]>(
     '/v1/releases/latest?limit=100&verdict=true',
@@ -1240,7 +1255,9 @@ test('states the verdict of a release alike on its detail, the latest releases a
     const detail = body<ReleaseDetail>(
       `/v1/releases/detail?${new URLSearchParams({ repository: entry.repository, version: entry.version })}`,
     )
-    expect(detail.verdict).toEqual(entry.verdict)
+    const { sets, ...counts } = detail.verdict
+    expect(counts).toEqual(entry.verdict)
+    expectListMatchesCounts(detail.verdict)
   }
 
   const report = body<ReleasesReport>(

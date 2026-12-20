@@ -1894,7 +1894,19 @@ async fn browser_release_detail_preserves_the_ledger_response_and_maps_errors() 
                 }]
             }]
         },
-        "verdict": {"state": "not_full", "required": 1, "met": 0, "waived": 0}
+        "verdict": {
+            "state": "not_full", "required": 1, "met": 0, "waived": 0,
+            "sets": [{
+                "set": {"source": "github.com/team/rules", "path": "sets/base", "id": "base"},
+                "minimum_version": "1.0",
+                "policy": {
+                    "source": "github.com/team/policies", "path": "policies/main",
+                    "ref": "refs/heads/main", "version": "1.0"
+                },
+                "waiver": null, "met": false,
+                "bound": {"version": "1.0", "complete": false}
+            }]
+        }
     });
     let mut missing = release.clone();
     missing.as_object_mut().unwrap().remove("evidence");

@@ -1083,6 +1083,7 @@ export type {
 export type {
   ReleaseDetail,
   ReleaseFilters,
+  RequiredRuleSet,
   ReleasesReport,
   ReleaseVerdict,
 } from './release-types'

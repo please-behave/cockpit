@@ -152,26 +152,125 @@ const notKnowable = {
   waived: null,
 }
 
+// The policy of the release days, as the point in time fixtures of those days name it.
+const releasePolicy = {
+  source: 'github.com/acme/governance',
+  path: 'policies/release checks',
+  ref: 'refs/heads/governance/main',
+}
+
+/** A required Rule Set of a release verdict; `bound` is what the CI run bound of it, or null. */
+const requiredSet = (
+  { source, path, id },
+  minimum,
+  { bound = null, met = false, waiver = null, policyVersion = '3' } = {},
+) => ({
+  set: { source, path, id },
+  minimum_version: minimum,
+  policy: { ...releasePolicy, version: policyVersion },
+  waiver,
+  met,
+  bound,
+})
+
+const passedInFull = (version) => ({ version, complete: true })
+const notPassedInFull = (version) => ({ version, complete: false })
+const documentationSet = {
+  ...baselineSet,
+  path: 'sets/documentation',
+  id: 'documentation',
+}
+const releaseSet = { ...baselineSet, path: 'sets/release', id: 'release' }
+const markupRequired = { ...markupSet, path: `sets/${markup}`, id: markup }
+
 /**
- * The verdicts the ledger states for the releases whose day the point in time fixtures record; every
- * other release lacks a CI run or a recorded state on its day and is not knowable.
+ * The verdicts the ledger states for the releases whose day the point in time fixtures record, with
+ * the required Rule Sets behind their counts; every other release lacks a CI run or a recorded state on
+ * its day and is not knowable. 2.0 shows every outcome the page names.
  */
 const knownVerdicts = new Map(
   [
-    [releaseRepository, '2.0', 'not_full', 5, 1],
-    [releaseRepository, '1.11', 'not_full', 5, 0],
-    // The ledger counts one Rule Set as met that the outcome per Rule Set does not: the page keeps the verdict and leaves the outcomes out.
-    [releaseRepository, '1.9', 'not_full', 5, 1],
-    ['github.com/acme/gadget', '1.0', 'full', 1, 1],
-    ['github.com/acme/unrequired', '1.0', 'full', 0, 0],
-  ].map(([repository, version, state, required, met]) => [
-    `${repository} ${version}`,
-    { state, required, met, waived: 0 },
-  ]),
+    [
+      releaseRepository,
+      '2.0',
+      [
+        requiredSet(baselineSet, '2.0', {
+          bound: passedInFull('1.0'),
+          waiver: {
+            reason:
+              'The move to the new baseline waits for the next build image.',
+            expires: '2026-12-31',
+          },
+        }),
+        requiredSet(securitySet, '1.5', {
+          bound: passedInFull('2.0'),
+          met: true,
+        }),
+        requiredSet(releaseSet, '2.0', { bound: passedInFull('1.0') }),
+        requiredSet(markupRequired, '1.0'),
+        requiredSet(documentationSet, '1.0', { bound: notPassedInFull('1.0') }),
+      ],
+    ],
+    [
+      releaseRepository,
+      '1.11',
+      [
+        requiredSet(baselineSet, '2.0', { bound: notPassedInFull('2.0') }),
+        requiredSet(securitySet, '1.5', { bound: notPassedInFull('2.0') }),
+        requiredSet(releaseSet, '2.0'),
+        requiredSet(markupRequired, '1.0'),
+        requiredSet(documentationSet, '1.0'),
+      ],
+    ],
+    [
+      releaseRepository,
+      '1.9',
+      [
+        requiredSet(baselineSet, '2.0', {
+          bound: passedInFull('2.0'),
+          met: true,
+        }),
+        requiredSet(securitySet, '1.5', { bound: passedInFull('1.0') }),
+        requiredSet(releaseSet, '2.0'),
+        requiredSet(markupRequired, '1.0'),
+        requiredSet(documentationSet, '1.0'),
+      ],
+    ],
+    [
+      'github.com/acme/gadget',
+      '1.0',
+      [
+        requiredSet(baselineSet, '1.0', {
+          bound: passedInFull('1.0'),
+          met: true,
+          policyVersion: '1.2',
+        }),
+      ],
+    ],
+    ['github.com/acme/unrequired', '1.0', []],
+  ].map(([repository, version, sets]) => {
+    const met = sets.filter((entry) => entry.met).length
+    const waived = sets.filter((entry) => entry.waiver !== null).length
+    const state = met + waived === sets.length ? 'full' : 'not_full'
+    return [
+      `${repository} ${version}`,
+      { state, required: sets.length, met, waived, sets },
+    ]
+  }),
 )
 
-export const verdictOf = (fact) =>
-  knownVerdicts.get(`${fact.repository} ${fact.version}`) ?? notKnowable
+/** The verdict of a release detail, with the required Rule Sets. */
+const detailVerdictOf = (fact) =>
+  knownVerdicts.get(`${fact.repository} ${fact.version}`) ?? {
+    ...notKnowable,
+    sets: null,
+  }
+
+/** The verdict as the release lists state it, with the counts only. */
+export const verdictOf = (fact) => {
+  const { sets: _, ...counts } = detailVerdictOf(fact)
+  return counts
+}
 
 /** A release as the release lists return it, with its verdict when the read asked for it. */
 const listed = (fact, withVerdict) =>
@@ -191,7 +290,7 @@ export function releaseDetail(params) {
     return code(404, 'release_not_found')
   }
   if (fact.evidence === null) {
-    return json(200, { ...fact, verdict: verdictOf(fact) })
+    return json(200, { ...fact, verdict: detailVerdictOf(fact) })
   }
   const { overall, completed_rule_sets } = fact.evidence
   const complete = completed_rule_sets.map((set) => ({
@@ -211,7 +310,7 @@ export function releaseDetail(params) {
       auth_method: fact.auth_method,
       rule_sets: [...complete, ...incomplete],
     },
-    verdict: verdictOf(fact),
+    verdict: detailVerdictOf(fact),
   })
 }
 

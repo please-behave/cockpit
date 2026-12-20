@@ -28,9 +28,6 @@ import { runPath } from './evidence-address'
 import { repositoryCrumbs, targetNames } from './evidence-page'
 import {
   comparison,
-  requiredOn,
-  matchesVerdict,
-  requirements,
   requirementTable,
   unrequired,
   unrequiredList,
@@ -301,30 +298,22 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     ]}></pb-fact-strip>`
   }
 
-  private required({ release, report, day }: Release) {
+  private required({ release, day }: Release) {
+    const { sets } = release.verdict
     let body: TemplateResult
-    if (!report) {
-      body = html`<p>What was required on this day could not be read.</p>`
-    } else if (!report.history) {
-      body = html`<p>What was required on this day is not recorded.</p>`
-    } else if (requiredOn(report).length === 0) {
+    if (sets === null) {
+      body = html`<p>Which Rule Sets were required is not knowable, as the verdict says.</p>`
+    } else if (sets.length === 0) {
       body = html`<p>No Rule Set was required on ${reportDateMarkup(day)}.</p>`
     } else {
-      const entries = release.evidence
-        ? requirements(report, release.evidence)
-        : undefined
-      body =
-        entries && matchesVerdict(entries, release.verdict)
-          ? requirementTable(report, entries)
-          : html`<p>The outcome per Rule Set could not be matched to the verdict, so it is not shown.</p>
-              ${requirementTable(report)}`
+      body = requirementTable(sets)
     }
     return html`<section aria-labelledby="required">
       <h2 id="required">Required on the day</h2>
       ${body}
       ${
-        report && release.evidence
-          ? html`<h3>Used without being required</h3>${unrequiredList(unrequired(report, release.evidence))}`
+        sets && release.evidence
+          ? html`<h3>Used without being required</h3>${unrequiredList(unrequired(sets, release.evidence))}`
           : nothing
       }
     </section>`

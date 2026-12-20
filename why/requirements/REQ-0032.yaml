@@ -9,7 +9,7 @@ description: >-
   REQ-0033 and lists the candidates when several hosts hold the name. It
   reads the release through CON-0012, the point in time report of its
   repository for the release day, the calendar day of its receipt in UTC,
-  through CON-0027, the release history through CON-0011, the deployments
+  through CON-0027 for the comparison with the previous release, the release history through CON-0011, the deployments
   through CON-0013 and the runs of its commit through CON-0015, and answers
   in this order.
   Where: the breadcrumb of REQ-0068 reads Repositories, the organization,
@@ -36,27 +36,19 @@ description: >-
   the full commit, where it runs (the targets whose deployment reports this
   release, naming three and counting the rest, or "Not deployed") and the
   previous release, the next older release of the history, linked.
-  Required on the day explains the verdict: a table with a row per Rule Set
-  the point in time report requires on the day (any outcome but
-  not_required): the Rule Set with the version needed, the outcome for this
-  commit with its reason in words, the policy with its version and the
-  classes that select the repository, and the day it is required since. The
-  outcome is matched from the report and the CI run of the release: met when
-  a waiver covers the Rule Set (waived) or when the run binds it in a
-  registered version at least the minimum version and complete; missing,
-  outdated or failing otherwise; the reason names the waiver and its end,
-  the version bound, or the members that did not pass in full with their
-  status or as unverified. The outcomes are shown only when they add up to
-  the verdict of the ledger: as many rows as required, as many met and as
-  many waived. When they do not, or when the verdict is not_knowable, the
-  page keeps the ledger's sentence, says "The outcome per Rule Set could not
-  be matched to the verdict, so it is not shown." and lists the required
-  Rule Sets with their waiver (reason and end, or "None") in place of the
-  outcome; it never shows two truths. When the report cannot be read or the
-  history starts after the day, one sentence says so; when nothing was
-  required, one sentence names the day. Then "Used without being required",
-  the Rule Sets the CI run bound that no requirement names, each with whether
-  it passed in full.
+  Required on the day explains the verdict from the list of required Rule
+  Sets that the release read returns with it, its single source: a table
+  with a row per listed Rule Set, with the Rule Set and its minimum version,
+  the outcome for this commit with its reason in words, and the policy with
+  its version. The ledger decides whether a Rule Set was met; the page only
+  names the facts it returns: Met with the version bound; Waived with the
+  reason and end of the waiver; Not adopted when the run bound nothing;
+  Version too old when the bound version is below the minimum; Not passed in
+  full otherwise. When nothing was required, one sentence names the day; for
+  the state not_knowable one sentence says that the Rule Sets required are
+  not knowable, and no list is shown. Then "Used without being required",
+  the Rule Sets the CI run bound that the list does not name, each with
+  whether it passed in full.
   Against the previous release: the Rule Sets with their needed version
   required for one release and not for the other, read from the point in
   time report of the previous release day, or one sentence that they are
@@ -72,8 +64,8 @@ description: >-
   with its checkpoint and result; for the CI run of the release the number
   of deterministic checks and of reviews judged by a model and the
   unverified results by name; a link to every run and result on the commit
-  page. A read the page stands without (requirements, history, deployments,
-  runs) says so in place when it fails. An unknown release or repository
+  page. A read the page stands without (the point in time reports, history,
+  deployments, runs) says so in place when it fails. An unknown release or repository
   shows "Release not found". Stored text is escaped plain text under REQ-0004.
 rationale: >-
   A release manager and an auditor learn whether a release was evidenced in

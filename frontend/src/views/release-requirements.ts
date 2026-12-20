@@ -3,14 +3,13 @@ import type {
   PointInTimeReport,
   PolicyOutcome,
   ReleaseDetail,
-  ReleaseVerdict,
+  RequiredRuleSet,
   RuleIdentity,
 } from '../api/client'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import { reportDateMarkup } from '../components/pb-date'
 import { versionedName } from '../components/pb-rule-set-chip'
-import { outcomeLabel } from '../components/pb-status-pill'
 import { counted } from '../line-breaks'
 import { scoped } from '../scope'
 import { compareVersions } from '../version-order'
@@ -22,14 +21,8 @@ type DaySet = PointInTimeReport['sets'][number]
 type Evidence = NonNullable<ReleaseDetail['evidence']>
 type BoundSet = Evidence['rule_sets'][number]
 
-/** The outcome of a required Rule Set for the release commit, judged by its CI run. */
+/** The outcome of a required Rule Set for the release commit, in the words of the page. */
 type CommitOutcome = Exclude<PolicyOutcome, 'no_evidence'>
-
-export interface Requirement {
-  required: DaySet
-  bound: BoundSet | undefined
-  outcome: CommitOutcome
-}
 
 const sameSet = (left: RuleIdentity, right: RuleIdentity) =>
   left.source === right.source &&
@@ -41,158 +34,86 @@ export function requiredOn(report: PointInTimeReport) {
   return report.sets.filter(({ outcome }) => outcome !== 'not_required')
 }
 
-function outcomeOf(required: DaySet, bound: BoundSet | undefined) {
-  if (required.waiver) {
+/** Names the ledger's facts about a required Rule Set; whether it was met is the ledger's. */
+function outcomeOf({
+  met,
+  waiver,
+  bound,
+  minimum_version,
+}: RequiredRuleSet): CommitOutcome {
+  if (met) {
+    return 'met'
+  }
+  if (waiver) {
     return 'waived'
   }
   if (!bound) {
     return 'missing'
   }
-  if (compareVersions(bound.version, required.minimum_version) < 0) {
-    return 'outdated'
+  return compareVersions(bound.version, minimum_version) < 0
+    ? 'outdated'
+    : 'failing'
+}
+
+function reason(entry: RequiredRuleSet, outcome: CommitOutcome) {
+  const { bound, waiver, minimum_version } = entry
+  switch (outcome) {
+    case 'waived':
+      return html`${waiver?.reason} Until ${reportDateMarkup(waiver?.expires ?? '')}.`
+    case 'missing':
+      return 'The CI run did not bind it.'
+    case 'outdated':
+      return `The CI run bound version ${bound?.version}; ${counted(minimum_version, 'or later')} was required.`
+    case 'met':
+      return `The CI run bound version ${bound?.version}, and it passed in full.`
+    default:
+      return `The CI run bound version ${bound?.version}, and it did not pass in full.`
   }
-  return bound.registered && bound.complete ? 'met' : 'failing'
 }
 
-/**
- * Whether the outcomes per Rule Set add up to the verdict of the ledger; only then does the page
- * show them as its explanation, so that it never states two truths.
- */
-export function matchesVerdict(
-  entries: readonly Requirement[],
-  verdict: ReleaseVerdict,
-) {
-  const count = (outcome: CommitOutcome) =>
-    entries.filter((entry) => entry.outcome === outcome).length
-  return (
-    verdict.state !== 'not_knowable' &&
-    entries.length === verdict.required &&
-    count('met') === verdict.met &&
-    count('waived') === verdict.waived
-  )
+const columns: DataTableColumn<DataTableRow>[] = [
+  { label: 'Rule Set', share: 26, overflow: 'wrap' },
+  {
+    label: 'Outcome for this commit',
+    share: 44,
+    overflow: 'wrap',
+    holds: 'date',
+  },
+  { label: 'Policy', share: 30, overflow: 'wrap' },
+]
+
+function row(entry: RequiredRuleSet, index: number): DataTableRow {
+  const outcome = outcomeOf(entry)
+  return {
+    key: String(index),
+    cells: [
+      html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${versionedName(entry.set.id, entry.minimum_version)}</a>`,
+      html`${outcomeLabels[outcome][0]} <span class="muted">${reason(entry, outcome)}</span>`,
+      versionedName(policyRepository(entry.policy), entry.policy.version),
+    ],
+  }
 }
 
-/** Each required Rule Set with the version the CI run of the release commit bound and its outcome. */
-export function requirements(
-  report: PointInTimeReport,
+/** The table of the Rule Sets required on the release day, as the ledger's verdict lists them. */
+export function requirementTable(
+  sets: readonly RequiredRuleSet[],
+): TemplateResult {
+  return html`<pb-data-table label="Required on the day" name="release-requirements" hide-caption
+    .columns=${columns} row-header-column="0" .rows=${sets.map(row)}></pb-data-table>`
+}
+
+/** The Rule Sets the CI run bound that the verdict does not list as required. */
+export function unrequired(
+  sets: readonly RequiredRuleSet[],
   evidence: Evidence,
-): Requirement[] {
-  return requiredOn(report).map((required) => {
-    const bound = evidence.rule_sets.find((set) => sameSet(set, required.set))
-    return { required, bound, outcome: outcomeOf(required, bound) }
-  })
-}
-
-/** The Rule Sets the CI run bound that no stage required on the day. */
-export function unrequired(report: PointInTimeReport, evidence: Evidence) {
-  const required = requiredOn(report)
+) {
   return evidence.rule_sets.filter(
-    (set) => !required.some((entry) => sameSet(entry.set, set)),
+    (bound) => !sets.some((entry) => sameSet(entry.set, bound)),
   )
 }
 
 const setName = (set: BoundSet) =>
   versionedName(set.name || set.id, set.version)
-
-function reason({ required, bound, outcome }: Requirement) {
-  switch (outcome) {
-    case 'waived':
-      return html`${required.waiver?.reason} Until ${reportDateMarkup(required.waiver?.expires ?? '')}.`
-    case 'missing':
-      return 'The CI run did not bind it.'
-    case 'outdated':
-      return `The CI run bound version ${bound?.version}; ${counted(required.minimum_version, 'or later')} was required.`
-    case 'met':
-      return `The CI run bound ${bound ? setName(bound) : ''}, and it passed in full.`
-    default:
-      if (bound && !bound.registered) {
-        return `The CI run bound version ${bound.version}, which is not registered.`
-      }
-      return `Not passed in full: ${(bound?.non_passing_members ?? [])
-        .map(
-          (member) =>
-            `${versionedName(member.id, member.version)} (${member.status === 'PASS' ? 'unverified' : outcomeLabel(member.status)})`,
-        )
-        .join(', ')}.`
-  }
-}
-
-type RequirementRow = DataTableRow
-
-const outcomeColumns: DataTableColumn<RequirementRow>[] = [
-  { label: 'Rule Set', share: 22, overflow: 'wrap' },
-  { label: 'Outcome for this commit', share: 34, overflow: 'wrap' },
-  { label: 'Policy and class', share: 28, overflow: 'wrap' },
-  { label: 'Required since', share: 16, holds: 'date' },
-]
-
-const requiredColumns: DataTableColumn<RequirementRow>[] = [
-  { label: 'Rule Set', share: 22, overflow: 'wrap' },
-  { label: 'Waiver', share: 34, overflow: 'wrap' },
-  { label: 'Policy and class', share: 28, overflow: 'wrap' },
-  { label: 'Required since', share: 16, holds: 'date' },
-]
-
-function classesOf(report: PointInTimeReport, required: DaySet) {
-  const policy = report.policies.find(
-    (entry) =>
-      entry.source === required.policy.source &&
-      entry.path === required.policy.path &&
-      entry.ref === required.policy.ref &&
-      entry.version === required.policy.version,
-  )
-  return policy && policy.classes.length > 0
-    ? `class ${policy.classes.join(', ')}`
-    : 'no class'
-}
-
-function waiverCell({ waiver }: DaySet) {
-  return waiver
-    ? html`${waiver.reason} <span class="muted">Until ${reportDateMarkup(waiver.expires)}.</span>`
-    : 'None'
-}
-
-function row(
-  report: PointInTimeReport,
-  required: DaySet,
-  second: TemplateResult | string,
-  index: number,
-): RequirementRow {
-  return {
-    key: String(index),
-    cells: [
-      html`<a data-route href=${scoped(ruleSetPath(required.set))}>${versionedName(required.set.id, required.minimum_version)}</a>`,
-      second,
-      `${versionedName(policyRepository(required.policy), required.policy.version)} · ${classesOf(report, required)}`,
-      reportDateMarkup(required.stage_date),
-    ],
-  }
-}
-
-/**
- * The table of what was required on the release day: with the outcome for the release commit when it
- * matches the verdict of the ledger, else each Rule Set with its waiver only.
- */
-export function requirementTable(
-  report: PointInTimeReport,
-  entries?: readonly Requirement[],
-): TemplateResult {
-  const rows = entries
-    ? entries.map((entry, index) =>
-        row(
-          report,
-          entry.required,
-          html`${outcomeLabels[entry.outcome][0]} <span class="muted">${reason(entry)}</span>`,
-          index,
-        ),
-      )
-    : requiredOn(report).map((required, index) =>
-        row(report, required, waiverCell(required), index),
-      )
-  return html`<pb-data-table label="Required on the day" name="release-requirements" hide-caption
-    .columns=${entries ? outcomeColumns : requiredColumns} row-header-column="0"
-    .rows=${rows}></pb-data-table>`
-}
 
 /** The Rule Sets the CI run bound without a requirement, each with whether it passed in full. */
 export function unrequiredList(sets: BoundSet[]): TemplateResult {

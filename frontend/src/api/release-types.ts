@@ -1,6 +1,7 @@
 import type {
   AuthMethod,
   CompletedRuleSet,
+  PointInTimeReport,
   ReleaseSummary,
   RuleSetCompliance,
 } from './client'
@@ -38,9 +39,25 @@ interface ReleaseEvidenceRuleSet extends CompletedRuleSet {
   non_passing_members: RuleSetCompliance['non_passing_members']
 }
 
+type DaySet = PointInTimeReport['sets'][number]
+
+/** A Rule Set required on the release day, with what the CI run of the release commit bound of it. */
+export interface RequiredRuleSet
+  extends Pick<DaySet, 'set' | 'minimum_version' | 'policy' | 'waiver'> {
+  met: boolean
+  bound: { version: string; complete: boolean } | null
+}
+
+/** The verdict of a release detail with the required Rule Sets its counts add up from. */
+type ReleaseDetailVerdict =
+  | (Extract<ReleaseVerdict, { state: 'full' | 'not_full' }> & {
+      sets: RequiredRuleSet[]
+    })
+  | (Extract<ReleaseVerdict, { state: 'not_knowable' }> & { sets: null })
+
 export interface ReleaseDetail
   extends Omit<ReleaseSummary, 'evidence' | 'verdict'> {
-  verdict: ReleaseVerdict
+  verdict: ReleaseDetailVerdict
   evidence: {
     id: string
     overall: NonNullable<ReleaseSummary['evidence']>['overall']
