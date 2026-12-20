@@ -2,7 +2,7 @@ import type { ClassFilter, RepositoryOverviewEntry } from '../api/client'
 import { type Scope, defaultMine } from '../scope'
 import { type TrendSelection, trendSelection } from './overview-trend'
 import type { Period } from './report-request'
-import { parseClass } from './router'
+import { parseClass, routePatterns } from './router'
 
 /** A custom property of the code host and one of its values. */
 interface Property {
@@ -135,4 +135,12 @@ export function scopeWords(
       : []),
   ]
   return parts.join(' ')
+}
+
+/** The statement for a scope over the last 90 days. */
+export function statementPath(scope: Record<string, string> = {}) {
+  const query = new URLSearchParams(scope)
+  return query.size > 0
+    ? `${routePatterns.statement}?${query}`
+    : routePatterns.statement
 }

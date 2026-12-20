@@ -71,7 +71,8 @@ import '../components/pb-period-control'
 import { defaultPeriod, type PeriodDays } from '../period'
 import { dispatchAddressChange } from '../components/filter-state'
 import { todayUtc } from './report-request'
-import { repositoryPath, routePatterns, statementPath } from './router'
+import { repositoryPath, routePatterns } from './router'
+import { statementPath } from './statement-scope'
 import {
   checkpoints,
   latestRuns,

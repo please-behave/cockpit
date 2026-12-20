@@ -10,7 +10,8 @@ description: >-
   contentinfo landmarks with a keyboard-accessible skip link. The footer
   follows the main content and reaches the bottom of the viewport on short
   pages. It wraps at 320 CSS pixels and uses muted text in both themes.
-  It links the glossary of REQ-0064 on every view, then names the copyright
+  It links the glossary of REQ-0064 and "Where things moved" of REQ-0081 on
+  every view, then names the copyright
   holder as “© 2026 Christian Pflugradt” and links the product
   name to the Please Behave GitHub organization without an opener or referrer.
   The product link makes no external request before activation.
@@ -27,6 +28,9 @@ description: >-
   Evidence page of REQ-0077 at /evidence; and "Reports" of REQ-0052. At desktop
   widths and default zoom the header is at most 3rem high. The logo is at
   least 32 CSS pixels high.
+  The field "Go to" of REQ-0080 sits between the navigation and the header
+  actions; where the header has no room for it, below 34rem, it takes a row
+  of its own beneath them at the full width.
   The segments and header actions stay on one row at 320 CSS pixels and above.
   At narrow widths the Overview segment shows only the logo symbol with its
   full accessible name. At the narrowest widths the sign-out link uses a

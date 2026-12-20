@@ -8,6 +8,7 @@ import '../views/local-checks'
 import '../views/detail'
 import '../views/glossary'
 import '../views/statement'
+import '../views/moved'
 import '../views/deployments'
 import '../views/history'
 import '../views/not-found'
@@ -130,6 +131,8 @@ export class CockpitApp extends LitElement {
         return html`<pb-organizations></pb-organizations>`
       case 'glossary':
         return html`<pb-glossary></pb-glossary>`
+      case 'moved':
+        return html`<pb-moved></pb-moved>`
       case 'statement':
         return html`<pb-statement></pb-statement>`
       case 'policies':

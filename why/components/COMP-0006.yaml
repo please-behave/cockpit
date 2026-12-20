@@ -16,10 +16,12 @@ must_not:
   - "Render dynamic text without Lit template escaping."
 files:
   - frontend/src/components/app-shell.ts
+  - frontend/src/components/pb-go-to.ts
   - frontend/src/components/app.ts
   - frontend/src/components/pb-nav-tab.ts
   - frontend/src/glossary.ts
   - frontend/src/views/glossary.ts
+  - frontend/src/views/moved.ts
   - frontend/src/views/not-found.ts
   - frontend/src/views/router.ts
   - frontend/src/vite-env.d.ts
@@ -42,3 +44,5 @@ requirements:
   - REQ-0058
   - REQ-0063
   - REQ-0064
+  - REQ-0080
+  - REQ-0081

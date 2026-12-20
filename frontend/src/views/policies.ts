@@ -50,7 +50,8 @@ import { requirementBlocks } from './policy-requirements'
 import { readTrend, type TrendRead, trendContent } from './overview-trend'
 import { todayUtc } from './report-request'
 import { branchPrefix, sourceLink } from './policy-source'
-import { policiesPath, routePatterns, statementPath } from './router'
+import { policiesPath, routePatterns } from './router'
+import { statementPath } from './statement-scope'
 
 const failures: Partial<Record<ApiError['code'], string>> = {
   invalid_policy_binding:

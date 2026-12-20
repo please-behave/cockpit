@@ -16,7 +16,7 @@ contracts:
     name: Registered Rules
     document: rules.md
     schema: rules.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0020, REQ-0025, REQ-0026, REQ-0076]
+    requirements: [REQ-0012, REQ-0013, REQ-0020, REQ-0025, REQ-0026, REQ-0076, REQ-0080]
   - id: CON-0005
     name: Registered Rule Versions
     document: rule.md
@@ -31,7 +31,7 @@ contracts:
     name: Registered Rule Sets
     document: rule-sets.md
     schema: rule-sets.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0020, REQ-0025, REQ-0026, REQ-0029]
+    requirements: [REQ-0012, REQ-0013, REQ-0020, REQ-0025, REQ-0026, REQ-0029, REQ-0080]
   - id: CON-0008
     name: Rule Set Compliance by Repository
     document: rule-set-compliance.md
@@ -46,7 +46,7 @@ contracts:
     name: Latest Releases
     document: latest-releases.md
     schema: releases.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0020, REQ-0030, REQ-0031]
+    requirements: [REQ-0012, REQ-0013, REQ-0020, REQ-0030, REQ-0031, REQ-0080]
   - id: CON-0011
     name: Repository Release History
     document: release-history.md
@@ -66,7 +66,7 @@ contracts:
     name: Repository Overview
     document: repository-overview.md
     schema: repository-overview.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0019, REQ-0020, REQ-0029, REQ-0039, REQ-0062, REQ-0076, REQ-0079]
+    requirements: [REQ-0012, REQ-0013, REQ-0019, REQ-0020, REQ-0029, REQ-0039, REQ-0062, REQ-0076, REQ-0079, REQ-0080]
   - id: CON-0015
     name: Commit Detail
     document: commit-detail.md

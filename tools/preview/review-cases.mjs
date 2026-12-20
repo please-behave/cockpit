@@ -118,6 +118,13 @@ const cases = [
     'A period that starts after its last day: the reason and no section',
   ],
   [
+    'Where things moved',
+    '/moved',
+    'pb-moved',
+    `#verdict, ${tableRows}, dl dt`,
+    'The address map of the restructure, the seven former reports and the two that nothing answers any more',
+  ],
+  [
     'Glossary',
     '/glossary',
     'pb-glossary',

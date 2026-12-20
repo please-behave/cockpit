@@ -1,0 +1,25 @@
+id: REQ-0080
+name: Go To
+area: operations
+description: >-
+  The header holds one field "Go to" that accepts a repository, a rule, a
+  Rule Set or a release tag and opens its page. As the viewer types it
+  suggests the entries whose name or identifier contains the text, ignoring
+  case, at most five of each kind, grouped under "Repositories", "Rules",
+  "Rule Sets" and "Releases". It searches only reads the cockpit already
+  has, through the cache of REQ-0066: the repository overview, the lists of
+  rules and Rule Sets and the latest release of each repository; it reads
+  them when the field first receives focus, and a read that fails leaves its
+  kind out. What is typed goes to no read and no other address. The field
+  is a combobox: the arrow keys move through the suggestions, Enter opens
+  the chosen one or the first match, Escape closes the list, and choosing a
+  page empties the field. Without a match the list holds one sentence,
+  "Nothing found for <text>."; when the text looks like a release tag it
+  adds "A release tag is found only among the latest release of each
+  repository." Every suggestion is a link that keeps the scope, and stored
+  names are escaped plain text under REQ-0004.
+rationale: >-
+  A viewer who holds a name, an identifier or a tag reaches its page without
+  knowing where it lives (P5-W11, P3-W32, P4-W35).
+decisions:
+  - why:DEC-0048

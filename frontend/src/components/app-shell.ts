@@ -1,3 +1,4 @@
+import './pb-go-to'
 import { css, html, LitElement, nothing } from 'lit'
 import logo from '../../brand/logo.svg'
 import logoDark from '../../brand/logo-dark.svg'
@@ -140,6 +141,14 @@ export class CockpitAppShell extends LitElement {
         display: var(--logo-dark-display);
       }
 
+      .bar { flex-wrap: wrap; }
+
+      .go-to {
+        flex: 0 1 16rem;
+        align-self: center;
+        padding-inline: var(--space-2);
+      }
+
       .actions {
         align-items: center;
         justify-content: flex-end;
@@ -165,6 +174,12 @@ export class CockpitAppShell extends LitElement {
         .actions {
           gap: 0;
           padding: 0;
+        }
+
+        .go-to {
+          order: 3;
+          flex-basis: 100%;
+          padding-block-end: var(--space-2);
         }
 
         .brand { flex: none; }
@@ -483,6 +498,7 @@ export class CockpitAppShell extends LitElement {
               )}
             </div>
           </nav>
+          <pb-go-to class="go-to"></pb-go-to>
           <div class="actions">
             <pb-theme-toggle></pb-theme-toggle>
             <a class="sign-out" href="/sign-out" aria-label="Sign out"><span>Sign out</span><pb-icon name="sign-out"></pb-icon></a>
@@ -497,6 +513,7 @@ export class CockpitAppShell extends LitElement {
       <main id="main-content" class=${wide ? 'wide' : nothing} tabindex="-1"><slot></slot></main>
       <footer role="contentinfo" class=${wide ? 'wide' : nothing}>
         <a data-route href=${scoped('/glossary')}>Glossary</a>
+        <a data-route href=${scoped('/moved')}>Where things moved</a>
         <a href="https://github.com/please-behave" target="_blank" rel="noopener noreferrer">Please Behave</a>
         <span>© 2026 Christian Pflugradt</span>
       </footer>

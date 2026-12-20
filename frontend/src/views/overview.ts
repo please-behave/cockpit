@@ -61,12 +61,8 @@ import { dispatchAddressChange } from '../components/filter-state'
 import { type Counts, verdict } from './overview-verdict'
 import { reasonMarkup } from './repositories'
 import { counted } from '../line-breaks'
-import {
-  repositoryListPath,
-  repositoryPath,
-  routePatterns,
-  statementPath,
-} from './router'
+import { repositoryListPath, repositoryPath, routePatterns } from './router'
+import { statementPath } from './statement-scope'
 
 const toFixRows = 10
 const comingUpRows = 5

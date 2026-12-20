@@ -1,0 +1,23 @@
+id: REQ-0081
+name: Where Things Moved
+area: operations
+description: >-
+  The page "Where things moved" at /moved states in its verdict that every
+  address of the previous cockpit still works and leads to the page that
+  answers it now. A table names each page of the previous cockpit, its
+  address until now and its address now as a link to a working successor,
+  as the address map of the restructure lists them; a page whose address
+  did not change says "Unchanged". Below it the seven former reports
+  (compliance over time, violations, exemptions, rule effectiveness, hook
+  friction, hook coverage and point in time) each name the page or the
+  section of the statement of REQ-0079 that answers them, with a link, and
+  the two that nothing answers any more (rule numbers for one repository;
+  local checks by policy or Rule Set) each say so in one sentence without a
+  link. Every entry has an anchor of its own, report-<name>. The footer
+  links the page on every view (REQ-0015).
+rationale: >-
+  A viewer who holds an old link or an old habit finds the page that
+  answers it now, and links keep their meaning (P1-W17, P2-W52, P4-W26,
+  P4-W35).
+decisions:
+  - why:DEC-0048

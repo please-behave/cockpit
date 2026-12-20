@@ -56,6 +56,7 @@ export type Route =
   | { view: 'organizations' }
   | { view: 'glossary' }
   | { view: 'statement' }
+  | { view: 'moved' }
   | {
       view: 'policies'
       organization: string
@@ -191,14 +192,6 @@ function reportRepository(params: URLSearchParams) {
   return repository && params.getAll('repository').length === 1 && !otherScope
     ? repository
     : undefined
-}
-
-/** The statement for a scope over the last 90 days. */
-export function statementPath(scope: Record<string, string> = {}) {
-  const query = new URLSearchParams(scope)
-  return query.size > 0
-    ? `${routePatterns.statement}?${query}`
-    : routePatterns.statement
 }
 
 /** The policies page of an organization; `full` also names its host and platform. */
@@ -394,6 +387,7 @@ export const routePatterns = {
   organizations: '/policies',
   glossary: '/glossary',
   statement: '/statement',
+  moved: '/moved',
   policies: /^\/policies\/(?<organization>[^/]+)$/u,
   release:
     /^\/releases\/(?<organization>[^/]+)\/(?<name>[^/]+)\/(?<version>.+)$/u,
@@ -436,6 +430,9 @@ function exactParameters<Key extends string>(
 function parameterRoute(path: string, search: string): Route | undefined {
   if (path === routePatterns.organizations) {
     return { view: 'organizations' }
+  }
+  if (path === routePatterns.moved) {
+    return { view: 'moved' }
   }
   if (path === routePatterns.statement) {
     return { view: 'statement' }
