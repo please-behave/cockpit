@@ -68,9 +68,9 @@ description: >-
   today only and links the statement of REQ-0079 for the organization and the
   90 days up to that day. Required on that day lists each requirement in
   force with the Rule Set and "Needs <version> or newer", the policy with the
-  version in force then, its classes and "required since <date>"; Not started
+  version in force then, its classes and the date in Required since; Not started
   by that day lists each stage of those versions that had not started, with
-  "required from <date>". Policies, classes and waivers has one part per
+  the date in Required from. Policies, classes and waivers has one part per
   policy under its file and version, with its classes (class, type,
   definition) and the waivers that version declares (repository, Rule Set,
   reason, expiry and whether it was in force or expired on that day). The

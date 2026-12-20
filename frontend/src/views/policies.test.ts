@@ -852,6 +852,12 @@ test('shows what the policies required on a past day, read-only and without the 
   expect(await tableRows(root, 'policy-required-on-day')).toHaveLength(
     inForce.length,
   )
+  // The header names the kind of date, so the cell holds the date alone.
+  for (const name of ['policy-required-on-day', 'policy-ahead-on-day']) {
+    for (const row of await tableRows(root, name)) {
+      expect(cells(row)[3]).not.toMatch(/^required/u)
+    }
+  }
   expect(await tableRows(root, 'policy-ahead-on-day')).toHaveLength(
     ahead.length,
   )

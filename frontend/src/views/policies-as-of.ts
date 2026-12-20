@@ -103,19 +103,13 @@ function stagesOf(policies: readonly PolicyAsOf[], started: boolean) {
 function requiredSection(policies: readonly PolicyAsOf[]) {
   const rows = stagesOf(policies, true).map((row) => ({
     key: rowKey(row),
-    cells: [
-      ...stageCells(row),
-      html`required since ${dateMarkup(row.stage.date)}`,
-    ],
+    cells: [...stageCells(row), dateMarkup(row.stage.date)],
   }))
   const ahead = stagesOf(policies, false)
     .sort((left, right) => left.stage.date.localeCompare(right.stage.date))
     .map((row) => ({
       key: rowKey(row),
-      cells: [
-        ...stageCells(row),
-        html`required from ${dateMarkup(row.stage.date)}`,
-      ],
+      cells: [...stageCells(row), dateMarkup(row.stage.date)],
     }))
   return html`<section id="required-on-day" aria-labelledby="required-on-day-heading">
       <h2 id="required-on-day-heading">Required on that day</h2>
