@@ -1,3 +1,4 @@
+import { ruleSetVersionsResponse } from './fixtures/rule-set-versions.mjs'
 import {
   createPolicyFixture,
   overviewResponse,
@@ -288,6 +289,10 @@ const routes = new Map([
     ({ searchParams }) => monitoringHistoryResponse(searchParams),
   ],
   ['/v1/rules/detail', ({ searchParams }) => ruleDetail(searchParams)],
+  [
+    '/v1/reports/rule-set-versions',
+    ({ searchParams }) => ruleSetVersionsResponse(searchParams),
+  ],
   ...reportRoutes,
 ])
 

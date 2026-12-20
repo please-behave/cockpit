@@ -12,6 +12,7 @@ import {
   report,
   type RepositoryOverviewEntry,
   type RuleEffectivenessReport,
+  type RuleSetVersionsReport,
   type RuleIdentity,
   type RuleSetCompliance,
 } from '../api/client'
@@ -66,6 +67,7 @@ import {
   rulesBlock,
   shownRepositories,
 } from './rule-set-history'
+import { versionsInUseBlock } from './rule-set-versions'
 import { kindLabel } from './rule-numbers'
 import { periodQuery, readTrend, type TrendRead } from './overview-trend'
 import {
@@ -425,6 +427,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
   private readonly lagging = new KeyedRead<Lagging[]>(this)
   private readonly effect = new KeyedRead<RuleEffectivenessReport>(this)
   private readonly history = new KeyedRead<TrendRead>(this)
+  private readonly versionsInUse = new KeyedRead<RuleSetVersionsReport>(this)
 
   constructor() {
     super()
@@ -522,6 +525,10 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     this.history.follow(
       first ? `${scope} ${period} ${to}` : undefined,
       (signal) => readTrend(scope, period, signal),
+    )
+    this.versionsInUse.follow(
+      first ? `${scope} ${period} ${to}` : undefined,
+      (signal) => report('rule-set-versions', params, signal),
     )
     const { state } = this.requirements
     this.lagging.follow(
@@ -662,6 +669,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
         ${rulesBlock(memberRows(selected, data, this.effect.state), this.period, this.effect.state)}
         ${this.repositories(data)}
         ${metOverTimeBlock(this.history.state, this.markers(), this.history.retry)}
+        ${versionsInUseBlock(this.versionsInUse.state, new Set(data.bindings.map(({ repository }) => repository)).size, this.versionsInUse.retry)}
         <section aria-labelledby="published">
           <h2 id="published">Why it exists and published versions</h2>
           ${this.version(data, selected)}

@@ -247,6 +247,7 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
     'Rules in this version',
     'Repositories',
     'Met over time',
+    'Versions in use',
     'Why it exists and published versions',
   ])
   expect(view.querySelector('pb-key-value')).toBeNull()
@@ -739,7 +740,7 @@ const reportOf = (url: string) =>
 
 /** Answers the reports of the Rule Set page, falling back to the given ledger. */
 function withReports(
-  reports: { effect?: unknown; compliance?: unknown },
+  reports: { effect?: unknown; compliance?: unknown; versions?: unknown },
   ledger: (url: string) => unknown = () => undefined,
 ) {
   return (url: string) => {
@@ -751,7 +752,11 @@ function withReports(
         params.get('rule_set_path'),
         params.get('rule_set_id'),
       ]).toEqual([identity.source, identity.path, identity.id])
-      const answer = name === 'compliance' ? reports.compliance : reports.effect
+      const answer = {
+        compliance: reports.compliance,
+        'rule-effectiveness': reports.effect,
+        'rule-set-versions': reports.versions,
+      }[name]
       return answer ?? new Response(null, { status: 503 })
     }
     return ledger(url)
@@ -882,9 +887,7 @@ test('draws how the requirement was met from the first recorded day with the day
     start: string
   }
   expect(chart.start).toBe(daysAgo(29))
-  expect(section().textContent?.replace(/\s+/gu, ' ')).toContain(
-    'The versions in use over time are not recorded as a history yet; Adoption by version shows today.',
-  )
+  expect(section().textContent).not.toContain('not recorded as a history')
   expect(section().textContent).toContain('History starts')
   await vi.waitFor(() => expect(chart.markers).toEqual([daysAgo(10)]))
   expect(section().textContent?.replace(/\s+/gu, ' ')).toContain(
@@ -912,3 +915,75 @@ test.each([
     expect(section().querySelector('pb-time-series')).toBeNull()
   },
 )
+
+const usedVersion = (version: string, counts: number[]) => ({
+  version,
+  first_seen: daysAgo(counts.length + 10),
+  last_seen: daysAgo(0),
+  days: counts.map((repositories, index) => ({
+    date: daysAgo(counts.length - 1 - index),
+    repositories,
+  })),
+})
+
+const versionsSection = (view: ShadowRoot) =>
+  view.querySelector('section[aria-labelledby="versions-in-use"]')!
+
+// @verifies REQ-0029.
+test('draws the repositories per version with the two newest apart and the older summed, and states the share of the newest', async () => {
+  const report = {
+    set: identity,
+    versions: [
+      usedVersion('1.8', [2, 1, 0]),
+      usedVersion('1.9', [1, 1, 1]),
+      usedVersion('1.10', [0, 1, 2]),
+      usedVersion('1.2', [1, 1, 1]),
+    ],
+  }
+  const { view } = await openSet(withReports({ versions: report }))
+  await vi.waitFor(() =>
+    expect(
+      versionsSection(view).querySelector('pb-time-series'),
+    ).not.toBeNull(),
+  )
+  const chart = versionsSection(view).querySelector(
+    'pb-time-series',
+  ) as unknown as {
+    series: { label: string; values: number[] }[]
+    stacked: boolean
+  }
+  expect(chart.stacked).toBe(false)
+  expect(chart.series.map(({ label, values }) => [label, values])).toEqual([
+    ['Version 1.10', [0, 1, 2]],
+    ['Version 1.9', [1, 1, 1]],
+    ['Older versions', [3, 2, 1]],
+  ])
+  const using = new Set(compliance.map(({ repository }) => repository)).size
+  const text = versionsSection(view).textContent?.replace(/\s+/gu, ' ')
+  expect(text).toContain(
+    `Version 1.10, the newest in use, is used by 2 of the ${using} repositories that use this Rule Set today`,
+  )
+  expect(text).toContain(
+    'one that stopped and later resumed a version counts throughout',
+  )
+})
+
+// @verifies REQ-0029.
+test('states the one version in use without a chart, and says so when none was used', async () => {
+  const one = { set: identity, versions: [usedVersion('1.10', [1, 1])] }
+  const { view } = await openSet(withReports({ versions: one }))
+  await vi.waitFor(() =>
+    expect(
+      versionsSection(view).querySelector('#newest-version'),
+    ).not.toBeNull(),
+  )
+  expect(versionsSection(view).querySelector('pb-time-series')).toBeNull()
+  const none = await openSet(
+    withReports({ versions: { set: identity, versions: [] } }),
+  )
+  await vi.waitFor(() =>
+    expect(versionsSection(none.view).textContent).toContain(
+      'No repository you can see used this Rule Set in the period.',
+    ),
+  )
+})

@@ -70,8 +70,8 @@ description: >-
 
 
   A period control of REQ-0072 with 30, 90 and 400 days follows; its value is
-  the period parameter of the address and applies to Rules in this version and
-  Met over time.
+  the period parameter of the address and applies to Rules in this version,
+  Met over time and Versions in use.
 
 
   Rules in this version lists the members of the selected version: the rule
@@ -113,9 +113,24 @@ description: >-
   requirement in force started, and while fewer than seven days are recorded
   the numbers of today instead. A Rule Set that was never required of a
   visible repository (the report counts no repository) shows one sentence
-  saying so instead of a chart. Under a chart one sentence states that the
-  versions in use over time are not recorded as a history yet and that
-  Adoption by version shows today. A failed read offers a retry.
+  saying so instead of a chart. A failed read offers a retry.
+
+
+  Versions in use follows Met over time. It reads the Rule Set versions
+  report of CON-0036 with the Rule Set scope over the period, through the
+  cache and apart from the rest of the page. One sentence names the newest
+  version in use, how many of the repositories that use the Rule Set today
+  (the bindings of CON-0008) use it with its share, and the day since which it
+  has been seen. With more than one version, the number of repositories per
+  version and day follows as the time series of REQ-0051 with its folded
+  table, as lines, since a repository can count for two versions on a day:
+  the two newest versions apart and the rest summed as Older versions. A muted
+  sentence states the limit of the report: a repository counts for a version
+  on every day from the first to the last CI run that bound it, so one that
+  stopped and later resumed a version counts throughout, and one that moved
+  counts for both versions on that day. Without a version in the period one
+  sentence says that no visible repository used the Rule Set then. A failed
+  read offers a retry.
 
 
   Why it exists and published versions come last. When several versions are

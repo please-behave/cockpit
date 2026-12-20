@@ -99,6 +99,10 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
             "/v1/reports/state-changes",
             get(|ledger, viewer, query| report(Report::StateChanges, ledger, viewer, query)),
         )
+        .route(
+            "/v1/reports/rule-set-versions",
+            get(|ledger, viewer, query| report(Report::RuleSetVersions, ledger, viewer, query)),
+        )
         .route("/v1/rules/failures", get(rule_failures))
         .route_layer(middleware::from_fn_with_state(
             (cache.clone(), REPORT_LIFETIME),

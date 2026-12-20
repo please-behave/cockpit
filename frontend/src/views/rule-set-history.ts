@@ -329,16 +329,8 @@ export function metOverTimeBlock(
   } else {
     body = html`<p role="status">Loading the history…</p>`
   }
-  const required =
-    history.kind === 'loaded' && history.value.report.repositories > 0
   return html`<section aria-labelledby="met-over-time">
     <h2 id="met-over-time">Met over time</h2>
     ${body}
-    ${
-      required
-        ? html`<p class="muted">The versions in use over time are not recorded
-            as a history yet; Adoption by version shows today.</p>`
-        : nothing
-    }
   </section>`
 }

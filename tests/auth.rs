@@ -996,6 +996,20 @@ fn report_examples() -> Vec<(&'static str, &'static str, Value)> {
             }),
         ),
         (
+            "/v1/reports/rule-set-versions",
+            "rule_set_source=github.com%2Facme%2Frules&rule_set_path=sets%2Fbaseline&rule_set_id=baseline&from=2026-12-01&to=2026-12-02",
+            json!({
+                "set": {"source": "github.com/acme/rules", "path": "sets/baseline", "id": "<b>baseline"},
+                "versions": [{
+                    "version": "1.0", "first_seen": "2026-11-01", "last_seen": "2026-12-02",
+                    "days": [
+                        {"date": "2026-12-01", "repositories": 2},
+                        {"date": "2026-12-02", "repositories": 3}
+                    ]
+                }]
+            }),
+        ),
+        (
             "/v1/reports/hook-coverage",
             QUERY,
             json!({

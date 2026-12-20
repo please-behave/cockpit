@@ -162,3 +162,15 @@ export interface StateChangesReport {
   transitions: { from: DayState; to: DayState; repositories: number }[]
   entries: { repository: string; from: DayState; to: DayState }[]
 }
+
+/** How many visible repositories used each version of one Rule Set per day of a period (ledger:CON-0054). */
+export interface RuleSetVersionsReport {
+  set: { source: string; path: string; id: string }
+  /** The versions used on a day of the period, oldest first. */
+  versions: {
+    version: string
+    first_seen: string
+    last_seen: string
+    days: { date: string; repositories: number }[]
+  }[]
+}

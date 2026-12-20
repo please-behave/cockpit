@@ -172,3 +172,8 @@ contracts:
     document: policies-as-of.md
     schema: policies-as-of.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0046, REQ-0049, REQ-0079]
+  - id: CON-0036
+    name: Rule Set Versions Report
+    document: reports.md
+    schema: rule-set-versions-report.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0029]

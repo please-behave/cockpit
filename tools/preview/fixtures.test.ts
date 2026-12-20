@@ -17,6 +17,7 @@ import type {
   RuleEffectivenessReport,
   RuleFailures,
   RuleSetCompliance,
+  RuleSetVersionsReport,
   PointSummary,
   ComplianceReport,
   PointInTimeReport,
@@ -1988,4 +1989,45 @@ test('serves for today the policies and requirements of the summary, and for a p
   const before = policiesAsOf(policyDays.beforeBindings)
   expect(before.policies).toEqual([])
   expect(before.bindings_recorded_since! > policyDays.beforeBindings).toBe(true)
+})
+
+// @verifies REQ-0029.
+test('ends the versions in use on the number of repositories per version that the Rule Set lists for today', () => {
+  const today = new Date().toISOString().slice(0, 10)
+  const from = new Date(Date.now() - 89 * 86_400_000).toISOString().slice(0, 10)
+  const sets = new URLSearchParams(reviewTargets.ruleSet.split('?')[1])
+  const identity = {
+    source: sets.get('source')!,
+    path: sets.get('path')!,
+    id: sets.get('id')!,
+  }
+  const report = respond(
+    `/v1/reports/rule-set-versions?${new URLSearchParams({
+      rule_set_source: identity.source,
+      rule_set_path: identity.path,
+      rule_set_id: identity.id,
+      from,
+      to: today,
+    })}`,
+  )!.body as RuleSetVersionsReport
+  const bindings = respond(
+    `/v1/rule-sets/compliance?${new URLSearchParams(identity)}`,
+  )!.body as RuleSetCompliance[]
+  const lastDay = Object.fromEntries(
+    report.versions.map(({ version, days }) => [
+      version,
+      days.at(-1)!.repositories,
+    ]),
+  )
+  const listed: Record<string, number> = {}
+  for (const version of new Set(bindings.map((entry) => entry.version))) {
+    listed[version] = new Set(
+      bindings
+        .filter((entry) => entry.version === version)
+        .map((entry) => entry.repository),
+    ).size
+  }
+  expect(report.versions.length).toBeGreaterThan(1)
+  expect(lastDay).toEqual(listed)
+  expect(report.versions.every(({ days }) => days[0]!.date === from)).toBe(true)
 })

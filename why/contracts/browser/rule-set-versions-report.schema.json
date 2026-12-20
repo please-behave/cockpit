@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Rule Set versions in use",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["set", "versions"],
+  "properties": {
+    "set": { "$ref": "policy-summary.schema.json#/$defs/set" },
+    "versions": {
+      "type": "array",
+      "description": "Each version a visible repository used on a day of the period, oldest first.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "first_seen", "last_seen", "days"],
+        "properties": {
+          "version": { "type": "string" },
+          "first_seen": { "$ref": "policy-summary.schema.json#/$defs/date" },
+          "last_seen": { "$ref": "policy-summary.schema.json#/$defs/date" },
+          "days": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 400,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["date", "repositories"],
+              "properties": {
+                "date": { "$ref": "policy-summary.schema.json#/$defs/date" },
+                "repositories": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

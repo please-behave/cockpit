@@ -1,6 +1,6 @@
 # Reports
 
-Nine session-protected reads return HTTP 200 and the JSON object of the
+Ten session-protected reads return HTTP 200 and the JSON object of the
 ledger's report read unchanged (why:DEC-0048):
 
 | Read | Ledger contract | Response schema |
@@ -14,6 +14,7 @@ ledger's report read unchanged (why:DEC-0048):
 | `GET /v1/reports/point-in-time` | `ledger:CON-0045` | [point-in-time-report.schema.json](point-in-time-report.schema.json) |
 | `GET /v1/reports/releases` | `ledger:CON-0051` | [releases-report.schema.json](releases-report.schema.json) |
 | `GET /v1/reports/state-changes` | `ledger:CON-0052` | [state-changes-report.schema.json](state-changes-report.schema.json) |
+| `GET /v1/reports/rule-set-versions` | `ledger:CON-0054` | [rule-set-versions-report.schema.json](rule-set-versions-report.schema.json) |
 
 The query is forwarded as given. The scoped reads name either exactly one
 object, a `repository`, a policy (`policy_source`, `policy_path`,
@@ -50,9 +51,16 @@ alone: it states in `total` how many repositories in scope have another
 state at the end of `to` than at the end of `from` (`in_order`, `to_fix`,
 `not_checked`, `exempt`, or `null` without a state), counts them per pair of
 states in `transitions` and names at most 500 of them in `entries`, those
-that became `to_fix` first, then by repository.
+that became `to_fix` first, then by repository. The Rule Set versions read
+takes only the Rule Set scope (`rule_set_source`, `rule_set_path`,
+`rule_set_id`) and the period of the compliance read. It lists each version
+that a visible repository used on a day of the period, oldest first, with the
+first and last day it was seen, which may lie outside the period, and per day
+of the period how many visible repositories used it. A repository counts as
+using a version on every day from the first to the last check that bound it,
+so it counts throughout a pause and for two versions on the day it moved.
 
-Every response but the releases read states in `repositories` how many repositories in scope the
+Every response but the releases and Rule Set versions reads states in `repositories` how many repositories in scope the
 viewer can see, and the compliance, violation, exemption and rule
 effectiveness reports state in `recorded_since` the first day recorded for
 them, for rule effectiveness the earliest first run of a rule in them, null

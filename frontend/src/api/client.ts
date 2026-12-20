@@ -5,6 +5,7 @@ import type {
   RuleEffectivenessReport,
   RuleFailures,
   RuleRunFilter,
+  RuleSetVersionsReport,
   StateChangesReport,
 } from './report-types'
 import type {
@@ -1057,6 +1058,7 @@ export type {
   RuleEffectivenessReport,
   RuleFailureEntry,
   RuleFailures,
+  RuleSetVersionsReport,
   StateChangesReport,
 } from './report-types'
 export type {
@@ -1086,6 +1088,7 @@ interface ReportResponses {
   'hook-coverage': HookCoverageReport
   releases: ReleasesReport
   'state-changes': StateChangesReport
+  'rule-set-versions': RuleSetVersionsReport
 }
 
 /** Reads a report for the scope and period in `query`, which the ledger validates. */
