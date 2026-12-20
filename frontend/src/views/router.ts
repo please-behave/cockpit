@@ -85,7 +85,7 @@ export type ReportName =
   | 'hook-coverage'
   | 'point-in-time'
 
-export interface CommitOrigin {
+interface CommitOrigin {
   commitFrom: string
 }
 
@@ -119,14 +119,6 @@ function isPlainClick(event: MouseEvent): boolean {
     !event.metaKey &&
     !event.shiftKey
   )
-}
-
-export function followHistoryBack(event: MouseEvent) {
-  if (!isPlainClick(event)) {
-    return
-  }
-  event.preventDefault()
-  window.history.back()
 }
 
 /**

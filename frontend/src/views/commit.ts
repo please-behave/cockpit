@@ -1,84 +1,181 @@
 import { type CSSResult, css, html, nothing } from 'lit'
-import { runPath } from './evidence-address'
 import {
+  ApiError,
   type CommitAttestation,
   type CommitPush,
+  type Deployment,
+  deployments,
   getCommitDetail,
   getCommitPushes,
+  type ReleaseSummary,
+  releases,
 } from '../api/client'
 import { commitUrl } from '../commit-link'
+import '../components/pb-breadcrumb'
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
-import '../components/pb-empty-state'
+import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-fact-strip'
 import '../components/pb-icon'
+import { outcomeLabel } from '../components/pb-status-pill'
+import '../components/pb-status-pill'
 import '../components/pb-time'
 import {
   repositoryReference,
   repositoryReferenceStyles,
 } from '../components/repository-reference'
-import { reportedExecutionPoint } from '../reported-attestation'
-import { resultColumns, resultRow } from './attestation-results'
-import { commitPushes } from './commit-pushes'
-import { CockpitView } from './cockpit-view'
-import { type CommitOrigin, followHistoryBack, routeFor } from './router'
+import { counted } from '../line-breaks'
+import { reportedExecutionPoint, reportedSender } from '../reported-attestation'
 import { scoped } from '../scope'
+import { CockpitView } from './cockpit-view'
+import { commitPushes } from './commit-pushes'
+import { runPath } from './evidence-address'
+import { ciCheckpoint, repositoryCrumbs } from './evidence-page'
+import { releasePath } from './router'
+import { runResultColumns, runResultRow } from './run-results'
+import { trustLine, trustLineStyles } from './trust-line'
 
-const columns = resultColumns(50, 14, 17, 19)
+/** The most runs the commit read returns, newest first. */
+const runLimit = 100
 
-function link({ id, received_at }: CommitAttestation) {
-  return html`<pb-time .href=${runPath(id)} .value=${received_at}></pb-time>`
-}
+/** How many targets a release names before it counts the rest. */
+const namedTargets = 3
 
-function withContext(attestation: CommitAttestation) {
-  return html`${link(attestation)}${
-    attestation.context ? html` · ${attestation.context}` : nothing
-  }`
-}
-
-function attestationsByPoint(attestations: CommitAttestation[]) {
-  const groups = new Map<
-    string,
-    { label: string; entries: CommitAttestation[] }
-  >()
-  for (const attestation of attestations) {
-    const points = [...new Set(attestation.execution_points)].sort((a, b) =>
-      a < b ? -1 : Number(a > b),
-    )
-    const key = JSON.stringify(points)
-    const group = groups.get(key)
-    if (group) {
-      group.entries.push(attestation)
-    } else {
-      groups.set(key, {
-        label: reportedExecutionPoint(attestation),
-        entries: [attestation],
-      })
-    }
-  }
-  return groups.values()
+interface Delivery {
+  releases: ReleaseSummary[]
+  deployments: Deployment[]
 }
 
 interface CommitEvidence {
-  attestations: CommitAttestation[]
+  runs: CommitAttestation[]
   pushes: CommitPush[]
+  /** Absent when the releases or deployments of the repository could not be read. */
+  delivery: Delivery | undefined
+}
+
+type RunRow = DataTableRow & { run: CommitAttestation }
+
+const notPassed = (run: CommitAttestation) =>
+  run.results.filter(({ status }) => status !== 'PASS' && status !== 'WARN')
+    .length
+
+const runColumns: DataTableColumn<RunRow>[] = [
+  {
+    label: 'Run',
+    share: 22,
+    overflow: 'wrap',
+    compare: (a, b) => a.run.received_at.localeCompare(b.run.received_at),
+  },
+  {
+    label: 'Variant',
+    share: 18,
+    overflow: 'wrap',
+    compare: (a, b) => (a.run.context ?? '').localeCompare(b.run.context ?? ''),
+  },
+  {
+    label: 'Result',
+    share: 16,
+    compare: (a, b) => a.run.overall.localeCompare(b.run.overall),
+  },
+  {
+    label: 'Rules not passed',
+    share: 18,
+    compare: (a, b) => notPassed(a.run) - notPassed(b.run),
+  },
+  {
+    label: 'Reported by',
+    share: 26,
+    overflow: 'wrap',
+    compare: (a, b) =>
+      reportedSender(a.run).localeCompare(reportedSender(b.run)),
+  },
+]
+
+function runLink({ id, received_at }: CommitAttestation) {
+  return html`<pb-time .href=${runPath(id)} .value=${received_at}></pb-time>`
+}
+
+function runRow(run: CommitAttestation): RunRow {
+  const count = notPassed(run)
+  return {
+    run,
+    key: run.id,
+    cells: [
+      runLink(run),
+      run.context ?? html`<span class="muted">None</span>`,
+      html`<pb-status-pill .status=${run.overall}></pb-status-pill>`,
+      count === 0 ? html`<span class="muted">None</span>` : String(count),
+      reportedSender(run),
+    ],
+  }
+}
+
+function byCheckpoint(runs: CommitAttestation[]) {
+  const groups = new Map<string, CommitAttestation[]>()
+  for (const run of runs) {
+    const label = reportedExecutionPoint(run)
+    groups.set(label, [...(groups.get(label) ?? []), run])
+  }
+  return groups
+}
+
+/** The newest run at the CI checkpoint; the read returns the runs newest first. */
+function ciRun(runs: CommitAttestation[]) {
+  return runs.find(({ execution_points }) =>
+    execution_points.includes(ciCheckpoint),
+  )
+}
+
+function verdict(runs: CommitAttestation[]) {
+  if (runs.length === 0) {
+    return html`Nothing is reported for this commit.`
+  }
+  const checkpoints = new Set(
+    runs.flatMap(({ execution_points }) => execution_points),
+  )
+  const failing = runs.filter(({ overall }) => overall !== 'PASS').length
+  const allPassed = runs.length === 1 ? 'it passed' : 'all passed'
+  const passing = failing === 0 ? allPassed : `${failing} did not pass`
+  const limit =
+    runs.length >= runLimit
+      ? html` The ledger returns the newest ${runLimit} runs of a commit; older runs are not counted.`
+      : nothing
+  const ci = ciRun(runs)
+  const ciRuns = runs.filter(({ execution_points }) =>
+    execution_points.includes(ciCheckpoint),
+  ).length
+  const ciSentence = ci
+    ? html`${ciRuns > 1 ? 'Its latest CI run' : 'Its CI run'}: <a href=${scoped(runPath(ci.id))}>${outcomeLabel(ci.overall)}</a>.`
+    : html`No CI run is recorded for it.`
+  return html`${counted(runs.length, runs.length === 1 ? 'run' : 'runs')} at
+    ${counted(checkpoints.size, checkpoints.size === 1 ? 'checkpoint' : 'checkpoints')},
+    ${passing}. ${ciSentence}${limit}`
+}
+
+function targetNames(entries: Deployment[]) {
+  const names = [...new Set(entries.map(({ target }) => target.name))].sort(
+    (a, b) => a.localeCompare(b),
+  )
+  const named = names.slice(0, namedTargets).join(', ')
+  const rest = names.length - namedTargets
+  return rest > 0
+    ? `${named} and ${counted(rest, rest === 1 ? 'more target' : 'more targets')}`
+    : named
 }
 
 export class CommitView extends CockpitView<CommitEvidence> {
   static override properties = {
     repository: { attribute: false },
     commit: { attribute: false },
-    origin: { attribute: false },
   }
 
   static override styles = [
     CockpitView.styles as CSSResult,
     repositoryReferenceStyles,
+    trustLineStyles,
     css`
       @layer components {
         :host { overflow-wrap: anywhere; }
-        .execution-points h3 { margin-block-end: 0; }
-        .execution-points ul { margin-block-start: var(--space-1); }
         .push h3 { margin-block-end: 0; }
         .push :is(ol, ul) { margin-block-start: var(--space-1); }
       }
@@ -87,51 +184,148 @@ export class CommitView extends CockpitView<CommitEvidence> {
 
   declare repository: string
   declare commit: string
-  declare origin?: CommitOrigin
 
   protected override async read(signal: AbortSignal) {
-    const [attestations, pushes] = await Promise.all([
+    const [runs, pushes, delivery] = await Promise.all([
       getCommitDetail(this.repository, this.commit, signal),
       getCommitPushes(this.repository, this.commit, signal),
+      // The runs stand without their delivery; the page then says it could not be read.
+      Promise.all([
+        releases(this.repository, signal),
+        deployments(signal, this.repository),
+      ]).then(
+        ([built, running]) => ({ releases: built, deployments: running }),
+        (error: unknown) => {
+          if (!(error instanceof ApiError) || error.code === 'unauthorized') {
+            throw error
+          }
+        },
+      ),
     ])
-    return { attestations, pushes }
+    return { runs, pushes, delivery: delivery ?? undefined }
   }
 
   protected override heading() {
-    return 'Commit'
+    return `Commit ${this.commit.slice(0, 7)}`
+  }
+
+  protected override breadcrumb() {
+    return html`<pb-breadcrumb .crumbs=${[
+      ...repositoryCrumbs(this.repository),
+      { label: this.commit.slice(0, 7) },
+    ]}></pb-breadcrumb>`
   }
 
   protected override content(evidence?: CommitEvidence) {
+    if (!evidence) {
+      return html``
+    }
+    const { runs, pushes, delivery } = evidence
+    const ci = ciRun(runs)
     return html`
-      ${this.backLink()}
-      ${evidence ? this.evidence(evidence) : nothing}
+      <p id="verdict" class="verdict">${verdict(runs)}</p>
+      ${
+        ci
+          ? trustLine({
+              sender: ci.sender,
+              agent: ci.agent,
+              verified: ci.results.filter(
+                ({ verification }) => verification.status === 'verified',
+              ).length,
+              results: ci.results.length,
+            })
+          : nothing
+      }
+      ${runs.length > 0 ? this.runs(runs) : nothing}
+      ${runs.length > 0 ? this.results(runs) : nothing}
+      ${commitPushes(this.repository, this.commit, pushes)}
+      ${this.delivery(delivery)}
+      ${this.record(runs)}
     `
   }
 
-  private backLink() {
-    const from = this.origin?.commitFrom
-    if (!from) {
-      return html`<p><a data-route href=${scoped('/evidence')}>Back to runs</a></p>`
-    }
-    const { view } = routeFor(from)
-    const labels = {
-      repository: 'repository',
-      detail: 'attestation',
-      history: 'runs',
-    }
-    const label =
-      view === 'repository' || view === 'detail' ? labels[view] : labels.history
-    return html`<p><a href=${scoped(from)} @click=${followHistoryBack}>Back to ${label}</a></p>`
+  private runs(runs: CommitAttestation[]) {
+    const groups = [...byCheckpoint(runs)].map(([label, entries]) => ({
+      key: label,
+      heading: label,
+      rows: entries.map(runRow),
+    }))
+    return html`
+      <section aria-labelledby="runs">
+        <h2 id="runs">Runs by checkpoint</h2>
+        <pb-data-table label="Runs by checkpoint" name="commit-runs" hide-caption
+          .columns=${runColumns} row-header-column="0" .groups=${groups}></pb-data-table>
+      </section>
+    `
   }
 
-  private evidence({ attestations, pushes }: CommitEvidence) {
+  private results(runs: CommitAttestation[]) {
+    const groups = runs
+      .filter(({ results }) => results.length > 0)
+      .map((run) => ({
+        key: run.id,
+        heading: html`${reportedExecutionPoint(run)} · ${runLink(run)}${
+          run.context ? html` · ${run.context}` : nothing
+        }`,
+        rows: run.results.map(runResultRow),
+      }))
+    return html`
+      <section aria-labelledby="results">
+        <h2 id="results">Results</h2>
+        ${
+          groups.length > 0
+            ? html`<pb-data-table label="Results" name="commit-results" hide-caption
+                .columns=${runResultColumns} row-header-column="0" .groups=${groups}></pb-data-table>`
+            : html`<p>The runs of this commit report no rule results.</p>`
+        }
+      </section>
+    `
+  }
+
+  private delivery(delivery: Delivery | undefined) {
+    return html`
+      <section aria-labelledby="delivery">
+        <h2 id="delivery">Delivery</h2>
+        ${delivery ? this.delivered(delivery) : html`<p>The releases and deployments of ${this.repository} could not be read.</p>`}
+      </section>
+    `
+  }
+
+  private delivered({ releases: built, deployments: running }: Delivery) {
+    const own = built.filter(({ commit }) => commit === this.commit)
+    const here = running.filter(({ commit }) => commit === this.commit)
+    const unreleased = here.filter(({ version }) => version === null)
+    if (own.length === 0 && here.length === 0) {
+      return html`<p>No release was built from this commit, and no deployment runs it.</p>`
+    }
+    return html`
+      ${
+        own.length > 0
+          ? html`<ul class="releases">${own.map((release) => {
+              const targets = here.filter(
+                ({ version }) => version === release.version,
+              )
+              return html`<li>Release <a data-route href=${scoped(releasePath(this.repository, release.version))}>${release.version}</a>
+                · released <pb-time .value=${release.received_at}></pb-time> ·
+                ${targets.length > 0 ? html`runs on ${targetNames(targets)}` : html`<span class="muted">not deployed</span>`}</li>`
+            })}</ul>`
+          : html`<p>No release was built from this commit.</p>`
+      }
+      ${
+        unreleased.length > 0
+          ? html`<p>Deployed without a release: ${targetNames(unreleased)}.</p>`
+          : nothing
+      }
+    `
+  }
+
+  private record(runs: CommitAttestation[]) {
     const verified =
       commitUrl(this.repository, this.commit) &&
-      attestations.some(
-        (attestation) =>
-          attestation.repository === this.repository &&
-          (attestation.commit === this.commit ||
-            attestation.linked_commit === this.commit),
+      runs.some(
+        (run) =>
+          run.repository === this.repository &&
+          (run.commit === this.commit || run.linked_commit === this.commit),
       )
     const facts = [
       {
@@ -148,41 +342,10 @@ export class CommitView extends CockpitView<CommitEvidence> {
       },
     ]
     return html`
-      <pb-fact-strip .items=${facts}></pb-fact-strip>
-      ${commitPushes(this.repository, this.commit, pushes)}
-      ${
-        attestations.length > 0
-          ? this.attestations(attestations)
-          : html`<pb-empty-state heading=${pushes.length > 0 ? 'No attestations' : 'Commit not found'}
-            message="No attestations match this repository and commit."></pb-empty-state>`
-      }
-    `
-  }
-
-  private attestations(attestations: CommitAttestation[]) {
-    const groups = attestations
-      .filter(({ results }) => results.length > 0)
-      .map((attestation) => ({
-        key: attestation.id,
-        heading: html`${reportedExecutionPoint(attestation)} · ${withContext(attestation)}`,
-        rows: attestation.results.map(resultRow),
-      }))
-    return html`
-      <section class="execution-points" aria-labelledby="attestations">
-        <h2 id="attestations">Attestations</h2>
-        ${Array.from(
-          attestationsByPoint(attestations),
-          ({ label, entries }) => html`
-          <h3>${label}</h3>
-          <ul>${entries.map((attestation) => html`<li>${withContext(attestation)}</li>`)}</ul>
-        `,
-        )}
+      <section aria-labelledby="record">
+        <h2 id="record">Record</h2>
+        <pb-fact-strip .items=${facts}></pb-fact-strip>
       </section>
-      ${
-        groups.length > 0
-          ? html`<h2>Results</h2><pb-data-table label="Results" name="commit-results" hide-caption .columns=${columns} row-header-column="0" .groups=${groups}></pb-data-table>`
-          : html`<pb-empty-state heading="No results" message="These attestations contain no rule results."></pb-empty-state>`
-      }
     `
   }
 }

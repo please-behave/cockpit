@@ -1,57 +1,14 @@
 import { html } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import type { CommitAttestation } from '../api/client'
-import { kindTone } from '../components/pb-badge'
-import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
+import type { DataTableRow } from '../components/pb-data-table'
 import { versionedName } from '../components/pb-rule-set-chip'
-import '../components/pb-status-pill'
 import '../components/pb-tooltip'
-import {
-  explainValue,
-  kindExplanations,
-  statusExplanations,
-  verificationExplanations,
-} from '../components/value-explanations'
 import { rulePath } from './router'
 import { scoped } from '../scope'
 
 export type Result = CommitAttestation['results'][number]
 export type ResultRow = DataTableRow & { result: Result }
-
-export function resultColumns(
-  rule: number,
-  kind: number,
-  status: number,
-  verification: number,
-): DataTableColumn<ResultRow>[] {
-  return [
-    {
-      label: 'Rule',
-      share: rule,
-      overflow: 'wrap',
-      part: 'rule-name',
-      compare: (a, b) => ruleLabel(a.result).localeCompare(ruleLabel(b.result)),
-    },
-    {
-      label: 'Kind',
-      share: kind,
-      compare: (a, b) => a.result.kind.localeCompare(b.result.kind),
-    },
-    {
-      label: 'Status',
-      share: status,
-      compare: (a, b) => a.result.status.localeCompare(b.result.status),
-    },
-    {
-      label: 'Verification',
-      share: verification,
-      compare: (a, b) =>
-        a.result.verification.status.localeCompare(
-          b.result.verification.status,
-        ),
-    },
-  ]
-}
 
 function hasRegisteredVersion(result: Result) {
   return (
@@ -103,34 +60,4 @@ export function ruleCell(result: Result) {
   return description
     ? html`<pb-tooltip external-trigger .description=${description}>${value}</pb-tooltip>`
     : value
-}
-
-function verificationCell({ verification }: Result) {
-  const verified = verification.status === 'verified'
-  return explainValue(
-    html`<pb-status-pill .status=${verified ? 'Verified' : 'Unverified'}></pb-status-pill>`,
-    verificationExplanations,
-    verified ? 'verified' : verification.reason,
-  )
-}
-
-export function resultRow(result: Result, index: number): ResultRow {
-  return {
-    result,
-    key: String(index),
-    cells: [
-      ruleCell(result),
-      explainValue(
-        html`<pb-badge tone=${ifDefined(kindTone(result.kind))}>${result.kind}</pb-badge>`,
-        kindExplanations,
-        result.kind,
-      ),
-      explainValue(
-        html`<pb-status-pill .status=${result.status}></pb-status-pill>`,
-        statusExplanations,
-        result.status,
-      ),
-      verificationCell(result),
-    ],
-  }
 }

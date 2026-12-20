@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { evidencePath, ruleRunsPath } from './evidence-address'
 import {
-  followHistoryBack,
   policiesPath,
   repositoryListPath,
   repositoryPath,
@@ -357,28 +356,6 @@ test('accepts no origin without navigation state', () => {
   router.connect()
   router.disconnect()
   expect(navigate).toHaveBeenLastCalledWith('/overview', undefined, false)
-})
-
-// @verifies REQ-0037.
-test('the back link follows history for an ordinary activation and preserves modified clicks', () => {
-  const back = vi.spyOn(window.history, 'back').mockImplementation(() => {})
-  for (const modifier of [
-    { ctrlKey: true },
-    { metaKey: true },
-    { altKey: true },
-    { shiftKey: true },
-    { button: 1 },
-  ]) {
-    const event = new MouseEvent('click', { cancelable: true, ...modifier })
-    followHistoryBack(event)
-    expect(event.defaultPrevented).toBe(false)
-  }
-  expect(back).not.toHaveBeenCalled()
-
-  const event = new MouseEvent('click', { cancelable: true })
-  followHistoryBack(event)
-  expect(event.defaultPrevented).toBe(true)
-  expect(back).toHaveBeenCalledOnce()
 })
 
 // @verifies REQ-0062.

@@ -1,11 +1,17 @@
 // @verifies REQ-0037, REQ-0038, REQ-0050.
 import { afterEach, expect, test, vi } from 'vitest'
 import { respond, reviewTargets } from '../../../tools/preview/fixtures.mjs'
-import type { CommitAttestation, CommitPush } from '../api/client'
+import type {
+  CommitAttestation,
+  CommitPush,
+  Deployment,
+  ReleaseSummary,
+} from '../api/client'
+import type { Crumb } from '../components/pb-breadcrumb'
 import { CockpitApp } from '../components/app'
 import type { StatusPill } from '../components/pb-status-pill'
 import { verificationExplanations } from '../components/value-explanations'
-import { repositoryPath } from './router'
+import { releasePath, repositoryPath } from './router'
 
 const target = reviewTargets.commit
 const path = target.slice(3)
@@ -21,18 +27,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function open(page: string, origin?: string, data?: CommitAttestation[]) {
+async function open(page: string, data?: CommitAttestation[]) {
   const fetch = vi.fn(async (url: string) =>
     Response.json(
       data && url.startsWith('/v1/commits/detail?') ? data : respond(url)!.body,
     ),
   )
   vi.stubGlobal('fetch', fetch)
-  window.history.replaceState(
-    origin ? { origin: { commitFrom: origin } } : null,
-    '',
-    page,
-  )
+  window.history.replaceState(null, '', page)
   const app = new CockpitApp()
   document.body.append(app)
   await app.updateComplete
@@ -49,12 +51,21 @@ async function open(page: string, origin?: string, data?: CommitAttestation[]) {
   }
 }
 
-test('reads the commit and shows verified links, all attestations and all results', async () => {
-  const { root, facts, fetch } = await open(path)
-  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-    target,
-    `/v1/commits/pushes?${params}`,
-  ])
+const textOf = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/gu, ' ').trim()
+
+function run(
+  overrides: Partial<CommitAttestation> & { id: string },
+): CommitAttestation {
+  return { ...attestations[0]!, ...overrides }
+}
+
+test('reads the commit, its pushes and the delivery of its repository and links the commit', async () => {
+  const { facts, fetch } = await open(path)
+  const urls = fetch.mock.calls.map(([url]) => url)
+  expect(urls.slice(0, 2)).toEqual([target, `/v1/commits/pushes?${params}`])
+  expect(urls.some((url) => url.startsWith('/v1/releases?'))).toBe(true)
+  expect(urls.some((url) => url.startsWith('/v1/deployments?'))).toBe(true)
   for (const [, init] of fetch.mock.calls as unknown as [
     string,
     RequestInit,
@@ -74,48 +85,177 @@ test('reads the commit and shows verified links, all attestations and all result
   expect(facts.querySelector('a[data-route]')?.getAttribute('href')).toBe(
     repositoryPath(repository),
   )
+})
 
-  const groups = [...root.querySelectorAll('.execution-points h3')]
-  expect(groups.map((group) => group.textContent)).toEqual([
-    'check',
-    'pre-commit',
-  ])
-  const links = [...root.querySelectorAll('.execution-points li pb-time')].map(
-    (time) => time.shadowRoot!.querySelector('a')?.getAttribute('href'),
+test('places the commit under its repository and offers no return link', async () => {
+  const { root, shell } = await open(path)
+  expect(root.querySelector('h1')?.textContent).toBe(
+    `Commit ${commit.slice(0, 7)}`,
   )
-  expect(links).toEqual(attestations.map(({ id }) => `/runs/${id}`))
+  const crumbs = root.querySelector<HTMLElement & { crumbs: Crumb[] }>(
+    'pb-breadcrumb',
+  )!.crumbs
+  expect(crumbs).toEqual([
+    { label: 'Repositories', href: '/repositories' },
+    { label: 'acme', href: '/repositories?org=acme' },
+    { label: 'widget', href: repositoryPath(repository) },
+    { label: commit.slice(0, 7) },
+  ])
+  expect(root.textContent).not.toContain('Back to')
+  const active = [...shell.querySelectorAll('pb-nav-tab')].filter((item) =>
+    item.shadowRoot!.querySelector('[aria-current="page"]'),
+  )
+  expect(active.map((item) => item.getAttribute('label'))).toEqual(['Evidence'])
+})
 
-  const table = root.querySelector('pb-data-table')!.shadowRoot!
+type VerdictCase = [string, () => CommitAttestation[], () => string]
+
+// @verifies REQ-0037, REQ-0067.
+test.each<VerdictCase>([
+  [
+    'runs at several checkpoints with a CI run',
+    () => attestations,
+    () => {
+      const failing = attestations.filter(
+        ({ overall }) => overall !== 'PASS',
+      ).length
+      const points = new Set(attestations.flatMap((a) => a.execution_points))
+      const ci = attestations.find((a) => a.execution_points.includes('check'))!
+      return `${attestations.length} runs at ${points.size} checkpoints, ${failing} did not pass. Its CI run: ${ci.overall === 'PASS' ? 'Pass' : 'Fail'}.`
+    },
+  ],
+  [
+    'one passed run',
+    () => [run({ id: 'one', overall: 'PASS', execution_points: ['check'] })],
+    () => '1 run at 1 checkpoint, it passed. Its CI run: Pass.',
+  ],
+  [
+    'two CI runs',
+    () => [
+      run({ id: 'new', overall: 'FAIL', execution_points: ['check'] }),
+      run({ id: 'old', overall: 'PASS', execution_points: ['check'] }),
+    ],
+    () => '2 runs at 1 checkpoint, 1 did not pass. Its latest CI run: Fail.',
+  ],
+  [
+    'local runs only',
+    () => [
+      run({ id: 'a', overall: 'PASS', execution_points: ['pre-commit'] }),
+      run({ id: 'b', overall: 'PASS', execution_points: ['pre-push'] }),
+    ],
+    () => '2 runs at 2 checkpoints, all passed. No CI run is recorded for it.',
+  ],
+  ['nothing reported', () => [], () => 'Nothing is reported for this commit.'],
+  [
+    'more runs than the read returns',
+    () =>
+      Array.from({ length: 100 }, (_, index) =>
+        run({
+          id: `run-${index}`,
+          overall: 'PASS',
+          execution_points: ['pre-commit'],
+        }),
+      ),
+    () =>
+      '100 runs at 1 checkpoint, all passed. No CI run is recorded for it. The ledger returns the newest 100 runs of a commit; older runs are not counted.',
+  ],
+])('states the verdict for %s', async (_, data, sentence) => {
+  const { root } = await open(path, data())
+  expect(
+    textOf(root.querySelector('#verdict'))?.replaceAll('\u00a0', ' '),
+  ).toBe(sentence())
+})
+
+test('links the CI run from the verdict and states its trust once', async () => {
+  const ci = run({
+    id: 'ci',
+    overall: 'FAIL',
+    execution_points: ['check'],
+    sender: 'ci@example.com',
+  })
+  const local = run({ id: 'local', execution_points: ['pre-commit'] })
+  const { root } = await open(path, [local, ci])
+  expect(root.querySelector('#verdict a')?.getAttribute('href')).toBe(
+    '/runs/ci',
+  )
+  expect(root.querySelectorAll('#trust')).toHaveLength(1)
+  expect(textOf(root.querySelector('#trust'))).toMatch(
+    /^Reported by ci@example\.com · authentication not recorded · \d+ of \d+ results verified$/u,
+  )
+
+  const { root: localOnly } = await open(path, [local])
+  expect(localOnly.querySelector('#trust')).toBeNull()
+})
+
+test('lists the runs by checkpoint with their variant, result, rules not passed and sender, each linked', async () => {
+  const markup = '<img src=x onerror=alert(1)>'
+  const [first, ...rest] = attestations
+  const data = [
+    { ...first!, context: 'JDK 21' },
+    { ...first!, id: 'second', context: markup },
+    ...rest,
+  ]
+  const { root } = await open(path, data)
+  const table = root.querySelector('#runs ~ pb-data-table')!
+  await (table as HTMLElement & { updateComplete: Promise<unknown> })
+    .updateComplete
+  const shadow = table.shadowRoot!
+  expect(
+    [...shadow.querySelectorAll('thead th')].map((cell) =>
+      cell.textContent?.trim(),
+    ),
+  ).toEqual(['Run', 'Variant', 'Result', 'Rules not passed', 'Reported by'])
+  const points = new Set(data.map((entry) => entry.execution_points.join(', ')))
+  expect(
+    [...shadow.querySelectorAll('th[scope="rowgroup"]')].map(textOf),
+  ).toEqual([...points])
+  const links = [...shadow.querySelectorAll('tbody pb-time')].map((time) =>
+    time.shadowRoot!.querySelector('a')?.getAttribute('href'),
+  )
+  expect(links.sort()).toEqual(data.map(({ id }) => `/runs/${id}`).sort())
+  const rows = [...shadow.querySelectorAll('tbody tr:has(td)')]
+  expect(textOf(rows[0]!.querySelector('td'))).toBe('JDK 21')
+  expect(textOf(rows[1]!.querySelector('td'))).toBe(markup)
+  const notPassed = first!.results.filter(
+    ({ status }) => status !== 'PASS' && status !== 'WARN',
+  ).length
+  expect(textOf(rows[0]!.querySelectorAll('td')[2])).toBe(
+    notPassed === 0 ? 'None' : String(notPassed),
+  )
+  expect(shadow.querySelector('img')).toBeNull()
+})
+
+test('shows every result of every run in the words of the run page', async () => {
+  const { root } = await open(path)
+  const table = root.querySelector('#results ~ pb-data-table')!.shadowRoot!
   expect(
     [...table.querySelectorAll('thead th')].map((cell) =>
       cell.textContent?.trim(),
     ),
-  ).toEqual(['Rule', 'Kind', 'Status', 'Verification'])
+  ).toEqual(['Rule', 'Kind', 'Result', 'Verification'])
   expect(table.querySelectorAll('tbody tr:has(td)')).toHaveLength(
     attestations.reduce(
       (count, attestation) => count + attestation.results.length,
       0,
     ),
   )
-  expect(table.textContent).toContain('review')
-  expect(table.textContent).toContain('check')
+  expect(table.textContent).toContain('judged by a model')
+  expect(table.textContent).toContain('deterministic')
 })
 
 test('shows the verification of every result with its explanation', async () => {
   const { root } = await open(reviewTargets.commitVerification.slice(3))
-  const table = root.querySelector('pb-data-table')!.shadowRoot!
+  const table = root.querySelector('#results ~ pb-data-table')!.shadowRoot!
   const rows = [...table.querySelectorAll('tbody tr:has(td)')]
   const verification = rows.map((row) => row.querySelectorAll('td')[2]!)
   const pills = verification.map(
     (cell) => cell.querySelector<StatusPill>('pb-status-pill')!,
   )
-  await Promise.all(pills.map((pill) => pill.updateComplete))
-  expect(
-    pills.map(
-      (pill) =>
-        pill.shadowRoot!.querySelector('.pill span:last-child')?.textContent,
-    ),
-  ).toEqual(['Verified', 'Unverified', 'Unverified'])
+  expect(pills.map((pill) => pill.status)).toEqual([
+    'Verified',
+    'Unverified',
+    'Unverified',
+  ])
   expect(
     verification.map(
       (cell) =>
@@ -129,11 +269,10 @@ test('shows the verification of every result with its explanation', async () => 
   ])
 })
 
-test('shows an empty state and no evidence links for an unknown commit', async () => {
+test('shows no evidence links for a commit with nothing reported', async () => {
   const { root, facts } = await open(reviewTargets.commitUnknown.slice(3))
-  expect(root.querySelector('pb-empty-state')).toHaveProperty(
-    'heading',
-    'Commit not found',
+  expect(textOf(root.querySelector('#verdict'))).toBe(
+    'Nothing is reported for this commit.',
   )
   expect(facts.querySelector('a, pb-commit-link')).toBeNull()
   expect(root.querySelector('pb-data-table')).toBeNull()
@@ -143,7 +282,6 @@ test('shows the reported values as plain text when the repository cannot form a 
   const repo = 'https://elsewhere.example/team/repo'
   const { facts } = await open(
     `/commits/detail?${new URLSearchParams({ repository: repo, commit })}`,
-    undefined,
     [{ ...attestations[0]!, repository: repo }],
   )
   expect(facts.textContent).toContain(repo)
@@ -151,56 +289,90 @@ test('shows the reported values as plain text when the repository cannot form a 
   expect(facts.querySelector('a, pb-commit-link')).toBeNull()
 })
 
-test.each([
-  [undefined, '/evidence', 'Back to runs'],
-  ['/evidence', '/evidence', 'Back to runs'],
-  ['/runs/run', '/runs/run', 'Back to attestation'],
-  [
-    repositoryPath(repository),
-    repositoryPath(repository),
-    'Back to repository',
-  ],
-])(
-  'marks Evidence current and keeps the back destination for %s',
-  async (origin, destination, label) => {
-    const { root, shell } = await open(path, origin)
-    const back = root.querySelector('a')!
-    expect(back.getAttribute('href')).toBe(destination)
-    expect(back.textContent).toBe(label)
-    const active = [...shell.querySelectorAll('pb-nav-tab')].filter((item) =>
-      item.shadowRoot!.querySelector('[aria-current="page"]'),
-    )
-    expect(active.map((item) => item.getAttribute('label'))).toEqual([
-      'Evidence',
-    ])
-
-    const historyBack = vi
-      .spyOn(window.history, 'back')
-      .mockImplementation(() => {})
-    if (origin) {
-      back.click()
+/** Every deployment of a repository, page by page as the client reads them. */
+function deploymentsOf(repo: string) {
+  const all: Deployment[] = []
+  let page: Deployment[] = []
+  do {
+    const query = new URLSearchParams({ limit: '100', repository: repo })
+    if (all.length > 0) {
+      query.set('before', all.at(-1)!.id)
     }
-    expect(historyBack).toHaveBeenCalledTimes(origin ? 1 : 0)
-  },
-)
+    page = respond(`/v1/deployments?${query}`)!.body as Deployment[]
+    all.push(...page)
+  } while (page.length === 100)
+  return all
+}
 
-test('tells attestations of one execution point apart by their escaped context', async () => {
-  const markup = '<img src=x onerror=alert(1)>'
-  const [first, ...rest] = attestations
-  const data = [
-    { ...first!, context: 'JDK 21' },
-    { ...first!, id: 'second', context: markup },
-    ...rest,
-  ]
-  const { root } = await open(path, undefined, data)
-  const [group] = root.querySelectorAll('.execution-points ul')
-  const items = [...group!.querySelectorAll('li')].map(
-    (item) => item.textContent ?? '',
+// @verifies REQ-0037.
+test('names each release built from the commit and where it runs', async () => {
+  const page = reviewTargets.commitDelivered.slice(3)
+  const query = new URLSearchParams(page.split('?')[1])
+  const [repo, built] = [query.get('repository')!, query.get('commit')!]
+  const releases = (
+    respond(
+      `/v1/releases?${new URLSearchParams({ limit: '100', repository: repo })}`,
+    )!.body as ReleaseSummary[]
+  ).filter((release) => release.commit === built)
+  const running = deploymentsOf(repo).filter(
+    (deployment) => deployment.commit === built,
   )
-  expect(items).toHaveLength(2)
-  expect(items[0]).toContain('· JDK 21')
-  expect(items[1]).toContain(`· ${markup}`)
-  expect(root.querySelector('img')).toBeNull()
+  expect(releases.length).toBeGreaterThan(0)
+  const { root } = await open(page)
+  const items = [...root.querySelectorAll('.releases > li')]
+  expect(items).toHaveLength(releases.length)
+  expect(
+    items.map((item) => item.querySelector('a')?.getAttribute('href')),
+  ).toEqual(releases.map(({ version }) => releasePath(repo, version)))
+  releases.forEach(({ version }, index) => {
+    const targets = new Set(
+      running
+        .filter((deployment) => deployment.version === version)
+        .map((deployment) => deployment.target.name),
+    )
+    const item = textOf(items[index])!.replaceAll('\u00a0', ' ')
+    if (targets.size === 0) {
+      expect(item).toContain('not deployed')
+    } else if (targets.size > 3) {
+      expect(item).toContain(`and ${targets.size - 3} more targets`)
+    } else {
+      for (const name of targets) {
+        expect(item).toContain(name)
+      }
+    }
+  })
+  const unreleased = running.filter(({ version }) => version === null)
+  expect(
+    textOf(root.querySelector('#delivery ~ p'))?.startsWith(
+      'Deployed without a release:',
+    ),
+  ).toBe(unreleased.length > 0)
+})
+
+test('says in one sentence that nothing was delivered from the commit', async () => {
+  const { root } = await open(path)
+  expect(textOf(root.querySelector('#delivery + p'))).toBe(
+    'No release was built from this commit, and no deployment runs it.',
+  )
+})
+
+test('keeps the runs when the delivery cannot be read', async () => {
+  const fetch = vi.fn(async (url: string) =>
+    url.startsWith('/v1/releases') || url.startsWith('/v1/deployments')
+      ? Response.json({ code: 'ledger_unavailable' }, { status: 503 })
+      : Response.json(respond(url)!.body),
+  )
+  vi.stubGlobal('fetch', fetch)
+  window.history.replaceState(null, '', path)
+  const app = new CockpitApp()
+  document.body.append(app)
+  await app.updateComplete
+  const root = app.shadowRoot!.querySelector('pb-commit')!.shadowRoot!
+  await vi.waitFor(() => expect(root.querySelector('#delivery')).not.toBeNull())
+  expect(textOf(root.querySelector('#delivery + p'))).toBe(
+    `The releases and deployments of ${repository} could not be read.`,
+  )
+  expect(root.querySelector('#runs')).not.toBeNull()
 })
 
 const pushedPath = reviewTargets.commitPushed.slice(3)
@@ -229,7 +401,7 @@ test('shows no push section for a commit without push records', async () => {
   expect(root.textContent).not.toContain('pre-push run')
 })
 
-test('shows every push of the commit newest first, above the attestations, without claiming acceptance', async () => {
+test('shows every push of the commit newest first, after the results, without claiming acceptance', async () => {
   const { root } = await open(pushedPath)
   const sections = pushSections(root)
   expect(sections).toHaveLength(pushes.length)
@@ -237,9 +409,8 @@ test('shows every push of the commit newest first, above the attestations, witho
   expect(
     sections.every(
       (section) =>
-        section.compareDocumentPosition(
-          root.querySelector('.execution-points')!,
-        ) === Node.DOCUMENT_POSITION_FOLLOWING,
+        section.compareDocumentPosition(root.querySelector('#results')!) ===
+        Node.DOCUMENT_POSITION_PRECEDING,
     ),
   ).toBe(true)
   sections.forEach((section, index) => {
@@ -304,7 +475,7 @@ test('shows the run counts per execution point with the runs that did not pass',
     }
   })
   expect(
-    push.commits.some(({ runs }) => runs.some((run) => run.not_passed > 0)),
+    push.commits.some(({ runs }) => runs.some((point) => point.not_passed > 0)),
   ).toBe(true)
 })
 
@@ -354,11 +525,10 @@ test('notes a truncated record only when the record says so', async () => {
   expect(pushes.some((push) => push.truncated)).toBe(true)
 })
 
-test('shows the push of a commit that has no attestations of its own', async () => {
+test('shows the push of a commit that has no runs of its own', async () => {
   const { root } = await open(reviewTargets.commitPushedOnce.slice(3))
   expect(pushSections(root)).toHaveLength(1)
-  expect(root.querySelector('pb-empty-state')).toHaveProperty(
-    'heading',
-    'No attestations',
+  expect(textOf(root.querySelector('#verdict'))).toBe(
+    'Nothing is reported for this commit.',
   )
 })

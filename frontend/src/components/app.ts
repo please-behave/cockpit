@@ -28,10 +28,8 @@ import { defaultPeriod } from '../period'
 export class CockpitApp extends LitElement {
   static override properties = {
     path: { state: true },
-    origin: { state: true },
   }
   declare private path: string | undefined
-  declare private origin: Origin | undefined
   private kept: { path: string; view: Element; scroll: number } | undefined
   private restored: Element | undefined
   private restoredScroll: number | undefined
@@ -40,7 +38,6 @@ export class CockpitApp extends LitElement {
     this.keep(path, origin, traversal)
     addressChanged()
     this.path = path
-    this.origin = origin
   })
 
   /** Keep the view for the immediate return from its detail page. */
@@ -143,8 +140,7 @@ export class CockpitApp extends LitElement {
             .host=${route.host} .period=${route.period ?? defaultPeriod} .on=${route.on}></pb-repository>`
         )
       case 'commit':
-        return html`<pb-commit .repository=${route.repository} .commit=${route.commit}
-          .origin=${typeof this.origin === 'object' && 'commitFrom' in this.origin ? this.origin : undefined}></pb-commit>`
+        return html`<pb-commit .repository=${route.repository} .commit=${route.commit}></pb-commit>`
       case 'release':
         return html`<pb-release .repository=${route.repository} .version=${route.version}></pb-release>`
       case 'rules':

@@ -469,6 +469,55 @@ for (const [attestation, entry] of [
   details.set(attestation.id, { ...attestation, results: entry.results })
 }
 
+// The release commit of the release repository, a commit with local runs only and one with more runs
+// than the commit read returns.
+// Release 2.0 of the release repository was built from it.
+export const deliveredCommitId = `${sha('c').slice(0, -2)}01`
+export const localOnlyCommitId = sha('9')
+export const busyCommitId = sha('8')
+
+const commitRuns = [
+  {
+    repository: 'github.com/acme/return-navigation',
+    commit: deliveredCommitId,
+    points: ['check'],
+    overall: 'PASS',
+    results: verifiedResults,
+  },
+  {
+    repository: 'github.com/acme/return-navigation',
+    commit: deliveredCommitId,
+    points: ['pre-push'],
+    overall: 'FAIL',
+    results: [{ ...verifiedResults[0], status: 'FAIL' }],
+    sender: 'MacBook',
+  },
+  {
+    repository: commitRepository,
+    commit: localOnlyCommitId,
+    points: ['pre-commit'],
+    overall: 'PASS',
+    results: verifiedResults.slice(0, 1),
+    sender: 'MacBook',
+  },
+  ...Array.from({ length: 105 }, (_, index) => ({
+    repository: commitRepository,
+    commit: busyCommitId,
+    points: [index % 5 === 0 ? 'check' : 'pre-commit'],
+    overall: index % 7 === 0 ? 'FAIL' : 'PASS',
+    results: verifiedResults.slice(0, 1),
+    sender: index % 5 === 0 ? 'ci@example.com' : 'MacBook',
+  })),
+].map((entry, index) => {
+  const attestation = summarize(
+    entry,
+    uuid(10_100 + index),
+    now - (index + 1) * 60_000,
+  )
+  details.set(attestation.id, { ...attestation, results: entry.results })
+  return attestation
+})
+
 const pushRecords = [
   {
     received_at: new Date(now - 60 * 60 * 1000).toISOString(),
@@ -579,6 +628,7 @@ export function commitDetail(params) {
     verificationCommitAttestation,
     pushTipAttestation,
     prePushAttestation,
+    ...commitRuns,
     ...history,
   ].filter(
     (entry) =>

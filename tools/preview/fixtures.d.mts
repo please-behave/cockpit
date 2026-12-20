@@ -147,6 +147,9 @@ export const reviewTargets: {
   commitUnknown: string
   commitPushed: string
   commitPushedOnce: string
+  commitDelivered: string
+  commitLocalOnly: string
+  commitBusy: string
   release: string
   releaseFilters: string
   releasesNoMatch: string

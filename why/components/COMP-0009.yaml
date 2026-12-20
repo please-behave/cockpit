@@ -31,6 +31,7 @@ files:
   - frontend/src/views/detail.ts
   - frontend/src/views/evidence-address.ts
   - frontend/src/views/evidence-counts.ts
+  - frontend/src/views/evidence-page.ts
   - frontend/src/views/history.ts
   - frontend/src/views/run-results.ts
   - frontend/src/views/trust-line.ts

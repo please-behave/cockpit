@@ -17,7 +17,7 @@ import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-fact-strip'
 import '../components/pb-relative-time'
-import { ownerName, shortName } from '../components/pb-short-name'
+import { shortName } from '../components/pb-short-name'
 import { outcomeLabel } from '../components/pb-status-pill'
 import '../components/pb-tooltip'
 import {
@@ -29,13 +29,13 @@ import { scoped } from '../scope'
 import { disclosureStyles } from '../styles/controls'
 import { type Result, type ResultRow, teaser } from './attestation-results'
 import { CockpitView } from './cockpit-view'
-import { runPath } from './evidence-address'
 import {
-  commitPath,
-  repositoryPath,
-  routePatterns,
-  ruleSetPath,
-} from './router'
+  ciCheckpoint,
+  localCheckpoints,
+  repositoryCrumbs,
+} from './evidence-page'
+import { runPath } from './evidence-address'
+import { commitPath, ruleSetPath } from './router'
 import { runResultColumns, runResultRow } from './run-results'
 import { trustLine, trustLineStyles } from './trust-line'
 
@@ -56,11 +56,6 @@ interface SetGroup {
   rows: ResultRow[]
   passedInFull: boolean
 }
-
-/** The checkpoints of Git hooks on the developer's machine. */
-const localCheckpoints = new Set(['pre-commit', 'commit-msg', 'pre-push'])
-/** The checkpoint whose run the requirements of a repository rest on. */
-const ciCheckpoint = 'check'
 
 const runTime = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
@@ -330,14 +325,8 @@ export class DetailView extends CockpitView<Detail> {
       return nothing
     }
     const { repository, commit } = detail.attestation
-    const organization = ownerName(repository)
     return html`<pb-breadcrumb .crumbs=${[
-      { label: 'Repositories', href: routePatterns.repositories },
-      {
-        label: organization,
-        href: `${routePatterns.repositories}?${new URLSearchParams({ org: organization })}`,
-      },
-      { label: shortName(repository), href: repositoryPath(repository) },
+      ...repositoryCrumbs(repository),
       ...(commit
         ? [{ label: commit.slice(0, 7), href: commitPath(repository, commit) }]
         : []),
