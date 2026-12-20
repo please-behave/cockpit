@@ -5,6 +5,7 @@ import type {
   RuleEffectivenessReport,
   RuleFailures,
   RuleRunFilter,
+  StateChangesReport,
 } from './report-types'
 import type { PolicyRegistration } from './policy-types'
 import type {
@@ -995,14 +996,7 @@ export function registeredVersions(
 }
 
 /** The reports of why:DEC-0048. The point in time takes a repository and a date instead of a scope and a period. */
-export type ReportKind =
-  | 'compliance'
-  | 'violations'
-  | 'exemptions'
-  | 'rule-effectiveness'
-  | 'hook-friction'
-  | 'hook-coverage'
-  | 'releases'
+export type ReportKind = keyof ReportResponses
 
 export interface ReportDay {
   date: string
@@ -1075,6 +1069,7 @@ export type {
   RuleEffectivenessReport,
   RuleFailureEntry,
   RuleFailures,
+  StateChangesReport,
 } from './report-types'
 export type {
   PolicyRegistration,
@@ -1096,6 +1091,7 @@ interface ReportResponses {
   'hook-friction': HookFrictionReport
   'hook-coverage': HookCoverageReport
   releases: ReleasesReport
+  'state-changes': StateChangesReport
 }
 
 /** Reads a report for the scope and period in `query`, which the ledger validates. */

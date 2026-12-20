@@ -15,6 +15,7 @@ import {
   reportOwner,
   respond,
 } from '../../../tools/preview/fixtures.mjs'
+import type { DayState, StateChangesReport } from '../api/report-types'
 import type { ReadState } from '../keyed-read'
 import { repositoryState, stateCounts } from '../repository-state'
 import { organizationOf } from '../scope'
@@ -123,11 +124,21 @@ function loaded(
   }
 }
 
-function changes(state: ReadState<TrendRead>) {
+const noChange: StateChangesReport = {
+  repositories: 3,
+  total: 0,
+  transitions: [],
+  entries: [],
+}
+
+function changes(
+  state: ReadState<TrendRead>,
+  names: ReadState<StateChangesReport> = { kind: 'loaded', value: noChange },
+) {
   const container = document.createElement('div')
   document.body.append(container)
   render(
-    changesSection(state, () => {}),
+    changesSection(state, () => {}, names),
     container,
   )
   return container
@@ -145,9 +156,8 @@ test('words each change against the day a week ago and leaves out a count zero o
   expect(lines).toHaveLength(2)
   expect(lines[0]).toMatch(/^14 requirements not met, 3 more than on/u)
   expect(lines[1]).toMatch(/^2 requirements waived, 2 fewer than on/u)
-  expect(text(container)).toContain(
-    'The repositories behind a change are not named yet.',
-  )
+  expect(text(container)).not.toContain('not named')
+  expect(container.querySelector('.changed-names')).toBeNull()
 
   const unchanged = changes(loaded({ notMet: 1 }, { notMet: 1 }))
   expect(text(unchanged.querySelector('.changes > li'))).toMatch(
@@ -189,6 +199,86 @@ test('puts the repositories to fix and not checked first, and counts the exempt 
       { lenient: 3 },
     ),
   ).toEqual([expect.stringMatching(/^3 repositories exempt, 2 more than on/u)])
+})
+
+/** A state changes read whose entries move between the given states, one repository each. */
+function moved(...pairs: [DayState, DayState, number][]): StateChangesReport {
+  const entries = pairs.flatMap(([from, to, count]) =>
+    Array.from({ length: count }, (_, index) => ({
+      repository: `github.com/acme/${to ?? 'none'}-from-${from ?? 'none'}-${index}`,
+      from,
+      to,
+    })),
+  )
+  return {
+    repositories: 20,
+    total: entries.length,
+    transitions: pairs.map(([from, to, repositories]) => ({
+      from,
+      to,
+      repositories,
+    })),
+    entries,
+  }
+}
+
+const statesMoving = loaded(
+  { states: { toFix: 4, notChecked: 3, exempt: 1 } },
+  { states: { toFix: 7, notChecked: 3, exempt: 1 } },
+)
+
+// @verifies REQ-0019.
+test('names under a state line the repositories that entered and left it, at most five each, linked to their page', () => {
+  const container = changes(statesMoving, {
+    kind: 'loaded',
+    value: moved(
+      ['in_order', 'to_fix', 4],
+      ['not_checked', 'to_fix', 3],
+      ['to_fix', 'in_order', 4],
+      ['in_order', 'not_checked', 4],
+      ['not_checked', 'in_order', 4],
+    ),
+  })
+  const [toFix, notChecked] = [...container.querySelectorAll('.changes > li')]
+  const toFixNames = [...toFix!.querySelectorAll('.changed-names > li')].map(
+    text,
+  )
+  expect(toFixNames).toEqual([
+    expect.stringMatching(
+      /^Newly to fix: .*and 2 more\. All repositories to fix today; the list shows today's state, not the change\.$/u,
+    ),
+    expect.stringMatching(
+      /^No longer to fix: (acme\/[^,]+, ){3}acme\/[^,]+\.$/u,
+    ),
+  ])
+  const links = toFix!.querySelectorAll<HTMLAnchorElement>('.changed-names a')
+  expect(links[0]?.getAttribute('href')).toBe(
+    '/repositories/acme/to_fix-from-in_order-0',
+  )
+  expect(links[5]?.getAttribute('href')).toBe(
+    repositoryListPath({ s: ['to-fix'] }),
+  )
+  expect(
+    [...notChecked!.querySelectorAll('.changed-names > li')].map(text),
+  ).toEqual([
+    expect.stringMatching(/^Newly not checked: /u),
+    expect.stringMatching(/^No longer not checked: /u),
+  ])
+})
+
+// @verifies REQ-0019.
+test('shows no list for a scope with no change and keeps the counts with one sentence when the names cannot be read', () => {
+  const unchanged = changes(statesMoving)
+  expect(unchanged.querySelector('.changed-names')).toBeNull()
+  expect(text(unchanged)).not.toContain('could not be read')
+  document.body.replaceChildren()
+
+  const failed = changes(statesMoving, { kind: 'failed' })
+  expect(failed.querySelectorAll('.changes > li')).toHaveLength(3)
+  expect(failed.querySelector('.changed-names')).toBeNull()
+  expect(text(failed)).toContain(
+    'The repositories behind the changes could not be read.',
+  )
 })
 
 // @verifies REQ-0019.

@@ -151,3 +151,14 @@ export interface RuleFailures {
   total: number
   entries: RuleFailureEntry[]
 }
+
+/** The state of a repository at the end of a day as the compliance read counts it, null without one. */
+export type DayState = 'in_order' | 'to_fix' | 'not_checked' | 'exempt' | null
+
+/** The repositories whose state differs between two days (ledger:CON-0052); entries name at most 500. */
+export interface StateChangesReport {
+  repositories: number
+  total: number
+  transitions: { from: DayState; to: DayState; repositories: number }[]
+  entries: { repository: string; from: DayState; to: DayState }[]
+}

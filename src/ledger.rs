@@ -240,6 +240,7 @@ pub enum Report {
     HookFriction,
     HookCoverage,
     Releases,
+    StateChanges,
 }
 
 #[derive(Clone, Copy)]
@@ -274,6 +275,7 @@ enum Endpoint<'a> {
     HookFrictionReport,
     HookCoverageReport,
     ReleasesReport,
+    StateChangesReport,
     RuleFailures,
 }
 
@@ -311,6 +313,7 @@ impl Endpoint<'_> {
             Self::HookFrictionReport => "CON-0047",
             Self::HookCoverageReport => "CON-0048",
             Self::ReleasesReport => "CON-0051",
+            Self::StateChangesReport => "CON-0052",
             Self::RuleFailures => "CON-0050",
         }
     }
@@ -416,6 +419,7 @@ impl LedgerClient {
             Report::HookFriction => Endpoint::HookFrictionReport,
             Report::HookCoverage => Endpoint::HookCoverageReport,
             Report::Releases => Endpoint::ReleasesReport,
+            Report::StateChanges => Endpoint::StateChangesReport,
         };
         self.read(endpoint, query, viewer).await
     }
@@ -685,6 +689,7 @@ impl LedgerClient {
             Endpoint::HookFrictionReport => "/v1/reports/hook-friction",
             Endpoint::HookCoverageReport => "/v1/reports/hook-coverage",
             Endpoint::ReleasesReport => "/v1/reports/releases",
+            Endpoint::StateChangesReport => "/v1/reports/state-changes",
             Endpoint::RuleFailures => "/v1/rules/failures",
         });
         if let Endpoint::Attestation(id) = endpoint {
@@ -749,6 +754,7 @@ impl LedgerClient {
                 | Endpoint::HookFrictionReport
                 | Endpoint::HookCoverageReport
                 | Endpoint::ReleasesReport
+                | Endpoint::StateChangesReport
                 | Endpoint::RuleFailures,
             ) => Err(ReadError::InvalidQuery),
             (StatusCode::NOT_FOUND, Endpoint::ReleaseDetail) => Err(ReadError::ReleaseNotFound),

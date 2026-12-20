@@ -162,3 +162,8 @@ contracts:
     document: reports.md
     schema: releases-report.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0030, REQ-0079]
+  - id: CON-0034
+    name: State Changes Report
+    document: reports.md
+    schema: state-changes-report.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0019]

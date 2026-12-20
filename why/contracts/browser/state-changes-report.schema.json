@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "State changes between two days",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["repositories", "total", "transitions", "entries"],
+  "properties": {
+    "repositories": { "type": "integer", "minimum": 0 },
+    "total": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many repositories in scope have another state at the end of to than at the end of from; entries name at most 500 of them."
+    },
+    "transitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "to", "repositories"],
+        "properties": {
+          "from": { "$ref": "#/$defs/state" },
+          "to": { "$ref": "#/$defs/state" },
+          "repositories": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["repository", "from", "to"],
+        "properties": {
+          "repository": { "type": "string" },
+          "from": { "$ref": "#/$defs/state" },
+          "to": { "$ref": "#/$defs/state" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "state": {
+      "description": "The state at the end of the day as the compliance read counts it, null without one.",
+      "enum": ["in_order", "to_fix", "not_checked", "exempt", null]
+    }
+  }
+}

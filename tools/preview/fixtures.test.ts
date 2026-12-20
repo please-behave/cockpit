@@ -18,7 +18,9 @@ import type {
   RuleFailures,
   RuleSetCompliance,
   PointSummary,
+  ComplianceReport,
   PolicyCompliance,
+  StateChangesReport,
   Summary,
 } from '../../frontend/src/api/client'
 import { repositoryState } from '../../frontend/src/repository-state'
@@ -1881,5 +1883,45 @@ test('serves the monitoring history newest first in pages and rejects a bad quer
     respond(
       `/v1/repositories/monitoring-history?${new URLSearchParams({ repository: name, before: '999999' })}`,
     )!.status,
+  ).toBe(400)
+})
+
+// @verifies REQ-0019.
+test('names state changes that add up to the difference of the state counts between the two days', () => {
+  const states = ['to_fix', 'not_checked', 'exempt', 'in_order'] as const
+  for (const scope of [{ all: 'true' }, reportOwner, { mine: 'true' }]) {
+    const days = { from: dateBefore(7), to: dateBefore(0) }
+    const compliance = body<ComplianceReport>(
+      `/v1/reports/compliance?${new URLSearchParams({ ...scope, ...days })}`,
+    )
+    const changes = body<StateChangesReport>(
+      `/v1/reports/state-changes?${new URLSearchParams({ ...scope, ...days })}`,
+    )
+    const first = compliance.days[0]!.states!
+    const last = compliance.days.at(-1)!.states!
+    expect(changes.total).toBe(changes.entries.length)
+    for (const state of states) {
+      const entered = changes.entries.filter(
+        ({ from, to }) => to === state && from !== state,
+      ).length
+      const left = changes.entries.filter(
+        ({ from, to }) => from === state && to !== state,
+      ).length
+      expect(entered - left).toBe(last[state] - first[state])
+      const counted = (side: 'from' | 'to') =>
+        changes.transitions
+          .filter((pair) => pair[side] === state)
+          .reduce((sum, { repositories }) => sum + repositories, 0)
+      expect([counted('to'), counted('from')]).toEqual([entered, left])
+    }
+  }
+  const all = body<StateChangesReport>(
+    `/v1/reports/state-changes?${new URLSearchParams({ all: 'true', from: dateBefore(7), to: dateBefore(0) })}`,
+  )
+  expect(all.total).toBeGreaterThan(5)
+  expect(
+    respond(
+      `/v1/reports/state-changes?${new URLSearchParams({ policy_source: 'x', policy_path: 'y', policy_ref: 'z', from: dateBefore(7), to: dateBefore(0) })}`,
+    )?.status,
   ).toBe(400)
 })

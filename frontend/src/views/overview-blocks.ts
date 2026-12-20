@@ -8,6 +8,7 @@ import {
   report,
   type ReportDay,
   type RepositoryOverviewEntry,
+  type StateChangesReport,
 } from '../api/client'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
@@ -23,6 +24,12 @@ import {
   stateCounts,
 } from '../repository-state'
 import { inScope, organizationOf, type Scope, scoped } from '../scope'
+import {
+  type ChangedState,
+  changeDays,
+  changedNames,
+  changedNamesProblem,
+} from './overview-changes'
 import type { TrendRead } from './overview-trend'
 import { periodQuery } from './overview-trend'
 import { policyLabel } from './policy-source'
@@ -53,8 +60,6 @@ export function ownersInScope(
   )
 }
 
-/** A change is measured over this many days, today against the day this many days before. */
-const changeDays = 7
 const dayLength = 86_400_000
 
 const addDays = (date: string, days: number) =>
@@ -63,6 +68,8 @@ const addDays = (date: string, days: number) =>
 interface Measure {
   one: string
   many: string
+  /** The state the line counts, whose repositories it names when the four states are known. */
+  changed?: ChangedState
   /** The count of a day; with `states` from the four states of both compared days, else undefined where it needs them. */
   value: (day: ReportDay, states: boolean) => number | undefined
 }
@@ -81,11 +88,17 @@ const measures: readonly Measure[] = [
   {
     one: 'repository to fix',
     many: 'repositories to fix',
+    changed: { state: 'to_fix', phrase: 'to fix', list: 'to-fix' },
     value: (day, states) => (states ? day.states?.to_fix : undefined),
   },
   {
     one: 'repository not checked',
     many: 'repositories not checked',
+    changed: {
+      state: 'not_checked',
+      phrase: 'not checked',
+      list: 'not-checked',
+    },
     value: (day, states) => (states ? day.states?.not_checked : undefined),
   },
   notMetMeasure,
@@ -112,6 +125,7 @@ const measures: readonly Measure[] = [
   {
     one: 'repository exempt',
     many: 'repositories exempt',
+    changed: { state: 'exempt', phrase: 'exempt', list: 'exempt' },
     value: (day, states) =>
       (states ? day.states?.exempt : undefined) ??
       day.monitoring.lenient + day.monitoring.ignored,
@@ -159,7 +173,10 @@ export function verdictChange(state: ReadState<TrendRead>) {
   return html` ${counted(now, now === 1 ? notMetMeasure.one : notMetMeasure.many)}, ${difference(now, before, 'a week ago')}.`
 }
 
-function changeLines(data: ComplianceReport) {
+function changeLines(
+  data: ComplianceReport,
+  names: ReadState<StateChangesReport>,
+) {
   const since = data.recorded_since ?? null
   if (since === null) {
     return html`<p class="muted">Nothing is recorded for this scope yet.</p>`
@@ -181,26 +198,29 @@ function changeLines(data: ComplianceReport) {
             now,
             before,
             reportDateMarkup(days.before.date),
-          )}</li>`,
+          )}${states && measure.changed ? changedNames(names, measure.changed) : nothing}</li>`,
         ]
   })
   return html`${
     lines.length > 0
       ? html`<ul class="changes">${lines}</ul>`
       : html`<p class="muted">Every count is zero today and a week ago.</p>`
-  }
-    <p class="muted">The repositories behind a change are not named yet.</p>`
+  }${changedNamesProblem(names)}`
 }
 
 /** What changed in the last week, from the compliance read of the trend. */
-export function changesSection(state: ReadState<TrendRead>, retry: () => void) {
+export function changesSection(
+  state: ReadState<TrendRead>,
+  retry: () => void,
+  names: ReadState<StateChangesReport>,
+) {
   let body: TemplateResult
   if (state.kind === 'failed') {
     body = html`<pb-error-state heading="Changes unavailable"
       message="Cockpit could not load what changed in this scope." retryable
       @retry=${retry}></pb-error-state>`
   } else if (state.kind === 'loaded') {
-    body = changeLines(state.value.report)
+    body = changeLines(state.value.report, names)
   } else if (state.kind === 'loading') {
     body = html`<p role="status">Loading what changed…</p>`
   } else {

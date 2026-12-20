@@ -4,7 +4,9 @@ area: operations
 description: >-
   The overview at /overview answers whether the repositories are in order and,
   if not, what needs doing. It reads the repository overview of CON-0014; for
-  What changed and the trend the compliance report and for Local checks the
+  What changed and the trend the compliance report, for the repositories
+  behind What changed the state changes of CON-0034 between today and the day
+  seven days before, and for Local checks the
   hook coverage report of CON-0024, and for Classes the policy summary of
   CON-0021, each through the cache of REQ-0066 and each loading, failing and
   empty on its own; and it counts only the repositories of the scope of REQ-0062 that are not
@@ -45,8 +47,18 @@ description: >-
   is zero on both days is left out. The exempt repositories are the state
   Exempt of both days; when either day carries no states, the lines of the
   repositories to fix and not checked are left out and the exempt
-  repositories are those monitored leniently or ignored. The numbers are plain text, and one
-  sentence says that the repositories behind a change are not named yet.
+  repositories are those monitored leniently or ignored. The numbers are
+  plain text. Under each line of a state (to fix, not checked and exempt,
+  when both days carry states) the repositories behind it follow from the
+  state changes: "Newly <state>" with those that entered the state and "No
+  longer <state>" with those that left it, each a link to its repository
+  page, at most five per list followed by "and N more"; the counts come
+  from the transitions, so the names add up to the movement of the line.
+  When more entered than are named, a link to the repository list filtered
+  by the state says that the list shows today's state, not the change. A
+  list without a repository is left out; when the read fails, the counts
+  stay and one sentence says that the repositories behind the changes could
+  not be read.
   While the history has fewer than eight recorded days, one line says from
   which day changes appear.
 

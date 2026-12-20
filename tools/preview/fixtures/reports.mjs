@@ -7,8 +7,12 @@ import {
   releaseRepository,
   verdictOf,
 } from './releases.mjs'
-import { repositoryOverview } from './repositories.mjs'
 import { createHookReports } from './report-hooks.mjs'
+import {
+  createStateChanges,
+  dayState,
+  unmetOutcomes,
+} from './repository-states.mjs'
 import { identity } from './rules.mjs'
 
 const day = 86_400_000
@@ -308,80 +312,58 @@ function emptyDay(date) {
   }
 }
 
-const unmetOutcomes = new Set(['failing', 'missing', 'outdated'])
-
-/** The state of an overview entry in the order of the cockpit's derivation (REQ-0065), as the ledger counts it today. */
-function currentState(entry) {
-  if (entry.monitoring === 'ignored') {
-    return 'exempt'
+/**
+ * What one repository records on a day, null before its history: each repository changes state about
+ * once a week and has two required Rule Sets.
+ */
+function repositoryDay(date, repository, onlySet) {
+  const time = Date.parse(date)
+  if (time + day <= historyStart(repository)) {
+    return null
   }
-  if (
-    entry.policy?.reasons.some((reason) => unmetOutcomes.has(reason.outcome)) ||
-    ['FAIL', 'ERROR'].includes(entry.latest_check?.overall)
-  ) {
-    return 'to_fix'
+  const week = Math.floor((time - startOfToday()) / day / 7)
+  const seed = hash(repository)
+  const status = states[(seed + week) % states.length]
+  const setOutcomes = Array.from(
+    { length: onlySet ? 1 : 2 },
+    (_, set) => outcomes[(seed + set * 3 + week) % outcomes.length],
+  )
+  const unmet = setOutcomes.some((outcome) => unmetOutcomes.has(outcome))
+  const today = date === dateOf(startOfToday())
+  return {
+    seed,
+    status,
+    setOutcomes,
+    state: dayState(repository, today, status, unmet),
   }
-  if (['never_integrated', 'unknown'].includes(entry.state)) {
-    return 'not_checked'
-  }
-  if (entry.state === 'overdue') {
-    return entry.monitoring === 'lenient' ? 'exempt' : 'not_checked'
-  }
-  return 'in_order'
 }
 
-const currentStates = new Map(
-  repositoryOverview.repositories
-    .filter((entry) => !entry.archived)
-    .map((entry) => [entry.repository, currentState(entry)]),
-)
-
-/** The state of a past day from the seeded status and outcomes of that day. */
-function pastState(repository, status, unmet) {
-  if (repository.endsWith('policy-lenient') && status === 'overdue') {
-    return 'exempt'
-  }
-  if (unmet) {
-    return 'to_fix'
-  }
-  return ['overdue', 'unknown', 'never_integrated'].includes(status)
-    ? 'not_checked'
-    : 'in_order'
-}
-
-/** The counts of one day: each repository changes state about once a week and has two required Rule Sets. */
+/** The counts of one day. */
 function complianceDay(date, repositories, onlySet) {
   const entry = emptyDay(date)
-  const time = Date.parse(date)
-  const week = Math.floor((time - startOfToday()) / day / 7)
   for (const repository of repositories) {
-    if (time + day <= historyStart(repository)) {
+    const recorded = repositoryDay(date, repository, onlySet)
+    if (recorded === null) {
       entry.without_history += 1
       continue
     }
-    const seed = hash(repository)
-    const state = states[(seed + week) % states.length]
-    entry.statuses[state] += 1
-    if (state === 'current') {
+    const { seed, status, setOutcomes, state } = recorded
+    entry.statuses[status] += 1
+    if (status === 'current') {
       entry.verdicts[seed % 5 === 0 ? 'fail' : 'pass'] += 1
     }
-    let unmet = false
-    for (let set = 0; set < (onlySet ? 1 : 2); set += 1) {
-      const outcome = outcomes[(seed + set * 3 + week) % outcomes.length]
+    for (const outcome of setOutcomes) {
       entry.outcomes[outcome] += 1
-      unmet ||= unmetOutcomes.has(outcome)
     }
     if (repository.endsWith('policy-lenient')) {
       entry.monitoring.lenient += 1
     }
-    const today = date === dateOf(startOfToday())
-    entry.states[
-      (today && currentStates.get(repository)) ||
-        pastState(repository, state, unmet)
-    ] += 1
+    entry.states[state] += 1
   }
   return entry
 }
+
+const stateChanges = createStateChanges(repositoryDay)
 
 function periodDates({ from, to }) {
   const dates = []
@@ -978,6 +960,15 @@ export const reportRoutes = new Map([
     ({ searchParams }) => pointInTime(searchParams),
   ],
   ['/v1/reports/releases', ({ searchParams }) => releasesReport(searchParams)],
+  [
+    '/v1/reports/state-changes',
+    ({ searchParams }) => {
+      const scope = reportScope(searchParams, ['from', 'to'])
+      return scope?.partial
+        ? code(400, 'invalid_query')
+        : scopedReport(searchParams, stateChanges)
+    },
+  ],
 ])
 
 const releaseRepositories = [

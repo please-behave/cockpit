@@ -157,6 +157,7 @@ test('reads the overview and the compliance report of the trend and shows the ve
   expect(attestationPage).not.toHaveBeenCalled()
   expect(vi.mocked(report).mock.calls.map(([kind]) => kind)).toEqual([
     'compliance',
+    'state-changes',
     'hook-coverage',
   ])
 

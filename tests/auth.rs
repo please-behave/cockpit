@@ -987,6 +987,15 @@ fn report_examples() -> Vec<(&'static str, &'static str, Value)> {
             }),
         ),
         (
+            "/v1/reports/state-changes",
+            QUERY,
+            json!({
+                "repositories": 2, "total": 1,
+                "transitions": [{"from": "in_order", "to": "to_fix", "repositories": 1}],
+                "entries": [{"repository": "github.com/acme/<b>widget", "from": "in_order", "to": "to_fix"}]
+            }),
+        ),
+        (
             "/v1/reports/hook-coverage",
             QUERY,
             json!({

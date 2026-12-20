@@ -33,11 +33,16 @@ const daysBefore = (days: number) =>
   new Date(Date.parse(today()) - days * 86_400_000).toISOString().slice(0, 10)
 const fixtureReport = (query: URLSearchParams) =>
   respond(`/v1/reports/compliance?${query}`)!.body as ComplianceReport
+/** Every report but the compliance report of the trend, as the fixtures answer it. */
+const otherReport = (kind: string, query: URLSearchParams) =>
+  respond(`/v1/reports/${kind}?${query}`)!.body as never
 
 beforeEach(() => {
   vi.mocked(repositoryOverview).mockResolvedValue(overview)
-  vi.mocked(report).mockImplementation(
-    async (_kind, query) => fixtureReport(query) as never,
+  vi.mocked(report).mockImplementation(async (kind, query) =>
+    kind === 'compliance'
+      ? (fixtureReport(query) as never)
+      : otherReport(kind, query),
   )
 })
 
@@ -244,7 +249,10 @@ test('draws the trend of an organization as the reload of its address does, toda
 
 // @verifies REQ-0019.
 test('says that the states are not available and draws nothing for a report without them', async () => {
-  vi.mocked(report).mockImplementation(async (_kind, query) => {
+  vi.mocked(report).mockImplementation(async (kind, query) => {
+    if (kind !== 'compliance') {
+      return otherReport(kind, query)
+    }
     const data = fixtureReport(query)
     return {
       ...data,
@@ -262,7 +270,10 @@ test('says that the states are not available and draws nothing for a report with
 })
 
 function stubReport(since: string | null) {
-  vi.mocked(report).mockImplementation(async (_kind, query) => {
+  vi.mocked(report).mockImplementation(async (kind, query) => {
+    if (kind !== 'compliance') {
+      return otherReport(kind, query)
+    }
     const data = fixtureReport(query)
     return { ...data, recorded_since: since } as never
   })
@@ -362,7 +373,10 @@ test('shows a failed read inside the block and keeps the rest of the overview', 
 
 // @verifies REQ-0019.
 test('shows the empty state of the scope when the report counts no repository', async () => {
-  vi.mocked(report).mockImplementation(async (_kind, query) => {
+  vi.mocked(report).mockImplementation(async (kind, query) => {
+    if (kind !== 'compliance') {
+      return otherReport(kind, query)
+    }
     const data = fixtureReport(query)
     return { ...data, repositories: 0 } as never
   })

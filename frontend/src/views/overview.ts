@@ -4,6 +4,7 @@ import {
   type RepositoryOverview,
   type HookCoverageReport,
   type RepositoryOverviewEntry,
+  type StateChangesReport,
 } from '../api/client'
 import {
   type ComingUpDate,
@@ -63,6 +64,8 @@ import { reasonMarkup } from './repositories'
 import { counted } from '../line-breaks'
 import { repositoryListPath, repositoryPath, routePatterns } from './router'
 import { statementPath } from './statement-scope'
+import { todayUtc } from './calendar-period'
+import { readStateChanges } from './overview-changes'
 
 const toFixRows = 10
 const comingUpRows = 5
@@ -152,6 +155,11 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
           list-style: none;
         }
 
+        ul.changed-names {
+          margin: var(--space-1) 0 0;
+          padding-inline-start: var(--space-4);
+        }
+
         .trend-controls {
           display: flex;
           flex-wrap: wrap;
@@ -197,6 +205,8 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
   /** The entries of the last overview read, for the reads of the blocks. */
   private entries: RepositoryOverviewEntry[] | undefined
   private readonly trendRead = new KeyedRead<TrendRead>(this)
+  /** The repositories whose state differs between today and the day a week before. */
+  private readonly changedRead = new KeyedRead<StateChangesReport>(this)
   private readonly localChecks = new KeyedRead<HookCoverageReport>(this)
   private readonly classes = new KeyedRead<OwnerPolicies[]>(this)
 
@@ -281,6 +291,11 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     const query = selection && 'query' in selection ? selection.query : ''
     const period = this.period
     this.trendRead.follow(key, (signal) => readTrend(query, period, signal))
+    const today = todayUtc()
+    this.changedRead.follow(
+      selection && 'query' in selection ? `${query} ${today}` : undefined,
+      (signal) => readStateChanges(query, today, signal),
+    )
     this.localChecks.follow(key, (signal) =>
       readLocalChecks(query, period, signal),
     )
@@ -440,7 +455,7 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
         ${this.syncNotice(data.heartbeat)}
       </div>
       <pb-state-counts .counts=${counts} .hrefs=${hrefs}></pb-state-counts>
-      ${changesSection(this.trendRead.state, this.trendRead.retry)}
+      ${changesSection(this.trendRead.state, this.trendRead.retry, this.changedRead.state)}
       ${this.toFix(judged, counts['to-fix'])}
       ${this.notChecked(judged)}
       ${this.exempt(judged, counts.exempt)}
