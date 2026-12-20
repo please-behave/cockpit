@@ -45,7 +45,7 @@ import { counted } from '../line-breaks'
 import {
   applyDefaultScope,
   effectiveScope,
-  inScope,
+  repositoryInScope,
   scoped,
   watchScope,
 } from '../scope'
@@ -440,14 +440,8 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
     if (history !== undefined) {
       return rows
     }
-    const scope = effectiveScope(overview)
-    const known = new Map(overview.map((entry) => [entry.repository, entry]))
-    return rows.filter(({ entry }) =>
-      inScope(
-        known.get(entry.repository) ?? { repository: entry.repository },
-        scope,
-      ),
-    )
+    const included = repositoryInScope(overview)
+    return rows.filter(({ entry }) => included(entry.repository))
   }
 
   private verdict(results: ReleaseResults, rows: readonly ReleaseRow[]) {

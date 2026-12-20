@@ -963,7 +963,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         entries.length > visibleRows
           ? seeAll(
               'All deployments of this repository',
-              '/deployments',
+              evidencePath('deployments'),
               repository,
             )
           : nothing

@@ -360,20 +360,22 @@ export const reviewTargets = {
     ]),
     outcome: 'outdated',
   })}`,
-  deploymentFilters: `/deployments?${new URLSearchParams([
+  deploymentFilters: `/evidence?${new URLSearchParams([
+    ['tab', 'deployments'],
     ['target', JSON.stringify([deployOwner, 'staging'])],
     [
       'target',
       JSON.stringify([deploymentFixtures[8].owner, deploymentFixtures[8].name]),
     ],
-    ['evidence', 'No evidence'],
-    ['evidence', 'release not recorded'],
+    ['check', 'none'],
   ])}`,
+  deploymentsByRepository:
+    '/evidence?tab=deployments&group=repository&sort=deployed&dir=desc',
   rulesAdoption: '/rules?preview=rules-adoption&archived=',
   ruleFilters: `/rules?${new URLSearchParams({ q: 'review', kind: 'review' })}`,
   rulesArchived: `/rules?${new URLSearchParams({ archived: '' })}`,
   rulesOlderVersion: `/rules?${new URLSearchParams({ q: 'tabulator' })}`,
-  navigation: `/deployments?${new URLSearchParams({ preview: 'navigation' })}`,
+  navigation: `/evidence?${new URLSearchParams({ tab: 'deployments', preview: 'navigation' })}`,
   scopeAdministrator: `/?${new URLSearchParams({ preview: 'scope-administrator' })}`,
   scopeDeveloper: `/repositories?${new URLSearchParams({ preview: 'scope-developer' })}`,
   scopeUnknownOrganization: `/repositories?${new URLSearchParams({ org: 'no-such-organization', mine: '0' })}`,

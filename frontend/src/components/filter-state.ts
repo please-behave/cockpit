@@ -120,7 +120,7 @@ function addFilter(
   return writeFilters(search, fields, state)
 }
 
-export function filterAdded(
+function filterAdded(
   search: string,
   fields: readonly FilterField[],
   chip: FilterChip,

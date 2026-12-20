@@ -114,6 +114,15 @@ export function effectiveScope(
   return { ...scope, mine: scope.mine ?? defaultMine(entries) }
 }
 
+/** Whether a repository belongs to the scope of the address; one the overview does not hold counts as nobody's. */
+export function repositoryInScope(
+  overview: readonly RepositoryOverviewEntry[],
+): (repository: string) => boolean {
+  const scope = effectiveScope(overview)
+  const known = new Map(overview.map((entry) => [entry.repository, entry]))
+  return (repository) => inScope(known.get(repository) ?? { repository }, scope)
+}
+
 export interface ScopeChange {
   scope: Scope
   history: 'push' | 'replace'

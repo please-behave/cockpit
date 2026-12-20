@@ -4,10 +4,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import type { Deployment, ReleaseSummary } from '../api/client'
 import type { DataTable } from '../components/pb-data-table'
 import type { Tooltip } from '../components/pb-tooltip'
-import {
-  groupedDeploymentTable,
-  repositoryDeploymentTable,
-} from './deployment-table'
+import { repositoryDeploymentTable } from './deployment-table'
+import { deploymentsTable } from './deployments-table'
 import { releaseHistoryTable } from './release-history-table'
 
 const repository = 'acme/project'
@@ -64,11 +62,8 @@ test.each([
   ],
   [
     'deployment repository',
-    groupedDeploymentTable(
-      [{ key: 'production', label: 'production', rows: [deployment] }],
-      'target',
-    ),
-    0,
+    deploymentsTable([deployment], 'none', undefined),
+    1,
     repository,
   ],
   [
@@ -143,11 +138,8 @@ test.each([
 
 test('shows the full repository when only the organization is clipped', async () => {
   const { tooltip, trigger, popup } = await valueIn(
-    groupedDeploymentTable(
-      [{ key: 'production', label: 'production', rows: [deployment] }],
-      'target',
-    ),
-    0,
+    deploymentsTable([deployment], 'none', undefined),
+    1,
   )
   const owner = tooltip.parentElement!.querySelector('.repository-owner')!
   vi.spyOn(trigger, 'clientWidth', 'get').mockReturnValue(50)

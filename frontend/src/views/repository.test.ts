@@ -399,7 +399,10 @@ test('limits releases and deployments to ten rows with a link to each filtered l
     sections.map(({ link }) => [link.textContent, link.getAttribute('href')]),
   ).toEqual([
     ['All releases of this repository', `/evidence?tab=releases&${filter}`],
-    ['All deployments of this repository', `/deployments?${filter}`],
+    [
+      'All deployments of this repository',
+      `/evidence?tab=deployments&${filter}`,
+    ],
   ])
   expect(root.querySelector('#deployments button')).toBeNull()
 })

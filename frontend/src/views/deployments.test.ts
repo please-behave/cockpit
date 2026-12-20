@@ -1,20 +1,14 @@
 // @verifies REQ-0004, REQ-0015, REQ-0016, REQ-0034.
 import { afterEach, expect, test, vi } from 'vitest'
-import { respond, fixtureCounts } from '../../../tools/preview/fixtures.mjs'
-import type { Deployment } from '../api/client'
+import { respond } from '../../../tools/preview/fixtures.mjs'
+import type { Deployment, ReleaseSummary } from '../api/client'
 import { CockpitApp } from '../components/app'
-import type { CommitLink } from '../components/pb-commit-link'
 import type { DataTable } from '../components/pb-data-table'
-import type { FilterBar } from '../components/pb-filter-bar'
-import type { RelativeTime } from '../components/pb-relative-time'
-import type { Tooltip } from '../components/pb-tooltip'
-import type { RuleSetChip } from '../components/pb-rule-set-chip'
-import type { RuleSetSummary } from '../components/pb-rule-set-summary'
+import type { Presets } from '../components/pb-presets'
 import type { StatusPill } from '../components/pb-status-pill'
 import type { DeploymentsView } from './deployments'
-import { releasePath, repositoryPath, ruleSetPath } from './router'
+import { releasePath } from './router'
 
-const repository = 'github.com/acme/return-navigation'
 const owner = 'github.com/acme/infrastructure'
 const production = JSON.stringify([owner, 'production'])
 
@@ -25,406 +19,326 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function mockPreview() {
+/** Serves the preview fixtures; an override answers the paths it returns a body for. */
+function mockPreview(override: (path: URL) => unknown = () => undefined) {
   const fetch = vi.fn(async (path: string) => {
+    const replaced = override(new URL(path, window.location.origin))
+    if (replaced !== undefined) {
+      return Response.json(replaced)
+    }
     const { body, status } = respond(path)!
     return Response.json(body, { status })
   })
   vi.stubGlobal('fetch', fetch)
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   return fetch
 }
 
-async function open(search = '') {
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-  window.history.replaceState(null, '', `/deployments${search}`)
+/** Every page of a fixture list, as the client reads it. */
+function allPages<T>(path: string, cursor: (entry: T) => string): T[] {
+  const entries: T[] = []
+  let page: T[] = []
+  do {
+    const query = new URLSearchParams({ limit: '100' })
+    if (page.length > 0) {
+      query.set('before', cursor(page.at(-1)!))
+    }
+    page = respond(`${path}?${query}`)!.body as T[]
+    entries.push(...page)
+  } while (page.length === 100)
+  return entries
+}
+
+const current = () =>
+  allPages<Deployment>('/v1/deployments', (entry) => entry.id)
+const checkOf = (entry: Deployment) => entry.evidence?.overall ?? 'none'
+const countOf = (entries: Deployment[], check: string) =>
+  entries.filter((entry) => checkOf(entry) === check).length
+
+async function open(path: string) {
+  window.history.replaceState(null, '', path)
   const app = new CockpitApp()
   document.body.append(app)
   await app.updateComplete
   const view = app.shadowRoot!.querySelector<DeploymentsView>('pb-deployments')!
-  await view.updateComplete
+  await vi.waitFor(() =>
+    expect(
+      view.shadowRoot!.querySelector('pb-data-table, pb-empty-state'),
+    ).not.toBeNull(),
+  )
   return { app, view, root: view.shadowRoot! }
 }
 
-function table(root: ParentNode) {
-  return root.querySelector<DataTable>('pb-data-table')
-}
+const text = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/gu, ' ').replaceAll('\u00a0', ' ').trim()
 
-function rows(root: ParentNode) {
+async function rowsOf(root: ShadowRoot) {
+  const table = root.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
   return [
-    ...(table(root)?.shadowRoot?.querySelectorAll<HTMLTableRowElement>(
+    ...table.shadowRoot!.querySelectorAll<HTMLTableRowElement>(
       'tbody tr:has(td)',
-    ) ?? []),
+    ),
   ]
 }
 
-function statuses(root: ParentNode) {
-  return rows(root).map(
-    (row) => row.querySelector<StatusPill>('pb-status-pill')!.status,
-  )
+function groupHeadings(root: ShadowRoot) {
+  return [
+    ...root
+      .querySelector<DataTable>('pb-data-table')!
+      .shadowRoot!.querySelectorAll('th[scope="rowgroup"]'),
+  ].map((heading) => text(heading))
 }
 
-test('shows all pages grouped by target with the worst evidence first', async () => {
+test('lists every current deployment grouped by target with the worst check first', async () => {
   const fetch = mockPreview()
-  const { root } = await open()
-  await vi.waitFor(() =>
-    expect(rows(root)).toHaveLength(fixtureCounts.deployments),
-  )
-  expect(root.activeElement).toBe(root.querySelector('h1.assistive'))
-  expect(root.querySelector('h1')?.textContent).toBe('Deployments')
-  expect(fetch.mock.calls.map(([path]) => path)).toEqual([
-    '/v1/deployments?limit=100',
-    `/v1/deployments?limit=100&before=${fixtureCounts.deployments - 99}`,
-  ])
-  const grid = table(root)!.shadowRoot!
-  expect(grid.querySelector('caption.assistive')?.textContent).toBe(
-    'Deployments',
-  )
+  const { root } = await open('/evidence?tab=deployments')
+  expect(root.querySelector('h1.assistive')?.textContent).toBe('Deployments')
+  const table = root.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
   expect(
-    [...grid.querySelectorAll('thead th')].map((cell) =>
-      cell.textContent?.trim(),
+    [...table.shadowRoot!.querySelectorAll('thead th')].map((cell) =>
+      text(cell),
     ),
   ).toEqual([
+    'Target',
     'Repository',
-    'Evidence',
-    'Sender',
-    'Version or commit',
-    'Reported',
-    'Completed Rule Sets',
+    'Release',
+    'Check',
+    'Deployed',
+    'Reported by',
+    'State',
   ])
-  const groups = [...grid.querySelectorAll('tbody')]
-  expect(groups.length).toBeGreaterThan(100)
-  const [group] = groups
-  const heading = group!.querySelector('th[scope="rowgroup"]')!
-  expect(heading.textContent).toContain(`${owner} · production`)
-  expect(heading.querySelector('pb-status-pill')).toHaveProperty(
-    'status',
-    'ERROR',
-  )
-  expect(heading.textContent).toContain('1\u00a0of 4 deployments')
-  expect(
-    [...group!.querySelectorAll('td pb-status-pill')].map(
-      (pill) => (pill as StatusPill).status,
-    ),
-  ).toEqual(['ERROR', 'FAIL', 'No evidence', 'PASS'])
-  expect(
-    groups.some((candidate) =>
-      candidate
-        .querySelector('th')
-        ?.textContent?.includes(
-          'github.com/acme/other-infrastructure · production',
-        ),
-    ),
-  ).toBe(true)
+  const entries = current()
+  const rows = await rowsOf(root)
+  expect(rows).toHaveLength(entries.length)
+  expect(groupHeadings(root).length).toBeGreaterThan(1)
 
+  const productionRows = rows.slice(0, 4)
   expect(
-    rows(root).some(
+    productionRows.map(
       (row) =>
-        row.querySelector('th .repository-reference')!.textContent!.trim()
-          .length > 100,
+        row.querySelector<StatusPill>('pb-status-pill')?.status ??
+        text(row.cells[3]),
     ),
-  ).toBe(true)
-  expect(
-    rows(root).some((row) => row.cells[3]!.textContent!.includes('<img')),
-  ).toBe(true)
-  expect(grid.querySelector('img')).toBeNull()
-  const pass = group!.rows[group!.rows.length - 1]
-  expect(pass!.cells[0]!.querySelector('a')?.getAttribute('href')).toBe(
-    repositoryPath(repository),
+  ).toEqual(['ERROR', 'FAIL', 'Not recorded', 'PASS'])
+  const release = rows
+    .find((row) => row.querySelector('a[aria-label$="return-navigation"]'))!
+    .querySelector<HTMLAnchorElement>('td a[href^="/releases/"]')!
+  expect(release.getAttribute('href')).toBe(
+    `${releasePath('github.com/acme/return-navigation', '2.0')}&mine=0`,
   )
-  expect(pass!.cells[3]!.querySelector('a')?.getAttribute('href')).toBe(
-    releasePath(repository, '2.0'),
+  const states = new Set(rows.map((row) => text(row.cells[6])))
+  expect(states).toEqual(
+    new Set(['Release recorded', 'Commit only', 'Release not recorded']),
   )
-  const summary = pass!.querySelector<RuleSetSummary>('pb-rule-set-summary')!
-  await summary.updateComplete
-  expect(summary.shadowRoot?.querySelector('button')?.textContent).toBe(
-    '2 Rule Sets',
-  )
-  const chips = [
-    ...summary.shadowRoot!.querySelectorAll<RuleSetChip>('pb-rule-set-chip'),
-  ]
-  expect(chips.map((chip) => chip.label)).toEqual([
-    expect.stringContaining('Repository baseline'),
-    expect.stringContaining('Security and release readiness'),
-  ])
-  expect(chips.map((chip) => chip.href)).toEqual(
-    summary.sets.map((set) => ruleSetPath(set, set.version)),
-  )
-  const time = pass!.querySelector<RelativeTime>('pb-relative-time')!
-  await time.updateComplete
-  expect(time.shadowRoot?.querySelector('time')?.dateTime).toBe(time.value)
-
-  const commit = grid.querySelector<CommitLink>('pb-commit-link')!
-  await commit.updateComplete
-  expect(commit.shadowRoot?.querySelector('code')?.textContent).toBe(
-    commit.commit.slice(0, 7),
-  )
-  const missing = rows(root).find(
-    (row) => row.cells[3]!.textContent?.trim() === 'v3.0',
+  const unknown = rows.find(
+    (row) => text(row.cells[6]) === 'Release not recorded',
   )!
-  expect(missing.querySelector('pb-status-pill')).toHaveProperty(
-    'status',
-    'release not recorded',
+  expect(text(unknown.cells[3])).toBe('Commit unknown')
+
+  const paths = fetch.mock.calls.map(
+    ([path]) => new URL(path, window.location.origin).pathname,
   )
-  expect(missing.cells[3]!.querySelector('a')).toBeNull()
-  expect(missing.querySelector('pb-rule-set-summary')).toHaveProperty(
-    'sets',
-    [],
+  expect(paths).toEqual(
+    expect.arrayContaining(['/v1/deployments', '/v1/repositories/overview']),
   )
-  for (const [status, icon, label] of [
-    ['ERROR', 'error', 'Error'],
-    ['FAIL', 'cross', 'Fail'],
-    ['release not recorded', 'circle', 'Release not recorded'],
-    ['No evidence', 'dash', 'No evidence'],
-    ['PASS', 'check', 'Pass'],
-  ]) {
-    const pill = [
-      ...grid.querySelectorAll<StatusPill>('td pb-status-pill'),
-    ].find((candidate) => candidate.status === status)!
-    await pill.updateComplete
-    expect(pill.shadowRoot?.textContent).toContain(label)
-    expect(
-      pill.shadowRoot?.querySelector('pb-icon')?.getAttribute('name'),
-    ).toBe(icon)
-  }
 })
 
-test('shows the sender with its authentication method and explains an API key', async () => {
+// @verifies REQ-0034, REQ-0067.
+test('answers how many deployments run something unchecked, each number linking to its list', async () => {
   mockPreview()
-  const { root } = await open()
-  await vi.waitFor(() =>
-    expect(rows(root)).toHaveLength(fixtureCounts.deployments),
+  const { root } = await open('/evidence?tab=deployments')
+  const entries = current()
+  const unchecked = entries.filter((entry) => checkOf(entry) !== 'PASS')
+  const verdict = root.querySelector('#verdict')!
+  expect(text(verdict)).toBe(
+    `${entries.length} deployments are running. ${unchecked.length} run something whose CI run did not pass or is not recorded.`,
   )
-  const senders = rows(root).map((row) => row.cells[2]!)
-  const oidc = senders.find((cell) =>
-    cell.textContent!.includes('GitHub OIDC'),
-  )!
-  expect(oidc.querySelector('pb-status-pill')).toBeNull()
-  const apiKey = senders.find((cell) => cell.querySelector('pb-tooltip'))!
-  expect(apiKey.querySelector('pb-status-pill')).toHaveProperty(
-    'status',
-    'API key',
+  const [all, open_] = verdict.querySelectorAll('a')
+  expect(all!.getAttribute('href')).toBe('/evidence?tab=deployments&mine=0')
+  expect(open_!.getAttribute('href')).toBe(
+    '/evidence?tab=deployments&check=FAIL&check=ERROR&check=none&mine=0',
   )
-  const tooltip = apiKey.querySelector<Tooltip>('pb-tooltip')!
-  await tooltip.updateComplete
-  expect(
-    tooltip.shadowRoot!.querySelector('[role="tooltip"]')?.textContent?.trim(),
-  ).toBe(
-    'The sender is self-asserted: an API key is not bound to the repository.',
+  open_!.click()
+  await vi.waitFor(async () =>
+    expect(await rowsOf(root)).toHaveLength(unchecked.length),
   )
-  expect(senders.every((cell) => cell.textContent!.trim() !== '')).toBe(true)
 })
 
-test('filters deployments by authentication method', async () => {
-  mockPreview()
-  const { root } = await open('?authentication=api_key')
-  await vi.waitFor(() => expect(rows(root).length).toBeGreaterThan(0))
-  expect(
-    rows(root).every(
-      (row) =>
-        row.cells[2]!.querySelector<StatusPill>('pb-status-pill')?.status ===
-        'API key',
-    ),
-  ).toBe(true)
-  expect(rows(root).length).toBeLessThan(fixtureCounts.deployments)
+// @verifies REQ-0034.
+test('says in one sentence that every deployment runs a passed commit', async () => {
+  const [passed] = current().filter((entry) => checkOf(entry) === 'PASS')
+  mockPreview((path) =>
+    path.pathname === '/v1/deployments' ? [passed] : undefined,
+  )
+  const { root } = await open('/evidence?tab=deployments')
+  expect(text(root.querySelector('#verdict'))).toBe(
+    '1 deployment is running, each with a passed CI run.',
+  )
 })
 
-// @verifies REQ-0036.
-test('opens shared deployment filters and keeps grouping independent', async () => {
+// @verifies REQ-0034, REQ-0036.
+test('offers the presets All, CI run failed and No CI run recorded with counts and filters without a read', async () => {
   const fetch = mockPreview()
-  const params = new URLSearchParams({ target: production, repository })
-  const { view, root } = await open(`?${params}`)
-  await vi.waitFor(() => expect(statuses(root)).toEqual(['PASS']))
-  expect(root.querySelector('[role="status"]')?.textContent).toBe(
-    '1 matching deployment',
+  const { app, root } = await open('/evidence?tab=deployments&check=FAIL')
+  const entries = current()
+  const presets = root.querySelector<Presets>('pb-presets')!
+  expect(
+    presets.items.map(({ label, href, count, current: selected }) => [
+      label,
+      href,
+      count,
+      selected,
+    ]),
+  ).toEqual([
+    ['All', '/evidence?tab=deployments', entries.length, false],
+    [
+      'CI run failed',
+      '/evidence?tab=deployments&check=FAIL',
+      countOf(entries, 'FAIL'),
+      true,
+    ],
+    [
+      'No CI run recorded',
+      '/evidence?tab=deployments&check=none',
+      countOf(entries, 'none'),
+      false,
+    ],
+  ])
+  expect(await rowsOf(root)).toHaveLength(countOf(entries, 'FAIL'))
+  const reads = fetch.mock.calls.length
+  await presets.updateComplete
+  presets.shadowRoot!.querySelectorAll<HTMLAnchorElement>('a')[2]!.click()
+  await app.updateComplete
+  await vi.waitFor(async () =>
+    expect(await rowsOf(root)).toHaveLength(countOf(entries, 'none')),
   )
-  const bar = root.querySelector<FilterBar>('pb-filter-bar')!.shadowRoot!
-  expect(bar.querySelector('label')?.textContent).toBe(
-    'Search and filter deployments',
-  )
-  const grouping = root.querySelector('select')!
-  expect(root.querySelectorAll('select')).toHaveLength(1)
-  expect(grouping.labels?.[0]?.firstChild?.textContent?.trim()).toBe('Group by')
-  expect(grouping.value).toBe('target')
-
-  grouping.focus()
-  grouping.value = 'repository'
-  grouping.dispatchEvent(new Event('change'))
-  await view.updateComplete
-  await table(root)?.updateComplete
-  const grid = table(root)!.shadowRoot!
-  expect(grid.querySelector('thead th')?.textContent?.trim()).toBe('Target')
-  expect(root.activeElement).toBe(grouping)
-  expect(window.location.search).toBe(`?${params}`)
-  expect(grid.querySelector('th[scope="rowgroup"] a')?.textContent).toBe(
-    'return-navigation',
-  )
-
-  const input = bar.querySelector('input')!
-  input.value = 'evidence:"No evidence"'
-  input.dispatchEvent(new Event('input'))
-  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
-  await vi.waitFor(() =>
-    expect(root.querySelector('pb-empty-state')?.getAttribute('heading')).toBe(
-      'No matching deployments',
-    ),
-  )
-  expect(root.querySelector('[role="status"]')?.textContent).toBe(
-    '0 matching deployments',
-  )
-  expect(new URLSearchParams(location.search).get('evidence')).toBe(
-    'No evidence',
-  )
-
-  bar
-    .querySelector<HTMLButtonElement>(
-      'button[aria-label^="Remove repository"]',
-    )!
-    .click()
-  await vi.waitFor(() => expect(statuses(root)).toEqual(['No evidence']))
-  expect(bar.activeElement).toBe(input)
-
-  bar
-    .querySelector<HTMLButtonElement>('button[aria-label^="Remove evidence"]')!
-    .click()
-  await vi.waitFor(() =>
-    expect(statuses(root)).toEqual(['ERROR', 'FAIL', 'No evidence', 'PASS']),
-  )
-  input.value = 'PRODUCTION return-navigation'
-  input.dispatchEvent(new Event('input'))
-  await vi.waitFor(() => expect(statuses(root)).toEqual(['PASS']))
-  expect(grouping.value).toBe('repository')
-  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch.mock.calls).toHaveLength(reads)
 })
 
-test('adds a chip from a cell button and keeps the cell links', async () => {
+// @verifies REQ-0034, REQ-0036.
+test.each([
+  ['target', `target=${encodeURIComponent(production)}`],
+  ['repository', 'repository=github.com%2Facme%2Ffailing-evidence'],
+  ['reported-by', `reported-by=${encodeURIComponent(owner)}`],
+  ['authentication', 'authentication=api_key'],
+  ['search', 'q=evidence-error'],
+])('filters by %s from the address', async (_, filter) => {
   mockPreview()
-  const { root } = await open()
-  await vi.waitFor(() => expect(rows(root).length).toBeGreaterThan(0))
-  const grid = () => table(root)!.shadowRoot!
-  const button = grid().querySelector<HTMLButtonElement>(
-    `button[aria-label="Filter by repository: ${repository}"]`,
-  )!
-  expect(button.closest('td, th')?.querySelector('a')).not.toBeNull()
-  expect(button.type).toBe('button')
-  button.click()
-  await vi.waitFor(() =>
-    expect(new URLSearchParams(location.search).getAll('repository')).toEqual([
-      repository,
-    ]),
+  const { root } = await open(`/evidence?tab=deployments&${filter}`)
+  const rows = await rowsOf(root)
+  const entries = current()
+  expect(rows.length).toBeGreaterThan(0)
+  expect(rows.length).toBeLessThan(entries.length)
+  expect(text(root.querySelector('[role="status"]'))).toBe(
+    `${rows.length} matching ${rows.length === 1 ? 'deployment' : 'deployments'}`,
   )
-  const bar = root.querySelector<FilterBar>('pb-filter-bar')!.shadowRoot!
-  await vi.waitFor(() => expect(bar.querySelectorAll('.chip')).toHaveLength(1))
-  await vi.waitFor(() =>
-    expect(statuses(root).length).toBeLessThan(fixtureCounts.deployments),
-  )
+})
 
-  grid()
-    .querySelector<HTMLButtonElement>(
-      'button[aria-label^="Filter by evidence"]',
-    )!
-    .click()
+// @verifies REQ-0034, REQ-0018.
+test('keeps the grouping and the order in the address', async () => {
+  mockPreview()
+  const { app, root } = await open(
+    '/evidence?tab=deployments&group=repository&sort=deployed&dir=desc',
+  )
+  const entries = current()
+  expect(groupHeadings(root)).toHaveLength(
+    new Set(entries.map(({ repository }) => repository)).size,
+  )
+  const table = root.querySelector<DataTable>('pb-data-table')!
+  expect(
+    table.shadowRoot!.querySelector('th[aria-sort="descending"]')?.textContent,
+  ).toContain('Deployed')
+
+  const select = root.querySelector('select')!
+  expect(select.value).toBe('repository')
+  select.value = 'none'
+  select.dispatchEvent(new Event('change'))
+  await app.updateComplete
+  await vi.waitFor(() =>
+    expect(new URLSearchParams(location.search).get('group')).toBe('none'),
+  )
+  await vi.waitFor(() => expect(groupHeadings(root)).toEqual([]))
+  expect(await rowsOf(root)).toHaveLength(entries.length)
+  expect(location.search).toContain('sort=deployed&dir=desc')
+
+  select.value = 'target'
+  select.dispatchEvent(new Event('change'))
+  await vi.waitFor(() =>
+    expect(new URLSearchParams(location.search).has('group')).toBe(false),
+  )
+})
+
+// @verifies REQ-0034.
+test('tells a filter without matches apart from an empty ledger', async () => {
+  mockPreview()
+  const { root } = await open('/evidence?tab=deployments&q=unrecorded-target')
+  expect(root.querySelector('pb-empty-state')).toHaveProperty(
+    'heading',
+    'No matching deployments',
+  )
+  expect(root.querySelector('#verdict')).toBeNull()
+
+  document.body.replaceChildren()
+  mockPreview((path) => (path.pathname === '/v1/deployments' ? [] : undefined))
+  const empty = await open('/evidence?tab=deployments')
+  expect(empty.root.querySelector('pb-empty-state')).toHaveProperty(
+    'message',
+    'No deployment has been recorded yet.',
+  )
+})
+
+// @verifies REQ-0063.
+test('leads the former deployment list to the tab with its filters', async () => {
+  mockPreview()
+  await open('/deployments?evidence=No+evidence&evidence=FAIL&repository=a')
+  expect(location.pathname).toBe('/evidence')
+  const params = new URLSearchParams(location.search)
+  expect(params.get('tab')).toBe('deployments')
+  expect(params.getAll('check')).toEqual(['none', 'FAIL'])
+  expect(params.get('repository')).toBe('a')
+})
+
+// @verifies REQ-0077.
+test('labels the tabs Releases and Deployments with their counts in the scope', async () => {
+  mockPreview()
+  const { app } = await open('/evidence?tab=deployments&org=acme')
+  const inAcme = (repository: string) => repository.split('/').at(-2) === 'acme'
+  const releases = allPages<ReleaseSummary>('/v1/releases/latest', (entry) =>
+    JSON.stringify({ repository: entry.repository, version: entry.version }),
+  ).filter(({ repository }) => inAcme(repository)).length
+  const deployments = current().filter(({ repository }) =>
+    inAcme(repository),
+  ).length
+  const shell = app.shadowRoot!.querySelector('pb-app-shell')!
   await vi.waitFor(() =>
     expect(
-      new URLSearchParams(location.search).getAll('evidence'),
-    ).toHaveLength(1),
+      [
+        ...shell.shadowRoot!.querySelectorAll('nav[aria-label="Evidence"] a'),
+      ].map((link) => text(link)),
+    ).toEqual(['Runs', `Releases ${releases}`, `Deployments ${deployments}`]),
   )
-  await vi.waitFor(() => expect(bar.querySelectorAll('.chip')).toHaveLength(2))
-})
-
-test('follows a recorded version link to its release detail', async () => {
-  mockPreview()
-  const { app, root } = await open()
-  await vi.waitFor(() => expect(rows(root).length).toBeGreaterThan(0))
-  const path = releasePath(repository, '2.0')
-  table(root)!
-    .shadowRoot!.querySelector<HTMLAnchorElement>(`a[href="${path}"]`)!
-    .click()
-  await app.updateComplete
-  expect(window.location.pathname + window.location.search).toBe(path)
-  expect(app.shadowRoot!.querySelector('pb-release')).not.toBeNull()
 })
 
 // @verifies REQ-0020.
-test('refreshes every deployment page while keeping grouping, filters and evidence order', async () => {
-  let version = '2.0'
-  let fail = false
-  const fetch = vi.fn(async (path: string) => {
-    const { body, status } = respond(path)!
-    const query = new URL(path, window.location.origin).searchParams
-    if (fail && query.has('before')) {
-      return Response.json({}, { status: 503 })
-    }
-    const entries = (body as Deployment[]).map((entry) =>
-      entry.repository === repository && entry.version === '2.0'
-        ? { ...entry, version }
-        : entry,
-    )
-    return Response.json(entries, { status })
-  })
-  vi.stubGlobal('fetch', fetch)
-  const { app, view, root } = await open(
-    `?${new URLSearchParams({ target: production })}`,
+test('keeps the last data when a refresh fails', async () => {
+  mockPreview()
+  const { app, view, root } = await open('/evidence?tab=deployments')
+  const before = (await rowsOf(root)).length
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({}, { status: 503 })),
   )
-  await vi.waitFor(() => expect(rows(root)).toHaveLength(4))
-  const grouping = root.querySelector('select')
-  grouping!.value = 'repository'
-  grouping!.dispatchEvent(new Event('change'))
-  await view.updateComplete
-  await table(root)!.updateComplete
-  const grid = table(root)!.shadowRoot!
-  const order = statuses(root)
-  expect(order).toEqual(['ERROR', 'FAIL', 'No evidence', 'PASS'])
-
-  version = '2.1'
-  const refresh = app
+  app
     .shadowRoot!.querySelector('pb-app-shell')!
     .shadowRoot!.querySelector('pb-refresh-status')!
     .shadowRoot!.querySelector('button')!
-  refresh.click()
+    .click()
   await vi.waitFor(() =>
-    expect(
-      grid.querySelector(`a[href="${releasePath(repository, version)}"]`),
-    ).not.toBeNull(),
-  )
-  expect(grid.querySelector('thead th')?.textContent?.trim()).toBe('Target')
-  expect(grouping!.value).toBe('repository')
-  expect(new URLSearchParams(location.search).get('target')).toBe(production)
-  expect(statuses(root)).toEqual(order)
-
-  version = '2.2'
-  fail = true
-  refresh.click()
-  await vi.waitFor(() =>
-    expect(root.textContent).toContain('Showing the last data received'),
-  )
-  expect(
-    grid.querySelector(`a[href="${releasePath(repository, '2.1')}"]`),
-  ).not.toBeNull()
-  expect(statuses(root)).toEqual(order)
-  const requests = fetch.mock.calls.map(([path]) => path)
-  expect(requests).toEqual([
-    ...requests.slice(0, 2),
-    ...requests.slice(0, 2),
-    ...requests.slice(0, 2),
-  ])
-})
-
-test('explains an empty overview and allows retry after a failed read', async () => {
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(Response.json({}, { status: 503 }))
-    .mockResolvedValueOnce(Response.json([]))
-  vi.stubGlobal('fetch', fetch)
-  const { root } = await open()
-  await vi.waitFor(() =>
-    expect(root.querySelector('pb-error-state')).not.toBeNull(),
-  )
-  root.querySelector('pb-error-state')!.dispatchEvent(new Event('retry'))
-  await vi.waitFor(() =>
-    expect(root.querySelector('pb-empty-state')?.getAttribute('heading')).toBe(
-      'No deployments',
+    expect(view.shadowRoot!.textContent).toContain(
+      'Showing the last data received',
     ),
   )
-  expect(root.querySelector('select')).toBeNull()
-  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(await rowsOf(root)).toHaveLength(before)
 })

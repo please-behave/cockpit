@@ -282,7 +282,11 @@ test('sends reported by, repositories and search to the ledger and keeps them fo
   )
   const reads = fetch.mock.calls
     .map(([path]) => new URL(path, window.location.origin))
-    .filter((url) => url.pathname === '/v1/releases/latest')
+    // The Evidence navigation reads the unfiltered list for the count on the tab.
+    .filter(
+      (url) =>
+        url.pathname === '/v1/releases/latest' && url.searchParams.has('q'),
+    )
   expect(reads.length).toBeGreaterThan(0)
   for (const { searchParams } of reads) {
     expect(searchParams.get('q')).toBe('PROJECT 1.0')

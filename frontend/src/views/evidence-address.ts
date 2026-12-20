@@ -66,7 +66,12 @@ export function ruleRunsPath(
 /** The lists of earlier releases by path: the tab that replaces each and its renamed filters. */
 const replacedLists = new Map<
   string,
-  { tab: 'runs' | 'releases'; renamed: ReadonlyMap<string, string> }
+  {
+    tab: 'runs' | 'releases' | 'deployments'
+    renamed: ReadonlyMap<string, string>
+    /** Values of a renamed filter that the tab names differently. */
+    values?: ReadonlyMap<string, string>
+  }
 >([
   [
     '/attestations',
@@ -91,6 +96,17 @@ const replacedLists = new Map<
     },
   ],
   ['/releases/repository', { tab: 'releases', renamed: new Map() }],
+  [
+    '/deployments',
+    {
+      tab: 'deployments',
+      renamed: new Map([['evidence', 'check']]),
+      values: new Map([
+        ['No evidence', 'none'],
+        ['release not recorded', 'none'],
+      ]),
+    },
+  ],
 ])
 
 /** A tab of the Evidence page in place of a list of earlier releases, with every filter kept. */
@@ -101,7 +117,11 @@ export function replacedEvidenceList(url: URL): boolean {
   }
   const params = new URLSearchParams()
   for (const [key, value] of url.searchParams) {
-    params.append(replaced.renamed.get(key) ?? key, value)
+    const renamed = replaced.renamed.get(key)
+    params.append(
+      renamed ?? key,
+      renamed === undefined ? value : (replaced.values?.get(value) ?? value),
+    )
   }
   const target = new URL(evidencePath(replaced.tab, params), url)
   url.pathname = target.pathname

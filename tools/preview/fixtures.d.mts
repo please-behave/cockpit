@@ -103,6 +103,7 @@ export const reviewTargets: {
   policiesPending: string
   policiesMet: string
   deploymentFilters: string
+  deploymentsByRepository: string
   rulesAdoption: string
   ruleFilters: string
   rulesArchived: string

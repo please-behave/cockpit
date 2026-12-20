@@ -10,7 +10,8 @@ import './pb-icon'
 import './pb-nav-tab'
 import './pb-refresh-status'
 import './pb-theme-toggle'
-import { scoped } from '../scope'
+import { currentScope, scoped, watchScope } from '../scope'
+import { type EvidenceCounts, evidenceCounts } from '../views/evidence-counts'
 
 type View = Route['view']
 
@@ -60,13 +61,24 @@ const segments: {
 ]
 
 /** The tabs of the Evidence page, which share a navigation in the toolbar row. */
-const evidenceLists: { label: string; href: string; view: View }[] = [
+const evidenceLists: {
+  label: string
+  href: string
+  view: View
+  count?: keyof EvidenceCounts
+}[] = [
   { label: 'Runs', href: '/evidence', view: 'history' },
-  { label: 'Releases', href: '/evidence?tab=releases', view: 'releases' },
+  {
+    label: 'Releases',
+    href: '/evidence?tab=releases',
+    view: 'releases',
+    count: 'releases',
+  },
   {
     label: 'Deployments',
     href: '/evidence?tab=deployments',
     view: 'deployments',
+    count: 'deployments',
   },
 ]
 
@@ -217,6 +229,11 @@ export class CockpitAppShell extends LitElement {
 
       .lists a:first-child { margin-inline-start: calc(-1 * var(--space-2)); }
 
+      .lists .count {
+        margin-inline-start: var(--space-1);
+        color: var(--text-muted);
+      }
+
       .lists a[aria-current="page"] {
         font-weight: var(--weight-semibold);
         box-shadow: inset 0 -2px currentcolor;
@@ -311,10 +328,15 @@ export class CockpitAppShell extends LitElement {
     currentView: { attribute: false },
     refreshState: { state: true },
     showBackToTop: { state: true },
+    counts: { state: true },
   }
   declare currentView: Route['view']
   declare private refreshState?: RefreshState
   declare private showBackToTop?: boolean
+  declare private counts: EvidenceCounts | undefined
+  private countsScope: string | undefined
+  private countsRequest?: AbortController
+  private unwatchScope?: () => void
 
   private readonly updateBackToTop = () => {
     const viewport = this.ownerDocument.defaultView
@@ -352,10 +374,40 @@ export class CockpitAppShell extends LitElement {
     })
     viewport?.addEventListener('resize', this.updateBackToTop)
     this.updateBackToTop()
+    this.unwatchScope = watchScope(() => this.requestUpdate())
+  }
+
+  /** Reads the counts of the Evidence tabs again whenever the scope of the address changes. */
+  protected override willUpdate() {
+    const evidence = evidenceLists.some(({ view }) => view === this.currentView)
+    const scope = evidence ? JSON.stringify(currentScope()) : undefined
+    if (scope === this.countsScope) {
+      return
+    }
+    this.countsScope = scope
+    this.countsRequest?.abort()
+    this.counts = undefined
+    if (scope === undefined) {
+      return
+    }
+    const request = new AbortController()
+    this.countsRequest = request
+    // Without counts the tabs keep their plain labels; the tab itself reports a failed read.
+    evidenceCounts(request.signal).then(
+      (counts) => {
+        if (!request.signal.aborted) {
+          this.counts = counts
+        }
+      },
+      () => undefined,
+    )
   }
 
   override disconnectedCallback() {
     this.removeEventListener('refresh-state', this.refreshStateChanged)
+    this.unwatchScope?.()
+    this.countsRequest?.abort()
+    this.countsScope = undefined
     const viewport = this.ownerDocument.defaultView
     viewport?.removeEventListener('scroll', this.updateBackToTop)
     viewport?.removeEventListener('resize', this.updateBackToTop)
@@ -382,8 +434,12 @@ export class CockpitAppShell extends LitElement {
     return html`
       <nav class="lists" aria-label="Evidence">
         ${evidenceLists.map(
-          ({ label, href, view }) => html`
-          <a data-route href=${scoped(href)} aria-current=${view === this.currentView ? 'page' : nothing}>${label}</a>
+          ({ label, href, view, count }) => html`
+          <a data-route href=${scoped(href)} aria-current=${view === this.currentView ? 'page' : nothing}>${label}${
+            count && this.counts
+              ? html` <span class="count">${this.counts[count]}</span>`
+              : nothing
+          }</a>
         `,
         )}
       </nav>

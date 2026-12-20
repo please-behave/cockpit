@@ -1,69 +1,120 @@
-import { type CSSResult, css, html } from 'lit'
-import { type Deployment, deployments } from '../api/client'
+import { type CSSResult, css, html, nothing } from 'lit'
 import {
+  type Deployment,
+  deployments,
+  type RepositoryOverviewEntry,
+  repositoryOverview,
+} from '../api/client'
+import {
+  dispatchAddedFilter,
   type FilterChange,
-  type FilterChip,
   type FilterField,
-  filterAdded,
   filterValues,
   matchesFilter,
   readFilters,
   searchTerms,
 } from '../components/filter-state'
+import type { DataTableOrder } from '../components/pb-data-table'
+import '../components/pb-breadcrumb'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
+import '../components/pb-presets'
+import '../components/pb-scope-switch'
+import type { Preset } from '../components/pb-presets'
+import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import { outcomeLabel } from '../components/pb-status-pill'
+import { counted } from '../line-breaks'
+import {
+  applyDefaultScope,
+  effectiveScope,
+  repositoryInScope,
+  scoped,
+  watchScope,
+} from '../scope'
 import { CockpitView } from './cockpit-view'
 import {
   compareEvidence,
-  type DeploymentGroup,
   evidenceStatus,
-  groupedDeploymentTable,
-  statuses,
   targetKey,
   targetLabel,
 } from './deployment-table'
+import {
+  type Check,
+  checkOf,
+  deploymentColumns,
+  deploymentsTable,
+  type Grouping,
+} from './deployments-table'
+import { evidencePath } from './evidence-address'
 import { authMethodLabels } from './sender'
 
-type GroupBy = 'target' | 'repository'
-
-function groupDeployments(entries: Deployment[], groupBy: GroupBy) {
-  const groups = new Map<string, DeploymentGroup>()
-  for (const entry of entries) {
-    const byTarget = groupBy === 'target'
-    const key = byTarget ? targetKey(entry.target) : entry.repository
-    const group = groups.get(key)
-    if (group) {
-      group.rows.push(entry)
-    } else {
-      groups.set(key, {
-        key,
-        label: byTarget ? targetLabel(entry.target) : entry.repository,
-        rows: [entry],
-      })
-    }
-  }
-  return [...groups.values()].sort(
-    (a, b) =>
-      compareEvidence(a.rows[0], b.rows[0]) || a.label.localeCompare(b.label),
-  )
+interface DeploymentResults {
+  entries: Deployment[]
+  overview: RepositoryOverviewEntry[]
 }
 
-function deploymentFilters(entries: Deployment[]): FilterField[] {
-  const targets = new Set(entries.map(({ target }) => targetKey(target)))
+const checks: readonly Check[] = ['FAIL', 'ERROR', 'PASS', 'none']
+/** The checks that did not pass or are not recorded. */
+const unchecked: readonly Check[] = ['FAIL', 'ERROR', 'none']
+
+function selectedChecks(search: string): Check[] {
+  return new URLSearchParams(search)
+    .getAll('check')
+    .filter((value): value is Check => checks.includes(value as Check))
+}
+
+const groupings: Record<Grouping, string> = {
+  target: 'Target',
+  repository: 'Repository',
+  none: 'Nothing',
+}
+
+/** The grouping of the address; target when absent or unknown. */
+function groupingOf(search: string): Grouping {
+  const value = new URLSearchParams(search).get('group')
+  return value === 'repository' || value === 'none' ? value : 'target'
+}
+
+const directions = { asc: 'ascending', desc: 'descending' } as const
+
+function addressedOrder(search: string): DataTableOrder | undefined {
+  const params = new URLSearchParams(search)
+  const key = params.get('sort')
+  const dir = params.get('dir') ?? 'asc'
+  return key !== null &&
+    deploymentColumns.some((candidate) => candidate.key === key) &&
+    Object.hasOwn(directions, dir)
+    ? { key, direction: directions[dir as keyof typeof directions] }
+    : undefined
+}
+
+/** The address of the tab with its parameters changed; all else is kept. */
+function tabPath(search: string, change: (params: URLSearchParams) => void) {
+  const params = new URLSearchParams(search)
+  change(params)
+  return evidencePath('deployments', params)
+}
+
+function checkPath(search: string, selected: readonly Check[]) {
+  return tabPath(search, (params) => {
+    params.delete('check')
+    for (const check of selected) {
+      params.append('check', check)
+    }
+  })
+}
+
+function filterFields(entries: readonly Deployment[]): FilterField[] {
+  const values = (pick: (entry: Deployment) => string) =>
+    [...new Set(entries.map(pick))].sort((a, b) => a.localeCompare(b))
   return [
     {
       key: 'target',
-      values: [...targets].sort((a, b) => a.localeCompare(b)),
+      values: values(({ target }) => targetKey(target)),
       label: targetFilterLabel,
     },
-    {
-      key: 'repository',
-      values: [...new Set(entries.map(({ repository }) => repository))].sort(
-        (a, b) => a.localeCompare(b),
-      ),
-    },
-    { key: 'evidence', fixed: statuses, label: outcomeLabel },
+    { key: 'repository', values: values(({ repository }) => repository) },
+    { key: 'reported-by', values: values(({ sender }) => sender) },
     {
       key: 'authentication',
       fixed: Object.keys(authMethodLabels),
@@ -99,12 +150,22 @@ function matchesDeployment(terms: string[], entry: Deployment) {
     entry.version,
     entry.commit,
     entry.reported_commit,
+    entry.sender,
     outcomeLabel(evidenceStatus(entry)),
   ].map((field) => field?.toLowerCase())
   return terms.every((term) => fields.some((field) => field?.includes(term)))
 }
 
-export class DeploymentsView extends CockpitView<Deployment[]> {
+/** Deployments whose CI run did not pass or is not recorded first, then by repository and target. */
+function attentionFirst(a: Deployment, b: Deployment) {
+  return (
+    compareEvidence(a, b) ||
+    a.repository.localeCompare(b.repository) ||
+    targetLabel(a.target).localeCompare(targetLabel(b.target))
+  )
+}
+
+export class DeploymentsView extends CockpitView<DeploymentResults> {
   static override properties = { search: { attribute: false } }
 
   declare search: string | undefined
@@ -114,6 +175,10 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
     css`
     @layer components {
       :host { overflow-wrap: anywhere; overflow-anchor: none; }
+
+      pb-presets, pb-scope-switch { margin-block-end: var(--space-4); }
+
+      .verdict { margin-block: var(--space-3); }
 
       .controls {
         display: grid;
@@ -131,8 +196,6 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
 
       pb-data-table { margin-block-start: var(--space-4); }
 
-      p { margin: 0; }
-
       @media (max-width: 36rem) {
         .controls { grid-template-columns: minmax(0, 1fr); }
       }
@@ -140,100 +203,199 @@ export class DeploymentsView extends CockpitView<Deployment[]> {
   `,
   ]
 
-  private groupBy: GroupBy = 'target'
+  protected override readonly refreshable = true
+  private unwatchScope?: () => void
   private fields: FilterField[] = []
 
   constructor() {
     super()
     this.addEventListener('filter-add', (event) =>
-      this.addFilter(event as CustomEvent<FilterChip>),
+      dispatchAddedFilter(this, this.search ?? '', this.fields, event),
     )
+    this.addEventListener('order-change', (event) => {
+      const { key, direction } = (event as CustomEvent<DataTableOrder>).detail
+      this.changeAddress((params) => {
+        params.set('sort', key)
+        params.set('dir', direction === 'descending' ? 'desc' : 'asc')
+      })
+    })
   }
 
-  protected override readonly refreshable = true
+  override connectedCallback() {
+    super.connectedCallback()
+    this.unwatchScope = watchScope(() => this.requestUpdate())
+  }
+
+  override disconnectedCallback() {
+    this.unwatchScope?.()
+    super.disconnectedCallback()
+  }
+
   protected override get headingVisible() {
     return false
   }
+
   protected override heading() {
     return 'Deployments'
   }
-  protected override read(signal: AbortSignal) {
-    return deployments(signal)
+
+  protected override breadcrumb() {
+    return html`<pb-breadcrumb .crumbs=${[{ label: 'Evidence' }]}></pb-breadcrumb>`
+  }
+
+  protected override async read(
+    signal: AbortSignal,
+  ): Promise<DeploymentResults> {
+    const [entries, overview] = await Promise.all([
+      deployments(signal),
+      repositoryOverview(signal),
+    ])
+    applyDefaultScope(this, overview.repositories)
+    return { entries, overview: overview.repositories }
+  }
+
+  private changeAddress(change: (params: URLSearchParams) => void) {
+    const params = new URLSearchParams(this.search ?? '')
+    change(params)
+    this.dispatchEvent(
+      new CustomEvent<FilterChange>('filter-change', {
+        detail: { search: `?${params}`, history: 'replace' },
+        bubbles: true,
+        composed: true,
+      }),
+    )
   }
 
   private changeGrouping(event: Event) {
     const { value } = event.currentTarget as HTMLSelectElement
-    this.groupBy = value === 'repository' ? 'repository' : 'target'
-    this.requestUpdate()
+    this.changeAddress((params) => {
+      if (value === 'target') {
+        params.delete('group')
+      } else {
+        params.set('group', value)
+      }
+    })
   }
 
-  private addFilter(event: CustomEvent<FilterChip>) {
-    const change = filterAdded(this.search ?? '', this.fields, event.detail)
-    if (change) {
-      this.dispatchEvent(
-        new CustomEvent<FilterChange>('filter-change', {
-          detail: change,
-          bubbles: true,
-          composed: true,
-        }),
+  /** The deployments of the scope that match the filter bar, before the check of the preset. */
+  private matching({ entries, overview }: DeploymentResults) {
+    const { chips, query } = readFilters(this.search ?? '', this.fields)
+    const included = repositoryInScope(overview)
+    const values = (key: string) => filterValues(chips, key)
+    const terms = searchTerms(query)
+    return entries
+      .filter(
+        (entry) =>
+          included(entry.repository) &&
+          matchesFilter(values('target'), targetKey(entry.target)) &&
+          matchesFilter(values('repository'), entry.repository) &&
+          matchesFilter(values('reported-by'), entry.sender) &&
+          matchesFilter(values('authentication'), entry.auth_method) &&
+          (terms.length === 0 || matchesDeployment(terms, entry)),
       )
-    }
+      .sort(attentionFirst)
   }
 
-  private controls(fields: FilterField[], search: string) {
+  private verdict(rows: readonly Deployment[]) {
+    const search = this.search ?? ''
+    const count = rows.filter((entry) =>
+      unchecked.includes(checkOf(entry)),
+    ).length
+    const running = html`<a data-route href=${scoped(checkPath(search, []))}>${counted(rows.length, rows.length === 1 ? 'deployment' : 'deployments')}</a>`
+    if (count === 0) {
+      return html`<p id="verdict" class="verdict">${running} ${rows.length === 1 ? 'is' : 'are'} running, each with a passed CI run.</p>`
+    }
+    return html`<p id="verdict" class="verdict">${running} ${rows.length === 1 ? 'is' : 'are'} running.
+      <a data-route href=${scoped(checkPath(search, unchecked))}>${count}</a> ${count === 1 ? 'runs' : 'run'} something
+      whose CI run did not pass or is not recorded.</p>`
+  }
+
+  private presets(rows: readonly Deployment[]): Preset[] {
+    const search = this.search ?? ''
+    const selected = selectedChecks(search)
+    const count = (check: Check) =>
+      rows.filter((entry) => checkOf(entry) === check).length
+    const only = (check: Check) =>
+      selected.length === 1 && selected[0] === check
+    return [
+      {
+        label: 'All',
+        href: checkPath(search, []),
+        count: rows.length,
+        current: selected.length === 0,
+      },
+      {
+        label: 'CI run failed',
+        href: checkPath(search, ['FAIL']),
+        count: count('FAIL'),
+        current: only('FAIL'),
+      },
+      {
+        label: 'No CI run recorded',
+        href: checkPath(search, ['none']),
+        count: count('none'),
+        current: only('none'),
+      },
+    ]
+  }
+
+  private controls(search: string) {
+    const grouping = groupingOf(search)
     return html`
       <div class="controls">
-        <pb-filter-bar label="Search and filter deployments" .fields=${fields} .search=${search}></pb-filter-bar>
+        <pb-filter-bar label="Search and filter deployments" .fields=${this.fields} .search=${search}></pb-filter-bar>
         <label>Group by
           <select @change=${this.changeGrouping}>
-            <option value="target">Target</option>
-            <option value="repository">Repository</option>
+            ${Object.entries(groupings).map(
+              ([value, label]) =>
+                html`<option value=${value} ?selected=${value === grouping}>${label}</option>`,
+            )}
           </select>
         </label>
       </div>`
   }
 
-  protected override content(entries?: Deployment[]) {
-    if (!entries) {
+  private empty(results: DeploymentResults, filtered: boolean) {
+    if (filtered) {
+      return html`<pb-empty-state heading="No matching deployments" message="Try changing the filters."></pb-empty-state>`
+    }
+    return scopeEmptyState(
+      this,
+      effectiveScope(results.overview),
+      organizationsIn(results.overview),
+      'No deployment has been recorded yet.',
+    )
+  }
+
+  protected override content(results?: DeploymentResults) {
+    if (!results) {
       return html``
     }
     const search = this.search ?? ''
-    const fields = deploymentFilters(entries)
-    this.fields = fields
-    const { chips, query } = readFilters(search, fields)
-    const targets = filterValues(chips, 'target')
-    const repositories = filterValues(chips, 'repository')
-    const evidence = filterValues(chips, 'evidence')
-    const authentication = filterValues(chips, 'authentication')
-    const terms = searchTerms(query)
-    const hasSelection =
-      this.groupBy !== 'target' || chips.length > 0 || terms.length > 0
-    const matching = entries
-      .filter(
-        (entry) =>
-          matchesFilter(targets, targetKey(entry.target)) &&
-          matchesFilter(repositories, entry.repository) &&
-          matchesFilter(evidence, evidenceStatus(entry)) &&
-          matchesFilter(authentication, entry.auth_method) &&
-          (terms.length === 0 || matchesDeployment(terms, entry)),
-      )
-      .sort(
-        (a, b) =>
-          compareEvidence(a, b) ||
-          a.repository.localeCompare(b.repository) ||
-          targetLabel(a.target).localeCompare(targetLabel(b.target)),
-      )
-    const groups = groupDeployments(matching, this.groupBy)
+    this.fields = filterFields(results.entries)
+    const { chips, query } = readFilters(search, this.fields)
+    const rows = this.matching(results)
+    const selected = selectedChecks(search)
+    const shown = rows.filter(
+      (entry) => selected.length === 0 || selected.includes(checkOf(entry)),
+    )
+    const filtered =
+      chips.length > 0 || searchTerms(query).length > 0 || selected.length > 0
     return html`
-      ${entries.length > 0 || hasSelection ? this.controls(fields, search) : ''}
-      <p class="assistive" role="status">${matching.length} matching ${matching.length === 1 ? 'deployment' : 'deployments'}</p>
+      <pb-scope-switch .scope=${effectiveScope(results.overview)}
+        .organizations=${organizationsIn(results.overview)}></pb-scope-switch>
+      ${rows.length > 0 ? this.verdict(rows) : nothing}
+      <pb-presets label="Deployments by the CI run of their commit" .items=${this.presets(rows)}></pb-presets>
+      ${this.controls(search)}
+      <p class="assistive" role="status">${shown.length} matching ${shown.length === 1 ? 'deployment' : 'deployments'}</p>
       ${
-        groups.length > 0
-          ? groupedDeploymentTable(groups, this.groupBy)
-          : html`
-        <pb-empty-state heading=${entries.length > 0 ? 'No matching deployments' : 'No deployments'}
-          message=${entries.length > 0 ? 'Try changing the filters.' : 'No deployment has been recorded yet.'}></pb-empty-state>`
+        shown.length > 0
+          ? deploymentsTable(shown, groupingOf(search), addressedOrder(search))
+          : this.empty(results, filtered)
       }
+      <p class="muted">Check is the CI run of the deployed commit, the run the
+        ledger selects at the CI checkpoint for that commit. The list holds what
+        runs on each target now.</p>
     `
   }
 }

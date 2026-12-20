@@ -4,25 +4,18 @@ import type {
   Deployment,
   DeploymentTarget,
 } from '../api/client'
-import type {
-  DataTableColumn,
-  DataTableGroup,
-  DataTableRow,
-} from '../components/pb-data-table'
+import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-relative-time'
-import { counted } from '../line-breaks'
 import { shortName } from '../components/pb-short-name'
-import { repositoryReference } from '../components/repository-reference'
 import '../components/pb-rule-set-summary'
-import { outcomeLabel } from '../components/pb-status-pill'
 import '../components/pb-tooltip'
 import { releasePath } from './router'
-import { authMethodLabels, compareAuthMethods, senderCell } from './sender'
+import { compareAuthMethods, senderCell } from './sender'
 import { scoped } from '../scope'
 
-export const statuses = [
+const statuses = [
   'ERROR',
   'FAIL',
   'release not recorded',
@@ -73,21 +66,17 @@ function compareDeploymentReference(a: Deployment, b: Deployment) {
   )
 }
 
-type Identity = 'repository' | 'target'
-
 type DeploymentRow = DataTableRow & { entry: Deployment }
 
 const facts: DataTableColumn<DeploymentRow>[] = [
   {
     label: 'Evidence',
     share: 12,
-    filterKey: 'evidence',
     compare: (a, b) => compareEvidence(a.entry, b.entry),
   },
   {
-    label: 'Sender',
+    label: 'Reported by',
     share: 14,
-    filterKey: 'authentication',
     compare: (a, b) =>
       compareAuthMethods(a.entry.auth_method, b.entry.auth_method) ||
       a.entry.sender.localeCompare(b.entry.sender),
@@ -114,28 +103,16 @@ const facts: DataTableColumn<DeploymentRow>[] = [
   },
 ]
 
-const columns: Record<Identity, DataTableColumn<DeploymentRow>[]> = {
-  repository: [
-    {
-      label: 'Repository',
-      share: 32,
-      filterKey: 'repository',
-      compare: (a, b) => a.entry.repository.localeCompare(b.entry.repository),
-    },
-    ...facts,
-  ],
-  target: [
-    {
-      label: 'Target',
-      share: 32,
-      filterKey: 'target',
-      compare: (a, b) => compareTargets(a.entry, b.entry),
-    },
-    ...facts,
-  ],
-}
+const repositoryColumns: DataTableColumn<DeploymentRow>[] = [
+  {
+    label: 'Target',
+    share: 32,
+    compare: (a, b) => compareTargets(a.entry, b.entry),
+  },
+  ...facts,
+]
 
-function textWithPreview(value: string) {
+export function textWithPreview(value: string) {
   return html`<pb-tooltip text-value .description=${value}>
     <span>${value}</span>
   </pb-tooltip>`
@@ -150,7 +127,8 @@ export function targetCell(target: DeploymentTarget) {
   </pb-tooltip>`
 }
 
-function deploymentReference(entry: Deployment) {
+/** The release of a deployment: its version, an unrecorded version as text, or the reported commit. */
+export function deploymentReference(entry: Deployment) {
   if (entry.state === 'release_not_recorded') {
     return textWithPreview(entry.version)
   }
@@ -162,36 +140,12 @@ function deploymentReference(entry: Deployment) {
   return html`<pb-commit-link .repository=${entry.repository} .commit=${entry.reported_commit}></pb-commit-link>`
 }
 
-function deploymentRow(
-  entry: Deployment,
-  identity: Identity,
-  key: string = entry.id,
-  filterable = false,
-): DeploymentRow {
-  const status = evidenceStatus(entry)
+function deploymentRow(entry: Deployment): DeploymentRow {
   return {
-    key,
+    key: entry.id,
     entry,
-    ...(filterable
-      ? {
-          filters: {
-            target: {
-              value: targetKey(entry.target),
-              label: targetLabel(entry.target),
-            },
-            repository: { value: entry.repository },
-            evidence: { value: status, label: outcomeLabel(status) },
-            authentication: {
-              value: entry.auth_method,
-              label: authMethodLabels[entry.auth_method],
-            },
-          },
-        }
-      : {}),
     cells: [
-      identity === 'target'
-        ? targetCell(entry.target)
-        : repositoryReference(entry.repository),
+      targetCell(entry.target),
       html`<pb-status-pill .status=${evidenceStatus(entry)}></pb-status-pill>`,
       senderCell(entry.sender, entry.auth_method),
       deploymentReference(entry),
@@ -201,55 +155,10 @@ function deploymentRow(
   }
 }
 
-export interface DeploymentGroup {
-  key: string
-  label: string
-  rows: [Deployment, ...Deployment[]]
-}
-
-export function groupedDeploymentTable(
-  groups: DeploymentGroup[],
-  groupBy: Identity,
-) {
-  const identity = groupBy === 'target' ? 'repository' : 'target'
-  const tableGroups: DataTableGroup[] = groups.map(({ key, label, rows }) => {
-    const status = evidenceStatus(rows[0])
-    const count = rows.filter((row) => evidenceStatus(row) === status).length
-    const name =
-      groupBy === 'repository'
-        ? repositoryReference(label)
-        : textWithPreview(label)
-    return {
-      key,
-      heading: html`<span class="group-summary">
-        <pb-status-pill .status=${status}></pb-status-pill> ·
-        <span class="group-count">${counted(count, 'of')} ${rows.length} <span
-          class="group-unit">${rows.length === 1 ? 'deployment' : 'deployments'}</span></span> ·
-        ${name}
-      </span>`,
-      rows: rows.map((entry) =>
-        deploymentRow(
-          entry,
-          identity,
-          identity === 'target' ? targetKey(entry.target) : entry.repository,
-          true,
-        ),
-      ),
-    }
-  })
-  return html`<pb-data-table label="Deployments" .name=${`deployments-${identity}`} hide-caption .columns=${columns[identity]} .groups=${tableGroups}
-    row-header-column="0"></pb-data-table>`
-}
-
-/** The repository page names the sender in the words of its rebuilt sections; the deployment list keeps its own until it is rebuilt. */
-const repositoryColumns = columns.target.map((column) =>
-  column.label === 'Sender' ? { ...column, label: 'Reported by' } : column,
-)
-
 export function repositoryDeploymentTable(
   entries: readonly Deployment[],
   muted: (entry: Deployment) => boolean = () => false,
 ) {
   return html`<pb-data-table label="Current deployments" name="deployments-target" hide-caption .columns=${repositoryColumns}
-    .rows=${entries.map((entry) => ({ ...deploymentRow(entry, 'target'), muted: muted(entry) }))} row-header-column="0"></pb-data-table>`
+    .rows=${entries.map((entry) => ({ ...deploymentRow(entry), muted: muted(entry) }))} row-header-column="0"></pb-data-table>`
 }

@@ -381,7 +381,6 @@ export const routePatterns = {
   localChecks: '/local-checks',
   evidence: '/evidence',
   repositories: '/repositories',
-  deployments: '/deployments',
   repository: /^\/repositories\/(?<organization>[^/]+)\/(?<name>[^/]+)$/u,
   organizations: '/policies',
   glossary: '/glossary',
@@ -404,18 +403,11 @@ export const routePatterns = {
 
 const searchViews = new Map<
   string,
-  | 'overview'
-  | 'history'
-  | 'repositories'
-  | 'releases'
-  | 'deployments'
-  | 'rules'
-  | 'local-checks'
+  'overview' | 'history' | 'repositories' | 'rules' | 'local-checks'
 >([
   [routePatterns.overview, 'overview'],
   [routePatterns.localChecks, 'local-checks'],
   [routePatterns.repositories, 'repositories'],
-  [routePatterns.deployments, 'deployments'],
   [routePatterns.rules, 'rules'],
 ])
 

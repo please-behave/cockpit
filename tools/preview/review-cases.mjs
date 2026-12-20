@@ -532,10 +532,24 @@ const cases = [
   ],
   [
     'Deployments',
-    '/deployments',
+    '/evidence?tab=deployments',
     'pb-deployments',
     tableRows,
-    'Deployment rows',
+    'What runs on each target, grouped by target, with the verdict and the check presets',
+  ],
+  [
+    'Deployments (by repository)',
+    reviewTargets.deploymentsByRepository,
+    'pb-deployments',
+    tableRows,
+    'Deployments grouped by repository and ordered by deployment time from the address',
+  ],
+  [
+    'Deployments (no match)',
+    '/evidence?tab=deployments&q=unrecorded-target',
+    'pb-deployments',
+    'pb-empty-state',
+    'Empty state',
   ],
   [
     'Deployments with filters',
@@ -546,14 +560,14 @@ const cases = [
   ],
   [
     'Deployments (empty)',
-    '/deployments?preview=empty',
+    '/evidence?tab=deployments&preview=empty',
     'pb-deployments',
     'pb-empty-state',
     'Empty state',
   ],
   [
     'Deployments (volume)',
-    '/deployments?preview=volume',
+    '/evidence?tab=deployments&preview=volume',
     'pb-deployments',
     tableRows,
     'Deployment rows across several targets',

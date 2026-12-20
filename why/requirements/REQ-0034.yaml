@@ -1,55 +1,57 @@
 id: REQ-0034
-name: Current Deployments
+name: Deployments Tab
 area: deployments
 description: >-
-  The Deployments tab shows the ledger's current deployment for each target owner,
-  target name and canonical subject repository. It reads every page through CON-0013.
-  The visually hidden Deployments caption names both the table and its scroll
-  region for assistive technology. The table shows one row per deployment.
-  It uses the repository reference of REQ-0017 in the row when grouped by
-  target and in the group header when grouped by repository. Each row links a recorded release version to REQ-0032,
-  shows an unrecorded version as plain text with
-  "Release not recorded", or shows the first seven characters of the reported
-  commit for a commit-only deployment. Repository, target, version and commit
-  values expose their full text in a tooltip when shortened or clipped, following
-  REQ-0016.
-  The target identity includes the owner and name, shown in the group header
-  when grouped by target and in the row when grouped by repository. In a row
-  the target shows in the shortened form of REQ-0017, the part of the owner
-  after its last slash and the name, with the full owner and name in a popup. Each row
-  shows relative ledger receipt time labeled "Reported", with the exact local
-  time in an accessible popup. Evidence uses the outcome wording of REQ-0016,
-  including "No evidence" for a known commit without evidence, or
-  "Release not recorded" for an unresolved version, each with text and an icon.
-  The row identity and evidence are the first two columns and fit without
-  horizontal scrolling at 320 and 640 CSS pixels. The Sender column follows
-  them and shows the sender as plain text with its authentication method, using
-  the labels and the API key presentation of REQ-0032: for an API key, the
-  warning status and an icon, with the statement that the sender is self-asserted
-  and the key is not bound to the repository as its explanation in a popup. The
-  filters of the shared filter bar include the authentication method, and the
-  sender cell offers a filter button for it. Cells in each row share a
-  baseline. A Rule Set summary shows the number of completed Rule Sets
-  and opens a preview with a linked "Name · version" chip for each set's
-  bound version.
-  Viewers can group by target (the default) or repository and use REQ-0036 to
-  search target, repository, version, commit and evidence text and combine
-  target, repository and evidence filters. The identity and evidence cells
-  offer a filter button for their value, following REQ-0036. A target filter identifies both
-  owner and name. The grouping label and values,
-  row identities and other cell text use regular weight. Column headers,
-  group headings and outcome labels use semibold weight. A status line reports the number
-  of matching deployments. Group header
-  rows show the worst visible status and its count as "N of M deployments"
-  before the group name on one line. The group name truncates as needed and
-  exposes its full value in a popup. On narrow screens the count shows
-  "N of M" visually and retains the unit for assistive technology. Reported errors,
-  failures and entries without evidence appear before passing entries.
-  Viewers can sort the rows of every group by any column under REQ-0018.
-  The view follows REQ-0004, REQ-0015 and REQ-0016.
+  The tab Deployments of the Evidence page (REQ-0077) at
+  /evidence?tab=deployments answers what runs on each target now and whether
+  the CI run of what runs passed. Its breadcrumb reads Evidence. It reads all
+  pages of the current deployments (CON-0013), one per target owner, target
+  name and canonical subject repository, and the repository overview
+  (CON-0014), and applies the scope of REQ-0062 with the scope switch.
+  The verdict opens the tab: "N deployments are running. M run something
+  whose CI run did not pass or is not recorded." When every CI run passed it
+  is one sentence: "N deployments are running, each with a passed CI run."
+  It counts the deployments of the scope that match the filter bar, before
+  the check preset, and each number links to its list under REQ-0067: N to
+  all of them, M to those whose check is FAIL, ERROR or none.
+  Presets offer All, CI run failed and No CI run recorded with their counts,
+  through the parameter check (FAIL, ERROR, PASS or none, which may repeat).
+  The shared filter bar of REQ-0036 offers the filters target (owner and
+  name), repository, reported-by and authentication, and searches target,
+  repository, version, commit, sender and outcome text; the corresponding
+  cells offer filter buttons. A status line reports the number of matching
+  deployments. The check, the filters, the grouping and the order apply to
+  the deployments already read.
+  The table has the columns Target, in the shortened form of REQ-0017 with
+  the full owner and name in a popup, Repository under REQ-0017, Release,
+  which links a recorded version to the release page of REQ-0032, shows an
+  unrecorded version as plain text and a commit-only deployment as the first
+  seven characters of the reported commit, Check, the overall status of the
+  CI run the ledger selected for the deployed commit under REQ-0016, "Not
+  recorded" without one or "Commit unknown" when the version has no recorded
+  release, Deployed, the relative ledger receipt time with the exact local
+  time in a popup, Reported by, the sender as plain text with its
+  authentication method using the labels and the API key presentation of
+  REQ-0032, and State: "Release recorded", "Commit only" or "Release not
+  recorded". Deployments whose CI run did not pass or is not recorded come
+  first, then by repository and target. Viewers sort by every column under
+  REQ-0018 with the order in the address as sort and dir, and group the
+  table by target (the default), by repository or not at all with the
+  control Group by, kept in the address as group=repository or group=none.
+  A group heading shows the worst status of its rows and its count as "N of M
+  deployments" before the target or repository on one line; on narrow
+  screens the count shows "N of M" visually and keeps the unit for assistive
+  technology.
+  Below the table a definition line states that Check is the CI run of the
+  deployed commit and that the list holds what runs on each target now. An
+  empty filtered result invites the viewer to change the filters; an empty
+  ledger says that no deployment has been recorded yet, and an empty scope
+  follows REQ-0062. Values that do not fit expose their full text in a popup
+  under REQ-0016. The tab follows REQ-0004, REQ-0015 and REQ-0016.
 rationale: >-
-  Viewers can see which versions or commits were reported on each target and
-  what evidence is available for them.
+  A developer or release manager sees what runs where and whether each
+  deployed commit passed its CI run, and reaches the ones that did not in one
+  click (P2-W47).
 decisions:
   - DEC-0001
   - DEC-0002

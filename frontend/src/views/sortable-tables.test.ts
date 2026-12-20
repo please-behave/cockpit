@@ -43,7 +43,7 @@ const complete: [string, string, string?][] = [
   ['/repositories', 'pb-repositories', 'repositories'],
   ['/repositories?view=delivery', 'pb-repositories', 'repositories-delivery'],
   ['/evidence?tab=releases', 'pb-releases'],
-  ['/deployments', 'pb-deployments'],
+  ['/evidence?tab=deployments&group=none', 'pb-deployments'],
   ['/rules', 'pb-rules', 'rule-sets'],
   ['/rules', 'pb-rules', 'registered-rules'],
   [`${baselinePage}`, 'pb-rule-set', 'rule-set-adoption'],
