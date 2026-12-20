@@ -29,6 +29,8 @@ import { repositoryCrumbs, targetNames } from './evidence-page'
 import {
   comparison,
   requiredOn,
+  matchesVerdict,
+  requirements,
   requirementTable,
   unrequired,
   unrequiredList,
@@ -308,7 +310,14 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     } else if (requiredOn(report).length === 0) {
       body = html`<p>No Rule Set was required on ${reportDateMarkup(day)}.</p>`
     } else {
-      body = requirementTable(report)
+      const entries = release.evidence
+        ? requirements(report, release.evidence)
+        : undefined
+      body =
+        entries && matchesVerdict(entries, release.verdict)
+          ? requirementTable(report, entries)
+          : html`<p>The outcome per Rule Set could not be matched to the verdict, so it is not shown.</p>
+              ${requirementTable(report)}`
     }
     return html`<section aria-labelledby="required">
       <h2 id="required">Required on the day</h2>

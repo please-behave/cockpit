@@ -648,7 +648,7 @@ const cases = [
     '/releases/acme/return-navigation/2.0',
     'pb-release',
     `#verdict, ${tableRows}`,
-    'Not evidenced in full: the Rule Sets required on the release day with their waivers',
+    'Not evidenced in full: the Rule Sets required on the release day with the outcome for the release commit',
   ],
   [
     'Release detail (unverified members)',
@@ -676,7 +676,14 @@ const cases = [
     '/releases/acme/return-navigation/1.8',
     'pb-release',
     '#verdict',
-    'Not knowable: no CI run is recorded for the release commit',
+    'Not knowable: no CI run is recorded for the release commit, with what was required and no outcome per Rule Set',
+  ],
+  [
+    'Release (outcome not matched)',
+    '/releases/acme/return-navigation/1.9',
+    'pb-release',
+    `#verdict, ${tableRows}`,
+    'The outcome per Rule Set does not add up to the verdict of the ledger: the verdict stays, the outcomes are left out',
   ],
   [
     'Release (nothing required)',

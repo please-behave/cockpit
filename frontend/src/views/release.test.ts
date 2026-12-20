@@ -319,31 +319,39 @@ test('names when it was released, its commit, where it runs and the previous rel
   )
 })
 
+const outdatedAndMissing = () =>
+  report([required('baseline', '2.0'), required('release', '2.0')])
+
+const columnsOf = (table: DataTable) =>
+  [...table.shadowRoot!.querySelectorAll('thead th')].map(textOf)
+
+const firstCells = (table: DataTable) =>
+  [...table.shadowRoot!.querySelectorAll('tbody tr')].map((row) =>
+    textOf(row.querySelector('td')),
+  )
+
+const unmatched =
+  'The outcome per Rule Set could not be matched to the verdict, so it is not shown.'
+
 // @verifies REQ-0032.
-test('lists what was required on the day with its waiver and what was used without a requirement', async () => {
+test('explains the verdict with the outcome per Rule Set when its counts match the verdict', async () => {
   const root = await open(releasePath(repository, '2.0'), {
-    [reportPath]: report([
-      required('baseline', '2.0', {
-        reason: 'Migration planned.',
-        expires: '2099-01-31',
-      }),
-      required('release', '2.0'),
-    ]),
+    [detailPath]: withVerdict('not_full', 2, 0),
+    [reportPath]: outdatedAndMissing(),
   })
   const table = root.querySelector<DataTable>('#required ~ pb-data-table')!
   await table.updateComplete
-  expect(
-    [...table.shadowRoot!.querySelectorAll('thead th')].map(textOf),
-  ).toEqual(['Rule Set', 'Waiver', 'Policy and class', 'Required since'])
-  const rows = [...table.shadowRoot!.querySelectorAll('tbody tr')].map((row) =>
-    textOf(row.querySelector('td')),
-  )
-  expect(rows).toEqual(['Migration planned. Until .', 'None'])
-  expect(
-    table.shadowRoot!.querySelector<HTMLElement & { value: string }>(
-      'tbody td pb-date',
-    )?.value,
-  ).toBe('2099-01-31')
+  expect(columnsOf(table)).toEqual([
+    'Rule Set',
+    'Outcome for this commit',
+    'Policy and class',
+    'Required since',
+  ])
+  expect(firstCells(table)).toEqual([
+    'Version too old The CI run bound version 1.0; 2.0 or later was required.',
+    'Not adopted The CI run did not bind it.',
+  ])
+  expect(textOf(root.querySelector('#required'))).not.toContain(unmatched)
   const security = released.evidence!.rule_sets.find(
     ({ id }) => id === 'security',
   )!
@@ -354,6 +362,41 @@ test('lists what was required on the day with its waiver and what was used witho
   expect(items[0]).toContain(security.name || security.id)
   expect(items[0]).toMatch(/· Passed in full$/u)
 })
+
+// @verifies REQ-0032.
+test.each([
+  ['its counts differ from the verdict', withVerdict('not_full', 2, 1)],
+  ['the verdict is not knowable', { ...released, verdict: notKnowable }],
+])(
+  'lists what was required with its waiver and without the outcome when %s',
+  async (_case, detail) => {
+    const root = await open(releasePath(repository, '2.0'), {
+      [detailPath]: detail,
+      [reportPath]: report([
+        required('baseline', '2.0', {
+          reason: 'Migration planned.',
+          expires: '2099-01-31',
+        }),
+        required('release', '2.0'),
+      ]),
+    })
+    const table = root.querySelector<DataTable>('#required ~ pb-data-table')!
+    await table.updateComplete
+    expect(textOf(root.querySelector('#required ~ p'))).toBe(unmatched)
+    expect(columnsOf(table)).toEqual([
+      'Rule Set',
+      'Waiver',
+      'Policy and class',
+      'Required since',
+    ])
+    expect(firstCells(table)).toEqual(['Migration planned. Until .', 'None'])
+    expect(
+      table.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+        'tbody td pb-date',
+      )?.value,
+    ).toBe('2099-01-31')
+  },
+)
 
 test('says that the previous release had the same requirements', async () => {
   const root = await open(releasePath(repository, '2.0'))

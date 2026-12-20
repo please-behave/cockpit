@@ -36,15 +36,27 @@ description: >-
   the full commit, where it runs (the targets whose deployment reports this
   release, naming three and counting the rest, or "Not deployed") and the
   previous release, the next older release of the history, linked.
-  Required on the day: from the point in time report, a table with a row per
-  required Rule Set: the Rule Set with the version needed, its waiver with
-  the reason and its end or "None", the policy with its version and the
-  classes that select the repository, and the day it is required since; it
-  states what applied, not whether this commit met it, which the verdict
-  states. When the report cannot be read or the history starts after the
-  day, one sentence says so; when nothing was required, one sentence names
-  the day. Then "Used without being required", the Rule Sets the CI run
-  bound that no requirement names, each with whether it passed in full.
+  Required on the day explains the verdict: a table with a row per Rule Set
+  the point in time report requires on the day (any outcome but
+  not_required): the Rule Set with the version needed, the outcome for this
+  commit with its reason in words, the policy with its version and the
+  classes that select the repository, and the day it is required since. The
+  outcome is matched from the report and the CI run of the release: met when
+  a waiver covers the Rule Set (waived) or when the run binds it in a
+  registered version at least the minimum version and complete; missing,
+  outdated or failing otherwise; the reason names the waiver and its end,
+  the version bound, or the members that did not pass in full with their
+  status or as unverified. The outcomes are shown only when they add up to
+  the verdict of the ledger: as many rows as required, as many met and as
+  many waived. When they do not, or when the verdict is not_knowable, the
+  page keeps the ledger's sentence, says "The outcome per Rule Set could not
+  be matched to the verdict, so it is not shown." and lists the required
+  Rule Sets with their waiver (reason and end, or "None") in place of the
+  outcome; it never shows two truths. When the report cannot be read or the
+  history starts after the day, one sentence says so; when nothing was
+  required, one sentence names the day. Then "Used without being required",
+  the Rule Sets the CI run bound that no requirement names, each with whether
+  it passed in full.
   Against the previous release: the Rule Sets with their needed version
   required for one release and not for the other, read from the point in
   time report of the previous release day, or one sentence that they are

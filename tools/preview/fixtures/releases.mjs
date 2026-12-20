@@ -160,7 +160,8 @@ const knownVerdicts = new Map(
   [
     [releaseRepository, '2.0', 'not_full', 5, 1],
     [releaseRepository, '1.11', 'not_full', 5, 0],
-    [releaseRepository, '1.9', 'not_full', 5, 0],
+    // The ledger counts one Rule Set as met that the outcome per Rule Set does not: the page keeps the verdict and leaves the outcomes out.
+    [releaseRepository, '1.9', 'not_full', 5, 1],
     ['github.com/acme/gadget', '1.0', 'full', 1, 1],
     ['github.com/acme/unrequired', '1.0', 'full', 0, 0],
   ].map(([repository, version, state, required, met]) => [
