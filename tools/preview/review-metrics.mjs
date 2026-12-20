@@ -248,13 +248,23 @@ const verticalTolerance = 1
 /** A cell pushed down by less than most of a line is the baseline alignment of mixed content. */
 const pushedDownLines = 0.75
 
-/** Top and bottom edge of the rendered content of a cell; null for a cell without any. */
+/**
+ * Top and bottom edge of the rendered content of a cell; null for a cell without any. The content of
+ * shadow roots counts as well: the line box of an inline shadow host sits where the host's own
+ * baseline puts it, which can be the last line of an inline-block inside it rather than its first.
+ */
 function contentExtent(cell) {
-  const range = cell.ownerDocument.createRange()
-  range.selectNodeContents(cell)
-  const rects = [...(range.getClientRects?.() ?? [])].filter(
-    ({ height }) => height > 0,
-  )
+  const roots = [
+    cell,
+    ...queryDeep(cell, '*').flatMap(({ shadowRoot }) => shadowRoot ?? []),
+  ]
+  const rects = roots
+    .flatMap((root) => {
+      const range = cell.ownerDocument.createRange()
+      range.selectNodeContents(root)
+      return [...(range.getClientRects?.() ?? [])]
+    })
+    .filter(({ height }) => height > 0)
   return rects.length === 0
     ? null
     : {

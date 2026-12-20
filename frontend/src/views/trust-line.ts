@@ -35,7 +35,7 @@ function resultsPart(verified: number, results: number | undefined) {
   if (results === 0) {
     return html`<span class="muted">no results recorded</span>`
   }
-  return `${verified} of ${counted(results, results === 1 ? 'result' : 'results')} verified`
+  return `${counted(verified, 'of')} ${counted(results, results === 1 ? 'result' : 'results')} verified`
 }
 
 /**

@@ -583,6 +583,62 @@ test('measures column widths, columns below their minimum and the tallest row of
 })
 
 // Verifies REQ-0035.
+test('measures where a cell starts from its rendered content, also inside a shadow host', () => {
+  const page = document.implementation.createHTMLDocument()
+  Object.defineProperty(page, 'defaultView', { value: window })
+  const host = page.createElement('pb-data-table')
+  page.body.append(host)
+  host.attachShadow({ mode: 'open' }).innerHTML =
+    '<table><caption>Runs</caption><tbody><tr><td id="time"><pb-time></pb-time></td><td id="plain">None</td></tr></tbody></table>'
+  const shadow = host.shadowRoot!
+  const row = shadow.querySelector('tr')!
+  const timeCell = shadow.getElementById('time')!
+  const plain = shadow.getElementById('plain')!
+  const time = timeCell.querySelector('pb-time')!
+  time.attachShadow({ mode: 'open' }).innerHTML = '<a>23 Nov 2026, 13:00:00</a>'
+  const inner = time.shadowRoot!
+  vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(rect(0, 57))
+  vi.spyOn(timeCell, 'getBoundingClientRect').mockReturnValue(rect(0, 57))
+  vi.spyOn(plain, 'getBoundingClientRect').mockReturnValue(rect(0, 57))
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(
+    () =>
+      ({
+        lineHeight: '19.6px',
+        fontSize: '14px',
+        paddingTop: '6px',
+        overflowX: 'visible',
+        overflowY: 'visible',
+        display: 'block',
+        visibility: 'visible',
+      }) as CSSStyleDeclaration,
+  )
+  const createRange = page.createRange.bind(page)
+  vi.spyOn(page, 'createRange').mockImplementation(() => {
+    const range = createRange()
+    Object.defineProperty(range, 'getClientRects', {
+      value: () => {
+        if (range.startContainer === inner) {
+          return [rect(7, 24), rect(31, 48)]
+        }
+        // The line box of the inline host sits at the baseline of the link's last line.
+        return range.startContainer === timeCell
+          ? [rect(31, 48)]
+          : [rect(7, 24)]
+      },
+    })
+    return range
+  })
+  try {
+    expect(measure(page, []).tables[0]!.rows).toEqual({
+      overflowing: 0,
+      pushedDown: 0,
+    })
+  } finally {
+    vi.restoreAllMocks()
+  }
+})
+
+// Verifies REQ-0035.
 test('counts cells whose visible text reaches past their edge, but not text that the cell or an element inside clips', () => {
   const page = document.implementation.createHTMLDocument()
   Object.defineProperty(page, 'defaultView', { value: window })
