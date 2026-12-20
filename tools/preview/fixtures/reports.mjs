@@ -8,6 +8,7 @@ import {
   verdictOf,
 } from './releases.mjs'
 import { createHookReports } from './report-hooks.mjs'
+import { repositoryOverview } from './repositories.mjs'
 import {
   createStateChanges,
   dayState,
@@ -131,8 +132,27 @@ export const propertyHolders = (name, value) =>
     ? acmeRepositories.slice(0, 3)
     : []
 
-/** The viewer's own repositories among the owner's, for the `mine` filter. */
-const mineRepositories = acmeRepositories.filter((_, index) => index % 2 === 0)
+/**
+ * The repositories the ledger reports on for the scopes of the overview, all, mine and an owner:
+ * exactly those of the repository overview, so that today's day of a report agrees with it.
+ */
+const overviewEntries = repositoryOverview.repositories.filter(
+  (entry) => !entry.archived,
+)
+/** The viewer's own repositories: at least push access, as the cockpit's `mine` filter reads it. */
+const mineRepositories = overviewEntries
+  .filter((entry) =>
+    ['push', 'maintain', 'admin'].includes(entry.viewer_permission),
+  )
+  .map((entry) => entry.repository)
+const ownerRepositories = ({ platform, host, owner }) =>
+  overviewEntries
+    .filter(
+      (entry) =>
+        entry.platform === platform &&
+        entry.repository.startsWith(`${host}/${owner}/`),
+    )
+    .map((entry) => entry.repository)
 /** An owner whose history began five days ago, too young for the overview trend to draw. */
 export const youngOwner = {
   platform: 'github',
@@ -144,18 +164,12 @@ const youngDaysAgo = 5
 
 /** The repositories of an attribute selection, the filters combined with AND. */
 function selectedRepositories(values) {
+  let repositories = overviewEntries.map((entry) => entry.repository)
   if (values.all !== undefined) {
-    return [...acmeRepositories, ...fleetRepositories]
+    return repositories
   }
-  let repositories = [...acmeRepositories, ...fleetRepositories]
   if (values.owner !== undefined) {
-    if (matches(values, reportOwner)) {
-      repositories = acmeRepositories
-    } else if (matches(values, youngOwner)) {
-      repositories = youngRepositories
-    } else {
-      repositories = []
-    }
+    repositories = ownerRepositories(values)
   }
   if (values.class_id !== undefined) {
     const members = acmeRepositories.slice(
@@ -213,7 +227,10 @@ function reportScope(params, periodKeys) {
   )
   const [group] = named
   if (objects.length === 0) {
-    return { repositories: selectedRepositories(values) }
+    return {
+      repositories: selectedRepositories(values),
+      wide: values.all !== undefined,
+    }
   }
   if (group[0] === 'repository') {
     const repository = [
@@ -238,6 +255,7 @@ function reportScope(params, periodKeys) {
       ? {
           repositories: [...acmeRepositories, ...fleetRepositories],
           partial: true,
+          wide: true,
         }
       : { repositories: [], partial: true }
   }

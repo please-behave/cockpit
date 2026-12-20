@@ -26,7 +26,12 @@ import type {
   StateChangesReport,
   Summary,
 } from '../../frontend/src/api/client'
-import { repositoryState } from '../../frontend/src/repository-state'
+import {
+  repositoryState,
+  stateCounts,
+} from '../../frontend/src/repository-state'
+import { inScope, organizationOf } from '../../frontend/src/scope'
+import { trendSelection } from '../../frontend/src/views/overview-trend'
 import { compareVersions } from '../../frontend/src/version-order'
 import { periodDays } from '../../frontend/src/charts'
 import {
@@ -1930,6 +1935,52 @@ test('names state changes that add up to the difference of the state counts betw
       `/v1/reports/state-changes?${new URLSearchParams({ policy_source: 'x', policy_path: 'y', policy_ref: 'z', from: dateBefore(7), to: dateBefore(0) })}`,
     )?.status,
   ).toBe(400)
+})
+
+// @verifies REQ-0019.
+test('counts on the last day of the compliance report the states the overview shows today, for every scope of the overview', () => {
+  const entries = body<RepositoryOverview>(
+    fixtureTargets.repositoryOverview,
+  ).repositories.filter((entry) => !entry.archived)
+  const organizations = [undefined, ...new Set(entries.map(organizationOf))]
+  const today = dateBefore(0)
+  let compared = 0
+  for (const org of organizations) {
+    for (const mine of [false, true]) {
+      const scope = { org, mine }
+      const selection = trendSelection(entries, scope)
+      if (!(selection && 'query' in selection)) {
+        continue
+      }
+      // An owner query covers only entries of a known platform; the overview also counts the others.
+      const covered = entries.filter(
+        (entry) =>
+          inScope(entry, scope) && (org === undefined || entry.platform),
+      )
+      const report = body<ComplianceReport>(
+        `/v1/reports/compliance?${selection.query}&from=${today}&to=${today}`,
+      )
+      const states = report.days.at(-1)!.states!
+      expect([
+        report.repositories,
+        states.to_fix,
+        states.not_checked,
+        states.exempt,
+        states.in_order,
+      ]).toEqual(
+        (({
+          'to-fix': toFix,
+          'not-checked': notChecked,
+          exempt,
+          'in-order': inOrder,
+        }) => [covered.length, toFix, notChecked, exempt, inOrder])(
+          stateCounts(covered),
+        ),
+      )
+      compared += 1
+    }
+  }
+  expect(compared).toBeGreaterThan(4)
 })
 
 // @verifies REQ-0071.

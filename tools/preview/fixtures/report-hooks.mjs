@@ -84,7 +84,7 @@ const ruleOf = ({ id, version, bare, source, path }) => ({
   version,
 })
 
-/** The fleet runs the registered rules and adds rule versions beyond what the ledger returns of a ranking. */
+/** A wide scope, all repositories or a policy's, runs the registered rules and rule versions beyond what the ledger returns of a ranking. */
 const fleetRules = [
   ...catalog.filter((rule) => rule.source === ruleSource),
   ...Array.from({ length: 130 }, (_, index) => ({
@@ -233,7 +233,7 @@ function createFriction(allCommits, { periodDates, recordedSince }) {
 
   function friction(scope, period) {
     const commits = allCommits(scope, period)
-    const rules = (scope.repositories.length > 60 ? fleetRules : catalog)
+    const rules = (scope.wide ? fleetRules : catalog)
       .filter((rule) => rule.failure > 0)
       .map((rule, index) => ({
         rule: ruleOf(rule),
@@ -277,7 +277,7 @@ const dailyRuns = (weekend, hash) => (rule, date) =>
 /** The rule versions of the rankings that match the rule identity and the optional version and execution point. */
 function matchingRules(scope, params) {
   const optional = (key, value) => !params.has(key) || params.get(key) === value
-  return (scope.repositories.length > 60 ? fleetRules : catalog)
+  return (scope.wide ? fleetRules : catalog)
     .map((rule) => ({ ...rule, rule: ruleOf(rule) }))
     .filter(
       ({ rule, point }) =>
@@ -404,14 +404,12 @@ function createRuleEffectiveness(
 
   function ruleEffectiveness(scope, period, params) {
     const dates = periodDates(period).filter((date) => ranOnDay(scope, date))
-    const used = (scope.repositories.length > 60 ? fleetRules : catalog).map(
-      (rule) => ({
-        rule: ruleOf(rule),
-        point: rule.point,
-        failure: rule.failure,
-        errorShare: rule.errors ?? 0,
-      }),
-    )
+    const used = (scope.wide ? fleetRules : catalog).map((rule) => ({
+      rule: ruleOf(rule),
+      point: rule.point,
+      failure: rule.failure,
+      errorShare: rule.errors ?? 0,
+    }))
     const summaries =
       dates.length === 0
         ? []

@@ -1,7 +1,6 @@
 // @verifies REQ-0079.
 import { afterEach, expect, test, vi } from 'vitest'
 import {
-  acmeRepositories,
   fixtureTargets,
   policyDays,
   policySource,
@@ -236,8 +235,14 @@ test('ends the summary of a period ending today on the states of the Overview', 
   const { root } = await open('/statement?org=acme&mine=0')
   await settled(root)
   const counts = stateCounts(
-    overview.repositories.filter((entry) =>
-      acmeRepositories.includes(entry.repository),
+    // The report of the owner covers the overview's repositories of that owner.
+    overview.repositories.filter(
+      (entry) =>
+        !entry.archived &&
+        entry.platform === reportOwner.platform &&
+        entry.repository.startsWith(
+          `${reportOwner.host}/${reportOwner.owner}/`,
+        ),
     ),
   )
   const rows = tableIn(root, '#summary').rows

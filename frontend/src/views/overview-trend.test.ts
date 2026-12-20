@@ -7,7 +7,6 @@ import {
 } from '../api/client'
 import type { TimeSeries } from '../components/pb-time-series'
 import {
-  acmeRepositories,
   fixtureTargets,
   reportOwner,
   respond,
@@ -228,8 +227,14 @@ test('draws the trend of an organization as the reload of its address does, toda
   expect(again.series).toEqual(firstSeries)
   const last = data.days.at(-1)!
   const counts = stateCounts(
-    overview.repositories.filter((entry) =>
-      acmeRepositories.includes(entry.repository),
+    // The report of the owner covers the overview's repositories of that owner.
+    overview.repositories.filter(
+      (entry) =>
+        !entry.archived &&
+        entry.platform === reportOwner.platform &&
+        entry.repository.startsWith(
+          `${reportOwner.host}/${reportOwner.owner}/`,
+        ),
     ),
   )
   expect(last.states).toEqual({
