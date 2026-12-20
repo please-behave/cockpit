@@ -82,7 +82,7 @@ test('shows a complete release with its commit, sender, evidence link and Rule S
   const link = root
     .querySelector('pb-widget.evidence')
     ?.shadowRoot?.querySelector('pb-section')
-    ?.shadowRoot?.querySelector('a[href^="/attestations/"]')
+    ?.shadowRoot?.querySelector('a[href^="/runs/"]')
   expect(link?.textContent).toBe('View attestation')
   expect(
     [...root.querySelectorAll<RuleSetChip>('pb-rule-set-chip')].map(

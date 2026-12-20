@@ -59,7 +59,7 @@ test('shows an unparseable value as plain text', async () => {
   )
   expect(time.shadowRoot!.querySelector('pb-tooltip')).toBeNull()
 
-  time.href = '/attestations/invalid'
+  time.href = '/runs/invalid'
   await time.updateComplete
   expect(time.shadowRoot!.querySelector('a')?.textContent).toBe(
     'timestamp unavailable',

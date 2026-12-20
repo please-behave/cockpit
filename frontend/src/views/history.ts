@@ -30,7 +30,7 @@ import {
 import { scoped } from '../scope'
 import '../components/pb-status-pill'
 import { CockpitView } from './cockpit-view'
-import { evidencePath } from './evidence-address'
+import { evidencePath, runPath } from './evidence-address'
 import { routePatterns } from './router'
 
 const pageSize = 100
@@ -524,7 +524,7 @@ export class HistoryView extends CockpitView<Summary[]> {
           variant: summary.context ? { value: summary.context } : [],
         },
         cells: [
-          html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
+          html`<pb-relative-time .href=${runPath(summary.id)}
           .value=${summary.received_at}></pb-relative-time>`,
           repositoryReference(summary.repository),
           commit

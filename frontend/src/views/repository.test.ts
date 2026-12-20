@@ -237,7 +237,7 @@ test.each([repositoryPath(repository)])(
         ?.querySelector('tbody pb-relative-time')
         ?.shadowRoot?.querySelector('a')
         ?.getAttribute('href'),
-    ).toBe(`/attestations/${expected[0]!.id}`)
+    ).toBe(`/runs/${expected[0]!.id}`)
     const filteredDeployments =
       '/v1/deployments?limit=100&repository=github.com%2Facme%2Freturn-navigation'
     const firstPage = respond(filteredDeployments)!.body as Deployment[]
@@ -499,7 +499,7 @@ test('shows every reported variant of a checkpoint as its own row', async () => 
     )
   expect(links).toEqual(
     overviewGroups(overview).flatMap((group) =>
-      group.runs.map((run) => `/attestations/${run.id}`),
+      group.runs.map((run) => `/runs/${run.id}`),
     ),
   )
   expect(root.querySelector('#releases p.muted')?.textContent).toBe(
@@ -1540,7 +1540,7 @@ test('names the CI run that the outcomes rest on, with links to the run and its 
     /^Judged on the CI run of commit , reported \.$/u,
   )
   expect(line.querySelector('a')?.getAttribute('href')).toBe(
-    `/attestations/${check.id}`,
+    `/runs/${check.id}`,
   )
   expect(line.querySelector<CommitLink>('pb-commit-link')?.commit).toBe(
     check.commit,

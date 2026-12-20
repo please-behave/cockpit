@@ -36,13 +36,13 @@ test('recognizes the overview, history, detail, malformed identifier and unknown
     view: 'not-found',
   })
   expect(routeFor('/evidence/')).toEqual({ view: 'not-found' })
-  expect(routeFor('/attestations/')).toEqual({ view: 'not-found' })
-  expect(routeFor('/attestations/%7B123%7D')).toEqual({
+  expect(routeFor('/runs/')).toEqual({ view: 'not-found' })
+  expect(routeFor('/runs/%7B123%7D')).toEqual({
     view: 'detail',
     id: '{123}',
   })
-  expect(routeFor('/attestations/%FF')).toEqual({ view: 'detail', id: '' })
-  expect(routeFor('/attestations/id/nested')).toEqual({ view: 'not-found' })
+  expect(routeFor('/runs/%FF')).toEqual({ view: 'detail', id: '' })
+  expect(routeFor('/runs/id/nested')).toEqual({ view: 'not-found' })
   expect(routeFor('/future')).toEqual({ view: 'not-found' })
 })
 
@@ -52,7 +52,7 @@ test('uses a real anchor in Shadow DOM and follows back and forward navigation',
   document.body.append(host)
   const root = host.attachShadow({ mode: 'open' })
   const link = document.createElement('a')
-  const path = '/attestations/id'
+  const path = '/runs/id'
   link.href = path
   link.setAttribute('data-route', '')
   root.append(link)
@@ -91,7 +91,7 @@ test('uses a real anchor in Shadow DOM and follows back and forward navigation',
 test('preserves native behavior for modified clicks, new tabs and regular links', () => {
   const host = document.createElement('div')
   const link = document.createElement('a')
-  link.href = '/attestations/id'
+  link.href = '/runs/id'
   host.append(link)
   const navigate = vi.fn()
   const router = new Router(host, navigate)
@@ -232,9 +232,9 @@ test('keeps the commit and rule pages as stable link targets', () => {
 // @verifies REQ-0010, REQ-0037.
 test.each([
   ['/evidence', commit, { commitFrom: '/evidence' }],
-  ['/attestations/id', commit, { commitFrom: '/attestations/id' }],
+  ['/runs/id', commit, { commitFrom: '/runs/id' }],
   [repository, commit, { commitFrom: repository }],
-  ['/evidence', '/attestations/id', 'history'],
+  ['/evidence', '/runs/id', 'history'],
 ] as const)(
   'records the origin when going from %s to %s and keeps it across a reload',
   (start, target, origin) => {
@@ -266,7 +266,7 @@ test.each([
 
 // @verifies REQ-0076.
 test('replaces the rule version in history and records no origin from an attestation', async () => {
-  const from = '/attestations/id'
+  const from = '/runs/id'
   window.history.replaceState(null, '', from)
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   const host = document.createElement('div')
@@ -304,7 +304,7 @@ test('replaces the rule version in history and records no origin from an attesta
 })
 
 test.each([
-  ['/attestations/first', '/attestations/second'],
+  ['/runs/first', '/runs/second'],
   [rule, '/rules'],
   ['/rules', rule],
 ])(
@@ -336,7 +336,7 @@ test.each([
 test.each([
   ['history', 'history'],
   ['dashboard', undefined],
-  [{ attestationPath: '/attestations/id' }, undefined],
+  [{ attestationPath: '/runs/id' }, undefined],
   ['elsewhere', undefined],
 ])(
   'accepts only known origins from the navigation state: %j',
@@ -714,6 +714,7 @@ test('keeps the tab of the Evidence page when a list changes its filters', () =>
 test.each([
   ['/attestations', '/evidence'],
   ['/releases?org=acme', '/evidence?tab=releases&org=acme'],
+  ['/attestations/abc?org=acme', '/runs/abc?org=acme'],
   [
     '/releases?repository=a&repository=b&sender=ci&evidence=none&q=x',
     '/evidence?tab=releases&repository=a&repository=b&reported-by=ci&check=none&q=x',

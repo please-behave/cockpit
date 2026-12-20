@@ -5,7 +5,6 @@ import attestationSchema from '../../../why/contracts/browser/attestation.schema
 import {
   blockingExplanations,
   kindExplanations,
-  overallExplanations,
   statusExplanations,
   verificationExplanations,
 } from './value-explanations'
@@ -17,11 +16,6 @@ const verificationValues = result.verification.oneOf.flatMap(
 
 // @verifies REQ-0010, REQ-0024 against the browser read contract.
 test.each([
-  [
-    'overall',
-    attestationSchema.$defs.summary.properties.overall.enum,
-    overallExplanations,
-  ],
   ['kind', result.kind.enum, kindExplanations],
   ['result status', result.status.enum, statusExplanations],
   ['verification', verificationValues, verificationExplanations],

@@ -1,4 +1,5 @@
 import { type CSSResult, css, html, nothing } from 'lit'
+import { runPath } from './evidence-address'
 import {
   type CommitAttestation,
   type CommitPush,
@@ -26,7 +27,7 @@ import { scoped } from '../scope'
 const columns = resultColumns(50, 14, 17, 19)
 
 function link({ id, received_at }: CommitAttestation) {
-  return html`<pb-time .href=${`/attestations/${encodeURIComponent(id)}`} .value=${received_at}></pb-time>`
+  return html`<pb-time .href=${runPath(id)} .value=${received_at}></pb-time>`
 }
 
 function withContext(attestation: CommitAttestation) {

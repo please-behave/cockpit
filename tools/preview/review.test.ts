@@ -131,7 +131,9 @@ test('the manifest covers every router pattern with a working fixture address', 
   ])) {
     // The rule page answers an identifier the ledger does not know with a verdict.
     const unregistered = `/v1${path}` === reviewTargets.ruleMissing
-    expect(respond(`/v1${path}`)?.status, path).toBe(
+    // The run page at /runs/<id> reads the attestation of that identifier.
+    const read = `/v1${path.replace(/^\/runs\//u, '/attestations/')}`
+    expect(respond(read)?.status, path).toBe(
       unregistered ? 404 : answerFor(selector, 404),
     )
   }

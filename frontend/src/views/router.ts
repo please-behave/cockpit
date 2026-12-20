@@ -398,7 +398,7 @@ export const routePatterns = {
   hookFrictionReport: '/reports/hook-friction',
   hookCoverageReport: '/reports/hook-coverage',
   pointInTimeReport: '/reports/point-in-time',
-  attestation: /^\/attestations\/(?<id>[^/]+)$/u,
+  attestation: /^\/runs\/(?<id>[^/]+)$/u,
 } as const
 
 const searchViews = new Map<

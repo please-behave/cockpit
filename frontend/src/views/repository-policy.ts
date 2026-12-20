@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit'
+import { runPath } from './evidence-address'
 import type {
   PointInTimeReport,
   RepositoryPolicy,
@@ -169,7 +170,7 @@ function decidingRun(repository: string, check: LatestCheck | null) {
     return html`<p class="deciding-run">No CI run was reported.</p>`
   }
   return html`<p class="deciding-run">Judged on the
-    <a data-route href=${scoped(`/attestations/${encodeURIComponent(check.id)}`)}>CI run</a> of commit
+    <a data-route href=${scoped(runPath(check.id))}>CI run</a> of commit
     <pb-commit-link .repository=${repository} .commit=${check.commit}></pb-commit-link>, reported <pb-relative-time .value=${check.received_at}></pb-relative-time>.</p>`
 }
 

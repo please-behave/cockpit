@@ -5,13 +5,6 @@ import './pb-tooltip'
 type Result = Attestation['results'][number]
 type Unverified = Extract<Result['verification'], { status: 'unverified' }>
 
-export const overallExplanations = {
-  PASS: 'The run reported overall success. Advisory warnings can still be present.',
-  FAIL: 'The run reported a blocking failure, so it did not pass.',
-  ERROR:
-    'An error or an incomplete required result prevented the run from passing.',
-} satisfies Record<Attestation['overall'], string>
-
 export const kindExplanations = {
   check:
     'A check runs a command and determines the outcome from its exit status.',

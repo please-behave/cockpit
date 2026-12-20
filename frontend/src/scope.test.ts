@@ -376,7 +376,7 @@ test('a walk through a repository, an attestation and a rule keeps the scope', a
   const [recent] = respond(
     `/v1/attestations?${new URLSearchParams({ limit: '11', repository })}`,
   )!.body as { id: string }[]
-  await follow(app, `/attestations/${recent!.id}`)
+  await follow(app, `/runs/${recent!.id}`)
   await follow(app, '/rules/detail')
   await follow(app, '/repositories?')
   expect(window.location.pathname).toBe('/repositories')

@@ -1125,14 +1125,14 @@ test('shows where the version fails per repository with its latest failing run',
   const version = { ...identity, version: '1.10' }
   expect(runs).toEqual([
     [
-      `/attestations/${failedRun}`,
+      `/runs/${failedRun}`,
       ruleRunsPath(version, {
         status: 'FAIL',
         repository: 'github.com/acme/widget',
       }),
     ],
     [
-      `/attestations/${erroredRun}`,
+      `/runs/${erroredRun}`,
       ruleRunsPath(version, {
         status: 'ERROR',
         repository: 'github.com/acme/gadget',

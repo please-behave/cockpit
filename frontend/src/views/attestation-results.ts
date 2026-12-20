@@ -63,7 +63,7 @@ function hasRegisteredVersion(result: Result) {
   )
 }
 
-function ruleLabel(result: Result) {
+export function ruleLabel(result: Result) {
   const name =
     hasRegisteredVersion(result) && result.name
       ? result.name
@@ -87,7 +87,7 @@ export function teaser(description?: string) {
     : text
 }
 
-function ruleCell(result: Result) {
+export function ruleCell(result: Result) {
   const label = ruleLabel(result)
   const { rule } = result
   if (!rule?.version) {

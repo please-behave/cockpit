@@ -1,0 +1,489 @@
+// @verifies REQ-0004, REQ-0010, REQ-0016, REQ-0017, REQ-0018, REQ-0024, REQ-0027.
+import { afterEach, expect, test, vi } from 'vitest'
+import {
+  ApiError,
+  type Attestation,
+  getAttestation,
+  type RegisteredRuleSetVersion,
+  type RepositoryPolicy,
+  registeredRuleSetVersions,
+  repositoryPolicy,
+} from '../api/client'
+import type { Crumb } from '../components/pb-breadcrumb'
+import type { DataTable } from '../components/pb-data-table'
+import type { ErrorState } from '../components/pb-error-state'
+import type { FactStrip } from '../components/pb-fact-strip'
+import type { Tooltip } from '../components/pb-tooltip'
+import { DetailView } from './detail'
+import { repositoryPath, ruleSetPath } from './router'
+
+vi.mock(import('../api/client'), async (original) => ({
+  ...(await original()),
+  getAttestation: vi.fn(),
+  registeredRuleSetVersions: vi.fn(),
+  repositoryPolicy: vi.fn(),
+}))
+
+const detail = vi.mocked(getAttestation)
+const setVersions = vi.mocked(registeredRuleSetVersions)
+const policy = vi.mocked(repositoryPolicy)
+
+const repository = 'github.com/acme/widget'
+const commit = '0123456789abcdef0123456789abcdef01234567'
+const catalog = 'github.com/team/catalog'
+const runId = '00000000-0000-4000-8000-000000000001'
+
+type Result = Attestation['results'][number]
+
+function result(
+  id: string,
+  status: Result['status'],
+  rule?: Result['rule'],
+  verification: Result['verification'] = { status: 'verified' },
+  kind: Result['kind'] = 'check',
+): Result {
+  return {
+    id,
+    name: id,
+    kind,
+    status,
+    verification,
+    ...(rule === undefined ? {} : { rule }),
+  }
+}
+
+const member = (id: string) => ({
+  source: catalog,
+  path: `rules/${id}`,
+  id,
+  version: '1.0',
+})
+
+function binding(id: string) {
+  return {
+    source: catalog,
+    path: `sets/${id}`,
+    id,
+    version: '1.0',
+    execution_points: ['check'],
+  }
+}
+
+function registration(
+  id: string,
+  name: string,
+  members: ReturnType<typeof member>[],
+): RegisteredRuleSetVersion {
+  return {
+    ...binding(id),
+    name,
+    members: members.map((entry) => ({
+      ...entry,
+      digest: 'digest',
+      enabled: true,
+    })),
+    digest: 'digest',
+    commit,
+    registered_at: '2026-11-01T00:00:00Z',
+  }
+}
+
+function run(overrides: Partial<Attestation> = {}): Attestation {
+  return {
+    id: runId,
+    repository,
+    commit,
+    sender: '<img src=x onerror=alert(1)>',
+    execution_points: ['check'],
+    received_at: '2026-11-22T11:18:19Z',
+    overall: 'FAIL',
+    warn_count: 0,
+    not_run_count: 0,
+    result_count: 0,
+    rule_sets: [binding('baseline'), binding('quality')],
+    results: [
+      result('License', 'PASS', member('license')),
+      result('Build', 'FAIL', member('build')),
+      result('Lint', 'ERROR', member('lint')),
+      result(
+        'Review',
+        'PASS',
+        member('review'),
+        { status: 'verified' },
+        'review',
+      ),
+      result('Format', 'PASS', member('format'), {
+        status: 'unverified',
+        reason: 'mismatch',
+      }),
+      result('Local', 'PASS', { ...member('local'), source: repository }),
+      result('Loose', 'PASS'),
+    ],
+    ...overrides,
+  }
+}
+
+function deciding(id = runId): RepositoryPolicy {
+  return {
+    latest_check: {
+      id,
+      commit,
+      overall: 'FAIL',
+      received_at: '2026-11-22T11:18:19Z',
+    },
+    sets: [
+      {
+        set: { source: catalog, path: 'sets/baseline', id: 'baseline' },
+        minimum: {
+          version: '1.0',
+          date: '2026-10-01',
+          policy: {
+            source: catalog,
+            path: 'policies/p',
+            id: 'p',
+            version: '1',
+          },
+          assignment: 0,
+        },
+        bound_version: '1.0',
+        outcome: 'met',
+        non_passing_members: [],
+        waiver: null,
+        announced: [],
+      },
+    ],
+  } as unknown as RepositoryPolicy
+}
+
+function serve(
+  value: Attestation,
+  requirements: RepositoryPolicy | Error = deciding(),
+) {
+  detail.mockResolvedValue(value)
+  setVersions.mockImplementation(async (query) => {
+    switch (query.get('id')) {
+      case 'baseline':
+        return [registration('baseline', 'Baseline', [member('license')])]
+      case 'quality':
+        return [
+          registration('quality', 'Quality', [
+            member('build'),
+            member('lint'),
+            member('review'),
+            member('format'),
+          ]),
+        ]
+      default:
+        throw new ApiError('rule_set_not_found')
+    }
+  })
+  if (requirements instanceof Error) {
+    policy.mockRejectedValue(requirements)
+  } else {
+    policy.mockResolvedValue(requirements)
+  }
+}
+
+afterEach(() => {
+  document.body.replaceChildren()
+  vi.resetAllMocks()
+})
+
+async function mount(value = run(), requirements?: RepositoryPolicy | Error) {
+  serve(value, requirements)
+  const view = new DetailView()
+  view.attestationId = value.id
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector('#verdict')).not.toBeNull(),
+  )
+  return view.shadowRoot!
+}
+
+const text = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/gu, ' ').trim()
+
+test('titles the run by its time and checkpoint and places it under its repository and commit', async () => {
+  const root = await mount(run({ context: 'linux <b>x64</b>' }))
+  const title = root.querySelector('h1')!.textContent!
+  expect(title).toMatch(/^Run of .+ · check · linux <b>x64<\/b>$/u)
+  expect(root.querySelector('b')).toBeNull()
+  const crumbs = root.querySelector<HTMLElement & { crumbs: Crumb[] }>(
+    'pb-breadcrumb',
+  )!.crumbs
+  expect(crumbs).toEqual([
+    { label: 'Repositories', href: '/repositories' },
+    { label: 'acme', href: '/repositories?org=acme' },
+    { label: 'widget', href: repositoryPath(repository) },
+    {
+      label: commit.slice(0, 7),
+      href: `/commits/detail?${new URLSearchParams({ repository, commit })}`,
+    },
+    { label: 'Run' },
+  ])
+  expect(root.textContent).not.toContain('Back to')
+})
+
+// @verifies REQ-0010, REQ-0067.
+test.each([
+  [
+    'failures and errors',
+    run(),
+    'Fail: 1 of 7 rules failed and 1 could not run.',
+  ],
+  [
+    'only passes',
+    run({
+      overall: 'PASS',
+      results: [result('a', 'PASS'), result('b', 'PASS')],
+    }),
+    'Pass: all 2 rules passed.',
+  ],
+  [
+    'one pass',
+    run({ overall: 'PASS', results: [result('a', 'PASS')] }),
+    'Pass: the 1 rule passed.',
+  ],
+  [
+    'warnings and skipped rules',
+    run({
+      overall: 'PASS',
+      results: [
+        result('a', 'WARN'),
+        result('b', 'NOT_RUN'),
+        result('c', 'PASS'),
+      ],
+    }),
+    'Pass: 1 of 3 rules passed with a warning and 1 did not run.',
+  ],
+  [
+    'no results',
+    run({ overall: 'ERROR', results: [] }),
+    'Error: the run reported no rule results.',
+  ],
+] as const)(
+  'states the result with numbers for %s',
+  async (_, value, sentence) => {
+    const root = await mount(value)
+    expect(text(root.querySelector('#verdict'))).toMatch(
+      new RegExp(`^${sentence.replaceAll('.', '\\.')} `, 'u'),
+    )
+  },
+)
+
+// @verifies REQ-0010.
+test.each([
+  [
+    'the deciding run',
+    run(),
+    deciding(),
+    'This run decides Baseline for widget.',
+    undefined,
+  ],
+  [
+    'an earlier CI run',
+    run(),
+    deciding('later'),
+    'This run decides no requirement of widget; the requirements rest on the latest CI run.',
+    '/runs/later',
+  ],
+  [
+    'a local run',
+    run({ execution_points: ['pre-commit'] }),
+    deciding(),
+    'A local run; it decides no requirement.',
+    undefined,
+  ],
+  [
+    'a run whose requirements cannot be read',
+    run(),
+    new ApiError('ledger_unavailable'),
+    'Whether this run decides a requirement of widget is unknown: its requirements could not be read.',
+    undefined,
+  ],
+  [
+    'the latest CI run without a required Rule Set',
+    run(),
+    { ...deciding(), sets: [] } as RepositoryPolicy,
+    'This run is the latest CI run of widget, and no policy requires a Rule Set of it.',
+    undefined,
+  ],
+] as const)(
+  'says whether %s decides a requirement',
+  async (_, value, requirements, sentence, link) => {
+    const root = await mount(value, requirements)
+    const verdict = root.querySelector('#verdict')!
+    expect(text(verdict)).toContain(sentence)
+    expect(verdict.querySelector('a')?.getAttribute('href') ?? undefined).toBe(
+      link,
+    )
+  },
+)
+
+// @verifies REQ-0078.
+test('states who reported, that the authentication is not recorded and how many results are verified', async () => {
+  const root = await mount(run({ agent: 'please <i>cli</i>' }))
+  const trust = root.querySelector('#trust')!
+  expect(text(trust)).toBe(
+    'Reported by <img src=x onerror=alert(1)> · authentication not recorded · 6 of 7 results verified · Agent please <i>cli</i> (self-reported)',
+  )
+  expect(trust.querySelector('img, i')).toBeNull()
+  expect(text(trust.nextElementSibling)).toBe(
+    'The ledger does not yet return how the sender of a run was authenticated.',
+  )
+  expect(root.textContent).not.toMatch(/sender[^.]*self-reported/iu)
+})
+
+// @verifies REQ-0010, REQ-0027.
+test('lists the Rule Sets not passed in full first and folds those passed in full to one line', async () => {
+  const root = await mount()
+  const [open, outside] = [
+    ...root.querySelectorAll<DataTable>('pb-data-table:not(details *)'),
+  ]
+  await open!.updateComplete
+  const headings = [
+    ...open!.shadowRoot!.querySelectorAll('th[scope="rowgroup"]'),
+  ].map(text)
+  expect(headings).toEqual(['Quality · 1.0 · Not passed in full'])
+  expect(
+    open!
+      .shadowRoot!.querySelector('th[scope="rowgroup"] a')
+      ?.getAttribute('href'),
+  ).toBe(ruleSetPath(binding('quality'), '1.0'))
+
+  const rows = [...open!.shadowRoot!.querySelectorAll('tbody tr:has(td)')]
+  // A status pill draws its label in its own shadow root.
+  const cells = (name: string) =>
+    [
+      ...rows
+        .find((row) => text(row.querySelector('th'))?.startsWith(name))!
+        .querySelectorAll('td'),
+    ].map((cell) =>
+      [
+        cell.querySelector<HTMLElement & { status: string }>('pb-status-pill')
+          ?.status,
+        text(cell),
+      ]
+        .filter(Boolean)
+        .join(' '),
+    )
+  expect(cells('Review')).toEqual([
+    'review judged by a model',
+    'PASS',
+    'Verified',
+  ])
+  expect(cells('Format')).toEqual([
+    'check deterministic',
+    'PASS',
+    'Unverified the files that ran differ from the registered rule',
+  ])
+
+  const passed = [...root.querySelectorAll('.passed > li summary')].map(text)
+  expect(passed).toEqual(['Baseline · 1.0 · Passed in full · 1 rule'])
+
+  await outside!.updateComplete
+  expect(
+    [...outside!.shadowRoot!.querySelectorAll('th[scope="rowgroup"]')].map(
+      text,
+    ),
+  ).toEqual(['Local rules', 'Unassigned'])
+  expect(text(outside!.previousElementSibling)).toBe(
+    'Local rules are defined in the repository itself and unassigned results name no Rule Set; neither counts for a requirement.',
+  )
+})
+
+// @verifies REQ-0016, REQ-0024.
+test('explains the kind and the verification of a result in a popup', async () => {
+  const root = await mount()
+  const table = root.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
+  const row = table.shadowRoot!.querySelector('tbody tr:has(td)')!
+  const tooltip = row.querySelector<Tooltip>('td pb-tooltip')!
+  await tooltip.updateComplete
+  const trigger = tooltip.shadowRoot!.querySelector('button')!
+  expect(
+    tooltip
+      .shadowRoot!.getElementById(trigger.getAttribute('aria-describedby')!)
+      ?.textContent?.trim(),
+  ).toBe(
+    'A check runs a command and determines the outcome from its exit status.',
+  )
+})
+
+test('points to the checks of the commit on GitHub for the output, or says where the run took place', async () => {
+  const root = await mount()
+  const link = root.querySelector<HTMLAnchorElement>('#output ~ p a')!
+  expect(link.href).toBe(`https://${repository}/commit/${commit}/checks`)
+  expect(link.target).toBe('_blank')
+  expect(text(root.querySelector('#output ~ p'))).toMatch(
+    /^The cockpit holds the result of each rule, not its output\./u,
+  )
+
+  document.body.replaceChildren()
+  const other = await mount(run({ repository: 'gitlab.com/acme/widget' }))
+  expect(other.querySelector('#output ~ p a')).toBeNull()
+  expect(text(other.querySelector('#output ~ p'))).toContain(
+    'its CI job or the developer',
+  )
+})
+
+test('keeps the record of the attestation at the end', async () => {
+  const root = await mount(run({ linked_commit: 'e'.repeat(40) }))
+  const strip = root.querySelector<FactStrip>('#record ~ pb-fact-strip')!
+  expect(strip.items.map(({ term }) => term)).toEqual([
+    'Attestation ID',
+    'Received',
+    'Commit',
+    "Commit linked by the sender's local hook",
+    'Repository',
+  ])
+})
+
+test('names a run without a commit without a commit crumb', async () => {
+  const value = run({ execution_points: ['commit-msg'] })
+  delete value.commit
+  const root = await mount(value)
+  const crumbs = root.querySelector<HTMLElement & { crumbs: Crumb[] }>(
+    'pb-breadcrumb',
+  )!.crumbs
+  expect(crumbs.map(({ label }) => label)).toEqual([
+    'Repositories',
+    'acme',
+    'widget',
+    'Run',
+  ])
+})
+
+test.each([
+  ['invalid_identifier', 'Invalid run identifier', false],
+  ['attestation_not_found', 'Run not found', false],
+  ['ledger_unavailable', 'Ledger unavailable', true],
+] as const)('shows %s as its own state', async (code, heading, retryable) => {
+  detail.mockRejectedValue(new ApiError(code))
+  const view = new DetailView()
+  view.attestationId = 'id'
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(view.shadowRoot?.querySelector('pb-error-state')).not.toBeNull(),
+  )
+  const error = view.shadowRoot!.querySelector<ErrorState>('pb-error-state')!
+  expect(error.heading).toBe(heading)
+  expect(error.retryable).toBe(retryable)
+  if (code === 'attestation_not_found') {
+    expect(error.message).toContain('a repository you cannot see')
+  }
+})
+
+test('reports loading and cancels work on disposal', async () => {
+  detail.mockReturnValue(new Promise(() => {}))
+  const view = new DetailView()
+  view.attestationId = 'id'
+  document.body.append(view)
+  await view.updateComplete
+  expect(view.shadowRoot!.querySelector('[role=status]')?.textContent).toBe(
+    'Loading…',
+  )
+  const [, signal] = detail.mock.calls[0]!
+  view.remove()
+  expect(signal.aborted).toBe(true)
+})

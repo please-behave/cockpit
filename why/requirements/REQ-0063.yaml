@@ -24,6 +24,9 @@ description: >-
   The former deployment list /deployments leads without a history entry to the
   tab Deployments (REQ-0034) and keeps every parameter, evidence renamed to
   check with the values "No evidence" and "release not recorded" as none.
+  The former run page /attestations/<id>, which the command line prints,
+  leads without a history entry to the run page /runs/<id> of REQ-0010 and
+  keeps every parameter.
   The report addresses /reports/point-in-time?repository=<name>&date=<day> and
   /reports/compliance with the scope of one repository and a valid period lead
   without a history entry to the repository page as of that day (REQ-0071),

@@ -120,8 +120,7 @@ export class CockpitApp extends LitElement {
       case 'detail':
         return (
           this.restored ??
-          html`<pb-attestation .attestationId=${route.id}
-        .origin=${typeof this.origin === 'string' ? this.origin : undefined}></pb-attestation>`
+          html`<pb-attestation .attestationId=${route.id}></pb-attestation>`
         )
       case 'deployments':
         return html`<pb-deployments .search=${route.search}></pb-deployments>`

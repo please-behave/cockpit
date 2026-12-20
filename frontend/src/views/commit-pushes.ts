@@ -1,4 +1,5 @@
 import { html, nothing } from 'lit'
+import { runPath } from './evidence-address'
 import type { CommitPush } from '../api/client'
 import '../components/pb-commit-link'
 import '../components/pb-status-pill'
@@ -10,8 +11,7 @@ import { scoped } from '../scope'
 type PushedCommit = CommitPush['commits'][number]
 type RefUpdate = CommitPush['ref_updates'][number]
 
-const attestationPath = (id: string) =>
-  `/attestations/${encodeURIComponent(id)}`
+const attestationPath = (id: string) => runPath(id)
 
 function runs({ runs: points }: PushedCommit) {
   if (points.length === 0) {

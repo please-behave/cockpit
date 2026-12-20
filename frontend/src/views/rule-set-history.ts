@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit'
+import { runPath } from './evidence-address'
 import type {
   NonPassingMember,
   RepositoryOverviewEntry,
@@ -197,7 +198,7 @@ function runCell(
   }
   const check = checks.value.get(repository)
   return check
-    ? html`<a data-route href=${scoped(`/attestations/${encodeURIComponent(check.id)}`)}>CI run</a>,
+    ? html`<a data-route href=${scoped(runPath(check.id))}>CI run</a>,
       <pb-relative-time .value=${check.received_at}></pb-relative-time>`
     : 'Not in your repository list'
 }

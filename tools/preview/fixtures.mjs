@@ -157,6 +157,8 @@ function volumeFixtureResponse(pathname, searchParams) {
   return volume ? volumeResponse(pathname, searchParams, volume) : undefined
 }
 
+const missingRun = '00000000-0000-4000-8000-00000000ffff'
+
 function ruleSetDetailResponse(searchParams) {
   const [source, path, id] = ['source', 'path', 'id'].map((name) =>
     searchParams.get(name),
@@ -257,7 +259,11 @@ function fixtureResponse(url) {
   }
   const detail = attestationRoute.exec(pathname)?.groups?.id
   if (detail) {
-    const found = details.get(decodeURIComponent(detail))
+    const id = decodeURIComponent(detail)
+    if (id === missingRun) {
+      return expectedError(404, 'attestation_not_found', 'Missing run')
+    }
+    const found = details.get(id)
     return found ? json(200, found) : code(404, 'attestation_not_found')
   }
   return pathname.startsWith('/v1') ? code(404, 'route_not_found') : undefined
@@ -419,6 +425,9 @@ export const reviewTargets = {
   attestationHook: `/v1/attestations/${history.find((summary) => summary.execution_points.includes('pre-commit'))?.id}`,
   attestationUnlinkedHook: `/v1/attestations/${history.find((summary) => summary.execution_points.includes('commit-msg') && !summary.commit)?.id}`,
   attestationLong: `/v1/attestations/${history.find((summary) => summary.repository.includes(longName))?.id}`,
+  // The CI run that the requirements of a repository with a policy rest on.
+  runDeciding: `/runs/${history.find((summary) => summary.repository === 'github.com/acme/return-navigation' && summary.execution_points.includes('check'))?.id}`,
+  runMissing: `/runs/${missingRun}`,
   advisoryReview: `/v1/rules/detail?${new URLSearchParams(identity('reviews/docs', 'docs-review'))}`,
   rule: `/v1/rules/detail?${new URLSearchParams(identity('reviews/design', 'design-review'))}`,
   ruleLong: `/v1/rules/detail?${new URLSearchParams(

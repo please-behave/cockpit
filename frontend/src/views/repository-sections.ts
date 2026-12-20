@@ -1,4 +1,5 @@
 import { html, nothing } from 'lit'
+import { runPath } from './evidence-address'
 import type { PointSummary, Summary } from '../api/client'
 import type {
   DataTableColumn,
@@ -110,7 +111,7 @@ function runRow(summary: Summary) {
 }
 
 function reportedTime(summary: Summary) {
-  return html`<pb-relative-time .href=${`/attestations/${encodeURIComponent(summary.id)}`}
+  return html`<pb-relative-time .href=${runPath(summary.id)}
     .value=${summary.received_at}></pb-relative-time>`
 }
 

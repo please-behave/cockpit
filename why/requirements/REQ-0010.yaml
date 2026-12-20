@@ -1,59 +1,72 @@
 id: REQ-0010
-name: Reported Attestation Detail
+name: Run Page
 area: attestations
 description: >-
-  The detail view loads the selected attestation through CON-0002 and shows
-  the shortened repository name as defined in REQ-0017 as its headline.
-  Below it, a fact strip shows the overall status, the execution point,
-  reported sender under REQ-0021, the reported context when present, full
-  reported and linked commits when available,
-  ledger receipt time, attestation ID and repository reference, in that order.
-  The context is escaped plain text. Their labels are
-  "Overall", "Execution point", "Sender", "Context", "Commit",
-  "Commit linked by the sender's local hook", "Reported",
-  "Attestation ID" and "Repository". A single note beneath the facts states that
-  the sender and agent are self-reported. A hook run without a reported
-  commit or a resolved link omits both commit facts and still shows its rule
-  results. Reported shows the relative time with the exact local time in a
-  popup. Each label sits above its value.
-  The facts sit side by side and wrap on narrow screens. Long values wrap within the available
-  width. Both commits use the same link target rules as the
-  attestation history. The repository reference follows REQ-0017.
-  It follows REQ-0015 and shows a table of results with their kinds, statuses
-  and verification. In reported binding order, each Rule Set group has a
-  header row whose heading links to the bound version. The heading reads
-  "Name · version" with a muted version and no capsule. The full label
-  remains available to assistive technology and wraps within the header.
-  The view reads CON-0009 for the bound versions
-  and matches results by source, path, rule ID and version. Results appear in
-  every matching group in reported order by default. Viewers can sort the
-  results within each group by rule, kind, status or verification under
-  REQ-0018. When a bound version is unregistered, the header uses the set ID
-  and version. When bindings exist, unmatched rules from the attestation
-  repository appear under "Local rules". Other unmatched results, and all
-  results when bindings are absent or empty, appear under "Unassigned". The
-  Kind column shows each kind as a text badge. The overall outcome, rule
-  kinds, rule statuses and verification values have value-specific
-  explanations through the shared tooltip in REQ-0016. Explanations cover
-  every value in CON-0002. Results with a registered
-  version show the link described by REQ-0027. Other results show the plain
-  local rule ID, or the run-scoped result ID when no rule identity was
-  reported. The result row shows the rule label on one line where it fits,
-  with the reported version appended as "Name · version" when available.
-  A short teaser of the description from CON-0002 appears in a popup when
-  available. Bound Rule Set heading links show a popup when a binding
-  has a description. Teasers are plain text and end with an ellipsis when
-  shortened. Popups open on hover,
-  keyboard focus and tap, stay open while hovered or while focus is inside,
-  and leave the detail links reachable. A link at the top, "Back to runs", returns to the
-  Runs tab of REQ-0021 when the viewer opened the detail from it. The router keeps that origin in the navigation
-  state of the history entry, so it survives a reload, and the link goes back
-  through the browser history like the browser's back button. A directly
-  opened detail links to the overview of REQ-0019. An unknown attestation or malformed
-  identifier has its own error state.
+  The page of one run lives at /runs/<attestation id> and reads the
+  attestation through CON-0002, the registered versions of its bound Rule
+  Sets through CON-0009 and the requirements of its repository through
+  CON-0020. It answers in this order.
+  Where: the breadcrumb of REQ-0068 reads Repositories, the organization
+  (the repository list scoped to it), the short name (the repository page of
+  REQ-0033), the first seven characters of the commit (the commit page) when
+  the run reported one, and Run as the current page. The title reads "Run of
+  <local date and time> · <checkpoints>", followed by " · <variant>" when the
+  run reported one; every reported text is escaped. No link returns to where
+  the viewer came from.
+  Verdict (REQ-0067): the overall outcome with the numbers of the results,
+  "Fail: 1 of 9 rules failed and 1 could not run.", naming in that order the
+  results that failed, could not run, passed with a warning and did not run;
+  "Pass: all N rules passed." when none of these occurred, "the 1 rule" for a
+  single one, and "the run reported no rule results." without results. A
+  second sentence says whether the run decides a requirement: "This run
+  decides <Rule Sets> for <repository>." when the repository policy names it
+  as its latest_check, listing the Rule Sets with a minimum version by their
+  registered name; "This run is the latest CI run of <repository>, and no
+  policy requires a Rule Set of it." when it is the latest_check without one;
+  "A local run; it decides no requirement." when every checkpoint is a Git
+  hook (pre-commit, commit-msg, pre-push); "This run decides no requirement
+  of <repository>; the requirements rest on the latest CI run." with a link
+  to that run for another run at the CI checkpoint; "This run decides no
+  requirement of <repository>." otherwise; and "Whether this run decides a
+  requirement of <repository> is unknown: its requirements could not be
+  read." when the policy read fails.
+  The trust line of REQ-0078 follows.
+  Results by Rule Set: the bound Rule Sets that did not pass in full come
+  first in one table, each group heading linking the bound version as "Name ·
+  version" with "Not passed in full". A Rule Set passed in full when every
+  member of its registered version has a verified PASS in the run, or, for
+  an unregistered version, when every matched result is a verified PASS.
+  Each Rule Set that passed in full collapses to one line "Name · version ·
+  Passed in full · N rules" that opens its results. Then a sentence states
+  that Local rules are defined in the repository itself, that unassigned
+  results name no Rule Set and that neither counts for a requirement, above
+  one table with the groups Local rules and Unassigned. Results match a bound
+  version by source, path, rule ID and version and appear in every matching
+  group in reported order; with bindings, unmatched rules from the
+  attestation repository are Local rules, other unmatched results, and all
+  when bindings are absent or empty, are Unassigned. Each result shows the
+  rule (REQ-0027, with a teaser of its description in a popup), the kind as a
+  badge with its weight, "deterministic" for check and integrity and "judged
+  by a model" for review, the result, and Verified or Unverified with the
+  reason in words; kind, result and verification carry the explanations of
+  REQ-0016. Viewers sort the results within each group under REQ-0018.
+  Output: a sentence says that the cockpit holds the result of each rule and
+  not its output and links the checks of the commit on GitHub in a new tab
+  for a github.com repository under DEC-0011, otherwise it names the CI job
+  or the developer's terminal as the place to read it.
+  Record: a fact strip with the attestation ID, Received with the relative
+  time and the exact local time in a popup, the full commit and the commit
+  linked by the sender's local hook when reported, and the repository
+  reference of REQ-0017.
+  A malformed identifier says so; an unknown run and a run of a repository
+  the viewer cannot see share one state, since the ledger answers both
+  alike: "There is no run with that attestation identifier, or it belongs to
+  a repository you cannot see."
 rationale: >-
-  Viewers can inspect the outcomes that make up an attestation and distinguish
-  the kinds of evidence behind them.
+  A developer goes from a failure to the rule, commit and run (P2-W07,
+  P2-W12) and sees whether the run counts for a requirement; an auditor sees
+  who reported it and what is established and what only claimed (P4-W07 to
+  P4-W09, P5-W05, P5-W06).
 decisions:
   - DEC-0001
   - DEC-0002

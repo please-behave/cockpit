@@ -32,6 +32,8 @@ files:
   - frontend/src/views/evidence-address.ts
   - frontend/src/views/evidence-counts.ts
   - frontend/src/views/history.ts
+  - frontend/src/views/run-results.ts
+  - frontend/src/views/trust-line.ts
   - frontend/src/views/overview.ts
   - frontend/src/views/overview-verdict.ts
   - frontend/src/views/overview-trend.ts
@@ -55,6 +57,7 @@ requirements:
   - REQ-0021
   - REQ-0022
   - REQ-0077
+  - REQ-0078
   - REQ-0024
   - REQ-0027
   - REQ-0037

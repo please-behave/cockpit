@@ -18,7 +18,7 @@ import { counted } from '../line-breaks'
 import type { PeriodDays } from '../period'
 import { scoped } from '../scope'
 import { percent } from './report-format'
-import { ruleRunsPath } from './evidence-address'
+import { ruleRunsPath, runPath } from './evidence-address'
 import { identityKey, type RuleReads, ruleNumbers } from './rule-numbers'
 import { checkpointName } from './repository-sections'
 
@@ -427,7 +427,7 @@ function failingRuns(entry: RuleFailureEntry, version: Version) {
   if (id === null) {
     return all
   }
-  return html`<a data-route href=${scoped(`/attestations/${encodeURIComponent(id)}`)}>Newest</a> · ${all}`
+  return html`<a data-route href=${scoped(runPath(id))}>Newest</a> · ${all}`
 }
 
 function repositoryRow(

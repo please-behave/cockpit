@@ -83,7 +83,7 @@ test('reads the commit and shows verified links, all attestations and all result
   const links = [...root.querySelectorAll('.execution-points li pb-time')].map(
     (time) => time.shadowRoot!.querySelector('a')?.getAttribute('href'),
   )
-  expect(links).toEqual(attestations.map(({ id }) => `/attestations/${id}`))
+  expect(links).toEqual(attestations.map(({ id }) => `/runs/${id}`))
 
   const table = root.querySelector('pb-data-table')!.shadowRoot!
   expect(
@@ -154,7 +154,7 @@ test('shows the reported values as plain text when the repository cannot form a 
 test.each([
   [undefined, '/evidence', 'Back to runs'],
   ['/evidence', '/evidence', 'Back to runs'],
-  ['/attestations/run', '/attestations/run', 'Back to attestation'],
+  ['/runs/run', '/runs/run', 'Back to attestation'],
   [
     repositoryPath(repository),
     repositoryPath(repository),
@@ -317,7 +317,7 @@ test('links the pre-push run and the check at each tip, or says that there is no
     )
     expect(prePush === undefined).toBe(!push.pre_push)
     expect(prePush?.getAttribute('href')).toBe(
-      push.pre_push ? `/attestations/${push.pre_push.id}` : undefined,
+      push.pre_push ? `/runs/${push.pre_push.id}` : undefined,
     )
     expect(section.textContent?.includes('No pre-push run was reported')).toBe(
       !push.pre_push,
@@ -329,7 +329,7 @@ test('links the pre-push run and the check at each tip, or says that there is no
       expect(item.querySelector('code')?.textContent).toBe(update.ref)
       const checkLink = item.querySelector(':scope > a')
       expect(checkLink?.getAttribute('href') ?? null).toBe(
-        update.check ? `/attestations/${update.check.id}` : null,
+        update.check ? `/runs/${update.check.id}` : null,
       )
       expect(item.textContent?.includes('no check yet')).toBe(!update.check)
       expect(

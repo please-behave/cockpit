@@ -362,11 +362,12 @@ export abstract class CockpitView<T = never> extends LitElement {
   private renderError(error: ApiError) {
     switch (error.code) {
       case 'invalid_identifier':
-        return html`<pb-error-state heading="Invalid attestation identifier"
-          message="The attestation identifier is malformed."></pb-error-state>`
+        return html`<pb-error-state heading="Invalid run identifier"
+          message="The attestation identifier of the run is malformed."></pb-error-state>`
       case 'attestation_not_found':
-        return html`<pb-error-state heading="Attestation not found"
-          message="There is no attestation with that identifier."></pb-error-state>`
+        // The ledger answers a run of a repository the viewer cannot see like an unknown one.
+        return html`<pb-error-state heading="Run not found"
+          message="There is no run with that attestation identifier, or it belongs to a repository you cannot see."></pb-error-state>`
       case 'invalid_commit':
         return html`<pb-error-state heading="Invalid commit address"
           message="The address needs a repository and a full hexadecimal commit ID."></pb-error-state>`

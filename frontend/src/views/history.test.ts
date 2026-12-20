@@ -186,7 +186,7 @@ test('shows one row per attestation with its columns, links and tooltips', async
   expect(timestamp.hasAttribute('title')).toBe(false)
 
   const reported = timestamp.closest('a[data-route]')!
-  expect(reported.getAttribute('href')).toBe('/attestations/first%3Fquery')
+  expect(reported.getAttribute('href')).toBe('/runs/first%3Fquery')
   const exactTime = reported.getAttribute('aria-description')
   expect(exactTime).toContain('2026-11-22T12:00:00.000Z (UTC)')
   expect(reported.parentElement).toMatchObject({
@@ -335,8 +335,8 @@ test('loads follow-up pages with the cursor until a short page ends the list', a
   await view.updateComplete
   expect(page).toHaveBeenCalledTimes(3)
   expect(new Set(hrefs(view)).size).toBe(202)
-  expect(hrefs(view)[0]).toBe('/attestations/id-1000')
-  expect(hrefs(view).at(-1)).toBe('/attestations/id-0799')
+  expect(hrefs(view)[0]).toBe('/runs/id-1000')
+  expect(hrefs(view).at(-1)).toBe('/runs/id-0799')
   const header = (await tableRoot(view)).querySelector('thead')!
   expect(header.querySelector('button')).toBeNull()
   const sorted = header.querySelector('[aria-sort="descending"]')!
@@ -376,9 +376,9 @@ test('shows rows that arrive twice once and keeps their order', async () => {
   expect(await rowCount(view)).toBe(199)
   expect(new Set(hrefs(view)).size).toBe(199)
   expect(hrefs(view).slice(98, 101)).toEqual([
-    '/attestations/id-0402',
-    '/attestations/id-0401',
-    '/attestations/id-0400',
+    '/runs/id-0402',
+    '/runs/id-0401',
+    '/runs/id-0400',
   ])
   expect(page).toHaveBeenLastCalledWith(
     { before: 'id-0401', limit: 100 },
@@ -515,7 +515,7 @@ test('a refresh prepends entries without re-anchoring the page or dropping loade
 
   page.mockResolvedValueOnce([summary(1), ...range(2, 99)])
   await view.refresh()
-  await vi.waitFor(() => expect(hrefs(view)[0]).toBe('/attestations/id-0001'))
+  await vi.waitFor(() => expect(hrefs(view)[0]).toBe('/runs/id-0001'))
   expect(hrefs(view)).toHaveLength(121)
   const sheet = view.shadowRoot!.adoptedStyleSheets.at(-1)!
   expect(
@@ -523,7 +523,7 @@ test('a refresh prepends entries without re-anchoring the page or dropping loade
       /:host\s*\{\s*overflow-anchor:\s*none/u.test(rule.cssText),
     ),
   ).toBe(true)
-  expect(hrefs(view)[1]).toBe('/attestations/id-0002')
+  expect(hrefs(view)[1]).toBe('/runs/id-0002')
   expect(page).toHaveBeenLastCalledWith({ limit: 100 }, expect.any(AbortSignal))
   expect(
     view.shadowRoot!.querySelector('[role=status]:not(.assistive)'),
@@ -541,7 +541,7 @@ test('a refresh page without a loaded entry replaces the list', async () => {
 
   page.mockResolvedValueOnce(range(1, 100))
   view.refresh()
-  await vi.waitFor(() => expect(hrefs(view)[0]).toBe('/attestations/id-0001'))
+  await vi.waitFor(() => expect(hrefs(view)[0]).toBe('/runs/id-0001'))
   expect(hrefs(view)).toHaveLength(100)
   expect(announcement(view)).toBe('100 runs loaded.')
 })

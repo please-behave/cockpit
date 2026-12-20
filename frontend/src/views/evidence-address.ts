@@ -109,8 +109,20 @@ const replacedLists = new Map<
   ],
 ])
 
-/** A tab of the Evidence page in place of a list of earlier releases, with every filter kept. */
+/** The page of one run. */
+export function runPath(id: string) {
+  return `/runs/${encodeURIComponent(id)}`
+}
+
+const formerRunPage = /^\/attestations\/(?<id>[^/]+)$/u
+
+/** A tab of the Evidence page in place of a list of earlier releases, with every filter kept; the run page in place of the attestation page. */
 export function replacedEvidenceList(url: URL): boolean {
+  const run = formerRunPage.exec(url.pathname)?.groups?.id
+  if (run !== undefined) {
+    url.pathname = `/runs/${run}`
+    return true
+  }
   const replaced = replacedLists.get(url.pathname)
   if (!replaced) {
     return false

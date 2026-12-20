@@ -1,4 +1,5 @@
 import { css, html, nothing, type CSSResult } from 'lit'
+import { runPath } from './evidence-address'
 import { getRelease, type ReleaseDetail } from '../api/client'
 import '../components/pb-commit-link'
 import '../components/pb-key-value'
@@ -49,7 +50,7 @@ function ruleSets({ rule_sets }: NonNullable<ReleaseDetail['evidence']>) {
 function evidence({ evidence: attestation }: ReleaseDetail) {
   return html`
     <pb-widget class="evidence" heading="Evidence"
-      .link=${attestation ? { href: `/attestations/${encodeURIComponent(attestation.id)}`, label: 'View attestation' } : undefined}>
+      .link=${attestation ? { href: runPath(attestation.id), label: 'View attestation' } : undefined}>
       ${
         attestation === null
           ? html`

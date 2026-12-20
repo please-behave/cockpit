@@ -159,7 +159,7 @@ test('updates the header links for direct routes, link clicks, and history trave
   )
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   vi.mocked(getAttestation).mockReturnValue(new Promise(() => {}))
-  window.history.replaceState(null, '', '/attestations/example')
+  window.history.replaceState(null, '', '/runs/example')
   const app = new CockpitApp()
   document.body.append(app)
   await app.updateComplete
@@ -223,7 +223,7 @@ test('updates the header links for direct routes, link clicks, and history trave
 
 // @verifies REQ-0007.
 test('mounts a deep link, disposes it on history navigation and focuses the next view', async () => {
-  window.history.replaceState(null, '', '/attestations/example')
+  window.history.replaceState(null, '', '/runs/example')
   vi.mocked(getAttestation).mockReturnValue(new Promise(() => {}))
   const app = new CockpitApp()
   document.body.append(app)
@@ -234,8 +234,8 @@ test('mounts a deep link, disposes it on history navigation and focuses the next
     'example',
     expect.any(AbortSignal),
   )
-  expect(detail.shadowRoot!.activeElement?.textContent).toBe('Attestation')
-  expect(document.title).toBe('Attestation | Please Behave')
+  expect(detail.shadowRoot!.activeElement?.textContent).toBe('Run')
+  expect(document.title).toBe('Run | Please Behave')
 
   window.history.pushState(null, '', '/future/view')
   window.dispatchEvent(new PopStateEvent('popstate'))
@@ -344,7 +344,7 @@ describe('history kept across detail navigation', () => {
     vi.mocked(attestationPage).mockClear()
     vi.spyOn(window, 'scrollY', 'get').mockReturnValue(4200)
 
-    await open(app, '/attestations/id-3', 'history')
+    await open(app, '/runs/id-3', 'history')
     expect(app.shadowRoot!.querySelector('pb-history')).toBeNull()
     await goBack(app)
 
@@ -366,7 +366,7 @@ describe('history kept across detail navigation', () => {
     void (history as unknown as { loadMore: () => Promise<void> }).loadMore()
     await vi.waitFor(() => expect(signals).toHaveLength(1))
 
-    await open(app, '/attestations/id-3', 'history')
+    await open(app, '/runs/id-3', 'history')
     expect(signals[0]!.aborted).toBe(true)
   })
 
@@ -375,7 +375,7 @@ describe('history kept across detail navigation', () => {
     ['another view', '/overview'],
   ])('discards the kept history after %s', async (_, path) => {
     const { app, history } = await openHistory()
-    await open(app, '/attestations/id-3', 'history')
+    await open(app, '/runs/id-3', 'history')
     const shell = app.shadowRoot!.querySelector('pb-app-shell')!
     const tab = shell.shadowRoot!.querySelector(`pb-nav-tab[href="${path}"]`)!
     tab.shadowRoot!.querySelector('a')!.click()
@@ -412,7 +412,7 @@ describe('history kept across detail navigation', () => {
     )
 
     vi.mocked(attestationPage).mockClear()
-    await open(app, '/attestations/id-3', 'history')
+    await open(app, '/runs/id-3', 'history')
     await goBack(app)
     expect(app.shadowRoot!.querySelector('pb-history')).toBe(history)
     expect(attestationPage).not.toHaveBeenCalled()
@@ -425,8 +425,8 @@ describe('history kept across detail navigation', () => {
 
   test('discards the kept history after a second detail page', async () => {
     const { app, history } = await openHistory()
-    await open(app, '/attestations/id-3', 'history')
-    await open(app, '/attestations/id-4')
+    await open(app, '/runs/id-3', 'history')
+    await open(app, '/runs/id-4')
     await goBack(app)
     await goBack(app)
     const fresh = app.shadowRoot!.querySelector('pb-history')!
