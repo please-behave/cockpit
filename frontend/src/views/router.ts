@@ -740,10 +740,31 @@ function normalizeAddress() {
   }
 }
 
+let entryCount = 0
+
+/**
+ * The state of a history entry: only an identifier of the entry, so a view can be kept for the return to
+ * that entry. No page reads it, and it says nothing of the page the viewer came from.
+ */
+function newEntry() {
+  entryCount += 1
+  return { entry: `${Date.now().toString(36)}-${entryCount}` }
+}
+
+function entryOf(state: unknown): string | undefined {
+  const entry = (state as { entry?: unknown } | null)?.entry
+  return typeof entry === 'string' ? entry : undefined
+}
+
 export class Router {
   constructor(
     private readonly host: HTMLElement,
-    private readonly navigate: (path: string) => void,
+    /** Opens a path for a history entry; traversal is true for Back and Forward. */
+    private readonly navigate: (
+      path: string,
+      entry: string,
+      traversal: boolean,
+    ) => void,
   ) {}
 
   connect() {
@@ -781,7 +802,7 @@ export class Router {
       return
     }
     if (history === 'push') {
-      window.history.pushState(window.history.state, '', url)
+      window.history.pushState(newEntry(), '', url)
     } else {
       window.history.replaceState(window.history.state, '', url)
     }
@@ -792,7 +813,7 @@ export class Router {
   replace(path: string) {
     const url = new URL(path, window.location.origin)
     url.search = scopeSearch(url.search, currentScope())
-    window.history.replaceState(null, '', url)
+    window.history.replaceState(newEntry(), '', url)
     this.pop()
   }
 
@@ -801,11 +822,21 @@ export class Router {
     this.write(scopeSearch(window.location.search, scope), history)
   }
 
-  private readonly traverse = () => this.pop()
+  private readonly traverse = () => this.pop(true)
 
-  private pop() {
+  private pop(traversal = false) {
     normalizeAddress()
-    this.navigate(window.location.pathname + window.location.search)
+    let entry = entryOf(window.history.state)
+    if (entry === undefined) {
+      const state = newEntry()
+      window.history.replaceState(state, '', window.location.href)
+      entry = state.entry
+    }
+    this.navigate(
+      window.location.pathname + window.location.search,
+      entry,
+      traversal,
+    )
   }
 
   private readonly click = (event: MouseEvent) => {
@@ -836,7 +867,7 @@ export class Router {
     ) {
       return
     }
-    window.history.pushState(null, '', url)
+    window.history.pushState(newEntry(), '', url)
     this.pop()
     window.scrollTo(0, 0)
   }

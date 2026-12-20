@@ -15,9 +15,14 @@ description: >-
   Appending a page or refreshing keeps the page scroll position, within the
   bounds of the resulting page. A visually hidden status announces the loaded
   and end states to assistive technology. Another filter selection reads
-  again. The cockpit remembers nothing of the page the viewer came from:
-  going back to the list from a run page reads its first page again like any
-  other opening of its address.
+  again. Going Back or Forward through the browser history to a list shows it
+  as the viewer left it: its loaded pages, its filters and order, which the
+  address holds, and its page scroll position, without a request. The cockpit
+  keeps the views of the last ten history entries the viewer left, by history
+  entry; a kept view makes no requests while it is not shown. Opening the
+  address of a list by a link, a menu entry or a reload reads it again. What is
+  kept depends on the history entry alone: no link, breadcrumb or label of any
+  page depends on the page the viewer came from.
 rationale: >-
   Viewers reach every attestation without waiting for the whole ledger and
   without losing their place.

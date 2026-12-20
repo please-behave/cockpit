@@ -506,7 +506,7 @@ test.each([
   new Router(document.body, navigate).connect()
   expect(window.location.search).toBe(replaced ? `?${replaced}` : '')
   expect(window.history.length).toBe(length)
-  expect(navigate).toHaveBeenCalledWith(
+  expect(navigate.mock.calls.map(([path]) => path)).toContain(
     `/repositories${window.location.search}`,
   )
   const { names, overview } = await listed(window.location.search)

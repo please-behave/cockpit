@@ -60,24 +60,24 @@ test('uses a real anchor in Shadow DOM and follows back and forward navigation',
   router.connect()
 
   try {
-    expect(navigate).toHaveBeenLastCalledWith('/overview')
+    expect(navigate.mock.lastCall?.[0]).toBe('/overview')
     link.click()
     expect(window.location.pathname).toBe(path)
-    expect(navigate).toHaveBeenLastCalledWith(path)
+    expect(navigate.mock.lastCall?.[0]).toBe(path)
 
     const back = new Promise<void>((resolve) =>
       window.addEventListener('popstate', () => resolve(), { once: true }),
     )
     window.history.back()
     await back
-    expect(navigate).toHaveBeenLastCalledWith('/overview')
+    expect(navigate.mock.lastCall?.[0]).toBe('/overview')
 
     const forward = new Promise<void>((resolve) =>
       window.addEventListener('popstate', () => resolve(), { once: true }),
     )
     window.history.forward()
     await forward
-    expect(navigate).toHaveBeenLastCalledWith(path)
+    expect(navigate.mock.lastCall?.[0]).toBe(path)
   } finally {
     router.disconnect()
   }
@@ -200,7 +200,9 @@ test('replaces the current history entry', () => {
   router.replace('/policies/o?platform=github&host=h')
   expect(window.history.length).toBe(length)
   expect(window.location.pathname).toBe('/policies/o')
-  expect(navigate).toHaveBeenCalledWith('/policies/o?platform=github&host=h')
+  expect(navigate.mock.calls.map(([path]) => path)).toContain(
+    '/policies/o?platform=github&host=h',
+  )
 })
 
 // @verifies REQ-0063.
@@ -247,10 +249,15 @@ test.each([
     router.connect()
 
     try {
-      expect(navigate).toHaveBeenLastCalledWith(start)
+      expect(navigate.mock.lastCall?.[0]).toBe(start)
       link.click()
-      expect(navigate).toHaveBeenLastCalledWith(target)
-      expect(window.history.state).toBeNull()
+      expect(navigate.mock.lastCall).toEqual([
+        target,
+        expect.any(String),
+        false,
+      ])
+      expect(Object.keys(window.history.state)).toEqual(['entry'])
+      expect(window.history.state.entry).not.toContain(start)
     } finally {
       router.disconnect()
     }
@@ -277,7 +284,7 @@ test('replaces the rule version in history', async () => {
     router.selectVersion('2.0')
     const selected = rule.replace('version=1.0', 'version=2.0')
     expect(window.history.length).toBe(length)
-    expect(navigate).toHaveBeenLastCalledWith(selected)
+    expect(navigate.mock.lastCall?.[0]).toBe(selected)
     expect(routeFor(selected)).toEqual({
       view: 'rule',
       search: 'source=example&path=checks%2Fexample&id=example',
@@ -290,7 +297,7 @@ test('replaces the rule version in history', async () => {
     )
     window.history.back()
     await back
-    expect(navigate).toHaveBeenLastCalledWith(from)
+    expect(navigate.mock.lastCall?.[0]).toBe(from)
   } finally {
     router.disconnect()
   }
@@ -337,7 +344,7 @@ test.each([
   router.connect()
   router.disconnect()
   expect(window.location.pathname + window.location.search).toBe(to)
-  expect(navigate).toHaveBeenLastCalledWith(to)
+  expect(navigate.mock.lastCall?.[0]).toBe(to)
   expect(window.history.length).toBe(length)
 })
 
@@ -685,7 +692,7 @@ test.each([
     router.connect()
     router.disconnect()
     expect(window.location.pathname + window.location.search).toBe(to)
-    expect(navigate).toHaveBeenLastCalledWith(to)
+    expect(navigate.mock.lastCall?.[0]).toBe(to)
     expect(window.history.length).toBe(length)
   },
 )

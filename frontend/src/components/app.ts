@@ -25,16 +25,78 @@ import './app-shell'
 import type { FilterChange } from './filter-state'
 import { defaultPeriod } from '../period'
 
+/** How many history entries keep their view for a return through Back or Forward. */
+const keptEntries = 10
+
+interface KeptView {
+  path: string
+  view: Element
+  scroll: number
+}
+
 export class CockpitApp extends LitElement {
   static override properties = {
     path: { state: true },
   }
   declare private path: string | undefined
+  private entry: string | undefined
+  /** The views of the history entries the viewer left, by entry, as they left them. */
+  private readonly kept = new Map<string, KeptView>()
+  private restored: Element | undefined
+  private restoredScroll: number | undefined
 
-  private readonly router = new Router(this, (path) => {
+  private readonly router = new Router(this, (path, entry, traversal) => {
+    this.keepShownView()
+    this.restore(path, entry, traversal)
+    this.entry = entry
     addressChanged()
     this.path = path
   })
+
+  private shownView() {
+    return (
+      this.renderRoot.querySelector('pb-app-shell')?.firstElementChild ??
+      undefined
+    )
+  }
+
+  /** Keeps the view the viewer leaves under its history entry, so Back or Forward finds it as it was. */
+  private keepShownView() {
+    const view = this.shownView()
+    if (this.entry === undefined || this.path === undefined || !view) {
+      return
+    }
+    this.kept.delete(this.entry)
+    this.kept.set(this.entry, {
+      path: this.path,
+      view,
+      scroll: window.scrollY,
+    })
+    for (const entry of this.kept.keys()) {
+      if (this.kept.size <= keptEntries) {
+        break
+      }
+      this.kept.delete(entry)
+    }
+  }
+
+  /** Back or Forward to an entry with a kept view shows that view again, at the scroll position it had. */
+  private restore(path: string, entry: string, traversal: boolean) {
+    this.restored = undefined
+    const kept = traversal ? this.kept.get(entry) : undefined
+    if (kept?.path === path && kept.view !== this.shownView()) {
+      this.restored = kept.view
+      this.restoredScroll = kept.scroll
+    }
+  }
+
+  protected override updated() {
+    if (this.restoredScroll === undefined) {
+      return
+    }
+    window.scrollTo(0, this.restoredScroll)
+    this.restoredScroll = undefined
+  }
 
   override connectedCallback() {
     super.connectedCallback()
@@ -141,7 +203,7 @@ export class CockpitApp extends LitElement {
     return html`
       <pb-app-shell .currentView=${route.view} @filter-change=${this.changeFilters}
         @route-replace=${this.replaceRoute} @scope-change=${this.changeScope}>
-        ${keyed(key, this.view(route))}
+        ${keyed(key, this.restored ?? this.view(route))}
       </pb-app-shell>
     `
   }

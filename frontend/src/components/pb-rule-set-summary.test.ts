@@ -160,7 +160,7 @@ test('opens on the first touch tap and follows the selected link on the next tap
     expect(popup.hidden).toBe(false)
     expect(navigate).not.toHaveBeenCalled()
     tap(links[1]!)
-    expect(navigate).toHaveBeenLastCalledWith(
+    expect(navigate.mock.lastCall?.[0]).toBe(
       ruleSetPath(security, security.version),
     )
 
@@ -170,7 +170,7 @@ test('opens on the first touch tap and follows the selected link on the next tap
     expect(popup.hidden).toBe(true)
     tap(trigger)
     tap(trigger)
-    expect(navigate).toHaveBeenLastCalledWith(repositoryHref)
+    expect(navigate.mock.lastCall?.[0]).toBe(repositoryHref)
   } finally {
     router.disconnect()
   }

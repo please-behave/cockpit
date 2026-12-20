@@ -13,6 +13,7 @@ import { CockpitApp } from './app'
 import type { DetailView } from '../views/detail'
 import type { OverviewView } from '../views/overview'
 import type { HistoryView } from '../views/history'
+import type { DataTable } from './pb-data-table'
 import { CockpitAppShell } from './app-shell'
 import type { NavTab } from './pb-nav-tab'
 
@@ -287,9 +288,9 @@ test('mounts the history at its route', async () => {
 
 // @verifies REQ-0022.
 describe('the run list after a run page', () => {
-  const summaries = (count: number) =>
+  const summaries = (count: number, first = 0) =>
     Array.from({ length: count }, (_, index) => ({
-      id: `id-${index}`,
+      id: `id-${first + index}`,
       overall: 'PASS' as const,
       repository: 'github.com/acme/widget',
       execution_points: ['check'],
@@ -339,14 +340,74 @@ describe('the run list after a run page', () => {
     await app.updateComplete
   }
 
-  test('reads the list anew on Back, remembering nothing of where the viewer came from', async () => {
+  const follow = async (app: CockpitApp, href: string) => {
+    const link = document.createElement('a')
+    link.href = href
+    link.setAttribute('data-route', '')
+    app.append(link)
+    link.click()
+    link.remove()
+    await app.updateComplete
+  }
+
+  const goForward = async (app: CockpitApp) => {
+    const popped = new Promise<void>((resolve) =>
+      window.addEventListener('popstate', () => resolve(), { once: true }),
+    )
+    window.history.forward()
+    await popped
+    await app.updateComplete
+  }
+
+  const loadedRows = (history: HistoryView) =>
+    history.shadowRoot!.querySelector<DataTable>('pb-data-table')!.rows.length
+
+  // @verifies REQ-0022.
+  test('restores the list with its loaded pages and scroll position on Back and Forward without a request', async () => {
     const { app, history } = await openHistory()
+    vi.mocked(attestationPage).mockResolvedValueOnce(summaries(100, 100))
+    void (history as unknown as { loadMore: () => Promise<void> }).loadMore()
+    await vi.waitFor(() => expect(loadedRows(history)).toBe(200))
     vi.mocked(attestationPage).mockClear()
-    await open(app, '/runs/id-3')
-    expect(window.history.state).toBeNull()
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(4200)
+
+    await follow(app, '/runs/id-150')
+    expect(app.shadowRoot!.querySelector('pb-history')).toBeNull()
+    const run = app.shadowRoot!.querySelector('pb-attestation')
     await goBack(app)
-    const fresh = app.shadowRoot!.querySelector('pb-history')!
-    expect(fresh).not.toBe(history)
+    expect(app.shadowRoot!.querySelector('pb-history')).toBe(history)
+    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 4200)
+    expect(loadedRows(history)).toBe(200)
+
+    await goForward(app)
+    expect(app.shadowRoot!.querySelector('pb-attestation')).toBe(run)
+    await goBack(app)
+    expect(app.shadowRoot!.querySelector('pb-history')).toBe(history)
+    expect(attestationPage).not.toHaveBeenCalled()
+  })
+
+  // @verifies REQ-0022.
+  test('aborts the reads of a kept list while it is not shown', async () => {
+    const { app, history } = await openHistory()
+    const signals: AbortSignal[] = []
+    vi.mocked(attestationPage).mockImplementation((_, signal) => {
+      signals.push(signal!)
+      return new Promise(() => {})
+    })
+    void (history as unknown as { loadMore: () => Promise<void> }).loadMore()
+    await vi.waitFor(() => expect(signals).toHaveLength(1))
+
+    await follow(app, '/runs/id-3')
+    expect(signals[0]!.aborted).toBe(true)
+  })
+
+  // @verifies REQ-0022.
+  test('reads the list anew when the viewer opens its address again instead of going back', async () => {
+    const { app, history } = await openHistory()
+    await follow(app, '/runs/id-3')
+    vi.mocked(attestationPage).mockClear()
+    await follow(app, '/evidence')
+    expect(app.shadowRoot!.querySelector('pb-history')).not.toBe(history)
     await vi.waitFor(() => expect(attestationPage).toHaveBeenCalledTimes(1))
   })
 
