@@ -70,3 +70,104 @@ test('is linked from the footer', async () => {
     ).toContain('/moved'),
   )
 })
+
+function recordScrolls() {
+  const scrolled: { id: string; shown: boolean }[] = []
+  const original = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element) {
+    const host = (this.getRootNode() as ShadowRoot).host
+    scrolled.push({ id: this.id, shown: host?.assignedSlot != null })
+  }
+  return {
+    scrolled,
+    restore: () => {
+      Element.prototype.scrollIntoView = original
+    },
+  }
+}
+
+test.each([
+  ['/reports/violations?owner=acme', 'report-violations'],
+  [
+    '/reports/hook-coverage?rule_set_source=s&rule_set_path=p&rule_set_id=i',
+    'report-local-checks-by-policy',
+  ],
+  ['/reports/point-in-time?date=2026-01-01', 'report-point-in-time'],
+])(
+  'brings the entry that the redirect of %s names into view once the page shows it',
+  async (path, id) => {
+    const { scrolled, restore } = recordScrolls()
+    try {
+      await open(path)
+      expect(window.location.hash).toBe(`#${id}`)
+      await vi.waitFor(() =>
+        expect(scrolled.map((entry) => entry.id)).toContain(id),
+      )
+      expect(scrolled.find((entry) => entry.id === id)?.shown).toBe(true)
+    } finally {
+      restore()
+    }
+  },
+)
+
+test('brings every entry of a former report into view when the address names it', async () => {
+  const listed = await open('/moved')
+  const ids = [
+    ...listed
+      .shadowRoot!.querySelector('pb-moved')!
+      .shadowRoot!.querySelectorAll('dl > div[id]'),
+  ].map((entry) => entry.id)
+  expect(ids).toHaveLength(9)
+  for (const id of ids) {
+    document.body.replaceChildren()
+    const { scrolled, restore } = recordScrolls()
+    try {
+      await open(`/moved#${id}`)
+      await vi.waitFor(() =>
+        expect(scrolled.map((entry) => entry.id)).toContain(id),
+      )
+      expect(scrolled.find((entry) => entry.id === id)?.shown).toBe(true)
+    } finally {
+      restore()
+    }
+  }
+})
+
+test('keeps the entry in view while the page still grows and lets go once the viewer scrolls', async () => {
+  const resized = new Set<() => void>()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly callback: (entries: []) => void) {}
+      observe(target: Element) {
+        if (target.localName === 'pb-moved') {
+          resized.add(this.grow)
+        }
+      }
+      unobserve() {}
+      disconnect() {
+        resized.delete(this.grow)
+      }
+      private readonly grow = () => this.callback([])
+    },
+  )
+  const { scrolled, restore } = recordScrolls()
+  try {
+    await open('/moved#report-violations')
+    await vi.waitFor(() => expect(scrolled).toHaveLength(1))
+    for (const grow of [...resized]) {
+      grow()
+    }
+    expect(scrolled.map((entry) => entry.id)).toEqual([
+      'report-violations',
+      'report-violations',
+    ])
+    window.dispatchEvent(new WheelEvent('wheel'))
+    for (const grow of [...resized]) {
+      grow()
+    }
+    expect(scrolled).toHaveLength(2)
+  } finally {
+    restore()
+  }
+})

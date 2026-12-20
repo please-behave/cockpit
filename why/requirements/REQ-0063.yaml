@@ -66,7 +66,8 @@ description: >-
   by policy or Rule Set, an incomplete scope or more than one scope, leads to
   /moved at the entry of that report (#report-<name>).
   A page scrolls to the section that the fragment of its address names once
-  that section is shown.
+  that section is shown, and keeps it in view while the page still renders
+  around it, until the viewer scrolls or types.
   When a
   page request without a live session is redirected to sign-in, the cockpit
   remembers the requested path and query in a sealed cookie that expires with

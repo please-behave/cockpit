@@ -44,6 +44,35 @@ export interface RefreshState {
   busy: boolean
 }
 
+const viewerInput = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
+
+/** How long a fragment target is kept in view while the content of its view still renders. */
+const settleTime = 2000
+
+/**
+ * Scrolls to the target and keeps it there while the view grows, as nested tables and sections render
+ * after the view itself, until the viewer scrolls or types or the content has had time to settle.
+ */
+function keepInView(view: HTMLElement, target: Element) {
+  const show = () => target.scrollIntoView?.({ block: 'start' })
+  show()
+  if (typeof ResizeObserver === 'undefined') {
+    return
+  }
+  const observer = new ResizeObserver(show)
+  const stop = () => {
+    observer.disconnect()
+    for (const type of viewerInput) {
+      window.removeEventListener(type, stop)
+    }
+  }
+  observer.observe(view)
+  for (const type of viewerInput) {
+    window.addEventListener(type, stop, { once: true, passive: true })
+  }
+  window.setTimeout(stop, settleTime)
+}
+
 export abstract class CockpitView<T = never> extends LitElement {
   static override styles: CSSResultGroup = css`
     ${linkStyles}
@@ -265,7 +294,7 @@ export abstract class CockpitView<T = never> extends LitElement {
     )
     if (target) {
       this.shownFragment = window.location.href
-      target.scrollIntoView?.({ block: 'start' })
+      keepInView(this, target)
     }
   }
 
