@@ -77,7 +77,7 @@ test('pb-app renders its content in the application shell', async () => {
     ['Repositories', '/repositories', 'repositories'],
     ['Policies', '/policies', 'policies'],
     ['Rules', '/rules', 'rules'],
-    ['Evidence', '/attestations', 'evidence'],
+    ['Evidence', '/evidence', 'evidence'],
     ['Reports', '/reports', 'report'],
   ])
   expect(
@@ -171,7 +171,7 @@ test('updates the header links for direct routes, link clicks, and history trave
     links
       .filter((link) => link.getAttribute('aria-current') === 'page')
       .map((link) => new URL(link.href).pathname)
-  expect(current()).toEqual(['/attestations'])
+  expect(current()).toEqual(['/evidence'])
   expect(
     shell.shadowRoot!.querySelector('nav[aria-label="Evidence"]'),
   ).toBeNull()
@@ -195,11 +195,14 @@ test('updates the header links for direct routes, link clicks, and history trave
     ['/rules', ['/rules']],
     ['/rules/detail', ['/rules']],
     ['/rule-sets/detail', ['/rules']],
-    ['/attestations', ['/attestations']],
-    ['/releases', ['/attestations']],
-    ['/releases/detail?repository=org%2Frepo&version=1.0', ['/attestations']],
-    ['/deployments', ['/attestations']],
-    ['/commits/detail?repository=org%2Frepo&commit=abc', ['/attestations']],
+    ['/evidence', ['/evidence']],
+    ['/evidence?tab=releases', ['/evidence']],
+    ['/evidence?tab=deployments', ['/evidence']],
+    ['/attestations', ['/evidence']],
+    ['/releases', ['/evidence']],
+    ['/releases/detail?repository=org%2Frepo&version=1.0', ['/evidence']],
+    ['/deployments', ['/evidence']],
+    ['/commits/detail?repository=org%2Frepo&commit=abc', ['/evidence']],
     ['/reports', ['/reports']],
     ['/reports/compliance', ['/reports']],
     ['/overview?org=acme', ['/overview']],
@@ -266,15 +269,13 @@ test('mounts the history at its route', async () => {
       disconnect() {}
     },
   )
-  window.history.replaceState(null, '', '/attestations')
+  window.history.replaceState(null, '', '/evidence')
   const app = new CockpitApp()
   document.body.append(app)
   await app.updateComplete
   const history = app.shadowRoot!.querySelector<HistoryView>('pb-history')!
   await history.updateComplete
-  expect(history.shadowRoot!.querySelector('h1')?.textContent).toBe(
-    'Attestations',
-  )
+  expect(history.shadowRoot!.querySelector('h1')?.textContent).toBe('Runs')
   expect(
     history.shadowRoot!.querySelector('h1')?.classList.contains('assistive'),
   ).toBe(true)
@@ -312,7 +313,7 @@ describe('history kept across detail navigation', () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     vi.mocked(attestationPage).mockResolvedValue(summaries(100))
     vi.mocked(getAttestation).mockReturnValue(new Promise(() => {}))
-    window.history.replaceState(null, '', '/attestations')
+    window.history.replaceState(null, '', '/evidence')
     const app = new CockpitApp()
     document.body.append(app)
     await app.updateComplete
@@ -370,7 +371,7 @@ describe('history kept across detail navigation', () => {
   })
 
   test.each([
-    ['the menu entry', '/attestations'],
+    ['the menu entry', '/evidence'],
     ['another view', '/overview'],
   ])('discards the kept history after %s', async (_, path) => {
     const { app, history } = await openHistory()
@@ -380,7 +381,7 @@ describe('history kept across detail navigation', () => {
     tab.shadowRoot!.querySelector('a')!.click()
     await app.updateComplete
     if (app.shadowRoot!.querySelector('pb-history') === null) {
-      await open(app, '/attestations')
+      await open(app, '/evidence')
     }
     const fresh = app.shadowRoot!.querySelector('pb-history')!
     expect(fresh).not.toBe(history)
@@ -399,7 +400,7 @@ describe('history kept across detail navigation', () => {
       { ...filters, limit: 100 },
       expect.any(AbortSignal),
     ]
-    await open(app, '/attestations?sender=ci&overall=PASS&overall=FAIL')
+    await open(app, '/evidence?reported-by=ci&result=PASS&result=FAIL')
     expect(app.shadowRoot!.querySelector('pb-history')).toBe(history)
     await vi.waitFor(() =>
       expect(attestationPage).toHaveBeenLastCalledWith(
@@ -591,9 +592,10 @@ test('places view controls in the toolbar', async () => {
 
 // @verifies REQ-0015.
 test.each([
-  ['/attestations', '/attestations'],
-  ['/releases', '/releases'],
-  ['/deployments', '/deployments'],
+  ['/evidence', '/evidence'],
+  ['/evidence?tab=releases', '/evidence?tab=releases'],
+  ['/evidence?tab=deployments', '/evidence?tab=deployments'],
+  ['/releases', '/evidence?tab=releases'],
 ])(
   'shows the Evidence navigation at the start of the toolbar on %s',
   async (path, current) => {
@@ -607,9 +609,9 @@ test.each([
     expect(
       links.map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
-      ['Attestations', '/attestations'],
-      ['Releases', '/releases'],
-      ['Deployments', '/deployments'],
+      ['Runs', '/evidence'],
+      ['Releases', '/evidence?tab=releases'],
+      ['Deployments', '/evidence?tab=deployments'],
     ])
     expect(
       links
@@ -623,7 +625,9 @@ test.each([
     next.click()
     await app.updateComplete
     await shell.updateComplete
-    expect(window.location.pathname).toBe(next.getAttribute('href'))
+    expect(window.location.pathname + window.location.search).toBe(
+      next.getAttribute('href'),
+    )
   },
 )
 

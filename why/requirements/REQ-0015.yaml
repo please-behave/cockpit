@@ -24,7 +24,7 @@ description: >-
   surface, in this order: Overview, the logo labeled "Please Behave Overview",
   which opens the overview at /overview; "Repositories"; "Policies", which opens the
   organizations list at /policies; "Rules"; "Evidence", which opens the
-  attestation list at /attestations; and "Reports" of REQ-0052. At desktop
+  Evidence page of REQ-0077 at /evidence; and "Reports" of REQ-0052. At desktop
   widths and default zoom the header is at most 3rem high. The logo is at
   least 32 CSS pixels high.
   The segments and header actions stay on one row at 320 CSS pixels and above.
@@ -50,8 +50,8 @@ description: >-
   is current on the overview. Repositories is current on the list, the
   repository page and the local checks page. Policies is current on the organizations list
   and the organization policies page. Rules is current on the rules list, the
-  rule page and the Rule Set page. Evidence is current on the attestation list
-  and page, the release list and page, the deployment list and the commit page,
+  rule page and the Rule Set page. Evidence is current on every tab of the
+  Evidence page, the attestation page, the release list and page, the deployment list and the commit page,
   wherever the viewer came from. Reports is current on the catalog and the
   report pages.
   Hover slightly darkens the segment surface and adds a thin outline. Keyboard
@@ -59,9 +59,8 @@ description: >-
   organizations, attestations, releases, deployments and rules views is hidden visually but remains exposed
   to assistive technology and receives focus after navigation; detail pages show
   their headline.
-  On the attestation, release and deployment lists the toolbar row starts with
-  a navigation named "Evidence" with the links "Attestations", "Releases" and
-  "Deployments" to these lists; the current one exposes aria-current="page" and
+  On the Evidence page the toolbar row starts with a navigation named
+  "Evidence" with the links "Runs", "Releases" and "Deployments" to its tabs; the current one exposes aria-current="page" and
   is marked by semibold text and a line beneath it. Its links follow the focus,
   contrast and target rules of the header and stay free of underlines. It
   shares the toolbar row with the refresh status where both fit and takes a

@@ -1484,6 +1484,43 @@ test('pages the generated attestations newest first down to a short last page', 
   expect(respond(`/v1/attestations?${volume}&limit=201`)!.status).toBe(400)
 })
 
+test('filters the attestation list by one rule, its version and result as the ledger does', () => {
+  const detail = body<Attestation>(fixtureTargets.details[0]!)
+  const result = detail.results.find(({ rule }) => rule)!
+  const identity = {
+    rule_source: result.rule!.source,
+    rule_path: result.rule!.path,
+    rule_id: result.rule!.id,
+  }
+  const query = (extra: Record<string, string> = {}) =>
+    `/v1/attestations?${new URLSearchParams({ ...identity, ...extra, limit: '200' })}`
+  const runs = body<Summary[]>(query())
+  expect(runs.map(({ id }) => id)).toContain(detail.id)
+  const matching = body<Summary[]>(
+    query({
+      rule_version: result.rule!.version ?? '',
+      rule_status: result.status,
+    }),
+  )
+  expect(matching.map(({ id }) => id)).toContain(detail.id)
+  expect(matching.length).toBeLessThanOrEqual(runs.length)
+  for (const id of matching.map((summary) => summary.id)) {
+    expect(
+      body<Attestation>(`/v1/attestations/${id}`).results.some(
+        ({ rule: reported, status }) =>
+          reported?.id === identity.rule_id &&
+          reported.version === result.rule!.version &&
+          status === result.status,
+      ),
+    ).toBe(true)
+  }
+  expect(respond(`/v1/attestations?rule_id=${identity.rule_id}`)!.status).toBe(
+    400,
+  )
+  expect(respond(query({ rule_status: 'LATE' }))!.status).toBe(400)
+  expect(respond(`${query()}&rule_id=${identity.rule_id}`)!.status).toBe(400)
+})
+
 test('pages the generated releases and deployments exactly as the contracts define', () => {
   const latest = walk<ReleaseSummary>(
     '/v1/releases/latest',

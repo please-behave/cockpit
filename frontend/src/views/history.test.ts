@@ -6,6 +6,7 @@ import type { FilterBar } from '../components/pb-filter-bar'
 import type { ErrorState } from '../components/pb-error-state'
 import type { StatusPill } from '../components/pb-status-pill'
 import type { RelativeTime } from '../components/pb-relative-time'
+import type { Presets } from '../components/pb-presets'
 import { HistoryView } from './history'
 
 vi.mock(import('../api/client'), async (original) => ({
@@ -137,7 +138,7 @@ test('loads the first page of 100, shows the loading state and the heading', asy
   const root = view.shadowRoot!
   expect(root.querySelector('[role=status]')?.textContent).toBe('Loading…')
   expect(root.activeElement).toBe(root.querySelector('h1'))
-  expect(document.title).toBe('Attestations | Please Behave')
+  expect(document.title).toBe('Runs | Please Behave')
   expect(page).toHaveBeenCalledWith({ limit: 100 }, expect.any(AbortSignal))
 
   complete(range(1, 100))
@@ -157,21 +158,19 @@ test('shows one row per attestation with its columns, links and tooltips', async
   page.mockResolvedValue([report, summary(2, 'gitlab.com/acme/other')])
   const view = await mount()
   const root = await tableRoot(view)
-  expect(root.querySelector('caption.assistive')?.textContent).toBe(
-    'Attestations',
-  )
+  expect(root.querySelector('caption.assistive')?.textContent).toBe('Runs')
   expect(
     [...root.querySelectorAll('thead th')].map((cell) =>
       cell.textContent?.trim(),
     ),
   ).toEqual([
-    'Reported',
-    'Commit',
+    'Time',
     'Repository',
-    'Overall',
-    'Execution point',
-    'Sender',
-    'Context',
+    'Commit',
+    'Checkpoint',
+    'Variant',
+    'Result',
+    'Reported by',
   ])
   expect(
     [...root.querySelectorAll('thead th')].map((cell) => cell.className),
@@ -257,7 +256,11 @@ test('shows linked and unlinked hook runs separately and prefers a reported comm
   const [linked, unlinked, check] = [...root.querySelectorAll('tbody tr')]
   const cells = (row: Element | undefined) =>
     [...row!.querySelectorAll('td')].map((cell) => cell.textContent?.trim())
-  expect(cells(linked).slice(4, 6)).toEqual([
+  const pointAndSender = (row: Element | undefined) => {
+    const values = cells(row)
+    return [values[3], values[6]]
+  }
+  expect(pointAndSender(linked)).toEqual([
     'pre-commit',
     `workstation/${markup}`,
   ])
@@ -266,9 +269,9 @@ test('shows linked and unlinked hook runs separately and prefers a reported comm
     'commit',
     linkedCommit,
   )
-  expect(cells(unlinked)[1]).toBe('')
+  expect(cells(unlinked)[2]).toBe('')
   expect(unlinked!.querySelector('pb-commit-link')).toBeNull()
-  expect(cells(check).slice(4, 6)).toEqual(['check', 'sender'])
+  expect(pointAndSender(check)).toEqual(['check', 'sender'])
   expect(check!.querySelector('pb-commit-link')).toHaveProperty(
     'commit',
     commit,
@@ -281,7 +284,7 @@ test('has an explicit empty state without table and sentinel', async () => {
   const view = await mount()
   const root = view.shadowRoot!
   expect(root.querySelector('pb-empty-state')!.getAttribute('message')).toBe(
-    'No attestations have been reported yet.',
+    'No runs have been reported yet.',
   )
   expect(root.querySelector('pb-data-table, .sentinel')).toBeNull()
 })
@@ -298,7 +301,7 @@ test('loads follow-up pages with the cursor until a short page ends the list', a
     rootMargin: `0px 0px ${window.innerHeight}px`,
   })
   expect(observers[0]!.observed.has(sentinel(view))).toBe(true)
-  expect(announcement(view)).toBe('100 attestations loaded.')
+  expect(announcement(view)).toBe('100 runs loaded.')
   const lastOfFirst = 'id-0901'
   expect(page.mock.calls).toHaveLength(1)
 
@@ -311,7 +314,7 @@ test('loads follow-up pages with the cursor until a short page ends the list', a
     expect.any(AbortSignal),
   )
   expect(await rowCount(view)).toBe(200)
-  expect(announcement(view)).toBe('200 attestations loaded.')
+  expect(announcement(view)).toBe('200 runs loaded.')
 
   page.mockResolvedValueOnce([summary(800), summary(799)])
   await reach(view)
@@ -326,7 +329,7 @@ test('loads follow-up pages with the cursor until a short page ends the list', a
   expect(
     view.shadowRoot!.querySelector('[role=status]:not(.assistive)'),
   ).toBeNull()
-  expect(announcement(view)).toBe('All 202 attestations loaded.')
+  expect(announcement(view)).toBe('All 202 runs loaded.')
 
   observers[0]!.reach()
   await view.updateComplete
@@ -337,7 +340,7 @@ test('loads follow-up pages with the cursor until a short page ends the list', a
   const header = (await tableRoot(view)).querySelector('thead')!
   expect(header.querySelector('button')).toBeNull()
   const sorted = header.querySelector('[aria-sort="descending"]')!
-  expect(sorted.textContent?.trim()).toBe('Reported')
+  expect(sorted.textContent?.trim()).toBe('Time')
   expect(sorted.querySelector('pb-icon')?.getAttribute('name')).toBe(
     'sort-descending',
   )
@@ -353,7 +356,7 @@ test('announces a short first page as the end without a visible message', async 
   expect(
     view.shadowRoot!.querySelector('[role=status]:not(.assistive)'),
   ).toBeNull()
-  expect(announcement(view)).toBe('All 1 attestation loaded.')
+  expect(announcement(view)).toBe('All 1 run loaded.')
   observers[0]!.reach()
   await view.updateComplete
   expect(page).toHaveBeenCalledTimes(1)
@@ -391,7 +394,7 @@ test('stops when a full page adds no new row instead of asking for it again', as
   page.mockResolvedValueOnce(firstPage)
   await reach(view)
   expect(await rowCount(view)).toBe(100)
-  expect(announcement(view)).toBe('All 100 attestations loaded.')
+  expect(announcement(view)).toBe('All 100 runs loaded.')
   observers[0]!.reach()
   await view.updateComplete
   expect(page).toHaveBeenCalledTimes(2)
@@ -414,7 +417,7 @@ test('loads one page at a time and checks the sentinel again after each page', a
     expect(
       view.shadowRoot!.querySelector('[role=status]:not(.assistive)')
         ?.textContent,
-    ).toBe('Loading older attestations…'),
+    ).toBe('Loading older runs…'),
   )
   observers[0]!.reach()
   expect(page).toHaveBeenCalledTimes(2)
@@ -423,7 +426,7 @@ test('loads one page at a time and checks the sentinel again after each page', a
 
   complete([summary(800)])
   await vi.waitFor(() =>
-    expect(announcement(view)).toBe('All 101 attestations loaded.'),
+    expect(announcement(view)).toBe('All 101 runs loaded.'),
   )
   expect(await rowCount(view)).toBe(rows + 1)
   expect(observers[0]!.observed.has(sentinel(view))).toBe(true)
@@ -442,7 +445,7 @@ test('keeps loaded rows on a failed later page, offers an inline retry and conti
   )
   const error = view.shadowRoot!.querySelector<ErrorState>('pb-error-state')!
   await error.updateComplete
-  expect(error.heading).toBe('Older attestations unavailable')
+  expect(error.heading).toBe('Older runs unavailable')
   expect(await rowCount(view)).toBe(100)
   expect(
     view.shadowRoot!.querySelector('[role=status]:not(.assistive)'),
@@ -456,7 +459,7 @@ test('keeps loaded rows on a failed later page, offers an inline retry and conti
   page.mockResolvedValueOnce([summary(800)])
   error.shadowRoot!.querySelector('button')!.click()
   await vi.waitFor(() =>
-    expect(announcement(view)).toBe('All 101 attestations loaded.'),
+    expect(announcement(view)).toBe('All 101 runs loaded.'),
   )
   expect(view.shadowRoot!.querySelector('pb-error-state')).toBeNull()
   expect(await rowCount(view)).toBe(101)
@@ -540,7 +543,7 @@ test('a refresh page without a loaded entry replaces the list', async () => {
   view.refresh()
   await vi.waitFor(() => expect(hrefs(view)[0]).toBe('/attestations/id-0001'))
   expect(hrefs(view)).toHaveLength(100)
-  expect(announcement(view)).toBe('100 attestations loaded.')
+  expect(announcement(view)).toBe('100 runs loaded.')
 })
 
 // @verifies REQ-0022.
@@ -576,7 +579,7 @@ test('sends the filters of the address to the ledger and keeps them for later pa
   page.mockResolvedValueOnce(range(101, 100)).mockResolvedValue([])
   const view = new HistoryView()
   view.search =
-    '?q=widget&sender=ci&sender=bot&point=deploy&context=JDK+21&overall=FAIL&repository=github.com%2Facme%2Fwidget'
+    '?q=widget&reported-by=ci&reported-by=bot&checkpoint=deploy&variant=JDK+21&result=FAIL&repository=github.com%2Facme%2Fwidget'
   document.body.append(view)
   await vi.waitFor(() => expect(observers.length).toBeGreaterThan(0))
   const filters = {
@@ -628,26 +631,26 @@ test('reads again from the first page when the filter changes and drops stale pa
   await vi.waitFor(() => expect(stale).toBeDefined())
 
   page.mockResolvedValueOnce([summary(500)])
-  view.search = '?overall=PASS'
+  view.search = '?result=PASS'
   await vi.waitFor(() => expect(rowCount(view)).resolves.toBe(1))
   expect(stale.aborted).toBe(true)
   expect(page).toHaveBeenLastCalledWith(
     { overall: ['PASS'], limit: 100 },
     expect.any(AbortSignal),
   )
-  expect(announcement(view)).toBe('All 1 attestation loaded.')
+  expect(announcement(view)).toBe('All 1 run loaded.')
 })
 
 // @verifies REQ-0021.
 test('shows an empty state for a filter without matches and keeps the filter bar', async () => {
   page.mockResolvedValue([])
   const view = new HistoryView()
-  view.search = '?sender=nobody'
+  view.search = '?reported-by=nobody'
   document.body.append(view)
   await vi.waitFor(() =>
     expect(
       view.shadowRoot!.querySelector('pb-empty-state')?.getAttribute('heading'),
-    ).toBe('No matching attestations'),
+    ).toBe('No matching runs'),
   )
   expect(filterBar(view)).not.toBeNull()
 })
@@ -661,22 +664,24 @@ test('declares the filter keys and suggests senders and execution points of the 
   const view = await mount()
   const { fields } = filterBar(view)
   expect(fields.map(({ key }) => key)).toEqual([
-    'overall',
-    'point',
-    'sender',
-    'context',
+    'result',
+    'checkpoint',
+    'reported-by',
+    'variant',
     'repository',
   ])
-  expect(fields.find(({ key }) => key === 'overall')?.fixed).toEqual([
-    'ERROR',
-    'FAIL',
-    'PASS',
+  const result = fields.find(({ key }) => key === 'result')
+  expect(result?.fixed).toEqual(['FAIL', 'ERROR', 'PASS'])
+  expect(result?.fixed?.map((value) => result.label!(value))).toEqual([
+    'Failed',
+    'Could not run',
+    'Passed',
   ])
-  expect(fields.find(({ key }) => key === 'point')?.values).toEqual([
+  expect(fields.find(({ key }) => key === 'checkpoint')?.values).toEqual([
     'build',
     'deploy',
   ])
-  expect(fields.find(({ key }) => key === 'sender')?.values).toEqual([
+  expect(fields.find(({ key }) => key === 'reported-by')?.values).toEqual([
     'bot',
     'ci',
   ])
@@ -696,10 +701,10 @@ test('adds a filter from a cell and replaces the single repository', async () =>
   ]
   expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
     'Filter by repository: github.com/acme/widget',
-    'Filter by overall: Fail',
-    'Filter by point: deploy',
-    'Filter by point: build',
-    'Filter by sender: ci',
+    'Filter by checkpoint: deploy',
+    'Filter by checkpoint: build',
+    'Filter by result: Failed',
+    'Filter by reported-by: ci',
   ])
   view.search = '?repository=github.com%2Fother%2Frepository'
   await view.updateComplete
@@ -711,7 +716,7 @@ test('adds a filter from a cell and replaces the single repository', async () =>
       history: 'push',
     },
     {
-      search: '?repository=github.com%2Fother%2Frepository&sender=ci',
+      search: '?repository=github.com%2Fother%2Frepository&reported-by=ci',
       history: 'push',
     },
   ])
@@ -730,40 +735,200 @@ test('shows the context as escaped text with its own filter and suggests the loa
   const root = await tableRoot(view)
   const rows = [...root.querySelectorAll('tbody tr')]
   expect(
-    rows.map((row) => row.querySelector('td:last-child')?.textContent?.trim()),
+    rows.map((row) => row.querySelectorAll('td')[4]?.textContent?.trim()),
   ).toEqual(['JDK 21', markup, 'JDK 17', ''])
   expect(root.querySelector('img')).toBeNull()
   expect(
     rows.map((row) =>
       [...row.querySelectorAll('button.filter-cell')]
         .map((button) => button.getAttribute('aria-label'))
-        .filter((label) => label?.startsWith('Filter by context')),
+        .filter((label) => label?.startsWith('Filter by variant')),
     ),
   ).toEqual([
-    ['Filter by context: JDK 21'],
-    [`Filter by context: ${markup}`],
-    ['Filter by context: JDK 17'],
+    ['Filter by variant: JDK 21'],
+    [`Filter by variant: ${markup}`],
+    ['Filter by variant: JDK 17'],
     [],
   ])
   expect(
-    filterBar(view).fields.find(({ key }) => key === 'context')?.values,
+    filterBar(view).fields.find(({ key }) => key === 'variant')?.values,
   ).toEqual([markup, 'JDK 17', 'JDK 21'])
   const changes = listen(view)
   rows[0]!
     .querySelector<HTMLButtonElement>(
-      'button[aria-label="Filter by context: JDK 21"]',
+      'button[aria-label="Filter by variant: JDK 21"]',
     )!
     .click()
-  expect(changes).toEqual([{ search: '?context=JDK+21', history: 'push' }])
+  expect(changes).toEqual([{ search: '?variant=JDK+21', history: 'push' }])
 })
 
 // @verifies REQ-0021.
 test('bounds each repeatable filter to the ledger limit of ten values', async () => {
   page.mockResolvedValue([])
   const view = new HistoryView()
-  view.search = `?${Array.from({ length: 12 }, (_, index) => `sender=s${index}`).join('&')}`
+  view.search = `?${Array.from({ length: 12 }, (_, index) => `reported-by=s${index}`).join('&')}`
   document.body.append(view)
   await vi.waitFor(() => expect(page).toHaveBeenCalled())
   const [{ sender }] = page.mock.lastCall!
   expect(sender).toEqual(Array.from({ length: 10 }, (_, i) => `s${i + 2}`))
+})
+
+const verdict = (view: HistoryView) =>
+  view
+    .shadowRoot!.querySelector('#verdict')
+    ?.textContent?.replaceAll('\u00a0', ' ')
+
+// @verifies REQ-0021.
+test.each([
+  [
+    'the newest loaded runs while older ones remain',
+    '',
+    range(1, 100),
+    'The newest 100 runs: 50 failed, 0 could not run.',
+  ],
+  [
+    'every run of a filtered repository once all are loaded',
+    '?repository=github.com%2Facme%2Fwidget&reported-by=sender',
+    [summary(1), { ...summary(2), overall: 'ERROR' }, summary(4)],
+    'All 3 runs of github.com/acme/widget that match: 1 failed, 1 could not run.',
+  ],
+  [
+    'the only run, which passed',
+    '?result=PASS',
+    [summary(2)],
+    'The only run that matches: it passed.',
+  ],
+  [
+    'runs that all passed',
+    '',
+    [summary(2), summary(4)],
+    'All 2 runs: every one passed.',
+  ],
+  [
+    'no run for a filter',
+    `?${new URLSearchParams({ rule_source: '', rule_path: '', rule_id: 'local' })}`,
+    [],
+    'No run matches these filters.',
+  ],
+  ['no run at all', '', [], 'No run has been reported yet.'],
+] as const)(
+  'words the verdict for %s and counts only what is loaded',
+  async (_, search, runs, sentence) => {
+    page.mockResolvedValue([...runs])
+    const view = new HistoryView()
+    view.search = search
+    document.body.append(view)
+    await vi.waitFor(() => expect(verdict(view)).toBe(sentence))
+  },
+)
+
+// @verifies REQ-0021.
+test('shows the verdict of the loaded page with the repository filter', async () => {
+  page.mockResolvedValue([summary(1), summary(2)])
+  const view = new HistoryView()
+  view.search = '?repository=github.com%2Facme%2Fwidget'
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(verdict(view)).toBe(
+      'All 2 runs of github.com/acme/widget: 1 failed, 0 could not run.',
+    ),
+  )
+})
+
+// @verifies REQ-0021, REQ-0036.
+test('offers the result presets without counts, keeping every other parameter', async () => {
+  page.mockResolvedValue([])
+  const view = new HistoryView()
+  view.search = '?repository=a&result=ERROR'
+  document.body.append(view)
+  await vi.waitFor(() => expect(page).toHaveBeenCalled())
+  await view.updateComplete
+  const presets = view.shadowRoot!.querySelector<Presets>('pb-presets')!
+  expect(
+    presets.items.map(({ label, href, count, current }) => ({
+      label,
+      href,
+      count,
+      current,
+    })),
+  ).toEqual([
+    {
+      label: 'All',
+      href: '/evidence?repository=a',
+      count: undefined,
+      current: false,
+    },
+    {
+      label: 'Failed',
+      href: '/evidence?repository=a&result=FAIL',
+      count: undefined,
+      current: false,
+    },
+    {
+      label: 'Could not run',
+      href: '/evidence?repository=a&result=ERROR',
+      count: undefined,
+      current: true,
+    },
+    {
+      label: 'Passed',
+      href: '/evidence?repository=a&result=PASS',
+      count: undefined,
+      current: false,
+    },
+  ])
+  await presets.updateComplete
+  expect(presets.shadowRoot!.querySelector('.count')).toBeNull()
+})
+
+const licenseRule = {
+  rule_source: 'github.com/acme/rules',
+  rule_path: 'checks/license',
+  rule_id: 'license-file',
+}
+
+// @verifies REQ-0021.
+test('passes one rule with its version and result to the ledger and shows it as one removable chip', async () => {
+  page.mockResolvedValue([])
+  const view = new HistoryView()
+  view.search = `?${new URLSearchParams({ ...licenseRule, rule_version: '2.0', rule_status: 'FAIL', repository: 'a' })}`
+  document.body.append(view)
+  await vi.waitFor(() => expect(page).toHaveBeenCalled())
+  expect(page).toHaveBeenLastCalledWith(
+    {
+      ...licenseRule,
+      rule_version: '2.0',
+      rule_status: 'FAIL',
+      repository: 'a',
+      limit: 100,
+    },
+    expect.any(AbortSignal),
+  )
+  await vi.waitFor(() =>
+    expect(
+      view.shadowRoot!.querySelector('pb-empty-state')?.getAttribute('heading'),
+    ).toBe('No matching runs'),
+  )
+  const chip = view.shadowRoot!.querySelector('.rule-chip')!
+  expect(chip.querySelector('span')?.textContent).toBe(
+    'Rule license-file 2.0: Failed',
+  )
+  const changes = listen(view)
+  chip.querySelector('button')!.click()
+  expect(changes).toEqual([{ search: '?repository=a', history: 'push' }])
+})
+
+// @verifies REQ-0021.
+test.each([
+  ['without the source', { rule_path: 'p', rule_id: 'x' }],
+  ['without an identifier', { rule_source: '', rule_path: '', rule_id: '' }],
+])('ignores a rule %s', async (_, params) => {
+  page.mockResolvedValue([])
+  const view = new HistoryView()
+  view.search = `?${new URLSearchParams(params)}`
+  document.body.append(view)
+  await vi.waitFor(() => expect(page).toHaveBeenCalled())
+  expect(page).toHaveBeenLastCalledWith({ limit: 100 }, expect.any(AbortSignal))
+  await view.updateComplete
+  expect(view.shadowRoot!.querySelector('.rule-chip')).toBeNull()
 })

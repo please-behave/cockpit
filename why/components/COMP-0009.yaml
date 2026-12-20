@@ -29,6 +29,7 @@ files:
   - frontend/src/views/commit-pushes.ts
   - frontend/src/views/commit.ts
   - frontend/src/views/detail.ts
+  - frontend/src/views/evidence-address.ts
   - frontend/src/views/history.ts
   - frontend/src/views/overview.ts
   - frontend/src/views/overview-verdict.ts
@@ -52,6 +53,7 @@ requirements:
   - REQ-0020
   - REQ-0021
   - REQ-0022
+  - REQ-0077
   - REQ-0024
   - REQ-0027
   - REQ-0037

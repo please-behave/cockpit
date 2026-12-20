@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { evidencePath, ruleRunsPath } from './evidence-address'
 import {
   followHistoryBack,
   policiesPath,
@@ -21,7 +22,20 @@ afterEach(() => {
 
 test('recognizes the overview, history, detail, malformed identifier and unknown pages', () => {
   expect(routeFor('/overview')).toEqual({ view: 'overview', search: '' })
-  expect(routeFor('/attestations')).toEqual({ view: 'history', search: '' })
+  expect(routeFor('/evidence')).toEqual({ view: 'history', search: '' })
+  expect(routeFor('/evidence?tab=releases&q=x')).toEqual({
+    view: 'releases',
+    search: '?q=x',
+  })
+  expect(routeFor('/evidence?tab=deployments')).toEqual({
+    view: 'deployments',
+    search: '',
+  })
+  expect(routeFor('/evidence?tab=runs')).toEqual({ view: 'not-found' })
+  expect(routeFor('/evidence?tab=releases&tab=releases')).toEqual({
+    view: 'not-found',
+  })
+  expect(routeFor('/evidence/')).toEqual({ view: 'not-found' })
   expect(routeFor('/attestations/')).toEqual({ view: 'not-found' })
   expect(routeFor('/attestations/%7B123%7D')).toEqual({
     view: 'detail',
@@ -217,10 +231,10 @@ test('keeps the commit and rule pages as stable link targets', () => {
 
 // @verifies REQ-0010, REQ-0037.
 test.each([
-  ['/attestations', commit, { commitFrom: '/attestations' }],
+  ['/evidence', commit, { commitFrom: '/evidence' }],
   ['/attestations/id', commit, { commitFrom: '/attestations/id' }],
   [repository, commit, { commitFrom: repository }],
-  ['/attestations', '/attestations/id', 'history'],
+  ['/evidence', '/attestations/id', 'history'],
 ] as const)(
   'records the origin when going from %s to %s and keeps it across a reload',
   (start, target, origin) => {
@@ -385,9 +399,9 @@ test('reads every view without the scope parameters', () => {
     version: null,
     query: '?source=s&path=p&id=r',
   })
-  expect(routeFor('/attestations?sender=x&org=a&mine=1')).toEqual({
+  expect(routeFor('/evidence?reported-by=x&org=a&mine=1')).toEqual({
     view: 'history',
-    search: '?sender=x',
+    search: '?reported-by=x',
   })
   expect(routeFor('/overview?org=a&mine=1')).toEqual({
     view: 'overview',
@@ -416,13 +430,13 @@ test.each([
 test('keeps the scope when a view changes its filters and writes it on request', () => {
   const navigate = vi.fn()
   const router = new Router(document.body, navigate)
-  window.history.replaceState(null, '', '/attestations?org=acme&mine=1')
+  window.history.replaceState(null, '', '/evidence?org=acme&mine=1')
   const length = window.history.length
-  router.changeFilters({ search: '?sender=x', history: 'replace' })
-  expect(window.location.search).toBe('?sender=x&org=acme&mine=1')
+  router.changeFilters({ search: '?reported-by=x', history: 'replace' })
+  expect(window.location.search).toBe('?reported-by=x&org=acme&mine=1')
   expect(window.history.length).toBe(length)
   router.changeScope({ scope: { mine: false }, history: 'push' })
-  expect(window.location.search).toBe('?sender=x&mine=0')
+  expect(window.location.search).toBe('?reported-by=x&mine=0')
   expect(window.history.length).toBe(length + 1)
 })
 
@@ -686,4 +700,50 @@ test.each([
   expect(
     window.location.pathname + window.location.search + window.location.hash,
   ).toBe(replaced)
+})
+
+// @verifies REQ-0077.
+test('keeps the tab of the Evidence page when a list changes its filters', () => {
+  const router = new Router(document.body, vi.fn())
+  window.history.replaceState(null, '', '/evidence?tab=releases&org=acme')
+  router.changeFilters({ search: '?q=x', history: 'replace' })
+  expect(window.location.search).toBe('?tab=releases&q=x&org=acme')
+  expect(routeFor(window.location.pathname + window.location.search)).toEqual({
+    view: 'releases',
+    search: '?q=x',
+  })
+})
+
+// @verifies REQ-0063, REQ-0077.
+test.each([
+  ['/attestations', '/evidence'],
+  [
+    '/attestations?overall=FAIL&overall=ERROR&point=pre-push&context=JDK+21&sender=ci&repository=a&q=w&org=acme',
+    '/evidence?result=FAIL&result=ERROR&checkpoint=pre-push&variant=JDK+21&reported-by=ci&repository=a&q=w&org=acme',
+  ],
+])(
+  'replaces the former run list %s by %s without a history entry',
+  (from, to) => {
+    window.history.replaceState(null, '', from)
+    const navigate = vi.fn()
+    const length = window.history.length
+    const router = new Router(document.createElement('div'), navigate)
+    router.connect()
+    router.disconnect()
+    expect(window.location.pathname + window.location.search).toBe(to)
+    expect(navigate).toHaveBeenLastCalledWith(to, undefined, false)
+    expect(window.history.length).toBe(length)
+  },
+)
+
+// @verifies REQ-0076, REQ-0077.
+test('addresses the runs of a rule, its version, result and repository', () => {
+  const version = { source: 's', path: 'p', id: 'r', version: '1.0' }
+  expect(ruleRunsPath({ source: '', path: '', id: 'local' })).toBe(
+    '/evidence?rule_source=&rule_path=&rule_id=local',
+  )
+  expect(ruleRunsPath(version, { status: 'FAIL', repository: 'a/b' })).toBe(
+    '/evidence?rule_source=s&rule_path=p&rule_id=r&rule_version=1.0&rule_status=FAIL&repository=a%2Fb',
+  )
+  expect(evidencePath('deployments')).toBe('/evidence?tab=deployments')
 })

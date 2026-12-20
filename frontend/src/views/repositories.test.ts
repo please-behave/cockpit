@@ -579,7 +579,7 @@ test.each(['', '?preview=dashboard-clear', '?org=acme'])(
       params.delete('q')
       params.delete('mon')
       const opened = await listed(`?${params}`, overview)
-      expect(opened.names()).toHaveLength(item.count)
+      expect(opened.names()).toHaveLength(item.count ?? Number.NaN)
       opened.view.remove()
     }
     if (address === '?preview=dashboard-clear') {

@@ -7,6 +7,7 @@ import type { RuleSetChip } from '../components/pb-rule-set-chip'
 import type { Tooltip } from '../components/pb-tooltip'
 import type { RuleView } from './rule'
 import type { RulesView } from './rules'
+import { ruleRunsPath } from './evidence-address'
 
 const identity = {
   source: 'github.com/team/catalog+more',
@@ -1095,14 +1096,14 @@ test('shows where the version fails per repository with its latest failing run',
       '3',
       '0',
       expect.any(String),
-      'Failed run',
+      'Newest · All failed',
     ],
     [
       expect.stringContaining('gadget'),
       '0',
       '1',
       expect.any(String),
-      'Run that could not run the rule',
+      'Newest · All that could not run',
     ],
   ])
   const sum = (column: number) =>
@@ -1117,11 +1118,39 @@ test('shows where the version fails per repository with its latest failing run',
     'pb-data-table[name="rule-repositories"]',
   )!
   const runs = [...table.shadowRoot!.querySelectorAll('tbody tr')].map((row) =>
-    row.querySelector('td:last-child a')?.getAttribute('href'),
+    [...row.querySelectorAll('td:last-child a')].map((link) =>
+      link.getAttribute('href'),
+    ),
   )
+  const version = { ...identity, version: '1.10' }
   expect(runs).toEqual([
-    `/attestations/${failedRun}`,
-    `/attestations/${erroredRun}`,
+    [
+      `/attestations/${failedRun}`,
+      ruleRunsPath(version, {
+        status: 'FAIL',
+        repository: 'github.com/acme/widget',
+      }),
+    ],
+    [
+      `/attestations/${erroredRun}`,
+      ruleRunsPath(version, {
+        status: 'ERROR',
+        repository: 'github.com/acme/gadget',
+      }),
+    ],
+  ])
+  const where = root.querySelector('section[aria-labelledby="where"]')!
+  expect(
+    [...where.querySelectorAll(':scope > p a')].map((link) => [
+      link.textContent,
+      link.getAttribute('href'),
+    ]),
+  ).toEqual([
+    ['All runs with this rule', ruleRunsPath(identity)],
+    [
+      'Runs in which version 1.10 failed',
+      ruleRunsPath(version, { status: 'FAIL' }),
+    ],
   ])
   expect(whereOf(root)).not.toContain('Shown are')
   expect(whereOf(root)).not.toContain('organization')

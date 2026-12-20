@@ -14,6 +14,10 @@ description: >-
   /organizations/policies?platform=<platform>&host=<host>&owner=<owner>, leads
   without a history entry to /policies/<owner> with that platform and host and
   keeps its other parameters.
+  The former run list /attestations leads without a history entry to the
+  Evidence page of REQ-0077 and keeps every parameter, the former filter keys
+  overall, point, context and sender renamed to result, checkpoint, variant
+  and reported-by.
   The report addresses /reports/point-in-time?repository=<name>&date=<day> and
   /reports/compliance with the scope of one repository and a valid period lead
   without a history entry to the repository page as of that day (REQ-0071),

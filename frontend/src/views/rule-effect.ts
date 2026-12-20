@@ -18,6 +18,7 @@ import { counted } from '../line-breaks'
 import type { PeriodDays } from '../period'
 import { scoped } from '../scope'
 import { percent } from './report-format'
+import { ruleRunsPath } from './evidence-address'
 import { identityKey, type RuleReads, ruleNumbers } from './rule-numbers'
 import { checkpointName } from './repository-sections'
 
@@ -409,24 +410,30 @@ const repositoryColumns: DataTableColumn[] = [
     share: 20,
     overflow: 'wrap',
   },
-  { key: 'run', label: 'Latest failing run', share: 26, overflow: 'wrap' },
+  { key: 'run', label: 'Failing runs', share: 26, overflow: 'wrap' },
 ]
 
-/** The newest run in which the rule failed, or could not run when it never failed there. */
-function latestRun({
-  failed_attestation,
-  errored_attestation,
-}: RuleFailureEntry) {
+/**
+ * The newest run in which the version failed, or could not run when it never failed there, and the
+ * list of every such run of the repository.
+ */
+function failingRuns(entry: RuleFailureEntry, version: Version) {
+  const { failed_attestation, errored_attestation, repository } = entry
   const id = failed_attestation ?? errored_attestation
-  if (id === null) {
-    return 'Not reported'
-  }
-  return html`<a data-route href=${scoped(`/attestations/${encodeURIComponent(id)}`)}>${
-    failed_attestation ? 'Failed run' : 'Run that could not run the rule'
+  const status = failed_attestation ? 'FAIL' : 'ERROR'
+  const all = html`<a data-route href=${scoped(ruleRunsPath(version, { status, repository }))}>${
+    status === 'FAIL' ? 'All failed' : 'All that could not run'
   }</a>`
+  if (id === null) {
+    return all
+  }
+  return html`<a data-route href=${scoped(`/attestations/${encodeURIComponent(id)}`)}>Newest</a> · ${all}`
 }
 
-function repositoryRow(entry: RuleFailureEntry): DataTableRow {
+function repositoryRow(
+  entry: RuleFailureEntry,
+  version: Version,
+): DataTableRow {
   return {
     key: entry.repository,
     cells: [
@@ -434,7 +441,7 @@ function repositoryRow(entry: RuleFailureEntry): DataTableRow {
       formatValue(entry.failures - entry.errors),
       formatValue(entry.errors),
       reportDateMarkup(entry.last_failure_at.slice(0, 10)),
-      latestRun(entry),
+      failingRuns(entry, version),
     ],
   }
 }
@@ -443,9 +450,12 @@ function repositoryRow(entry: RuleFailureEntry): DataTableRow {
 export function whereItFailsBlock(
   failures: ReadState<RuleFailures>,
   period: PeriodDays,
+  version: Version,
 ) {
+  const runs = html`<p><a data-route href=${scoped(ruleRunsPath({ source: version.source, path: version.path, id: version.id }))}>All runs with this rule</a>
+    · <a data-route href=${scoped(ruleRunsPath(version, { status: 'FAIL' }))}>Runs in which version ${version.version} failed</a></p>`
   if (failures.kind !== 'loaded') {
-    return html`<p class="muted">${
+    return html`${runs}<p class="muted">${
       failures.kind === 'failed'
         ? 'Where this version fails could not be read.'
         : 'Loading…'
@@ -453,12 +463,13 @@ export function whereItFailsBlock(
   }
   const { entries, total } = failures.value
   if (entries.length === 0) {
-    return html`<p>It did not fail in any repository you can see in the last
+    return html`${runs}<p>It did not fail in any repository you can see in the last
       ${counted(period, 'days')}.</p>`
   }
   const repositories = (count: number) =>
     counted(formatValue(count), count === 1 ? 'repository' : 'repositories')
   return html`
+    ${runs}
     <p class="muted">The repositories in which it failed or could not run in
       this period, those with the most failures first.${
         total > entries.length
@@ -466,7 +477,7 @@ export function whereItFailsBlock(
           : ''
       }</p>
     <pb-data-table label="Failures by repository" name="rule-repositories" hide-caption
-      .columns=${repositoryColumns} .rows=${entries.map(repositoryRow)}
+      .columns=${repositoryColumns} .rows=${entries.map((entry) => repositoryRow(entry, version))}
       row-header-column="0"></pb-data-table>
   `
 }

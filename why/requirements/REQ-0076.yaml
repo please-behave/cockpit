@@ -69,9 +69,13 @@ description: >-
   version failed or could not run, in the ledger's order: Repository (the
   shared repository reference of REQ-0017), Failed (FAIL results: failures
   minus errors), Could not run, Last failed or could not run (the ledger's
-  last failure, which covers both) and Latest failing run, a link to
+  last failure, which covers both) and Failing runs: "Newest", a link to
   the newest run with a FAIL result or, when there is none, to the newest run
-  that could not run the rule. When the ledger names fewer repositories than
+  that could not run the rule, and "All failed" (or "All that could not run"
+  when it never failed there), a link to the Runs tab of REQ-0021 filtered by
+  the version, that result and the repository. Above the block, "All runs
+  with this rule" links the Runs tab filtered by the rule in every version and
+  "Runs in which version <version> failed" by the version and FAIL. When the ledger names fewer repositories than
   failed, a sentence says how many are shown of how many. A version that
   failed nowhere says so in one sentence. When all repositories are shown,
   the Failed and Could not run columns sum to the verdict.

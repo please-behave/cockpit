@@ -607,13 +607,59 @@ export const latest = history
     return !latestKeys.has(key) && latestKeys.add(key)
   })
 
+const ruleIdentityKeys = ['rule_source', 'rule_path', 'rule_id']
+const ruleStatuses = ['PASS', 'FAIL', 'ERROR', 'NOT_RUN', 'WARN']
+
+/** The ledger takes the rule identity whole, version and status only with it, each at most once. */
+function ruleFilterValid(params) {
+  const named = [...ruleIdentityKeys, 'rule_version', 'rule_status'].filter(
+    (key) => params.has(key),
+  )
+  if (named.length === 0) {
+    return true
+  }
+  return (
+    ruleIdentityKeys.every((key) => params.has(key)) &&
+    Boolean(params.get('rule_id')) &&
+    named.every((key) => params.getAll(key).length === 1) &&
+    (!params.has('rule_status') ||
+      ruleStatuses.includes(params.get('rule_status')))
+  )
+}
+
+/** Whether one result of the attestation is of the rule, version and status the query names. */
+function matchesRule(summary, params) {
+  if (!params.has('rule_id')) {
+    return true
+  }
+  const results = details.get(summary.id)?.results ?? []
+  return results.some(
+    ({ rule, id, status }) =>
+      (rule?.source ?? '') === params.get('rule_source') &&
+      (rule?.path ?? '') === params.get('rule_path') &&
+      (rule?.id ?? id) === params.get('rule_id') &&
+      (!params.has('rule_version') ||
+        (rule?.version ?? '') === params.get('rule_version')) &&
+      (!params.has('rule_status') || status === params.get('rule_status')),
+  )
+}
+
 export function attestations(params, entries = history) {
   const limit = limitFrom(params)
   const before = params.get('before')
   const repository = params.get('repository')
-  const single = ['limit', 'before', 'repository', 'preview']
+  const single = [
+    'limit',
+    'before',
+    'repository',
+    'preview',
+    ...ruleIdentityKeys,
+    'rule_version',
+    'rule_status',
+  ]
   if (
     limit === undefined ||
+    !ruleFilterValid(params) ||
     repository === '' ||
     repository?.includes('\0') ||
     (before !== null && !uuidPattern.test(before)) ||
@@ -630,7 +676,8 @@ export function attestations(params, entries = history) {
     (summary) =>
       (before === null || summary.id < before) &&
       (repository === null || summary.repository === repository) &&
-      matchesFilters(summary, params),
+      matchesFilters(summary, params) &&
+      matchesRule(summary, params),
   )
   return json(200, page.slice(0, limit))
 }

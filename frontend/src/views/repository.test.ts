@@ -233,7 +233,7 @@ test.each([
     )!
     expect(seeAll.textContent).toBe('All runs of this repository')
     expect(seeAll.getAttribute('href')).toBe(
-      '/attestations?repository=github.com%2Facme%2Freturn-navigation',
+      '/evidence?repository=github.com%2Facme%2Freturn-navigation',
     )
     expect(
       history!.shadowRoot

@@ -1,3 +1,4 @@
+import { evidenceRoute, replacedRunListAddress } from './evidence-address'
 import type {
   AssignmentFilter,
   ClassFilter,
@@ -378,7 +379,7 @@ export function commitPath(repository: string, commit: string) {
 export const routePatterns = {
   overview: '/overview',
   localChecks: '/local-checks',
-  history: '/attestations',
+  evidence: '/evidence',
   repositories: '/repositories',
   releases: '/releases',
   deployments: '/deployments',
@@ -414,7 +415,6 @@ const searchViews = new Map<
 >([
   [routePatterns.overview, 'overview'],
   [routePatterns.localChecks, 'local-checks'],
-  [routePatterns.history, 'history'],
   [routePatterns.repositories, 'repositories'],
   [routePatterns.releases, 'releases'],
   [routePatterns.deployments, 'deployments'],
@@ -606,6 +606,7 @@ export function routeFor(location: string): Route {
     return { view: searchView, search }
   }
   return (
+    evidenceRoute(path, search) ??
     parameterRoute(path, search) ??
     reportRoute(path, search) ??
     ruleRoute(path, search) ??
@@ -1009,6 +1010,7 @@ function normalizeAddress() {
   const url = new URL(window.location.href)
   if (
     replacedRepositoryAddress(url) ||
+    replacedRunListAddress(url) ||
     replacedPoliciesAddress(url) ||
     replacedReportAddress(url) ||
     replacedOverviewAddress(url) ||
@@ -1053,7 +1055,12 @@ export class Router {
 
   private write(search: string, history: FilterChange['history']) {
     const url = new URL(window.location.href)
-    url.search = search
+    const tab = url.searchParams.get('tab')
+    // A list inside a tab of the Evidence page writes its own query; the tab stays first.
+    url.search =
+      url.pathname === routePatterns.evidence && tab !== null
+        ? `${new URLSearchParams([['tab', tab], ...new URLSearchParams(search)])}`
+        : search
     if (url.href === window.location.href) {
       return
     }

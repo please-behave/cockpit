@@ -514,7 +514,7 @@ export class RuleView extends CockpitView<RuleDetail> {
       </section>
       <section aria-labelledby="where">
         <h2 id="where">Where it fails</h2>
-        ${whereItFailsBlock(this.places.state, this.period)}
+        ${whereItFailsBlock(this.places.state, this.period, selected)}
       </section>
       <section aria-labelledby="why">${ruleKnowledge(selected.knowledge)}</section>
       <section aria-labelledby="definition">

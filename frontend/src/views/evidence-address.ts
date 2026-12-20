@@ -1,0 +1,86 @@
+import type { Route } from './router'
+
+/** The Evidence page, `routePatterns.evidence` of the router. */
+const evidencePage = '/evidence'
+
+/** The tabs of the Evidence page by their value of `tab`; the runs are the tab without it. */
+const evidenceTabs = new Map<
+  string | null,
+  'history' | 'releases' | 'deployments'
+>([
+  [null, 'history'],
+  ['releases', 'releases'],
+  ['deployments', 'deployments'],
+])
+
+/** A tab of the Evidence page; its list reads the query without `tab`, which the router keeps. */
+export function evidenceRoute(path: string, search: string): Route | undefined {
+  if (path !== evidencePage) {
+    return undefined
+  }
+  const params = new URLSearchParams(search)
+  const tabs = params.getAll('tab')
+  const view = tabs.length > 1 ? undefined : evidenceTabs.get(tabs[0] ?? null)
+  if (view === undefined) {
+    return undefined
+  }
+  params.delete('tab')
+  const rest = params.toString()
+  return { view, search: rest ? `?${rest}` : '' }
+}
+
+/** The address of a tab of the Evidence page with the query of its list. */
+export function evidencePath(
+  tab: 'runs' | 'releases' | 'deployments',
+  query?: URLSearchParams,
+) {
+  const params = new URLSearchParams(tab === 'runs' ? {} : { tab })
+  for (const [key, value] of query ?? []) {
+    params.append(key, value)
+  }
+  return params.size > 0 ? `${evidencePage}?${params}` : evidencePage
+}
+
+/** The run list of one rule, optionally of one version, status and repository. */
+export function ruleRunsPath(
+  rule: { source: string; path: string; id: string; version?: string },
+  { status, repository }: { status?: string; repository?: string } = {},
+) {
+  const params = new URLSearchParams({
+    rule_source: rule.source,
+    rule_path: rule.path,
+    rule_id: rule.id,
+  })
+  if (rule.version !== undefined) {
+    params.set('rule_version', rule.version)
+  }
+  if (status !== undefined) {
+    params.set('rule_status', status)
+  }
+  if (repository !== undefined) {
+    params.set('repository', repository)
+  }
+  return evidencePath('runs', params)
+}
+
+/** The filters of the run list before the Evidence page, by the parameter that replaces each. */
+const replacedRunFilters = new Map([
+  ['overall', 'result'],
+  ['point', 'checkpoint'],
+  ['context', 'variant'],
+  ['sender', 'reported-by'],
+])
+
+/** The run list in place of the attestation list of earlier releases, with every filter kept. */
+export function replacedRunListAddress(url: URL): boolean {
+  if (url.pathname !== '/attestations') {
+    return false
+  }
+  const params = new URLSearchParams()
+  for (const [key, value] of url.searchParams) {
+    params.append(replacedRunFilters.get(key) ?? key, value)
+  }
+  url.pathname = evidencePage
+  url.search = params.toString()
+  return true
+}

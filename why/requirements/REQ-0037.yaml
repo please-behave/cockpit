@@ -23,9 +23,9 @@ description: >-
   that was truncated. Without a push record the section is absent. A run with
   neither a reported nor a linked commit has no commit detail link. An unmatched
   pair without push records shows an empty state. There is no separate navigation tab. An origin in
-  the Attestations or repository views keeps its tab active and the return link
+  the Runs tab or the repository views keeps its tab active and the return link
   follows browser history, including after reload. A direct open uses the
-  Attestations tab and returns to the attestations list.
+  Evidence tab and returns to the Runs tab of REQ-0021 with "Back to runs".
 rationale: >-
   Viewers can inspect the evidence for one commit, including local hook runs
   linked to the commit after it was created and the pushes that sent it out.

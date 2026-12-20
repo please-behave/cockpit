@@ -4,6 +4,7 @@ import type {
   HookFrictionReport,
   RuleEffectivenessReport,
   RuleFailures,
+  RuleRunFilter,
 } from './report-types'
 import type { PolicyRegistration } from './policy-types'
 // Browser API v1: why/contracts/browser/.
@@ -715,7 +716,7 @@ export function completedRuleSets(
   return read('/v1/repositories/completed-rule-sets', signal)
 }
 
-export interface PageOptions {
+export interface PageOptions extends RuleRunFilter {
   before?: string
   limit?: number
   repository?: string

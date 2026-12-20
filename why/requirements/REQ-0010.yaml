@@ -45,8 +45,8 @@ description: >-
   has a description. Teasers are plain text and end with an ellipsis when
   shortened. Popups open on hover,
   keyboard focus and tap, stay open while hovered or while focus is inside,
-  and leave the detail links reachable. A link at the top returns to the
-  attestations page when the viewer opened the detail from it. The router keeps that origin in the navigation
+  and leave the detail links reachable. A link at the top, "Back to runs", returns to the
+  Runs tab of REQ-0021 when the viewer opened the detail from it. The router keeps that origin in the navigation
   state of the history entry, so it survives a reload, and the link goes back
   through the browser history like the browser's back button. A directly
   opened detail links to the overview of REQ-0019. An unknown attestation or malformed

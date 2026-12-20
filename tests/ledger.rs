@@ -376,6 +376,8 @@ async fn reads_the_newest_run_per_execution_point_with_the_repository_query() {
     );
 }
 
+const RULE_RUNS: &str = "rule_source=github.com%2Forg%2Frules&rule_path=checks%2Flicense&rule_id=license-file&rule_version=2.0&rule_status=FAIL&repository=org%2Fapp";
+
 #[tokio::test]
 async fn reads_a_page_of_the_list_with_the_given_query() {
     let router = Router::new().route(
@@ -386,10 +388,11 @@ async fn reads_a_page_of_the_list_with_the_given_query() {
                     StatusCode::OK,
                     json!([summary(OTHER_ID, "org/second")]).to_string(),
                 ),
-                Some("limit=1&before=x") => (StatusCode::OK, "[]".to_owned()),
-                Some("sender=ci&sender=bot&overall=FAIL&execution_point=pre-push&q=a+b") => {
-                    (StatusCode::OK, "[]".to_owned())
-                }
+                Some(
+                    "limit=1&before=x"
+                    | "sender=ci&sender=bot&overall=FAIL&execution_point=pre-push&q=a+b"
+                    | RULE_RUNS,
+                ) => (StatusCode::OK, "[]".to_owned()),
                 Some(_) => (StatusCode::BAD_REQUEST, String::new()),
             }
         }),
@@ -416,6 +419,10 @@ async fn reads_a_page_of_the_list_with_the_given_query() {
             )
             .await
             .unwrap(),
+        "[]".as_bytes()
+    );
+    assert_eq!(
+        ledger.list_response("42", Some(RULE_RUNS)).await.unwrap(),
         "[]".as_bytes()
     );
     assert_eq!(

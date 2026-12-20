@@ -40,7 +40,7 @@ const segments: {
   },
   {
     label: 'Evidence',
-    href: '/attestations',
+    href: '/evidence',
     icon: 'evidence',
     views: [
       'history',
@@ -59,11 +59,15 @@ const segments: {
   },
 ]
 
-/** The lists of the Evidence area, which share a navigation in the toolbar row. */
+/** The tabs of the Evidence page, which share a navigation in the toolbar row. */
 const evidenceLists: { label: string; href: string; view: View }[] = [
-  { label: 'Attestations', href: '/attestations', view: 'history' },
-  { label: 'Releases', href: '/releases', view: 'releases' },
-  { label: 'Deployments', href: '/deployments', view: 'deployments' },
+  { label: 'Runs', href: '/evidence', view: 'history' },
+  { label: 'Releases', href: '/evidence?tab=releases', view: 'releases' },
+  {
+    label: 'Deployments',
+    href: '/evidence?tab=deployments',
+    view: 'deployments',
+  },
 ]
 
 export class CockpitAppShell extends LitElement {

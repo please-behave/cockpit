@@ -175,7 +175,7 @@ controls with focus and hover to find popups that repeat visible text. Expand
 an inventory group to see examples and counts for each view. The sheet lists
 expected fixture errors separately from unexpected console messages.
 
-Open `/?preview=volume` (or `/attestations`, `/releases` and `/deployments` with the
+Open `/?preview=volume` (or `/evidence`, `/evidence?tab=releases` and `/evidence?tab=deployments` with the
 same parameter) to review the volume scenario. A seeded generator builds
 1,000 repositories, 20,000 attestations, their releases, deployments across
 several targets and completed Rule Sets in memory on the first request. Most

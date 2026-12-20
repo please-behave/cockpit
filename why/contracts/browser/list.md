@@ -21,9 +21,13 @@ are untrusted text.
 | `execution_point` | Matches attestations whose execution points include the value. Repeatable. |
 | `context` | The exact stored context. Repeatable. |
 | `q` | Text whose whitespace-separated terms must all occur, ignoring case, in the repository or sender. Repeatable. |
+| `rule_source`, `rule_path`, `rule_id` | One rule identity, all three together; source and path may be empty. Only attestations with a result of this rule match. |
+| `rule_version` | With the rule identity: only results of this exact rule version. |
+| `rule_status` | With the rule identity: only results with this status, `PASS`, `FAIL`, `ERROR`, `NOT_RUN` or `WARN`. |
 
 A repeatable parameter given more than once matches any of its values, and
-different parameters must all match. The ledger applies the filters before
+different parameters must all match. A rule parameter without the complete
+rule identity, or given more than once, is an invalid query. The ledger applies the filters before
 the page limit.
 
 Cockpit forwards the query to the ledger unchanged and does not validate it. A

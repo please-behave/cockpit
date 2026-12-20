@@ -110,13 +110,13 @@ export class CommitView extends CockpitView<CommitEvidence> {
   private backLink() {
     const from = this.origin?.commitFrom
     if (!from) {
-      return html`<p><a data-route href=${scoped('/attestations')}>Back to attestations</a></p>`
+      return html`<p><a data-route href=${scoped('/evidence')}>Back to runs</a></p>`
     }
     const { view } = routeFor(from)
     const labels = {
       repository: 'repository',
       detail: 'attestation',
-      history: 'attestations',
+      history: 'runs',
     }
     const label =
       view === 'repository' || view === 'detail' ? labels[view] : labels.history

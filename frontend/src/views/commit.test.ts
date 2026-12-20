@@ -152,8 +152,8 @@ test('shows the reported values as plain text when the repository cannot form a 
 })
 
 test.each([
-  [undefined, '/attestations', 'Back to attestations'],
-  ['/attestations', '/attestations', 'Back to attestations'],
+  [undefined, '/evidence', 'Back to runs'],
+  ['/evidence', '/evidence', 'Back to runs'],
   ['/attestations/run', '/attestations/run', 'Back to attestation'],
   [
     repositoryPath(repository),

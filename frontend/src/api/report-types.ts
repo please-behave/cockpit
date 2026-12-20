@@ -136,6 +136,15 @@ export interface RuleFailureEntry {
   errored_attestation: string | null
 }
 
+/** One rule of the attestation list: source, path and ID together; version and status narrow it (ledger:CON-0004). */
+export interface RuleRunFilter {
+  rule_source?: string
+  rule_path?: string
+  rule_id?: string
+  rule_version?: string
+  rule_status?: string
+}
+
 export interface RuleFailures {
   /** The visible repositories in which the rule ran in the period. */
   repositories: number

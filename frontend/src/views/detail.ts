@@ -188,7 +188,7 @@ export class DetailView extends CockpitView<Detail> {
     if (!this.origin) {
       return html`<p><a data-route href=${scoped('/overview')}>Back to overview</a></p>`
     }
-    return html`<p><a href=${scoped('/attestations')} @click=${followHistoryBack}>Back to attestations</a></p>`
+    return html`<p><a href=${scoped('/evidence')} @click=${followHistoryBack}>Back to runs</a></p>`
   }
 
   private results(detail: Detail) {

@@ -1,55 +1,80 @@
 id: REQ-0021
-name: Attestation History
+name: Runs Tab
 area: attestations
 description: >-
-  The attestations page lists every attestation the ledger holds, one row per
-  attestation, loaded through CON-0003 and shown newest first as the ledger
-  returns them. The columns are Reported, Commit, Repository, Overall,
-  "Execution point", Sender and Context, in that order (why:DEC-0034). Reported
-  comes first because it opens the attestation. The Reported column shows a
-  descending sort indicator and exposes that direction through aria-sort. A
-  row links the relative receipt time to the attestation in that column and
-  offers the exact local time in a popup. The commit cell shows the first
-  seven characters of the commit. The repository is shown as
+  The tab Runs of the Evidence page (REQ-0077) lists every run, the record the
+  ledger calls an attestation, one row per run, loaded through CON-0003 and
+  shown newest first as the ledger returns them. The list is filtered, never
+  sorted. It answers in the order Where, Verdict, presets, filters, list and
+  definition line.
+
+  Verdict: the ledger pages the list and gives no totals, so the sentence of
+  REQ-0067 counts the loaded runs and says so: "The newest 100 runs of
+  <repository> that match: 7 failed, 2 could not run." while older runs remain,
+  "All 12 runs ..." or "The only run ..." once the last page has loaded, "...:
+  every one passed." without a failed run or one that could not run, "No run
+  matches these filters." for a filter without matches and "No run has been
+  reported yet." for an empty ledger. "of <repository>" names the repository
+  filter and "that match" any other filter. The sentence never states a
+  number the ledger did not return, and its numbers are plain text.
+
+  Presets of REQ-0036: All, Failed, Could not run and Passed, each a link to
+  the list with that result and every other parameter kept, without counts,
+  because the ledger gives none; the one matching the result filter is
+  current.
+
+  Filters of REQ-0036 with the keys `result` (Failed, Could not run, Passed
+  for FAIL, ERROR, PASS), `checkpoint`, `variant`, `reported-by` and
+  `repository`. `reported-by` matches the reported sender without the agent,
+  `variant` the exact reported context, and `repository` takes one value,
+  which a further one replaces. Suggestions for checkpoint, reported by and
+  variant come from the loaded pages. The search matches the repository and
+  the sender. The list also takes one rule through the parameters
+  rule_source, rule_path and rule_id of CON-0003, optionally rule_version and
+  rule_status, which it passes on unchanged; the rule is shown as one chip
+  "Rule <id> <version>: <result>" whose button removes all its parameters.
+  Filtering happens in the ledger, so every run counts, not only the loaded
+  ones: the page sends the filters with each read of CON-0003, and a changed
+  filter reads again from the first page. A filter without matches shows an
+  empty state of its own, a ledger without runs an explicit empty state, and
+  a failed first page the ledger-unavailable error with a retry action.
+
+  The columns are Time, Repository, Commit, Checkpoint, Variant, Result and
+  "Reported by", in that order (why:DEC-0034). Time shows a descending sort
+  indicator exposed through aria-sort and links the relative receipt time to
+  the run, with the exact local time in a popup. The repository is shown as
   organization/repository, with the repository segment opening the page of
-  REQ-0033. The repository and overall outcome (REQ-0016) fit without
-  horizontal scrolling at 320 and 640 CSS pixels. The Execution point column
-  shows the one reported execution point. The "Sender" column displays one
+  REQ-0033. The commit cell shows the first seven characters of the reported
+  commit, or else of the ledger's linked commit from CON-0003, following the
+  commit link form of DEC-0011, and is empty when neither is available.
+  Checkpoint shows the one reported execution point. Variant shows the
+  reported context as one escaped plain-text value and stays empty when none
+  was reported. Result is the status of REQ-0016. "Reported by" shows one
   escaped plain-text value, "<sender>/<agent>" when an agent was reported and
-  the sender alone otherwise. The "Context" column displays the reported
-  context as one escaped plain-text value and stays empty when none was
-  reported. The list includes attestations of every execution point, such as
-  the Git-hook points. The commit cell uses the reported commit when present
-  and falls back to the ledger's linked commit from CON-0003. The cell is
-  empty when neither is available. Cells in each row share a baseline.
-  Column headers and outcome labels use semibold weight. Other cell text
-  and links use regular weight.
-  The repository link exposes the canonical value when shortened or clipped.
-  A tooltip and assistive technology
-  expose the full value of a shortened commit. The commit follows the
-  commit link form of DEC-0011. The columns never wrap and long values are
-  truncated. The table scrolls with the page and keeps its column headers
-  visible according to REQ-0018. The visually hidden Attestations caption
-  names both the table and its scroll region for assistive technology. A ledger
-  without attestations has an explicit empty state, and a failed first page
-  shows the ledger-unavailable error with a retry action.
-  The page has an entry in the navigation and refreshes by the rule of
-  REQ-0020.
-  The page uses REQ-0036 with the keys `overall` (the statuses ERROR, FAIL
-  and PASS), `point` (execution point), `sender`, `context` and `repository`. The
-  `sender` key matches the reported sender without the agent, and
-  `repository` takes one value, which a further one replaces. The `context`
-  key matches the exact reported context. Suggestions for `point`, `sender`
-  and `context` come from the loaded pages. The search matches the
-  repository and sender. Filtering happens in the ledger, so every
-  attestation counts, not only the loaded ones: the page sends the filters
-  with each read of CON-0003, and a changed filter reads again from the first
-  page. The execution point, sender, context, overall and repository cells offer the
-  filter button. A cell without a context offers none. A filter without
-  matches shows an empty state of its own.
+  the sender alone otherwise. The repository, checkpoint, variant, result and
+  reported by cells offer the filter button; a cell without a variant offers
+  none. The list includes runs of every checkpoint, such as the Git-hook
+  points. Cells in each row share a baseline. Column headers and result
+  labels use semibold weight; other cell text and links use regular weight.
+  The repository link exposes the canonical value when shortened or clipped,
+  and a tooltip and assistive technology expose the full value of a
+  shortened commit. The columns never wrap and long values are truncated;
+  repository and result fit without horizontal scrolling at 320 and 640 CSS
+  pixels. The table scrolls with the page and keeps its column headers
+  visible according to REQ-0018. The visually hidden Runs caption names both
+  the table and its scroll region for assistive technology. More runs load
+  by REQ-0022.
+
+  The definition line of REQ-0069 says what a run is, with a link to the
+  glossary, that Could not run counts runs that ended in an error and are not
+  violations, and that the list loads older runs as the viewer scrolls and
+  its numbers count the loaded runs.
 rationale: >-
-  Viewers can find any attestation that was ever reported, not only the latest
-  one of each repository.
+  Viewers can find any run that was ever reported, not only the latest one of
+  each repository, and narrow it to the failures or errors of one rule in one
+  repository: a governance owner tells a violation from a check that could
+  not run (P1-W18), a developer finds the rule, commit and run (P2-W07,
+  P2-W12) and a rule author sees where a rule cannot run (P3-W06).
 decisions:
   - DEC-0001
   - DEC-0002

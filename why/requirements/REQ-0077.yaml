@@ -1,0 +1,22 @@
+id: REQ-0077
+name: Evidence Page
+area: attestations
+description: >-
+  The Evidence page at /evidence holds the reported evidence in three tabs,
+  kept as the parameter tab of the address: Runs (REQ-0021), the default,
+  which is never written; Releases (tab=releases, REQ-0030) and Deployments
+  (tab=deployments, REQ-0034). Any other value of tab, or tab given twice,
+  opens the not-found page. The header entry Evidence of REQ-0015 opens the
+  page, and its toolbar navigation links the three tabs. The breadcrumb of
+  REQ-0068 names Evidence. Every filter of a tab is a parameter of the
+  address next to tab, so the address reproduces the view; changing a filter
+  keeps the tab, and switching the tab starts that tab without filters. Each
+  tab reads only its own list; no link of the page depends on where the
+  viewer came from.
+rationale: >-
+  Runs, releases and deployments are all evidence and are looked up in one
+  place with one address: a developer goes from a failure to the run (P2-W07)
+  and an auditor or release manager finds the releases and deployments of a
+  period beside the runs that back them (P4-W18, P5-W20).
+decisions:
+  - DEC-0024

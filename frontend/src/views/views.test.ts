@@ -762,7 +762,7 @@ test('detail reports loading and cancels work on disposal', async () => {
 // @verifies REQ-0010.
 test.each([
   [undefined, 'Back to overview', '/overview', true],
-  ['history', 'Back to attestations', '/attestations', false],
+  ['history', 'Back to runs', '/evidence', false],
 ] as const)(
   'detail opened from %s offers "%s"',
   async (origin, text, href, routed) => {

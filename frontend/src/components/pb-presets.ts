@@ -6,11 +6,12 @@ import { scoped } from '../scope'
 export interface Preset {
   label: string
   href: string
-  count: number
+  /** Absent for a list that knows no totals, such as the paged run list. */
+  count?: number
   current: boolean
 }
 
-/** The presets of a list, each a link with its count; a count of zero is the muted digit 0. */
+/** The presets of a list, each a link with its count when the list knows it; a count of zero is the muted digit 0. */
 export class Presets extends LitElement {
   static override properties = {
     label: { type: String },
@@ -65,7 +66,11 @@ export class Presets extends LitElement {
           count,
           current,
         }) => html`<li><a data-route href=${scoped(href)}
-          aria-current=${current ? 'page' : nothing}><span class=${count === 0 ? 'count zero' : 'count'}>${count}</span> <span class="label">${label}</span></a></li>`,
+          aria-current=${current ? 'page' : nothing}>${
+            count === undefined
+              ? nothing
+              : html`<span class=${count === 0 ? 'count zero' : 'count'}>${count}</span> `
+          }<span class="label">${label}</span></a></li>`,
       )}
     </ul></nav>`
   }
