@@ -470,6 +470,36 @@ test('stops a divider at about twelve characters for a wrapping column and at th
 })
 
 // @verifies REQ-0018.
+test('stops a divider where a column that holds a date in full keeps that date on one line', async () => {
+  window.localStorage.clear()
+  const table = named()
+  table.columns = [
+    { label: 'Name', share: 50 },
+    { label: 'Required since', share: 30, fullDate: true },
+    { label: 'Notes', share: 20, overflow: 'wrap', fullDate: true },
+  ]
+  table.rows = [{ key: 'a', cells: ['A', '30 September 2026', 'C'] }]
+  document.body.append(table)
+  await table.updateComplete
+  vi.spyOn(
+    table.shadowRoot!.querySelector('table')!,
+    'getBoundingClientRect',
+  ).mockReturnValue({ width: 1000 } as DOMRect)
+  const [first] = [...dividersOf(table)]
+  first!.setPointerCapture = vi.fn()
+
+  first!.dispatchEvent(
+    new PointerEvent('pointerdown', { clientX: 500, cancelable: true }),
+  )
+  first!.dispatchEvent(new PointerEvent('pointermove', { clientX: 900 }))
+  await table.updateComplete
+  expect(proportionRules(table)).toMatch(/column-1 \{ inline-size: 16%/u)
+  first!.dispatchEvent(new PointerEvent('pointerup', { clientX: 900 }))
+  vi.restoreAllMocks()
+  window.localStorage.clear()
+})
+
+// @verifies REQ-0018.
 test('falls back to the defaults when stored proportions undercut the minimum of a wrapping column', async () => {
   window.localStorage.setItem('cockpit-columns-sample', '[0.6,0.05,0.35]')
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({

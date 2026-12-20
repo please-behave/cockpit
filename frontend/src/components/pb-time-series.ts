@@ -235,7 +235,7 @@ export class TimeSeries extends ChartElement {
     const valueColumns = this.series.length + (hasForecast ? 1 : 0)
     const [dayShare = 100, ...shares] = columnShares(25, valueColumns)
     const columns: DataTableColumn[] = [
-      { label: 'Day', share: dayShare, overflow: 'wrap' },
+      { label: 'Day', share: dayShare, overflow: 'wrap', fullDate: true },
       ...this.series.map((entry, index) => ({
         label: entry.label,
         share: shares[index] ?? 0,

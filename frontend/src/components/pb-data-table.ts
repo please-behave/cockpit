@@ -42,12 +42,26 @@ const truncatingMinimumWidth = 48
 /** About twelve characters plus the cell padding, so a wrapping value breaks at word or path boundaries. */
 const wrappingMinimumWidth = 120
 
+/** The longest date in full, such as "30 September 2026", plus the cell padding, so a date stays on one line. */
+const fullDateMinimumWidth = 160
+
+function minimumWidthOf(column: DataTableColumn<never>) {
+  if (column.fullDate) {
+    return fullDateMinimumWidth
+  }
+  return column.overflow === 'wrap'
+    ? wrappingMinimumWidth
+    : truncatingMinimumWidth
+}
+
 export interface DataTableColumn<Row extends DataTableRow = DataTableRow> {
   label: string
   /** Default share of the table width in percent. The shares of a table add up to 100. */
   share: number
   /** Ends overflowing text in an ellipsis (default) or lets it continue on the next line. */
   overflow?: 'truncate' | 'wrap'
+  /** Holds a date in full: the column never narrows below the width that keeps that date on one line. */
+  fullDate?: boolean
   /** Optional CSS part name for the column header and cells, for the typography of their content. */
   part?: string
   /** Only opt in when the table contains the complete data set. */
@@ -606,11 +620,7 @@ export class DataTable<
   }
 
   private minimumWidths() {
-    return this.columns.map((column) =>
-      column.overflow === 'wrap'
-        ? wrappingMinimumWidth
-        : truncatingMinimumWidth,
-    )
+    return this.columns.map(minimumWidthOf)
   }
 
   private minimumShares() {

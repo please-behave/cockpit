@@ -420,6 +420,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
     label: 'Last failed or could not run',
     share: 12,
     overflow: 'wrap',
+    fullDate: true,
     compare: (a, b) =>
       (a.numbers?.lastFailure ?? '').localeCompare(
         b.numbers?.lastFailure ?? '',

@@ -99,8 +99,8 @@ export function summaryContent(report: ComplianceReport, period: Period) {
   }
   const columns: DataTableColumn[] = [
     { label: 'State', share: 40 },
-    { label: `On ${reportDateText(first.date)}`, share: 30 },
-    { label: `On ${reportDateText(last.date)}`, share: 30 },
+    { label: `On ${reportDateText(first.date)}`, share: 30, fullDate: true },
+    { label: `On ${reportDateText(last.date)}`, share: 30, fullDate: true },
   ]
   const rows: DataTableRow[] = stateFields.map(([state, field]) => ({
     key: state,
@@ -157,7 +157,7 @@ export function developmentContent(
 const requiredColumns: DataTableColumn[] = [
   { label: 'Requirement', share: 34, overflow: 'wrap' },
   { label: 'Applies to', share: 36, overflow: 'wrap' },
-  { label: 'Required since', share: 30 },
+  { label: 'Required since', share: 30, fullDate: true },
 ]
 
 function policyPart(policy: PolicyCompliance) {
@@ -203,7 +203,7 @@ function ownerPart({ owner, summary }: OwnerRequirements, several: boolean) {
 const repositoryColumns: DataTableColumn[] = [
   { label: 'Requirement', share: 30, overflow: 'wrap' },
   { label: 'Policy', share: 44, overflow: 'wrap' },
-  { label: 'Required since', share: 26 },
+  { label: 'Required since', share: 26, fullDate: true },
 ]
 
 function repositoryRequired(
@@ -271,8 +271,8 @@ const stretchColumns: DataTableColumn[] = [
   { label: 'Repository', share: 22, overflow: 'wrap' },
   { label: 'Rule Set', share: 12, overflow: 'wrap' },
   { label: 'Outcome', share: 14, overflow: 'wrap' },
-  { label: 'From', share: 20, overflow: 'wrap' },
-  { label: 'To', share: 17, overflow: 'wrap' },
+  { label: 'From', share: 20, overflow: 'wrap', fullDate: true },
+  { label: 'To', share: 17, overflow: 'wrap', fullDate: true },
   { label: 'What followed', share: 15, overflow: 'wrap' },
 ]
 

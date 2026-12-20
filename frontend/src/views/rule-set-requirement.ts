@@ -340,7 +340,13 @@ export function lagBlock(
 
 const requiredByColumns: DataTableColumn[] = [
   { key: 'requirement', label: 'Requirement', share: 20, overflow: 'wrap' },
-  { key: 'date', label: 'Since or from', share: 22, overflow: 'wrap' },
+  {
+    key: 'date',
+    label: 'Since or from',
+    share: 22,
+    overflow: 'wrap',
+    fullDate: true,
+  },
   { key: 'policy', label: 'Policy', share: 20, overflow: 'wrap' },
   { key: 'applies-to', label: 'Applies to', share: 20, overflow: 'wrap' },
   { key: 'readiness', label: 'Readiness', share: 18, overflow: 'wrap' },

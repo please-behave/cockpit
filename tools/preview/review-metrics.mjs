@@ -121,13 +121,16 @@ function wraps(entry, styleFor) {
 }
 
 /**
- * Values that belong together: a number with its word or unit, a date in full and a name with its
- * version after a middle dot. A line may break between such units, not inside one.
+ * Values that belong together: a number with its word or unit, a date in full, a name with its
+ * version after a middle dot and the digits of a number, not of a long identifier. A line may break
+ * between such units, not inside one. A date in full keeps its parts together with no-break spaces.
  */
 const units = [
-  /\d(?:[\d.,:]*\d)?[ ]+\p{L}[\p{L}'-]*/gu,
+  /\d(?:[\d.,:]*\d)?[ \u00a0]+\p{L}[\p{L}'-]*/gu,
   /\d{4}-\d{2}-\d{2}(?:T[\d:]+Z)?/gu,
+  /\d{1,2}\u00a0\p{L}+\u00a0\d{4}|\p{L}+\u00a0\d{1,2},?\u00a0\d{4}/gu,
   /[\p{L}\d][\p{L}\d._-]*[ ]·[ ]\d[\d.]*/gu,
+  /(?<![\p{L}\d])\d(?:[\d.,:]{0,10}\d)?(?![\p{L}\d])/gu,
 ]
 
 function textRoots(root) {
@@ -144,7 +147,7 @@ function lineCount(range) {
   return new Set(tops).size
 }
 
-/** Text of the values that a line break splits, one entry per split value. */
+/** Text of the values that a line break splits, one entry per split value, of rendered text only. */
 function brokenValues(document, styleFor) {
   const broken = []
   const roots = new Set(textRoots(document.body))
@@ -154,7 +157,8 @@ function brokenValues(document, styleFor) {
       const parent = node.parentElement
       if (
         !parent ||
-        ['hidden', 'collapse'].includes(styleFor(parent).visibility)
+        ['hidden', 'collapse'].includes(styleFor(parent).visibility) ||
+        parent.checkVisibility?.() === false
       ) {
         continue
       }

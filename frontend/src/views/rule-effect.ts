@@ -307,6 +307,7 @@ const checkpointColumns: DataTableColumn[] = [
     label: 'Last failed or could not run',
     share: 26,
     overflow: 'wrap',
+    fullDate: true,
   },
 ]
 
@@ -409,6 +410,7 @@ const repositoryColumns: DataTableColumn[] = [
     label: 'Last failed or could not run',
     share: 20,
     overflow: 'wrap',
+    fullDate: true,
   },
   { key: 'run', label: 'Failing runs', share: 26, overflow: 'wrap' },
 ]

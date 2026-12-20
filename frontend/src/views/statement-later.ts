@@ -11,7 +11,7 @@ import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-status-pill'
-import { counted, versioned } from '../line-breaks'
+import { counted, versioned, wrappingVersionedMarkup } from '../line-breaks'
 import { monitoringLabels } from '../repository-health'
 import {
   reasonLabels,
@@ -97,8 +97,8 @@ function exemptionColumns(names: boolean): DataTableColumn[] {
   return [
     { label: 'Repository', share: names ? 22 : 26, overflow: 'wrap' },
     { label: 'Kind', share: 14, overflow: 'wrap' },
-    { label: 'From', share: 17, overflow: 'wrap' },
-    { label: 'Until', share: 17, overflow: 'wrap' },
+    { label: 'From', share: 17, overflow: 'wrap', fullDate: true },
+    { label: 'Until', share: 17, overflow: 'wrap', fullDate: true },
     { label: 'Reason', share: names ? 20 : 26, overflow: 'wrap' },
     ...(names
       ? [{ label: 'Set by', share: 10, overflow: 'wrap' } as const]
@@ -164,7 +164,7 @@ export type StatementReleases =
 
 const releaseColumns: DataTableColumn[] = [
   { label: 'Release', share: 34, overflow: 'wrap' },
-  { label: 'Released', share: 28, overflow: 'wrap' },
+  { label: 'Released', share: 28, overflow: 'wrap', fullDate: true },
   { label: 'Check of the commit', share: 38, overflow: 'wrap' },
 ]
 
@@ -172,7 +172,7 @@ function releaseRow(release: ReleaseSummary): DataTableRow {
   return {
     key: `${release.repository} ${release.version}`,
     cells: [
-      html`<a data-route href=${scoped(releasePath(release.repository, release.version))}>${versioned(release.repository, release.version)}</a>`,
+      html`<a data-route href=${scoped(releasePath(release.repository, release.version))}>${wrappingVersionedMarkup(release.repository, release.version)}</a>`,
       reportDateMarkup(dayOf(release.received_at)),
       release.evidence
         ? html`<pb-status-pill status=${release.evidence.overall}></pb-status-pill>`

@@ -29,6 +29,20 @@ export function versionedMarkup(name: string, version: string): TemplateResult {
   return html`${name.slice(0, split)}<span class="nowrap">${name.slice(split)}${noBreakSpace}<span class="muted">·${noBreakSpace}${version}</span></span>`
 }
 
+const leadingNumber = /^\d+(?:\.\d+)*/u
+
+/**
+ * Name and version for a narrow cell: a long name or the rest of a long version may wrap, while the number
+ * that starts the version stays on one line with the dot before it.
+ */
+export function wrappingVersionedMarkup(
+  name: string,
+  version: string,
+): TemplateResult {
+  const number = leadingNumber.exec(version)?.[0] ?? ''
+  return html`${name}${noBreakSpace}<span class="nowrap">·${noBreakSpace}${number}</span>${version.slice(number.length)}`
+}
+
 /** Joins every number in a text with the word after it, so a line cannot break between them. */
 function joinNumbers(text: string): string {
   return text.replace(

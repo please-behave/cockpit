@@ -596,16 +596,26 @@ test('reports dividers that answer a pointer on only one side of their line', ()
 })
 
 // Verifies REQ-0035.
-test('reports a number, a date and a versioned name that a line break splits', () => {
+test('reports a number, a date, a date in full, a versioned name and digits that a line break splits', () => {
   const page = document.implementation.createHTMLDocument()
   const paragraph = page.createElement('p')
   paragraph.textContent =
-    'Ready: 7 ready, until 2027-01-01 and Safety check · 1.2 and 9\u00a0not\u00a0ready'
-  page.body.append(paragraph)
+    'Ready: 7 ready, until 2027-01-01 and Safety check · 1.2 and 9\u00a0not\u00a0ready, since 20\u00a0November\u00a02026 and 12,345 runs'
+  const closed = page.createElement('p')
+  closed.textContent = 'in a closed disclosure: 7 hidden'
+  closed.checkVisibility = () => false
+  page.body.append(paragraph, closed)
   Object.defineProperty(page, 'defaultView', { value: window })
   const rects = (...tops: number[]) =>
     tops.map((top) => ({ top, height: 20 }) as DOMRect)
-  const split = new Set(['7 ready', '2027-01-01', 'check · 1.2'])
+  const split = new Set([
+    '7 ready',
+    '2027-01-01',
+    'check · 1.2',
+    '20\u00a0November\u00a02026',
+    '12,345',
+    '7 hidden',
+  ])
   const original = Range.prototype.getClientRects
   Range.prototype.getClientRects = function (this: Range) {
     return (split.has(this.toString())
@@ -616,7 +626,9 @@ test('reports a number, a date and a versioned name that a line break splits', (
     expect(measure(page, []).brokenValues).toEqual([
       '7 ready',
       '2027-01-01',
+      '20\u00a0November\u00a02026',
       'check · 1.2',
+      '12,345',
     ])
   } finally {
     Range.prototype.getClientRects = original

@@ -158,7 +158,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
           padding: 0;
           list-style: none;
         }
-        .policy h3 { overflow-wrap: anywhere; }
+        .policy h4 { overflow-wrap: anywhere; }
         .policy pb-data-table + pb-data-table { margin-block-start: var(--space-3); }
         form h2, form p { margin-block: 0; }
       }

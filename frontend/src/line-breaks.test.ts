@@ -1,6 +1,11 @@
 import { render } from 'lit'
 import { expect, test } from 'vitest'
-import { counted, keepTogether, versioned } from './line-breaks'
+import {
+  counted,
+  keepTogether,
+  versioned,
+  wrappingVersionedMarkup,
+} from './line-breaks'
 
 const noBreakSpace = '\u00a0'
 
@@ -33,5 +38,23 @@ test('keeps numbers with the word after them and a date in one unit', () => {
   expect(host.querySelector('.nowrap')?.textContent).toBe('2027-01-01')
   expect(text(keepTogether('no digits here')).textContent).toBe(
     'no digits here',
+  )
+})
+
+// @verifies REQ-0018. A long name or version may wrap in a narrow cell, never the number that starts the version.
+test('keeps the number of a version on one line while a long name or version wraps', () => {
+  const short = text(wrappingVersionedMarkup('github.com/acme/gadget', '1.0'))
+  expect(short.textContent).toBe(
+    `github.com/acme/gadget${noBreakSpace}·${noBreakSpace}1.0`,
+  )
+  expect(short.querySelector('.nowrap')?.textContent).toBe(
+    `·${noBreakSpace}1.0`,
+  )
+  const long = text(wrappingVersionedMarkup('gadget', '1.7.0-rc.2+build'))
+  expect(long.querySelector('.nowrap')?.textContent).toBe(
+    `·${noBreakSpace}1.7.0`,
+  )
+  expect(long.textContent).toBe(
+    `gadget${noBreakSpace}·${noBreakSpace}1.7.0-rc.2+build`,
   )
 })
