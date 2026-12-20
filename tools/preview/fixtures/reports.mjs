@@ -519,7 +519,8 @@ const acmeExemptions = [
   {
     kind: 'lenient',
     repository: 'github.com/acme/policy-lenient',
-    start: daysAgo(25),
+    // Before the 30 days of the default period, so its history holds a period without a monitoring change.
+    start: daysAgo(40),
     end: null,
     note: 'Migration to the shared pipeline is under way and its first runs fail for reasons that are understood',
     actor: '1001',

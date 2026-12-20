@@ -256,6 +256,86 @@ test('tables the intervals inside the period', async () => {
   ).toEqual(['Failing', 'Forecast'])
 })
 
+// @verifies REQ-0051. Rows of different height, a legend grouped by label and day marks across the rows.
+test('draws a taller row, groups the legend under labels and marks days across the rows', async () => {
+  const chart = new IntervalTimeline()
+  chart.heading = 'How did the state, the requirements and monitoring change?'
+  chart.start = '2026-12-01'
+  chart.end = '2026-12-10'
+  chart.markers = ['2026-12-04', '2026-12-20']
+  chart.rows = [
+    {
+      key: 'state',
+      label: 'State',
+      group: 'State of the repository',
+      tall: true,
+      intervals: [
+        {
+          start: '2026-12-01',
+          end: '2026-12-05',
+          state: 'In order',
+          tone: 'passed',
+        },
+        {
+          start: '2026-12-05',
+          state: 'Not checked: never set up',
+          legend: 'Not checked',
+          tone: 'not-run',
+        },
+      ],
+    },
+    {
+      key: 'baseline',
+      label: 'baseline',
+      group: 'Each requirement',
+      intervals: [
+        {
+          start: '2026-12-01',
+          end: '2026-12-03',
+          state: 'Version too old',
+          legend: 'Not met',
+          tone: 'failed',
+        },
+        {
+          start: '2026-12-03',
+          state: 'Not adopted',
+          legend: 'Not met',
+          tone: 'failed',
+        },
+      ],
+    },
+    {
+      key: 'monitoring',
+      label: 'Monitoring',
+      intervals: [{ start: '2026-12-02', state: 'Lenient', tone: 'allowed' }],
+    },
+  ]
+  const root = await show(chart)
+  const heights = [...root.querySelectorAll('rect.segment')].map((segment) =>
+    Number(segment.getAttribute('height')),
+  )
+  expect(heights[0]).toBeGreaterThan(heights[2]!)
+  expect(heights[1]).toBe(heights[0])
+  expect(
+    [...root.querySelectorAll('.legend-group')].map((group) => [
+      group.querySelector('.legend-label')?.textContent ?? null,
+      [...group.querySelectorAll('li')].map((entry) => entry.textContent),
+    ]),
+  ).toEqual([
+    ['State of the repository', ['In order', 'Not checked']],
+    ['Each requirement', ['Not met']],
+    [null, ['Lenient']],
+  ])
+  expect(root.querySelectorAll('line.day-mark')).toHaveLength(1)
+  expect(table(root).rows.map((row) => row.cells[1])).toEqual([
+    'In order',
+    'Not checked: never set up',
+    'Version too old',
+    'Not adopted',
+    'Lenient',
+  ])
+})
+
 // @verifies REQ-0051. Chart tables show dates in full, without a distance from today.
 test('shows the dates of the chart tables as plain dates', async () => {
   const dates = async (chart: TimeSeries | IntervalTimeline) => {

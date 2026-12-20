@@ -25,6 +25,10 @@ export interface TimelineRow {
   label: string
   href?: string
   intervals: readonly Interval[]
+  /** The labelled group of the legend the row's states belong to; without one they follow the groups. */
+  group?: string
+  /** Drawn taller than the other rows, for the row that carries the answer of the chart. */
+  tall?: boolean
 }
 
 interface VisibleInterval extends Interval {
@@ -50,6 +54,7 @@ export class IntervalTimeline extends ChartElement {
     rows: { attribute: false },
     labelHeading: { type: String, attribute: 'label-heading' },
     marked: { type: String },
+    markers: { attribute: false },
   }
 
   static override styles = [
@@ -73,6 +78,30 @@ export class IntervalTimeline extends ChartElement {
           stroke-width: 2;
           stroke-dasharray: 4 3;
         }
+
+        .day-mark {
+          stroke: var(--text-muted);
+          stroke-dasharray: 2 2;
+        }
+
+        .legend-groups {
+          display: flex;
+          flex-wrap: wrap;
+          gap: var(--space-1) var(--space-4);
+        }
+
+        .legend-group {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          gap: var(--space-2);
+        }
+
+        .legend-label {
+          font-size: var(--type-meta);
+          font-weight: var(--weight-semibold);
+          line-height: var(--line-meta);
+        }
       }
     `,
   ]
@@ -86,6 +115,8 @@ export class IntervalTimeline extends ChartElement {
   declare labelHeading: string
   /** A calendar date drawn as a line across the rows, such as the day a page shows. */
   declare marked: string | undefined
+  /** Days drawn as thin vertical marks across the rows, such as stages coming into force; the page names them in text. */
+  declare markers: readonly string[]
 
   constructor() {
     super()
@@ -93,6 +124,7 @@ export class IntervalTimeline extends ChartElement {
     this.end = ''
     this.rows = []
     this.labelHeading = 'Name'
+    this.markers = []
   }
 
   /** The intervals of a row that overlap the period, clipped to it. */
@@ -107,35 +139,52 @@ export class IntervalTimeline extends ChartElement {
     return !(this.start && this.end) || this.rows.length === 0
   }
 
-  private legendEntries(): LegendEntry[] {
-    const entries = new Map<string, LegendEntry>()
+  /** The legend entries of each group of rows in order, the rows without a group last under no label. */
+  private legendGroups(): { label?: string; entries: LegendEntry[] }[] {
+    const groups = new Map<string, Map<string, LegendEntry>>()
     for (const row of this.rows) {
+      const group = row.group ?? ''
+      const entries = groups.get(group) ?? new Map<string, LegendEntry>()
       for (const interval of this.visible(row)) {
-        entries.set(`${interval.state} ${interval.tone}`, {
-          label: interval.state,
-          tone: interval.tone,
-        })
+        const label = interval.legend ?? interval.state
+        entries.set(`${label} ${interval.tone}`, { label, tone: interval.tone })
       }
+      groups.set(group, entries)
     }
+    const others = groups.get('') ?? new Map<string, LegendEntry>()
+    groups.delete('')
     if (this.markedVisible) {
-      entries.set('marked', {
-        label: 'Day shown',
-        tone: 'neutral',
-        line: true,
-      })
+      others.set('marked', { label: 'Day shown', tone: 'neutral', line: true })
     }
     if (
       this.rows.some((row) =>
         this.visible(row).some((interval) => interval.forecast),
       )
     ) {
-      entries.set('forecast', {
+      others.set('forecast', {
         label: 'Forecast',
         tone: 'not-run',
         forecast: true,
       })
     }
-    return [...entries.values()]
+    return [
+      ...[...groups].map(([label, entries]) => ({
+        label,
+        entries: [...entries.values()],
+      })),
+      { entries: [...others.values()] },
+    ].filter(({ entries }) => entries.length > 0)
+  }
+
+  private renderLegend() {
+    const groups = this.legendGroups()
+    if (groups.every(({ label }) => label === undefined)) {
+      return legend(groups.flatMap(({ entries }) => entries))
+    }
+    return html`<div class="legend-groups" aria-hidden="true">${groups.map(
+      ({ label, entries }) =>
+        html`<div class="legend-group">${label ? html`<span class="legend-label">${label}</span>` : ''}${legend(entries)}</div>`,
+    )}</div>`
   }
 
   private get markedVisible() {
@@ -154,15 +203,25 @@ export class IntervalTimeline extends ChartElement {
     const scale = dayScale(this.start, limit, [0, right])
     const x = (day: string) => scale(utcDay(day))
     const labelHeight = rem * 1.25
-    const barHeight = rem * 0.75
-    const rowHeight = labelHeight + barHeight + rem * 0.5
-    const bottom = rowHeight * this.rows.length
+    const barHeight = (row: TimelineRow) => rem * (row.tall ? 1.5 : 0.75)
+    const tops = [0]
+    for (const row of this.rows) {
+      tops.push((tops.at(-1) ?? 0) + labelHeight + barHeight(row) + rem * 0.5)
+    }
+    const bottom = tops.at(-1) ?? 0
     const ticks = dayTicks(this.start, this.end, tickCount(right, rem))
-    return html`${legend(this.legendEntries())}<svg aria-hidden="true" width=${width} height=${bottom + rem * 1.5} viewBox="0 0 ${width} ${bottom + rem * 1.5}">
+    return html`${this.renderLegend()}<svg aria-hidden="true" width=${width} height=${bottom + rem * 1.5} viewBox="0 0 ${width} ${bottom + rem * 1.5}">
       ${dayAxis({ ticks, x, range: [0, right], top: 0, bottom, rem })}
+      ${this.markers
+        .filter((day) => day >= this.start && day <= this.end)
+        .map(
+          (day) =>
+            svg`<line class="day-mark" x1=${x(day)} x2=${x(day)} y1="0" y2=${bottom}></line>`,
+        )}
       ${this.rows.map((row, index) => {
-        const top = index * rowHeight
+        const top = tops[index] ?? 0
         const barTop = top + labelHeight
+        const height = barHeight(row)
         const label = svg`<svg width=${width} height=${labelHeight} y=${top}><text class="label" y=${labelHeight * 0.75}>${row.label}</text></svg>`
         return svg`<g>
           ${row.href ? svg`<a href=${scoped(row.href)} tabindex="-1">${label}</a>` : label}
@@ -170,10 +229,10 @@ export class IntervalTimeline extends ChartElement {
             const from = x(clipped.start)
             const to = x(clipped.end)
             return svg`<g class="tone-${tone}">
-              <rect class="segment ${forecast ? 'forecast' : ''}" x=${from} y=${barTop} width=${Math.max(to - from, 2)} height=${barHeight}></rect>
+              <rect class="segment ${forecast ? 'forecast' : ''}" x=${from} y=${barTop} width=${Math.max(to - from, 2)} height=${height}></rect>
               ${
                 clipped.open
-                  ? svg`<path class="open-end" d="M${to} ${barTop - rem * 0.125}l${rem * 0.5} ${barHeight / 2 + rem * 0.125}l${-rem * 0.5} ${barHeight / 2 + rem * 0.125}z"></path>`
+                  ? svg`<path class="open-end" d="M${to} ${barTop - rem * 0.125}l${rem * 0.5} ${height / 2 + rem * 0.125}l${-rem * 0.5} ${height / 2 + rem * 0.125}z"></path>`
                   : ''
               }
             </g>`

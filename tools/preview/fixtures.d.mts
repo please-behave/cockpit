@@ -201,6 +201,22 @@ interface TimeSeriesCase {
   series: Series[]
 }
 
+interface IntervalTimelineCase {
+  heading: string
+  labelHeading: string
+  start: string
+  end: string
+  markers?: string[]
+  rows: {
+    key: string
+    label: string
+    href?: string
+    group?: string
+    tall?: boolean
+    intervals: Interval[]
+  }[]
+}
+
 export const chartFixtures: {
   timeSeries: ChartCases<TimeSeriesCase> & { line: TimeSeriesCase }
   rankedBars: ChartCases<{
@@ -209,11 +225,7 @@ export const chartFixtures: {
     valueHeading: string
     items: RankedItem[]
   }>
-  intervalTimeline: ChartCases<{
-    heading: string
-    labelHeading: string
-    start: string
-    end: string
-    rows: { key: string; label: string; href?: string; intervals: Interval[] }[]
-  }>
+  intervalTimeline: ChartCases<IntervalTimelineCase> & {
+    history: IntervalTimelineCase
+  }
 }

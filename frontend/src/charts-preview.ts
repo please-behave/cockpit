@@ -35,13 +35,14 @@ const sections = [
     'Interval timeline',
     [
       intervalTimeline.typical,
+      intervalTimeline.history,
       intervalTimeline.empty,
       intervalTimeline.dense,
     ].map(
       (
         chart,
       ) => html`<pb-interval-timeline .heading=${chart.heading} .start=${chart.start} .end=${chart.end}
-      .rows=${chart.rows} .labelHeading=${chart.labelHeading}></pb-interval-timeline>`,
+      .rows=${chart.rows} .labelHeading=${chart.labelHeading} .markers=${chart.markers ?? []}></pb-interval-timeline>`,
     ),
   ],
 ] as const

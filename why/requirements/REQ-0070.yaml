@@ -10,24 +10,53 @@ description: >-
   the exemptions report. Their read is apart from the rest of the page: while
   it runs the section says so, and a failed read shows an error state with a
   retry inside the section and leaves the other sections.
-  An interval timeline of REQ-0051 shows three kinds of rows. Checking joins
-  consecutive days of one status of the compliance report into a segment, in
-  the words of the overview trend: Latest commit checked, Check pending, Not
-  checked for too long, Never set up and Unknown; days without history have
-  no segment. One row per required Rule Set, linked to its page, shows the
-  intervals of each outcome of the violation report in the words Met, Waived,
-  Version too old, Not passed in full, Not adopted and No CI run; an interval
-  that began with the history adds "or earlier" to its first day, and one
-  followed by not_required adds "no longer required" to its end. Monitoring
-  shows the intervals of lenient and ignored monitoring of the exemptions
-  report. Under the timeline "History starts" and the first recorded day of
-  `recorded_since`; without one the section says that nothing is recorded
-  yet. A history of fewer than seven recorded days shows no timeline: it
-  names its first day, the day the timeline appears and lists the current
-  outcomes instead. A date field "Show as of" from the first recorded day to
-  yesterday opens the repository as of that day (REQ-0071) and reports a day
-  outside that range next to the field. The part Monitoring changes of
-  REQ-0042 closes the section.
+  An interval timeline of REQ-0051 answers with its first row, State, drawn
+  taller than the others: it joins consecutive days of one state of `states`
+  of the compliance report into a segment, in the words and tones the four
+  states have everywhere (REQ-0065); a segment of Not checked carries its
+  reason from the statuses of the same days in the table and in the list of
+  changes, as "Not checked: never set up", "Not checked: latest commit not
+  checked for too long" and "Not checked: repository list out of date or no
+  commit observed", and a change of that reason starts a new interval. Days
+  without history have no segment. When a day of the period carries no
+  `states`, the first row shows Checking instead, consecutive days of one
+  status in the words of the overview trend, and one sentence says that the
+  states are not available for this period. One row per required Rule Set,
+  linked to its page, shows the intervals of each outcome of the violation
+  report in four tones: Met, Waived in the tone the requirements trend of
+  the Overview gives it, Not met for Version too old, Not passed in full and
+  Not adopted, and No CI run; the table and the list of changes name the
+  exact outcome. An interval that began with the history adds "or earlier"
+  to its first day, and one followed by not_required adds "no longer
+  required" to its end. A Monitoring row shows the intervals of lenient and
+  ignored monitoring of the exemptions report only when one of them starts
+  or ends within the drawn period; otherwise one sentence under the timeline
+  states the mode that held throughout, as "Monitoring was Lenient
+  throughout this period.", and nothing is said for Full. The legend has two
+  labelled groups, "State of the repository" with the states that occur and
+  "Each requirement" with the tones that occur; Lenient and Ignored follow
+  them while the Monitoring row is drawn. The days within the drawn period
+  on which a stage of a requirement came into force for this repository, the
+  `minimum.date` of the rows of Required now (CON-0020), are thin vertical
+  marks across the rows, distinct from the mark of "Show as of", and one
+  sentence under the timeline names each with Rule Set, version and date.
+  The folded table holds every interval. "Latest changes" under the timeline
+  lists the five newest changes of the drawn period, newest first, each with
+  its date in the display form of report dates and a sentence: a state
+  interval that began ("State: To fix"), an outcome interval that began
+  ("release-checks: Not passed in full"), a stage that came into force
+  ("release-checks · 2.0 required") and a monitoring interval that began or
+  ended ("Monitoring: Lenient", "Monitoring: Full"); an interval that began
+  with the history is no change, and the Rule Set links its page. With more
+  than five changes one line says that all changes are in the table under
+  the timeline; without a change one muted sentence says so. Under them
+  "History starts" and the first recorded day of `recorded_since`; without
+  one the section says that nothing is recorded yet. A history of fewer than
+  seven recorded days shows no timeline: it names its first day, the day the
+  timeline appears and lists the current outcomes instead. A date field
+  "Show as of" from the first recorded day to yesterday opens the repository
+  as of that day (REQ-0071) and reports a day outside that range next to the
+  field. The part Monitoring changes of REQ-0042 closes the section.
 rationale: >-
   Governance owners see since when a repository fails and whether it was ever
   fine (P1-W11) on the page of the repository, without assembling three

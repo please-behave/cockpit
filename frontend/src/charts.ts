@@ -126,6 +126,8 @@ export interface Interval {
   startNote?: string
   /** Said after the end in the table, such as what followed. */
   endNote?: string
+  /** The legend entry of the segment, where several states share one, such as "Not met". */
+  legend?: string
 }
 
 export interface ClippedInterval {

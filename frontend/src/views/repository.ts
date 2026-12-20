@@ -207,7 +207,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         margin-block-start: var(--space-6);
       }
       .sections > section, .part { display: grid; gap: var(--space-3); min-inline-size: 0; }
-      .sections > section > :is(p, h2), .part > :is(p, h3) { margin: 0; }
+      .sections > section > :is(p, h2), .part > :is(p, h3, ul) { margin: 0; }
       .sections > section > .part { margin-block-start: var(--space-3); }
       .headline {
         display: grid;
@@ -653,7 +653,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
               message="Cockpit could not load the history of this repository." retryable
               @retry=${this.retryHistory}></pb-error-state>`
           : nothing
-      }${reads ? historyTimeline(reads, this.on) : nothing}
+      }${reads ? historyTimeline(reads, this.on, data.policy.sets) : nothing}
       ${dayForm(
         pastDays(reads?.compliance.recorded_since, todayUtc()),
         this.on,

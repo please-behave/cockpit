@@ -193,6 +193,88 @@ export const chartFixtures = {
         },
       ],
     },
+    history: {
+      heading: 'How did the state, the requirements and monitoring change?',
+      labelHeading: 'Row',
+      start: chartDay(0),
+      end: chartDay(29),
+      markers: [chartDay(9), chartDay(22)],
+      rows: [
+        {
+          key: 'state',
+          label: 'State',
+          group: 'State of the repository',
+          tall: true,
+          intervals: [
+            {
+              start: chartDay(0),
+              end: chartDay(9),
+              state: 'In order',
+              tone: 'passed',
+            },
+            {
+              start: chartDay(9),
+              end: chartDay(15),
+              state: 'To fix',
+              tone: 'failed',
+            },
+            {
+              start: chartDay(15),
+              state: 'Not checked: never set up',
+              legend: 'Not checked',
+              tone: 'not-run',
+            },
+          ],
+        },
+        {
+          key: 'baseline',
+          label: 'baseline',
+          group: 'Each requirement',
+          intervals: [
+            {
+              start: chartDay(0),
+              end: chartDay(9),
+              state: 'Met',
+              tone: 'passed',
+            },
+            {
+              start: chartDay(9),
+              end: chartDay(22),
+              state: 'Version too old',
+              legend: 'Not met',
+              tone: 'failed',
+            },
+            { start: chartDay(22), state: 'Waived', tone: 'allowed' },
+          ],
+        },
+        {
+          key: 'release',
+          label: 'release-checks',
+          group: 'Each requirement',
+          intervals: [
+            {
+              start: chartDay(0),
+              end: chartDay(4),
+              state: 'No CI run',
+              tone: 'warning',
+            },
+            {
+              start: chartDay(4),
+              state: 'Not passed in full',
+              legend: 'Not met',
+              tone: 'failed',
+            },
+          ],
+        },
+        {
+          key: 'monitoring',
+          label: 'Monitoring',
+          intervals: [
+            { start: chartDay(18), state: 'Lenient', tone: 'allowed' },
+          ],
+        },
+      ],
+    },
     empty: {
       heading: 'Since when does a repository fail?',
       labelHeading: 'Repository',

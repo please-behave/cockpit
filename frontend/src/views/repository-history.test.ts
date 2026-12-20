@@ -3,12 +3,14 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   historyDays,
   historyRepository,
+  pagedHistoryRepository,
   respond,
   youngHistoryRepository,
 } from '../../../tools/preview/fixtures.mjs'
 import type {
   ComplianceReport,
   PointInTimeReport,
+  RepositoryPolicy,
   ViolationReport,
 } from '../api/client'
 import { CockpitApp } from '../components/app'
@@ -31,14 +33,20 @@ afterEach(() => {
 
 type Fail = (target: string) => boolean
 
-async function open(path: string, fail: Fail = () => false) {
+async function open(
+  path: string,
+  fail: Fail = () => false,
+  change: (target: string, body: unknown) => unknown = (_, body) => body,
+) {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   const fetch = vi.fn(async (target: string) => {
     if (fail(target)) {
       return Response.json({ error: 'ledger_unavailable' }, { status: 503 })
     }
     const fixture = respond(target)!
-    return Response.json(fixture.body, { status: fixture.status })
+    return Response.json(change(target, fixture.body), {
+      status: fixture.status,
+    })
   })
   vi.stubGlobal('fetch', fetch)
   window.history.replaceState(null, '', path)
@@ -69,7 +77,11 @@ function readOf<T>(
 ): { query: URLSearchParams; body: T } {
   const target = fetch.mock.calls
     .map(([called]) => String(called))
-    .findLast((called) => called.startsWith(`/v1/reports/${report}?`))!
+    .findLast((called) =>
+      called.startsWith(
+        report.startsWith('/') ? `${report}?` : `/v1/reports/${report}?`,
+      ),
+    )!
   return {
     query: new URL(target, 'http://preview.invalid').searchParams,
     body: respond(target)!.body as T,
@@ -78,7 +90,7 @@ function readOf<T>(
 
 const page = repositoryPath(historyRepository)
 
-test('draws checking, each requirement and monitoring of the period from three reads', async () => {
+test('draws the state, each requirement and monitoring of the period from three reads', async () => {
   const { view, fetch } = await open(page)
   const root = view().shadowRoot!
   const chart = await timeline(root)
@@ -93,16 +105,22 @@ test('draws checking, each requirement and monitoring of the period from three r
   const sets = [
     ...new Set(violations.body.violations.map((entry) => entry.set.id)),
   ]
-  expect(labels[0]).toBe('Checking')
+  expect(labels[0]).toBe('State')
   expect(labels.at(-1)).toBe('Monitoring')
   expect(labels.slice(1, -1).toSorted()).toEqual(sets.toSorted())
+  expect(chart.rows.map((row) => Boolean(row.tall))).toEqual(
+    labels.map((_, index) => index === 0),
+  )
 
-  const checking = chart.rows[0]!.intervals
-  expect(checking.length).toBeGreaterThan(0)
-  expect(checking.at(-1)!.end).toBeUndefined()
-  checking.slice(1).forEach((entry, index) => {
-    expect(entry.state).not.toBe(checking[index]!.state)
+  const state = chart.rows[0]!.intervals
+  expect(state.length).toBeGreaterThan(0)
+  expect(state.at(-1)!.end).toBeUndefined()
+  state.slice(1).forEach((entry, index) => {
+    expect(entry.state).not.toBe(state[index]!.state)
   })
+  expect(text(root.querySelector('#verdict'))).toMatch(
+    new RegExp(`^${state.at(-1)!.legend}`, 'u'),
+  )
   expect(
     chart.rows.slice(1, -1).flatMap((row) => row.intervals.map((i) => i.state)),
   ).toEqual(
@@ -117,6 +135,105 @@ test('draws checking, each requirement and monitoring of the period from three r
   )
   expect(text(root.querySelector('#history'))).toContain(
     `History starts ${compliance.body.recorded_since}`.slice(0, 15),
+  )
+})
+
+test('groups the legend into the state and each requirement, every tone with one meaning in its group', async () => {
+  const { view } = await open(page)
+  const chart = await timeline(view().shadowRoot!)
+  const groups = [...chart.shadowRoot!.querySelectorAll('.legend-group')]
+  const labelled = groups.filter((group) =>
+    group.querySelector('.legend-label'),
+  )
+  expect(
+    labelled.map((group) => text(group.querySelector('.legend-label'))),
+  ).toEqual(['State of the repository', 'Each requirement'])
+  const entries = groups.flatMap((group) => [...group.querySelectorAll('li')])
+  expect(entries.length).toBeLessThanOrEqual(8)
+  for (const group of labelled) {
+    const tones = [...group.querySelectorAll('li')].map(
+      (entry) => entry.className,
+    )
+    expect(new Set(tones).size).toBe(tones.length)
+  }
+  const outcomes = chart
+    .shadowRoot!.querySelector<DataTable>('pb-data-table')!
+    .rows.map((row) => row.cells[1])
+  expect(outcomes).toEqual(
+    expect.arrayContaining([
+      'Version too old',
+      'Not passed in full',
+      'Not adopted',
+    ]),
+  )
+})
+
+test('marks the days on which a stage came into force and names each below the timeline', async () => {
+  const { view, fetch } = await open(page)
+  const root = view().shadowRoot!
+  const chart = await timeline(root)
+  const { body } = readOf<RepositoryPolicy>(fetch, '/v1/repositories/policy')
+  const stages = body.sets.flatMap(({ set, minimum }) =>
+    minimum && minimum.date >= chart.start && minimum.date <= chart.end
+      ? [{ id: set.id, version: minimum.version, date: minimum.date }]
+      : [],
+  )
+  expect(stages.length).toBeGreaterThan(0)
+  expect(chart.markers.toSorted()).toEqual(
+    stages.map((stage) => stage.date).toSorted(),
+  )
+  const sentence = root.querySelector('#stage-marks')!
+  for (const { id, version } of stages) {
+    expect(text(sentence)).toContain(`${id} ${version} on`)
+  }
+  expect(chart.marked).toBeUndefined()
+})
+
+test('lists the five newest changes of the period, newest first, and says where the others are', async () => {
+  const { view } = await open(page)
+  const root = view().shadowRoot!
+  await timeline(root)
+  const items = [...root.querySelectorAll('#latest-changes li')]
+  expect(items).toHaveLength(5)
+  const dates = items.map(
+    (item) => item.querySelector('pb-date')!.getAttribute('value') ?? '',
+  )
+  expect(dates).toEqual(dates.toSorted().toReversed())
+  expect(root.querySelector('#more-changes')).not.toBeNull()
+  expect(
+    items.every((item) => /^(State|Monitoring): |: |·/u.test(text(item))),
+  ).toBe(true)
+})
+
+test('states the monitoring that held throughout a period without a change instead of its row', async () => {
+  const { view } = await open(repositoryPath(pagedHistoryRepository))
+  const root = view().shadowRoot!
+  const chart = await timeline(root)
+  expect(chart.rows.map((row) => row.label)).not.toContain('Monitoring')
+  expect(text(root.querySelector('#monitoring-throughout'))).toBe(
+    'Monitoring was Lenient throughout this period.',
+  )
+})
+
+test('falls back to the checking of each day where a day carries no states', async () => {
+  const { view } = await open(
+    page,
+    () => false,
+    (target, body) =>
+      target.startsWith('/v1/reports/compliance?')
+        ? {
+            ...(body as ComplianceReport),
+            days: (body as ComplianceReport).days.map(
+              ({ states: _states, ...day }) => day,
+            ),
+          }
+        : body,
+  )
+  const root = view().shadowRoot!
+  const chart = await timeline(root)
+  expect(chart.rows[0]!.label).toBe('Checking')
+  expect(text(root.querySelector('#states-unavailable'))).toContain(
+    'not available for this period',
   )
 })
 
