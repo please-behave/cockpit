@@ -37,6 +37,7 @@ import { compareVersions } from '../../frontend/src/version-order'
 import { periodDays } from '../../frontend/src/charts'
 import {
   chartFixtures,
+  dashboardOverviews,
   fixtureTargets,
   historyDays,
   historyRepository,
@@ -1934,46 +1935,88 @@ test('names state changes that add up to the difference of the state counts betw
   ).toBe(400)
 })
 
-// @verifies REQ-0019.
-test('counts on the last day of the compliance report the states the overview shows today, for every scope of the overview', () => {
-  const entries = body<RepositoryOverview>(
-    fixtureTargets.repositoryOverview,
-  ).repositories.filter((entry) => !entry.archived)
-  const organizations = [undefined, ...new Set(entries.map(organizationOf))]
-  const today = dateBefore(0)
-  let compared = 0
-  for (const org of organizations) {
-    for (const mine of [false, true]) {
+const unmetOutcomes = new Set(['failing', 'missing', 'outdated'])
+const notMetOn = (day: ComplianceReport['days'][number]) =>
+  day.outcomes.failing + day.outcomes.missing + day.outcomes.outdated
+const countSum = (counts: Record<string, number>) =>
+  Object.values(counts).reduce((sum, n) => sum + n, 0)
+
+/** What the overview entries in scope give for today: the states, the statuses and the requirements not met. */
+function todayOf(covered: RepositoryOverview['repositories']) {
+  const counts = stateCounts(covered)
+  const statuses: Record<string, number> = {}
+  for (const { state } of covered) {
+    statuses[state] = (statuses[state] ?? 0) + 1
+  }
+  return {
+    states: {
+      in_order: counts['in-order'],
+      to_fix: counts['to-fix'],
+      not_checked: counts['not-checked'],
+      exempt: counts.exempt,
+    },
+    statuses,
+    notMet: covered
+      .flatMap((entry) => entry.policy?.reasons ?? [])
+      .filter((reason) => unmetOutcomes.has(reason.outcome)).length,
+  }
+}
+
+/** Each day agrees with itself: the statuses sum to the states, and without an unmet outcome no repository is to fix for a requirement. */
+function expectDaysAgree(report: ComplianceReport) {
+  for (const day of report.days) {
+    expect(countSum(day.statuses)).toBe(countSum(day.states!))
+    if (notMetOn(day) === 0) {
+      expect(day.states!.to_fix).toBeLessThanOrEqual(
+        day.verdicts.fail + day.verdicts.error,
+      )
+    }
+  }
+}
+
+/** The scopes of the Overview over an overview variant that read the compliance report. */
+function overviewScopes(entries: RepositoryOverview['repositories']) {
+  return [undefined, ...new Set(entries.map(organizationOf))].flatMap((org) =>
+    [false, true].flatMap((mine) => {
       const scope = { org, mine }
       const selection = trendSelection(entries, scope)
-      if (!(selection && 'query' in selection)) {
-        continue
-      }
+      return selection && 'query' in selection
+        ? [{ scope, query: selection.query }]
+        : []
+    }),
+  )
+}
+
+// @verifies REQ-0019.
+test('counts on the last day of the compliance report what the overview beside it shows today, for every variant and scope of the overview', () => {
+  let compared = 0
+  for (const preview of [undefined, ...Object.keys(dashboardOverviews)]) {
+    const variant = preview ? { preview } : {}
+    const entries = body<RepositoryOverview>(
+      `${fixtureTargets.repositoryOverview}?${new URLSearchParams(variant)}`,
+    ).repositories
+    for (const { scope, query } of overviewScopes(entries)) {
       const covered = entries.filter((entry) => inScope(entry, scope))
       const report = body<ComplianceReport>(
-        `/v1/reports/compliance?${selection.query}&from=${today}&to=${today}`,
+        `/v1/reports/compliance?${query}&${new URLSearchParams({ ...variant, from: dateBefore(29), to: dateBefore(0) })}`,
       )
-      const states = report.days.at(-1)!.states!
-      expect([
-        report.repositories,
-        states.to_fix,
-        states.not_checked,
-        states.exempt,
-        states.in_order,
-      ]).toEqual(
-        (({
-          'to-fix': toFix,
-          'not-checked': notChecked,
-          exempt,
-          'in-order': inOrder,
-        }) => [covered.length, toFix, notChecked, exempt, inOrder])(
-          stateCounts(covered),
-        ),
-      )
+      const last = report.days.at(-1)!
+      expect(
+        {
+          repositories: report.repositories,
+          states: last.states,
+          statuses: Object.fromEntries(
+            Object.entries(last.statuses).filter(([, n]) => n > 0),
+          ),
+          notMet: notMetOn(last),
+        },
+        `${preview} ${scope.org} ${scope.mine}`,
+      ).toEqual({ repositories: covered.length, ...todayOf(covered) })
+      expectDaysAgree(report)
       compared += 1
     }
   }
-  expect(compared).toBeGreaterThan(4)
+  expect(compared).toBeGreaterThan(20)
 })
 
 // @verifies REQ-0079.

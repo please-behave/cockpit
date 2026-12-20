@@ -30,13 +30,15 @@ export const fixtureCounts: {
   readonly latestReleases: number
   readonly deployments: number
 }
+type OverviewVariant = {
+  heartbeat: { completed_at: string | null; stale: boolean }
+  repositories: RepositoryOverviewEntry[]
+}
 export const dashboardOverviews: Record<
   'scope-administrator' | 'scope-developer' | 'dashboard-empty',
-  {
-    heartbeat: { completed_at: string | null; stale: boolean }
-    repositories: RepositoryOverviewEntry[]
-  }
->
+  OverviewVariant
+> &
+  Record<string, OverviewVariant | undefined>
 export const organizationOverviews: Record<
   'organizations-several' | 'organizations-one' | 'organizations-none',
   {

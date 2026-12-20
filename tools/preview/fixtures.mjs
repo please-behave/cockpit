@@ -116,6 +116,7 @@ export {
   propertyFixture,
 } from './fixtures/reports.mjs'
 export { policySource } from './fixtures/policies.mjs'
+export { isOverviewVariant } from './fixtures/overview-scopes.mjs'
 
 const policyFixture = createPolicyFixture()
 

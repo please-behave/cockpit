@@ -28,14 +28,17 @@ let loaded
 async function fixtures() {
   if (loaded?.version !== version) {
     const current = version
-    const [{ createPolicyFixture, respond }, { viewManifest }] =
-      await Promise.all([
-        import('./fixtures.mjs'),
-        import('./review-cases.mjs'),
-      ])
+    const [
+      { createPolicyFixture, isOverviewVariant, respond },
+      { viewManifest },
+    ] = await Promise.all([
+      import('./fixtures.mjs'),
+      import('./review-cases.mjs'),
+    ])
     loaded = {
       version: current,
       policyFixture: createPolicyFixture(),
+      isOverviewVariant,
       respond,
       viewManifest,
     }
@@ -89,8 +92,28 @@ const volumeParameters = [
 ]
 // A detail page takes no preview parameter, so these repositories select the fixture that holds them.
 const cappedOnlyPages = new Set(['/repositories/acme/lenient-overdue'])
+// The reports the Overview and Local checks read beside the overview answer for its variant.
+const overviewReports = new Set([
+  '/v1/reports/compliance',
+  '/v1/reports/state-changes',
+  '/v1/reports/hook-coverage',
+  '/v1/reports/hook-friction',
+  '/v1/reports/exemptions',
+])
 
-function selectPreviewFixture(url, referer) {
+/** Whether a read takes the overview variant of the page that makes it. */
+function forwardsVariant(pathname, page, preview, isOverviewVariant) {
+  const reads = pathname === '/v1/repositories/overview'
+  const overview =
+    ['/overview', '/local-checks'].includes(page) &&
+    (reads || (overviewReports.has(pathname) && isOverviewVariant(preview)))
+  const repositoryList = ['/repositories', '/policies'].includes(page) && reads
+  return (
+    Boolean(preview) && (overview || (repositoryList && preview !== 'volume'))
+  )
+}
+
+function selectPreviewFixture(url, referer, isOverviewVariant) {
   if (
     !(referer && url.pathname.startsWith('/v1')) ||
     url.searchParams.has('preview')
@@ -114,12 +137,9 @@ function selectPreviewFixture(url, referer) {
     url.searchParams.set('preview', preview)
     return
   }
-  const reads = url.pathname === '/v1/repositories/overview'
-  const overview =
-    ['/overview', '/local-checks'].includes(referrer.pathname) && reads
-  const repositoryList =
-    ['/repositories', '/policies'].includes(referrer.pathname) && reads
-  if (preview && (overview || (repositoryList && preview !== 'volume'))) {
+  if (
+    forwardsVariant(url.pathname, referrer.pathname, preview, isOverviewVariant)
+  ) {
     url.searchParams.set('preview', preview)
     return
   }
@@ -164,7 +184,8 @@ async function servePolicyWrite(request, response, url, policyFixture) {
 async function serve(request, response) {
   const url = new URL(request.url, `http://${host}`)
   const { pathname } = url
-  const { policyFixture, respond, viewManifest } = await fixtures()
+  const { isOverviewVariant, policyFixture, respond, viewManifest } =
+    await fixtures()
   if (pathname === '/preview/review-cases.json') {
     return send(response, 200, 'application/json', JSON.stringify(viewManifest))
   }
@@ -198,7 +219,7 @@ async function serve(request, response) {
   }
 
   // The views use real API addresses. Their preview pages choose the fixtures.
-  selectPreviewFixture(url, request.headers.referer)
+  selectPreviewFixture(url, request.headers.referer, isOverviewVariant)
   const fixture = policyFixture(url) ?? respond(url)
   if (fixture) {
     if (fixture.delay) {

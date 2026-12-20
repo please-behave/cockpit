@@ -99,6 +99,8 @@ A running preview loads the fixtures and review cases again after a file in
 Open `/preview/charts` to see the shared chart components with typical, empty and dense data.
 The report fixtures count days from today: the history of their repositories begins 30 days
 ago, and their policy scope holds more violations than a report's timeline and table show.
+On the Overview and Local checks they answer for the overview variant the page shows: today
+follows from its entries, and an earlier day is seeded but derives its state the same way.
 Open `/preview/review` to see every fixture view in light and dark at widths of
 1440, 1024, 640 and 320 CSS pixels. The measurements table reports how many
 entries fit in the initial 900-pixel viewport, header and toolbar heights,

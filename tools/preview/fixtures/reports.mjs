@@ -9,17 +9,15 @@ import {
 } from './releases.mjs'
 import { createHookReports } from './report-hooks.mjs'
 import { archivedRepository } from './repositories.mjs'
+import { createComplianceDays, seededStatuses } from './compliance-days.mjs'
 import {
+  entriesByRepository,
+  isOverviewVariant,
   mineRepositories,
   overviewEntries,
   ownerRepositories,
 } from './overview-scopes.mjs'
-import {
-  createStateChanges,
-  dayState,
-  unmetOutcomes,
-  withCheckInForce,
-} from './repository-states.mjs'
+import { createStateChanges, withCheckInForce } from './repository-states.mjs'
 import { identity } from './rules.mjs'
 
 const day = 86_400_000
@@ -147,13 +145,15 @@ const youngRepositories = ['github.com/unpolicied/service']
 const youngDaysAgo = 5
 
 /** The repositories of an attribute selection, the filters combined with AND. */
-function selectedRepositories(values, archived) {
-  let repositories = overviewEntries(archived).map((entry) => entry.repository)
+function selectedRepositories(values, archived, preview) {
+  let repositories = overviewEntries(archived, preview).map(
+    (entry) => entry.repository,
+  )
   if (values.all !== undefined) {
     return repositories
   }
   if (values.owner !== undefined) {
-    repositories = ownerRepositories(values, archived)
+    repositories = ownerRepositories(values, archived, preview)
   }
   if (values.class_id !== undefined) {
     const members = acmeRepositories.slice(
@@ -178,7 +178,7 @@ function selectedRepositories(values, archived) {
   return values.mine === undefined
     ? repositories
     : repositories.filter((repository) =>
-        mineRepositories(archived).has(repository),
+        mineRepositories(archived, preview).has(repository),
       )
 }
 
@@ -187,6 +187,21 @@ const matches = (values, fixture) =>
 
 /** The repositories in scope, as the ledger checks the query: exactly one scope, or undefined for a rejected one. */
 function reportScope(params, periodKeys) {
+  const preview = params.get('preview')
+  if (!isOverviewVariant(preview)) {
+    return scopeOf(params, periodKeys)
+  }
+  const rest = new URLSearchParams(params)
+  rest.delete('preview')
+  return scopeOf(rest, periodKeys, preview)
+}
+
+/**
+ * The repositories in scope, with the overview entries they record today: those of the overview
+ * variant the page shows, so that the reports answer for the overview beside them.
+ */
+function scopeOf(params, periodKeys, preview) {
+  const entries = entriesByRepository(preview)
   const keys = [...params.keys()]
   const objects = objectGroups.filter((candidate) =>
     candidate.some((key) => params.has(key)),
@@ -221,7 +236,8 @@ function reportScope(params, periodKeys) {
   const [group] = named
   if (objects.length === 0) {
     return {
-      repositories: selectedRepositories(values, archived),
+      repositories: selectedRepositories(values, archived, preview),
+      entries,
       wide: values.all !== undefined,
     }
   }
@@ -234,7 +250,7 @@ function reportScope(params, periodKeys) {
       (candidate) =>
         candidate.toLowerCase() === values.repository.toLowerCase(),
     )
-    return { repositories: repository ? [repository] : [] }
+    return { repositories: repository ? [repository] : [], entries }
   }
   if (group[0] === 'policy_source') {
     return matches(
@@ -247,10 +263,11 @@ function reportScope(params, periodKeys) {
     )
       ? {
           repositories: [...acmeRepositories, ...fleetRepositories],
+          entries,
           partial: true,
           wide: true,
         }
-      : { repositories: [], partial: true }
+      : { repositories: [], entries, partial: true }
   }
   return matches(
     {
@@ -260,8 +277,13 @@ function reportScope(params, periodKeys) {
     },
     reportRuleSet,
   )
-    ? { repositories: acmeRepositories, set: reportRuleSet, partial: true }
-    : { repositories: [], partial: true }
+    ? {
+        repositories: acmeRepositories,
+        entries,
+        set: reportRuleSet,
+        partial: true,
+      }
+    : { repositories: [], entries, partial: true }
 }
 
 const calendarDate = /^\d{4}-\d{2}-\d{2}$/u
@@ -279,101 +301,11 @@ function reportPeriod(params) {
   return days > 400 ? undefined : { from, to }
 }
 
-const states = [
-  'current',
-  'current',
-  'current',
-  'pending',
-  'overdue',
-  'unknown',
-  'never_integrated',
-]
-const outcomes = [
-  'met',
-  'met',
-  'met',
-  'failing',
-  'outdated',
-  'missing',
-  'no_evidence',
-  'waived',
-]
-
-function emptyDay(date) {
-  return {
-    date,
-    without_history: 0,
-    statuses: {
-      never_integrated: 0,
-      unknown: 0,
-      current: 0,
-      pending: 0,
-      overdue: 0,
-    },
-    verdicts: { pass: 0, fail: 0, error: 0 },
-    outcomes: {
-      met: 0,
-      failing: 0,
-      outdated: 0,
-      missing: 0,
-      no_evidence: 0,
-      waived: 0,
-    },
-    monitoring: { lenient: 0, ignored: 0 },
-    states: { in_order: 0, to_fix: 0, not_checked: 0, exempt: 0 },
-  }
-}
-
-/**
- * What one repository records on a day, null before its history: each repository changes state about
- * once a week and has two required Rule Sets.
- */
-function repositoryDay(date, repository, onlySet) {
-  const time = Date.parse(date)
-  if (time + day <= historyStart(repository)) {
-    return null
-  }
-  const week = Math.floor((time - startOfToday()) / day / 7)
-  const seed = hash(repository)
-  const status = states[(seed + week) % states.length]
-  const setOutcomes = Array.from(
-    { length: onlySet ? 1 : 2 },
-    (_, set) => outcomes[(seed + set * 3 + week) % outcomes.length],
-  )
-  const unmet = setOutcomes.some((outcome) => unmetOutcomes.has(outcome))
-  const today = date === dateOf(startOfToday())
-  return {
-    seed,
-    status,
-    setOutcomes,
-    state: dayState(repository, today, status, unmet),
-  }
-}
-
-/** The counts of one day. */
-function complianceDay(date, repositories, onlySet) {
-  const entry = emptyDay(date)
-  for (const repository of repositories) {
-    const recorded = repositoryDay(date, repository, onlySet)
-    if (recorded === null) {
-      entry.without_history += 1
-      continue
-    }
-    const { seed, status, setOutcomes, state } = recorded
-    entry.statuses[status] += 1
-    if (status === 'current') {
-      entry.verdicts[seed % 5 === 0 ? 'fail' : 'pass'] += 1
-    }
-    for (const outcome of setOutcomes) {
-      entry.outcomes[outcome] += 1
-    }
-    if (repository.endsWith('policy-lenient')) {
-      entry.monitoring.lenient += 1
-    }
-    entry.states[state] += 1
-  }
-  return entry
-}
+const { repositoryDay, complianceDay } = createComplianceDays({
+  historyStart: (repository) => historyStart(repository),
+  hash: (text) => hash(text),
+  today: () => dateOf(startOfToday()),
+})
 
 const stateChanges = createStateChanges(repositoryDay)
 
@@ -392,11 +324,7 @@ const ownerOf = (repository) => {
 
 /** The ledger counts the four states only for a scope that is a set of repositories. */
 function scopeDay(date, repositories, scope) {
-  const { states: counts, ...rest } = complianceDay(
-    date,
-    repositories,
-    scope.set,
-  )
+  const { states: counts, ...rest } = complianceDay(date, repositories, scope)
   return scope.partial ? rest : { ...rest, states: counts }
 }
 
@@ -826,7 +754,7 @@ function pageDay(repository, date) {
   )
   const seed = hash(repository)
   const week = Math.floor((Date.parse(date) - startOfToday()) / day / 7)
-  const state = states[(seed + week) % states.length]
+  const state = seededStatuses[(seed + week) % seededStatuses.length]
   return {
     repositories: 1,
     history: true,

@@ -4,49 +4,26 @@ import { repositoryOverview } from './repositories.mjs'
 
 export const unmetOutcomes = new Set(['failing', 'missing', 'outdated'])
 
-/** The state of an overview entry in the order of the cockpit's derivation (REQ-0065), as the ledger counts it today. */
-function currentState(entry) {
-  if (entry.monitoring === 'ignored') {
+/**
+ * The state a repository records at the end of a day, in the order of the cockpit's derivation
+ * (REQ-0065): from the day's status, the verdict of its check, whether a required Rule Set is not met,
+ * and its monitoring mode.
+ */
+export function stateOf({ status, verdict, unmet, monitoring }) {
+  if (monitoring === 'ignored') {
     return 'exempt'
   }
-  if (
-    entry.policy?.reasons.some((reason) => unmetOutcomes.has(reason.outcome)) ||
-    ['FAIL', 'ERROR'].includes(entry.latest_check?.overall)
-  ) {
+  if (unmet || verdict === 'fail' || verdict === 'error') {
     return 'to_fix'
   }
-  if (['never_integrated', 'unknown'].includes(entry.state)) {
+  if (['never_integrated', 'unknown'].includes(status)) {
     return 'not_checked'
   }
-  if (entry.state === 'overdue') {
-    return entry.monitoring === 'lenient' ? 'exempt' : 'not_checked'
+  if (status === 'overdue') {
+    return monitoring === 'lenient' ? 'exempt' : 'not_checked'
   }
   return 'in_order'
 }
-
-const currentStates = new Map(
-  repositoryOverview.repositories
-    .filter((entry) => !entry.archived)
-    .map((entry) => [entry.repository, currentState(entry)]),
-)
-
-/** The state of a past day from the seeded status and outcomes of that day. */
-function pastState(repository, status, unmet) {
-  if (repository.endsWith('policy-lenient') && status === 'overdue') {
-    return 'exempt'
-  }
-  if (unmet) {
-    return 'to_fix'
-  }
-  return ['overdue', 'unknown', 'never_integrated'].includes(status)
-    ? 'not_checked'
-    : 'in_order'
-}
-
-/** The state a repository records at the end of a day: today the one the overview derives. */
-export const dayState = (repository, today, status, unmet) =>
-  (today && currentStates.get(repository)) ||
-  pastState(repository, status, unmet)
 
 /**
  * The state changes read over the days of the compliance fixtures, so that its names add up to the
@@ -58,8 +35,8 @@ export function createStateChanges(repositoryDay) {
     const changed = scope.repositories
       .map((repository) => ({
         repository,
-        from: repositoryDay(from, repository, scope.set)?.state ?? null,
-        to: repositoryDay(to, repository, scope.set)?.state ?? null,
+        from: repositoryDay(from, repository, scope)?.state ?? null,
+        to: repositoryDay(to, repository, scope)?.state ?? null,
       }))
       .filter((entry) => entry.from !== entry.to)
       .sort(
