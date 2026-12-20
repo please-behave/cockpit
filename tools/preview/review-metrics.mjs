@@ -177,6 +177,18 @@ function brokenValues(document, styleFor) {
   return broken
 }
 
+/** Linked numbers of a verdict sentence whose box is wider than their text, which shows as a gap before the next word. */
+function verdictGaps(document) {
+  return queryDeep(document, '#verdict a, .verdict a').filter((link) => {
+    const range = document.createRange()
+    range.selectNodeContents(link)
+    return (
+      link.getBoundingClientRect().width - range.getBoundingClientRect().width >
+      1
+    )
+  }).length
+}
+
 /** Largest horizontal scroll distance in the page or any nested scroll region. */
 function horizontalOverflow(document, styleFor) {
   const page = document.documentElement
@@ -352,6 +364,7 @@ export function measure(document, entries, root) {
     wrapped: rendered.filter((entry) => wraps(entry, styleFor)).length,
     overflow: horizontalOverflow(document, styleFor),
     brokenValues: brokenValues(document, styleFor),
+    verdictGaps: verdictGaps(document),
     tables: measureTables(document),
   }
 }
@@ -370,6 +383,7 @@ export function failures(measurements, unexpectedMessages = []) {
     error,
     headline,
     brokenValues: split = [],
+    verdictGaps: gaps = 0,
     tables = [],
   } of measurements) {
     const add = (reason) => problems.push({ view, width, theme, reason })
@@ -386,21 +400,34 @@ export function failures(measurements, unexpectedMessages = []) {
         `${split.length} values broken across lines, for example ${[...new Set(split)].slice(0, 3).join(' | ')}`,
       )
     }
-    for (const { label, dividers, rows } of tables) {
-      if (rows?.overflowing > 0) {
-        add(
-          `${rows.overflowing} rows with content outside the row in table ${label}`,
-        )
-      }
-      if (rows?.pushedDown > 0) {
-        add(
-          `${rows.pushedDown} rows with content pushed below the top of its cell in table ${label}`,
-        )
-      }
-      if (dividers.unreachable > 0) {
-        add(`${dividers.unreachable} unreachable dividers in table ${label}`)
-      }
+    if (gaps > 0) {
+      add(
+        `${gaps} linked numbers in the verdict with a gap before the next word`,
+      )
     }
+    tableFailures(tables).forEach(add)
   }
   return [...problems, ...unexpectedMessages]
+}
+
+function tableFailures(tables) {
+  const reasons = []
+  for (const { label, dividers, rows } of tables) {
+    if (rows?.overflowing > 0) {
+      reasons.push(
+        `${rows.overflowing} rows with content outside the row in table ${label}`,
+      )
+    }
+    if (rows?.pushedDown > 0) {
+      reasons.push(
+        `${rows.pushedDown} rows with content pushed below the top of its cell in table ${label}`,
+      )
+    }
+    if (dividers.unreachable > 0) {
+      reasons.push(
+        `${dividers.unreachable} unreachable dividers in table ${label}`,
+      )
+    }
+  }
+  return reasons
 }

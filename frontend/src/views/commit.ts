@@ -143,7 +143,7 @@ function verdict(runs: CommitAttestation[]) {
   ).length
   const ciSentence = ci
     ? html`${ciRuns > 1 ? 'Its latest CI run' : 'Its CI run'}: <a href=${scoped(runPath(ci.id))}>${outcomeLabel(ci.overall)}</a>.`
-    : html`No CI run is recorded for it.`
+    : html`No run is recorded at the CI check, the checkpoint that decides; the runs below are from other checkpoints.`
   return html`${counted(runs.length, runs.length === 1 ? 'run' : 'runs')} at
     ${counted(checkpoints.size, checkpoints.size === 1 ? 'checkpoint' : 'checkpoints')},
     ${passing}. ${ciSentence}${limit}`

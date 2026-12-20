@@ -181,7 +181,7 @@ const sections = {
     number: 8,
     title: 'The rules that ran',
     definition:
-      'A rule failed when a result of it was Fail, and could not run when a result was Error.',
+      'A rule failed when a result of it was Failed, and could not run when a result was Error.',
   },
   leftOut: {
     id: 'left-out',
@@ -375,7 +375,7 @@ export class StatementView extends CockpitView<StatementData> {
       <section class="head" aria-label="Scope and period">
         <p id="verdict">This statement covers ${scopeWords(scope, data.entries)}
           from ${reportDateMarkup(period.from)} to ${reportDateMarkup(period.to)}${this.coverage()}.
-          Produced <pb-time value=${data.produced}></pb-time>.${
+          Produced <pb-time long value=${data.produced}></pb-time>.${
             this.names ? ' This statement contains names of people.' : nothing
           }</p>
         ${this.periodForm(period)}

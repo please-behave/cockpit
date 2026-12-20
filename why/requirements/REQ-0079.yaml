@@ -14,7 +14,8 @@ description: >-
   dates from and to of the address, both included, at most 400 days and not
   after today; without them the last 90 days. A period the ledger would
   reject states why and shows no section. The head names the scope, the
-  period, the time the statement was produced and the number of
+  period, the time the statement was produced (its date in the long form of
+  the period's dates, with the time) and the number of
   repositories it covers, and offers the two dates.
   Frame: numbered sections in a fixed order, each with its definition line of
   REQ-0069 and "History starts" where its history begins inside the period.
@@ -46,7 +47,8 @@ description: >-
   than met, the longest first, each with repository, Rule Set, the outcome in
   the words of the cockpit, from (with "or earlier" where the history starts
   inside it), to or "Still open", and what followed ("Nothing yet" while
-  open, "Not returned" where the read does not say). For a set the ledger
+  open, "Ended; the ledger does not state what followed" where the read
+  does not say). For a set the ledger
   returns only the stretches in which a required Rule Set was not passed in
   full, and the section says so. The table holds the 100 longest, and a note
   says how many are shown of how many.

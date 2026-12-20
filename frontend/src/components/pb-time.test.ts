@@ -40,6 +40,21 @@ test.each(['2026-07-22', '2026-11-22'])(
   },
 )
 
+test('shows the long date with the time for a sentence that names dates in the long form', async () => {
+  const value = '2026-12-20T10:55:59Z'
+  const time = new CockpitTime()
+  time.setAttribute('value', value)
+  time.setAttribute('long', '')
+  document.body.append(time)
+  await time.updateComplete
+  expect(time.shadowRoot!.querySelector('time')!.textContent).toBe(
+    new Intl.DateTimeFormat(undefined, {
+      dateStyle: 'long',
+      timeStyle: 'medium',
+    }).format(new Date(value)),
+  )
+})
+
 test('normalizes an offset to UTC while retaining source precision', () => {
   const value = '2026-07-22T21:23:07.123456+02:00'
   expect(describeTime(new Date(value), value)).toContain(

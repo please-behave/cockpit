@@ -229,7 +229,7 @@ test.each([
   [
     'failures and errors',
     run(),
-    'Fail: 1 of 7 rules failed and 1 could not run.',
+    'Failed: 1 of 7 rules failed and 1 could not run.',
   ],
   [
     'only passes',

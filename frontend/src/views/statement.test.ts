@@ -416,6 +416,11 @@ function stretch(days: number, end: string | null): Violation {
   }
 }
 
+const withoutNextOutcome = ({
+  next_outcome: _next,
+  ...violation
+}: Violation): Violation => violation
+
 test('lists the stretches longest first, says how many are shown of how many and what followed', async () => {
   const ended = `${daysBefore(1)}T00:00:00Z`
   const report: ViolationReport = {
@@ -423,7 +428,8 @@ test('lists the stretches longest first, says how many are shown of how many and
     recorded_since: daysBefore(200),
     violations: [
       stretch(3, ended),
-      ...Array.from({ length: 104 }, () => stretch(2, ended)),
+      ...Array.from({ length: 103 }, () => stretch(2, ended)),
+      withoutNextOutcome(stretch(4, ended)),
       stretch(60, null),
     ],
   }
@@ -438,7 +444,16 @@ test('lists the stretches longest first, says how many are shown of how many and
   const rows = tableIn(root, '#not-met').rows
   expect(rows).toHaveLength(100)
   expect(rows[0]!.cells[2]).toBe('Version too old')
-  expect(rows[1]!.cells[5]).toBe('No longer required')
+  const table = tableIn(root, '#not-met')
+  await table.updateComplete
+  const followedCells = [
+    ...table.shadowRoot!.querySelectorAll('tbody tr td:last-child'),
+  ].map(textOf)
+  expect(followedCells.slice(0, 3)).toEqual([
+    'Nothing yet',
+    'Ended; the ledger does not state what followed',
+    'No longer required',
+  ])
 })
 
 test('says for a set that the ledger returns only the stretches that failed', async () => {

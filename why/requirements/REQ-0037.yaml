@@ -16,7 +16,7 @@ description: >-
   Verdict (REQ-0067): "<n> runs at <k> checkpoints, <m> did not pass. Its CI
   run: <result>." with the result linked to the newest run at the check
   checkpoint, "Its latest CI run" when there are several, "it passed" or
-  "all passed" when none failed, and "No CI run is recorded for it." without
+  "all passed" when none failed, and "No run is recorded at the CI check, the checkpoint that decides; the runs below are from other checkpoints." without
   one. When the read returns its limit of 100 runs, a sentence says that
   only the newest 100 runs of a commit are counted. Without runs the verdict
   reads "Nothing is reported for this commit." The trust line of REQ-0078

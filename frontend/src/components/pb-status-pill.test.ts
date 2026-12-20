@@ -5,7 +5,7 @@ afterEach(() => document.body.replaceChildren())
 
 const statuses = [
   ['PASS', 'passed', 'check', 'Pass'],
-  ['FAIL', 'failed', 'cross', 'Fail'],
+  ['FAIL', 'failed', 'cross', 'Failed'],
   ['ERROR', 'error', 'error', 'Error'],
   ['WARN', 'warning', 'warning', 'Warn'],
   ['NOT_RUN', 'not-run', 'circle', 'Not run'],

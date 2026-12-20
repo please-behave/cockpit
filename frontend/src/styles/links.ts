@@ -16,6 +16,21 @@ export const linkStyles = css`
 
     a:any-link:hover { color: var(--accent-link-hover); }
 
+    /* A number in a verdict sentence keeps its target size through an invisible hit area, so its box does not widen the text. */
+    :is(#verdict, .verdict) a:any-link {
+      position: relative;
+      min-inline-size: 0;
+    }
+
+    :is(#verdict, .verdict) a:any-link::after {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 50%;
+      inline-size: max(100%, var(--target-min-size));
+      translate: -50% 0;
+    }
+
     a:focus-visible {
       outline: var(--focus-ring);
       outline-offset: var(--focus-offset);

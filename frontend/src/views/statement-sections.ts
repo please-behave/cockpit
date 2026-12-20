@@ -282,7 +282,7 @@ function followed(violation: Violation) {
     return html`<span class="muted">Nothing yet</span>`
   }
   if (next === undefined || next === null) {
-    return html`<span class="muted">Not returned</span>`
+    return html`<span class="muted">Ended; the ledger does not state what followed</span>`
   }
   return next === 'not_required' ? 'No longer required' : outcomeLabels[next][0]
 }

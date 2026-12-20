@@ -343,6 +343,7 @@ test('measures nested scroll overflow through shadow roots and accounts for vert
       wrapped: 1,
       overflow: 290,
       brokenValues: [],
+      verdictGaps: 0,
       tables: [],
     })
     scroll.remove()
@@ -452,6 +453,15 @@ test('only labels the deliberate fixture responses as expected', () => {
   const identity = '?source=github.com%2Fplease-behave%2Frules&path='
   const expected = [
     ['/v1/attestations?preview=error', 'Attestation list error'],
+    [
+      '/v1/releases/latest?limit=100&preview=error',
+      'Tab counts and Go to index, not shown on failure',
+    ],
+    [
+      '/v1/deployments?limit=100&preview=error',
+      'Tab counts, not shown on failure',
+    ],
+    ['/v1/rules?limit=100&preview=error', 'Go to index, not shown on failure'],
     [`/v1/rules/detail${identity}checks%2Fmissing&id=missing`, 'Missing rule'],
     [
       `/v1/rule-sets/detail${identity}sets%2Fmissing&id=unregistered-set`,
@@ -732,6 +742,13 @@ test('lists only failures, including a page header that grows or collapses', () 
       ...frame,
       width: 1440,
       reason: '3 values broken across lines, for example 7 ready | 2027-01-01',
+    },
+  ])
+  expect(failures([{ ...clean, verdictGaps: 2 }])).toEqual([
+    {
+      ...frame,
+      width: 1440,
+      reason: '2 linked numbers in the verdict with a gap before the next word',
     },
   ])
   const unexpected = {

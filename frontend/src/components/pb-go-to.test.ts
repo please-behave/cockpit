@@ -10,8 +10,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function stubFetch() {
+function stubFetch(failing: (target: string) => boolean = () => false) {
   const fetch = vi.fn(async (target: string) => {
+    if (failing(target)) {
+      return Response.json({ code: 'ledger_unavailable' }, { status: 503 })
+    }
     const fixture = respond(target)!
     return Response.json(fixture.body, { status: fixture.status })
   })
@@ -19,8 +22,8 @@ function stubFetch() {
   return fetch
 }
 
-async function goTo() {
-  const fetch = stubFetch()
+async function goTo(failing?: (target: string) => boolean) {
+  const fetch = stubFetch(failing)
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   window.history.replaceState(null, '', '/glossary')
   const app = new CockpitApp()
@@ -116,6 +119,15 @@ test('moves through the suggestions with the arrow keys and opens the chosen one
   key(input, 'Enter')
   await vi.waitFor(() => expect(window.location.pathname).toBe(target))
   key(input, 'Escape')
+})
+
+test('leaves out the kinds whose read failed and shows the rest without an error', async () => {
+  const { root, type } = await goTo((target) =>
+    /^\/v1\/(rules|rule-sets|releases)/u.test(target),
+  )
+  await type('acme')
+  expect(groups(root).map(({ kind }) => kind)).toEqual(['Repositories'])
+  expect(root.querySelector('pb-error-state, [role="alert"]')).toBeNull()
 })
 
 test('says in one sentence that nothing matches, and where a tag is looked for', async () => {

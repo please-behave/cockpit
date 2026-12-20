@@ -151,7 +151,7 @@ const resultCounts = [
   ['NOT_RUN', 'did not run'],
 ] as const
 
-/** The result of a run with its numbers: "Fail: 1 of 9 rules failed and 1 could not run." */
+/** The result of a run with its numbers: "Failed: 1 of 9 rules failed and 1 could not run." */
 function resultSentence({ overall, results }: Attestation) {
   const label = outcomeLabel(overall)
   const total = results.length

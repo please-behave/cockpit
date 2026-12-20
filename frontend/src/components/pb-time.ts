@@ -8,6 +8,12 @@ const localTime = new Intl.DateTimeFormat(undefined, {
   timeStyle: 'medium',
 })
 
+/** The long date of a sentence that names other dates in the long form, with the time. */
+const longLocalTime = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'long',
+  timeStyle: 'medium',
+})
+
 const zonedTime = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'medium',
   timeStyle: 'long',
@@ -29,6 +35,7 @@ export class CockpitTime extends LitElement {
   static override properties = {
     value: { type: String },
     href: { type: String },
+    long: { type: Boolean },
   }
 
   static override styles = css`
@@ -43,11 +50,13 @@ export class CockpitTime extends LitElement {
 
   declare value: string
   declare href: string
+  declare long: boolean
 
   constructor() {
     super()
     this.value = ''
     this.href = ''
+    this.long = false
   }
 
   override render() {
@@ -58,7 +67,7 @@ export class CockpitTime extends LitElement {
         : html`<span>${this.value}</span>`
     }
 
-    const time = html`<time datetime=${this.value}>${localTime.format(date)}</time>`
+    const time = html`<time datetime=${this.value}>${(this.long ? longLocalTime : localTime).format(date)}</time>`
     const description = describeTime(date, this.value)
     if (this.href) {
       return html`<pb-tooltip external-trigger .description=${description}>

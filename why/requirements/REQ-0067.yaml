@@ -16,7 +16,9 @@ description: >-
   REQ-0048, or "open since before the history starts" when a `since` is
   unknown. Every other state uses the reason sentence of the state derivation
   with its since; Exempt adds who set the monitoring and when. Counts keep
-  their word on the same line.
+  their word on the same line. A linked number keeps its target size through
+  a hit area that does not widen its text, so no gap wider than a space
+  stands between the number and the next word.
 rationale: >-
   The first thing a reader sees answers the question of the page in words, so
   a chip or a popup never carries a meaning the page does not state.

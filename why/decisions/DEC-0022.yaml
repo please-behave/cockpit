@@ -7,7 +7,9 @@ context: >-
 decision: >-
   Display ledger receipt times as relative times labeled "Reported". When a
   view specifies an absolute timestamp, use a medium date and medium time
-  in the browser's locale and time zone. Keep elapsed time labels.
+  in the browser's locale and time zone; in a sentence that names other
+  dates in the long form, the date is long as well, so one sentence uses one
+  date format. Keep elapsed time labels.
   Make the exact local time, including seconds and its time zone label,
   and the UTC value available in a tooltip and as an accessible description.
   Preserve the original timestamp in the time element's datetime attribute.

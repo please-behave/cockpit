@@ -147,10 +147,24 @@ function previewListResponse(pathname, searchParams) {
   if (preview === 'empty') {
     return json(200, [])
   }
-  if (preview === 'error' && pathname === '/v1/attestations') {
+  if (preview !== 'error') {
+    return
+  }
+  if (pathname === '/v1/attestations') {
     return expectedError(503, 'ledger_unavailable', 'Attestation list error')
   }
-  return preview === 'error' ? code(503, 'ledger_unavailable') : undefined
+  const hidden = hiddenBlockReads[pathname]
+  return hidden
+    ? expectedError(503, 'ledger_unavailable', hidden)
+    : code(503, 'ledger_unavailable')
+}
+
+/** The blocks that read a list beside the page of the error case; their failed read shows and logs nothing. */
+const hiddenBlockReads = {
+  '/v1/releases/latest': 'Tab counts and Go to index, not shown on failure',
+  '/v1/deployments': 'Tab counts, not shown on failure',
+  '/v1/rules': 'Go to index, not shown on failure',
+  '/v1/rule-sets': 'Go to index, not shown on failure',
 }
 
 function volumeFixtureResponse(pathname, searchParams) {

@@ -122,7 +122,7 @@ test.each<VerdictCase>([
       ).length
       const points = new Set(attestations.flatMap((a) => a.execution_points))
       const ci = attestations.find((a) => a.execution_points.includes('check'))!
-      return `${attestations.length} runs at ${points.size} checkpoints, ${failing} did not pass. Its CI run: ${ci.overall === 'PASS' ? 'Pass' : 'Fail'}.`
+      return `${attestations.length} runs at ${points.size} checkpoints, ${failing} did not pass. Its CI run: ${ci.overall === 'PASS' ? 'Pass' : 'Failed'}.`
     },
   ],
   [
@@ -136,7 +136,7 @@ test.each<VerdictCase>([
       run({ id: 'new', overall: 'FAIL', execution_points: ['check'] }),
       run({ id: 'old', overall: 'PASS', execution_points: ['check'] }),
     ],
-    () => '2 runs at 1 checkpoint, 1 did not pass. Its latest CI run: Fail.',
+    () => '2 runs at 1 checkpoint, 1 did not pass. Its latest CI run: Failed.',
   ],
   [
     'local runs only',
@@ -144,7 +144,8 @@ test.each<VerdictCase>([
       run({ id: 'a', overall: 'PASS', execution_points: ['pre-commit'] }),
       run({ id: 'b', overall: 'PASS', execution_points: ['pre-push'] }),
     ],
-    () => '2 runs at 2 checkpoints, all passed. No CI run is recorded for it.',
+    () =>
+      '2 runs at 2 checkpoints, all passed. No run is recorded at the CI check, the checkpoint that decides; the runs below are from other checkpoints.',
   ],
   ['nothing reported', () => [], () => 'Nothing is reported for this commit.'],
   [
@@ -158,7 +159,7 @@ test.each<VerdictCase>([
         }),
       ),
     () =>
-      '100 runs at 1 checkpoint, all passed. No CI run is recorded for it. The ledger returns the newest 100 runs of a commit; older runs are not counted.',
+      '100 runs at 1 checkpoint, all passed. No run is recorded at the CI check, the checkpoint that decides; the runs below are from other checkpoints. The ledger returns the newest 100 runs of a commit; older runs are not counted.',
   ],
 ])('states the verdict for %s', async (_, data, sentence) => {
   const { root } = await open(path, data())
