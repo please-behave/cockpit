@@ -306,6 +306,62 @@ function verticalDefects(rows) {
   return { overflowing, pushedDown }
 }
 
+/** The parent in the rendered tree: the slot a node is assigned to, else its parent or shadow host. */
+const renderedParent = (node) =>
+  node.assignedSlot ?? node.parentElement ?? node.parentNode?.host ?? null
+
+/**
+ * Whether visible text of a cell reaches past the cell's own left or right edge, so that it paints
+ * over a neighbouring cell. Text that the cell or an element inside it clips, such as a value cut
+ * with an ellipsis, counts only as far as it shows.
+ */
+function textBeyondCell(cell) {
+  const document = cell.ownerDocument
+  const bounds = cell.getBoundingClientRect()
+  const walker = document.createTreeWalker(
+    cell,
+    document.defaultView.NodeFilter.SHOW_TEXT,
+  )
+  for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+    if (!text.textContent.trim()) {
+      continue
+    }
+    const range = document.createRange()
+    range.selectNodeContents(text)
+    for (const rect of range.getClientRects?.() ?? []) {
+      const { left, right } = shownPart(rect, text, cell)
+      if (
+        right - left > 0 &&
+        (left < bounds.left - 1 || right > bounds.right + 1)
+      ) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+/** The horizontal part of a text box that no element up to and including its cell clips. */
+function shownPart(rect, text, cell) {
+  const view = cell.ownerDocument.defaultView
+  let { left, right } = rect
+  for (
+    let element = renderedParent(text);
+    element;
+    element = element === cell ? null : renderedParent(element)
+  ) {
+    if (
+      element.nodeType === 1 &&
+      view.getComputedStyle(element).overflowX !== 'visible'
+    ) {
+      const clip = element.getBoundingClientRect()
+      left = Math.max(left, clip.left)
+      right = Math.min(right, clip.right)
+    }
+  }
+  return { left, right }
+}
+
 /** Column widths and the tallest body row of every data table, whose cells live in shadow roots. */
 function measureTables(document) {
   return queryDeep(document.body, 'pb-data-table').map((element) => {
@@ -324,6 +380,10 @@ function measureTables(document) {
       return width > 0 && width < Number(cell.dataset.minimum ?? 0) - 1
     }).length
     const bodyRows = [...(root?.querySelectorAll('tbody tr') ?? [])]
+    const textOutsideCell = rendered
+      ? bodyRows.flatMap((row) => [...row.children]).filter(textBeyondCell)
+          .length
+      : 0
     const tallest = bodyRows.reduce(
       (height, row) => Math.max(height, row.getBoundingClientRect().height),
       0,
@@ -333,6 +393,7 @@ function measureTables(document) {
       label: root?.querySelector('caption')?.textContent.trim() ?? '',
       columns: columnWidths,
       belowMinimum,
+      textOutsideCell,
       maxRowHeight: round(tallest),
       rows: verticalDefects(bodyRows),
       dividers,
@@ -433,10 +494,21 @@ export function failures(measurements, unexpectedMessages = []) {
 
 function tableFailures(tables) {
   const reasons = []
-  for (const { label, dividers, rows, belowMinimum } of tables) {
+  for (const {
+    label,
+    dividers,
+    rows,
+    belowMinimum,
+    textOutsideCell,
+  } of tables) {
     if (belowMinimum > 0) {
       reasons.push(
         `${belowMinimum} columns narrower than their minimum in table ${label}`,
+      )
+    }
+    if (textOutsideCell > 0) {
+      reasons.push(
+        `${textOutsideCell} cells with text reaching past their edge in table ${label}`,
       )
     }
     if (rows?.overflowing > 0) {

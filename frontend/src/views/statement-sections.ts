@@ -13,6 +13,7 @@ import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import { reportDateMarkup } from '../components/pb-date'
 import { shortName } from '../components/pb-short-name'
+import { repositoryReference } from '../components/repository-reference'
 import { counted, keepTogether, versioned } from '../line-breaks'
 import {
   type RepositoryState,
@@ -25,7 +26,7 @@ import { dayOf, durationOf, reportDateText } from './report-format'
 import type { Period } from './calendar-period'
 import { outcomeLabels } from './repository-history'
 import { policyLabel } from './policy-source'
-import { repositoryPath, ruleSetPath } from './router'
+import { ruleSetPath } from './router'
 
 /** The requirements of one owner of a set of repositories; the summary is absent when it could not be read. */
 export interface OwnerRequirements {
@@ -48,9 +49,6 @@ const stateFields: [RepositoryState, keyof NonNullable<ReportDay['states']>][] =
 
 const setLink = (set: RuleIdentity, version?: string) =>
   html`<a data-route href=${scoped(ruleSetPath(set))}>${versioned(set.id, version)}</a>`
-
-const repositoryLink = (repository: string) =>
-  html`<a data-route class="repository-reference" href=${scoped(repositoryPath(repository))}>${repository}</a>`
 
 type StatedDay = ReportDay & { states: NonNullable<ReportDay['states']> }
 
@@ -291,7 +289,7 @@ function stretchRow(violation: Violation, index: number): DataTableRow {
   return {
     key: `${index}`,
     cells: [
-      repositoryLink(violation.repository),
+      repositoryReference(violation.repository),
       setLink(violation.set),
       outcomeLabels[violation.outcome ?? 'failing'][0],
       violation.history_start

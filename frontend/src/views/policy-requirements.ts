@@ -301,7 +301,7 @@ function upcomingRow(requirement: Upcoming) {
       appliesTo(requirement),
       html`required from ${dateMarkup(next.date)},
         <span class="nowrap">${distanceOf(next.date)}</span>`,
-      html`<span class="nowrap">${counted(next.ready, 'ready')} · ${counted(next.not_ready, 'not ready')}</span>`,
+      html`${counted(next.ready, 'ready')} · ${counted(next.not_ready, 'not ready')}`,
     ] as const,
   }
 }

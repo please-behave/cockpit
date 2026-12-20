@@ -574,11 +574,77 @@ test('measures column widths, columns below their minimum and the tallest row of
       label: 'Rules',
       columns: [120.46, 80],
       belowMinimum: 1,
+      textOutsideCell: 0,
       maxRowHeight: 48.33,
       rows: { overflowing: 0, pushedDown: 0 },
       dividers: { count: 0, unreachable: 0 },
     },
   ])
+})
+
+// Verifies REQ-0035.
+test('counts cells whose visible text reaches past their edge, but not text that the cell or an element inside clips', () => {
+  const page = document.implementation.createHTMLDocument()
+  Object.defineProperty(page, 'defaultView', { value: window })
+  const host = page.createElement('pb-data-table')
+  page.body.append(host)
+  host.attachShadow({ mode: 'open' }).innerHTML =
+    '<table><caption>Exemptions</caption><tbody><tr><td id="wide">github.com/acme/widget</td><td id="cut"><span>a long value cut with an ellipsis</span></td><td id="own">a value the cell cuts itself</td></tr></tbody></table>'
+  const shadow = host.shadowRoot!
+  const wide = shadow.getElementById('wide')!
+  const cut = shadow.getElementById('cut')!
+  const clipping = cut.querySelector('span')!
+  const own = shadow.getElementById('own')!
+  vi.spyOn(own, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(200, 0, 100, 20),
+  )
+  vi.spyOn(wide, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 100, 20),
+  )
+  vi.spyOn(cut, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(100, 0, 100, 20),
+  )
+  vi.spyOn(clipping, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(108, 0, 84, 20),
+  )
+  vi.spyOn(window, 'getComputedStyle').mockImplementation(
+    (element) =>
+      ({
+        overflowX: [clipping, own].includes(element as HTMLElement)
+          ? 'hidden'
+          : 'visible',
+        overflowY: 'visible',
+        display: 'block',
+        visibility: 'visible',
+      }) as CSSStyleDeclaration,
+  )
+  const createRange = page.createRange.bind(page)
+  vi.spyOn(page, 'createRange').mockImplementation(() => {
+    const range = createRange()
+    Object.defineProperty(range, 'getClientRects', {
+      value: () =>
+        ({
+          [String(wide.firstChild?.textContent)]: [new DOMRect(8, 0, 140, 20)],
+          [String(own.firstChild?.textContent)]: [new DOMRect(208, 0, 300, 20)],
+        })[String(range.startContainer.textContent)] ?? [
+          new DOMRect(108, 0, 260, 20),
+        ],
+    })
+    return range
+  })
+  try {
+    const [table] = measure(page, []).tables
+    expect(table).toMatchObject({ label: 'Exemptions', textOutsideCell: 1 })
+    expect(
+      failures([
+        { view: 'Statement', width: 320, theme: 'light', tables: [table] },
+      ]).map(({ reason }) => reason),
+    ).toContain(
+      '1 cells with text reaching past their edge in table Exemptions',
+    )
+  } finally {
+    vi.restoreAllMocks()
+  }
 })
 
 // Verifies REQ-0035.

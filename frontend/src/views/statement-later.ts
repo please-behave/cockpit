@@ -11,6 +11,7 @@ import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-status-pill'
+import { repositoryReference } from '../components/repository-reference'
 import { counted, versioned, wrappingVersionedMarkup } from '../line-breaks'
 import { monitoringLabels } from '../repository-health'
 import {
@@ -130,7 +131,7 @@ function exemptionRow(
   return {
     key: `${index}`,
     cells: [
-      repositoryLink(exemption.repository),
+      repositoryReference(exemption.repository),
       kind,
       reportDateMarkup(dayOf(exemption.start)),
       exemption.end === null
