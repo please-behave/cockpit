@@ -6,7 +6,7 @@ const statuses = new Map<
   string,
   { style: string; icon: IconName; label?: string }
 >([
-  ['PASS', { style: 'passed', icon: 'check', label: 'Pass' }],
+  ['PASS', { style: 'passed', icon: 'check', label: 'Passed' }],
   ['FAIL', { style: 'failed', icon: 'cross', label: 'Failed' }],
   ['ERROR', { style: 'error', icon: 'error', label: 'Error' }],
   ['WARN', { style: 'warning', icon: 'warning', label: 'Warn' }],

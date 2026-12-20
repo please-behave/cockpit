@@ -16,7 +16,7 @@ description: >-
   Verdict (REQ-0067): the overall outcome with the numbers of the results,
   "Failed: 1 of 9 rules failed and 1 could not run.", naming in that order the
   results that failed, could not run, passed with a warning and did not run;
-  "Pass: all N rules passed." when none of these occurred, "the 1 rule" for a
+  "Passed: all N rules passed." when none of these occurred, "the 1 rule" for a
   single one, and "the run reported no rule results." without results. A
   second sentence says whether the run decides a requirement: "This run
   decides <Rule Sets> for <repository>." when the repository policy names it

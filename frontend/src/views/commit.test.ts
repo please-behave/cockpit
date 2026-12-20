@@ -122,13 +122,13 @@ test.each<VerdictCase>([
       ).length
       const points = new Set(attestations.flatMap((a) => a.execution_points))
       const ci = attestations.find((a) => a.execution_points.includes('check'))!
-      return `${attestations.length} runs at ${points.size} checkpoints, ${failing} did not pass. Its CI run: ${ci.overall === 'PASS' ? 'Pass' : 'Failed'}.`
+      return `${attestations.length} runs at ${points.size} checkpoints, ${failing} did not pass. Its CI run: ${ci.overall === 'PASS' ? 'Passed' : 'Failed'}.`
     },
   ],
   [
     'one passed run',
     () => [run({ id: 'one', overall: 'PASS', execution_points: ['check'] })],
-    () => '1 run at 1 checkpoint, it passed. Its CI run: Pass.',
+    () => '1 run at 1 checkpoint, it passed. Its CI run: Passed.',
   ],
   [
     'two CI runs',

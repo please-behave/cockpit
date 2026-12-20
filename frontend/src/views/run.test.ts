@@ -237,12 +237,12 @@ test.each([
       overall: 'PASS',
       results: [result('a', 'PASS'), result('b', 'PASS')],
     }),
-    'Pass: all 2 rules passed.',
+    'Passed: all 2 rules passed.',
   ],
   [
     'one pass',
     run({ overall: 'PASS', results: [result('a', 'PASS')] }),
-    'Pass: the 1 rule passed.',
+    'Passed: the 1 rule passed.',
   ],
   [
     'warnings and skipped rules',
@@ -254,7 +254,7 @@ test.each([
         result('c', 'PASS'),
       ],
     }),
-    'Pass: 1 of 3 rules passed with a warning and 1 did not run.',
+    'Passed: 1 of 3 rules passed with a warning and 1 did not run.',
   ],
   [
     'no results',

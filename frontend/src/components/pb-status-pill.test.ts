@@ -4,7 +4,7 @@ import { StatusPill } from './pb-status-pill'
 afterEach(() => document.body.replaceChildren())
 
 const statuses = [
-  ['PASS', 'passed', 'check', 'Pass'],
+  ['PASS', 'passed', 'check', 'Passed'],
   ['FAIL', 'failed', 'cross', 'Failed'],
   ['ERROR', 'error', 'error', 'Error'],
   ['WARN', 'warning', 'warning', 'Warn'],
@@ -56,7 +56,7 @@ test('offers one unframed presentation as the reported status changes', async ()
   expect(
     pill.shadowRoot!.querySelector('.pill.passed')?.lastElementChild
       ?.textContent,
-  ).toBe('Pass')
+  ).toBe('Passed')
 })
 
 // @verifies REQ-0016.

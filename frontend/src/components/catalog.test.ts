@@ -78,7 +78,7 @@ test('renders the component catalog and keeps long, markup-like values inert', a
     [pass, fail, error, warn, notRun, unknown].map(
       (root) => root!.querySelector('.pill span:last-child')?.textContent,
     ),
-  ).toEqual(['Pass', 'Failed', 'Error', 'Warn', 'Not run', longValue])
+  ).toEqual(['Passed', 'Failed', 'Error', 'Warn', 'Not run', longValue])
   const [withRowHeader, plainTable, noRows] = roots('pb-data-table')
   expect(withRowHeader!.querySelector('caption')?.textContent).toBe(longValue)
   expect(withRowHeader!.querySelector('thead th')?.textContent).toBe(longValue)

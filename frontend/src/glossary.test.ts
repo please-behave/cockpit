@@ -30,6 +30,7 @@ const vocabulary = [
   'No CI run',
   'Waived until',
   'Exemptions',
+  'Passed',
   'Failed',
   'Full',
   'Lenient',

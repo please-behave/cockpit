@@ -206,6 +206,12 @@ export const glossary: readonly GlossaryEntry[] = [
       'The ledger could not match the rule that ran to a registration, so its result does not count for a requirement.',
   },
   {
+    term: 'Passed',
+    product: 'PASS',
+    meaning:
+      'A rule reached its verdict and the code satisfied it. Presets, sentences and result pills use this one word.',
+  },
+  {
     term: 'Failed',
     product: 'FAIL',
     meaning:
