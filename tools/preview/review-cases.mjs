@@ -7,7 +7,6 @@ import {
 } from './fixtures.mjs'
 import { monitoringCases } from './review-monitoring-cases.mjs'
 import { policyCases } from './review-policy-cases.mjs'
-import { reportCases } from './review-report-cases.mjs'
 
 const tableRows = 'tbody > tr:has(td)'
 const overviewEntries = '.verdict, li:has(> pb-status-pill), .rows > li'
@@ -856,7 +855,6 @@ const cases = [
   ['Sign in', '/sign-in', '.sign-in-card', '.sign-in-link', 'Sign-in action'],
   ['Status pills', '/preview/status-pill', 'main', tableRows, 'Status labels'],
   ['Charts', '/preview/charts', 'main', 'h2 ~ *', 'Charts with their tables'],
-  ...reportCases,
   [
     'Page not found',
     '/preview/unknown-page',

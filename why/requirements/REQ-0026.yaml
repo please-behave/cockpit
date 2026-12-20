@@ -5,7 +5,7 @@ description: >-
   The Rules view answers which Rule Sets and rules are registered, in which
   versions, how widely each Rule Set is required and adopted and how the rules
   fared. It reads all pages of CON-0004 and CON-0007 with archived entries
-  included. Its head has the breadcrumb Rules, the scope control of REQ-0055,
+  included. Its head has the breadcrumb Rules, the scope control of REQ-0062,
   the period control of 30, 90 or 400 days and the age with Refresh under
   REQ-0066. A verdict follows: "N rules in M Rule Sets." counts the rules and
   sets that are not archived, followed by "Of them, X failed at least once in

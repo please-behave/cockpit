@@ -1,7 +1,7 @@
 import type { PolicyVersion, RuleIdentity } from './client'
 
 /** A rule version as the rule metadata of a result names it; `source`, `path` and `version` are empty without metadata. */
-export interface ReportedRule extends RuleIdentity {
+interface ReportedRule extends RuleIdentity {
   version: string
 }
 

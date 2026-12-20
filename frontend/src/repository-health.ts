@@ -95,14 +95,6 @@ export type DashboardHealth =
   | 'not-run'
   | 'exception'
 
-export const stateLabels = {
-  current: 'Current',
-  pending: 'Pending',
-  overdue: 'Overdue',
-  never_integrated: 'Never integrated',
-  unknown: 'Unknown',
-} satisfies Record<RepositoryOverviewEntry['state'], string>
-
 export const monitoringLabels = {
   full: 'Full',
   lenient: 'Lenient',

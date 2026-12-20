@@ -30,38 +30,43 @@ description: >-
   The former run page /attestations/<id>, which the command line prints,
   leads without a history entry to the run page /runs/<id> of REQ-0010 and
   keeps every parameter.
-  The report addresses /reports/point-in-time?repository=<name>&date=<day> and
-  /reports/compliance with the scope of one repository and a valid period lead
-  without a history entry to the repository page as of that day (REQ-0071),
-  or today for today's date, and with the period of REQ-0072 that covers the
-  first day of the report; without complete parameters both keep opening their
-  report form, whose submission then leads there. /reports/compliance with
-  the scope of one owner and a valid period leads without a history entry to
-  /overview with org set to the owner and the period of REQ-0072 that covers
-  the first day of the report. /reports/hook-coverage and
-  /reports/hook-friction with the scope of one owner or one repository and a
-  valid period lead without a history entry to /local-checks of REQ-0074
-  with org or repository and the period of REQ-0072 that covers the first day
-  of the report, and without parameters to /local-checks; with a policy or
-  Rule Set scope they keep opening the report. /reports/exemptions with the
-  scope of one owner and a valid period leads without a history entry to
-  /policies/<owner> with that platform and host at its block Exemptions
-  (REQ-0075). /reports/compliance with a policy scope keeps opening the
-  report: a policy names no organization, since every owner that binds it
-  counts. /reports/rule-effectiveness with the scope of one owner, of every
-  visible repository (all=true) or of the viewer's own (mine=true) and a
-  valid period, and no further parameter, leads without a history entry to
-  /rules of REQ-0026 with org set to the owner, mine=0 or mine=1, and the
-  period of REQ-0072 that covers the first day of the report, and without
-  parameters to /rules. With a repository, policy, Rule Set, class or custom
-  property scope, a rule selection or a ranking it keeps opening the report,
-  since the scope control of /rules offers none of them. /reports/compliance
-  and /reports/rule-effectiveness with exactly the scope of one Rule Set
-  (rule_set_source, rule_set_path, rule_set_id) and a valid period, and no
-  further parameter, lead without a history entry to the Rule Set page of
-  REQ-0029 at its block Met over time (#met-over-time) or Rules in this version
-  (#rules-in-version), with the period of REQ-0072 that covers the first day of
-  the report; with a further parameter they keep opening the report.
+  Every address below /reports leads without a history entry to the page
+  that answers it now, keeps the scope parameters org and mine of REQ-0062
+  and, where the target has a period, the period of REQ-0072 that covers the
+  first day of the report or the days of the report on the statement of
+  REQ-0079; none returns "not found". A report's scope is one complete group
+  of its ledger parameters: an owner (platform, host, owner), every visible
+  repository (all=true), the viewer's own (mine=true), a class
+  (class_source, class_path, class_ref, class_id), a custom property
+  (property, value), one repository, a policy or a Rule Set. /reports leads
+  to /moved of REQ-0081. /reports/violations with an owner, every visible,
+  own, class, property or repository scope leads to /statement with that
+  scope and its days at section 4 (#not-met). /reports/exemptions with an
+  owner leads to /policies/<owner> with that platform and host at its block
+  Exemptions (REQ-0075), with one repository to the History of its page
+  (#history), and with every visible, own, class or property scope to
+  /statement at section 6 (#exemptions). /reports/compliance with an owner,
+  every visible or own scope, or none of the three named in full, leads to
+  /overview with org, mine=0 or mine=1; with one repository to the
+  repository page of REQ-0033; with one Rule Set to the Rule Set page of
+  REQ-0029 at its block Met over time (#met-over-time); with a class or
+  property to /statement at section 3 (#development).
+  /reports/rule-effectiveness with a selected rule (rule_source, rule_path,
+  rule_id) leads to that rule's page in the selected version; with an owner,
+  every visible or own scope or none to /rules of REQ-0026 with org, mine=0
+  or mine=1; with one Rule Set to its page at Rules in this version
+  (#rules-in-version); with a class or property to /statement at section 8
+  (#rules). /reports/hook-coverage and /reports/hook-friction with an owner,
+  every visible, own or no scope, or one repository lead to /local-checks of
+  REQ-0074 with org, mine or repository; with a class or property to
+  /statement at section 8. /reports/point-in-time with one repository leads
+  to the repository page as of that day (REQ-0071), or today for today's or
+  an invalid date. Any other report address, a policy or Rule Set scope
+  without a page of its own, rule numbers for one repository, local checks
+  by policy or Rule Set, an incomplete scope or more than one scope, leads to
+  /moved at the entry of that report (#report-<name>).
+  A page scrolls to the section that the fragment of its address names once
+  that section is shown.
   When a
   page request without a live session is redirected to sign-in, the cockpit
   remembers the requested path and query in a sealed cookie that expires with

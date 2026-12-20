@@ -14,13 +14,10 @@ description: >-
   pages loaded below stay. If the page contains no loaded attestation, it replaces the list.
   Appending a page or refreshing keeps the page scroll position, within the
   bounds of the resulting page. A visually hidden status announces the loaded
-  and end states to assistive technology. While the detail page opened from
-  the history is shown, the router keeps the history with its loaded pages in
-  memory under the filters that were active. Going back to that address
-  restores the filtered list; another filter selection reads again. Going back through the browser history attaches it
-  again at the same page scroll position without a request. The menu entry
-  `Attestations`, another view or a second detail page discards it, and a kept
-  history makes no requests while detached.
+  and end states to assistive technology. Another filter selection reads
+  again. The cockpit remembers nothing of the page the viewer came from:
+  going back to the list from a run page reads its first page again like any
+  other opening of its address.
 rationale: >-
   Viewers reach every attestation without waiting for the whole ledger and
   without losing their place.

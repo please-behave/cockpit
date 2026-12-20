@@ -1076,7 +1076,6 @@ export type {
   HookCoverageReport,
   HookFrictionPoint,
   HookFrictionReport,
-  ReportedRule,
   RuleEffectivenessReport,
   RuleFailureEntry,
   RuleFailures,

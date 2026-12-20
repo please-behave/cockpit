@@ -10,8 +10,7 @@ description: >-
   it, a section that is still loading or failed as null. A time series keeps
   its value for every day, while its table on the page shows one row per
   week. Without names=1 the people who set an exemption and the senders of
-  releases are left out. The report pages keep their own export until they
-  end.
+  releases are left out.
 rationale: >-
   A statement can be archived and processed outside the cockpit with all its
   entries (P4-W24, P1-W46).

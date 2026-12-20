@@ -18,7 +18,9 @@ description: >-
   product term where it differs, a labeled filter field and the entries in
   alphabetical order of the display term as a description list: the term,
   then "Product term: …" and "Previously in the cockpit: …" where they exist,
-  then the meaning. The filter keeps the entries that contain every word typed,
+  then the meaning. An earlier word is named only while a page still shows
+  it, such as "Policy" or "Completed Rule Sets", or names a former report on
+  "Where things moved" of REQ-0081. The filter keeps the entries that contain every word typed,
   in any of their texts and ignoring case, as the viewer types; when none
   remains, a status line says that no term matches. Each entry has the address
   /glossary#<anchor>, and its term is a link to that address. Because the page

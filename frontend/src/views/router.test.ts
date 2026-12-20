@@ -7,7 +7,7 @@ import {
   Router,
   routeFor,
 } from './router'
-import { todayUtc } from './report-request'
+import { todayUtc } from './calendar-period'
 
 const dayLength = 86_400_000
 const daysBefore = (days: number) =>
@@ -60,24 +60,24 @@ test('uses a real anchor in Shadow DOM and follows back and forward navigation',
   router.connect()
 
   try {
-    expect(navigate).toHaveBeenLastCalledWith('/overview', undefined, false)
+    expect(navigate).toHaveBeenLastCalledWith('/overview')
     link.click()
     expect(window.location.pathname).toBe(path)
-    expect(navigate).toHaveBeenLastCalledWith(path, undefined, false)
+    expect(navigate).toHaveBeenLastCalledWith(path)
 
     const back = new Promise<void>((resolve) =>
       window.addEventListener('popstate', () => resolve(), { once: true }),
     )
     window.history.back()
     await back
-    expect(navigate).toHaveBeenLastCalledWith('/overview', undefined, true)
+    expect(navigate).toHaveBeenLastCalledWith('/overview')
 
     const forward = new Promise<void>((resolve) =>
       window.addEventListener('popstate', () => resolve(), { once: true }),
     )
     window.history.forward()
     await forward
-    expect(navigate).toHaveBeenLastCalledWith(path, undefined, true)
+    expect(navigate).toHaveBeenLastCalledWith(path)
   } finally {
     router.disconnect()
   }
@@ -200,11 +200,7 @@ test('replaces the current history entry', () => {
   router.replace('/policies/o?platform=github&host=h')
   expect(window.history.length).toBe(length)
   expect(window.location.pathname).toBe('/policies/o')
-  expect(navigate).toHaveBeenCalledWith(
-    '/policies/o?platform=github&host=h',
-    undefined,
-    false,
-  )
+  expect(navigate).toHaveBeenCalledWith('/policies/o?platform=github&host=h')
 })
 
 // @verifies REQ-0063.
@@ -230,13 +226,14 @@ test('keeps the commit and rule pages as stable link targets', () => {
 
 // @verifies REQ-0010, REQ-0037.
 test.each([
-  ['/evidence', commit, { commitFrom: '/evidence' }],
-  ['/runs/id', commit, { commitFrom: '/runs/id' }],
-  [repository, commit, { commitFrom: repository }],
-  ['/evidence', '/runs/id', 'history'],
+  ['/evidence', commit],
+  ['/runs/id', commit],
+  [repository, commit],
+  ['/evidence', '/runs/id'],
+  [rule, '/rules'],
 ] as const)(
-  'records the origin when going from %s to %s and keeps it across a reload',
-  (start, target, origin) => {
+  'remembers nothing of the page the viewer came from when going from %s to %s',
+  (start, target) => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     window.history.replaceState(null, '', start)
     const host = document.createElement('div')
@@ -250,13 +247,10 @@ test.each([
     router.connect()
 
     try {
+      expect(navigate).toHaveBeenLastCalledWith(start)
       link.click()
-      expect(navigate).toHaveBeenLastCalledWith(target, origin, false)
-      expect(window.history.state).toEqual({ origin })
-      router.disconnect()
-      navigate.mockClear()
-      router.connect()
-      expect(navigate).toHaveBeenLastCalledWith(target, origin, false)
+      expect(navigate).toHaveBeenLastCalledWith(target)
+      expect(window.history.state).toBeNull()
     } finally {
       router.disconnect()
     }
@@ -264,7 +258,7 @@ test.each([
 )
 
 // @verifies REQ-0076.
-test('replaces the rule version in history and records no origin from an attestation', async () => {
+test('replaces the rule version in history', async () => {
   const from = '/runs/id'
   window.history.replaceState(null, '', from)
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
@@ -283,7 +277,7 @@ test('replaces the rule version in history and records no origin from an attesta
     router.selectVersion('2.0')
     const selected = rule.replace('version=1.0', 'version=2.0')
     expect(window.history.length).toBe(length)
-    expect(navigate).toHaveBeenLastCalledWith(selected, undefined, false)
+    expect(navigate).toHaveBeenLastCalledWith(selected)
     expect(routeFor(selected)).toEqual({
       view: 'rule',
       search: 'source=example&path=checks%2Fexample&id=example',
@@ -296,66 +290,10 @@ test('replaces the rule version in history and records no origin from an attesta
     )
     window.history.back()
     await back
-    expect(navigate).toHaveBeenLastCalledWith(from, undefined, true)
+    expect(navigate).toHaveBeenLastCalledWith(from)
   } finally {
     router.disconnect()
   }
-})
-
-test.each([
-  ['/runs/first', '/runs/second'],
-  [rule, '/rules'],
-  ['/rules', rule],
-])(
-  'records no origin for a direct open of %s or navigation to %s',
-  (start, target) => {
-    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-    window.history.replaceState(null, '', start)
-    const host = document.createElement('div')
-    document.body.append(host)
-    const link = document.createElement('a')
-    link.href = target
-    link.setAttribute('data-route', '')
-    host.append(link)
-    const navigate = vi.fn()
-    const router = new Router(host, navigate)
-    router.connect()
-
-    try {
-      expect(navigate).toHaveBeenLastCalledWith(start, undefined, false)
-      link.click()
-      expect(navigate).toHaveBeenLastCalledWith(target, undefined, false)
-      expect(window.history.state).toBeNull()
-    } finally {
-      router.disconnect()
-    }
-  },
-)
-
-test.each([
-  ['history', 'history'],
-  ['dashboard', undefined],
-  [{ attestationPath: '/runs/id' }, undefined],
-  ['elsewhere', undefined],
-])(
-  'accepts only known origins from the navigation state: %j',
-  (origin, expected) => {
-    window.history.replaceState({ origin }, '', '/')
-    const navigate = vi.fn()
-    const router = new Router(document.createElement('div'), navigate)
-    router.connect()
-    router.disconnect()
-    expect(navigate).toHaveBeenLastCalledWith('/overview', expected, false)
-  },
-)
-
-test('accepts no origin without navigation state', () => {
-  window.history.replaceState(null, '', '/')
-  const navigate = vi.fn()
-  const router = new Router(document.createElement('div'), navigate)
-  router.connect()
-  router.disconnect()
-  expect(navigate).toHaveBeenLastCalledWith('/overview', undefined, false)
 })
 
 // @verifies REQ-0062.
@@ -399,7 +337,7 @@ test.each([
   router.connect()
   router.disconnect()
   expect(window.location.pathname + window.location.search).toBe(to)
-  expect(navigate).toHaveBeenLastCalledWith(to, undefined, false)
+  expect(navigate).toHaveBeenLastCalledWith(to)
   expect(window.history.length).toBe(length)
 })
 
@@ -407,7 +345,8 @@ test.each([
 test('keeps the scope when a view changes its filters and writes it on request', () => {
   const navigate = vi.fn()
   const router = new Router(document.body, navigate)
-  window.history.replaceState(null, '', '/evidence?org=acme&mine=1')
+  // A new entry leaves no forward entries of earlier tests that a push would drop.
+  window.history.pushState(null, '', '/evidence?org=acme&mine=1')
   const length = window.history.length
   router.changeFilters({ search: '?reported-by=x', history: 'replace' })
   expect(window.location.search).toBe('?reported-by=x&org=acme&mine=1')
@@ -509,7 +448,7 @@ test('reads the period and the past day of a repository page and drops invalid v
   )
 })
 
-// @verifies REQ-0063, REQ-0070, REQ-0071, REQ-0074.
+// @verifies REQ-0063, REQ-0070, REQ-0071, REQ-0074, REQ-0081.
 test.each([
   [
     `/reports/point-in-time?repository=github.com%2Facme%2Fapi&date=${daysBefore(3)}&org=acme`,
@@ -519,10 +458,7 @@ test.each([
     `/reports/point-in-time?repository=github.com%2Facme%2Fapi&date=${todayUtc()}`,
     '/repositories/acme/api?host=github.com',
   ],
-  [
-    '/reports/point-in-time?date=2026-01-01',
-    '/reports/point-in-time?date=2026-01-01',
-  ],
+  ['/reports/point-in-time?date=2026-01-01', '/moved#report-point-in-time'],
   [
     `/reports/compliance?repository=github.com%2Facme%2Fapi&from=${daysBefore(60)}&to=${todayUtc()}`,
     '/repositories/acme/api?host=github.com&period=90',
@@ -533,7 +469,7 @@ test.each([
   ],
   [
     '/reports/compliance?repository=github.com%2Facme%2Fapi',
-    '/reports/compliance?repository=github.com%2Facme%2Fapi',
+    '/repositories/acme/api?host=github.com',
   ],
   [
     `/reports/compliance?platform=github&host=github.com&owner=acme&from=${daysBefore(60)}&to=${todayUtc()}`,
@@ -549,7 +485,16 @@ test.each([
   ],
   [
     '/reports/compliance?platform=github&host=github.com&owner=acme',
-    '/reports/compliance?platform=github&host=github.com&owner=acme',
+    '/overview?org=acme',
+  ],
+  [
+    `/reports/compliance?all=true&from=${daysBefore(60)}&to=${todayUtc()}`,
+    '/overview?mine=0&period=90',
+  ],
+  ['/reports/compliance?mine=true', '/overview?mine=1'],
+  [
+    `/reports/compliance?class_source=s&class_path=p&class_ref=r&class_id=c&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/statement?${new URLSearchParams({ class: JSON.stringify(['s', 'p', 'r', 'c']), mine: '0', from: daysBefore(10), to: todayUtc() })}#development`,
   ],
   [
     `/reports/hook-coverage?platform=github&host=github.com&owner=acme&from=${daysBefore(60)}&to=${todayUtc()}`,
@@ -564,13 +509,22 @@ test.each([
     '/local-checks?repository=github.com%2Facme%2Fapi&period=400',
   ],
   ['/reports/hook-friction', '/local-checks'],
+  ['/reports/hook-friction?mine=true', '/local-checks?mine=1'],
+  [
+    `/reports/hook-friction?property=team&value=core&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/statement?${new URLSearchParams({ prop: 'team:core', mine: '0', from: daysBefore(10), to: todayUtc() })}#rules`,
+  ],
   [
     `/reports/hook-coverage?policy_source=github.com%2Facme%2Fpolicies&policy_path=policy.toml&policy_ref=main&from=${daysBefore(10)}&to=${todayUtc()}`,
-    `/reports/hook-coverage?policy_source=github.com%2Facme%2Fpolicies&policy_path=policy.toml&policy_ref=main&from=${daysBefore(10)}&to=${todayUtc()}`,
+    '/moved#report-local-checks-by-policy',
+  ],
+  [
+    '/reports/hook-coverage?rule_set_source=s&rule_set_path=p&rule_set_id=i',
+    '/moved#report-local-checks-by-policy',
   ],
   [
     '/reports/hook-coverage?platform=github&host=github.com&owner=acme',
-    '/reports/hook-coverage?platform=github&host=github.com&owner=acme',
+    '/local-checks?org=acme',
   ],
   ['/reports/rule-effectiveness', '/rules'],
   [
@@ -587,19 +541,19 @@ test.each([
   ],
   [
     `/reports/rule-effectiveness?class_source=s&class_path=p&class_ref=r&class_id=c&from=${daysBefore(10)}&to=${todayUtc()}`,
-    `/reports/rule-effectiveness?class_source=s&class_path=p&class_ref=r&class_id=c&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/statement?${new URLSearchParams({ class: JSON.stringify(['s', 'p', 'r', 'c']), mine: '0', from: daysBefore(10), to: todayUtc() })}#rules`,
   ],
   [
     `/reports/rule-effectiveness?property=team&value=core&from=${daysBefore(10)}&to=${todayUtc()}`,
-    `/reports/rule-effectiveness?property=team&value=core&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/statement?${new URLSearchParams({ prop: 'team:core', mine: '0', from: daysBefore(10), to: todayUtc() })}#rules`,
   ],
   [
     `/reports/rule-effectiveness?repository=github.com%2Facme%2Fapi&from=${daysBefore(10)}&to=${todayUtc()}`,
-    `/reports/rule-effectiveness?repository=github.com%2Facme%2Fapi&from=${daysBefore(10)}&to=${todayUtc()}`,
+    '/moved#report-rule-numbers-of-a-repository',
   ],
   [
     `/reports/rule-effectiveness?all=true&from=${daysBefore(10)}&to=${todayUtc()}&rule_source=s&rule_path=p&rule_id=i&rule_version=1.0&execution_point=ci`,
-    `/reports/rule-effectiveness?all=true&from=${daysBefore(10)}&to=${todayUtc()}&rule_source=s&rule_path=p&rule_id=i&rule_version=1.0&execution_point=ci`,
+    '/rules/detail?source=s&path=p&id=i&version=1.0',
   ],
   [
     `/reports/compliance?rule_set_source=s&rule_set_path=p&rule_set_id=i&from=${daysBefore(60)}&to=${todayUtc()}`,
@@ -610,21 +564,38 @@ test.each([
     '/rule-sets/detail?source=s&path=p&id=i#rules-in-version',
   ],
   [
-    `/reports/rule-effectiveness?rule_set_source=s&rule_set_path=p&rule_set_id=i&from=${daysBefore(10)}&to=${todayUtc()}&rank=errors`,
-    `/reports/rule-effectiveness?rule_set_source=s&rule_set_path=p&rule_set_id=i&from=${daysBefore(10)}&to=${todayUtc()}&rank=errors`,
-  ],
-  [
     '/reports/compliance?rule_set_source=s&rule_set_path=p&rule_set_id=i',
-    '/reports/compliance?rule_set_source=s&rule_set_path=p&rule_set_id=i',
+    '/rule-sets/detail?source=s&path=p&id=i#met-over-time',
   ],
   [
     `/reports/compliance?policy_source=s&policy_path=p&policy_ref=r&from=${daysBefore(10)}&to=${todayUtc()}`,
-    `/reports/compliance?policy_source=s&policy_path=p&policy_ref=r&from=${daysBefore(10)}&to=${todayUtc()}`,
+    '/moved#report-compliance',
   ],
   [
     `/reports/violations?platform=github&host=github.com&owner=acme&from=${daysBefore(10)}&to=${todayUtc()}`,
-    `/reports/violations?platform=github&host=github.com&owner=acme&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/statement?${new URLSearchParams({ org: 'acme', mine: '0', from: daysBefore(10), to: todayUtc() })}#not-met`,
   ],
+  ['/reports/violations?all=true', '/statement?mine=0#not-met'],
+  [
+    '/reports/violations?repository=github.com%2Facme%2Fapi&org=acme',
+    '/statement?repository=github.com%2Facme%2Fapi&org=acme#not-met',
+  ],
+  [
+    '/reports/violations?policy_source=s&policy_path=p&policy_ref=r',
+    '/moved#report-violations',
+  ],
+  [
+    '/reports/violations?platform=github&host=github.com&owner=acme&repository=github.com%2Facme%2Fapi',
+    '/moved#report-violations',
+  ],
+  ['/reports/violations?owner=acme', '/moved#report-violations'],
+  ['/reports/exemptions?mine=true', '/statement?mine=1#exemptions'],
+  [
+    '/reports/exemptions?repository=github.com%2Facme%2Fapi',
+    '/repositories/acme/api?host=github.com#history',
+  ],
+  ['/reports', '/moved'],
+  ['/reports/catalog?x=1', '/moved'],
 ])('replaces the report address %s by %s', (start, replaced) => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   window.history.replaceState(null, '', start)
@@ -657,11 +628,11 @@ test.each([
   ],
   [
     '/reports/exemptions?policy_source=s&policy_path=p&policy_ref=r&from=2026-01-01&to=2026-01-31',
-    '/reports/exemptions?policy_source=s&policy_path=p&policy_ref=r&from=2026-01-01&to=2026-01-31',
+    '/moved#report-exemptions',
   ],
   [
     '/reports/compliance?policy_source=s&policy_path=p&policy_ref=r&from=2026-01-01&to=2026-01-31',
-    '/reports/compliance?policy_source=s&policy_path=p&policy_ref=r&from=2026-01-01&to=2026-01-31',
+    '/moved#report-compliance',
   ],
 ])('replaces the address %s by %s', (start, replaced) => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
@@ -714,7 +685,7 @@ test.each([
     router.connect()
     router.disconnect()
     expect(window.location.pathname + window.location.search).toBe(to)
-    expect(navigate).toHaveBeenLastCalledWith(to, undefined, false)
+    expect(navigate).toHaveBeenLastCalledWith(to)
     expect(window.history.length).toBe(length)
   },
 )

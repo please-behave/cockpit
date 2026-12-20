@@ -32,7 +32,7 @@ import {
 import { CockpitView } from './cockpit-view'
 import { periodQuery, trendSelection } from './overview-trend'
 import { percent, percentValue, rankingLimit } from './report-format'
-import { failingRules, meanRuns } from './report-hooks'
+import { failingRules, meanRuns } from './local-check-numbers'
 import { localChecksPath, routePatterns } from './router'
 
 /** A history younger than this many recorded days is listed instead of drawn. */

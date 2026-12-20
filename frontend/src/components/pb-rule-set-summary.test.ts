@@ -162,8 +162,6 @@ test('opens on the first touch tap and follows the selected link on the next tap
     tap(links[1]!)
     expect(navigate).toHaveBeenLastCalledWith(
       ruleSetPath(security, security.version),
-      undefined,
-      false,
     )
 
     document.body.dispatchEvent(
@@ -172,7 +170,7 @@ test('opens on the first touch tap and follows the selected link on the next tap
     expect(popup.hidden).toBe(true)
     tap(trigger)
     tap(trigger)
-    expect(navigate).toHaveBeenLastCalledWith(repositoryHref, undefined, false)
+    expect(navigate).toHaveBeenLastCalledWith(repositoryHref)
   } finally {
     router.disconnect()
   }

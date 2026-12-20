@@ -101,6 +101,8 @@ class GlossaryView extends CockpitView {
     })
   }
 
+  protected override readonly followsFragment = true
+
   protected override heading() {
     return 'Glossary'
   }

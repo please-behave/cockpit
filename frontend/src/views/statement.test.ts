@@ -647,7 +647,7 @@ test('counts the rules that ran, failed and could not run', async () => {
   expect(root.querySelectorAll('#left-out li')).toHaveLength(5)
 })
 
-// @verifies REQ-0079.
+// @verifies REQ-0057, REQ-0058, REQ-0079.
 test('prints the page and exports every section with its daily values, without names unless asked for', async () => {
   const print = vi.spyOn(window, 'print').mockImplementation(() => {})
   const blobs: Blob[] = []
@@ -656,14 +656,30 @@ test('prints the page and exports every section with its daily values, without n
     return 'blob:statement'
   })
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const downloads: string[] = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    downloads.push(this.download)
+  })
   const { root } = await open('/statement?org=acme&mine=0')
   await settled(root)
   const [printButton, exportButton] =
     root.querySelectorAll<HTMLButtonElement>('.actions button')
   printButton!.click()
   expect(print).toHaveBeenCalledOnce()
+  const styles = (
+    customElements.get('pb-statement') as unknown as {
+      elementStyles: { cssText: string }[]
+    }
+  ).elementStyles
+    .map(({ cssText }) => cssText)
+    .join(' ')
+  expect(styles).toMatch(
+    /@media print \{\s*form, \.actions \{ display: none; \}/u,
+  )
   exportButton!.click()
+  expect(downloads).toEqual([`statement-${daysBefore(89)}-to-${today()}.json`])
   const document = JSON.parse(await blobs[0]!.text()) as {
     scope: Record<string, string>
     period: { from: string; to: string }
@@ -731,4 +747,24 @@ test.each([
   expect(view.shadowRoot!.querySelector('a.export')!.textContent).toBe(
     'Export for a period',
   )
+})
+
+// @verifies REQ-0063.
+test('scrolls to the section that the fragment of a former report address names', async () => {
+  const scrolled: Element[] = []
+  const original = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this)
+  }
+  try {
+    await open('/reports/violations?all=true')
+    expect(window.location.pathname + window.location.hash).toBe(
+      '/statement#not-met',
+    )
+    await vi.waitFor(() =>
+      expect(scrolled.map((element) => element.id)).toContain('not-met'),
+    )
+  } finally {
+    Element.prototype.scrollIntoView = original
+  }
 })

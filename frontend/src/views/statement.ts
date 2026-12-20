@@ -33,7 +33,7 @@ import { counted } from '../line-breaks'
 import { inScope } from '../scope'
 import { CockpitView } from './cockpit-view'
 import type { TrendSelection } from './overview-trend'
-import { type Period, periodProblem, todayUtc } from './report-request'
+import { type Period, periodProblem, todayUtc } from './calendar-period'
 import {
   developmentContent,
   notMetContent,

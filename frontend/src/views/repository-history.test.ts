@@ -17,7 +17,7 @@ import type { DataTable } from '../components/pb-data-table'
 import type { IntervalTimeline } from '../components/pb-interval-timeline'
 import type { PeriodControl } from '../components/pb-period-control'
 import { periods } from '../period'
-import { todayUtc } from './report-request'
+import { todayUtc } from './calendar-period'
 import type { RepositoryView } from './repository'
 import { repositoryPath } from './router'
 

@@ -972,68 +972,6 @@ export const reportRoutes = new Map([
   ],
 ])
 
-const ownerQuery = (owner) => new URLSearchParams(owner)
-/** The compliance report of an owner opens the overview and of a Rule Set its page, so its report pages take a policy scope. */
-const ruleSetQuery = ({ source, path, id }) =>
-  new URLSearchParams({
-    rule_set_source: source,
-    rule_set_path: path,
-    rule_set_id: id,
-  })
-const policyQuery = new URLSearchParams({
-  policy_source: policySource.source,
-  policy_path: policySource.path,
-  policy_ref: policySource.ref,
-})
-const unknownPolicyQuery = new URLSearchParams({
-  ...Object.fromEntries(policyQuery),
-  policy_path: 'policies/unknown',
-})
-const withPeriod = (query, from, to) => {
-  const period = new URLSearchParams(query)
-  period.set('from', dateIn(from))
-  period.set('to', dateIn(to))
-  return period
-}
-
-/** The rule version at one execution point that the daily chart of the rule effectiveness report shows. */
-export const reportedRule = {
-  rule_source: 'github.com/acme/rules',
-  rule_path: 'rules',
-  rule_id: 'format-check',
-  rule_version: '1.0',
-  execution_point: 'pre-commit',
-}
-const withRule = (query, rule) => {
-  const selected = new URLSearchParams(query)
-  for (const [name, value] of Object.entries(rule)) {
-    selected.set(name, value)
-  }
-  return selected
-}
-
-/** Report pages of the preview: typical scopes, an invisible scope, a period before the history and a capped list. */
-export const reportTargets = {
-  compliance: `/reports/compliance?${withPeriod(policyQuery, -89, 0)}`,
-  complianceBeforeHistory: `/reports/compliance?${withPeriod(policyQuery, -120, -historyDaysAgo - 1)}`,
-  complianceInvisible: `/reports/compliance?${withPeriod(unknownPolicyQuery, -89, 0)}`,
-  violations: `/reports/violations?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
-  violationsCapped: `/reports/violations?${withPeriod(policyQuery, -89, 0)}`,
-  exemptions: `/reports/exemptions?${withPeriod(policyQuery, -89, 0)}`,
-  exemptionsOwner: `/reports/exemptions?${withPeriod(ownerQuery(reportOwner), -89, 0)}`,
-  /** A repository scope keeps the report, since the rules page shows no repository scope. */
-  ruleEffectiveness: `/reports/rule-effectiveness?${withPeriod(new URLSearchParams({ repository: reportRepository }), -89, 0)}`,
-  ruleEffectivenessSelected: `/reports/rule-effectiveness?${withRule(withPeriod(ownerQuery(reportOwner), -89, 0), reportedRule)}`,
-  ruleEffectivenessCapped: `/reports/rule-effectiveness?${withPeriod(policyQuery, -89, 0)}`,
-  ruleEffectivenessEmpty: `/reports/rule-effectiveness?${withPeriod(new URLSearchParams({ repository: `${invisibleOwner.host}/${invisibleOwner.owner}/hidden` }), -89, 0)}`,
-  hookFriction: `/reports/hook-friction?${withPeriod(ruleSetQuery(reportRuleSet), -89, 0)}`,
-  hookFrictionCapped: `/reports/hook-friction?${withPeriod(policyQuery, -89, 0)}`,
-  hookFrictionEmpty: `/reports/hook-friction?${withPeriod(ruleSetQuery(reportRuleSet), -120, -historyDaysAgo - 1)}`,
-  hookCoverage: `/reports/hook-coverage?${withPeriod(ruleSetQuery(reportRuleSet), -89, 0)}`,
-  hookCoverageCapped: `/reports/hook-coverage?${withPeriod(policyQuery, -89, 0)}`,
-  hookCoverageEmpty: `/reports/hook-coverage?${withPeriod(ruleSetQuery(reportRuleSet), -120, -historyDaysAgo - 1)}`,
-}
-
 /** The repository page with a page history, as of a day: one with outcomes and one before the history. */
 export const historyDays = {
   recorded: dateIn(-45),

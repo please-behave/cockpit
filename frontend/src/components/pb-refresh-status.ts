@@ -1,10 +1,4 @@
-import { css, html, LitElement, nothing, svg, type PropertyValues } from 'lit'
-import { keyed } from 'lit/directives/keyed.js'
-import {
-  defaultRefreshInterval,
-  refreshIntervalLabel,
-  refreshIntervals,
-} from '../refresh-interval'
+import { css, html, LitElement } from 'lit'
 import { iconControlStyles } from '../styles/controls'
 import { describeTime } from './pb-time'
 import { relativeTime } from '../relative-time'
@@ -18,15 +12,12 @@ function updatedText(then: Date, now: Date): string {
 }
 
 const refreshArc = 'M20 12a8 8 0 1 1-0.5-2.78'
-const progressSteps = 10
 
-/** Data age and manual refresh; with an interval, also its progress and the interval selection. */
+/** The age of the data and the button that reads it again; nothing refreshes by itself. */
 export class RefreshStatus extends LitElement {
   static override properties = {
     updatedAt: { attribute: false },
     busy: { type: Boolean },
-    interval: { type: Number },
-    cycleStart: { type: Number },
   }
 
   static override styles = css`
@@ -63,47 +54,6 @@ export class RefreshStatus extends LitElement {
         block-size: auto;
       }
 
-      .arc-track { stroke: var(--refresh-arc-track); }
-
-      .arc-progress {
-        stroke: var(--refresh-arc-progress);
-        stroke-linecap: butt;
-        stroke-dasharray: 100;
-        stroke-dashoffset: 100;
-        animation: fill var(--arc-duration, 0s) linear var(--arc-delay, 0s) 1 forwards;
-      }
-
-      .busy .arc-track { stroke: currentColor; }
-      .busy .arc-progress { visibility: hidden; }
-
-      @keyframes fill {
-        to { stroke-dashoffset: 0; }
-      }
-
-      .interval {
-        position: relative;
-        display: grid;
-        place-items: center;
-      }
-
-      .interval svg {
-        position: absolute;
-        inline-size: var(--space-3);
-        block-size: auto;
-        pointer-events: none;
-      }
-
-      select.icon-control {
-        appearance: none;
-        font: inherit;
-        /* The closed control shows only the indicator, including in forced colors. */
-        text-indent: var(--icon-control-size);
-      }
-
-      option {
-        text-indent: 0;
-      }
-
       .busy svg.icon {
         color: var(--refresh-arc-progress);
         animation: spin 1s linear infinite;
@@ -126,10 +76,6 @@ export class RefreshStatus extends LitElement {
         .busy svg.icon {
           animation: none;
         }
-
-        .arc-progress {
-          animation-timing-function: steps(${progressSteps});
-        }
       }
 
       time {
@@ -143,19 +89,12 @@ export class RefreshStatus extends LitElement {
 
   declare updatedAt: Date
   declare busy: boolean
-  /** Milliseconds between two refreshes; absent when the view refreshes only on demand. */
-  declare interval: number | undefined
-  /** Time in milliseconds since the epoch at which the current interval started. */
-  declare cycleStart: number
   private timer?: number
-  private arcTiming?: CSSStyleDeclaration
 
   constructor() {
     super()
     this.updatedAt = new Date(Number.NaN)
     this.busy = false
-    this.interval = defaultRefreshInterval
-    this.cycleStart = Date.now()
   }
 
   override connectedCallback() {
@@ -168,63 +107,10 @@ export class RefreshStatus extends LitElement {
     super.disconnectedCallback()
   }
 
-  protected override updated(changed: PropertyValues<this>) {
-    const root = this.renderRoot as ShadowRoot
-    const { interval } = this
-    if (
-      !(
-        (changed.has('cycleStart') || changed.has('interval')) &&
-        root.adoptedStyleSheets &&
-        interval !== undefined
-      )
-    ) {
-      return
-    }
-
-    if (!this.arcTiming) {
-      const sheet = new CSSStyleSheet()
-      sheet.insertRule('.arc-progress {}')
-      this.arcTiming = (sheet.cssRules[0] as CSSStyleRule).style
-      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
-    }
-
-    const elapsed = Math.min(
-      Math.max(Date.now() - this.cycleStart, 0),
-      interval,
-    )
-    this.arcTiming.setProperty('--arc-duration', `${interval}ms`)
-    this.arcTiming.setProperty('--arc-delay', `${-elapsed}ms`)
-  }
-
-  private chooseInterval(event: Event) {
-    const interval = Number((event.target as HTMLSelectElement).value)
-    this.dispatchEvent(
-      new CustomEvent<number>('interval-change', { detail: interval }),
-    )
-  }
-
   private refresh() {
     if (!this.busy) {
       this.dispatchEvent(new CustomEvent('refresh'))
     }
-  }
-
-  private intervalMenu(interval: number | undefined) {
-    if (interval === undefined) {
-      return nothing
-    }
-    return html`
-      <pb-tooltip external-trigger .description=${`Refresh every ${refreshIntervalLabel(interval)}`}>
-        <span class="interval">
-          <select class="icon-control" aria-label="Refresh interval" @change=${this.chooseInterval}>
-            ${refreshIntervals.map(
-              (value) => html`
-              <option value=${value} ?selected=${value === interval}>${refreshIntervalLabel(value)}</option>`,
-            )}
-          </select>
-          <svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2 4h8L6 9z"/></svg>
-        </span>
-      </pb-tooltip>`
   }
 
   override render() {
@@ -237,22 +123,11 @@ export class RefreshStatus extends LitElement {
             aria-disabled=${this.busy ? 'true' : 'false'} @click=${this.refresh}>
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path class="arc-track" d=${refreshArc}/>
-              ${
-                this.interval === undefined
-                  ? nothing
-                  : keyed(
-                      `${this.cycleStart}:${this.interval}`,
-                      svg`
-                <path class="arc-progress" d=${refreshArc} pathLength="100"/>
-              `,
-                    )
-              }
+              <path d=${refreshArc}/>
               <path d="M20 4v5h-5"/>
             </svg>
           </button>
         </pb-tooltip>
-        ${this.intervalMenu(this.interval)}
       </span>
     `
   }

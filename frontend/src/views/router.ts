@@ -4,6 +4,7 @@ import {
   replacedEvidenceList,
   replacedReleaseAddress,
 } from './evidence-address'
+import { replacedReportAddress } from './report-address'
 import type {
   AssignmentFilter,
   ClassFilter,
@@ -85,44 +86,7 @@ export type Route =
       /** The whole query, which carries the page filters beside the identity. */
       query: string
     }
-  | { view: 'reports' }
-  | { view: 'report'; report: ReportName; search: string }
   | { view: 'not-found' }
-
-/** The reports of the catalog (why:DEC-0048), by their path below `/reports/`. */
-export type ReportName =
-  | 'compliance'
-  | 'violations'
-  | 'exemptions'
-  | 'rule-effectiveness'
-  | 'hook-friction'
-  | 'hook-coverage'
-  | 'point-in-time'
-
-interface CommitOrigin {
-  commitFrom: string
-}
-
-export type Origin = 'history' | CommitOrigin
-
-function commitOriginView(path: string) {
-  const { view } = routeFor(path)
-  return view === 'detail' || view === 'history' || view === 'repository'
-    ? view
-    : undefined
-}
-
-function originOf(state: unknown): Origin | undefined {
-  const origin = (state as { origin?: unknown } | null)?.origin
-  if (origin === 'history') {
-    return origin
-  }
-  const commitFrom = (origin as Partial<CommitOrigin> | null)?.commitFrom
-  if (typeof commitFrom === 'string' && commitOriginView(commitFrom)) {
-    return { commitFrom }
-  }
-  return undefined
-}
 
 function isPlainClick(event: MouseEvent): boolean {
   return (
@@ -178,20 +142,6 @@ function isCalendarDate(value: string | null): value is string {
 /** A past day the repository page can show: a valid calendar date before today (UTC). */
 function pastDay(value: string | null): string | undefined {
   return isCalendarDate(value) && value < todayUtc() ? value : undefined
-}
-
-/** The one repository a report address names as its whole scope, or undefined. */
-function reportRepository(params: URLSearchParams) {
-  const repository = params.get('repository')?.trim()
-  const otherScope = [...params.keys()].some(
-    (key) =>
-      ['platform', 'host', 'owner'].includes(key) ||
-      key.startsWith('policy_') ||
-      key.startsWith('rule_set_'),
-  )
-  return repository && params.getAll('repository').length === 1 && !otherScope
-    ? repository
-    : undefined
 }
 
 /** The policies page of an organization; `full` also names its host and platform. */
@@ -395,14 +345,6 @@ export const routePatterns = {
   rules: '/rules',
   rule: '/rules/detail',
   ruleSet: '/rule-sets/detail',
-  reports: '/reports',
-  complianceReport: '/reports/compliance',
-  violationReport: '/reports/violations',
-  exemptionReport: '/reports/exemptions',
-  ruleEffectivenessReport: '/reports/rule-effectiveness',
-  hookFrictionReport: '/reports/hook-friction',
-  hookCoverageReport: '/reports/hook-coverage',
-  pointInTimeReport: '/reports/point-in-time',
   attestation: /^\/runs\/(?<id>[^/]+)$/u,
 } as const
 
@@ -445,29 +387,6 @@ function parameterRoute(path: string, search: string): Route | undefined {
     return values ? { view: 'commit', ...values } : undefined
   }
   return undefined
-}
-
-const reportNames = new Map<string, ReportName>([
-  [routePatterns.complianceReport, 'compliance'],
-  [routePatterns.violationReport, 'violations'],
-  [routePatterns.exemptionReport, 'exemptions'],
-  [routePatterns.ruleEffectivenessReport, 'rule-effectiveness'],
-  [routePatterns.hookFrictionReport, 'hook-friction'],
-  [routePatterns.hookCoverageReport, 'hook-coverage'],
-  [routePatterns.pointInTimeReport, 'point-in-time'],
-])
-
-function reportRoute(path: string, search: string): Route | undefined {
-  if (path === routePatterns.reports) {
-    return { view: 'reports' }
-  }
-  const report = reportNames.get(path)
-  return report ? { view: 'report', report, search } : undefined
-}
-
-export function reportPath(report: ReportName, query?: URLSearchParams) {
-  const path = `${routePatterns.reports}/${report}`
-  return query?.size ? `${path}?${query}` : path
 }
 
 function ruleRoute(path: string, search: string): Route | undefined {
@@ -605,7 +524,6 @@ export function routeFor(location: string): Route {
   return (
     evidenceRoute(path, search) ??
     parameterRoute(path, search) ??
-    reportRoute(path, search) ??
     ruleRoute(path, search) ??
     policiesRoute(path, search) ??
     repositoryRoute(path, search) ??
@@ -738,38 +656,6 @@ function replacedRepositoryAddress(url: URL): boolean {
   return true
 }
 
-/** The repository page in place of the point in time and the repository scope of the compliance report. */
-/** The owner of a compliance report address whose scope is exactly one owner and a period. */
-function reportOwnerScope(params: URLSearchParams) {
-  const owner = params.get('owner')
-  const keys = [...params.keys()]
-  return keys.length === 5 &&
-    ['platform', 'host', 'owner', 'from', 'to'].every(
-      (key) => params.getAll(key).length === 1 && params.get(key),
-    )
-    ? owner
-    : null
-}
-
-/** The overview of an organization with the period that covers a report period, or undefined for an invalid one. */
-function organizationTrendPath(params: URLSearchParams, today: string) {
-  const owner = reportOwnerScope(params)
-  const from = params.get('from')
-  const to = params.get('to')
-  if (
-    owner === null ||
-    !(isCalendarDate(from) && isCalendarDate(to) && from <= to && to <= today)
-  ) {
-    return
-  }
-  const query = new URLSearchParams({ org: owner })
-  const period = coveringPeriod(from, today)
-  if (period !== defaultPeriod) {
-    query.set('period', String(period))
-  }
-  return `${routePatterns.overview}?${query}`
-}
-
 /** The page of local checks of the scope in the address, or of one repository, over a period. */
 export function localChecksPath(
   options: { repository?: string; period?: PeriodDays } = {},
@@ -784,177 +670,6 @@ export function localChecksPath(
   return query.size === 0
     ? routePatterns.localChecks
     : `${routePatterns.localChecks}?${query}`
-}
-
-/** The page of local checks for an owner or repository scope of a hook report, or undefined for another scope. */
-function hookReportReplacement(params: URLSearchParams, today: string) {
-  if (params.size === 0) {
-    return routePatterns.localChecks
-  }
-  const owner = reportOwnerScope(params)
-  const repository = reportRepository(params)
-  const from = params.get('from')
-  const to = params.get('to')
-  const valid =
-    isCalendarDate(from) && isCalendarDate(to) && from <= to && to <= today
-  if (!valid || (owner === null && repository === undefined)) {
-    return
-  }
-  if (repository !== undefined && params.size !== 3) {
-    return
-  }
-  const query = new URLSearchParams(
-    owner === null ? { repository: repository ?? '' } : { org: owner },
-  )
-  const period = coveringPeriod(from, today)
-  if (period !== defaultPeriod) {
-    query.set('period', String(period))
-  }
-  return `${routePatterns.localChecks}?${query}`
-}
-
-/**
- * The rules page for a rule effectiveness report whose scope it shows: one organization, every
- * visible repository or the viewer's own, over the period that covers the report's dates. Any
- * other scope, a rule selection or a ranking keeps the report.
- */
-function rulesReplacement(params: URLSearchParams, today: string) {
-  if (params.size === 0) {
-    return routePatterns.rules
-  }
-  const from = params.get('from')
-  const to = params.get('to')
-  if (
-    !(isCalendarDate(from) && isCalendarDate(to) && from <= to && to <= today)
-  ) {
-    return
-  }
-  const owner = reportOwnerScope(params)
-  const selection = [...params.keys()].filter(
-    (key) => key !== 'from' && key !== 'to',
-  )
-  const only = (key: 'all' | 'mine') =>
-    selection.length === 1 &&
-    selection[0] === key &&
-    params.getAll(key).length === 1 &&
-    params.get(key) === 'true'
-  let scope: Record<string, string> | undefined
-  if (owner !== null) {
-    scope = { org: owner }
-  } else if (only('all')) {
-    scope = { mine: '0' }
-  } else if (only('mine')) {
-    scope = { mine: '1' }
-  }
-  if (scope === undefined) {
-    return
-  }
-  const query = new URLSearchParams(scope)
-  const period = coveringPeriod(from, today)
-  if (period !== defaultPeriod) {
-    query.set('period', String(period))
-  }
-  return `${routePatterns.rules}?${query}`
-}
-
-const ruleSetScopeKeys = ['rule_set_source', 'rule_set_path', 'rule_set_id']
-
-/**
- * The Rule Set page at one of its blocks for a report whose scope is exactly one Rule Set and a
- * period, with the period that covers the report's dates; undefined for any other address.
- */
-function ruleSetReplacement(
-  params: URLSearchParams,
-  today: string,
-  block: string,
-) {
-  const from = params.get('from')
-  const to = params.get('to')
-  const keys = [...ruleSetScopeKeys, 'from', 'to']
-  if (
-    params.size !== keys.length ||
-    !keys.every((key) => params.getAll(key).length === 1 && params.get(key)) ||
-    !(isCalendarDate(from) && isCalendarDate(to) && from <= to && to <= today)
-  ) {
-    return
-  }
-  const [source = '', path = '', id = ''] = ruleSetScopeKeys.map(
-    (key) => params.get(key) ?? '',
-  )
-  const target = new URL(
-    ruleSetPath({ source, path, id }),
-    'https://cockpit.invalid',
-  )
-  const period = coveringPeriod(from, today)
-  if (period !== defaultPeriod) {
-    target.searchParams.set('period', String(period))
-  }
-  return `${target.pathname}${target.search}#${block}`
-}
-
-/** The pages that replace a report scoped to one organization or the viewer's selection, by report path. */
-const scopedReportReplacements = new Map<
-  string,
-  (params: URLSearchParams, today: string) => string | undefined
->([
-  [
-    routePatterns.complianceReport,
-    (params, today) =>
-      organizationTrendPath(params, today) ??
-      ruleSetReplacement(params, today, 'met-over-time'),
-  ],
-  [routePatterns.hookCoverageReport, hookReportReplacement],
-  [routePatterns.hookFrictionReport, hookReportReplacement],
-  [
-    routePatterns.ruleEffectivenessReport,
-    (params, today) =>
-      rulesReplacement(params, today) ??
-      ruleSetReplacement(params, today, 'rules-in-version'),
-  ],
-])
-
-function replacedReportAddress(url: URL): boolean {
-  const params = url.searchParams
-  const repository = reportRepository(params)
-  const today = todayUtc()
-  let target = scopedReportReplacements.get(url.pathname)?.(params, today)
-  const owner = reportOwnerScope(params)
-  if (owner && url.pathname === routePatterns.exemptionReport) {
-    target = `${policiesPath({ platform: params.get('platform') ?? '', host: params.get('host') ?? '', owner }, true)}#exemptions`
-  }
-  if (repository && url.pathname === routePatterns.pointInTimeReport) {
-    const date = params.get('date')
-    target =
-      isCalendarDate(date) && date <= today
-        ? repositoryPath(repository, true, { on: pastDay(date) })
-        : undefined
-  } else if (repository && url.pathname === routePatterns.complianceReport) {
-    const from = params.get('from')
-    const to = params.get('to')
-    target =
-      isCalendarDate(from) && isCalendarDate(to) && from <= to && to <= today
-        ? repositoryPath(repository, true, {
-            period: coveringPeriod(from, today),
-          })
-        : undefined
-  }
-  if (target === undefined) {
-    return false
-  }
-  const replaced = new URL(target, url)
-  for (const key of scopeKeys) {
-    // A report's own `mine=true` is its scope, which the target already carries.
-    if (replaced.searchParams.has(key)) {
-      continue
-    }
-    for (const value of url.searchParams.getAll(key)) {
-      replaced.searchParams.append(key, value)
-    }
-  }
-  url.pathname = replaced.pathname
-  url.search = replaced.search
-  url.hash = replaced.hash
-  return true
 }
 
 /** The policies page of an organization from the address of earlier releases, which named its owner in full. */
@@ -1011,7 +726,13 @@ function normalizeAddress() {
     replacedReleaseAddress(url) ||
     replacedEvidenceList(url) ||
     replacedPoliciesAddress(url) ||
-    replacedReportAddress(url) ||
+    replacedReportAddress(url, todayUtc(), {
+      patterns: routePatterns,
+      repositoryPath,
+      policiesPath,
+      rulePath,
+      ruleSetPath,
+    }) ||
     replacedOverviewAddress(url) ||
     replacedListAddress(url)
   ) {
@@ -1022,17 +743,13 @@ function normalizeAddress() {
 export class Router {
   constructor(
     private readonly host: HTMLElement,
-    private readonly navigate: (
-      path: string,
-      origin?: Origin,
-      traversal?: boolean,
-    ) => void,
+    private readonly navigate: (path: string) => void,
   ) {}
 
   connect() {
     this.host.addEventListener('click', this.click)
     window.addEventListener('popstate', this.traverse)
-    this.pop(false)
+    this.pop()
   }
 
   disconnect() {
@@ -1044,7 +761,7 @@ export class Router {
     const url = new URL(window.location.href)
     url.searchParams.set('version', version)
     window.history.replaceState(window.history.state, '', url)
-    this.pop(false)
+    this.pop()
   }
 
   /** Changes the query of the view and keeps the scope of the address. */
@@ -1068,7 +785,7 @@ export class Router {
     } else {
       window.history.replaceState(window.history.state, '', url)
     }
-    this.pop(false)
+    this.pop()
   }
 
   /** Opens the path in place of the current history entry, so Back skips the view that was there. */
@@ -1076,7 +793,7 @@ export class Router {
     const url = new URL(path, window.location.origin)
     url.search = scopeSearch(url.search, currentScope())
     window.history.replaceState(null, '', url)
-    this.pop(false)
+    this.pop()
   }
 
   /** Writes the scope into the address; a choice of the viewer adds a history entry. */
@@ -1084,15 +801,11 @@ export class Router {
     this.write(scopeSearch(window.location.search, scope), history)
   }
 
-  private readonly traverse = () => this.pop(true)
+  private readonly traverse = () => this.pop()
 
-  private pop(traversal: boolean) {
+  private pop() {
     normalizeAddress()
-    this.navigate(
-      window.location.pathname + window.location.search,
-      originOf(window.history.state),
-      traversal,
-    )
+    this.navigate(window.location.pathname + window.location.search)
   }
 
   private readonly click = (event: MouseEvent) => {
@@ -1123,21 +836,8 @@ export class Router {
     ) {
       return
     }
-    window.history.pushState(this.stateFor(url.pathname + url.search), '', url)
-    this.pop(false)
+    window.history.pushState(null, '', url)
+    this.pop()
     window.scrollTo(0, 0)
-  }
-
-  private stateFor(target: string) {
-    const from = window.location.pathname + window.location.search
-    const current = routeFor(from).view
-    const next = routeFor(target).view
-    if (next === 'detail' && current === 'history') {
-      return { origin: current }
-    }
-    if (next === 'commit' && commitOriginView(from)) {
-      return { origin: { commitFrom: from } }
-    }
-    return null
   }
 }

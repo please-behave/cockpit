@@ -78,7 +78,6 @@ test('pb-app renders its content in the application shell', async () => {
     ['Policies', '/policies', 'policies'],
     ['Rules', '/rules', 'rules'],
     ['Evidence', '/evidence', 'evidence'],
-    ['Reports', '/reports', 'report'],
   ])
   expect(
     root
@@ -205,8 +204,7 @@ test('updates the header links for direct routes, link clicks, and history trave
     ['/releases/detail?repository=org%2Frepo&version=1.0', ['/evidence']],
     ['/deployments', ['/evidence']],
     ['/commits/detail?repository=org%2Frepo&commit=abc', ['/evidence']],
-    ['/reports', ['/reports']],
-    ['/reports/compliance', ['/reports']],
+    ['/moved', []],
     ['/overview?org=acme', ['/overview']],
     ['/glossary', []],
     ['/future/view', []],
@@ -288,7 +286,7 @@ test('mounts the history at its route', async () => {
 })
 
 // @verifies REQ-0022.
-describe('history kept across detail navigation', () => {
+describe('the run list after a run page', () => {
   const summaries = (count: number) =>
     Array.from({ length: count }, (_, index) => ({
       id: `id-${index}`,
@@ -326,8 +324,8 @@ describe('history kept across detail navigation', () => {
     return { app, history }
   }
 
-  const open = async (app: CockpitApp, url: string, origin?: 'history') => {
-    window.history.pushState(origin ? { origin } : null, '', url)
+  const open = async (app: CockpitApp, url: string) => {
+    window.history.pushState(null, '', url)
     window.dispatchEvent(new PopStateEvent('popstate'))
     await app.updateComplete
   }
@@ -341,98 +339,28 @@ describe('history kept across detail navigation', () => {
     await app.updateComplete
   }
 
-  test('restores the loaded history at its scroll position without a request', async () => {
+  test('reads the list anew on Back, remembering nothing of where the viewer came from', async () => {
     const { app, history } = await openHistory()
     vi.mocked(attestationPage).mockClear()
-    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(4200)
-
-    await open(app, '/runs/id-3', 'history')
-    expect(app.shadowRoot!.querySelector('pb-history')).toBeNull()
+    await open(app, '/runs/id-3')
+    expect(window.history.state).toBeNull()
     await goBack(app)
-
-    expect(app.shadowRoot!.querySelector('pb-history')).toBe(history)
-    expect(window.scrollTo).toHaveBeenLastCalledWith(0, 4200)
-    expect(attestationPage).not.toHaveBeenCalled()
-    expect(history.shadowRoot!.querySelectorAll('pb-data-table')).toHaveLength(
-      1,
-    )
-  })
-
-  test('aborts the requests of the kept history while it is detached', async () => {
-    const { app, history } = await openHistory()
-    const signals: AbortSignal[] = []
-    vi.mocked(attestationPage).mockImplementation((_, signal) => {
-      signals.push(signal!)
-      return new Promise(() => {})
-    })
-    void (history as unknown as { loadMore: () => Promise<void> }).loadMore()
-    await vi.waitFor(() => expect(signals).toHaveLength(1))
-
-    await open(app, '/runs/id-3', 'history')
-    expect(signals[0]!.aborted).toBe(true)
-  })
-
-  test.each([
-    ['the menu entry', '/evidence'],
-    ['another view', '/overview'],
-  ])('discards the kept history after %s', async (_, path) => {
-    const { app, history } = await openHistory()
-    await open(app, '/runs/id-3', 'history')
-    const shell = app.shadowRoot!.querySelector('pb-app-shell')!
-    const tab = shell.shadowRoot!.querySelector(`pb-nav-tab[href="${path}"]`)!
-    tab.shadowRoot!.querySelector('a')!.click()
-    await app.updateComplete
-    if (app.shadowRoot!.querySelector('pb-history') === null) {
-      await open(app, '/evidence')
-    }
     const fresh = app.shadowRoot!.querySelector('pb-history')!
     expect(fresh).not.toBe(history)
-    await vi.waitFor(() =>
-      expect(attestationPage).toHaveBeenLastCalledWith(
-        { limit: 100 },
-        expect.any(AbortSignal),
-      ),
-    )
+    await vi.waitFor(() => expect(attestationPage).toHaveBeenCalledTimes(1))
   })
 
   // @verifies REQ-0021.
-  test('reads the first page again for a changed filter and restores the filtered history', async () => {
+  test('reads the first page again for a changed filter', async () => {
     const { app, history } = await openHistory()
-    const options = (filters: object) => [
-      { ...filters, limit: 100 },
-      expect.any(AbortSignal),
-    ]
     await open(app, '/evidence?reported-by=ci&result=PASS&result=FAIL')
     expect(app.shadowRoot!.querySelector('pb-history')).toBe(history)
     await vi.waitFor(() =>
       expect(attestationPage).toHaveBeenLastCalledWith(
-        ...options({ sender: ['ci'], overall: ['PASS', 'FAIL'] }),
+        { sender: ['ci'], overall: ['PASS', 'FAIL'], limit: 100 },
+        expect.any(AbortSignal),
       ),
     )
-    await vi.waitFor(() =>
-      expect(history.shadowRoot!.querySelector('pb-data-table')).not.toBeNull(),
-    )
-
-    vi.mocked(attestationPage).mockClear()
-    await open(app, '/runs/id-3', 'history')
-    await goBack(app)
-    expect(app.shadowRoot!.querySelector('pb-history')).toBe(history)
-    expect(attestationPage).not.toHaveBeenCalled()
-
-    await goBack(app)
-    await vi.waitFor(() =>
-      expect(attestationPage).toHaveBeenLastCalledWith(...options({})),
-    )
-  })
-
-  test('discards the kept history after a second detail page', async () => {
-    const { app, history } = await openHistory()
-    await open(app, '/runs/id-3', 'history')
-    await open(app, '/runs/id-4')
-    await goBack(app)
-    await goBack(app)
-    const fresh = app.shadowRoot!.querySelector('pb-history')!
-    expect(fresh).not.toBe(history)
   })
 })
 
@@ -646,7 +574,7 @@ test.each([
   '/repositories',
   '/policies',
   '/rules',
-  '/reports',
+  '/moved',
   '/releases/detail?repository=org%2Frepo&version=1.0',
   '/commits/detail?repository=org%2Frepo&commit=abc',
 ])('shows no Evidence navigation on %s', async (path) => {
@@ -658,7 +586,7 @@ test.each([
 })
 
 // @verifies REQ-0020.
-test('ages the text without a request and reads once per 5\u00a0minutes while visible', async () => {
+test('ages the text and never reads by itself', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   const { shell } = await mountAt('/')
   await vi.waitFor(() => expect(status(shell)).not.toBeNull())
@@ -669,16 +597,13 @@ test('ages the text without a request and reads once per 5\u00a0minutes while vi
 
   await vi.advanceTimersByTimeAsync(60_000)
   await vi.waitFor(() => expect(text()).toBe('Updated 1\u00a0minute\u00a0ago'))
+  await vi.advanceTimersByTimeAsync(3_600_000)
   expect(repositoryOverview).toHaveBeenCalledTimes(1)
-
-  await vi.advanceTimersByTimeAsync(240_000)
-  expect(repositoryOverview).toHaveBeenCalledTimes(2)
-  await vi.advanceTimersByTimeAsync(300_000)
-  expect(repositoryOverview).toHaveBeenCalledTimes(3)
+  expect(status(shell)!.shadowRoot!.querySelector('select')).toBeNull()
 })
 
 // @verifies REQ-0020.
-test('the button reads at once, is busy meanwhile and restarts the interval', async () => {
+test('the button reads at once and is busy meanwhile', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   const { shell } = await mountAt('/')
   await vi.waitFor(() => expect(status(shell)).not.toBeNull())
@@ -709,8 +634,6 @@ test('the button reads at once, is busy meanwhile and restarts the interval', as
     'Updated a few seconds ago',
   )
 
-  await vi.advanceTimersByTimeAsync(299_000)
+  await vi.advanceTimersByTimeAsync(3_600_000)
   expect(repositoryOverview).toHaveBeenCalledTimes(2)
-  await vi.advanceTimersByTimeAsync(1000)
-  expect(repositoryOverview).toHaveBeenCalledTimes(3)
 })

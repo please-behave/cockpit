@@ -615,7 +615,7 @@ function setVisibility(state: 'visible' | 'hidden') {
 }
 
 // @verifies REQ-0020.
-test('refreshes every 5\u00a0minutes while visible and keeps focus and the data of a failed refresh', async () => {
+test('reads again only on request and keeps focus and the data of a failed refresh', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   overview.mockResolvedValue(
     repositories(failing('acme/one'), failing('acme/two')),
@@ -628,12 +628,15 @@ test('refreshes every 5\u00a0minutes while visible and keeps focus and the data 
   ]
   const [first] = rowLinks()
   first!.focus()
+  await vi.advanceTimersByTimeAsync(3_600_000)
+  setVisibility('hidden')
+  setVisibility('visible')
   expect(overview).toHaveBeenCalledTimes(1)
 
   overview.mockResolvedValue(
     repositories(failing('acme/one'), entry('acme/two')),
   )
-  await vi.advanceTimersByTimeAsync(300_000)
+  view.refresh()
   await vi.waitFor(() => expect(rowLinks()).toHaveLength(1))
   expect(overview).toHaveBeenCalledTimes(2)
   expect(rowLinks()[0]).toBe(first)
@@ -641,7 +644,7 @@ test('refreshes every 5\u00a0minutes while visible and keeps focus and the data 
   expect(root(view).querySelector('[role=status]')).toBeNull()
 
   overview.mockRejectedValue(new ApiError('ledger_unavailable'))
-  await vi.advanceTimersByTimeAsync(300_000)
+  view.refresh()
   await vi.waitFor(() =>
     expect(root(view).querySelector('[role=status]')?.textContent).toContain(
       'could not be refreshed',
@@ -650,30 +653,24 @@ test('refreshes every 5\u00a0minutes while visible and keeps focus and the data 
   expect(rowLinks()).toHaveLength(1)
   expect(root(view).querySelector('pb-error-state')).toBeNull()
   expect(root(view).activeElement).toBe(first)
-
-  view.remove()
-  const calls = overview.mock.calls.length
-  await vi.advanceTimersByTimeAsync(600_000)
-  expect(overview).toHaveBeenCalledTimes(calls)
 })
 
 // @verifies REQ-0035.
-test('review previews read initially and on demand with automatic refresh suspended', async () => {
+test('review frames read once and again only on demand', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   vi.stubEnv('MODE', 'preview')
   document.documentElement.setAttribute('data-review-frame', '')
   overview.mockResolvedValue(repositories(entry('acme/one')))
   try {
     const view = await mount()
-    await vi.advanceTimersByTimeAsync(600_000)
+    await vi.advanceTimersByTimeAsync(3_600_000)
     setVisibility('hidden')
-    await vi.advanceTimersByTimeAsync(600_000)
     setVisibility('visible')
     expect(overview).toHaveBeenCalledTimes(1)
 
     view.refresh()
     await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2))
-    await vi.advanceTimersByTimeAsync(600_000)
+    await vi.advanceTimersByTimeAsync(3_600_000)
     expect(overview).toHaveBeenCalledTimes(2)
   } finally {
     document.documentElement.removeAttribute('data-review-frame')
@@ -682,67 +679,19 @@ test('review previews read initially and on demand with automatic refresh suspen
 })
 
 // @verifies REQ-0020.
-test('does nothing while hidden and refreshes when shown after more than 5\u00a0minutes', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-  overview.mockResolvedValue(repositories(entry('acme/one')))
-  await mount()
-
-  setVisibility('hidden')
-  await vi.advanceTimersByTimeAsync(600_000)
-  expect(overview).toHaveBeenCalledTimes(1)
-
-  setVisibility('visible')
-  await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2))
-
-  setVisibility('hidden')
-  await vi.advanceTimersByTimeAsync(60_000)
-  setVisibility('visible')
-  expect(overview).toHaveBeenCalledTimes(2)
-})
-
-// @verifies REQ-0020.
-test('refreshes at the stored interval and applies a changed interval from then on', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+test('removes an interval that an earlier release stored and reports no interval', async () => {
   localStorage.setItem('cockpit-refresh-interval', '30000')
   overview.mockResolvedValue(repositories(entry('acme/one')))
-  const view = await mount()
-
   const states: RefreshState[] = []
-  view.addEventListener('refresh-state', (event) =>
+  document.addEventListener('refresh-state', (event) =>
     states.push((event as CustomEvent<RefreshState>).detail),
   )
-
-  await vi.advanceTimersByTimeAsync(29_000)
-  expect(overview).toHaveBeenCalledTimes(1)
-  await vi.advanceTimersByTimeAsync(2000)
-  await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2))
-  await vi.waitFor(() => expect(states.at(-1)?.interval).toBe(30_000))
-
-  view.setRefreshInterval(10_000)
-  expect(localStorage.getItem('cockpit-refresh-interval')).toBe('10000')
-  await vi.advanceTimersByTimeAsync(11_000)
-  await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(3))
-  await vi.waitFor(() => expect(states.at(-1)?.interval).toBe(10_000))
-
-  view.setRefreshInterval(1234)
-  expect(localStorage.getItem('cockpit-refresh-interval')).toBe('10000')
-  localStorage.clear()
-})
-
-// @verifies REQ-0020.
-test('refreshes at the default interval without usable storage', async () => {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-    throw new Error('denied')
-  })
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-    throw new Error('denied')
-  })
-  overview.mockResolvedValue(repositories(entry('acme/one')))
-  const view = await mount()
-  await vi.advanceTimersByTimeAsync(299_000)
-  expect(overview).toHaveBeenCalledTimes(1)
-  await vi.advanceTimersByTimeAsync(2000)
-  await vi.waitFor(() => expect(overview).toHaveBeenCalledTimes(2))
-  expect(() => view.setRefreshInterval(30_000)).not.toThrow()
+  await mount()
+  expect(localStorage.getItem('cockpit-refresh-interval')).toBeNull()
+  await vi.waitFor(() => expect(states.length).toBeGreaterThan(0))
+  expect(Object.keys(states.at(-1)!).sort()).toEqual([
+    'busy',
+    'updatedAt',
+    'view',
+  ])
 })

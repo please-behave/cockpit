@@ -17,7 +17,6 @@
     --accent-text: var(--surface);
     --selected-surface: var(--accent-fill);
     --selected-text: var(--accent-text);
-    --refresh-arc-track: var(--border);
     --refresh-arc-progress: var(--accent-fill);
     --accent-surface: light-dark(#eaf2ff, #243653);
 
@@ -136,7 +135,6 @@
     :root {
       --accent-link: LinkText;
       --accent-link-hover: LinkText;
-      --refresh-arc-track: GrayText;
       --refresh-arc-progress: Highlight;
       --refresh-icon: ButtonText;
       --nav-hover-surface: Canvas;

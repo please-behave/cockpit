@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { addressChanged, type ScopeChange } from '../scope'
-import { type Origin, type Route, Router, routeFor } from '../views/router'
+import { type Route, Router, routeFor } from '../views/router'
 import '../views/commit'
 import '../views/overview'
 import '../views/local-checks'
@@ -17,8 +17,6 @@ import '../views/policies'
 import '../views/release'
 import '../views/releases'
 import '../views/repositories'
-import '../views/report'
-import '../views/reports'
 import '../views/repository'
 import '../views/rule'
 import '../views/rule-set'
@@ -32,68 +30,11 @@ export class CockpitApp extends LitElement {
     path: { state: true },
   }
   declare private path: string | undefined
-  private kept: { path: string; view: Element; scroll: number } | undefined
-  private restored: Element | undefined
-  private restoredScroll: number | undefined
 
-  private readonly router = new Router(this, (path, origin, traversal) => {
-    this.keep(path, origin, traversal)
+  private readonly router = new Router(this, (path) => {
     addressChanged()
     this.path = path
   })
-
-  /** Keep the view for the immediate return from its detail page. */
-  private keep(path: string, origin?: Origin, traversal = false) {
-    const target = routeFor(path)
-    const previousPath = this.path
-    const current =
-      previousPath === undefined ? undefined : routeFor(previousPath)
-    if (
-      target.view === 'rule' &&
-      current?.view === 'rule' &&
-      target.search === current.search
-    ) {
-      return
-    }
-    this.restored = undefined
-    if (traversal && this.kept?.path === path) {
-      this.restored = this.kept.view
-      this.restoredScroll = this.kept.scroll
-      this.kept = undefined
-      return
-    }
-
-    let view: Element | null = null
-    if (
-      target.view === 'detail' &&
-      origin === 'history' &&
-      current?.view === 'history'
-    ) {
-      view = this.renderRoot.querySelector('pb-history')
-    }
-    if (
-      target.view === 'commit' &&
-      typeof origin === 'object' &&
-      'commitFrom' in origin &&
-      origin.commitFrom === previousPath
-    ) {
-      view = this.renderRoot.querySelector(
-        'pb-history, pb-attestation, pb-repository',
-      )
-    }
-    this.kept =
-      view && previousPath !== undefined
-        ? { path: previousPath, view, scroll: window.scrollY }
-        : undefined
-  }
-
-  protected override updated() {
-    if (this.restoredScroll === undefined) {
-      return
-    }
-    window.scrollTo(0, this.restoredScroll)
-    this.restoredScroll = undefined
-  }
 
   override connectedCallback() {
     super.connectedCallback()
@@ -112,15 +53,9 @@ export class CockpitApp extends LitElement {
       case 'local-checks':
         return html`<pb-local-checks .search=${route.search}></pb-local-checks>`
       case 'history':
-        return (
-          this.restored ??
-          html`<pb-history .search=${route.search}></pb-history>`
-        )
+        return html`<pb-history .search=${route.search}></pb-history>`
       case 'detail':
-        return (
-          this.restored ??
-          html`<pb-attestation .attestationId=${route.id}></pb-attestation>`
-        )
+        return html`<pb-attestation .attestationId=${route.id}></pb-attestation>`
       case 'deployments':
         return html`<pb-deployments .search=${route.search}></pb-deployments>`
       case 'releases':
@@ -140,11 +75,8 @@ export class CockpitApp extends LitElement {
           .host=${route.host} .platform=${route.platform}
           .period=${route.period ?? defaultPeriod}></pb-policies>`
       case 'repository':
-        return (
-          this.restored ??
-          html`<pb-repository .organization=${route.organization} .name=${route.name}
+        return html`<pb-repository .organization=${route.organization} .name=${route.name}
             .host=${route.host} .period=${route.period ?? defaultPeriod} .on=${route.on}></pb-repository>`
-        )
       case 'commit':
         return html`<pb-commit .repository=${route.repository} .commit=${route.commit}></pb-commit>`
       case 'release':
@@ -158,10 +90,6 @@ export class CockpitApp extends LitElement {
       case 'rule-set':
         return html`<pb-rule-set .search=${route.search} .query=${route.query} .requestedVersion=${route.version}
         @version-change=${this.selectVersion}></pb-rule-set>`
-      case 'reports':
-        return html`<pb-reports></pb-reports>`
-      case 'report':
-        return html`<pb-report .report=${route.report} .search=${route.search}></pb-report>`
       default:
         return html`<pb-not-found></pb-not-found>`
     }

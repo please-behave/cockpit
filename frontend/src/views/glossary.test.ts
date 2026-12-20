@@ -41,9 +41,12 @@ test('lists every entry by its display term in alphabetical order', async () => 
     'Product term: attestation',
     glossary.find(({ term }) => term === 'Run')!.meaning,
   ])
-  const exemptions = root.querySelector('[id="exemptions"]')!.closest('div')!
-  expect(text(exemptions.querySelector('dd p')!)).toBe(
-    'Previously in the cockpit: Exceptions',
+  const renamed = glossary.find(({ previously }) => previously)!
+  const entry = root
+    .querySelector(`[id="${anchorOf(renamed.term)}"]`)!
+    .closest('div')!
+  expect(text(entry.querySelector('dd p')!)).toBe(
+    `Previously in the cockpit: ${renamed.previously}`,
   )
   expect(root.querySelector('.marked')).toBeNull()
 })

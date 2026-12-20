@@ -1,53 +1,41 @@
 id: REQ-0020
-name: Overview Refresh
+name: Data Age and Refresh
 area: operations
 description: >-
-  The overview of REQ-0019, the repository list, the organizations list of REQ-0046,
-  Attestations, Releases, Deployments and the registered Rules list refresh
-  while the browser tab is visible. A report page of REQ-0052 refreshes only
-  on demand. Each repeats its own reads
-  at the viewer's refresh interval and when the tab becomes visible after
-  being hidden for longer than that interval. The overview reads only
-  CON-0014.
-  Attestations reads CON-0003, Releases reads CON-0010, Deployments reads
-  CON-0013, the Rules list reads CON-0004, CON-0007 and CON-0008, and the
-  repository list and the organizations list read CON-0014.
-  Overview pages make no refresh reads while the tab is hidden. Frames in the
-  fixture review sheet follow REQ-0035. Detail pages have no
-  refresh control. Every view reserves the toolbar row below the header from the
-  first render. After a successful read, refreshable views show a status line
-  at the end of that row, with a refresh button
-  named "Refresh", a small interval menu next to it and the text "Updated a few seconds ago", "Updated 1 minute
-  ago", "Updated 2 minutes ago" and so on. A report page shows the same status
-  line with the button and without the interval menu and its arc. The age
-  counts from the time the server read the data from the ledger, which is the
+  Nothing in the cockpit reads again by itself, and there is no setting for
+  a refresh interval; an interval that an earlier release kept in the
+  browser's local storage is removed when a list opens. The overview of
+  REQ-0019, the repository list, the organizations list of REQ-0046, the
+  Evidence page of REQ-0077 with its tabs and the Rules list show the age of
+  their data and a button "Refresh" that reads again on request. The
+  overview reads CON-0014; the runs read CON-0003, the releases CON-0010,
+  the deployments CON-0013, the Rules list CON-0004, CON-0007 and CON-0008,
+  and the repository list and the organizations list CON-0014. Frames in the
+  fixture review sheet follow REQ-0035. Detail pages have no refresh control.
+  Every view reserves the toolbar row below the header from the first
+  render. After a successful read, these views show a status line at the end
+  of that row with the button and the text "Updated a few seconds ago",
+  "Updated 1 minute ago", "Updated 2 minutes ago" and so on. The age counts
+  from the time the server read the data from the ledger, which is the
   arrival in the browser less the `Age` of the oldest response the read
-  received (REQ-0066); a response without `Age` counts as just read. The text stays on one line. The
-  header and the start of the content stay in the same position across views,
-  during loading, and as the age changes. The text updates at least every 10
-  seconds without reading data, is no live region, and the exact time of the
-  read is available in a tooltip and as an accessible description. The
-  button reads immediately past the server's cache of REQ-0066, shows that it is working, accepts no further
-  request meanwhile and restarts the interval. The interval menu is named
-  "Refresh interval", exposes its current value, is operable by keyboard and
-  offers 10 seconds, 30 seconds, 1 minute, 2 minutes and 5 minutes, with 5
-  minutes as the default. The choice applies to all refreshable views, is kept
-  in the browser's local storage under one key and falls back to the default
-  when storage is missing or fails. The refresh button and interval menu use
-  the page background with visible hover and keyboard focus states. The
-  circular arrow's arc fills with the accent color over a muted track towards
-  the next refresh and resets when a new interval starts. The arc is
-  decorative and remains legible in both themes and forced colors. During a
-  read the arrow shows the busy state. With reduced motion, the fill advances
-  in steps and the busy arrow is stationary. Nothing else blinks or moves
-  because of the interval. A refresh replaces content in place and keeps keyboard
-  focus, scroll position, the list's sort order and loaded pages. Repository rows are identified
-  by repository key (the repository and platform from CON-0014). If a
-  focused overview control disappears, return focus to the overview
-  heading. A failed refresh keeps the data and shows a notice.
+  received (REQ-0066); a response without `Age` counts as just read. The text
+  stays on one line. The header and the start of the content stay in the
+  same position across views, during loading, and as the age changes. The
+  text updates at least every 10 seconds without reading data, is no live
+  region, and the exact time of the read is available in a tooltip and as an
+  accessible description. The button reads immediately past the server's
+  cache of REQ-0066, shows that it is working and accepts no further request
+  meanwhile. It uses the page background with visible hover and keyboard
+  focus states and remains legible in both themes and forced colors. During
+  a read its circular arrow shows the busy state, which is stationary with
+  reduced motion. A refresh replaces content in place and keeps keyboard
+  focus, scroll position, the list's sort order and loaded pages. Repository
+  rows are identified by repository key (the repository and platform from
+  CON-0014). If a focused overview control disappears, return focus to the
+  overview heading. A failed refresh keeps the data and shows a notice.
 rationale: >-
-  The views stay current without a reload and without interrupting the viewer,
-  who can see how old the data is and read again on demand.
+  The viewer sees how old the data is and reads again when it matters,
+  without a page that changes under them or a setting to maintain.
 decisions:
   - DEC-0001
   - DEC-0022

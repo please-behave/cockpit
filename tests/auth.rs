@@ -986,7 +986,7 @@ fn report_examples() -> Vec<(&'static str, &'static str, Value)> {
     ]
 }
 
-// @verifies REQ-0012, REQ-0013, REQ-0044, REQ-0052, REQ-0076.
+// @verifies REQ-0012, REQ-0013, REQ-0044, REQ-0076, REQ-0079.
 #[tokio::test]
 async fn browser_reports_preserve_the_ledger_responses_and_map_errors() {
     let reports = report_examples();

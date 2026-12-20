@@ -53,12 +53,6 @@ const segments: {
       'commit',
     ],
   },
-  {
-    label: 'Reports',
-    href: '/reports',
-    icon: 'report',
-    views: ['reports', 'report'],
-  },
 ]
 
 /** The tabs of the Evidence page, which share a navigation in the toolbar row. */
@@ -435,9 +429,7 @@ export class CockpitAppShell extends LitElement {
     }
     return html`
       <pb-refresh-status .updatedAt=${state.updatedAt} .busy=${state.busy}
-        .interval=${state.interval} .cycleStart=${state.cycleStart}
-        @refresh=${() => state.view.refresh()}
-        @interval-change=${(event: CustomEvent<number>) => state.view.setRefreshInterval(event.detail)}>
+        @refresh=${() => state.view.refresh()}>
       </pb-refresh-status>
     `
   }
@@ -476,8 +468,6 @@ export class CockpitAppShell extends LitElement {
       'rules',
       'repository',
       'local-checks',
-      'reports',
-      'report',
     ].includes(this.currentView)
     return html`
       <a class="skip-link" href="#main-content" @click=${this.skipToMain}>Skip to content</a>

@@ -508,8 +508,6 @@ test.each([
   expect(window.history.length).toBe(length)
   expect(navigate).toHaveBeenCalledWith(
     `/repositories${window.location.search}`,
-    undefined,
-    false,
   )
   const { names, overview } = await listed(window.location.search)
   expect(names().toSorted()).toEqual(

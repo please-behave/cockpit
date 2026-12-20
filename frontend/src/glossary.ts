@@ -20,7 +20,6 @@ export function anchorOf(term: string) {
 export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'State',
-    previously: 'Health',
     meaning:
       'The one state of a repository, used in every count, list and history: In order, To fix, Not checked or Exempt.',
   },
@@ -166,13 +165,11 @@ export const glossary: readonly GlossaryEntry[] = [
   },
   {
     term: 'Exemptions',
-    previously: 'Exceptions',
     meaning:
       'Every way a repository is excused: a waiver, lenient monitoring or ignored monitoring.',
   },
   {
     term: 'Full',
-    previously: 'Monitored',
     meaning:
       'Monitoring in which every check and evidence rule applies to the repository.',
   },
@@ -253,17 +250,14 @@ export const glossary: readonly GlossaryEntry[] = [
   },
   {
     term: 'Used by',
-    previously: 'Using',
     meaning: 'The repositories whose latest CI run uses a Rule Set.',
   },
   {
     term: 'Met by',
-    previously: 'Meeting',
     meaning: 'The repositories that meet the requirement of a Rule Set.',
   },
   {
     term: 'Blocked most by',
-    previously: 'Holding back most',
     meaning:
       'The member rule that keeps the most repositories from passing a Rule Set in full.',
   },
@@ -294,7 +288,6 @@ export const glossary: readonly GlossaryEntry[] = [
   },
   {
     term: 'Statement for a period',
-    previously: 'Reports',
     meaning:
       'One printable and exportable document for a scope and a period, built from the same blocks as the pages.',
   },

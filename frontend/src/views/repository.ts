@@ -70,7 +70,7 @@ import '../components/pb-error-state'
 import '../components/pb-period-control'
 import { defaultPeriod, type PeriodDays } from '../period'
 import { dispatchAddressChange } from '../components/filter-state'
-import { todayUtc } from './report-request'
+import { todayUtc } from './calendar-period'
 import { repositoryPath, routePatterns } from './router'
 import { statementPath } from './statement-scope'
 import {

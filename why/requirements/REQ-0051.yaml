@@ -2,7 +2,7 @@ id: REQ-0051
 name: Shared Chart Components
 area: cockpit
 description: >-
-  Reports draw their charts with three shared components that follow the chart
+  The pages and the statement draw their charts with three shared components that follow the chart
   display forms of the interface principles. A time series shows a quantity
   per UTC day as lines, or as stacked areas when the parts add up to a whole,
   leaving a line open on a day without a value and marking a day without
@@ -34,8 +34,8 @@ description: >-
   and the print view apply, and the drawing fits the available width down to
   320 CSS pixels and at 200 percent zoom.
 rationale: >-
-  The reports of why:DEC-0048 read the same way everywhere and stay usable
-  without the drawing.
+  The charts of the pages and the statement read the same way everywhere and
+  stay usable without the drawing.
 decisions:
   - DEC-0019
   - why:DEC-0048

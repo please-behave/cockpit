@@ -1,31 +1,23 @@
 id: COMP-0012
-name: Report Views
-purpose: "Shows the reports of the fixed catalog over a scope and a period."
+name: Statement and Local Checks Views
+purpose: "Shows the statement for a period and the local checks, built from the report reads of the ledger."
 scope:
-  - "Lists the report catalog and offers the scope and period form of each report."
-  - "Shows compliance over time, violation duration, exemptions, rule effectiveness, hook friction and hook coverage with charts and tables, and offers the point in time form, which opens the repository page."
-  - "Exports a report as JSON and prepares it for printing."
+  - "Formats report dates, durations and shares for the pages that show report data."
   - "Shows the local checks of a scope or one repository from the hook coverage and hook friction reports."
-  - "Shows the statement for a scope and a period, built from the report, policy and point in time reads."
+  - "Shows the statement for a scope and a period, built from the report, policy and point in time reads, and exports and prints it."
 out_of_scope:
   - description: "Drawing the charts."
     owner: COMP-0008
-  - description: "Mapping the address to a report and the navigation segment."
+  - description: "Mapping the address, and leading the former report addresses to their pages."
     owner: COMP-0006
 must_not:
   - "Compute or reconstruct history the ledger does not report."
   - "Count repositories the viewer cannot see."
 files:
-  - frontend/src/views/report.ts
-  - frontend/src/views/report-compliance.ts
-  - frontend/src/views/report-export.ts
-  - frontend/src/views/report-format.ts
-  - frontend/src/views/report-hooks.ts
+  - frontend/src/views/calendar-period.ts
+  - frontend/src/views/local-check-numbers.ts
   - frontend/src/views/local-checks.ts
-  - frontend/src/views/report-intervals.ts
-  - frontend/src/views/report-request.ts
-  - frontend/src/views/report-rules.ts
-  - frontend/src/views/reports.ts
+  - frontend/src/views/report-format.ts
   - frontend/src/views/statement.ts
   - frontend/src/views/statement-export.ts
   - frontend/src/views/statement-later.ts
@@ -39,14 +31,7 @@ depends_on:
   - COMP-0010
   - COMP-0011
 requirements:
-  - REQ-0052
-  - REQ-0053
-  - REQ-0054
-  - REQ-0055
   - REQ-0057
   - REQ-0058
-  - REQ-0059
-  - REQ-0060
-  - REQ-0061
   - REQ-0074
   - REQ-0079

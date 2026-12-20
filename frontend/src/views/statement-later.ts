@@ -22,7 +22,7 @@ import {
 import { scoped } from '../scope'
 import { releasePath } from './evidence-address'
 import { dayOf } from './report-format'
-import type { Period } from './report-request'
+import type { Period } from './calendar-period'
 import { repositoryPath, ruleSetPath } from './router'
 
 const repositoryLink = (repository: string) =>

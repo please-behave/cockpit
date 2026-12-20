@@ -1,13 +1,7 @@
-import { html, nothing } from 'lit'
-import type { PolicyOutcome } from '../api/client'
 import { utcDay } from '../charts'
-import { reportDateMarkup } from '../components/pb-date'
-import { outcomeLabels } from './policy-source'
-import { calendarDate, type Period } from './report-request'
+import { calendarDate } from './calendar-period'
 
 const noBreakSpace = ' '
-const hour = 3_600_000
-const day = 24 * hour
 
 const fullDate = new Intl.DateTimeFormat(undefined, {
   dateStyle: 'long',
@@ -17,10 +11,6 @@ const fullDate = new Intl.DateTimeFormat(undefined, {
 /** A report date as text, in full on one line, for headings and statements (why: interface principle "Report dates"). */
 export function reportDateText(value: string): string {
   return fullDate.format(utcDay(value)).replaceAll(' ', noBreakSpace)
-}
-
-export function periodMarkup({ from, to }: Period) {
-  return html`${reportDateMarkup(from)} to ${reportDateMarkup(to)}`
 }
 
 /** The UTC calendar date of a timestamp (why:DEC-0027). */
@@ -40,28 +30,9 @@ export function durationOf(
   )
 }
 
-function counted(value: number, unit: string) {
-  return `${value}${noBreakSpace}${unit}${value === 1 ? '' : 's'}`
-}
-
-export function formatDuration(milliseconds: number): string {
-  if (milliseconds < hour) {
-    return `under${noBreakSpace}1${noBreakSpace}hour`
-  }
-  if (milliseconds < 2 * day) {
-    return counted(Math.floor(milliseconds / hour), 'hour')
-  }
-  return counted(Math.floor(milliseconds / day), 'day')
-}
-
 export function countLabel(value: number, singular: string, plural: string) {
   return `${new Intl.NumberFormat('en').format(value)}${noBreakSpace}${value === 1 ? singular : plural}`
 }
-
-export const reportOutcomeLabels: Record<
-  PolicyOutcome | 'not_required',
-  string
-> = { ...outcomeLabels, not_required: 'Not required' }
 
 const shareFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 1 })
 
@@ -77,23 +48,3 @@ export function percentValue(share: number): number {
 
 /** The most bars of a ranking a chart draws; its table and the export hold every entry the ledger returned. */
 export const rankingLimit = 25
-
-/** States what the ledger left out of a ranking and what the chart leaves out of the entries. */
-export function rankingNote(
-  ranking: { total: number; entries: readonly unknown[] },
-  noun: [string, string],
-) {
-  const entries = ranking.entries.length
-  const notes: string[] = []
-  if (entries < ranking.total) {
-    notes.push(
-      `The ledger ranks ${countLabel(ranking.total, ...noun)} and returns the first ${entries}.`,
-    )
-  }
-  if (entries > rankingLimit) {
-    notes.push(`The chart shows the first ${rankingLimit}.`)
-  }
-  return notes.length > 0
-    ? html`<p class="limit" role="note">${notes.join(' ')} The table and the JSON export hold all returned entries.</p>`
-    : nothing
-}

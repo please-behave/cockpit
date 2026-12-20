@@ -26,3 +26,4 @@ rationale: >-
   history for compliant or failing days.
 decisions:
   - why:DEC-0048
+obsolete: true

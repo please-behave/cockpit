@@ -4,7 +4,7 @@ import type {
   RuleEffectivenessReport,
   ViolationReport,
 } from '../api/client'
-import type { Period } from './report-request'
+import type { Period } from './calendar-period'
 import type { Required } from './statement-sections'
 import type { StatementReleases } from './statement-later'
 

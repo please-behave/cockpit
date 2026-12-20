@@ -35,7 +35,7 @@ import { releasePath } from './evidence-address'
 import type { RepositoryView } from './repository'
 import { repositoryVerdict } from './repository-verdict'
 import { render } from 'lit'
-import { todayUtc } from './report-request'
+import { todayUtc } from './calendar-period'
 import { periodRange } from '../period'
 import { collapsedDateIn } from '../../../tools/preview/fixture-days.mjs'
 

@@ -8,12 +8,6 @@ import {
 } from 'lit'
 import { ApiError, readAge, readFresh } from '../api/client'
 import '../components/pb-error-state'
-import {
-  defaultRefreshInterval,
-  isRefreshInterval,
-  storedRefreshInterval,
-  storeRefreshInterval,
-} from '../refresh-interval'
 import { controlStyles } from '../styles/controls'
 import { linkStyles } from '../styles/links'
 import { textStyles } from '../styles/text'
@@ -34,17 +28,20 @@ document.addEventListener(
   true,
 )
 
-export interface RefreshState {
-  view: Element & {
-    refresh: () => void
-    setRefreshInterval: (interval: number) => void
+/** Removes the interval for refreshing by itself that earlier releases stored; no page reads it any more. */
+function forgetStoredInterval() {
+  try {
+    window.localStorage.removeItem('cockpit-refresh-interval')
+  } catch {
+    // Without storage there is nothing to remove.
   }
+}
+
+export interface RefreshState {
+  view: Element & { refresh: () => void }
   /** When the server read the data shown. */
   updatedAt: Date
   busy: boolean
-  /** Absent for a view that refreshes only on demand. */
-  interval: number | undefined
-  cycleStart: number
 }
 
 export abstract class CockpitView<T = never> extends LitElement {
@@ -114,24 +111,17 @@ export abstract class CockpitView<T = never> extends LitElement {
   private refreshing = false
   private stale = false
   private updatedAt?: Date
-  private timer: number | undefined
-  private hiddenSince: number | undefined
-  private interval = defaultRefreshInterval
-  private cycleStart = Date.now()
-  private announced:
-    | (Pick<RefreshState, 'interval' | 'cycleStart' | 'busy'> & {
-        updatedAt?: Date
-      })
-    | undefined
+  private announced: { updatedAt: Date; busy: boolean } | undefined
+  private shownFragment: string | undefined
 
   /** Top-level views hide the headline visually; it stays exposed and focusable. */
   protected get headingVisible(): boolean {
     return true
   }
-  /** A refreshable view reads again periodically and on demand, and reports its state to the shell. */
+  /** A view that brings the entry of a fragment into view itself. */
+  protected readonly followsFragment: boolean = false
+  /** A refreshable view reads again on demand and reports the age of its data to the shell. */
   protected readonly refreshable: boolean = false
-  /** A refreshable view that does not read periodically reads again only on demand. */
-  protected readonly periodic: boolean = true
   protected abstract heading(data?: T): string
   /** A view that defines this keeps its headline and the returned content in one row. */
   protected headingExtra?(data?: T): TemplateResult | typeof nothing
@@ -145,14 +135,10 @@ export abstract class CockpitView<T = never> extends LitElement {
     if (this.data === undefined) {
       void this.load()
     }
-    if (this.refreshable && this.periodic) {
-      this.interval = storedRefreshInterval()
+    if (this.refreshable) {
+      forgetStoredInterval()
       this.announced = undefined
       this.requestUpdate()
-      this.startTimer()
-      if (!this.reviewPreview) {
-        document.addEventListener('visibilitychange', this.visibility)
-      }
     }
     void this.updateComplete.then(() => {
       if (!this.isConnected) {
@@ -165,67 +151,13 @@ export abstract class CockpitView<T = never> extends LitElement {
 
   override disconnectedCallback() {
     this.dispose()
-    window.clearInterval(this.timer)
-    document.removeEventListener('visibilitychange', this.visibility)
     super.disconnectedCallback()
   }
 
-  private get reviewPreview() {
-    return (
-      import.meta.env.MODE === 'preview' &&
-      document.documentElement.hasAttribute('data-review-frame')
-    )
-  }
-
-  private startTimer() {
-    window.clearInterval(this.timer)
-    this.cycleStart = Date.now()
-    if (this.reviewPreview) {
-      return
-    }
-    this.timer = window.setInterval(() => {
-      this.cycleStart = Date.now()
-      this.refreshIfVisible()
-      this.requestUpdate()
-    }, this.interval)
-  }
-
-  private refreshIfVisible() {
-    if (document.visibilityState === 'visible') {
-      void this.load(true)
-    }
-  }
-
-  private readonly visibility = () => {
-    if (document.visibilityState === 'hidden') {
-      this.hiddenSince = Date.now()
-      return
-    }
-    const since = this.hiddenSince
-    this.hiddenSince = undefined
-    if (since !== undefined && Date.now() - since > this.interval) {
-      this.refreshIfVisible()
-    }
-  }
-
-  /** Applies and stores the viewer's choice, and starts counting the new interval. */
-  setRefreshInterval(interval: number) {
-    if (!isRefreshInterval(interval)) {
-      return
-    }
-    this.interval = interval
-    storeRefreshInterval(interval)
-    this.startTimer()
-    this.requestUpdate()
-  }
-
-  /** Reads immediately, past the server's cache, and restarts the interval. */
+  /** Reads immediately, past the server's cache. */
   refresh() {
     if (this.refreshing) {
       return
-    }
-    if (this.periodic) {
-      this.startTimer()
     }
     void this.load(true, true)
   }
@@ -310,25 +242,42 @@ export abstract class CockpitView<T = never> extends LitElement {
   protected override updated() {
     if (this.isConnected) {
       this.setTitle()
+      this.showFragment()
     }
     this.announceRefresh()
   }
 
-  private announceRefresh() {
-    const { data, updatedAt, refreshing, cycleStart, announced } = this
-    const interval = this.periodic ? this.interval : undefined
-    if (!(this.refreshable && updatedAt) || data === undefined) {
-      return
-    }
+  /**
+   * The content is in a shadow tree, where the browser does not find the fragment of the address on
+   * its own: the view scrolls to it once, as soon as a render holds it.
+   */
+  private showFragment() {
+    const fragment = decodeURIComponent(window.location.hash.slice(1))
     if (
-      announced?.updatedAt === updatedAt &&
-      announced.busy === refreshing &&
-      announced.interval === interval &&
-      announced.cycleStart === cycleStart
+      !fragment ||
+      this.followsFragment ||
+      this.shownFragment === window.location.href
     ) {
       return
     }
-    this.announced = { updatedAt, busy: refreshing, interval, cycleStart }
+    const target = (this.renderRoot as DocumentFragment).getElementById(
+      fragment,
+    )
+    if (target) {
+      this.shownFragment = window.location.href
+      target.scrollIntoView?.({ block: 'start' })
+    }
+  }
+
+  private announceRefresh() {
+    const { data, updatedAt, refreshing, announced } = this
+    if (!(this.refreshable && updatedAt) || data === undefined) {
+      return
+    }
+    if (announced?.updatedAt === updatedAt && announced.busy === refreshing) {
+      return
+    }
+    this.announced = { updatedAt, busy: refreshing }
     this.dispatchEvent(
       new CustomEvent<RefreshState>('refresh-state', {
         bubbles: true,
@@ -337,8 +286,6 @@ export abstract class CockpitView<T = never> extends LitElement {
           view: this,
           updatedAt,
           busy: refreshing,
-          interval,
-          cycleStart,
         },
       }),
     )

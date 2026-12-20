@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { fixtureTargets, respond } from '../../tools/preview/fixtures.mjs'
 import type { RepositoryOverview, RepositoryOverviewEntry } from './api/client'
 import type { CalendarDate } from './components/pb-date'
-import { stateLabels, upcomingChangeHint } from './repository-health'
+import { upcomingChangeHint } from './repository-health'
 import { fullDateIn } from '../../tools/preview/fixture-days.mjs'
 
 const overview = respond(fixtureTargets.repositoryOverview)!
@@ -11,16 +11,6 @@ const overview = respond(fixtureTargets.repositoryOverview)!
 const entry = overview.repositories.find((repository) =>
   repository.repository.endsWith('/widget'),
 )!
-
-test('labels every repository state', () => {
-  expect(stateLabels).toEqual({
-    unknown: 'Unknown',
-    never_integrated: 'Never integrated',
-    current: 'Current',
-    pending: 'Pending',
-    overdue: 'Overdue',
-  })
-})
 
 // @verifies REQ-0042. A requirement not met now takes precedence over the hint.
 test('hints at no change while a requirement is not met', async () => {

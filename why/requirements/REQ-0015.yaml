@@ -25,7 +25,7 @@ description: >-
   surface, in this order: Overview, the logo labeled "Please Behave Overview",
   which opens the overview at /overview; "Repositories"; "Policies", which opens the
   organizations list at /policies; "Rules"; "Evidence", which opens the
-  Evidence page of REQ-0077 at /evidence; and "Reports" of REQ-0052. At desktop
+  Evidence page of REQ-0077 at /evidence. There is no sixth entry. At desktop
   widths and default zoom the header is at most 3rem high. The logo is at
   least 32 CSS pixels high.
   The field "Go to" of REQ-0080 sits between the navigation and the header
@@ -44,20 +44,18 @@ description: >-
   A compact toolbar directly below the header reserves a row on every view and
   provides space for view-specific controls and the refresh status of REQ-0020.
   At narrow widths the header uses tighter spacing and the reserved toolbar
-  row fits the refresh controls without adding an empty row. The theme toggle,
-  refresh button and interval menu share a size, with larger targets for
-  coarse pointers. The refresh button and interval menu use the page surface
-  as specified in REQ-0020. The interval menu uses a custom indicator
-  and the same visible focus ring as the buttons in both themes and forced colors.
+  row fits the refresh status without adding an empty row. The theme toggle
+  and the refresh button share a size, with larger targets for coarse
+  pointers. The refresh button uses the page surface as specified in
+  REQ-0020.
   The current segment uses the page surface and semibold text so it is
   distinguishable beyond color alone. It exposes aria-current="page". Overview
   is current on the overview. Repositories is current on the list, the
   repository page and the local checks page. Policies is current on the organizations list
   and the organization policies page. Rules is current on the rules list, the
   rule page and the Rule Set page. Evidence is current on every tab of the
-  Evidence page, the attestation page, the release list and page, the deployment list and the commit page,
-  wherever the viewer came from. Reports is current on the catalog and the
-  report pages.
+  Evidence page, the run page, the release page and the commit page,
+  wherever the viewer came from.
   Hover slightly darkens the segment surface and adds a thin outline. Keyboard
   focus uses a thicker inset ring. The headline "Overview" of the overview, the headlines of the repositories,
   organizations, attestations, releases, deployments and rules views is hidden visually but remains exposed
@@ -113,7 +111,7 @@ description: >-
   line, and its distance from today in whole days in a popup as "today",
   "tomorrow", "yesterday", "in 16 days" or "16 days ago". The day is
   compared in UTC, the zone in which policy stages and waivers are defined
-  (why:DEC-0046). In reports, charts and chart tables a date shows in full
+  (why:DEC-0046). In the statement, charts and chart tables a date shows in full
   without a popup and without a distance from today, because they compare
   days with each other; a chart axis may shorten it. One shared component
   renders every calendar date of the cockpit, next to the relative time of

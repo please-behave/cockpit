@@ -9,8 +9,7 @@ description: >-
   section in order, the charts and their tables at the full width of the
   page. Every chart table prints in full, open or not, without its summary
   and without the line about weekly rows, and the table of a time series
-  prints one row per day. The report pages keep their own print view until
-  they end.
+  prints one row per day.
 rationale: >-
   A statement can be handed on as paper or PDF without the controls of the
   page (P4-W24).

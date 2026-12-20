@@ -21,3 +21,4 @@ rationale: >-
   a bypass.
 decisions:
   - why:DEC-0048
+obsolete: true

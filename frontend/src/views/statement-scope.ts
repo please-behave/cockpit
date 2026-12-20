@@ -1,7 +1,7 @@
 import type { ClassFilter, RepositoryOverviewEntry } from '../api/client'
 import { type Scope, defaultMine } from '../scope'
 import { type TrendSelection, trendSelection } from './overview-trend'
-import type { Period } from './report-request'
+import type { Period } from './calendar-period'
 import { parseClass, routePatterns } from './router'
 
 /** A custom property of the code host and one of its values. */
