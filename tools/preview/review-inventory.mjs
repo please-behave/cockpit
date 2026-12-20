@@ -4,7 +4,8 @@ const controls =
   'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]'
 const visitedElements = new Set(['script', 'style', 'svg', 'template'])
 const versionNumber = /(?:v)?[0-9]+(?:\.[0-9]+)+(?:[-+][\w.-]+)?$/iu
-const attestationPath = /^\/attestations\/[^/]+$/u
+const attestationPath = /^\/runs\/[^/]+$/u
+const releasePath = /^\/releases\/[^/]+\/[^/]+\/.+$/u
 const relativeTime = /(?:\bago|^just now$)/u
 const duration = /^(?:\d+ (?:days?|hours?|minutes?)|less than a minute)$/u
 const isoTimestamp = /^\d{4}-\d{2}-\d{2}T/u
@@ -74,7 +75,7 @@ function objectType(element) {
   if (/^\/repositories\/[^/]+\/[^/]+$/u.test(target ?? '')) {
     return 'Repository'
   }
-  if (target === '/releases/detail') {
+  if (releasePath.test(target ?? '')) {
     return 'Release'
   }
   if (attestationPath.test(target ?? '')) {

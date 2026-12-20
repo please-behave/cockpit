@@ -10,7 +10,7 @@ import '../components/pb-status-pill'
 import '../components/pb-tooltip'
 import { scoped } from '../scope'
 import { compareRuleSets, compareStatus } from './deployment-table'
-import { releasePath } from './router'
+import { releasePath } from './evidence-address'
 
 type ReleaseRow = DataTableRow & { entry: ReleaseSummary }
 

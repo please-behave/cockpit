@@ -7,7 +7,7 @@ import type { Presets } from '../components/pb-presets'
 import type { StatusPill } from '../components/pb-status-pill'
 import { respond } from '../../../tools/preview/fixtures.mjs'
 import type { ReleasesView } from './releases'
-import { releasePath } from './router'
+import { releasePath } from './evidence-address'
 
 const repository = 'github.com/acme/return-navigation'
 
@@ -126,7 +126,7 @@ test('lists the latest release of each repository with its check, commit, report
   const release = navigation.querySelector<HTMLAnchorElement>('th a')!
   expect(release.textContent).toBe('2.0')
   expect(release.getAttribute('href')).toBe(
-    `${releasePath(repository, '2.0')}&mine=0`,
+    `${releasePath(repository, '2.0')}?mine=0`,
   )
   expect(navigation.querySelector('pb-commit-link')).not.toBeNull()
   const deployed = (

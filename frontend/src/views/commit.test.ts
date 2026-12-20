@@ -11,7 +11,8 @@ import type { Crumb } from '../components/pb-breadcrumb'
 import { CockpitApp } from '../components/app'
 import type { StatusPill } from '../components/pb-status-pill'
 import { verificationExplanations } from '../components/value-explanations'
-import { releasePath, repositoryPath } from './router'
+import { repositoryPath } from './router'
+import { releasePath } from './evidence-address'
 
 const target = reviewTargets.commit
 const path = target.slice(3)

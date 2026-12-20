@@ -142,7 +142,8 @@ export class CockpitApp extends LitElement {
       case 'commit':
         return html`<pb-commit .repository=${route.repository} .commit=${route.commit}></pb-commit>`
       case 'release':
-        return html`<pb-release .repository=${route.repository} .version=${route.version}></pb-release>`
+        return html`<pb-release .organization=${route.organization} .name=${route.name}
+          .host=${route.host} .version=${route.version}></pb-release>`
       case 'rules':
         return html`<pb-rules .search=${route.search}></pb-rules>`
       case 'rule':

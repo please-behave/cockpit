@@ -30,16 +30,13 @@ import { scoped } from '../scope'
 import { CockpitView } from './cockpit-view'
 import { commitPushes } from './commit-pushes'
 import { runPath } from './evidence-address'
-import { ciCheckpoint, repositoryCrumbs } from './evidence-page'
-import { releasePath } from './router'
+import { ciCheckpoint, repositoryCrumbs, targetNames } from './evidence-page'
+import { releasePath } from './evidence-address'
 import { runResultColumns, runResultRow } from './run-results'
 import { trustLine, trustLineStyles } from './trust-line'
 
 /** The most runs the commit read returns, newest first. */
 const runLimit = 100
-
-/** How many targets a release names before it counts the rest. */
-const namedTargets = 3
 
 interface Delivery {
   releases: ReleaseSummary[]
@@ -150,17 +147,6 @@ function verdict(runs: CommitAttestation[]) {
   return html`${counted(runs.length, runs.length === 1 ? 'run' : 'runs')} at
     ${counted(checkpoints.size, checkpoints.size === 1 ? 'checkpoint' : 'checkpoints')},
     ${passing}. ${ciSentence}${limit}`
-}
-
-function targetNames(entries: Deployment[]) {
-  const names = [...new Set(entries.map(({ target }) => target.name))].sort(
-    (a, b) => a.localeCompare(b),
-  )
-  const named = names.slice(0, namedTargets).join(', ')
-  const rest = names.length - namedTargets
-  return rest > 0
-    ? `${named} and ${counted(rest, rest === 1 ? 'more target' : 'more targets')}`
-    : named
 }
 
 export class CommitView extends CockpitView<CommitEvidence> {

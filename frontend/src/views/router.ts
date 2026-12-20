@@ -1,4 +1,9 @@
-import { evidenceRoute, replacedEvidenceList } from './evidence-address'
+import {
+  evidenceRoute,
+  releaseRoute,
+  replacedEvidenceList,
+  replacedReleaseAddress,
+} from './evidence-address'
 import type {
   AssignmentFilter,
   ClassFilter,
@@ -59,7 +64,14 @@ export type Route =
       /** Absent for the default period. */
       period?: PeriodDays
     }
-  | { view: 'release'; repository: string; version: string }
+  | {
+      view: 'release'
+      organization: string
+      name: string
+      /** The host the address names, where the organization and name alone are not enough. */
+      host?: string
+      version: string
+    }
   | { view: 'detail'; id: string }
   | { view: 'commit'; repository: string; commit: string }
   | { view: 'rules'; search: string }
@@ -360,10 +372,6 @@ export function assignmentListPath(
   })}`
 }
 
-export function releasePath(repository: string, version: string) {
-  return `/releases/detail?${new URLSearchParams({ repository, version })}`
-}
-
 export function commitPath(repository: string, commit: string) {
   return `${routePatterns.commit}?${new URLSearchParams({ repository, commit })}`
 }
@@ -377,7 +385,8 @@ export const routePatterns = {
   organizations: '/policies',
   glossary: '/glossary',
   policies: /^\/policies\/(?<organization>[^/]+)$/u,
-  release: '/releases/detail',
+  release:
+    /^\/releases\/(?<organization>[^/]+)\/(?<name>[^/]+)\/(?<version>.+)$/u,
   commit: '/commits/detail',
   rules: '/rules',
   rule: '/rules/detail',
@@ -424,10 +433,6 @@ function parameterRoute(path: string, search: string): Route | undefined {
   if (path === routePatterns.commit) {
     const values = exactParameters(search, ['repository', 'commit'])
     return values ? { view: 'commit', ...values } : undefined
-  }
-  if (path === routePatterns.release) {
-    const values = exactParameters(search, ['repository', 'version'])
-    return values ? { view: 'release', ...values } : undefined
   }
   return undefined
 }
@@ -594,6 +599,7 @@ export function routeFor(location: string): Route {
     ruleRoute(path, search) ??
     policiesRoute(path, search) ??
     repositoryRoute(path, search) ??
+    releaseRoute(path, search) ??
     detailRoute(path) ?? { view: 'not-found' }
   )
 }
@@ -992,6 +998,7 @@ function normalizeAddress() {
   const url = new URL(window.location.href)
   if (
     replacedRepositoryAddress(url) ||
+    replacedReleaseAddress(url) ||
     replacedEvidenceList(url) ||
     replacedPoliciesAddress(url) ||
     replacedReportAddress(url) ||

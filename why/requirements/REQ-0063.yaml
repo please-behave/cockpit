@@ -24,6 +24,9 @@ description: >-
   The former deployment list /deployments leads without a history entry to the
   tab Deployments (REQ-0034) and keeps every parameter, evidence renamed to
   check with the values "No evidence" and "release not recorded" as none.
+  The former release page /releases/detail?repository=<repository>&version=<tag>
+  leads without a history entry to /releases/<organization>/<name>/<tag> of
+  REQ-0032 with the host of the repository and keeps every other parameter.
   The former run page /attestations/<id>, which the command line prints,
   leads without a history entry to the run page /runs/<id> of REQ-0010 and
   keeps every parameter.

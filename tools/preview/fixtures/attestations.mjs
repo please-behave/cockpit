@@ -518,6 +518,18 @@ const commitRuns = [
   return attestation
 })
 
+/** The CI run of a commit that evidences a release, else the newest run of the history. */
+export function evidenceRunId(repository, commit) {
+  return (
+    commitRuns.find(
+      (run) =>
+        run.repository === repository &&
+        run.commit === commit &&
+        run.execution_points.includes('check'),
+    ) ?? history[0]
+  ).id
+}
+
 const pushRecords = [
   {
     received_at: new Date(now - 60 * 60 * 1000).toISOString(),

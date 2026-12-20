@@ -4,7 +4,6 @@ import './pb-data-table'
 import './pb-empty-state'
 import './pb-error-state'
 import './pb-fact-strip'
-import './pb-key-value'
 import './pb-section'
 import './pb-status-pill'
 import './pb-time'
@@ -47,10 +46,6 @@ test('renders the component catalog and keeps long, markup-like values inert', a
     <pb-data-table name="catalog-single" .label=${longValue} .columns=${[{ label: longValue, share: 100 }]}></pb-data-table>
     <pb-fact-strip .items=${[{ term: longValue, description: longValue }]}></pb-fact-strip>
     <pb-fact-strip></pb-fact-strip>
-    <pb-key-value .items=${[
-      { term: longValue, description: longValue },
-      { term: 'Link', description: html`<a href="/">Overview</a>` },
-    ]}></pb-key-value>
     <pb-section><h2 slot="heading">Overview</h2></pb-section>
     <pb-empty-state .heading=${longValue} .message=${longValue}></pb-empty-state>
     <pb-error-state .heading=${longValue} .message=${longValue}></pb-error-state>
@@ -68,7 +63,7 @@ test('renders the component catalog and keeps long, markup-like values inert', a
 
   const components = document.body.querySelectorAll<LitElement>(
     'pb-status-pill, pb-data-table, ' +
-      'pb-fact-strip, pb-key-value, pb-section, pb-empty-state, pb-error-state, pb-time, pb-widget',
+      'pb-fact-strip, pb-section, pb-empty-state, pb-error-state, pb-time, pb-widget',
   )
   await Promise.all(
     [...components].map((component) => component.updateComplete),
@@ -98,18 +93,6 @@ test('renders the component catalog and keeps long, markup-like values inert', a
   expect(definitions!.querySelector('dt')?.textContent).toBe(longValue)
   expect(definitions!.querySelector('dd')?.textContent).toBe(longValue)
   expect(noDefinitions!.querySelector('dl')?.children).toHaveLength(0)
-  const [keyValue] = roots('pb-key-value')
-  expect(
-    [...keyValue!.querySelectorAll('dl > div')].map((pair) =>
-      [...pair.children].map((child) => child.localName),
-    ),
-  ).toEqual([
-    ['dt', 'dd'],
-    ['dt', 'dd'],
-  ])
-  expect(keyValue!.querySelector('dt')?.textContent).toBe(longValue)
-  expect(keyValue!.querySelector('dd')?.textContent).toBe(longValue)
-  expect(keyValue!.querySelector('dd a')?.textContent).toBe('Overview')
   const [section] = roots('pb-section')
   expect(
     section!

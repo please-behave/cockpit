@@ -69,9 +69,9 @@ import {
   localChecksPath,
   parseAssignment,
   parseClass,
-  releasePath,
   routePatterns,
 } from './router'
+import { releasePath } from './evidence-address'
 
 interface RepositoryRow extends DataTableRow {
   entry: RepositoryOverviewEntry

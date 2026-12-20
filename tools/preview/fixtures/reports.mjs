@@ -1,7 +1,7 @@
 import { history } from './attestations.mjs'
 import { code, expectedError, json, markup, uuid } from './base.mjs'
 import { policySource, requiredSetFixtures } from './policies.mjs'
-import { releaseRepository } from './releases.mjs'
+import { releaseDayRequirements, releaseRepository } from './releases.mjs'
 import { repositoryOverview } from './repositories.mjs'
 import { createHookReports } from './report-hooks.mjs'
 import { identity } from './rules.mjs'
@@ -608,6 +608,25 @@ function pointInTime(params) {
     keys.length !== 2
   ) {
     return code(400, 'invalid_query')
+  }
+  const releaseDay = releaseDayRequirements.get(repository)
+  if (releaseDay?.date === date) {
+    return json(200, {
+      repositories: 1,
+      history: true,
+      status: null,
+      monitoring: null,
+      policies: [{ ...reportPolicy, classes: ['services'] }],
+      sets: releaseDay.sets.map((set, assignment) => ({
+        set: { source: set.source, path: set.path, id: set.id },
+        minimum_version: set.version,
+        stage_date: '2026-01-05',
+        policy: reportPolicy,
+        assignment,
+        waiver: null,
+        outcome: 'met',
+      })),
+    })
   }
   const page = Object.keys(pageHistories).find(
     (candidate) => candidate.toLowerCase() === repository.toLowerCase(),

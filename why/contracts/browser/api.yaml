@@ -51,7 +51,7 @@ contracts:
     name: Repository Release History
     document: release-history.md
     schema: releases.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0030, REQ-0031, REQ-0037]
+    requirements: [REQ-0012, REQ-0013, REQ-0030, REQ-0031, REQ-0032, REQ-0037]
   - id: CON-0012
     name: Release Detail
     document: release-detail.md
@@ -61,7 +61,7 @@ contracts:
     name: Current Deployments
     document: deployments.md
     schema: deployments.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0020, REQ-0033, REQ-0034, REQ-0037]
+    requirements: [REQ-0012, REQ-0013, REQ-0020, REQ-0032, REQ-0033, REQ-0034, REQ-0037]
   - id: CON-0014
     name: Repository Overview
     document: repository-overview.md
@@ -71,7 +71,7 @@ contracts:
     name: Commit Detail
     document: commit-detail.md
     schema: commit-detail.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0037, REQ-0038]
+    requirements: [REQ-0012, REQ-0013, REQ-0032, REQ-0037, REQ-0038]
   - id: CON-0016
     name: Repository Monitoring Write
     document: repository-monitoring.md
@@ -131,7 +131,7 @@ contracts:
     name: Point in Time Report
     document: reports.md
     schema: point-in-time-report.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0048, REQ-0052, REQ-0071]
+    requirements: [REQ-0012, REQ-0013, REQ-0032, REQ-0048, REQ-0052, REQ-0071]
   - id: CON-0028
     name: Rule Effectiveness Report
     document: reports.md

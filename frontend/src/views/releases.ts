@@ -52,7 +52,7 @@ import {
 import { targetCell, targetLabel } from './deployment-table'
 import { CockpitView } from './cockpit-view'
 import { evidencePath } from './evidence-address'
-import { releasePath } from './router'
+import { releasePath } from './evidence-address'
 import { compareAuthMethods, senderCell } from './sender'
 
 type ReleaseRow = DataTableRow & {

@@ -88,6 +88,16 @@ function servesPattern(
   )
 }
 
+/** The release page at /releases/<organization>/<name>/<tag> reads its release by repository and version. */
+function releaseRead(path: string) {
+  const route = routeFor(path)
+  if (route.view !== 'release') {
+    return
+  }
+  const repository = `${route.host ?? 'github.com'}/${route.organization}/${route.name}`
+  return `/v1/releases/detail?${new URLSearchParams({ repository, version: route.version })}`
+}
+
 test('the manifest covers every router pattern with a working fixture address', () => {
   const routes: string[] = viewManifest.map(
     ({ path }: { path: string }) => path,
@@ -132,7 +142,8 @@ test('the manifest covers every router pattern with a working fixture address', 
     // The rule page answers an identifier the ledger does not know with a verdict.
     const unregistered = `/v1${path}` === reviewTargets.ruleMissing
     // The run page at /runs/<id> reads the attestation of that identifier.
-    const read = `/v1${path.replace(/^\/runs\//u, '/attestations/')}`
+    const read =
+      releaseRead(path) ?? `/v1${path.replace(/^\/runs\//u, '/attestations/')}`
     expect(respond(read)?.status, path).toBe(
       unregistered ? 404 : answerFor(selector, 404),
     )

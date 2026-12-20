@@ -42,12 +42,12 @@ import '../components/pb-relative-time'
 import '../components/pb-time'
 import { anchorOf } from '../glossary'
 import {
-  compareText,
   monitoringExplanations,
   upcomingChangeHint,
 } from '../repository-health'
 import { scoped } from '../scope'
 import { CockpitView } from './cockpit-view'
+import { addressedRepository } from './repository-address'
 import {
   compareEvidence,
   evidenceStatus,
@@ -170,23 +170,6 @@ function localRuleTable(rules: RegisteredRule[]) {
         .columns=${localRuleColumns} .rows=${rules.map(localRuleRow)}
         row-header-column="0"></pb-data-table>`
     : undefined
-}
-
-/** The repositories of the overview that the organization and name of the address name, on any host. */
-function candidatesOf(
-  entries: readonly RepositoryOverviewEntry[],
-  organization: string,
-  name: string,
-) {
-  const wanted = `/${organization}/${name}`.toLowerCase()
-  return entries
-    .map(({ repository }) => repository)
-    .filter(
-      (repository) =>
-        repository.toLowerCase().endsWith(wanted) &&
-        repository.split('/').length === 3,
-    )
-    .sort(compareText)
 }
 
 export class RepositoryView extends CockpitView<RepositoryData> {
@@ -403,31 +386,16 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     const overview = await repositoryOverview(signal, {
       includeArchived: true,
     })
-    const candidates = candidatesOf(
+    const addressed = addressedRepository(
       overview.repositories,
       this.organization,
       this.name,
+      this.host,
     )
-    const { host } = this
-    const named =
-      host === undefined
-        ? candidates
-        : candidates.filter(
-            (candidate) =>
-              candidate.split('/')[0]?.toLowerCase() === host.toLowerCase(),
-          )
-    if (named.length > 1) {
-      return { kind: 'ambiguous', candidates: named }
+    if (addressed.kind !== 'repository') {
+      return addressed
     }
-    // An address with its host names the repository in full, also one the repository list does not hold.
-    const repository =
-      named[0] ??
-      (host === undefined
-        ? undefined
-        : `${host}/${this.organization}/${this.name}`)
-    if (repository === undefined) {
-      return { kind: 'unknown' }
-    }
+    const { repository } = addressed
     if (this.repository !== repository || this.historyState.kind === 'failed') {
       void this.loadHistory(repository)
     }

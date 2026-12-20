@@ -7,7 +7,7 @@ import type { DataTable } from '../components/pb-data-table'
 import type { Presets } from '../components/pb-presets'
 import type { StatusPill } from '../components/pb-status-pill'
 import type { DeploymentsView } from './deployments'
-import { releasePath } from './router'
+import { releasePath } from './evidence-address'
 
 const owner = 'github.com/acme/infrastructure'
 const production = JSON.stringify([owner, 'production'])
@@ -126,7 +126,7 @@ test('lists every current deployment grouped by target with the worst check firs
     .find((row) => row.querySelector('a[aria-label$="return-navigation"]'))!
     .querySelector<HTMLAnchorElement>('td a[href^="/releases/"]')!
   expect(release.getAttribute('href')).toBe(
-    `${releasePath('github.com/acme/return-navigation', '2.0')}&mine=0`,
+    `${releasePath('github.com/acme/return-navigation', '2.0')}?mine=0`,
   )
   const states = new Set(rows.map((row) => text(row.cells[6])))
   expect(states).toEqual(

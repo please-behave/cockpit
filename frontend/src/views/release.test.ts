@@ -1,13 +1,18 @@
 // @verifies REQ-0004, REQ-0015, REQ-0016, REQ-0032.
 import { afterEach, expect, test, vi } from 'vitest'
-import { CockpitApp } from '../components/app'
-import type { RuleSetChip } from '../components/pb-rule-set-chip'
-import { verificationExplanations } from '../components/value-explanations'
-import type { Tooltip } from '../components/pb-tooltip'
-import type { StatusPill } from '../components/pb-status-pill'
 import { respond } from '../../../tools/preview/fixtures.mjs'
+import type {
+  PointInTimeReport,
+  ReleaseDetail,
+  RepositoryOverview,
+} from '../api/client'
+import { CockpitApp } from '../components/app'
+import type { Crumb } from '../components/pb-breadcrumb'
+import type { DataTable } from '../components/pb-data-table'
+import type { FactStrip } from '../components/pb-fact-strip'
+import { releasePath } from './evidence-address'
 import type { ReleaseView } from './release'
-import { releasePath, routeFor } from './router'
+import { routeFor } from './router'
 
 const repository = 'github.com/acme/return-navigation'
 const markup = '<img src=x onerror=alert(1)>'
@@ -19,10 +24,19 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function mount(path: string) {
+/** Answers each read from the fixtures, or from a replacement for the reads whose path starts with its key. */
+async function mount(path: string, replacements: Record<string, unknown> = {}) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (target: string) => {
+      const replaced = Object.entries(replacements).find(([prefix]) =>
+        target.startsWith(prefix),
+      )
+      if (replaced) {
+        return replaced[1] instanceof Error
+          ? Response.json({ code: 'ledger_unavailable' }, { status: 503 })
+          : Response.json(replaced[1])
+      }
       const fixture = respond(target)!
       return Response.json(fixture.body, { status: fixture.status })
     }),
@@ -35,159 +49,363 @@ async function mount(path: string) {
   return app.shadowRoot!.querySelector<ReleaseView>('pb-release')!.shadowRoot!
 }
 
-async function open(path: string) {
-  const root = await mount(path)
+async function open(path: string, replacements?: Record<string, unknown>) {
+  const root = await mount(path, replacements)
   await vi.waitFor(() =>
-    expect(root.querySelector('pb-key-value')).not.toBeNull(),
+    expect(
+      root.querySelector('#verdict, pb-error-state, #candidates'),
+    ).not.toBeNull(),
   )
   return root
 }
 
-const pills = (root: ParentNode) =>
-  [...root.querySelectorAll<StatusPill>('pb-status-pill')].map(
-    (pill) => pill.status,
-  )
+const textOf = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/gu, ' ').trim()
 
-test('shows a complete release with its commit, sender, evidence link and Rule Set chips', async () => {
+const detailOf = (version: string, repo = repository) =>
+  respond(
+    `/v1/releases/detail?${new URLSearchParams({ repository: repo, version })}`,
+  )!.body as ReleaseDetail
+
+const released = detailOf('2.0')
+const day = released.received_at.slice(0, 10)
+const short = released.commit.slice(0, 7)
+const reportPath = '/v1/reports/point-in-time?'
+const fixtureReport = respond(
+  `${reportPath}${new URLSearchParams({ repository, date: day })}`,
+)!.body as PointInTimeReport
+
+function required(
+  id: string,
+  minimum: string,
+  waiver: PointInTimeReport['sets'][number]['waiver'] = null,
+): PointInTimeReport['sets'][number] {
+  const bound = released.evidence!.rule_sets.find((set) => set.id === id)
+  return {
+    ...fixtureReport.sets[0]!,
+    set: bound
+      ? { source: bound.source, path: bound.path, id }
+      : { ...fixtureReport.sets[0]!.set, id },
+    minimum_version: minimum,
+    waiver,
+    outcome: 'met',
+  }
+}
+
+const report = (sets: PointInTimeReport['sets'], history = true) => ({
+  ...fixtureReport,
+  history,
+  sets,
+})
+
+test('places the release under its repository, offers no return link and states the two limits', async () => {
   const root = await open(releasePath(repository, '2.0'))
-  expect(root.querySelector('h1:not(.assistive)')?.textContent).toBe('2.0')
+  expect(root.querySelector('h1:not(.assistive)')?.textContent).toBe(
+    'Release 2.0',
+  )
   expect(
-    root.querySelector('a[href="/repositories/acme/return-navigation"]'),
-  ).not.toBeNull()
-  const facts = root.querySelector('pb-key-value')!.shadowRoot!
-  const repositoryLink = facts.querySelector(
-    'a[href="/repositories/acme/return-navigation"]',
-  )
-  expect(repositoryLink?.textContent).toBe('return-navigation')
-  expect(repositoryLink?.getAttribute('aria-label')).toBe(repository)
-  const reported = [...facts.querySelectorAll('dt')].find(
-    (term) => term.textContent === 'Reported',
-  )
-  const time = reported?.nextElementSibling?.querySelector('pb-relative-time')
-  expect(time?.shadowRoot?.querySelector('time')?.textContent).toMatch(
-    /ago$|^just now$/u,
-  )
-  expect(time?.shadowRoot?.querySelector('pb-tooltip')).toHaveProperty(
-    'description',
-    expect.stringContaining('(UTC)'),
-  )
-  expect(facts.textContent).toContain('ci@example.com')
-  expect(facts.textContent).toContain('GitHub OIDC')
-  expect(facts.querySelector('pb-commit-link')).toHaveProperty(
-    'commit',
-    expect.stringMatching(/^[0-9a-f]{40}$/u),
-  )
-  expect(facts.textContent).not.toContain('self-asserted')
-  expect(pills(root)).toEqual(['PASS', 'Complete', 'Complete'])
-  const link = root
-    .querySelector('pb-widget.evidence')
-    ?.shadowRoot?.querySelector('pb-section')
-    ?.shadowRoot?.querySelector('a[href^="/runs/"]')
-  expect(link?.textContent).toBe('View attestation')
-  expect(
-    [...root.querySelectorAll<RuleSetChip>('pb-rule-set-chip')].map(
-      (chip) => chip.label,
-    ),
+    root.querySelector<HTMLElement & { crumbs: Crumb[] }>('pb-breadcrumb')!
+      .crumbs,
   ).toEqual([
-    'Repository baseline\u00a0·\u00a01.0',
-    expect.stringMatching(
-      /^Security and release readiness .+\u00a0·\u00a02\.0$/u,
-    ),
+    { label: 'Repositories', href: '/repositories' },
+    { label: 'acme', href: '/repositories?org=acme' },
+    {
+      label: 'return-navigation',
+      href: '/repositories/acme/return-navigation',
+    },
+    { label: '2.0' },
   ])
-  expect(root.querySelector('.non-passing')).toBeNull()
-})
-
-test('names the failing members of an incomplete Rule Set as links to the rule detail', async () => {
-  const root = await open(releasePath(repository, '1.11'))
-  expect(pills(root)).toEqual(['ERROR', 'Incomplete', 'ERROR'])
-  const link = root.querySelector<HTMLAnchorElement>('.non-passing a')!
-  expect(link.getAttribute('href')).toMatch(/^\/rules\/detail\?/u)
-  expect(link.textContent).toContain('design-review')
-  expect(root.querySelector('.non-passing pb-tooltip')).toBeNull()
-})
-
-// @verifies REQ-0024, REQ-0032.
-test('shows a passing member that the ledger cannot verify as unverified with its reason', async () => {
-  const root = await open(
-    releasePath('github.com/acme/unverified-baseline', '1.0'),
+  expect(root.textContent).not.toContain('Back to')
+  expect(textOf(root.querySelector('#verdict + .definition'))).toBe(
+    'A requirement that started later on counts as required, and “verified” is judged against the rules as they are registered today.',
   )
-  expect(pills(root)).toEqual([
-    'PASS',
-    'Incomplete',
-    'PASS',
-    'Unverified',
-    'PASS',
-    'Unverified',
-  ])
+  expect(root.textContent).not.toMatch(/may ship|approved|allowed/iu)
+})
+
+// @verifies REQ-0032, REQ-0067.
+test.each([
+  [
+    'every required Rule Set met',
+    [required('security', '1.5')],
+    `Evidenced in full: the 1 Rule Set required on was met for commit ${short}.`,
+  ],
+  [
+    'a waiver',
+    [
+      required('security', '1.5'),
+      required('release', '2.0', { reason: 'Moving', expires: '2099-01-01' }),
+    ],
+    `Evidenced in full: all 2 Rule Sets required on were met for commit ${short}, 1 of them by a waiver.`,
+  ],
+  [
+    'a Rule Set the CI run did not bind',
+    [required('security', '1.5'), required('release', '2.0')],
+    `Not evidenced in full: 1 of 2 Rule Sets required on was not met for commit ${short}.`,
+  ],
+  [
+    'a version older than required',
+    [required('baseline', '2.0'), required('release', '2.0')],
+    `Not evidenced in full: 2 of 2 Rule Sets required on were not met for commit ${short}.`,
+  ],
+  ['nothing required', [], 'Nothing was required of return-navigation on .'],
+] as const)('states the verdict for %s', async (_, sets, sentence) => {
+  const root = await open(releasePath(repository, '2.0'), {
+    [reportPath]: report([...sets]),
+  })
+  const verdict = root.querySelector('#verdict')!
+  expect(textOf(verdict)).toBe(sentence)
   expect(
-    [...root.querySelectorAll<Tooltip>('.non-passing pb-tooltip')].map(
-      ({ description }) => description,
-    ),
-  ).toEqual([
-    verificationExplanations.unregistered,
-    verificationExplanations.mismatch,
-  ])
+    verdict.querySelector<HTMLElement & { value: string }>('pb-date')?.value,
+  ).toBe(day)
+  if (sets.length > 0) {
+    expect(verdict.querySelector('a')?.getAttribute('href')).toBe(
+      `/commits/detail?${new URLSearchParams({ repository, commit: released.commit })}`,
+    )
+  }
 })
 
-test('states explicitly that a release has no evidence', async () => {
-  const root = await open(
-    releasePath('github.com/acme/missing-evidence', '1.0'),
-  )
-  expect(pills(root)).toEqual(['No evidence'])
-  expect(root.querySelector('pb-rule-set-chip')).toBeNull()
-  expect(
-    root
-      .querySelector('pb-widget.evidence')!
-      .shadowRoot!.querySelector('pb-section')!
-      .shadowRoot!.querySelector('a'),
-  ).toBeNull()
-  expect(root.textContent).toContain(
-    'No attestation with results at check has been reported for this commit.',
-  )
-})
+// @verifies REQ-0032.
+test.each([
+  [
+    'no CI run',
+    () => releasePath(repository, '1.8'),
+    {},
+    `Not knowable: no CI run is recorded for commit ${detailOf('1.8').commit.slice(0, 7)}.`,
+  ],
+  [
+    'a history that starts later',
+    () => releasePath(repository, '2.0'),
+    { [reportPath]: report([required('security', '1.5')], false) },
+    'Not knowable: the recorded history of return-navigation starts after .',
+  ],
+  [
+    'requirements that cannot be read',
+    () => releasePath(repository, '2.0'),
+    { [reportPath]: new Error('ledger unavailable') },
+    'Not knowable: what was required of return-navigation on could not be read.',
+  ],
+] as const)(
+  'says that it cannot be known for %s',
+  async (_, path, replacements, sentence) => {
+    const root = await open(path(), replacements)
+    expect(textOf(root.querySelector('#verdict'))).toBe(sentence)
+  },
+)
 
-test('makes the weaker trust of an API-key sender visible and shows registered text as text', async () => {
+// @verifies REQ-0032, REQ-0078.
+test('states who reported the release, how it was authenticated and how many results of its CI run are verified', async () => {
+  const runs = respond(
+    `/v1/commits/detail?${new URLSearchParams({ repository, commit: released.commit })}`,
+  )!.body as { id: string; results: { verification: { status: string } }[] }[]
+  const ci = runs.find(({ id }) => id === released.evidence!.id)!
+  const verified = ci.results.filter(
+    ({ verification }) => verification.status === 'verified',
+  ).length
+  const root = await open(releasePath(repository, '2.0'))
+  expect(textOf(root.querySelector('#trust'))).toBe(
+    `Reported by ${released.sender} · authenticated by GitHub OIDC · ${verified} of ${ci.results.length} results verified`,
+  )
+
   const { repository: markupRepository, version } = (
     respond('/v1/releases/latest')!.body as {
       repository: string
       version: string
     }[]
   ).find((entry) => entry.version.startsWith('release-<'))!
-  const root = await open(releasePath(markupRepository, version))
-  const facts = root.querySelector('pb-key-value')!.shadowRoot!
-  expect(pills(facts)).toEqual(['API key'])
-  expect(facts.textContent).toContain('self-asserted')
-  expect(facts.textContent).toContain(markup)
-  expect(root.querySelector('img')).toBeNull()
-  expect(facts.querySelector('img')).toBeNull()
-  const chip = root.querySelector<RuleSetChip>('pb-rule-set-chip')!
-  await chip.updateComplete
-  expect(chip.shadowRoot?.querySelector('a')?.textContent).toContain('<img')
-  expect(chip.shadowRoot?.querySelector('img')).toBeNull()
+  document.body.replaceChildren()
+  const keyed = await open(releasePath(markupRepository, version, true))
+  expect(textOf(keyed.querySelector('#trust'))).toContain(
+    'API key, self-asserted and not bound to the repository',
+  )
+  expect(keyed.textContent).toContain(markup)
+  expect(keyed.querySelector('img')).toBeNull()
 })
 
-test('reports an unknown release', async () => {
-  const root = await mount(releasePath(repository, 'unknown'))
-  await vi.waitFor(() =>
-    expect(root.querySelector('pb-error-state')).not.toBeNull(),
+test('names when it was released, its commit, where it runs and the previous release', async () => {
+  const root = await open(releasePath(repository, '2.0'))
+  const strip = root.querySelector<FactStrip>('pb-fact-strip')!
+  expect(strip.items.map(({ term }) => term)).toEqual([
+    'Released',
+    'Commit',
+    'Where it runs',
+    'Previous release',
+  ])
+  await strip.updateComplete
+  const facts = strip.shadowRoot!
+  expect(facts.textContent?.replaceAll('\u00a0', ' ')).toMatch(
+    /production, test-001, test-002 and \d+ more targets/u,
   )
-  expect(root.querySelector('pb-error-state')).toHaveProperty(
-    'heading',
-    'Release not found',
+  expect(facts.querySelector('dd a[data-route]')?.getAttribute('href')).toBe(
+    releasePath(repository, '1.11'),
   )
 })
 
-test('round-trips a release address containing URL delimiters and rejects incomplete ones', () => {
-  const address = {
-    repository: 'host/org/repo +?&/#%<b>é',
-    version: 'v1 +?&/#%',
-  }
-  expect(routeFor(releasePath(address.repository, address.version))).toEqual({
-    view: 'release',
-    ...address,
+// @verifies REQ-0032.
+test('lists what was required on the day with the outcome for this commit and what was used without a requirement', async () => {
+  const root = await open(releasePath(repository, '2.0'), {
+    [reportPath]: report([
+      required('baseline', '2.0'),
+      required('release', '2.0'),
+    ]),
   })
-  expect(routeFor('/releases/detail?repository=x').view).toBe('not-found')
-  expect(routeFor('/releases/detail?repository=x&version=y&extra=1').view).toBe(
+  const table = root.querySelector<DataTable>('#required ~ pb-data-table')!
+  await table.updateComplete
+  const rows = [...table.shadowRoot!.querySelectorAll('tbody tr')].map((row) =>
+    textOf(row.querySelector('td')),
+  )
+  expect(rows).toEqual([
+    'Version too old The CI run bound version 1.0; 2.0 or later was required.',
+    'Not adopted The CI run did not bind it.',
+  ])
+  const security = released.evidence!.rule_sets.find(
+    ({ id }) => id === 'security',
+  )!
+  const items = [...root.querySelectorAll('.unrequired li')].map((item) =>
+    textOf(item)?.replaceAll('\u00a0', ' '),
+  )
+  expect(items).toHaveLength(1)
+  expect(items[0]).toContain(security.name || security.id)
+  expect(items[0]).toMatch(/· Passed in full$/u)
+})
+
+test('says that the previous release had the same requirements', async () => {
+  const root = await open(releasePath(repository, '2.0'))
+  expect([...root.querySelectorAll('#previous ~ p')].map(textOf)).toEqual([
+    'The same Rule Sets were required for 1.11.',
+  ])
+})
+
+test('names what was required for one release and not the other', async () => {
+  const now = report([required('security', '1.5'), required('release', '2.0')])
+  const then = report([
+    required('security', '1.5'),
+    required('baseline', '1.0'),
+  ])
+  const previousDay = '2026-01-02'
+  const history = (
+    respond(
+      `/v1/releases?${new URLSearchParams({ limit: '100', repository })}`,
+    )!.body as { version: string; received_at: string }[]
+  ).map((entry) =>
+    entry.version === '1.11'
+      ? { ...entry, received_at: `${previousDay}T10:00:00Z` }
+      : entry,
+  )
+  const root = await open(releasePath(repository, '2.0'), {
+    [`${reportPath}${new URLSearchParams({ repository, date: previousDay })}`]:
+      then,
+    [reportPath]: now,
+    '/v1/releases?': history,
+  })
+  await vi.waitFor(() =>
+    expect(root.querySelectorAll('#previous ~ p')).toHaveLength(2),
+  )
+  expect([...root.querySelectorAll('#previous ~ p')].map(textOf)).toEqual([
+    'Required for 2.0 and not for 1.11: release · 2.0.',
+    'Required for 1.11 and not for 2.0: baseline · 1.0.',
+  ])
+})
+
+test('says when no earlier release is recorded', async () => {
+  const oldest = (
+    respond(
+      `/v1/releases?${new URLSearchParams({ limit: '100', repository })}`,
+    )!.body as { version: string }[]
+  ).at(-1)!.version
+  const root = await open(releasePath(repository, oldest))
+  expect(textOf(root.querySelector('#previous ~ p'))).toBe(
+    'No earlier release of return-navigation is recorded.',
+  )
+})
+
+test('lists the runs of the commit and tells checks from reviews in its CI run', async () => {
+  const root = await open(releasePath(repository, '2.0'))
+  const runs = [...root.querySelectorAll('.runs li')]
+  expect(runs.length).toBeGreaterThan(0)
+  const evidence = textOf(root.querySelector('#evidence')!.parentElement)!
+  expect(evidence).toMatch(
+    /The CI run that evidences the release holds \d+ deterministic checks? and \d+ reviews? judged by a model\./u,
+  )
+  expect(
+    root.querySelector('#evidence ~ p:last-child a')?.getAttribute('href'),
+  ).toBe(
+    `/commits/detail?${new URLSearchParams({ repository, commit: released.commit })}`,
+  )
+})
+
+test('reports an unknown release and an unknown repository alike', async () => {
+  for (const path of [
+    releasePath(repository, 'unknown'),
+    '/releases/acme/nothing/1.0',
+  ]) {
+    document.body.replaceChildren()
+    const root = await open(path)
+    expect(root.querySelector('pb-error-state')).toHaveProperty(
+      'heading',
+      'Release not found',
+    )
+  }
+})
+
+test('lists the candidates when two hosts hold the organization and name', async () => {
+  const overview = respond('/v1/repositories/overview?include_archived=true')!
+    .body as RepositoryOverview
+  const other = 'gitlab.com/acme/return-navigation'
+  const root = await open('/releases/acme/return-navigation/2.0', {
+    '/v1/repositories/overview': {
+      ...overview,
+      repositories: [
+        ...overview.repositories,
+        { ...overview.repositories[0]!, repository: other },
+      ],
+    },
+  })
+  expect(
+    [...root.querySelectorAll('#candidates ~ ul a')].map((link) =>
+      link.getAttribute('href'),
+    ),
+  ).toEqual([
+    '/releases/acme/return-navigation/2.0?host=github.com',
+    '/releases/acme/return-navigation/2.0?host=gitlab.com',
+  ])
+})
+
+// @verifies REQ-0063.
+test('round-trips a release address whose tag holds a slash and URL delimiters', () => {
+  const version = 'feature/v1 +?&#%'
+  expect(routeFor(releasePath(repository, version, true))).toEqual({
+    view: 'release',
+    organization: 'acme',
+    name: 'return-navigation',
+    host: 'github.com',
+    version,
+  })
+  expect(routeFor('/releases/acme/return-navigation/2.0?extra=1').view).toBe(
     'not-found',
+  )
+})
+
+// @verifies REQ-0063.
+test.each([
+  ['2.0', '/releases/acme/return-navigation/2.0?host=github.com&org=acme'],
+  [
+    'feature/x',
+    '/releases/acme/return-navigation/feature%2Fx?host=github.com&org=acme',
+  ],
+])(
+  'leads the former address of release %s to the new one',
+  async (version, target) => {
+    await mount(
+      `/releases/detail?${new URLSearchParams({ repository, version, org: 'acme' })}`,
+    )
+    expect(window.location.pathname + window.location.search).toBe(target)
+  },
+)
+
+// @verifies REQ-0032.
+test('finds the release of a repository the overview does not hold among the latest releases', async () => {
+  const root = await open('/releases/acme/missing-evidence/1.0')
+  expect(textOf(root.querySelector('#verdict'))).toBe(
+    'Nothing was required of missing-evidence on .',
   )
 })

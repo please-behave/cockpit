@@ -11,7 +11,8 @@ description: >-
   yet return how the sender of a run was authenticated. When the run names
   an agent, the line ends with "Agent <agent> (self-reported)". The counts
   are those of the results of the page's evidence whose verification is
-  verified, against all of its results. The run page of REQ-0010 is the
+  verified, against all of its results; without recorded results the part
+  reads "no results recorded" in muted text. The run page of REQ-0010 is the
   first page that shows it.
 rationale: >-
   Who reported evidence, how the sender was authenticated and how much of it

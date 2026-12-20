@@ -1,28 +1,69 @@
 id: REQ-0032
-name: Release Detail
+name: Release Page
 area: releases
 description: >-
-  Each release version links to a directly linkable detail page that reads
-  CON-0012 and shows the version as its headline. The page shows the
-  version, repository, full commit with a link to the commit when the
-  repository host is known, the ledger receipt time labeled "Reported" and
-  the sender with its authentication method. The repository reference follows
-  REQ-0017. Reported shows a relative time with the exact local time in a popup. For an API key, the page states the weaker trust
-  level in text with an icon: the sender is self-asserted and the key is not
-  bound to the repository. The page shows the release's evidence as
-  reported: the overall status with a link to the attestation detail, and
-  each Rule Set bound at check as a chip labeled "Name · version" that
-  links to its registered version, with the text Complete or Incomplete.
-  An incomplete Rule Set names its non-passing rules, each with its status and a link to the
-  registered rule version labeled "Name · version"; a passing member that is unverified (why:DEC-0051) also carries the Unverified label of REQ-0024 with its reason. It states when its version is unregistered. A
-  release without evidence says so explicitly as No evidence. The page does
-  not repeat the attestation's result list. Its repository name and return link
-  open the repository page of REQ-0033. It explains an unknown release,
-  renders stored text as escaped plain text and follows REQ-0004, REQ-0015 and REQ-0016.
+  The page of a release lives at /releases/<organization>/<name>/<tag>, with
+  the tag URL-encoded so that a tag with a slash works and with the host as
+  the parameter host only where the organization and name alone are not
+  enough; the address resolves to a repository like the repository page of
+  REQ-0033 and lists the candidates when several hosts hold the name. It
+  reads the release through CON-0012, the point in time report of its
+  repository for the release day, the calendar day of its receipt in UTC,
+  through CON-0027, the release history through CON-0011, the deployments
+  through CON-0013 and the runs of its commit through CON-0015, and answers
+  in this order.
+  Where: the breadcrumb of REQ-0068 reads Repositories, the organization,
+  the short name and the tag; the title reads "Release <tag>". No link
+  returns to where the viewer came from.
+  Verdict (REQ-0067), joined in the browser: a Rule Set the report requires
+  on the day, any outcome but not_required, is met for the release commit
+  when a waiver covers it or when the CI run of the release binds it in a
+  registered version at least the minimum version and complete; it is
+  missing when the run does not bind it, outdated when the bound version is
+  older and failing otherwise. "Evidenced in full: all N Rule Sets required
+  on <day> were met for commit <c>." ("the 1 Rule Set … was met", followed
+  by ", K of them by a waiver" when waivers count); "Not evidenced in full:
+  M of N Rule Sets required on <day> was/were not met for commit <c>.";
+  "Not knowable: no CI run is recorded for commit <c>." when something was
+  required and the release has no evidence; "Nothing was required of
+  <repository> on <day>."; "Not knowable: the recorded history of
+  <repository> starts after <day>." and "Not knowable: what was required of
+  <repository> on <day> could not be read." The commit links to the commit
+  page of REQ-0037. A sentence states the two limits: a requirement that
+  started later on that day counts as required, and "verified" is judged
+  against the rules as they are registered today. The page states evidence,
+  never whether a release may ship.
+  The trust line of REQ-0078 follows with the sender, the authentication the
+  release read returns ("authenticated by GitHub OIDC", or "API key,
+  self-asserted and not bound to the repository") and the verified results
+  of the CI run that evidences the release; then a fact strip with Released,
+  the full commit, where it runs (the targets whose deployment reports this
+  release, naming three and counting the rest, or "Not deployed") and the
+  previous release, the next older release of the history, linked.
+  Required on the day: a table with a row per required Rule Set: the Rule
+  Set with the version needed, the outcome for this commit with its reason
+  in words (the waiver and its end, the version bound, the members that did
+  not pass in full with their status or as unverified), the policy with its
+  version and the classes that select the repository, and the day it is
+  required since; then "Used without being required", the Rule Sets the CI
+  run bound that no requirement names, each with whether it passed in full.
+  Against the previous release: the Rule Sets with their needed version
+  required for one release and not for the other, read from the point in
+  time report of the previous release day, or one sentence that they are
+  the same or that no earlier release is recorded.
+  Evidence: the runs of the commit, each linked to the run page of REQ-0010
+  with its checkpoint and result; for the CI run of the release the number
+  of deterministic checks and of reviews judged by a model and the
+  unverified results by name; a link to every run and result on the commit
+  page. A read the page stands without (requirements, history, deployments,
+  runs) says so in place when it fails. An unknown release or repository
+  shows "Release not found". Stored text is escaped plain text under REQ-0004.
 rationale: >-
-  Viewers can see what the evidence of a release says and judge how far its
-  sender can be trusted, then follow the evidence to the attestation and
-  the rules behind it.
+  A release manager and an auditor learn whether a release was evidenced in
+  full against what applied on its day, and why, without the page claiming
+  that it may ship (P5-W01, P5-W02, P5-W04, P4-W18); who reported it and how
+  far its results are verified stands in the same words as on every
+  evidence page (P4-W07, P5-W05).
 decisions:
   - DEC-0001
   - DEC-0002

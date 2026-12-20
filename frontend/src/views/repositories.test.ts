@@ -27,11 +27,11 @@ import { comingUp } from '../coming-up'
 import { RepositoriesView } from './repositories'
 import {
   classValue,
-  releasePath,
   replacedListParameters,
   repositoryPath,
   Router,
 } from './router'
+import { releasePath } from './evidence-address'
 
 afterEach(() => {
   document.body.replaceChildren()

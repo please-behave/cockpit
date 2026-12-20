@@ -1,4 +1,5 @@
 import { css, html, nothing } from 'lit'
+import { counted } from '../line-breaks'
 
 /** What an evidence page knows about who reported it and how far its results are verified. */
 export interface Trust {
@@ -31,7 +32,11 @@ export function trustLine({
 }: Trust) {
   return html`<p class="trust-line" id="trust">Reported by ${sender} ·
     ${authentication ?? html`<span class="muted">authentication not recorded</span>`} ·
-    ${verified} of ${results} ${results === 1 ? 'result' : 'results'} verified${
+    ${
+      results === 0
+        ? html`<span class="muted">no results recorded</span>`
+        : `${verified} of ${counted(results, results === 1 ? 'result' : 'results')} verified`
+    }${
       agent
         ? html` · Agent ${agent} <span class="muted">(self-reported)</span>`
         : nothing

@@ -11,7 +11,7 @@ import '../components/pb-relative-time'
 import { shortName } from '../components/pb-short-name'
 import '../components/pb-rule-set-summary'
 import '../components/pb-tooltip'
-import { releasePath } from './router'
+import { releasePath } from './evidence-address'
 import { compareAuthMethods, senderCell } from './sender'
 import { scoped } from '../scope'
 

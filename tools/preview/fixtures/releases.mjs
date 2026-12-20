@@ -21,7 +21,7 @@ import {
   sha,
   validFilterValues,
 } from './base.mjs'
-import { history } from './attestations.mjs'
+import { evidenceRunId } from './attestations.mjs'
 
 export const releaseRepository = 'github.com/acme/return-navigation'
 
@@ -55,7 +55,9 @@ export const releaseFacts = [
     'PASS',
     { ruleSets: [markupSet], authMethod: 'api_key' },
   ),
-  release('github.com/acme/gadget', '1.0', 7, 'PASS'),
+  release('github.com/acme/gadget', '1.0', 7, 'PASS', {
+    ruleSets: [baselineSet],
+  }),
   // A passing run whose passing members the ledger cannot verify.
   release(unverifiedRepository, '1.0', 9, 'PASS'),
   ...Array.from({ length: longHistorySize }, (_, index) =>
@@ -74,6 +76,25 @@ export const releaseFacts = [
     compare(b.received_at, a.received_at) ||
     compare(b.repository, a.repository) ||
     compare(b.version, a.version),
+)
+
+/**
+ * The Rule Sets required of a repository on the day of its release, for the release page: gadget met
+ * every requirement, and nothing was required of missing-evidence.
+ */
+export const releaseDayRequirements = new Map(
+  [
+    ['github.com/acme/gadget', [baselineSet]],
+    ['github.com/acme/missing-evidence', []],
+  ].map(([repository, sets]) => [
+    repository,
+    {
+      date: releaseFacts
+        .find((fact) => fact.repository === repository)
+        .received_at.slice(0, 10),
+      sets,
+    },
+  ]),
 )
 
 export const latestReleases = [
@@ -129,7 +150,7 @@ export function releaseDetail(params) {
   return json(200, {
     ...fact,
     evidence: {
-      id: history[0].id,
+      id: evidenceRunId(repository, fact.commit),
       overall,
       received_at: fact.received_at,
       sender: fact.sender,

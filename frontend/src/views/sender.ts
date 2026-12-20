@@ -15,18 +15,6 @@ export function compareAuthMethods(a: AuthMethod, b: AuthMethod) {
   return authMethodLabels[a].localeCompare(authMethodLabels[b])
 }
 
-export function senderDetail(identity: string, authMethod: AuthMethod) {
-  return html`
-    <div>${identity}</div>
-    ${
-      authMethod === 'api_key'
-        ? html`<div><pb-status-pill status="API key"></pb-status-pill></div>
-        <div>${selfAsserted}</div>`
-        : html`<div>${authMethodLabels[authMethod]}</div>`
-    }
-  `
-}
-
 export function senderCell(identity: string, authMethod: AuthMethod) {
   return authMethod === 'api_key'
     ? html`${identity} <pb-tooltip hint .description=${selfAsserted}>

@@ -1,3 +1,4 @@
+import { ownerName, shortName } from '../components/pb-short-name'
 import type { Route } from './router'
 
 /** The Evidence page, `routePatterns.evidence` of the router. */
@@ -136,6 +137,77 @@ export function replacedEvidenceList(url: URL): boolean {
     )
   }
   const target = new URL(evidencePath(replaced.tab, params), url)
+  url.pathname = target.pathname
+  url.search = target.search
+  return true
+}
+
+const releasePattern =
+  /^\/releases\/(?<organization>[^/]+)\/(?<name>[^/]+)\/(?<version>.+)$/u
+
+function decoded(value: string) {
+  try {
+    return decodeURIComponent(value)
+  } catch (error) {
+    if (error instanceof URIError) {
+      return ''
+    }
+    throw error
+  }
+}
+
+/** The page of a release: its repository by organization and name, and its tag, which may hold a slash. */
+export function releasePath(
+  repository: string,
+  version: string,
+  withHost = false,
+) {
+  const path = `/releases/${encodeURIComponent(ownerName(repository))}/${encodeURIComponent(shortName(repository))}/${encodeURIComponent(version)}`
+  return withHost
+    ? `${path}?${new URLSearchParams({ host: repository.split('/')[0] ?? '' })}`
+    : path
+}
+
+/** The release page of an address, with the host only where the address names it. */
+export function releaseRoute(path: string, search: string): Route | undefined {
+  const groups = releasePattern.exec(path)?.groups
+  const [organization, name, version] = [
+    groups?.organization,
+    groups?.name,
+    groups?.version,
+  ].map((value) => decoded(value ?? ''))
+  const params = new URLSearchParams(search)
+  const host = params.get('host')
+  if (
+    !(organization && name && version) ||
+    [...params.keys()].some((key) => key !== 'host') ||
+    params.getAll('host').length > 1 ||
+    host === ''
+  ) {
+    return undefined
+  }
+  return {
+    view: 'release',
+    organization,
+    name,
+    version,
+    ...(host === null ? {} : { host }),
+  }
+}
+
+/** The release page from the address of earlier releases that named the repository and version as parameters. */
+export function replacedReleaseAddress(url: URL): boolean {
+  const repository = url.searchParams.get('repository')
+  const version = url.searchParams.get('version')
+  if (url.pathname !== '/releases/detail' || !repository || !version) {
+    return false
+  }
+  const target = new URL(releasePath(repository, version, true), url)
+  url.searchParams.delete('repository')
+  url.searchParams.delete('version')
+  for (const [key, value] of url.searchParams) {
+    target.searchParams.append(key, value)
+  }
   url.pathname = target.pathname
   url.search = target.search
   return true
