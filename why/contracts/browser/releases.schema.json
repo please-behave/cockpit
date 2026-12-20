@@ -22,10 +22,23 @@
             "items": { "$ref": "completed-rule-sets.schema.json#/items/properties/sets/items" }
           }
         }
-      }
+      },
+      "verdict": { "$ref": "#/$defs/verdict", "description": "Present only when the read was requested with verdict=true." }
     }
   },
   "$defs": {
-    "releaseText": { "type": "string", "minLength": 1, "maxLength": 256, "not": { "pattern": "\\u0000" } }
+    "releaseText": { "type": "string", "minLength": 1, "maxLength": 256, "not": { "pattern": "\\u0000" } },
+    "verdict": {
+      "description": "Whether the release was evidenced in full on its day; the counts are null exactly when the state is not_knowable.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "required", "met", "waived"],
+      "properties": {
+        "state": { "enum": ["full", "not_full", "not_knowable"] },
+        "required": { "type": ["integer", "null"], "minimum": 0 },
+        "met": { "type": ["integer", "null"], "minimum": 0 },
+        "waived": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    }
   }
 }

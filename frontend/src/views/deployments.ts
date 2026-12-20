@@ -2,6 +2,8 @@ import { type CSSResult, css, html, nothing } from 'lit'
 import {
   type Deployment,
   deployments,
+  type ReleaseVerdict,
+  releases,
   type RepositoryOverviewEntry,
   repositoryOverview,
 } from '../api/client'
@@ -23,6 +25,7 @@ import '../components/pb-scope-switch'
 import type { Preset } from '../components/pb-presets'
 import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import { outcomeLabel } from '../components/pb-status-pill'
+import { KeyedRead } from '../keyed-read'
 import { counted } from '../line-breaks'
 import {
   applyDefaultScope,
@@ -44,6 +47,7 @@ import {
   deploymentColumns,
   deploymentsTable,
   type Grouping,
+  releaseKey,
 } from './deployments-table'
 import { evidencePath } from './evidence-address'
 import { authMethodLabels } from './sender'
@@ -206,6 +210,21 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
   protected override readonly refreshable = true
   private unwatchScope?: () => void
   private fields: FilterField[] = []
+  /** The verdicts of the latest releases, read apart so the deployments show at once. */
+  private readonly verdicts = new KeyedRead<Map<string, ReleaseVerdict>>(this)
+
+  protected override willUpdate() {
+    this.verdicts.follow('latest', async (signal) => {
+      const latest = await releases(null, signal, { verdict: 'true' })
+      return new Map(
+        latest.flatMap(({ repository, version, verdict }) =>
+          verdict
+            ? [[releaseKey({ repository, version }), verdict] as const]
+            : [],
+        ),
+      )
+    })
+  }
 
   constructor() {
     super()
@@ -390,12 +409,20 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
       <p class="assistive" role="status">${shown.length} matching ${shown.length === 1 ? 'deployment' : 'deployments'}</p>
       ${
         shown.length > 0
-          ? deploymentsTable(shown, groupingOf(search), addressedOrder(search))
+          ? deploymentsTable(
+              shown,
+              groupingOf(search),
+              addressedOrder(search),
+              this.verdicts.state.kind === 'loaded'
+                ? this.verdicts.state.value
+                : undefined,
+            )
           : this.empty(results, filtered)
       }
       <p class="muted">Check is the CI run of the deployed commit, the run the
-        ledger selects at the CI checkpoint for that commit. The list holds what
-        runs on each target now.</p>
+        ledger selects at the CI checkpoint for that commit. Evidenced is the
+        verdict of the release a target runs, where it is the latest release of
+        its repository. The list holds what runs on each target now.</p>
     `
   }
 }

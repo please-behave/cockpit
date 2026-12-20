@@ -10,6 +10,8 @@ import type {
   RegisteredVersion,
   ReleaseDetail,
   ReleaseSummary,
+  ReleasesReport,
+  ReleaseVerdict,
   RepositoryOverview,
   RepositoryRuleSets,
   RuleEffectivenessReport,
@@ -27,6 +29,7 @@ import {
   fixtureTargets,
   pagedHistoryRepository,
   policyOwners,
+  reportOwner,
   respond,
   reviewTargets,
   statusPillLabels,
@@ -1197,6 +1200,69 @@ test('serves release details with the complete evidence in the client shape', ()
   expect(respond('/v1/releases/detail?repository=x&version=y')?.status).toBe(
     404,
   )
+})
+
+const dateBefore = (days: number) =>
+  new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+
+function expectVerdictShape(verdict: ReleaseVerdict) {
+  if (verdict.state === 'not_knowable') {
+    expect([verdict.required, verdict.met, verdict.waived]).toEqual([
+      null,
+      null,
+      null,
+    ])
+    return
+  }
+  expect(verdict.met + verdict.waived).toBeLessThanOrEqual(verdict.required)
+  expect(verdict.state === 'full').toBe(
+    verdict.met + verdict.waived === verdict.required,
+  )
+}
+
+test('states the verdict of a release alike on its detail, the latest releases and the releases report', () => {
+  const latest = body<Required<ReleaseSummary>[]>(
+    '/v1/releases/latest?limit=100&verdict=true',
+  )
+  expect(new Set(latest.map(({ verdict }) => verdict.state))).toEqual(
+    new Set(['full', 'not_full', 'not_knowable']),
+  )
+  expect(
+    body<ReleaseSummary[]>('/v1/releases/latest?limit=100').every(
+      (entry) => entry.verdict === undefined,
+    ),
+  ).toBe(true)
+  expect(respond('/v1/releases/latest?limit=100&verdict=false')?.status).toBe(
+    400,
+  )
+  for (const entry of latest) {
+    expectVerdictShape(entry.verdict)
+    const detail = body<ReleaseDetail>(
+      `/v1/releases/detail?${new URLSearchParams({ repository: entry.repository, version: entry.version })}`,
+    )
+    expect(detail.verdict).toEqual(entry.verdict)
+  }
+
+  const report = body<ReleasesReport>(
+    `/v1/reports/releases?${new URLSearchParams({ ...reportOwner, from: dateBefore(89), to: dateBefore(0) })}`,
+  )
+  expect(report.entries.length).toBeGreaterThan(0)
+  expect(report.total).toBeGreaterThanOrEqual(report.entries.length)
+  const received = report.entries.map(({ received_at }) => received_at)
+  expect(received).toEqual([...received].sort().reverse())
+  for (const entry of report.entries) {
+    expect(entry).not.toHaveProperty('evidence')
+    expectVerdictShape(entry.verdict)
+    const listed = latest.find(
+      (other) =>
+        other.repository === entry.repository &&
+        other.version === entry.version,
+    )
+    if (listed) {
+      expect(entry.verdict).toEqual(listed.verdict)
+    }
+  }
+  expect(respond('/v1/reports/releases?from=2026-01-01')?.status).toBe(400)
 })
 
 test('filters the attestation history by exact repository before paging', () => {

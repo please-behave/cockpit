@@ -60,13 +60,14 @@ description: >-
   6 Exemptions: the waivers and monitoring modes in effect during the period
   from the exemption report (CON-0026): repository, kind (with the Rule Set
   of a waiver), from, until or "Still in effect", and the reason.
-  7 Releases: for one repository its releases in the period with the check of
-  each commit (CON-0011), with a note when the newest 100 do not reach back
-  to the start of the period; for a set the latest release of each of its
-  repositories when it lies in the period, with one sentence stating this
-  limit. A sentence says that each release page states whether a release was
-  evidenced in full. A set chosen by a custom property says that its
-  releases are not listed.
+  7 Releases: every release of the scope received in the period from the
+  releases report (CON-0033), newest first, each with the date and the
+  verdict of the ledger in the words of REQ-0030, linked to its release
+  page, and one sentence with the total and the count by verdict. When the
+  ledger returns fewer releases than the total, a note names both numbers.
+  Its definition line states when a release is evidenced in full. An
+  organization the ledger keeps on several hosts states this instead, as
+  for the other sections built from a report.
   8 The rules that ran: how many rule versions ran, how many failed at least
   once and how many could not run at least once, from the rule effectiveness
   report (CON-0028), with the table of the rule versions that failed and the

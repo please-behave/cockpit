@@ -1,7 +1,12 @@
 // @verifies REQ-0004, REQ-0015, REQ-0016, REQ-0030, REQ-0031, REQ-0036.
 import { afterEach, expect, test, vi } from 'vitest'
 import { CockpitApp } from '../components/app'
-import type { Deployment, ReleaseSummary } from '../api/client'
+import type {
+  Deployment,
+  ReleaseDetail,
+  ReleasesReport,
+  ReleaseSummary,
+} from '../api/client'
 import type { DataTable } from '../components/pb-data-table'
 import type { Presets } from '../components/pb-presets'
 import type { StatusPill } from '../components/pb-status-pill'
@@ -20,10 +25,22 @@ afterEach(() => {
 
 type Override = (path: URL) => unknown
 
+/** An override answer that makes the read fail. */
+const unavailable = Symbol('unavailable')
+
+/** Fails the reads of the verdict, so the list stays as it shows without them. */
+const withoutVerdicts =
+  (override: Override = () => undefined): Override =>
+  (path) =>
+    path.searchParams.get('verdict') === 'true' ? unavailable : override(path)
+
 /** Serves the preview fixtures; an override answers the paths it returns a body for. */
 function mockPreview(override: Override = () => undefined) {
   const fetch = vi.fn(async (path: string) => {
     const replaced = override(new URL(path, window.location.origin))
+    if (replaced === unavailable) {
+      return Response.json({ code: 'ledger_unavailable' }, { status: 503 })
+    }
     if (replaced !== undefined) {
       return Response.json(replaced)
     }
@@ -85,7 +102,7 @@ async function rowsOf(root: ShadowRoot) {
 }
 
 test('lists the latest release of each repository with its check, commit, reporter and where it runs', async () => {
-  const fetch = mockPreview()
+  const fetch = mockPreview(withoutVerdicts())
   const { root } = await open('/evidence?tab=releases')
   expect(root.querySelector('h1.assistive')?.textContent).toBe('Releases')
   const table = root.querySelector<DataTable>('pb-data-table')!
@@ -167,8 +184,8 @@ test('lists the latest release of each repository with its check, commit, report
 })
 
 // @verifies REQ-0030, REQ-0067.
-test('answers how the CI runs of the release commits ended, each number linking to its list', async () => {
-  mockPreview()
+test('answers how the CI runs of the release commits ended while the verdicts cannot be read', async () => {
+  mockPreview(withoutVerdicts())
   const { root } = await open('/evidence?tab=releases')
   const entries = latest()
   const [failed, errors, none] = ['FAIL', 'ERROR', 'none'].map((check) =>
@@ -222,8 +239,10 @@ test.each([
       completed_rule_sets: [],
     },
   }))
-  mockPreview((path) =>
-    path.pathname === '/v1/releases/latest' ? entries : undefined,
+  mockPreview(
+    withoutVerdicts((path) =>
+      path.pathname === '/v1/releases/latest' ? entries : undefined,
+    ),
   )
   const { root } = await open('/evidence?tab=releases')
   await vi.waitFor(() =>
@@ -234,8 +253,8 @@ test.each([
 })
 
 // @verifies REQ-0030, REQ-0036.
-test('offers the presets All, Failed and No CI run recorded with their counts and filters without a read', async () => {
-  const fetch = mockPreview()
+test('offers the presets All, Failed and No CI run recorded while the verdicts cannot be read', async () => {
+  const fetch = mockPreview(withoutVerdicts())
   const { app, root } = await open('/evidence?tab=releases&check=FAIL')
   const entries = latest()
   const presets = root.querySelector<Presets>('pb-presets')!
@@ -335,7 +354,7 @@ test('lists only the releases of the organization in the scope', async () => {
 
 // @verifies REQ-0030.
 test('lists every release of one repository with a sentence that links back to all', async () => {
-  const fetch = mockPreview()
+  const fetch = mockPreview(withoutVerdicts())
   const longHistory = 'github.com/acme/long-history'
   const { root } = await open(
     `/evidence?tab=releases&repository=${encodeURIComponent(longHistory)}`,
@@ -346,8 +365,13 @@ test('lists every release of one repository with a sentence that links back to a
   expect(
     fetch.mock.calls
       .map(([target]) => target)
-      .find((target) => target.startsWith('/v1/releases')),
-  ).toBe(`/v1/releases?limit=100&repository=${encodeURIComponent(longHistory)}`)
+      .filter((target) => target.startsWith('/v1/releases?')),
+  ).toEqual(
+    expect.arrayContaining([
+      `/v1/releases?limit=100&repository=${encodeURIComponent(longHistory)}`,
+      `/v1/releases?limit=100&repository=${encodeURIComponent(longHistory)}&verdict=true`,
+    ]),
+  )
   expect(
     text(root.querySelector('#verdict'))?.replaceAll('\u00a0', ' '),
   ).toMatch(
@@ -364,14 +388,233 @@ test('lists every release of one repository with a sentence that links back to a
 })
 
 // @verifies REQ-0030, REQ-0069.
-test('states what Check means and that the list holds the latest release of each repository', async () => {
+test('states what Check and Evidenced mean and the two limits of the verdict', async () => {
   mockPreview()
   const { root } = await open('/evidence?tab=releases')
   const definition = text(root.querySelector('p.muted:last-of-type'))
   expect(definition).toContain('Check is the CI run of the release commit')
-  expect(definition).toContain('evidenced in full is on its page')
   expect(definition).toContain(
-    'The list holds the latest release of each repository; older releases are listed per repository.',
+    'Evidenced states whether every Rule Set required on the day of the release was met for exactly its commit, as the ledger judges it',
+  )
+  expect(definition).toContain(
+    'a requirement that started later on that day counts as required',
+  )
+  expect(text(root.querySelector('#verdict + p'))).toBe(
+    'The latest release of each repository. Every release of the last 30 days',
+  )
+})
+
+const latestWithVerdicts = () =>
+  allPages<ReleaseSummary>('/v1/releases/latest', (entry) =>
+    JSON.stringify({ repository: entry.repository, version: entry.version }),
+  ).map(
+    (entry) =>
+      (
+        respond(
+          `/v1/releases/detail?${new URLSearchParams({ repository: entry.repository, version: entry.version })}`,
+        )!.body as ReleaseDetail
+      ).verdict,
+  )
+
+// @verifies REQ-0030, REQ-0067.
+test('states how many releases were evidenced in full, not in full and not knowable, each linking to its list', async () => {
+  const fetch = mockPreview()
+  const { root } = await open('/evidence?tab=releases')
+  const verdicts = latestWithVerdicts()
+  const count = (state: string) =>
+    verdicts.filter((verdict) => verdict.state === state).length
+  const [full, notFull, unknown] = ['full', 'not_full', 'not_knowable'].map(
+    count,
+  )
+  expect(full! * notFull! * unknown!).toBeGreaterThan(0)
+  await vi.waitFor(() =>
+    expect(text(root.querySelector('#verdict'))).toBe(
+      `${verdicts.length} repositories have a release. ${full} evidenced in full, ${notFull} not in full and ${unknown} not knowable.`,
+    ),
+  )
+  expect(
+    [...root.querySelectorAll('#verdict a')].map((link) =>
+      link.getAttribute('href'),
+    ),
+  ).toEqual([
+    '/evidence?tab=releases&mine=0',
+    '/evidence?tab=releases&verdict=full&mine=0',
+    '/evidence?tab=releases&verdict=not_full&mine=0',
+    '/evidence?tab=releases&verdict=not_knowable&mine=0',
+  ])
+  const table = root.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
+  expect(
+    [...table.shadowRoot!.querySelectorAll('thead th')].map((cell) =>
+      text(cell),
+    ),
+  ).toEqual([
+    'Release',
+    'Repository',
+    'Released',
+    'Check',
+    'Evidenced',
+    'Commit',
+    'Reported by',
+    'Where it runs',
+  ])
+  const rows = await rowsOf(root)
+  const gadget = rows.find((row) =>
+    row.querySelector('a[aria-label="github.com/acme/gadget"]'),
+  )!
+  expect(text(gadget.cells[4])).toBe('Evidenced in full')
+  const notKnowable = rows.find((row) => text(row.cells[4]) === 'Not knowable')!
+  expect(notKnowable.cells[4]!.querySelector('.muted')).not.toBeNull()
+  const verdictReads = fetch.mock.calls
+    .map(([path]) => new URL(path, window.location.origin))
+    .filter((url) => url.pathname === '/v1/releases/latest')
+  expect(verdictReads.map((url) => url.searchParams.get('verdict'))).toEqual(
+    expect.arrayContaining([null, 'true']),
+  )
+})
+
+// @verifies REQ-0030, REQ-0036.
+test('offers the presets by verdict with their counts and filters without a read', async () => {
+  const fetch = mockPreview()
+  const { root } = await open('/evidence?tab=releases&verdict=not_full')
+  const verdicts = latestWithVerdicts()
+  const presets = root.querySelector<Presets>('pb-presets')!
+  await vi.waitFor(() =>
+    expect(presets.items.map(({ label }) => label)).toEqual([
+      'All',
+      'Evidenced in full',
+      'Not in full',
+      'Not knowable',
+    ]),
+  )
+  expect(
+    presets.items.map(({ href, count, current }) => [href, count, current]),
+  ).toEqual([
+    ['/evidence?tab=releases', verdicts.length, false],
+    [
+      '/evidence?tab=releases&verdict=full',
+      verdicts.filter(({ state }) => state === 'full').length,
+      false,
+    ],
+    [
+      '/evidence?tab=releases&verdict=not_full',
+      verdicts.filter(({ state }) => state === 'not_full').length,
+      true,
+    ],
+    [
+      '/evidence?tab=releases&verdict=not_knowable',
+      verdicts.filter(({ state }) => state === 'not_knowable').length,
+      false,
+    ],
+  ])
+  await vi.waitFor(async () =>
+    expect(await rowsOf(root)).toHaveLength(
+      verdicts.filter(({ state }) => state === 'not_full').length,
+    ),
+  )
+  const reads = fetch.mock.calls.length
+  await presets.updateComplete
+  presets.shadowRoot!.querySelectorAll<HTMLAnchorElement>('a')[1]!.click()
+  await vi.waitFor(async () =>
+    expect(await rowsOf(root)).toHaveLength(
+      verdicts.filter(({ state }) => state === 'full').length,
+    ),
+  )
+  expect(fetch.mock.calls).toHaveLength(reads)
+})
+
+// @verifies REQ-0030.
+test('shows the list without the column Evidenced while the verdicts load', async () => {
+  let release: () => void = () => {}
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const fetch = vi.fn(async (path: string) => {
+    if (new URL(path, window.location.origin).searchParams.has('verdict')) {
+      await pending
+    }
+    const fixture = respond(path)!
+    return Response.json(fixture.body, { status: fixture.status })
+  })
+  vi.stubGlobal('fetch', fetch)
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  const { root } = await open('/evidence?tab=releases')
+  const headers = async () => {
+    const table = root.querySelector<DataTable>('pb-data-table')!
+    await table.updateComplete
+    return [...table.shadowRoot!.querySelectorAll('thead th')].map((cell) =>
+      text(cell),
+    )
+  }
+  expect(await headers()).not.toContain('Evidenced')
+  expect(text(root.querySelector('#verdict'))).toContain('The CI run of')
+  release()
+  await vi.waitFor(async () => expect(await headers()).toContain('Evidenced'))
+})
+
+// @verifies REQ-0030.
+test('lists every release of the scope in a period from the read of the period, with its verdict and without the check', async () => {
+  const fetch = mockPreview()
+  const { root } = await open('/evidence?tab=releases&period=90')
+  const read = fetch.mock.calls
+    .map(([path]) => new URL(path, window.location.origin))
+    .find((url) => url.pathname === '/v1/reports/releases')!
+  expect(read.searchParams.get('all')).toBe('true')
+  expect(read.searchParams.has('from')).toBe(true)
+  const report = respond(`${read.pathname}${read.search}`)!
+    .body as ReleasesReport
+  await vi.waitFor(async () =>
+    expect(await rowsOf(root)).toHaveLength(report.entries.length),
+  )
+  const rows = await rowsOf(root)
+  expect(
+    rows.map((row) => row.querySelector('a[href^="/releases/"]')?.textContent),
+  ).toEqual(report.entries.map(({ version }) => version))
+  const table = root.querySelector<DataTable>('pb-data-table')!
+  expect(
+    [...table.shadowRoot!.querySelectorAll('thead th')].map((cell) =>
+      text(cell),
+    ),
+  ).toEqual([
+    'Release',
+    'Repository',
+    'Released',
+    'Evidenced',
+    'Commit',
+    'Reported by',
+    'Where it runs',
+  ])
+  expect(text(root.querySelector('#verdict'))).toMatch(
+    new RegExp(
+      `^${report.entries.length} releases were received in the last 90 days\\. \\d+ evidenced in full`,
+      'u',
+    ),
+  )
+  const back = [...root.querySelectorAll('p a')].find(
+    (link) => link.textContent === 'Latest release of each repository',
+  )!
+  expect(back.getAttribute('href')).toBe('/evidence?tab=releases&mine=0')
+  expect(fetch.mock.calls.some(([path]) => path.includes('verdict=true'))).toBe(
+    false,
+  )
+  expect(root.querySelector('[role="note"]')).toBeNull()
+})
+
+// @verifies REQ-0030.
+test('states the limit of the read of a period when it returns fewer releases than it counts', async () => {
+  mockPreview((path) => {
+    if (path.pathname !== '/v1/reports/releases') {
+      return
+    }
+    const report = respond(`${path.pathname}${path.search}`)!
+      .body as ReleasesReport
+    return { ...report, total: 600 }
+  })
+  const { root } = await open('/evidence?tab=releases&period=400')
+  await vi.waitFor(() =>
+    expect(text(root.querySelector('[role="note"]'))).toMatch(
+      /^The ledger returns the newest \d+ of 600 releases in the period; older ones are not listed\.$/u,
+    ),
   )
 })
 

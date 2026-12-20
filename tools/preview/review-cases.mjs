@@ -416,7 +416,21 @@ const cases = [
     '/evidence?tab=releases',
     'pb-releases',
     tableRows,
-    'The latest release of each repository with its check and where it runs',
+    'The latest release of each repository with its check, its verdict and where it runs',
+  ],
+  [
+    'Releases (period)',
+    '/evidence?tab=releases&period=90',
+    'pb-releases',
+    tableRows,
+    'Every release of the scope in the last 90 days with its verdict and the period control',
+  ],
+  [
+    'Releases (not in full)',
+    '/evidence?tab=releases&verdict=not_full',
+    'pb-releases',
+    tableRows,
+    'The latest releases the ledger judges not evidenced in full, through the verdict preset',
   ],
   [
     'Releases (one repository)',
@@ -634,7 +648,7 @@ const cases = [
     '/releases/acme/return-navigation/2.0',
     'pb-release',
     `#verdict, ${tableRows}`,
-    'Not evidenced in full: the Rule Sets required on the release day with the outcome for the release commit',
+    'Not evidenced in full: the Rule Sets required on the release day with their waivers',
   ],
   [
     'Release detail (unverified members)',
@@ -666,7 +680,7 @@ const cases = [
   ],
   [
     'Release (nothing required)',
-    '/releases/acme/missing-evidence/1.0',
+    '/releases/acme/unrequired/1.0',
     'pb-release',
     '#verdict',
     'Nothing was required of the repository on the release day',

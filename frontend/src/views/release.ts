@@ -28,10 +28,8 @@ import { runPath } from './evidence-address'
 import { repositoryCrumbs, targetNames } from './evidence-page'
 import {
   comparison,
-  type Requirement,
   requiredOn,
   requirementTable,
-  requirements,
   unrequired,
   unrequiredList,
 } from './release-requirements'
@@ -77,46 +75,32 @@ function counted(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`
 }
 
-function metSentence(entries: Requirement[], data: Release): TemplateResult {
-  const day = reportDateMarkup(data.day)
-  const commit = shortCommit(data.release)
-  const failing = entries.filter(
-    ({ outcome }) => outcome !== 'met' && outcome !== 'waived',
-  ).length
-  if (failing > 0) {
-    return html`Not evidenced in full: ${failing} of ${counted(entries.length, 'Rule Set', 'Rule Sets')}
-      required on ${day} ${failing === 1 ? 'was' : 'were'} not met for commit ${commit}.`
+/** Whether the release was evidenced in full, in the words and numbers of the ledger's verdict. */
+function verdict({ release, day }: Release): TemplateResult {
+  const { verdict: stated } = release
+  const commit = shortCommit(release)
+  const date = reportDateMarkup(day)
+  if (stated.state === 'not_knowable') {
+    return release.evidence
+      ? html`Not knowable: no state of ${shortName(release.repository)} is recorded by the end of ${date}.`
+      : html`Not knowable: no CI run is recorded for commit ${commit}.`
   }
-  const waived = entries.filter(({ outcome }) => outcome === 'waived').length
+  const { required, met, waived } = stated
+  if (required === 0) {
+    return html`Nothing was required of ${shortName(release.repository)} on ${date}.`
+  }
+  if (stated.state === 'not_full') {
+    const failing = required - met - waived
+    return html`Not evidenced in full: ${failing} of ${counted(required, 'Rule Set', 'Rule Sets')}
+      required on ${date} ${failing === 1 ? 'was' : 'were'} not met for commit ${commit}.`
+  }
   const all =
-    entries.length === 1
-      ? html`the 1 Rule Set required on ${day} was met`
-      : html`all ${entries.length} Rule Sets required on ${day} were met`
+    required === 1
+      ? html`the 1 Rule Set required on ${date} was met`
+      : html`all ${required} Rule Sets required on ${date} were met`
   return html`Evidenced in full: ${all} for commit ${commit}${
-    waived > 0
-      ? html`, ${counted(waived, 'of them', 'of them')} by a waiver`
-      : nothing
+    waived > 0 ? html`, ${waived} of them by a waiver` : nothing
   }.`
-}
-
-/** Whether the release was evidenced in full against what was required of its repository on its day. */
-function verdict(data: Release): TemplateResult {
-  const { release, report, day } = data
-  const repository = shortName(release.repository)
-  if (!report) {
-    return html`Not knowable: what was required of ${repository} on ${reportDateMarkup(day)} could not be read.`
-  }
-  if (!report.history) {
-    return html`Not knowable: the recorded history of ${repository} starts after ${reportDateMarkup(day)}.`
-  }
-  const required = requiredOn(report)
-  if (required.length === 0) {
-    return html`Nothing was required of ${repository} on ${reportDateMarkup(day)}.`
-  }
-  if (!release.evidence) {
-    return html`Not knowable: no CI run is recorded for commit ${shortCommit(release)}.`
-  }
-  return metSentence(requirements(report, release.evidence), data)
 }
 
 /**
@@ -317,15 +301,14 @@ export class ReleaseView extends CockpitView<ReleaseData> {
 
   private required({ release, report, day }: Release) {
     let body: TemplateResult
-    if (!report?.history) {
+    if (!report) {
+      body = html`<p>What was required on this day could not be read.</p>`
+    } else if (!report.history) {
       body = html`<p>What was required on this day is not recorded.</p>`
     } else if (requiredOn(report).length === 0) {
       body = html`<p>No Rule Set was required on ${reportDateMarkup(day)}.</p>`
-    } else if (release.evidence) {
-      body = requirementTable(report, requirements(report, release.evidence))
     } else {
-      body = html`<p>${requiredOn(report).length} Rule Sets were required; without a CI run none of
-        them can be judged for this commit.</p>`
+      body = requirementTable(report)
     }
     return html`<section aria-labelledby="required">
       <h2 id="required">Required on the day</h2>

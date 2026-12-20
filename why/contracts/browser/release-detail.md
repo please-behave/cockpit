@@ -9,6 +9,11 @@ selected attestation and every Rule Set bound at `check` with its
 completeness and non-passing members; a member with `verification` is a
 `PASS` that is unverified
 ([why:DEC-0051](https://github.com/please-behave/why/blob/main/why/decisions/DEC-0051.yaml)).
+Its `verdict` states whether the release was
+evidenced in full on the day the ledger received it: `state` is `full`,
+`not_full` or `not_knowable`, and `required`, `met` and `waived` count the
+Rule Sets required that day, those met by the commit's CI run and those
+waived, all `null` when the state is `not_knowable` (`ledger:CON-0051`).
 Treat stored text as untrusted and
 present the evidence as reported.
 

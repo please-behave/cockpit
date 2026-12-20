@@ -1,5 +1,5 @@
 import { html } from 'lit'
-import type { Deployment } from '../api/client'
+import type { Deployment, ReleaseVerdict } from '../api/client'
 import type {
   DataTableColumn,
   DataTableGroup,
@@ -20,7 +20,16 @@ import {
   targetLabel,
   textWithPreview,
 } from './deployment-table'
+import { verdictCell, verdictStates } from './release-verdict'
 import { authMethodLabels, compareAuthMethods, senderCell } from './sender'
+
+/** The verdicts of the releases the latest releases read returned, by repository and version. */
+export type Verdicts = ReadonlyMap<string, ReleaseVerdict>
+
+export const releaseKey = ({
+  repository,
+  version,
+}: Pick<Deployment, 'repository' | 'version'>) => `${repository} ${version}`
 
 /** The result of the CI run of the deployed commit; none when no run is recorded or the commit is unknown. */
 export type Check = 'FAIL' | 'ERROR' | 'PASS' | 'none'
@@ -30,7 +39,10 @@ export const checkOf = ({ evidence }: Deployment): Check =>
 
 export type Grouping = 'target' | 'repository' | 'none'
 
-type DeploymentRow = DataTableRow & { entry: Deployment }
+type DeploymentRow = DataTableRow & {
+  entry: Deployment
+  verdict: ReleaseVerdict | undefined
+}
 
 function stateOf(entry: Deployment) {
   if (entry.state === 'release_not_recorded') {
@@ -84,6 +96,14 @@ export const deploymentColumns: DataTableColumn<DeploymentRow>[] = [
     ),
   ),
   column('check', 'Check', 11, compareEvidence),
+  {
+    key: 'evidenced',
+    label: 'Evidenced',
+    share: 11,
+    compare: (a, b) =>
+      (a.verdict ? verdictStates.indexOf(a.verdict.state) : 3) -
+      (b.verdict ? verdictStates.indexOf(b.verdict.state) : 3),
+  },
   column(
     'deployed',
     'Deployed',
@@ -113,10 +133,25 @@ function checkCell(entry: Deployment) {
     : html`<span class="muted">Not recorded</span>`
 }
 
-function deploymentRow(entry: Deployment): DeploymentRow {
+/** The verdict of the release a deployment runs, where the read of the latest releases gives it. */
+function evidencedCell(entry: Deployment, verdict: ReleaseVerdict | undefined) {
+  if (entry.version === null || entry.state === 'release_not_recorded') {
+    return html`<span class="muted">No release</span>`
+  }
+  return verdict
+    ? verdictCell(verdict)
+    : html`<span class="muted">Not the latest release</span>`
+}
+
+function deploymentRow(
+  entry: Deployment,
+  verdicts: Verdicts | undefined,
+): DeploymentRow {
+  const verdict = verdicts?.get(releaseKey(entry))
   return {
     key: `${targetKey(entry.target)} ${entry.repository}`,
     entry,
+    verdict,
     filters: {
       target: {
         value: targetKey(entry.target),
@@ -134,6 +169,7 @@ function deploymentRow(entry: Deployment): DeploymentRow {
       repositoryReference(entry.repository),
       deploymentReference(entry),
       checkCell(entry),
+      ...(verdicts ? [evidencedCell(entry, verdict)] : []),
       html`<pb-relative-time .value=${entry.received_at}></pb-relative-time>`,
       senderCell(entry.sender, entry.auth_method),
       stateLabels[stateOf(entry)],
@@ -145,6 +181,7 @@ function deploymentRow(entry: Deployment): DeploymentRow {
 function groupOf(
   grouping: Exclude<Grouping, 'none'>,
   rows: [Deployment, ...Deployment[]],
+  verdicts: Verdicts | undefined,
 ): DataTableGroup {
   const [first] = rows
   const status = evidenceStatus(first)
@@ -161,13 +198,14 @@ function groupOf(
         class="group-unit">${rows.length === 1 ? 'deployment' : 'deployments'}</span></span> ·
       ${name}
     </span>`,
-    rows: rows.map(deploymentRow),
+    rows: rows.map((row) => deploymentRow(row, verdicts)),
   }
 }
 
 function grouped(
   entries: readonly Deployment[],
   grouping: Exclude<Grouping, 'none'>,
+  verdicts: Verdicts | undefined,
 ) {
   const groups = new Map<string, [Deployment, ...Deployment[]]>()
   for (const entry of entries) {
@@ -180,23 +218,28 @@ function grouped(
       groups.set(key, [entry])
     }
   }
-  return [...groups.values()].map((rows) => groupOf(grouping, rows))
+  return [...groups.values()].map((rows) => groupOf(grouping, rows, verdicts))
 }
 
 /**
  * The deployments of the Evidence page, in the order given (worst check first), grouped by target,
- * by repository or not at all; the table sorts within each group by the order of the address.
+ * by repository or not at all; the table sorts within each group by the order of the address. The
+ * column Evidenced shows once the verdicts are read.
  */
 export function deploymentsTable(
   entries: readonly Deployment[],
   grouping: Grouping,
   order: DataTableOrder | undefined,
+  verdicts?: Verdicts,
 ) {
   const rows =
     grouping === 'none'
-      ? { rows: entries.map(deploymentRow) }
-      : { groups: grouped(entries, grouping) }
+      ? { rows: entries.map((entry) => deploymentRow(entry, verdicts)) }
+      : { groups: grouped(entries, grouping, verdicts) }
+  const columns = verdicts
+    ? deploymentColumns
+    : deploymentColumns.filter(({ key }) => key !== 'evidenced')
   return html`<pb-data-table label="Deployments" name="deployments" hide-caption addressed-order
-    .columns=${deploymentColumns} .order=${order} .rows=${rows.rows ?? []} .groups=${rows.groups}
+    .columns=${columns} .order=${order} .rows=${rows.rows ?? []} .groups=${rows.groups}
     row-header-column="0"></pb-data-table>`
 }

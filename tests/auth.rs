@@ -974,6 +974,19 @@ fn report_examples() -> Vec<(&'static str, &'static str, Value)> {
             }),
         ),
         (
+            "/v1/reports/releases",
+            QUERY,
+            json!({
+                "total": 1,
+                "entries": [{
+                    "repository": "github.com/acme/widget", "version": "1.0 <b>",
+                    "commit": "a".repeat(40), "sender": "ci", "auth_method": "github_oidc",
+                    "received_at": "2026-12-01T10:00:00Z",
+                    "verdict": {"state": "not_knowable", "required": null, "met": null, "waived": null}
+                }]
+            }),
+        ),
+        (
             "/v1/reports/hook-coverage",
             QUERY,
             json!({

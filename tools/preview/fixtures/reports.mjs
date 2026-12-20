@@ -1,7 +1,12 @@
 import { history } from './attestations.mjs'
 import { code, expectedError, json, markup, uuid } from './base.mjs'
 import { classMembers, policySource, requiredSetFixtures } from './policies.mjs'
-import { releaseDayRequirements, releaseRepository } from './releases.mjs'
+import {
+  releaseDayRequirements,
+  releaseFacts,
+  releaseRepository,
+  verdictOf,
+} from './releases.mjs'
 import { repositoryOverview } from './repositories.mjs'
 import { createHookReports } from './report-hooks.mjs'
 import { identity } from './rules.mjs'
@@ -970,7 +975,60 @@ export const reportRoutes = new Map([
     '/v1/reports/point-in-time',
     ({ searchParams }) => pointInTime(searchParams),
   ],
+  ['/v1/reports/releases', ({ searchParams }) => releasesReport(searchParams)],
 ])
+
+const releaseRepositories = [
+  ...new Set(releaseFacts.map((fact) => fact.repository)),
+]
+
+/** The repositories with releases in a scope of the releases read; a policy or Rule Set scope is rejected. */
+function releaseScope(params) {
+  const scope = reportScope(params, ['from', 'to'])
+  if (scope === undefined || scope.partial) {
+    return
+  }
+  const repository = params.get('repository')
+  if (repository !== null) {
+    return releaseRepositories.filter(
+      (candidate) => candidate.toLowerCase() === repository.toLowerCase(),
+    )
+  }
+  let repositories = releaseRepositories
+  if (params.has('owner')) {
+    const prefix = `${params.get('host')}/${params.get('owner')}/`
+    repositories = repositories.filter((candidate) =>
+      candidate.startsWith(prefix),
+    )
+  }
+  return ['mine', 'class_id', 'property'].some((key) => params.has(key))
+    ? repositories.filter((candidate) => scope.repositories.includes(candidate))
+    : repositories
+}
+
+/** The releases the scope received in the period, newest first, at most 500, each with its verdict. */
+function releasesReport(params) {
+  const repositories = releaseScope(params)
+  const period = reportPeriod(params)
+  if (repositories === undefined || period === undefined) {
+    return code(400, 'invalid_query')
+  }
+  const received = releaseFacts.filter((fact) => {
+    const date = fact.received_at.slice(0, 10)
+    return (
+      repositories.includes(fact.repository) &&
+      date >= period.from &&
+      date <= period.to
+    )
+  })
+  return json(200, {
+    total: received.length,
+    entries: received.slice(0, 500).map(({ evidence: _evidence, ...fact }) => ({
+      ...fact,
+      verdict: verdictOf(fact),
+    })),
+  })
+}
 
 /** The repository page with a page history, as of a day: one with outcomes and one before the history. */
 export const historyDays = {

@@ -3,7 +3,7 @@ import type {
   ComplianceReport,
   Exemption,
   ExemptionReport,
-  ReleaseSummary,
+  ReleasesReport,
   RepositoryOverviewEntry,
   RuleEffectivenessReport,
 } from '../api/client'
@@ -21,6 +21,7 @@ import {
 } from '../repository-state'
 import { scoped } from '../scope'
 import { releasePath } from './evidence-address'
+import { verdictCell, verdictCounts } from './release-verdict'
 import { dayOf } from './report-format'
 import type { Period } from './calendar-period'
 import { repositoryPath, ruleSetPath } from './router'
@@ -156,66 +157,42 @@ export function exemptionsContent(
   }${historyStarts(report, period)}`
 }
 
-/** The releases of the section, for one repository every release in the period, else the latest of each repository. */
-export type StatementReleases =
-  | { kind: 'repository'; releases: ReleaseSummary[] }
-  | { kind: 'latest'; releases: ReleaseSummary[] }
-  | { kind: 'unlisted' }
+/** The releases of the section: every release of the scope in the period, with its verdict. */
+export type StatementReleases = ReleasesReport
 
 const releaseColumns: DataTableColumn[] = [
-  { label: 'Release', share: 34, overflow: 'wrap' },
+  { label: 'Release', share: 40, overflow: 'wrap' },
   { label: 'Released', share: 28, overflow: 'wrap', fullDate: true },
-  { label: 'Check of the commit', share: 38, overflow: 'wrap' },
+  { label: 'Evidenced', share: 32, overflow: 'wrap' },
 ]
 
-function releaseRow(release: ReleaseSummary): DataTableRow {
+function releaseRow(release: ReleasesReport['entries'][number]): DataTableRow {
   return {
     key: `${release.repository} ${release.version}`,
     cells: [
       html`<a data-route href=${scoped(releasePath(release.repository, release.version))}>${wrappingVersionedMarkup(release.repository, release.version)}</a>`,
       reportDateMarkup(dayOf(release.received_at)),
-      release.evidence
-        ? html`<pb-status-pill status=${release.evidence.overall}></pb-status-pill>`
-        : html`<span class="muted">No CI run recorded</span>`,
+      verdictCell(release.verdict),
     ],
   }
 }
 
-const inPeriod = (release: ReleaseSummary, period: Period) => {
-  const day = dayOf(release.received_at)
-  return day >= period.from && day <= period.to
-}
-
-/** Section 7: the releases in the period with the check of each commit. */
-export function releasesContent(
-  data: StatementReleases,
-  period: Period,
-  pageSize: number,
-): TemplateResult {
-  if (data.kind === 'unlisted') {
-    return html`<p>No read names the repositories of a custom property, so their releases are not listed.</p>`
+/** Section 7: every release of the scope in the period with its verdict, and how many of each there are. */
+export function releasesContent(report: StatementReleases): TemplateResult {
+  const { total, entries } = report
+  if (total === 0) {
+    return html`<p>No release was received in this period.</p>`
   }
-  const shown = data.releases.filter((release) => inPeriod(release, period))
-  const limit =
-    data.kind === 'latest'
-      ? html`<p>Only the latest release of each repository is listed, and only when it lies in the period.</p>`
-      : nothing
-  const oldest = data.releases.at(-1)
+  const counts = verdictCounts(entries.map(({ verdict }) => verdict))
   const cut =
-    data.kind === 'repository' &&
-    data.releases.length >= pageSize &&
-    oldest &&
-    dayOf(oldest.received_at) >= period.from
-      ? html`<p role="note">The ledger returns the newest ${pageSize} releases; older releases in the period are not listed.</p>`
+    entries.length < total
+      ? html`<p role="note">The ledger returns the newest ${entries.length} of ${total} releases; the counts and the list hold only those.</p>`
       : nothing
-  return html`${limit}${cut}
-    <p>Each release page states whether the release was evidenced in full.</p>
-    ${
-      shown.length > 0
-        ? html`<pb-data-table label="Releases" hide-caption name="statement-releases"
-          .columns=${releaseColumns} .rows=${shown.map(releaseRow)} row-header-column="0"></pb-data-table>`
-        : html`<p>No release lies in this period.</p>`
-    }`
+  return html`<p>${counted(total, total === 1 ? 'release was' : 'releases were')} received in this period:
+      ${counts.full} evidenced in full, ${counts.not_full} not in full and ${counts.not_knowable} not knowable.</p>
+    ${cut}
+    <pb-data-table label="Releases" hide-caption name="statement-releases"
+      .columns=${releaseColumns} .rows=${entries.map(releaseRow)} row-header-column="0"></pb-data-table>`
 }
 
 const ruleColumns: DataTableColumn[] = [

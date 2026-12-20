@@ -8,7 +8,7 @@ context: >-
   receive different answers to the same request.
 decision: >-
   The cockpit server keeps the validated responses of the repository overview
-  for 60 seconds and of the seven report reads for 15 minutes, in the memory of
+  for 60 seconds and of the eight report reads for 15 minutes, in the memory of
   one server instance, keyed by the viewer's immutable provider user ID, the
   ledger path and the forwarded query, within a bound of 64 MiB that drops the
   least recently used entries first. Nothing is stored and nothing is shared

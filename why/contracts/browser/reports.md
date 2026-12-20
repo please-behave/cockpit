@@ -1,6 +1,6 @@
 # Reports
 
-Seven session-protected reads return HTTP 200 and the JSON object of the
+Eight session-protected reads return HTTP 200 and the JSON object of the
 ledger's report read unchanged (why:DEC-0048):
 
 | Read | Ledger contract | Response schema |
@@ -12,6 +12,7 @@ ledger's report read unchanged (why:DEC-0048):
 | `GET /v1/reports/hook-friction` | `ledger:CON-0047` | [hook-friction-report.schema.json](hook-friction-report.schema.json) |
 | `GET /v1/reports/hook-coverage` | `ledger:CON-0048` | [hook-coverage-report.schema.json](hook-coverage-report.schema.json) |
 | `GET /v1/reports/point-in-time` | `ledger:CON-0045` | [point-in-time-report.schema.json](point-in-time-report.schema.json) |
+| `GET /v1/reports/releases` | `ledger:CON-0051` | [releases-report.schema.json](releases-report.schema.json) |
 
 The query is forwarded as given. The scoped reads name either exactly one
 object, a `repository`, a policy (`policy_source`, `policy_path`,
@@ -35,9 +36,13 @@ Rule Set failed; `all`, allowed only with the `repository` scope, returns the
 intervals of every outcome. Each interval carries its `outcome` and, once it
 ended, the `next_outcome` that followed it, `not_required` when no stage
 required the Rule Set any more; `next_outcome` is null while the interval is
-open. The point in time takes `repository` and `date`.
+open. The point in time takes `repository` and `date`. The releases read takes
+the scope and period of the compliance read, but no policy or Rule Set
+scope, and lists the releases received in the period newest first, at most
+500, with `total` stating how many there are; each entry has the release
+metadata without `evidence` and its `verdict`.
 
-Every response states in `repositories` how many repositories in scope the
+Every response but the releases read states in `repositories` how many repositories in scope the
 viewer can see, and the compliance, violation, exemption and rule
 effectiveness reports state in `recorded_since` the first day recorded for
 them, for rule effectiveness the earliest first run of a rule in them, null

@@ -15,7 +15,6 @@ import {
   report,
   type ExemptionReport,
   type RepositoryOverviewEntry,
-  releases,
   repositoryOverview,
   type RuleEffectivenessReport,
   type ViolationReport,
@@ -60,9 +59,6 @@ import {
   rulesContent,
   type StatementReleases,
 } from './statement-later'
-
-/** The ledger returns this many releases of one repository in one read. */
-const releasePage = 100
 
 interface StatementData {
   entries: RepositoryOverviewEntry[]
@@ -178,7 +174,7 @@ const sections = {
     number: 7,
     title: 'Releases',
     definition:
-      'The check of a release is the result of the CI run of its commit.',
+      'A release is evidenced in full when every Rule Set required on its day was met for exactly its commit; a requirement that started later that day counts as required.',
   },
   rules: {
     id: 'rules',
@@ -313,25 +309,9 @@ export class StatementView extends CockpitView<StatementData> {
         ? this.readRequired(known.scope, to, signal)
         : Promise.reject(new Error('no scope')),
     )
-    this.releaseList.follow(scopeKey, async (signal) => {
-      if (known?.scope.kind === 'repository') {
-        return {
-          kind: 'repository',
-          releases: await releases(known.scope.repository, signal),
-        }
-      }
-      const listed = await members(signal)
-      if (listed === undefined) {
-        return { kind: 'unlisted' }
-      }
-      const names = new Set(listed.map((entry) => entry.repository))
-      return {
-        kind: 'latest',
-        releases: (await releases(null, signal)).filter((release) =>
-          names.has(release.repository),
-        ),
-      }
-    })
+    this.releaseList.follow(key, (signal) =>
+      report('releases', params(), signal),
+    )
   }
 
   /** The scope and period once known and valid, with the report query of the scope where it has one. */
@@ -478,11 +458,11 @@ export class StatementView extends CockpitView<StatementData> {
       )}
       ${frame(
         sections.releases,
-        this.body(
-          this.releaseList.state,
-          this.releaseList.retry,
+        this.reportBody(
+          selection,
+          this.releaseList,
           'releases',
-          (value) => releasesContent(value, period, releasePage),
+          releasesContent,
         ),
       )}
       ${frame(

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Release detail",
   "type": "object",
-  "required": ["repository", "version", "commit", "sender", "auth_method", "received_at", "evidence"],
+  "required": ["repository", "version", "commit", "sender", "auth_method", "received_at", "evidence", "verdict"],
   "properties": {
     "repository": { "$ref": "releases.schema.json#/items/properties/repository" },
     "version": { "$ref": "releases.schema.json#/items/properties/version" },
@@ -10,6 +10,7 @@
     "sender": { "$ref": "releases.schema.json#/items/properties/sender" },
     "auth_method": { "$ref": "releases.schema.json#/items/properties/auth_method" },
     "received_at": { "$ref": "releases.schema.json#/items/properties/received_at" },
+    "verdict": { "$ref": "releases.schema.json#/$defs/verdict" },
     "evidence": {
       "type": ["object", "null"],
       "required": ["id", "overall", "received_at", "sender", "auth_method", "rule_sets"],

@@ -62,6 +62,8 @@ export const releaseFacts = [
   release('github.com/acme/gadget', '1.0', 7, 'PASS', {
     ruleSets: [baselineSet],
   }),
+  // Nothing was required of it on its day, and its commit has a CI run.
+  release('github.com/acme/unrequired', '1.0', 13, 'PASS'),
   // Its CI run is older than the newest runs of its commit that the commit read returns.
   release(crowdedReleaseRepository, '1.0', 11, 'FAIL', {
     commit: crowdedCommitId,
@@ -95,12 +97,13 @@ const evidenceRunIds = new Map(
 
 /**
  * The Rule Sets required of a repository on the day of its release, for the release page: gadget met
- * every requirement, and nothing was required of missing-evidence.
+ * every requirement, and nothing was required of missing-evidence and unrequired.
  */
 export const releaseDayRequirements = new Map(
   [
     ['github.com/acme/gadget', [baselineSet]],
     ['github.com/acme/missing-evidence', []],
+    ['github.com/acme/unrequired', []],
   ].map(([repository, sets]) => [
     repository,
     {
@@ -142,6 +145,37 @@ function release(
   }
 }
 
+const notKnowable = {
+  state: 'not_knowable',
+  required: null,
+  met: null,
+  waived: null,
+}
+
+/**
+ * The verdicts the ledger states for the releases whose day the point in time fixtures record; every
+ * other release lacks a CI run or a recorded state on its day and is not knowable.
+ */
+const knownVerdicts = new Map(
+  [
+    [releaseRepository, '2.0', 'not_full', 5, 1],
+    [releaseRepository, '1.11', 'not_full', 5, 0],
+    [releaseRepository, '1.9', 'not_full', 5, 0],
+    ['github.com/acme/gadget', '1.0', 'full', 1, 1],
+    ['github.com/acme/unrequired', '1.0', 'full', 0, 0],
+  ].map(([repository, version, state, required, met]) => [
+    `${repository} ${version}`,
+    { state, required, met, waived: 0 },
+  ]),
+)
+
+export const verdictOf = (fact) =>
+  knownVerdicts.get(`${fact.repository} ${fact.version}`) ?? notKnowable
+
+/** A release as the release lists return it, with its verdict when the read asked for it. */
+const listed = (fact, withVerdict) =>
+  withVerdict ? { ...fact, verdict: verdictOf(fact) } : fact
+
 export function releaseDetail(params) {
   const repository = params.get('repository')
   const version = params.get('version')
@@ -156,7 +190,7 @@ export function releaseDetail(params) {
     return code(404, 'release_not_found')
   }
   if (fact.evidence === null) {
-    return json(200, fact)
+    return json(200, { ...fact, verdict: verdictOf(fact) })
   }
   const { overall, completed_rule_sets } = fact.evidence
   const complete = completed_rule_sets.map((set) => ({
@@ -176,6 +210,7 @@ export function releaseDetail(params) {
       auth_method: fact.auth_method,
       rule_sets: [...complete, ...incomplete],
     },
+    verdict: verdictOf(fact),
   })
 }
 
@@ -223,8 +258,8 @@ export function releasePage(
   const limit = limitFrom(params)
   const repositories = params.getAll('repository')
   const single = latestOnly
-    ? ['limit', 'before']
-    : ['limit', 'before', 'repository']
+    ? ['limit', 'before', 'verdict']
+    : ['limit', 'before', 'repository', 'verdict']
   const repeatable = ['repository', 'sender', 'evidence', 'q']
   if (
     limit === undefined ||
@@ -234,6 +269,7 @@ export function releasePage(
         !(single.includes(key) || repeatable.includes(key)) ||
         (single.includes(key) && params.getAll(key).length !== 1),
     ) ||
+    (params.has('verdict') && params.get('verdict') !== 'true') ||
     !repeatable.every((key) => validFilterValues(params, key))
   ) {
     return code(400, 'invalid_query')
@@ -248,9 +284,13 @@ export function releasePage(
   const page = (latestOnly ? latestFacts : repositoryFacts).filter((fact) =>
     matchesRelease(fact, params),
   )
+  const withVerdict = params.has('verdict')
   const before = params.get('before')
   if (before === null) {
-    return json(200, page.slice(0, limit))
+    return json(
+      200,
+      page.slice(0, limit).map((fact) => listed(fact, withVerdict)),
+    )
   }
   try {
     const cursor = JSON.parse(before)
@@ -263,7 +303,13 @@ export function releasePage(
       return code(400, 'invalid_query')
     }
     const older = new Set(repositoryFacts.slice(index + 1))
-    return json(200, page.filter((fact) => older.has(fact)).slice(0, limit))
+    return json(
+      200,
+      page
+        .filter((fact) => older.has(fact))
+        .slice(0, limit)
+        .map((fact) => listed(fact, withVerdict)),
+    )
   } catch {
     return code(400, 'invalid_query')
   }

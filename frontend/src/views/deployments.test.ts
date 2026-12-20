@@ -23,6 +23,9 @@ afterEach(() => {
 function mockPreview(override: (path: URL) => unknown = () => undefined) {
   const fetch = vi.fn(async (path: string) => {
     const replaced = override(new URL(path, window.location.origin))
+    if (replaced instanceof Error) {
+      return Response.json({ code: 'ledger_unavailable' }, { status: 503 })
+    }
     if (replaced !== undefined) {
       return Response.json(replaced)
     }
@@ -35,11 +38,15 @@ function mockPreview(override: (path: URL) => unknown = () => undefined) {
 }
 
 /** Every page of a fixture list, as the client reads it. */
-function allPages<T>(path: string, cursor: (entry: T) => string): T[] {
+function allPages<T>(
+  path: string,
+  cursor: (entry: T) => string,
+  extra: Record<string, string> = {},
+): T[] {
   const entries: T[] = []
   let page: T[] = []
   do {
-    const query = new URLSearchParams({ limit: '100' })
+    const query = new URLSearchParams({ limit: '100', ...extra })
     if (page.length > 0) {
       query.set('before', cursor(page.at(-1)!))
     }
@@ -105,6 +112,7 @@ test('lists every current deployment grouped by target with the worst check firs
     'Repository',
     'Release',
     'Check',
+    'Evidenced',
     'Deployed',
     'Reported by',
     'State',
@@ -128,14 +136,15 @@ test('lists every current deployment grouped by target with the worst check firs
   expect(release.getAttribute('href')).toBe(
     `${releasePath('github.com/acme/return-navigation', '2.0')}?mine=0`,
   )
-  const states = new Set(rows.map((row) => text(row.cells[6])))
+  const states = new Set(rows.map((row) => text(row.cells[7])))
   expect(states).toEqual(
     new Set(['Release recorded', 'Commit only', 'Release not recorded']),
   )
   const unknown = rows.find(
-    (row) => text(row.cells[6]) === 'Release not recorded',
+    (row) => text(row.cells[7]) === 'Release not recorded',
   )!
   expect(text(unknown.cells[3])).toBe('Commit unknown')
+  expect(text(unknown.cells[4])).toBe('No release')
 
   const paths = fetch.mock.calls.map(
     ([path]) => new URL(path, window.location.origin).pathname,
@@ -143,6 +152,61 @@ test('lists every current deployment grouped by target with the worst check firs
   expect(paths).toEqual(
     expect.arrayContaining(['/v1/deployments', '/v1/repositories/overview']),
   )
+})
+
+// @verifies REQ-0034.
+test('states the verdict of the release a deployment runs where the latest releases give it', async () => {
+  mockPreview()
+  const { root } = await open('/evidence?tab=deployments&group=none')
+  const rows = await rowsOf(root)
+  const latest = allPages<Required<ReleaseSummary>>(
+    '/v1/releases/latest',
+    (entry) =>
+      JSON.stringify({ repository: entry.repository, version: entry.version }),
+    { verdict: 'true' },
+  )
+  const verdictOf = (deployment: Deployment) =>
+    latest.find(
+      (entry) =>
+        entry.repository === deployment.repository &&
+        entry.version === deployment.version,
+    )?.verdict.state
+  const words = {
+    full: 'Evidenced in full',
+    not_full: 'Not in full',
+    not_knowable: 'Not knowable',
+  }
+  const expected = current().map((deployment) => {
+    if (
+      deployment.version === null ||
+      deployment.state === 'release_not_recorded'
+    ) {
+      return 'No release'
+    }
+    const state = verdictOf(deployment)
+    return state ? words[state] : 'Not the latest release'
+  })
+  const cells = rows.map((row) => text(row.cells[4])!)
+  expect([...cells].sort()).toEqual([...expected].sort())
+  expect(cells).toContain('No release')
+  expect(cells.some((cell) => Object.values(words).includes(cell))).toBe(true)
+})
+
+// @verifies REQ-0034.
+test('shows the deployments without the column Evidenced when the verdicts cannot be read', async () => {
+  mockPreview((path) =>
+    path.searchParams.get('verdict') === 'true'
+      ? new Error('unavailable')
+      : undefined,
+  )
+  const { root } = await open('/evidence?tab=deployments')
+  const table = root.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
+  expect(
+    [...table.shadowRoot!.querySelectorAll('thead th')].map((cell) =>
+      text(cell),
+    ),
+  ).not.toContain('Evidenced')
 })
 
 // @verifies REQ-0034, REQ-0067.

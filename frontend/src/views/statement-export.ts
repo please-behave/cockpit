@@ -40,12 +40,9 @@ function withoutNames(report: ExemptionReport): ExemptionReport {
 
 /** The releases without who reported them, unless names were asked for. */
 function releasesWithout(releases: StatementReleases): StatementReleases {
-  if (releases.kind === 'unlisted') {
-    return releases
-  }
   return {
     ...releases,
-    releases: releases.releases.map(({ sender: _sender, ...kept }) => kept),
+    entries: releases.entries.map(({ sender: _sender, ...kept }) => kept),
   } as StatementReleases
 }
 

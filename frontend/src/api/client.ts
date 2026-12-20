@@ -7,6 +7,12 @@ import type {
   RuleRunFilter,
 } from './report-types'
 import type { PolicyRegistration } from './policy-types'
+import type {
+  ReleaseDetail,
+  ReleaseFilters,
+  ReleasesReport,
+  ReleaseVerdict,
+} from './release-types'
 // Browser API v1: why/contracts/browser/.
 type Overall = 'PASS' | 'FAIL' | 'ERROR'
 
@@ -194,6 +200,8 @@ export interface ReleaseSummary {
   sender: string
   auth_method: 'api_key' | 'github_oidc'
   evidence: { overall: Overall; completed_rule_sets: CompletedRuleSet[] } | null
+  /** Present only when the list was read with the verdict. */
+  verdict?: ReleaseVerdict
 }
 
 export interface DeploymentTarget {
@@ -230,23 +238,6 @@ export type Deployment = Pick<
   )
 
 export type AuthMethod = ReleaseSummary['auth_method']
-
-interface ReleaseEvidenceRuleSet extends CompletedRuleSet {
-  registered: boolean
-  complete: boolean
-  non_passing_members: RuleSetCompliance['non_passing_members']
-}
-
-export interface ReleaseDetail extends Omit<ReleaseSummary, 'evidence'> {
-  evidence: {
-    id: string
-    overall: Overall
-    received_at: string
-    sender: string
-    auth_method: AuthMethod | null
-    rule_sets: ReleaseEvidenceRuleSet[]
-  } | null
-}
 
 interface Registration extends RuleIdentity {
   version: string
@@ -780,13 +771,6 @@ async function readPages<T>(
   }
 }
 
-export interface ReleaseFilters {
-  repository?: readonly string[]
-  sender?: readonly string[]
-  evidence?: readonly string[]
-  q?: string
-}
-
 export function releases(
   repository: string | null,
   signal: AbortSignal,
@@ -1011,6 +995,7 @@ export type ReportKind =
   | 'rule-effectiveness'
   | 'hook-friction'
   | 'hook-coverage'
+  | 'releases'
 
 export interface ReportDay {
   date: string
@@ -1088,6 +1073,12 @@ export type {
   PolicyRegistration,
   PolicyWaiver,
 } from './policy-types'
+export type {
+  ReleaseDetail,
+  ReleaseFilters,
+  ReleasesReport,
+  ReleaseVerdict,
+} from './release-types'
 
 interface ReportResponses {
   compliance: ComplianceReport
@@ -1096,6 +1087,7 @@ interface ReportResponses {
   'rule-effectiveness': RuleEffectivenessReport
   'hook-friction': HookFrictionReport
   'hook-coverage': HookCoverageReport
+  releases: ReleasesReport
 }
 
 /** Reads a report for the scope and period in `query`, which the ledger validates. */

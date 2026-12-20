@@ -122,47 +122,88 @@ test('places the release under its repository, offers no return link and states 
   expect(root.textContent).not.toMatch(/may ship|approved|allowed/iu)
 })
 
+const detailPath = '/v1/releases/detail'
+const withVerdict = (
+  state: ReleaseDetail['verdict']['state'],
+  requiredSets: number,
+  metSets: number,
+  waivedSets = 0,
+) => ({
+  ...released,
+  verdict: {
+    state,
+    required: requiredSets,
+    met: metSets,
+    waived: waivedSets,
+  },
+})
+
 // @verifies REQ-0032, REQ-0067.
 test.each([
   [
     'every required Rule Set met',
-    [required('security', '1.5')],
+    withVerdict('full', 1, 1),
     `Evidenced in full: the 1 Rule Set required on was met for commit ${short}.`,
   ],
   [
     'a waiver',
-    [
-      required('security', '1.5'),
-      required('release', '2.0', { reason: 'Moving', expires: '2099-01-01' }),
-    ],
+    withVerdict('full', 2, 1, 1),
     `Evidenced in full: all 2 Rule Sets required on were met for commit ${short}, 1 of them by a waiver.`,
   ],
   [
-    'a Rule Set the CI run did not bind',
-    [required('security', '1.5'), required('release', '2.0')],
+    'one Rule Set not met',
+    withVerdict('not_full', 2, 1),
     `Not evidenced in full: 1 of 2 Rule Sets required on was not met for commit ${short}.`,
   ],
   [
-    'a version older than required',
-    [required('baseline', '2.0'), required('release', '2.0')],
+    'no Rule Set met',
+    withVerdict('not_full', 2, 0),
     `Not evidenced in full: 2 of 2 Rule Sets required on were not met for commit ${short}.`,
   ],
-  ['nothing required', [], 'Nothing was required of return-navigation on .'],
-] as const)('states the verdict for %s', async (_, sets, sentence) => {
+  [
+    'nothing required',
+    withVerdict('full', 0, 0),
+    'Nothing was required of return-navigation on .',
+  ],
+] as const)(
+  'states the verdict of the ledger for %s',
+  async (_, detail, sentence) => {
+    const root = await open(releasePath(repository, '2.0'), {
+      [detailPath]: detail,
+    })
+    const verdict = root.querySelector('#verdict')!
+    expect(textOf(verdict)).toBe(sentence)
+    expect(
+      verdict.querySelector<HTMLElement & { value: string }>('pb-date')?.value,
+    ).toBe(day)
+    if (detail.verdict.required > 0) {
+      expect(verdict.querySelector('a')?.getAttribute('href')).toBe(
+        `/commits/detail?${new URLSearchParams({ repository, commit: released.commit })}`,
+      )
+    }
+  },
+)
+
+// @verifies REQ-0032.
+test('states the verdict of the ledger even when what was required cannot be read', async () => {
   const root = await open(releasePath(repository, '2.0'), {
-    [reportPath]: report([...sets]),
+    [reportPath]: new Error('ledger unavailable'),
   })
-  const verdict = root.querySelector('#verdict')!
-  expect(textOf(verdict)).toBe(sentence)
-  expect(
-    verdict.querySelector<HTMLElement & { value: string }>('pb-date')?.value,
-  ).toBe(day)
-  if (sets.length > 0) {
-    expect(verdict.querySelector('a')?.getAttribute('href')).toBe(
-      `/commits/detail?${new URLSearchParams({ repository, commit: released.commit })}`,
-    )
-  }
+  const { required: requiredSets, met: metSets } = released.verdict
+  expect(textOf(root.querySelector('#verdict'))).toBe(
+    `Not evidenced in full: ${requiredSets! - metSets!} of ${requiredSets} Rule Sets required on were not met for commit ${short}.`,
+  )
+  expect(textOf(root.querySelector('#required ~ p'))).toBe(
+    'What was required on this day could not be read.',
+  )
 })
+
+const notKnowable = {
+  state: 'not_knowable',
+  required: null,
+  met: null,
+  waived: null,
+} as const
 
 // @verifies REQ-0032.
 test.each([
@@ -173,16 +214,10 @@ test.each([
     `Not knowable: no CI run is recorded for commit ${detailOf('1.8').commit.slice(0, 7)}.`,
   ],
   [
-    'a history that starts later',
+    'no state recorded by the end of the day',
     () => releasePath(repository, '2.0'),
-    { [reportPath]: report([required('security', '1.5')], false) },
-    'Not knowable: the recorded history of return-navigation starts after .',
-  ],
-  [
-    'requirements that cannot be read',
-    () => releasePath(repository, '2.0'),
-    { [reportPath]: new Error('ledger unavailable') },
-    'Not knowable: what was required of return-navigation on could not be read.',
+    { [detailPath]: { ...released, verdict: notKnowable } },
+    'Not knowable: no state of return-navigation is recorded by the end of .',
   ],
 ] as const)(
   'says that it cannot be known for %s',
@@ -285,22 +320,30 @@ test('names when it was released, its commit, where it runs and the previous rel
 })
 
 // @verifies REQ-0032.
-test('lists what was required on the day with the outcome for this commit and what was used without a requirement', async () => {
+test('lists what was required on the day with its waiver and what was used without a requirement', async () => {
   const root = await open(releasePath(repository, '2.0'), {
     [reportPath]: report([
-      required('baseline', '2.0'),
+      required('baseline', '2.0', {
+        reason: 'Migration planned.',
+        expires: '2099-01-31',
+      }),
       required('release', '2.0'),
     ]),
   })
   const table = root.querySelector<DataTable>('#required ~ pb-data-table')!
   await table.updateComplete
+  expect(
+    [...table.shadowRoot!.querySelectorAll('thead th')].map(textOf),
+  ).toEqual(['Rule Set', 'Waiver', 'Policy and class', 'Required since'])
   const rows = [...table.shadowRoot!.querySelectorAll('tbody tr')].map((row) =>
     textOf(row.querySelector('td')),
   )
-  expect(rows).toEqual([
-    'Version too old The CI run bound version 1.0; 2.0 or later was required.',
-    'Not adopted The CI run did not bind it.',
-  ])
+  expect(rows).toEqual(['Migration planned. Until .', 'None'])
+  expect(
+    table.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+      'tbody td pb-date',
+    )?.value,
+  ).toBe('2099-01-31')
   const security = released.evidence!.rule_sets.find(
     ({ id }) => id === 'security',
   )!
@@ -448,8 +491,8 @@ test.each([
 
 // @verifies REQ-0032.
 test('finds the release of a repository the overview does not hold among the latest releases', async () => {
-  const root = await open('/releases/acme/missing-evidence/1.0')
+  const root = await open('/releases/acme/unrequired/1.0')
   expect(textOf(root.querySelector('#verdict'))).toBe(
-    'Nothing was required of missing-evidence on .',
+    'Nothing was required of unrequired on .',
   )
 })

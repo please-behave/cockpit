@@ -157,3 +157,8 @@ contracts:
     document: rule-failures.md
     schema: rule-failures.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0066, REQ-0076]
+  - id: CON-0033
+    name: Releases Report
+    document: reports.md
+    schema: releases-report.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0030, REQ-0079]

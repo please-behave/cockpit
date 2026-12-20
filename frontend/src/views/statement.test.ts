@@ -12,6 +12,7 @@ import type {
   ComplianceReport,
   PolicySummary,
   PointInTimeReport,
+  ReleasesReport,
   RepositoryOverview,
   Violation,
   ViolationReport,
@@ -594,39 +595,59 @@ test('lists the repositories that could not be judged by reason today, and only 
   expect(earlier.root.querySelector('#not-judged .reasons')).toBeNull()
 })
 
-test('says that a custom property lists neither its repositories nor its releases', async () => {
-  const { root } = await open(
+test('says that a custom property does not name its repositories but lists its releases', async () => {
+  const { fetch, root } = await open(
     `/statement?${new URLSearchParams({ mine: '0', prop: `${propertyFixture.name}:${propertyFixture.value}` })}`,
   )
   await settled(root)
   expect(textOf(root.querySelector('#not-judged'))).toContain(
     'No read names the repositories of a custom property',
   )
-  expect(textOf(root.querySelector('#releases'))).toContain(
-    'No read names the repositories of a custom property, so their releases are not listed.',
+  const [read] = reads(fetch, '/v1/reports/releases')
+  expect(read!.searchParams.get('property')).toBe(propertyFixture.name)
+  expect(textOf(root.querySelector('#releases'))).not.toContain(
+    'are not listed',
   )
 })
 
 // @verifies REQ-0079.
-test('lists every release of one repository in the period and the latest of each repository for a set, with that limit', async () => {
+test('lists every release of the scope in the period with its verdict and the count by verdict', async () => {
   const single = await open(`/statement?${new URLSearchParams({ repository })}`)
   await settled(single.root)
-  const history = respond(
-    `/v1/releases?${new URLSearchParams({ limit: '100', repository })}`,
-  )!.body as { received_at: string }[]
-  const from = daysBefore(89)
-  expect(tableIn(single.root, '#releases').rows).toHaveLength(
-    history.filter(({ received_at }) => received_at.slice(0, 10) >= from)
-      .length,
+  const report = respond(
+    `/v1/reports/releases?${new URLSearchParams({ repository, from: daysBefore(89), to: today() })}`,
+  )!.body as ReleasesReport
+  expect(report.entries.length).toBeGreaterThan(1)
+  const table = tableIn(single.root, '#releases')
+  expect(table.rows).toHaveLength(report.entries.length)
+  await table.updateComplete
+  expect(
+    [...table.shadowRoot!.querySelectorAll('thead th')].map((cell) =>
+      textOf(cell),
+    ),
+  ).toEqual(['Release', 'Released', 'Evidenced'])
+  const count = (state: string) =>
+    report.entries.filter(({ verdict }) => verdict.state === state).length
+  expect(
+    textOf(single.root.querySelector('#releases p:not(.definition)')),
+  ).toBe(
+    `${report.total} releases were received in this period: ${count('full')} evidenced in full, ${count('not_full')} not in full and ${count('not_knowable')} not knowable.`,
   )
-  expect(textOf(single.root.querySelector('#releases'))).not.toContain(
-    'Only the latest release',
+  expect(textOf(single.root.querySelector('#releases'))).not.toMatch(
+    /Only the latest release|Each release page states/u,
   )
+
   document.body.replaceChildren()
-  const set = await open('/statement?org=acme&mine=0')
+  const set = await open('/statement?org=acme&mine=0', {
+    '/v1/reports/releases': {
+      ...(respond(`/v1/reports/releases?${ownerQuery()}`)!
+        .body as ReleasesReport),
+      total: 900,
+    },
+  })
   await settled(set.root)
-  expect(textOf(set.root.querySelector('#releases'))).toContain(
-    'Only the latest release of each repository is listed, and only when it lies in the period. Each release page states whether the release was evidenced in full.',
+  expect(textOf(set.root.querySelector('#releases [role="note"]'))).toMatch(
+    /^The ledger returns the newest \d+ of 900 releases; the counts and the list hold only those\.$/u,
   )
 })
 

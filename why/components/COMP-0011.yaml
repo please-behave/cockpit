@@ -32,8 +32,10 @@ files:
   - frontend/src/views/release.ts
   - frontend/src/views/release-history-table.ts
   - frontend/src/views/release-requirements.ts
+  - frontend/src/views/release-verdict.ts
   - frontend/src/views/repository-address.ts
   - frontend/src/views/releases.ts
+  - frontend/src/views/releases-list.ts
   - frontend/src/views/repositories.ts
   - frontend/src/coming-up.ts
   - frontend/src/repository-state.ts

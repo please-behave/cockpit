@@ -1,18 +1,12 @@
-import {
-  css,
-  html,
-  nothing,
-  type CSSResult,
-  type PropertyValues,
-  type TemplateResult,
-} from 'lit'
+import { css, html, nothing, type CSSResult, type PropertyValues } from 'lit'
 import {
   deployments,
   releases,
+  report,
   repositoryOverview,
   type Deployment,
   type DeploymentTarget,
-  type ReleaseSummary,
+  type ReleaseVerdict,
   type RepositoryOverviewEntry,
 } from '../api/client'
 import {
@@ -22,26 +16,22 @@ import {
   type FilterChange,
   type FilterField,
 } from '../components/filter-state'
-import type {
-  DataTableColumn,
-  DataTableOrder,
-  DataTableRow,
-} from '../components/pb-data-table'
+import type { DataTableOrder } from '../components/pb-data-table'
 import '../components/pb-breadcrumb'
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
+import '../components/pb-period-control'
 import '../components/pb-presets'
 import '../components/pb-relative-time'
 import '../components/pb-scope-switch'
-import type { Preset } from '../components/pb-presets'
 import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
-import { repositoryReference } from '../components/repository-reference'
 import '../components/pb-rule-set-summary'
 import '../components/pb-status-pill'
 import '../components/pb-tooltip'
-import { counted } from '../line-breaks'
+import { KeyedRead } from '../keyed-read'
+import { type PeriodDays, periods } from '../period'
 import {
   applyDefaultScope,
   effectiveScope,
@@ -49,81 +39,26 @@ import {
   scoped,
   watchScope,
 } from '../scope'
-import { targetCell, targetLabel } from './deployment-table'
 import { CockpitView } from './cockpit-view'
 import { evidencePath } from './evidence-address'
-import { releasePath } from './evidence-address'
-import { compareAuthMethods, senderCell } from './sender'
-
-type ReleaseRow = DataTableRow & {
-  entry: ReleaseSummary
-  places: DeploymentTarget[]
-}
-
-/** The result of the CI run of a release commit: the ledger's selected evidence, or none recorded. */
-type Check = 'FAIL' | 'ERROR' | 'PASS' | 'none'
-
-const checkOf = ({ evidence }: ReleaseSummary): Check =>
-  evidence?.overall ?? 'none'
-
-function column(
-  key: string,
-  label: string,
-  share: number,
-  compare: (a: ReleaseRow, b: ReleaseRow) => number,
-  filterKey?: string,
-): DataTableColumn<ReleaseRow> {
-  return { key, label, share, compare, ...(filterKey ? { filterKey } : {}) }
-}
-
-const checkOrder: readonly Check[] = ['FAIL', 'ERROR', 'none', 'PASS']
-
-const releaseColumns: DataTableColumn<ReleaseRow>[] = [
-  column('release', 'Release', 14, (a, b) =>
-    a.entry.version.localeCompare(b.entry.version, undefined, {
-      numeric: true,
-    }),
-  ),
-  column(
-    'repository',
-    'Repository',
-    20,
-    (a, b) => a.entry.repository.localeCompare(b.entry.repository),
-    'repository',
-  ),
-  column(
-    'released',
-    'Released',
-    11,
-    (a, b) => Date.parse(a.entry.received_at) - Date.parse(b.entry.received_at),
-  ),
-  column(
-    'check',
-    'Check',
-    11,
-    (a, b) =>
-      checkOrder.indexOf(checkOf(a.entry)) -
-      checkOrder.indexOf(checkOf(b.entry)),
-  ),
-  column('commit', 'Commit', 10, (a, b) =>
-    a.entry.commit.localeCompare(b.entry.commit),
-  ),
-  column(
-    'reported-by',
-    'Reported by',
-    18,
-    (a, b) =>
-      a.entry.sender.localeCompare(b.entry.sender) ||
-      compareAuthMethods(a.entry.auth_method, b.entry.auth_method),
-    'reported-by',
-  ),
-  column('where', 'Where it runs', 16, (a, b) =>
-    a.places
-      .map(targetLabel)
-      .join(' ')
-      .localeCompare(b.places.map(targetLabel).join(' ')),
-  ),
-]
+import { periodQuery, trendSelection } from './overview-trend'
+import { selectedVerdicts } from './release-verdict'
+import {
+  checkSentence,
+  countLink,
+  type ListedRelease,
+  ordered,
+  presetItems,
+  presetPath,
+  type ReleaseRow,
+  releaseColumns,
+  releaseRow,
+  selected,
+  selectedChecks,
+  type Shown,
+  shownColumns,
+  verdictSentence,
+} from './releases-list'
 
 // The ledger bounds each repeatable filter and each text value.
 const repeatLimit = 10
@@ -134,26 +69,12 @@ const filterFields: FilterField[] = [
   { key: 'reported-by', max: repeatLimit },
 ]
 
-const checkLabels: Record<Check, string> = {
-  FAIL: 'Failed',
-  ERROR: 'Could not run',
-  PASS: 'Passed',
-  none: 'No CI run recorded',
-}
-
-/** The checks the address selects; any other value counts as absent. */
-function selectedChecks(search: string): Check[] {
-  return new URLSearchParams(search)
-    .getAll('check')
-    .filter((value): value is Check => Object.hasOwn(checkLabels, value))
-}
-
 const directions = { asc: 'ascending', desc: 'descending' } as const
 
 /** The part of the address the reads depend on. */
 function readKey(search: string) {
   const params = new URLSearchParams(search)
-  for (const key of ['sort', 'dir', 'check']) {
+  for (const key of ['sort', 'dir', 'check', 'verdict']) {
     params.delete(key)
   }
   return params.toString()
@@ -178,134 +99,6 @@ function orderSearch(search: string, { key, direction }: DataTableOrder) {
   return `?${params}`
 }
 
-/** Releases whose commit failed or has no CI run recorded first, then by repository. */
-function attentionFirst(a: ReleaseRow, b: ReleaseRow) {
-  const attention = (row: ReleaseRow) => Number(checkOf(row.entry) !== 'PASS')
-  return (
-    attention(b) - attention(a) ||
-    a.entry.repository.localeCompare(b.entry.repository)
-  )
-}
-
-function ordered(rows: ReleaseRow[], order: DataTableOrder | undefined) {
-  const compare = releaseColumns.find(
-    (candidate) => candidate.key === order?.key,
-  )?.compare
-  if (!(order && compare)) {
-    return [...rows].sort(attentionFirst)
-  }
-  const sign = order.direction === 'descending' ? -1 : 1
-  return [...rows].sort(
-    (a, b) => sign * (compare(a, b) || attentionFirst(a, b)),
-  )
-}
-
-/** The address of the tab with one check, or every check when none is given; all else is kept. */
-function checkPath(search: string, check?: Check) {
-  const params = new URLSearchParams(search)
-  params.delete('check')
-  if (check !== undefined) {
-    params.set('check', check)
-  }
-  return evidencePath('releases', params)
-}
-
-function presetItems(search: string, rows: readonly ReleaseRow[]): Preset[] {
-  const [selected, ...more] = selectedChecks(search)
-  const single = more.length === 0 ? selected : undefined
-  const count = (check: Check) =>
-    rows.filter((row) => checkOf(row.entry) === check).length
-  return [
-    {
-      label: 'All',
-      href: checkPath(search),
-      count: rows.length,
-      current: selected === undefined,
-    },
-    ...(['FAIL', 'none'] as const).map((check) => ({
-      label: checkLabels[check],
-      href: checkPath(search, check),
-      count: count(check),
-      current: single === check,
-    })),
-  ]
-}
-
-/** A count that links to the list it counts, with its word when one follows. */
-function countLink(count: number, href: string, label?: string) {
-  return html`<a data-route href=${scoped(href)}>${label ? counted(count, label) : count}</a>`
-}
-
-function joined(parts: TemplateResult[]) {
-  if (parts.length < 2) {
-    return parts
-  }
-  return [
-    ...parts
-      .slice(0, -1)
-      .flatMap((part, index) => (index ? [', ', part] : [part])),
-    ' and ',
-    parts.at(-1),
-  ]
-}
-
-/** How the CI runs of the release commits shown ended, each number linking to its list. */
-function checkSentence(search: string, rows: readonly ReleaseRow[]) {
-  const count = (check: Check) =>
-    rows.filter((row) => checkOf(row.entry) === check).length
-  const failed = count('FAIL')
-  const errors = count('ERROR')
-  const none = count('none')
-  if (failed + errors + none === 0) {
-    return html`The CI run of every release commit passed.`
-  }
-  const parts = [
-    html`The CI run of ${countLink(failed, checkPath(search, 'FAIL'), failed === 1 ? 'release commit' : 'release commits')} failed`,
-    ...(errors > 0
-      ? [html`${countLink(errors, checkPath(search, 'ERROR'))} could not run`]
-      : []),
-    ...(none > 0
-      ? [
-          html`${countLink(none, checkPath(search, 'none'))} ${none === 1 ? 'has' : 'have'} none recorded`,
-        ]
-      : []),
-  ]
-  return html`${joined(parts)}.`
-}
-
-function releaseRow(
-  entry: ReleaseSummary,
-  places: DeploymentTarget[],
-): ReleaseRow {
-  const check = checkOf(entry)
-  return {
-    key: `${entry.repository} ${entry.version}`,
-    entry,
-    places,
-    filters: {
-      repository: { value: entry.repository },
-      'reported-by': { value: entry.sender },
-    },
-    cells: [
-      html`<pb-tooltip text-value external-trigger .description=${entry.version}>
-        <a data-route href=${scoped(releasePath(entry.repository, entry.version))}>${entry.version}</a>
-      </pb-tooltip>`,
-      repositoryReference(entry.repository),
-      html`<pb-relative-time .value=${entry.received_at}></pb-relative-time>`,
-      check === 'none'
-        ? html`<span class="muted">Not recorded</span>`
-        : html`<pb-status-pill .status=${check}></pb-status-pill>`,
-      html`<pb-commit-link .repository=${entry.repository} .commit=${entry.commit}></pb-commit-link>`,
-      senderCell(entry.sender, entry.auth_method),
-      places.length > 0
-        ? html`${places.map(
-            (target, index) => html`${index ? ', ' : ''}${targetCell(target)}`,
-          )}`
-        : html`<span class="muted">Not deployed</span>`,
-    ],
-  }
-}
-
 /** The targets where each release runs now, by repository and version. */
 function placesOf(current: readonly Deployment[]) {
   const places = new Map<string, DeploymentTarget[]>()
@@ -319,12 +112,39 @@ function placesOf(current: readonly Deployment[]) {
   return places
 }
 
+/** The period the address names through the parameter period, or undefined for the latest releases. */
+function addressedPeriod(search: string): PeriodDays | undefined {
+  const value = new URLSearchParams(search).get('period')
+  return periods.find((days) => String(days) === value)
+}
+
 interface ReleaseResults {
   search: string
-  /** The one repository whose every release is listed, or undefined for the latest of each. */
+  /** The one repository whose every release is listed, or undefined for a list of repositories. */
   history: string | undefined
-  rows: ReleaseRow[]
+  entries: ListedRelease[]
+  places: Map<string, DeploymentTarget[]>
   overview: RepositoryOverviewEntry[]
+  /** The releases of a period, read with their verdicts and without their checks. */
+  period?: { days: PeriodDays; total: number } | undefined
+}
+
+/** Whether a release answers the filters of the address, for the read of a period that takes none. */
+function matchesFilters(search: string, entry: ListedRelease) {
+  const { chips, query } = readFilters(search, filterFields)
+  const repositories = filterValues(chips, 'repository')
+  const senders = filterValues(chips, 'reported-by')
+  const text = [entry.repository, entry.version, entry.sender]
+    .join(' ')
+    .toLowerCase()
+  return (
+    (repositories.length === 0 || repositories.includes(entry.repository)) &&
+    (senders.length === 0 || senders.includes(entry.sender)) &&
+    query
+      .split(/\s+/u)
+      .filter(Boolean)
+      .every((term) => text.includes(term.toLowerCase()))
+  )
 }
 
 export class ReleasesView extends CockpitView<ReleaseResults> {
@@ -347,6 +167,8 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
 
   protected override readonly refreshable = true
   private unwatchScope?: () => void
+  /** The verdicts of the latest releases or of one repository, read apart so the list shows at once. */
+  private readonly verdicts = new KeyedRead<Map<string, ReleaseVerdict>>(this)
 
   constructor() {
     super()
@@ -385,7 +207,7 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
   }
 
   protected override willUpdate(changed: PropertyValues<this>) {
-    // The order and the check preset apply to the rows already read.
+    // The order and the presets apply to the rows already read.
     if (
       this.hasUpdated &&
       changed.has('search') &&
@@ -393,6 +215,11 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
     ) {
       void this.load()
     }
+    const search = this.search ?? ''
+    const listed = addressedPeriod(search) === undefined
+    this.verdicts.follow(listed ? readKey(search) : undefined, (signal) =>
+      this.readVerdicts(search, signal),
+    )
   }
 
   protected override get headingVisible() {
@@ -407,18 +234,40 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
     return html`<pb-breadcrumb .crumbs=${[{ label: 'Evidence' }]}></pb-breadcrumb>`
   }
 
-  protected override async read(signal: AbortSignal): Promise<ReleaseResults> {
-    const search = this.search ?? ''
+  /** The release filters of the address in the form of the release reads. */
+  private releaseFilters(search: string) {
     const { chips, query } = readFilters(search, filterFields)
     const q = [...query].slice(0, textLimit).join('')
     const repositories = filterValues(chips, 'repository')
     const [history] = repositories.length === 1 ? repositories : []
-    const [entries, current, overview] = await Promise.all([
-      releases(history ?? null, signal, {
+    return {
+      history,
+      filters: {
         repository: repositories,
         sender: filterValues(chips, 'reported-by'),
         ...(searchTerm.test(q) ? { q } : {}),
-      }),
+      },
+    }
+  }
+
+  private async readVerdicts(search: string, signal: AbortSignal) {
+    const { history, filters } = this.releaseFilters(search)
+    const entries = await releases(history ?? null, signal, {
+      ...filters,
+      verdict: 'true',
+    })
+    return new Map(
+      entries.flatMap(({ repository, version, verdict }) =>
+        verdict ? [[`${repository} ${version}`, verdict] as const] : [],
+      ),
+    )
+  }
+
+  protected override async read(signal: AbortSignal): Promise<ReleaseResults> {
+    const search = this.search ?? ''
+    const { history, filters } = this.releaseFilters(search)
+    const days = history === undefined ? addressedPeriod(search) : undefined
+    const [current, overview] = await Promise.all([
       deployments(signal, history),
       repositoryOverview(signal),
     ])
@@ -426,35 +275,78 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
       applyDefaultScope(this, overview.repositories)
     }
     const places = placesOf(current)
-    const rows = entries.map((entry) =>
-      releaseRow(
-        entry,
-        places.get(`${entry.repository} ${entry.version}`) ?? [],
-      ),
-    )
-    return { search, history, rows, overview: overview.repositories }
-  }
-
-  /** The rows of the scope, before the check of the preset. */
-  private scopedRows({ history, rows, overview }: ReleaseResults) {
-    if (history !== undefined) {
-      return rows
+    const base = { search, history, places, overview: overview.repositories }
+    if (days === undefined) {
+      return {
+        ...base,
+        entries: await releases(history ?? null, signal, filters),
+      }
     }
-    const included = repositoryInScope(overview)
-    return rows.filter(({ entry }) => included(entry.repository))
+    const selection = trendSelection(
+      overview.repositories,
+      effectiveScope(overview.repositories),
+    )
+    if (!(selection && 'query' in selection)) {
+      return { ...base, entries: [], period: { days, total: 0 } }
+    }
+    const { params } = periodQuery(selection.query, days)
+    const read = await report('releases', params, signal)
+    return {
+      ...base,
+      entries: read.entries.filter((entry) => matchesFilters(search, entry)),
+      period: { days, total: read.total },
+    }
   }
 
-  private verdict(results: ReleaseResults, rows: readonly ReleaseRow[]) {
+  /** What the rows carry: the check of the latest releases, the verdict of a period or once it is read. */
+  private shown(results: ReleaseResults): Shown {
+    return results.period
+      ? { check: false, verdict: true }
+      : { check: true, verdict: this.verdicts.state.kind === 'loaded' }
+  }
+
+  /** The rows of the scope, before the presets. */
+  private scopedRows(results: ReleaseResults, shown: Shown) {
+    const { history, entries, places, overview } = results
+    const verdicts =
+      this.verdicts.state.kind === 'loaded'
+        ? this.verdicts.state.value
+        : undefined
+    const included =
+      history === undefined ? repositoryInScope(overview) : () => true
+    return entries
+      .filter((entry) => included(entry.repository))
+      .map((entry) => {
+        const key = `${entry.repository} ${entry.version}`
+        const verdict = entry.verdict ?? verdicts?.get(key)
+        return releaseRow(
+          verdict ? { ...entry, verdict } : entry,
+          places.get(key) ?? [],
+          shown,
+        )
+      })
+  }
+
+  private verdict(
+    results: ReleaseResults,
+    rows: readonly ReleaseRow[],
+    shown: Shown,
+  ) {
     const search = this.search ?? ''
-    const repositories = countLink(
-      rows.length,
-      checkPath(search),
-      rows.length === 1 ? 'repository' : 'repositories',
-    )
-    const subject = results.history
-      ? html`${results.history} has ${countLink(rows.length, checkPath(search), rows.length === 1 ? 'release' : 'releases')}.`
-      : html`${repositories} ${rows.length === 1 ? 'has' : 'have'} a release.`
-    return html`<p id="verdict" class="verdict">${subject} ${checkSentence(search, rows)}</p>`
+    const all = presetPath(search, 'check')
+    let subject = html`${countLink(rows.length, all, rows.length === 1 ? 'repository' : 'repositories')}
+      ${rows.length === 1 ? 'has' : 'have'} a release.`
+    if (results.history) {
+      subject = html`${results.history} has ${countLink(rows.length, all, rows.length === 1 ? 'release' : 'releases')}.`
+    } else if (results.period) {
+      subject = html`${countLink(rows.length, all, rows.length === 1 ? 'release was' : 'releases were')}
+        received in the last ${results.period.days}\u00a0days.`
+    }
+    return html`<p id="verdict" class="verdict">${subject} ${
+      shown.verdict
+        ? verdictSentence(search, rows)
+        : checkSentence(search, rows)
+    }</p>`
   }
 
   private historyNote(history: string) {
@@ -464,12 +356,44 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
       <a data-route href=${scoped(evidencePath('releases', params))}>All repositories</a></p>`
   }
 
+  /** Where the list comes from: the latest release of each repository or every release of a period. */
+  private sourceNote(results: ReleaseResults) {
+    const params = new URLSearchParams(this.search ?? '')
+    params.delete('verdict')
+    params.delete('check')
+    if (results.period === undefined) {
+      params.set('period', '30')
+      return html`<p>The latest release of each repository.
+        <a data-route href=${scoped(evidencePath('releases', params))}>Every release of the last 30\u00a0days</a></p>`
+    }
+    params.delete('period')
+    const { total } = results.period
+    const listed = results.entries.length
+    return html`<p>Every release of the scope in the period, newest first.
+      <a data-route href=${scoped(evidencePath('releases', params))}>Latest release of each repository</a></p>
+      <pb-period-control .value=${results.period.days} @period-select=${this.choosePeriod}></pb-period-control>
+      ${
+        total > listed
+          ? html`<p role="note">The ledger returns the newest ${listed} of ${total} releases in the period; older ones are not listed.</p>`
+          : nothing
+      }`
+  }
+
+  private readonly choosePeriod = (event: Event) => {
+    const params = new URLSearchParams(this.search ?? '')
+    params.set('period', String((event as CustomEvent<PeriodDays>).detail))
+    this.changeAddress(`?${params}`, 'push')
+  }
+
   private empty(results: ReleaseResults, filtered: boolean) {
     if (filtered) {
       return html`<pb-empty-state heading="No matching releases" message="Try changing the filters."></pb-empty-state>`
     }
     if (results.history !== undefined) {
       return html`<pb-empty-state heading="No releases" message="No release has been recorded for this repository."></pb-empty-state>`
+    }
+    if (results.period) {
+      return html`<pb-empty-state heading="No releases" message="No release was received in this period."></pb-empty-state>`
     }
     return scopeEmptyState(
       this,
@@ -482,33 +406,33 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
   private list(results: ReleaseResults) {
     const search = this.search ?? ''
     const { chips, query } = readFilters(search, filterFields)
-    const inScopeRows = this.scopedRows(results)
-    const checks = selectedChecks(search)
-    const shown = inScopeRows.filter(
-      ({ entry }) => checks.length === 0 || checks.includes(checkOf(entry)),
-    )
+    const shown = this.shown(results)
+    const inScopeRows = this.scopedRows(results, shown)
+    const rows = inScopeRows.filter(selected(search, shown))
     const filtered =
-      chips.length > 0 || searchTerm.test(query) || checks.length > 0
+      chips.length > 0 ||
+      searchTerm.test(query) ||
+      selectedChecks(search).length > 0 ||
+      selectedVerdicts(search).length > 0
     return html`
-      ${inScopeRows.length > 0 ? this.verdict(results, inScopeRows) : nothing}
-      ${results.history === undefined ? nothing : this.historyNote(results.history)}
-      <pb-presets label="Releases by the CI run of their commit" .items=${presetItems(search, inScopeRows)}></pb-presets>
+      ${inScopeRows.length > 0 ? this.verdict(results, inScopeRows, shown) : nothing}
+      ${results.history === undefined ? this.sourceNote(results) : this.historyNote(results.history)}
+      <pb-presets label=${shown.verdict ? 'Releases by whether they were evidenced in full' : 'Releases by the CI run of their commit'}
+        .items=${presetItems(search, inScopeRows, shown)}></pb-presets>
       <pb-filter-bar label="Search and filter releases" .fields=${this.fields(results)} .search=${search}></pb-filter-bar>
       ${
-        shown.length > 0
+        rows.length > 0
           ? html`<pb-data-table label="Releases" name="releases" hide-caption addressed-order
-              .columns=${releaseColumns} .order=${addressedOrder(search)}
-              .rows=${ordered(shown, addressedOrder(search))} row-header-column="0"></pb-data-table>`
+              .columns=${shownColumns(shown)} .order=${addressedOrder(search)}
+              .rows=${ordered(rows, addressedOrder(search), results.period !== undefined)} row-header-column="0"></pb-data-table>`
           : this.empty(results, filtered)
       }
     `
   }
 
   private fields(results: ReleaseResults): FilterField[] {
-    const values = (pick: (entry: ReleaseSummary) => string) =>
-      [...new Set(results.rows.map(({ entry }) => pick(entry)))].sort((a, b) =>
-        a.localeCompare(b),
-      )
+    const values = (pick: (entry: ListedRelease) => string) =>
+      [...new Set(results.entries.map(pick))].sort((a, b) => a.localeCompare(b))
     return filterFields.map((field) => ({
       ...field,
       values: values((entry) =>
@@ -531,9 +455,11 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
       }
       ${current ? this.list(current) : nothing}
       <p class="muted">Check is the CI run of the release commit, the run the
-        ledger selects at the CI checkpoint for that commit; whether a release
-        was evidenced in full is on its page. The list holds the latest release
-        of each repository; older releases are listed per repository.</p>
+        ledger selects at the CI checkpoint for that commit. Evidenced states
+        whether every Rule Set required on the day of the release was met for
+        exactly its commit, as the ledger judges it; a requirement that started
+        later on that day counts as required, and “verified” is judged against
+        the rules as they are registered today.</p>
     `
   }
 }

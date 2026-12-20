@@ -15,21 +15,17 @@ description: >-
   Where: the breadcrumb of REQ-0068 reads Repositories, the organization,
   the short name and the tag; the title reads "Release <tag>". No link
   returns to where the viewer came from.
-  Verdict (REQ-0067), joined in the browser: a Rule Set the report requires
-  on the day, any outcome but not_required, is met for the release commit
-  when a waiver covers it or when the CI run of the release binds it in a
-  registered version at least the minimum version and complete; it is
-  missing when the run does not bind it, outdated when the bound version is
-  older and failing otherwise. "Evidenced in full: all N Rule Sets required
-  on <day> were met for commit <c>." ("the 1 Rule Set … was met", followed
-  by ", K of them by a waiver" when waivers count); "Not evidenced in full:
-  M of N Rule Sets required on <day> was/were not met for commit <c>.";
-  "Not knowable: no CI run is recorded for commit <c>." when something was
-  required and the release has no evidence; "Nothing was required of
-  <repository> on <day>."; "Not knowable: the recorded history of
-  <repository> starts after <day>." and "Not knowable: what was required of
-  <repository> on <day> could not be read." The commit links to the commit
-  page of REQ-0037. A sentence states the two limits: a requirement that
+  Verdict (REQ-0067), as the release read states it (state, required, met,
+  waived); the browser computes no verdict. "Evidenced in full: all N Rule
+  Sets required on <day> were met for commit <c>." ("the 1 Rule Set … was
+  met", followed by ", K of them by a waiver" when waivers count); "Not
+  evidenced in full: M of N Rule Sets required on <day> was/were not met for
+  commit <c>." with M the required less the met and the waived; "Nothing was
+  required of <repository> on <day>." when nothing was required; for the
+  state not_knowable "Not knowable: no CI run is recorded for commit <c>."
+  when the release has no evidence, else "Not knowable: no state of
+  <repository> is recorded by the end of <day>." The commit links to the
+  commit page of REQ-0037. A sentence states the two limits: a requirement that
   started later on that day counts as required, and "verified" is judged
   against the rules as they are registered today. The page states evidence,
   never whether a release may ship.
@@ -40,13 +36,15 @@ description: >-
   the full commit, where it runs (the targets whose deployment reports this
   release, naming three and counting the rest, or "Not deployed") and the
   previous release, the next older release of the history, linked.
-  Required on the day: a table with a row per required Rule Set: the Rule
-  Set with the version needed, the outcome for this commit with its reason
-  in words (the waiver and its end, the version bound, the members that did
-  not pass in full with their status or as unverified), the policy with its
-  version and the classes that select the repository, and the day it is
-  required since; then "Used without being required", the Rule Sets the CI
-  run bound that no requirement names, each with whether it passed in full.
+  Required on the day: from the point in time report, a table with a row per
+  required Rule Set: the Rule Set with the version needed, its waiver with
+  the reason and its end or "None", the policy with its version and the
+  classes that select the repository, and the day it is required since; it
+  states what applied, not whether this commit met it, which the verdict
+  states. When the report cannot be read or the history starts after the
+  day, one sentence says so; when nothing was required, one sentence names
+  the day. Then "Used without being required", the Rule Sets the CI run
+  bound that no requirement names, each with whether it passed in full.
   Against the previous release: the Rule Sets with their needed version
   required for one release and not for the other, read from the point in
   time report of the previous release day, or one sentence that they are

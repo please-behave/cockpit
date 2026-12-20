@@ -13,6 +13,10 @@ repository and version as a JSON object with keys `repository` and
 `version`. The cursor belongs to a requested repository when the query
 selects one or more repositories. Keep the same filters for subsequent pages.
 
+Both reads forward `verdict=true`, given at most once. With it, each entry
+also carries the `verdict` of the [release detail](release-detail.md),
+evaluated for the whole page; without it, entries have no `verdict`.
+
 ## Filters
 
 | Query parameter | Meaning |

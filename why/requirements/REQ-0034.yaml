@@ -29,7 +29,12 @@ description: >-
   seven characters of the reported commit, Check, the overall status of the
   CI run the ledger selected for the deployed commit under REQ-0016, "Not
   recorded" without one or "Commit unknown" when the version has no recorded
-  release, Deployed, the relative ledger receipt time with the exact local
+  release, Evidenced, the verdict of the release that runs in the words of
+  REQ-0030 where the latest releases read with verdict=true (CON-0010)
+  gives it, "Not the latest release" for an older release and "No release"
+  for a commit-only deployment or an unrecorded release, shown once that
+  read, made apart from the deployments, has loaded and left out when it
+  fails, Deployed, the relative ledger receipt time with the exact local
   time in a popup, Reported by, the sender as plain text with its
   authentication method using the labels and the API key presentation of
   REQ-0032, and State: "Release recorded", "Commit only" or "Release not
@@ -43,7 +48,9 @@ description: >-
   screens the count shows "N of M" visually and keeps the unit for assistive
   technology.
   Below the table a definition line states that Check is the CI run of the
-  deployed commit and that the list holds what runs on each target now. An
+  deployed commit, that Evidenced is the verdict of the release a target
+  runs where it is the latest release of its repository, and that the list
+  holds what runs on each target now. An
   empty filtered result invites the viewer to change the filters; an empty
   ledger says that no deployment has been recorded yet, and an empty scope
   follows REQ-0062. Values that do not fit expose their full text in a popup

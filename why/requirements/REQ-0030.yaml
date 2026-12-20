@@ -3,22 +3,30 @@ name: Releases Tab
 area: releases
 description: >-
   The tab Releases of the Evidence page (REQ-0077) at /evidence?tab=releases
-  answers which version each repository released last and whether the CI run
-  of its commit passed. Its breadcrumb reads Evidence. It reads all pages of
-  the latest releases (CON-0010), the current deployments (CON-0013) and the
-  repository overview (CON-0014), and applies the scope of REQ-0062 with the
-  scope switch; the overview decides which repositories the scope holds.
-  The verdict opens the tab: "N repositories have a release. The CI run of F
-  release commits failed, E could not run and M have none recorded." It
-  counts what is loaded in the scope, before the check preset; the part on
-  runs that could not run appears only when there are some, the part on
-  commits without a CI run only when there are some, and when every CI run
-  passed the second sentence reads "The CI run of every release commit
-  passed." Each number links to its list under REQ-0067.
-  Presets offer All, Failed and No CI run recorded, each with its count in
-  the scope, through the parameter check (FAIL, ERROR, PASS or none, which
-  may repeat). The check applies to the rows already read, as do the order
-  and its direction; neither reads the ledger again. The shared filter bar
+  answers which version each repository released last, whether the CI run
+  of its commit passed and whether the release was evidenced in full. Its
+  breadcrumb reads Evidence. It reads all pages of the latest releases
+  (CON-0010), the current deployments (CON-0013) and the repository overview
+  (CON-0014), and applies the scope of REQ-0062 with the scope switch; the
+  overview decides which repositories the scope holds. The verdict of each
+  release, as the ledger states it, is read apart with verdict=true, which
+  costs the ledger more: the list shows first, and the tab shows it without
+  the verdict while that read loads or when it fails.
+  The verdict opens the tab: "N repositories have a release." followed, once
+  the verdicts are read, by "F evidenced in full, M not in full and K not
+  knowable.", else by "The CI run of F release commits failed, E could not
+  run and M have none recorded." It counts what is loaded in the scope,
+  before the preset; in the second form the part on runs that could not run
+  appears only when there are some, the part on commits without a CI run
+  only when there are some, and when every CI run passed it reads "The CI
+  run of every release commit passed." Each number links to its list under
+  REQ-0067.
+  Presets offer All, Evidenced in full, Not in full and Not knowable through
+  the parameter verdict (full, not_full or not_knowable, which may repeat)
+  once the verdicts are read, else All, Failed and No CI run recorded through
+  the parameter check (FAIL, ERROR, PASS or none, which may repeat); each
+  shows its count in the scope. The presets apply to the rows already read,
+  as do the order and its direction; neither reads the ledger again. The shared filter bar
   of REQ-0036 searches the ledger by repository, version and sender text and
   offers the filters repository and reported-by, which the ledger receives
   as repository and sender; the corresponding cells offer filter buttons.
@@ -29,11 +37,14 @@ description: >-
   time, Check, the overall status of the CI run the ledger selected for the
   release commit under REQ-0016 or the phrase "Not recorded", Commit, the
   first seven characters with the full value in an accessible tooltip,
+  Evidenced, the verdict of the ledger in the words of the presets, with Not
+  knowable muted, shown once the verdicts are read,
   Reported by, the sender as plain text with its authentication method as
   in REQ-0034, and Where it runs, the targets of CON-0013 that run this version
   in the shortened form of REQ-0017, or the phrase "Not deployed". Releases
-  whose commit failed or has no CI run recorded come first, then by
-  repository. Viewers sort by every column under REQ-0018; the order is in
+  not evidenced in full come first, then those not knowable, once the
+  verdicts are read; before, releases whose commit failed or has no CI run
+  recorded come first; then by repository. Viewers sort by every column under REQ-0018; the order is in
   the address as sort and dir. A version that does not fit shows its full
   value in a popup.
   With exactly one repository filter the tab lists every release of that
@@ -41,10 +52,21 @@ description: >-
   the scope switch, with the verdict "<repository> has N releases." and the
   sentence "Every release of <repository>, newest first." with the link "All
   repositories" back to the latest releases.
+  Without a repository filter a sentence states that the list holds the
+  latest release of each repository, with the link "Every release of the
+  last 30 days". With period=30, 90 or 400 in the address the tab lists
+  every release of the scope received in that many days through the
+  releases report (CON-0033), newest first, with the verdict "N releases
+  were received in the last D days." followed by the count by verdict, the
+  presets by verdict, the period control of REQ-0072, the sentence "Every
+  release of the scope in the period, newest first." with the link "Latest
+  release of each repository", and, when the ledger returns fewer than the
+  report's total, a note that names both numbers; the table drops Check,
+  which this read does not carry.
   Below the table a definition line states that Check is the CI run of the
-  release commit, that whether a release was evidenced in full is on its
-  page, and that the list holds the latest release of each repository while
-  older releases are listed per repository. An empty filtered result invites
+  release commit and that Evidenced states whether every Rule Set required on
+  the day of the release was met for exactly its commit, as the ledger judges
+  it, with the two limits of REQ-0032. An empty filtered result invites
   the viewer to change the filters; an empty ledger says that no release has
   been recorded yet, and an empty scope follows REQ-0062.
   The repository page of REQ-0033 shows the release history of one
@@ -55,7 +77,9 @@ description: >-
   REQ-0029. Both tables follow REQ-0004, REQ-0015, REQ-0016 and REQ-0018.
 rationale: >-
   Viewers see what each repository released last, whether the CI run of
-  its commit passed and where it runs, without opening every repository.
+  its commit passed, whether it was evidenced in full and where it runs,
+  without opening every repository, and every release of a period for a
+  release review (P5-W01, P5-W02).
 decisions:
   - DEC-0001
   - DEC-0002
