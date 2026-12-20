@@ -42,7 +42,7 @@ const baselinePage = `/rule-sets/detail${reviewTargets.ruleSet.slice(reviewTarge
 const complete: [string, string, string?][] = [
   ['/repositories', 'pb-repositories', 'repositories'],
   ['/repositories?view=delivery', 'pb-repositories', 'repositories-delivery'],
-  ['/releases', 'pb-releases'],
+  ['/evidence?tab=releases', 'pb-releases'],
   ['/deployments', 'pb-deployments'],
   ['/rules', 'pb-rules', 'rule-sets'],
   ['/rules', 'pb-rules', 'registered-rules'],
@@ -98,19 +98,23 @@ test('sorting the execution point overview keeps every group in lifecycle order'
 })
 
 test('sorting the releases keeps every row and flips with a second activation', async () => {
-  const table = await tableAt('/releases', 'pb-releases')
+  const table = await tableAt('/evidence?tab=releases', 'pb-releases')
   const names = () =>
     [...table.shadowRoot!.querySelectorAll('tbody tr th')].map((row) =>
       row.textContent?.trim(),
     )
   const initial = names()
-  const button =
+  const button = () =>
     table.shadowRoot!.querySelector<HTMLButtonElement>('thead button')!
-  button.click()
-  await table.updateComplete
+  // The order is part of the address: the view sorts once the router has written it.
+  button().click()
+  await vi.waitFor(() =>
+    expect(new URLSearchParams(location.search).get('dir')).toBe('asc'),
+  )
+  await vi.waitFor(() => expect(names()).not.toEqual(initial))
   const ascending = names()
   expect([...ascending].sort()).toEqual([...initial].sort())
-  button.click()
-  await table.updateComplete
-  expect(names()).toEqual([...ascending].reverse())
+  button().click()
+  await vi.waitFor(() => expect(names()).toEqual([...ascending].reverse()))
+  expect(new URLSearchParams(location.search).get('dir')).toBe('desc')
 })

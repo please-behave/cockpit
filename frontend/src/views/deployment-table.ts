@@ -141,7 +141,8 @@ function textWithPreview(value: string) {
   </pb-tooltip>`
 }
 
-function targetCell(target: DeploymentTarget) {
+/** A target in the shortened form of REQ-0017 with its full name in a popup. */
+export function targetCell(target: DeploymentTarget) {
   const full = targetLabel(target)
   const shortened = `${shortName(target.owner)} · ${target.name}`
   return html`<pb-tooltip text-value .description=${full} .visibleText=${shortened}>

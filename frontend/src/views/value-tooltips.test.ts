@@ -8,7 +8,7 @@ import {
   groupedDeploymentTable,
   repositoryDeploymentTable,
 } from './deployment-table'
-import { releaseTable } from './releases'
+import { releaseHistoryTable } from './release-history-table'
 
 const repository = 'acme/project'
 const fullCommit = 'a'.repeat(40)
@@ -56,11 +56,9 @@ async function valueIn(template: ReturnType<typeof html>, column: number) {
 }
 
 test.each([
-  ['release repository', releaseTable([release], 'Releases'), 0, repository],
-  ['release version', releaseTable([release], 'Releases'), 2, release.version],
   [
     'release history version',
-    releaseTable([release], 'Release history'),
+    releaseHistoryTable([release]),
     0,
     release.version,
   ],
@@ -145,7 +143,10 @@ test.each([
 
 test('shows the full repository when only the organization is clipped', async () => {
   const { tooltip, trigger, popup } = await valueIn(
-    releaseTable([release], 'Releases'),
+    groupedDeploymentTable(
+      [{ key: 'production', label: 'production', rows: [deployment] }],
+      'target',
+    ),
     0,
   )
   const owner = tooltip.parentElement!.querySelector('.repository-owner')!

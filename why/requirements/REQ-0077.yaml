@@ -11,8 +11,9 @@ description: >-
   REQ-0068 names Evidence. Every filter of a tab is a parameter of the
   address next to tab, so the address reproduces the view; changing a filter
   keeps the tab, and switching the tab starts that tab without filters. Each
-  tab reads only its own list; no link of the page depends on where the
-  viewer came from.
+  tab reads its own list and only what its columns and scope need, such as
+  the current deployments for the column Where it runs of Releases; no link
+  of the page depends on where the viewer came from.
 rationale: >-
   Runs, releases and deployments are all evidence and are looked up in one
   place with one address: a developer goes from a failure to the run (P2-W07)

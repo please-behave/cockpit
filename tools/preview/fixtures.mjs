@@ -328,15 +328,17 @@ export const reviewTargets = {
   policiesLarge: policiesPage(policyOwners.large),
   policiesPending: policiesPage(policyOwners.pending),
   policiesMet: policiesPage(policyOwners.met),
-  releaseFilters: `/releases?${new URLSearchParams([
+  releaseFilters: `/evidence?${new URLSearchParams([
+    ['tab', 'releases'],
     ['repository', 'github.com/acme/missing-evidence'],
     ['repository', 'github.com/acme/failing-evidence'],
-    ['sender', 'ci@example.com'],
-    ['evidence', 'none'],
-    ['evidence', 'FAIL'],
+    ['reported-by', 'ci@example.com'],
+    ['check', 'none'],
+    ['check', 'FAIL'],
     ['q', 'acme 1.0'],
   ])}`,
-  releasesNoMatch: '/releases?sender=unrecorded-sender',
+  releasesNoMatch: '/evidence?tab=releases&reported-by=unrecorded-sender',
+  releaseHistory: `/evidence?tab=releases&repository=${encodeURIComponent('github.com/acme/long-history')}`,
   repositoryFilters: `/repositories?${new URLSearchParams([
     ['mon', 'ignored'],
     ['archived', ''],

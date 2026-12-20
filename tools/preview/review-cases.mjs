@@ -25,7 +25,7 @@ const cases = [
   ],
   [
     'Evidence navigation',
-    '/releases?preview=navigation',
+    '/evidence?tab=releases&preview=navigation',
     'pb-app-shell',
     'nav[aria-label="Evidence"] a',
     'Evidence list links with Releases current beside the refresh status',
@@ -298,7 +298,20 @@ const cases = [
     'pb-empty-state',
     'Empty state',
   ],
-  ['Releases', '/releases', 'pb-releases', tableRows, 'Release rows'],
+  [
+    'Releases',
+    '/evidence?tab=releases',
+    'pb-releases',
+    tableRows,
+    'The latest release of each repository with its check and where it runs',
+  ],
+  [
+    'Releases (one repository)',
+    reviewTargets.releaseHistory,
+    'pb-releases',
+    tableRows,
+    'Every release of one repository with the link back to all',
+  ],
   [
     'Releases (filtered)',
     reviewTargets.releaseFilters,
@@ -315,14 +328,14 @@ const cases = [
   ],
   [
     'Releases (empty)',
-    '/releases?preview=empty',
+    '/evidence?tab=releases&preview=empty',
     'pb-releases',
     'pb-empty-state',
     'Empty state',
   ],
   [
     'Releases (volume)',
-    '/releases?preview=volume',
+    '/evidence?tab=releases&preview=volume',
     'pb-releases',
     tableRows,
     'Release rows of 1,000 repositories',
@@ -444,13 +457,6 @@ const cases = [
     'pb-repository',
     repositoryEntries,
     'Checkpoint groups with a pre-commit checkpoint silent for weeks, a deploy checkpoint that stopped reporting, two variants, a run shared by two checkpoints and runs without a checkpoint',
-  ],
-  [
-    'Repository (release history address)',
-    `/releases/repository${reviewTargets.repository}`,
-    'pb-repository',
-    repositoryEntries,
-    'An address of the previous cockpit that opens the same page as Repository',
   ],
   [
     'Repository (long GitHub path)',

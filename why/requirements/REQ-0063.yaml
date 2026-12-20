@@ -8,8 +8,8 @@ description: >-
   and the rule page
   /rules/detail?source=<source>&path=<path>&id=<id>&version=<version>. The
   repository page of REQ-0033 lives at /repositories/<organization>/<name>; its
-  former addresses /repositories/detail?repository=<name> and
-  /releases/repository?repository=<name> lead to it without a history entry.
+  former address /repositories/detail?repository=<name> leads to it without a
+  history entry.
   The former address of the policies page of REQ-0046,
   /organizations/policies?platform=<platform>&host=<host>&owner=<owner>, leads
   without a history entry to /policies/<owner> with that platform and host and
@@ -17,7 +17,10 @@ description: >-
   The former run list /attestations leads without a history entry to the
   Evidence page of REQ-0077 and keeps every parameter, the former filter keys
   overall, point, context and sender renamed to result, checkpoint, variant
-  and reported-by.
+  and reported-by. The former release list /releases leads without a history
+  entry to the tab Releases of the Evidence page (REQ-0030) and keeps every
+  parameter, sender and evidence renamed to reported-by and check;
+  /releases/repository?repository=<name> leads there with that repository.
   The report addresses /reports/point-in-time?repository=<name>&date=<day> and
   /reports/compliance with the scope of one repository and a valid period lead
   without a history entry to the repository page as of that day (REQ-0071),

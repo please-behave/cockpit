@@ -120,10 +120,7 @@ async function open(
   return { app, root: view.shadowRoot!, fetch }
 }
 
-test.each([
-  repositoryPath(repository),
-  '/releases/repository?repository=github.com%2Facme%2Freturn-navigation',
-])(
+test.each([repositoryPath(repository)])(
   'opens %s directly with release history and repository attestations',
   async (path) => {
     const { root, fetch } = await open(path)
@@ -401,7 +398,7 @@ test('limits releases and deployments to ten rows with a link to each filtered l
   expect(
     sections.map(({ link }) => [link.textContent, link.getAttribute('href')]),
   ).toEqual([
-    ['All releases of this repository', `/releases?${filter}`],
+    ['All releases of this repository', `/evidence?tab=releases&${filter}`],
     ['All deployments of this repository', `/deployments?${filter}`],
   ])
   expect(root.querySelector('#deployments button')).toBeNull()
@@ -975,7 +972,6 @@ test('places the breadcrumb above the title and a definition line that links the
 // @verifies REQ-0033.
 test.each([
   '/repositories/detail?repository=github.com%2Facme%2Freturn-navigation',
-  '/releases/repository?repository=github.com%2Facme%2Freturn-navigation',
 ])('replaces the address %s by the address of the repository', async (path) => {
   const { root } = await open(path)
   expect(window.location.pathname).toBe('/repositories/acme/return-navigation')

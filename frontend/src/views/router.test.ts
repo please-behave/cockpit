@@ -665,10 +665,6 @@ test.each([
     '/repositories/detail?repository=github.com%2Facme%2Fapi&org=acme',
     '/repositories/acme/api?host=github.com&org=acme',
   ],
-  [
-    '/releases/repository?repository=gitlab.com%2Facme%2Fapi',
-    '/repositories/acme/api?host=gitlab.com',
-  ],
   ['/repositories/detail', '/repositories/detail'],
   [
     '/organizations/policies?platform=github&host=h&owner=o&org=o',
@@ -717,6 +713,15 @@ test('keeps the tab of the Evidence page when a list changes its filters', () =>
 // @verifies REQ-0063, REQ-0077.
 test.each([
   ['/attestations', '/evidence'],
+  ['/releases?org=acme', '/evidence?tab=releases&org=acme'],
+  [
+    '/releases?repository=a&repository=b&sender=ci&evidence=none&q=x',
+    '/evidence?tab=releases&repository=a&repository=b&reported-by=ci&check=none&q=x',
+  ],
+  [
+    '/releases/repository?repository=gitlab.com%2Facme%2Fapi&mine=0',
+    '/evidence?tab=releases&repository=gitlab.com%2Facme%2Fapi&mine=0',
+  ],
   [
     '/attestations?overall=FAIL&overall=ERROR&point=pre-push&context=JDK+21&sender=ci&repository=a&q=w&org=acme',
     '/evidence?result=FAIL&result=ERROR&checkpoint=pre-push&variant=JDK+21&reported-by=ci&repository=a&q=w&org=acme',

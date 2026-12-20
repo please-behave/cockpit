@@ -1,4 +1,4 @@
-import { evidenceRoute, replacedRunListAddress } from './evidence-address'
+import { evidenceRoute, replacedEvidenceList } from './evidence-address'
 import type {
   AssignmentFilter,
   ClassFilter,
@@ -381,7 +381,6 @@ export const routePatterns = {
   localChecks: '/local-checks',
   evidence: '/evidence',
   repositories: '/repositories',
-  releases: '/releases',
   deployments: '/deployments',
   repository: /^\/repositories\/(?<organization>[^/]+)\/(?<name>[^/]+)$/u,
   organizations: '/policies',
@@ -416,7 +415,6 @@ const searchViews = new Map<
   [routePatterns.overview, 'overview'],
   [routePatterns.localChecks, 'local-checks'],
   [routePatterns.repositories, 'repositories'],
-  [routePatterns.releases, 'releases'],
   [routePatterns.deployments, 'deployments'],
   [routePatterns.rules, 'rules'],
 ])
@@ -719,7 +717,7 @@ export function replacedListParameters(
 }
 
 /** Addresses of earlier releases that named a repository by its canonical name. */
-const replacedRepositoryPaths = ['/repositories/detail', '/releases/repository']
+const replacedRepositoryPaths = ['/repositories/detail']
 
 /** The page of a repository from the addresses of earlier releases that named it by its canonical name. */
 function replacedRepositoryAddress(url: URL): boolean {
@@ -1010,7 +1008,7 @@ function normalizeAddress() {
   const url = new URL(window.location.href)
   if (
     replacedRepositoryAddress(url) ||
-    replacedRunListAddress(url) ||
+    replacedEvidenceList(url) ||
     replacedPoliciesAddress(url) ||
     replacedReportAddress(url) ||
     replacedOverviewAddress(url) ||
@@ -1059,7 +1057,7 @@ export class Router {
     // A list inside a tab of the Evidence page writes its own query; the tab stays first.
     url.search =
       url.pathname === routePatterns.evidence && tab !== null
-        ? `${new URLSearchParams([['tab', tab], ...new URLSearchParams(search)])}`
+        ? `${new URLSearchParams([['tab', tab], ...[...new URLSearchParams(search)].filter(([key]) => key !== 'tab')])}`
         : search
     if (url.href === window.location.href) {
       return

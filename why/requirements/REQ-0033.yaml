@@ -10,10 +10,9 @@ description: >-
   candidates, each as a link to its address with host. An address with host
   names the repository in full, also one the overview does not hold. An
   address that names no repository the viewer can see says that the ledger
-  knows no such repository. The addresses /repositories/detail?repository=…
-  and /releases/repository?repository=… of earlier releases are replaced
-  without a history entry by the address of the repository with its host,
-  keeping the other parameters. repositoryPath writes the address.
+  knows no such repository. The address /repositories/detail?repository=…
+  of earlier releases is replaced without a history entry by the address of
+  the repository with its host, keeping the other parameters. repositoryPath writes the address.
   The page answers in the order of the anatomy of the restructure: where,
   verdict, now, then the records. Above the title the breadcrumb of REQ-0068
   reads Repositories, the organization, which opens the repository list scoped

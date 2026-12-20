@@ -1,48 +1,61 @@
 id: REQ-0030
-name: Releases by Repository
+name: Releases Tab
 area: releases
 description: >-
-  The Releases tab shows a table with one row per repository with a recorded
-  release. The visually hidden Releases caption names both the table and its
-  scroll region for assistive technology. Each row shows the repository, its
-  newest recorded version, the ledger receipt time labeled "Reported", the evidence
-  status, the completed Rule Set summary and the release sender. Repository and evidence are
-  the first two columns and fit without horizontal scrolling at 320 and
-  640 CSS pixels. Cells in each row share a baseline. Column headers and
-  outcome labels use semibold weight. Other cell text and links, including
-  repository references, use regular weight. Repositories with no
-  evidence or a FAIL or ERROR outcome appear first. Within each group, the
-  initial order is by repository name. The shared filter bar of REQ-0036
-  searches the ledger by repository, version and sender text and offers
-  repository, sender and evidence filters. Evidence matches the selected
-  attestation's overall status or missing evidence. The corresponding cells
-  offer filter buttons. The URL restores the filters, a change reloads from
-  the first page, and subsequent pages retain the same filters. With exactly
-  one repository filter the tab lists every release of that repository in
-  descending ledger receipt order instead of the newest one per repository. An empty
-  filtered result invites the viewer to change the filters. The
-  repository name opens the repository page of REQ-0033, which shows a release
-  history table in descending ledger receipt order. Each version opens the
-  release detail page of REQ-0032. History rows show the version, the first
-  seven characters of the commit, the "Reported" time, the evidence status and
-  the completed Rule Set summary. The repository reference follows REQ-0017.
-  The Version column of the history table has a share that fits typical
-  versions; a longer version truncates and shows its full value in a popup.
-  Viewers can sort the releases table and the history table by every column
-  under REQ-0018.
-  Version links expose their full labels in a tooltip when clipped. A shortened commit exposes its full value
-  in an accessible tooltip. Both views show relative receipt times with the localized exact
-  time in an accessible tooltip and explain when no release has been recorded.
-  The evidence status uses the outcome wording of REQ-0016 as compact
-  text with an icon. The Rule Set summary gives the count of completed Rule
-  Sets when present. Its pointer- and keyboard-accessible preview shows a
-  chip styled with the shared Rule Set tokens for each completed Rule Set.
-  Each chip labels the bound version as "Name · version" and links to it
-  on the Rule Set detail page of REQ-0029. Both views follow REQ-0004,
-  REQ-0015, REQ-0016 and REQ-0018.
+  The tab Releases of the Evidence page (REQ-0077) at /evidence?tab=releases
+  answers which version each repository released last and whether the CI run
+  of its commit passed. Its breadcrumb reads Evidence. It reads all pages of
+  the latest releases (CON-0010), the current deployments (CON-0013) and the
+  repository overview (CON-0014), and applies the scope of REQ-0062 with the
+  scope switch; the overview decides which repositories the scope holds.
+  The verdict opens the tab: "N repositories have a release. The CI run of F
+  release commits failed, E could not run and M have none recorded." It
+  counts what is loaded in the scope, before the check preset; the part on
+  runs that could not run appears only when there are some, the part on
+  commits without a CI run only when there are some, and when every CI run
+  passed the second sentence reads "The CI run of every release commit
+  passed." Each number links to its list under REQ-0067.
+  Presets offer All, Failed and No CI run recorded, each with its count in
+  the scope, through the parameter check (FAIL, ERROR, PASS or none, which
+  may repeat). The check applies to the rows already read, as do the order
+  and its direction; neither reads the ledger again. The shared filter bar
+  of REQ-0036 searches the ledger by repository, version and sender text and
+  offers the filters repository and reported-by, which the ledger receives
+  as repository and sender; the corresponding cells offer filter buttons.
+  The URL restores the filters, a change reloads from the first page, and
+  subsequent pages retain the same filters.
+  The table has the columns Release, which opens the release page of
+  REQ-0032, Repository under REQ-0017, Released, the relative ledger receipt
+  time, Check, the overall status of the CI run the ledger selected for the
+  release commit under REQ-0016 or the phrase "Not recorded", Commit, the
+  first seven characters with the full value in an accessible tooltip,
+  Reported by, the sender as plain text with its authentication method as
+  in REQ-0034, and Where it runs, the targets of CON-0013 that run this version
+  in the shortened form of REQ-0017, or the phrase "Not deployed". Releases
+  whose commit failed or has no CI run recorded come first, then by
+  repository. Viewers sort by every column under REQ-0018; the order is in
+  the address as sort and dir. A version that does not fit shows its full
+  value in a popup.
+  With exactly one repository filter the tab lists every release of that
+  repository through CON-0011 in descending ledger receipt order, without
+  the scope switch, with the verdict "<repository> has N releases." and the
+  sentence "Every release of <repository>, newest first." with the link "All
+  repositories" back to the latest releases.
+  Below the table a definition line states that Check is the CI run of the
+  release commit, that whether a release was evidenced in full is on its
+  page, and that the list holds the latest release of each repository while
+  older releases are listed per repository. An empty filtered result invites
+  the viewer to change the filters; an empty ledger says that no release has
+  been recorded yet, and an empty scope follows REQ-0062.
+  The repository page of REQ-0033 shows the release history of one
+  repository with the columns Version, Commit, Reported, Evidence and
+  Completed Rule Sets in descending ledger receipt order. The Rule Set
+  summary gives the count of completed Rule Sets and previews each as a
+  chip labeled "Name · version" that links to the Rule Set page of
+  REQ-0029. Both tables follow REQ-0004, REQ-0015, REQ-0016 and REQ-0018.
 rationale: >-
-  Viewers can find each repository's releases and see what evidence was
-  reported for the released commits.
+  Viewers see what each repository released last, whether the CI run of
+  its commit passed and where it runs, without opening every repository.
 decisions:
   - DEC-0001
   - DEC-0002

@@ -63,24 +63,48 @@ export function ruleRunsPath(
   return evidencePath('runs', params)
 }
 
-/** The filters of the run list before the Evidence page, by the parameter that replaces each. */
-const replacedRunFilters = new Map([
-  ['overall', 'result'],
-  ['point', 'checkpoint'],
-  ['context', 'variant'],
-  ['sender', 'reported-by'],
+/** The lists of earlier releases by path: the tab that replaces each and its renamed filters. */
+const replacedLists = new Map<
+  string,
+  { tab: 'runs' | 'releases'; renamed: ReadonlyMap<string, string> }
+>([
+  [
+    '/attestations',
+    {
+      tab: 'runs',
+      renamed: new Map([
+        ['overall', 'result'],
+        ['point', 'checkpoint'],
+        ['context', 'variant'],
+        ['sender', 'reported-by'],
+      ]),
+    },
+  ],
+  [
+    '/releases',
+    {
+      tab: 'releases',
+      renamed: new Map([
+        ['sender', 'reported-by'],
+        ['evidence', 'check'],
+      ]),
+    },
+  ],
+  ['/releases/repository', { tab: 'releases', renamed: new Map() }],
 ])
 
-/** The run list in place of the attestation list of earlier releases, with every filter kept. */
-export function replacedRunListAddress(url: URL): boolean {
-  if (url.pathname !== '/attestations') {
+/** A tab of the Evidence page in place of a list of earlier releases, with every filter kept. */
+export function replacedEvidenceList(url: URL): boolean {
+  const replaced = replacedLists.get(url.pathname)
+  if (!replaced) {
     return false
   }
   const params = new URLSearchParams()
   for (const [key, value] of url.searchParams) {
-    params.append(replacedRunFilters.get(key) ?? key, value)
+    params.append(replaced.renamed.get(key) ?? key, value)
   }
-  url.pathname = evidencePage
-  url.search = params.toString()
+  const target = new URL(evidencePath(replaced.tab, params), url)
+  url.pathname = target.pathname
+  url.search = target.search
   return true
 }

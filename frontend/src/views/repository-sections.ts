@@ -180,8 +180,9 @@ function pointGroups(entries: PointSummary[]): DataTableGroup<PointRow>[] {
 }
 
 export function seeAll(label: string, path: string, repository: string) {
-  const query = new URLSearchParams({ repository })
-  return html`<p class="see-all"><a data-route href=${scoped(`${path}?${query}`)}>${label}</a></p>`
+  const url = new URL(path, window.location.origin)
+  url.searchParams.append('repository', repository)
+  return html`<p class="see-all"><a data-route href=${scoped(`${url.pathname}${url.search}`)}>${label}</a></p>`
 }
 
 interface Part {

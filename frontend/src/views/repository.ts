@@ -54,7 +54,8 @@ import {
   repositoryDeploymentTable,
   targetLabel,
 } from './deployment-table'
-import { releaseTable } from './releases'
+import { evidencePath } from './evidence-address'
+import { releaseHistoryTable } from './release-history-table'
 import { requirementsSection, withoutPolicy } from './repository-policy'
 import { repositoryVerdict } from './repository-verdict'
 import { dayRequirements, dayVerdictSection } from './repository-day'
@@ -150,10 +151,14 @@ type RepositoryData =
 
 function releaseHistory(entries: ReleaseSummary[], repository: string) {
   return entries.length > 0
-    ? html`${releaseTable(entries.slice(0, visibleRows), 'Release history')}
+    ? html`${releaseHistoryTable(entries.slice(0, visibleRows))}
       ${
         entries.length > visibleRows
-          ? seeAll('All releases of this repository', '/releases', repository)
+          ? seeAll(
+              'All releases of this repository',
+              evidencePath('releases'),
+              repository,
+            )
           : nothing
       }`
     : undefined

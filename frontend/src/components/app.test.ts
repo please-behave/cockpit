@@ -189,7 +189,7 @@ test('updates the header links for direct routes, link clicks, and history trave
   for (const [path, expected] of [
     ['/repositories/org/repo', ['/repositories']],
     ['/repositories/detail?repository=org%2Frepo', ['/repositories']],
-    ['/releases/repository?repository=org%2Frepo', ['/repositories']],
+    ['/releases/repository?repository=org%2Frepo', ['/evidence']],
     ['/policies', ['/policies']],
     ['/policies/org', ['/policies']],
     ['/rules', ['/rules']],
@@ -606,8 +606,13 @@ test.each([
       '.toolbar > nav[aria-label="Evidence"]:first-child',
     )!
     const links = [...nav.querySelectorAll('a')]
+    // The Releases tab writes the default scope once it has read the overview.
+    const unscoped = (href: string | null) => href?.replace(/[?&]mine=0$/u, '')
     expect(
-      links.map((link) => [link.textContent, link.getAttribute('href')]),
+      links.map((link) => [
+        link.textContent,
+        unscoped(link.getAttribute('href')),
+      ]),
     ).toEqual([
       ['Runs', '/evidence'],
       ['Releases', '/evidence?tab=releases'],
@@ -616,10 +621,12 @@ test.each([
     expect(
       links
         .filter((link) => link.getAttribute('aria-current') === 'page')
-        .map((link) => link.getAttribute('href')),
+        .map((link) => unscoped(link.getAttribute('href'))),
     ).toEqual([current])
 
-    const next = links.find((link) => link.getAttribute('href') !== current)!
+    const next = links.find(
+      (link) => unscoped(link.getAttribute('href')) !== current,
+    )!
     next.focus()
     expect(shell.shadowRoot!.activeElement).toBe(next)
     next.click()

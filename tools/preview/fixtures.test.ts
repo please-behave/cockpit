@@ -937,10 +937,24 @@ test('serves Rule Set histories with valid member links, including a historical 
   expect(baseline[1]!.knowledge?.admission).toHaveLength(2)
 })
 
+/** The ledger read of a Releases tab address: the tab sends reported-by as sender and the check as evidence. */
+function ledgerReleaseQuery(target: string) {
+  const ledgerKeys = new Map([
+    ['reported-by', 'sender'],
+    ['check', 'evidence'],
+  ])
+  const params = new URLSearchParams()
+  for (const [key, value] of new URL(target, 'http://preview.invalid')
+    .searchParams) {
+    if (key !== 'tab') {
+      params.append(ledgerKeys.get(key) ?? key, value)
+    }
+  }
+  return params
+}
+
 test('filters latest releases before the page limit and keeps latest selection', () => {
-  const params = new URLSearchParams(
-    new URL(reviewTargets.releaseFilters, 'http://preview.invalid').search,
-  )
+  const params = ledgerReleaseQuery(reviewTargets.releaseFilters)
   params.set('limit', '1')
   const readPage = () =>
     body<ReleaseSummary[]>(`${fixtureTargets.releases}?${params}`)
@@ -958,12 +972,10 @@ test('filters latest releases before the page limit and keeps latest selection',
       evidence: { overall: 'FAIL' },
     },
   ])
-  const noMatch = new URL(
-    reviewTargets.releasesNoMatch,
-    'http://preview.invalid',
-  )
   expect(
-    body<ReleaseSummary[]>(`${fixtureTargets.releases}${noMatch.search}`),
+    body<ReleaseSummary[]>(
+      `${fixtureTargets.releases}?${ledgerReleaseQuery(reviewTargets.releasesNoMatch)}`,
+    ),
   ).toEqual([])
 
   const olderEvidence = new URLSearchParams({
