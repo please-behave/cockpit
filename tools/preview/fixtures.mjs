@@ -444,7 +444,6 @@ export const reviewTargets = {
   repositoryHooks: `?${new URLSearchParams({ repository: 'github.com/acme/widget' })}`,
   repositoryPoints: `?${new URLSearchParams({ repository: pointRepository })}`,
   repositoryLong: `?${new URLSearchParams({ repository: `github.com/${longOwner}/${longName}` })}`,
-  repositoryOtherHost: `?${new URLSearchParams({ repository: 'gitlab.com/acme/elsewhere' })}`,
   repositorySomeSections: `?${new URLSearchParams({ repository: 'github.com/acme/missing-evidence' })}`,
   repositoryLenient: `?${new URLSearchParams({ repository: 'github.com/acme/stale-sync' })}`,
   repositoryException: `?${new URLSearchParams({ repository: 'github.com/acme/lenient-overdue' })}`,

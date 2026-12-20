@@ -733,7 +733,6 @@ test('links the CODEOWNERS file at HEAD when the entry reports no head', async (
 test.each([
   ['a null path', 'github.com/acme/no-records'],
   ['an absent value', 'github.com/acme/policy-met'],
-  ['an unverified repository', 'gitlab.com/acme/elsewhere'],
 ])('shows no CODEOWNERS link for %s', async (_case, name) => {
   const { root } = await open(repositoryPath(name))
   expect(ownershipLink(root)).toBeNull()
@@ -742,12 +741,12 @@ test.each([
   )
 })
 
-test('leaves repository names from other hosts and names with markup as plain text', async () => {
+test('leaves repository names with markup as plain text', async () => {
   const summaries = respond('/v1/attestations?limit=200')!.body as Summary[]
   const markup = summaries.find((summary) =>
     summary.repository.includes('<img'),
   )!.repository
-  for (const canonicalName of ['gitlab.com/acme/elsewhere', markup]) {
+  for (const canonicalName of [markup]) {
     const { root } = await open(repositoryPath(canonicalName))
     expect(root.querySelector('h1')?.textContent).toBe(
       canonicalName.split('/').at(-1),

@@ -90,7 +90,14 @@ description: >-
   registered today; names of people are left out unless asked for.
   Names: without names=1 no person is named on the page or in its export.
   The control "Include names" sets names=1; then section 6 shows who set each
-  exemption and the head says that the statement contains names. Print and
+  exemption and the head says that the statement contains names. Archived
+  repositories: every report read of the statement leaves out the
+  repositories archived today, and a sentence under the head says "Repositories
+  archived today are left out." The control "Include archived repositories"
+  beside "Include names" sets archived=1, off by default; then the reads ask
+  for include_archived=true and the sentence says "Repositories archived today
+  are included." A repository that is no longer archived counts again with its
+  whole recorded history. Print and
   export follow REQ-0058 and REQ-0057. "Export for a period" on the
   Overview, the repository page and the policies page opens the statement
   for the scope of that page and the last 90 days. Stored text is escaped

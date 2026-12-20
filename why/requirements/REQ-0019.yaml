@@ -10,7 +10,9 @@ description: >-
   hook coverage report of CON-0024, and for Classes the policy summary of
   CON-0021, each through the cache of REQ-0066 and each loading, failing and
   empty on its own; and it counts only the repositories of the scope of REQ-0062 that are not
-  archived, each in the state of REQ-0065. Without mine in the address it
+  archived, each in the state of REQ-0065. Its report reads leave out the
+  repositories archived today too, so the verdict, the tiles, the trend and
+  What changed count the same repositories for today. Without mine in the address it
   derives the default scope from viewer_administers_owner and viewer_permission
   of the overview (REQ-0062). The blocks follow in this order.
 

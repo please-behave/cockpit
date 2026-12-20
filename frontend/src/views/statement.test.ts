@@ -666,7 +666,7 @@ test('names who set an exemption only with names=1, and then says so in the head
     expect(pageText(without.root)).not.toContain(name)
   }
   expect(textOf(without.root.querySelector('#verdict'))).not.toContain('names')
-  const toggle = without.root.querySelector<HTMLInputElement>('.names input')!
+  const toggle = without.root.querySelector<HTMLInputElement>('.option input')!
   expect(toggle.checked).toBe(false)
   toggle.click()
   await vi.waitFor(() =>
@@ -681,6 +681,65 @@ test('names who set an exemption only with names=1, and then says so in the head
   expect(pageText(named.root)).toContain(names[0]!.replace(/\s+/gu, ' '))
   expect(named.root.querySelector('#exemptions img')).toBeNull()
 })
+
+// @verifies REQ-0079.
+test('leaves repositories archived today out by default and includes them with archived=1, saying which', async () => {
+  const archived = (
+    respond('/v1/repositories/overview?include_archived=true')!
+      .body as RepositoryOverview
+  ).repositories.find((entry) => entry.archived)!.repository
+  const without = await open('/statement?org=acme&mine=0')
+  await settled(without.root)
+  expect(textOf(without.root.querySelector('#archived-note'))).toBe(
+    'Repositories archived today are left out.',
+  )
+  for (const path of ['/v1/reports/compliance', '/v1/reports/violations']) {
+    expect(
+      reads(without.fetch, path)[0]!.searchParams.has('include_archived'),
+    ).toBe(false)
+  }
+  expect(await namedInTables(without.root, archived)).toBe(false)
+  const [, toggle] =
+    without.root.querySelectorAll<HTMLInputElement>('.option input')
+  expect(textOf(toggle!.closest('label'))).toBe('Include archived repositories')
+  expect(toggle!.checked).toBe(false)
+  toggle!.click()
+  await vi.waitFor(() =>
+    expect(new URLSearchParams(window.location.search).get('archived')).toBe(
+      '1',
+    ),
+  )
+  document.body.replaceChildren()
+  const included = await open('/statement?org=acme&mine=0&archived=1')
+  await settled(included.root)
+  expect(textOf(included.root.querySelector('#archived-note'))).toBe(
+    'Repositories archived today are included.',
+  )
+  for (const path of [
+    '/v1/reports/compliance',
+    '/v1/reports/violations',
+    '/v1/reports/exemptions',
+    '/v1/reports/rule-effectiveness',
+    '/v1/reports/releases',
+  ]) {
+    expect(
+      reads(included.fetch, path)[0]!.searchParams.get('include_archived'),
+      path,
+    ).toBe('true')
+  }
+  expect(await namedInTables(included.root, archived)).toBe(true)
+})
+
+/** Whether a table of the page links the repository. */
+async function namedInTables(root: ShadowRoot, name: string) {
+  const tables = [...root.querySelectorAll<DataTable>('pb-data-table')]
+  await Promise.all(tables.map((table) => table.updateComplete))
+  return tables.some(
+    (table) =>
+      table.shadowRoot!.querySelector(`a[aria-label="${CSS.escape(name)}"]`) !==
+      null,
+  )
+}
 
 test('lists the repositories that could not be judged by reason today, and only their number for an earlier day', async () => {
   const current = await open('/statement?org=acme&mine=0')

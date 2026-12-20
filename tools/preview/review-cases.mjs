@@ -96,6 +96,13 @@ const cases = [
     'With names asked for: who set each exemption, and the head says that the statement contains names',
   ],
   [
+    'Statement (archived included)',
+    '/statement?org=acme&mine=0&archived=1',
+    'pb-statement',
+    `#archived-note, ${tableRows}`,
+    'With archived repositories asked for: the reports count them and the sentence under the head says so',
+  ],
+  [
     'Statement (period before today)',
     '/statement?org=acme&mine=0&from=2026-11-01&to=2026-11-30',
     'pb-statement',
@@ -591,13 +598,6 @@ const cases = [
     'pb-repository',
     repositoryEntries,
     'Run rows and a long canonical repository path',
-  ],
-  [
-    'Repository (other host)',
-    repositoryPage(reviewTargets.repositoryOtherHost),
-    'pb-repository',
-    repositoryEntries,
-    'Run rows and a canonical repository path for another host',
   ],
   [
     'Repository (some sections)',

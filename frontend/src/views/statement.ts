@@ -220,7 +220,7 @@ export class StatementView extends CockpitView<StatementData> {
           gap: var(--space-2) var(--space-3);
         }
         label { display: grid; gap: var(--space-1); }
-        label.names {
+        label.option {
           display: inline-flex;
           align-items: center;
           gap: var(--space-1);
@@ -273,11 +273,15 @@ export class StatementView extends CockpitView<StatementData> {
     const known = this.readable()
     const query = known?.query
     const { from, to } = known?.period ?? { from: '', to: '' }
-    const key = query && `${query} ${from} ${to}`
+    const archived = this.flag('archived')
+    const key = query && `${query} ${from} ${to} ${archived}`
     const params = () => {
       const result = new URLSearchParams(query)
       result.set('from', from)
       result.set('to', to)
+      if (archived) {
+        result.set('include_archived', 'true')
+      }
       return result
     }
     this.compliance.follow(key, (signal) =>
@@ -378,12 +382,21 @@ export class StatementView extends CockpitView<StatementData> {
         <p id="verdict">This statement covers ${scopeWords(scope, data.entries)}
           from ${reportDateMarkup(period.from)} to ${reportDateMarkup(period.to)}${this.coverage()}.
           Produced <pb-time long value=${data.produced}></pb-time>.${
-            this.names ? ' This statement contains names of people.' : nothing
+            this.flag('names')
+              ? ' This statement contains names of people.'
+              : nothing
           }</p>
+        <p id="archived-note">${
+          this.flag('archived')
+            ? 'Repositories archived today are included.'
+            : 'Repositories archived today are left out.'
+        }</p>
         ${this.periodForm(period)}
         <div class="actions">
-          <label class="names"><input type="checkbox" .checked=${this.names}
-            @change=${this.toggleNames}> Include names</label>
+          <label class="option"><input type="checkbox" .checked=${this.flag('names')}
+            @change=${() => this.toggle('names')}> Include names</label>
+          <label class="option"><input type="checkbox" .checked=${this.flag('archived')}
+            @change=${() => this.toggle('archived')}> Include archived repositories</label>
           <button type="button" @click=${() => window.print()}>Print</button>
           <button type="button" @click=${() => this.export(data, scope)}>Export JSON</button>
         </div>
@@ -463,7 +476,7 @@ export class StatementView extends CockpitView<StatementData> {
       ${frame(
         sections.exemptions,
         this.reportBody(selection, this.exemptions, 'exemptions', (value) =>
-          exemptionsContent(value, period, this.names),
+          exemptionsContent(value, period, this.flag('names')),
         ),
       )}
       ${frame(
@@ -485,17 +498,17 @@ export class StatementView extends CockpitView<StatementData> {
     `
   }
 
-  /** Whether the address asks for the names of people. */
-  private get names() {
-    return new URLSearchParams(window.location.search).get('names') === '1'
+  /** Whether the address asks for the names of people (`names`) or for archived repositories (`archived`). */
+  private flag(name: 'names' | 'archived') {
+    return new URLSearchParams(window.location.search).get(name) === '1'
   }
 
-  private readonly toggleNames = () => {
+  private toggle(name: 'names' | 'archived') {
     const params = new URLSearchParams(window.location.search)
-    if (this.names) {
-      params.delete('names')
+    if (this.flag(name)) {
+      params.delete(name)
     } else {
-      params.set('names', '1')
+      params.set(name, '1')
     }
     dispatchAddressChange(this, `?${params}`)
   }
@@ -524,7 +537,7 @@ export class StatementView extends CockpitView<StatementData> {
           words: scopeWords(scope, data.entries),
           period: data.period,
           produced: data.produced,
-          names: this.names,
+          names: this.flag('names'),
         },
       ),
       this.ownerDocument,

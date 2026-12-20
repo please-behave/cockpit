@@ -1375,7 +1375,7 @@ test('serves all current deployment states and continues from the last event ID'
   expect(respond(`${path}?before=0`)?.status).toBe(400)
 })
 
-test('serves a single organization across platforms for the overview preview', () => {
+test('serves a single organization for the overview preview', () => {
   const { repositories } = body<RepositoryOverview>(
     fixtureTargets.repositoryOverview +
       '?preview=dashboard-single-organization',
@@ -1383,9 +1383,6 @@ test('serves a single organization across platforms for the overview preview', (
   expect(
     new Set(repositories.map((entry) => entry.repository.split('/').at(-2))),
   ).toEqual(new Set(['acme']))
-  expect(new Set(repositories.map((entry) => entry.platform))).toEqual(
-    new Set(['github', null]),
-  )
 })
 
 test('serves populated overview fixtures for fresh, stale and missing syncs', () => {
@@ -1433,10 +1430,8 @@ test('serves repository health, evidence and covering syncs in the client shape'
       (entry) => entry.state === 'unknown' && entry.heartbeat_completed_at,
     ),
   ).toBe(true)
-  expect(repositories.find((entry) => !entry.managed)).toMatchObject({
-    platform: null,
-    state: 'unknown',
-  })
+  // The ledger's inventory gives every entry its platform.
+  expect(repositories.every((entry) => entry.platform !== null)).toBe(true)
   expect(
     repositories.find((entry) => entry.state === 'never_integrated')
       ?.latest_check,
@@ -1954,11 +1949,7 @@ test('counts on the last day of the compliance report the states the overview sh
       if (!(selection && 'query' in selection)) {
         continue
       }
-      // An owner query covers only entries of a known platform; the overview also counts the others.
-      const covered = entries.filter(
-        (entry) =>
-          inScope(entry, scope) && (org === undefined || entry.platform),
-      )
+      const covered = entries.filter((entry) => inScope(entry, scope))
       const report = body<ComplianceReport>(
         `/v1/reports/compliance?${selection.query}&from=${today}&to=${today}`,
       )
@@ -1983,6 +1974,34 @@ test('counts on the last day of the compliance report the states the overview sh
     }
   }
   expect(compared).toBeGreaterThan(4)
+})
+
+// @verifies REQ-0079.
+test('leaves repositories archived today out of the reports unless include_archived is true', () => {
+  const archived = body<RepositoryOverview>(
+    `${fixtureTargets.repositoryOverview}?include_archived=true`,
+  ).repositories.find((entry) => entry.archived)!
+  const today = dateBefore(0)
+  const compliance = (extra: Record<string, string>) =>
+    respond(
+      `/v1/reports/compliance?${new URLSearchParams({ ...reportOwner, from: dateBefore(7), to: today, ...extra })}`,
+    )!
+  const without = compliance({}).body as ComplianceReport
+  const withArchived = compliance({ include_archived: 'true' })
+    .body as ComplianceReport
+  expect(compliance({ include_archived: 'false' }).body).toEqual(without)
+  expect(compliance({ include_archived: 'yes' }).status).toBe(400)
+  expect(withArchived.repositories).toBe(without.repositories + 1)
+  const states = (report: ComplianceReport) =>
+    Object.values(report.days.at(-1)!.states!).reduce((sum, n) => sum + n, 0)
+  // The archived repository has a recorded state on every day of the period.
+  expect(states(withArchived)).toBe(states(without) + 1)
+  const stretches = (extra: Record<string, string>) =>
+    body<ViolationReport>(
+      `/v1/reports/violations?${new URLSearchParams({ ...reportOwner, from: dateBefore(89), to: today, outcomes: 'unmet', ...extra })}`,
+    ).violations.map(({ repository }) => repository)
+  expect(stretches({})).not.toContain(archived.repository)
+  expect(stretches({ include_archived: 'true' })).toContain(archived.repository)
 })
 
 // @verifies REQ-0079.

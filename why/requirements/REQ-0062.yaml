@@ -27,10 +27,8 @@ description: >-
   with all=true for all organizations and all repositories, mine=true for all
   organizations and My repositories, and the platform, host and owner of the
   organization's overview entries for one organization, with mine=true for My
-  repositories. Entries without a platform name no owner. An organization
-  with owners on several hosts reads no report, as the ledger keeps a history
-  per host; one without any owner reads none either and says that nothing is
-  recorded for the scope. The Local checks block of REQ-0019 reads the hook
+  repositories. An organization with owners on several hosts reads no report,
+  as the ledger keeps a history per host. The Local checks block of REQ-0019 reads the hook
   coverage report with the same parameters, and the Classes block the policy
   summary of CON-0021 of each owner of the organization. The repository list
   narrows to one class of an organization with the class filter of REQ-0039,

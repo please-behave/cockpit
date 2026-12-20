@@ -24,7 +24,10 @@ for every visible repository, an owner (`platform`, `host`, `owner`),
 `mine=true` for the viewer's repositories with at least push access, a class
 (`class_source`, `class_path`, `class_ref`, `class_id`) or a custom property
 (`property`, `value`). A selection counts the repositories that belong to it
-today, also for past days. Every read names a period `from` to
+today, also for past days. Every scoped read but the point in time leaves out
+the repositories archived today unless `include_archived=true`; `false` is the
+default, and any other value is refused with the invalid query error. A class
+never selects an archived repository. Every read names a period `from` to
 `to` of calendar dates in UTC, both included, at most 400 days and not after
 today. The rule effectiveness read also takes the parameters `rule_source`,
 `rule_path`, `rule_id`, `rule_version` and `execution_point`, all five or none,

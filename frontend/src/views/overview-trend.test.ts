@@ -250,6 +250,28 @@ test('draws the trend of an organization as the reload of its address does, toda
     last.states!.exempt,
   ])
   expect(again.end).toBe(today())
+  // Repositories archived today are in no report the Overview reads, so it never names one.
+  expect(
+    vi
+      .mocked(report)
+      .mock.calls.some(([, query]) =>
+        new URLSearchParams(query).has('include_archived'),
+      ),
+  ).toBe(false)
+  const archived = (
+    respond(`${fixtureTargets.repositoryOverview}?include_archived=true`)!
+      .body as RepositoryOverview
+  ).repositories.find((entry) => entry.archived)!.repository
+  const view = document.body.lastElementChild as OverviewView
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.textContent).toContain('What changed'),
+  )
+  expect(
+    view.shadowRoot!.querySelector(`a[aria-label="${CSS.escape(archived)}"]`),
+  ).toBeNull()
+  expect(view.shadowRoot!.textContent).not.toContain(
+    archived.split('/').slice(1).join('/'),
+  )
 })
 
 // @verifies REQ-0019.

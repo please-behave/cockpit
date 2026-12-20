@@ -167,7 +167,7 @@ export const repositoryFixtures = [
   ['github.com/acme/no-records', 'never_integrated'],
   ['github.com/acme/never-synced', 'unknown'],
   ['github.com/acme/stale-sync', 'unknown', 'PASS'],
-  ['gitlab.com/acme/elsewhere', 'unknown', 'PASS'],
+  ['github.com/acme/without-commit', 'unknown', 'PASS'],
   ['github.com/acme/gadget', 'current', 'ERROR'],
   [
     latest.find((summary) =>
@@ -200,7 +200,11 @@ function heartbeatSync(repository, managed, state) {
   if (repository.endsWith('/stale-sync')) {
     return new Date(overviewNow - 2 * 86_400_000).toISOString()
   }
-  if (repository.endsWith('/never-synced') || !managed) {
+  if (
+    repository.endsWith('/never-synced') ||
+    repository.endsWith('/without-commit') ||
+    !managed
+  ) {
     return null
   }
   return state === 'pending' ? oldestSync : syncTime
@@ -444,10 +448,8 @@ export const dashboardOverviews = {
   },
   'dashboard-single-organization': {
     ...repositoryOverview,
-    repositories: repositoryOverview.repositories.filter(
-      (entry) =>
-        entry.repository.startsWith('github.com/acme/') ||
-        entry.repository.startsWith('gitlab.com/acme/'),
+    repositories: repositoryOverview.repositories.filter((entry) =>
+      entry.repository.startsWith('github.com/acme/'),
     ),
   },
   'dashboard-unsynced': {
@@ -488,7 +490,14 @@ export const dashboardOverviews = {
 
 // The organizations list of /policies: several with one name on two hosts, exactly one, and none,
 // each beside an entry without a platform, which names no organization.
-const withoutPlatform = (entry) => entry.platform === null
+/**
+ * An entry without a platform: the ledger's inventory gives every entry one, but its schema allows
+ * null, so the organization views keep their guard and these variants test it.
+ */
+const platformlessEntry = repositoryEntry(
+  ['gitlab.com/acme/elsewhere', 'unknown', 'PASS'],
+  repositoryFixtures.length + 1,
+)
 export const organizationOverviews = {
   'organizations-several': {
     ...repositoryOverview,
@@ -498,18 +507,20 @@ export const organizationOverviews = {
         ['github.example.com/acme/service', 'current', 'PASS'],
         repositoryFixtures.length,
       ),
+      platformlessEntry,
     ],
   },
   'organizations-one': {
     ...repositoryOverview,
-    repositories: repositoryOverview.repositories.filter(
-      (entry) =>
-        entry.repository.startsWith('github.com/acme/') ||
-        withoutPlatform(entry),
-    ),
+    repositories: [
+      ...repositoryOverview.repositories.filter((entry) =>
+        entry.repository.startsWith('github.com/acme/'),
+      ),
+      platformlessEntry,
+    ],
   },
   'organizations-none': {
     ...repositoryOverview,
-    repositories: repositoryOverview.repositories.filter(withoutPlatform),
+    repositories: [platformlessEntry],
   },
 }

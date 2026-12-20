@@ -8,7 +8,12 @@ import {
   verdictOf,
 } from './releases.mjs'
 import { createHookReports } from './report-hooks.mjs'
-import { repositoryOverview } from './repositories.mjs'
+import { archivedRepository } from './repositories.mjs'
+import {
+  mineRepositories,
+  overviewEntries,
+  ownerRepositories,
+} from './overview-scopes.mjs'
 import {
   createStateChanges,
   dayState,
@@ -132,27 +137,6 @@ export const propertyHolders = (name, value) =>
     ? acmeRepositories.slice(0, 3)
     : []
 
-/**
- * The repositories the ledger reports on for the scopes of the overview, all, mine and an owner:
- * exactly those of the repository overview, so that today's day of a report agrees with it.
- */
-const overviewEntries = repositoryOverview.repositories.filter(
-  (entry) => !entry.archived,
-)
-/** The viewer's own repositories: at least push access, as the cockpit's `mine` filter reads it. */
-const mineRepositories = overviewEntries
-  .filter((entry) =>
-    ['push', 'maintain', 'admin'].includes(entry.viewer_permission),
-  )
-  .map((entry) => entry.repository)
-const ownerRepositories = ({ platform, host, owner }) =>
-  overviewEntries
-    .filter(
-      (entry) =>
-        entry.platform === platform &&
-        entry.repository.startsWith(`${host}/${owner}/`),
-    )
-    .map((entry) => entry.repository)
 /** An owner whose history began five days ago, too young for the overview trend to draw. */
 export const youngOwner = {
   platform: 'github',
@@ -163,13 +147,13 @@ const youngRepositories = ['github.com/unpolicied/service']
 const youngDaysAgo = 5
 
 /** The repositories of an attribute selection, the filters combined with AND. */
-function selectedRepositories(values) {
-  let repositories = overviewEntries.map((entry) => entry.repository)
+function selectedRepositories(values, archived) {
+  let repositories = overviewEntries(archived).map((entry) => entry.repository)
   if (values.all !== undefined) {
     return repositories
   }
   if (values.owner !== undefined) {
-    repositories = ownerRepositories(values)
+    repositories = ownerRepositories(values, archived)
   }
   if (values.class_id !== undefined) {
     const members = acmeRepositories.slice(
@@ -193,7 +177,9 @@ function selectedRepositories(values) {
   }
   return values.mine === undefined
     ? repositories
-    : repositories.filter((repository) => mineRepositories.includes(repository))
+    : repositories.filter((repository) =>
+        mineRepositories(archived).has(repository),
+      )
 }
 
 const matches = (values, fixture) =>
@@ -218,17 +204,24 @@ function reportScope(params, periodKeys) {
       (key) => params.has(key) && params.get(key) !== 'true',
     ) ||
     keys.length !== new Set(keys).size ||
-    keys.some((key) => !named.flat().includes(key) && !periodKeys.includes(key))
+    keys.some(
+      (key) =>
+        !named.flat().includes(key) &&
+        !periodKeys.includes(key) &&
+        key !== 'include_archived',
+    ) ||
+    !['true', 'false', null].includes(params.get('include_archived'))
   ) {
     return
   }
+  const archived = params.get('include_archived') === 'true'
   const values = Object.fromEntries(
     named.flat().map((key) => [key, params.get(key)]),
   )
   const [group] = named
   if (objects.length === 0) {
     return {
-      repositories: selectedRepositories(values),
+      repositories: selectedRepositories(values, archived),
       wide: values.all !== undefined,
     }
   }
@@ -553,6 +546,7 @@ const acmeOtherUnmet = [
   ['github.com/acme/stale-sync', releaseSet, 'no_evidence', 6, null, null],
   ['github.com/acme/policy-waived', securitySet, 'no_evidence', 27, 21, 'met'],
   ['github.com/acme/widget', securitySet, 'outdated', 8, null, null],
+  [archivedRepository, reportRuleSet, 'missing', 20, 12, 'met'],
 ].map(([repository, set, outcome, startDays, endDays, next]) => ({
   ...violation(repository, set, startDays, endDays),
   outcome,
@@ -896,7 +890,8 @@ function ruleFailures(params) {
   ) {
     return code(400, 'invalid_query')
   }
-  const scope = { repositories: selectedRepositories({ all: 'true' }) }
+  // The rule failures count every visible repository, archived ones included.
+  const scope = { repositories: selectedRepositories({ all: 'true' }, true) }
   return json(200, hookReports.ruleFailures(scope, period, params))
 }
 
