@@ -26,6 +26,7 @@ import {
   stateCounts,
 } from '../repository-state'
 import { inScope } from '../scope'
+import { runPath } from './evidence-address'
 import { requiredOn } from './release-requirements'
 import { routeFor } from './router'
 import type { StatementView } from './statement'
@@ -391,6 +392,14 @@ test('lists what was required of one repository at the end of the period and eve
   expect(tableIn(root, '#required').rows).toHaveLength(
     requiredOn(pointInTime).length,
   )
+  const run = root.querySelector('#required .deciding-run')!
+  if (pointInTime.check) {
+    expect(
+      run.querySelector<HTMLElement & { href: string }>('pb-time')?.href,
+    ).toBe(runPath(pointInTime.check.id))
+  } else {
+    expect(textOf(run)).toMatch(/^No CI run had been recorded by the end of/u)
+  }
   const [violations] = reads(fetch, '/v1/reports/violations')
   expect(violations!.searchParams.get('outcomes')).toBe('all')
   const data = respond(`/v1/reports/violations?${violations!.searchParams}`)!

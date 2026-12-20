@@ -1,7 +1,9 @@
-import { html, type TemplateResult } from 'lit'
+import { html, nothing, type TemplateResult } from 'lit'
 import type { PointInTimeReport } from '../api/client'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
+import '../components/pb-commit-link'
 import '../components/pb-data-table'
+import '../components/pb-time'
 import { reportDateMarkup } from '../components/pb-date'
 import { versionedName } from '../components/pb-rule-set-chip'
 import { scoped } from '../scope'
@@ -9,6 +11,7 @@ import { countLabel } from './report-format'
 import { checkingLabels, outcomeLabels } from './repository-history'
 import { classification } from './repository-policy'
 import { policyRepository } from './policy-source'
+import { runPath } from './evidence-address'
 import { ruleSetPath } from './router'
 
 type DaySet = PointInTimeReport['sets'][number]
@@ -88,17 +91,37 @@ export function dayVerdictSection(report: PointInTimeReport): TemplateResult {
   return html`<section class="verdict" aria-label="State on that day">
     <p id="verdict">${dayVerdict(report)}</p>
     <p id="facts">${dayMonitoring(report)}</p>
-    <p class="definition muted">The version in use on that day and the run it rested on
-      are not recorded.</p>
+    <p class="definition muted">The version in use on that day is not recorded.</p>
   </section>`
 }
 
-export function dayRequirements(report: PointInTimeReport): TemplateResult {
+/** The CI run in force at the end of a day, linked to its run and commit, as the report names it. */
+export function runInForce(
+  repository: string,
+  report: PointInTimeReport,
+  day: TemplateResult | string,
+) {
+  const { check } = report
+  if (check === undefined) {
+    return nothing
+  }
+  if (check === null) {
+    return html`<p class="deciding-run">No CI run had been recorded by the end of ${day}.</p>`
+  }
+  return html`<p class="deciding-run">The CI run in force at the end of ${day}:
+    <pb-time .href=${runPath(check.id)} .value=${check.received_at}></pb-time> of commit
+    <pb-commit-link .repository=${repository} .commit=${check.commit}></pb-commit-link>.</p>`
+}
+
+export function dayRequirements(
+  repository: string,
+  report: PointInTimeReport,
+): TemplateResult {
   return html`${
     report.policies.length > 0
       ? classification(report.policies)
       : html`<p class="muted">No policy applied on that day.</p>`
-  }${
+  }${runInForce(repository, report, 'that day')}${
     report.sets.length > 0
       ? html`<pb-data-table label="Requirements on that day" name="repository-day-requirements"
           hide-caption .columns=${columns} .rows=${report.sets.map(row)}

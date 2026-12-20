@@ -635,7 +635,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     return html`${dayVerdictSection(day)}<div class="sections">
       <section id="requirements" aria-labelledby="requirements-heading">
         <h2 id="requirements-heading">Requirements</h2>
-        ${dayRequirements(day)}
+        ${dayRequirements(data.repository, day)}
       </section>
       <p id="today-only" class="muted">Checks and delivery are shown for today only.</p>
       ${this.historySection(data)}

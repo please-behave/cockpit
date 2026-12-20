@@ -12,6 +12,7 @@ import {
   createStateChanges,
   dayState,
   unmetOutcomes,
+  withCheckInForce,
 } from './repository-states.mjs'
 import { identity } from './rules.mjs'
 
@@ -957,7 +958,8 @@ export const reportRoutes = new Map([
   ],
   [
     '/v1/reports/point-in-time',
-    ({ searchParams }) => pointInTime(searchParams),
+    ({ searchParams }) =>
+      withCheckInForce(pointInTime(searchParams), searchParams),
   ],
   ['/v1/reports/releases', ({ searchParams }) => releasesReport(searchParams)],
   [
@@ -1023,9 +1025,21 @@ function releasesReport(params) {
   })
 }
 
-/** The repository page with a page history, as of a day: one with outcomes and one before the history. */
+/** The repository page with a page history, as of a day: one with outcomes, one with a CI run in force and one before the history. */
 export const historyDays = {
   recorded: dateIn(-45),
+  // The day after the newest CI run of the repository: the run in force then is an older one.
+  withRun: dateOf(
+    Math.max(
+      ...history
+        .filter(
+          (entry) =>
+            entry.repository === historyRepository &&
+            entry.execution_points.includes('check'),
+        )
+        .map((entry) => Date.parse(entry.received_at)),
+    ) + day,
+  ),
   beforeHistory: dateIn(-pageHistories[historyRepository] - 10),
 }
 

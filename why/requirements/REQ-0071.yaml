@@ -11,9 +11,13 @@ description: >-
   the recorded checking status and the requirements counted by outcome, a
   requirement without a recorded outcome counted as not recorded for this
   day; the monitoring mode and note of that day; the sentence that the
-  version in use and the run it rested on are not recorded; under
-  Requirements the policies in force with their version and the classes the
-  repository belonged to, and one row per required Rule Set with the minimum
+  version in use is not recorded; under Requirements the policies in force
+  with their version and the classes the repository belonged to, then, where
+  today's page names the latest CI run, "The CI run in force at the end of
+  that day:" with its time linked to the run page and its commit linked to
+  the commit page, the check attestation in force that the report names, or
+  "No CI run had been recorded by the end of that day." when it names none;
+  for today the report names the same run as the page without a day; one row per required Rule Set with the minimum
   version, the date its stage took effect, the policy, a waiver with its
   reason and end and the outcome, or "Not recorded for this day". Checks and
   Delivery are replaced by one sentence that they are shown for today only,

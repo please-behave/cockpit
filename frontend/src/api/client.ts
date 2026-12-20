@@ -1048,6 +1048,8 @@ export interface PointInTimeReport {
     step: number | null
   } | null
   monitoring: { mode: 'lenient' | 'ignored'; note: string } | null
+  /** The check attestation in force at the end of the day; null when none had been recorded by then. */
+  check?: RepositoryOverviewEntry['latest_check']
   policies: (PolicyVersion & { classes: string[] })[]
   sets: {
     set: RuleIdentity

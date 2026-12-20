@@ -19,6 +19,7 @@ import type {
   RuleSetCompliance,
   PointSummary,
   ComplianceReport,
+  PointInTimeReport,
   PolicyCompliance,
   StateChangesReport,
   Summary,
@@ -29,6 +30,8 @@ import { periodDays } from '../../frontend/src/charts'
 import {
   chartFixtures,
   fixtureTargets,
+  historyDays,
+  historyRepository,
   pagedHistoryRepository,
   policyOwners,
   reportOwner,
@@ -1924,4 +1927,24 @@ test('names state changes that add up to the difference of the state counts betw
       `/v1/reports/state-changes?${new URLSearchParams({ policy_source: 'x', policy_path: 'y', policy_ref: 'z', from: dateBefore(7), to: dateBefore(0) })}`,
     )?.status,
   ).toBe(400)
+})
+
+// @verifies REQ-0071.
+test('names for today the run the repository overview names as the latest check, and none before the first run', () => {
+  const entries = body<RepositoryOverview>(
+    fixtureTargets.repositoryOverview,
+  ).repositories
+  const today = new Date().toISOString().slice(0, 10)
+  for (const entry of entries.filter(({ archived }) => !archived)) {
+    const report = body<PointInTimeReport>(
+      `/v1/reports/point-in-time?${new URLSearchParams({ repository: entry.repository, date: today })}`,
+    )
+    if (report.history) {
+      expect(report.check).toEqual(entry.latest_check)
+    }
+  }
+  const before = body<PointInTimeReport>(
+    `/v1/reports/point-in-time?${new URLSearchParams({ repository: historyRepository, date: historyDays.recorded })}`,
+  )
+  expect([before.history, before.check]).toEqual([true, null])
 })

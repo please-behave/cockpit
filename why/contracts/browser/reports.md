@@ -37,7 +37,10 @@ Rule Set failed; `all`, allowed only with the `repository` scope, returns the
 intervals of every outcome. Each interval carries its `outcome` and, once it
 ended, the `next_outcome` that followed it, `not_required` when no stage
 required the Rule Set any more; `next_outcome` is null while the interval is
-open. The point in time takes `repository` and `date`. The releases read takes
+open. The point in time takes `repository` and `date`; its `check` names the
+check attestation in force at the end of the day (`id`, `commit`, `overall`,
+`received_at`), the one the repository overview would have named as
+`latest_check` then, or `null` when none had been recorded by then. The releases read takes
 the scope and period of the compliance read, but no policy or Rule Set
 scope, and lists the releases received in the period newest first, at most
 500, with `total` stating how many there are; each entry has the release

@@ -31,9 +31,12 @@ description: >-
   fell or stayed. For a period that ends today the last day equals the
   Overview.
   2 What was required: for one repository, the policies it was bound to with
-  their versions and classes and the required Rule Sets with their minimum
-  version, policy and the date they are required since, from its point in
-  time report at the end of the period (CON-0027); for a set, one part per
+  their versions and classes, the CI run in force at the end of the period
+  with its time and commit linked as on the repository page as of a day
+  (REQ-0071), or that none had been recorded by then, and the required Rule
+  Sets with their minimum version, policy and the date they are required
+  since, from its point in time report at the end of the period (CON-0027);
+  for a set, one part per
   organization of the repositories in scope, each with the bound policies and
   their versions and the requirements in force with the date of their stage,
   from the policy summary (CON-0021). The ledger serves the policies of an

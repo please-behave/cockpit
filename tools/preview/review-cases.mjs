@@ -635,6 +635,13 @@ const cases = [
     'The bar naming the day, the verdict of that day with its lenient monitoring, the policies and required Rule Sets with their outcomes, the today-only sentence and the timeline with the day marked',
   ],
   [
+    'Repository (as of a day with a CI run)',
+    `${repositoryPage(`?${new URLSearchParams({ repository: historyRepository })}`)}?${new URLSearchParams({ on: historyDays.withRun })}`,
+    'pb-repository',
+    '#verdict, .deciding-run, tbody > tr:has(td)',
+    'A past day after an older CI run: the run in force then with its time and commit, linked',
+  ],
+  [
     'Repository (day before the history)',
     `${repositoryPage(`?${new URLSearchParams({ repository: historyRepository })}`)}?${new URLSearchParams({ on: historyDays.beforeHistory })}`,
     'pb-repository',

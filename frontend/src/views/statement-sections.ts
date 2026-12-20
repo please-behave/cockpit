@@ -22,6 +22,7 @@ import {
 import { scoped } from '../scope'
 import { type TrendMarker, trendContent } from './overview-trend'
 import { requiredOn } from './release-requirements'
+import { runInForce } from './repository-day'
 import { dayOf, durationOf, reportDateText } from './report-format'
 import type { Period } from './calendar-period'
 import { outcomeLabels } from './repository-history'
@@ -234,6 +235,7 @@ function repositoryRequired(
                 }`,
             )}.`
       }</p>
+    ${runInForce(repository, report, reportDateMarkup(period.to))}
     ${
       rows.length > 0
         ? html`<pb-data-table label="Requirements" hide-caption name="statement-required-repository"

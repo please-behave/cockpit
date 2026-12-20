@@ -18,6 +18,7 @@ import type { IntervalTimeline } from '../components/pb-interval-timeline'
 import type { PeriodControl } from '../components/pb-period-control'
 import { periods } from '../period'
 import { todayUtc } from './calendar-period'
+import { runPath } from './evidence-address'
 import type { RepositoryView } from './repository'
 import { repositoryPath } from './router'
 
@@ -238,7 +239,13 @@ test('shows a past day: bar, verdict, policies, Rule Sets, monitoring and the ma
   expect(text(root.querySelector('#facts'))).toBe(
     `Monitoring: Lenient: ${report.monitoring!.note}`,
   )
-  expect(text(root.querySelector('.verdict'))).toContain('are not recorded')
+  expect(text(root.querySelector('.verdict'))).toContain(
+    'The version in use on that day is not recorded.',
+  )
+  expect(report.check).toBeNull()
+  expect(text(root.querySelector('#requirements .deciding-run'))).toBe(
+    'No CI run had been recorded by the end of that day.',
+  )
   expect(text(root.querySelector('.classification'))).toContain(
     `version ${report.policies[0]!.version}`,
   )
@@ -254,6 +261,36 @@ test('shows a past day: bar, verdict, policies, Rule Sets, monitoring and the ma
   const chart = await timeline(root)
   expect(chart.marked).toBe(day)
   expect(chart.start <= day).toBe(true)
+})
+
+test('names the CI run in force at the end of a past day, linked to its run and commit', async () => {
+  const day = historyDays.withRun
+  const report = respond(
+    `/v1/reports/point-in-time?${new URLSearchParams({ repository: historyRepository, date: day })}`,
+  )!.body as PointInTimeReport
+  const check = report.check!
+  expect(check.received_at.slice(0, 10) < day).toBe(true)
+  const { view } = await open(`${page}?on=${day}`)
+  const root = view().shadowRoot!
+  const run = root.querySelector('#requirements .deciding-run')!
+  // The time and the commit render in their own shadow roots.
+  expect(text(run)).toBe(
+    'The CI run in force at the end of that day: of commit .',
+  )
+  const time = run.querySelector<HTMLElement & { href: string; value: string }>(
+    'pb-time',
+  )!
+  expect([time.href, time.value]).toEqual([
+    runPath(check.id),
+    check.received_at,
+  ])
+  const commit = run.querySelector<
+    HTMLElement & { commit: string; repository: string }
+  >('pb-commit-link')!
+  expect([commit.repository, commit.commit]).toEqual([
+    historyRepository,
+    check.commit,
+  ])
 })
 
 test('says when a past day recorded no outcome for a Rule Set', async () => {

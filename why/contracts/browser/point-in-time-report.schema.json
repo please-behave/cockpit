@@ -98,6 +98,17 @@
         }
       ]
     },
+    "check": {
+      "description": "The check attestation in force at the end of the day, null when none had been recorded by then; optional in the ledger's schema.",
+      "anyOf": [
+        {
+          "$ref": "repository-overview.schema.json#/$defs/check"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "policies": {
       "type": "array",
       "items": {
