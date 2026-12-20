@@ -51,6 +51,13 @@ description: >-
   required for one release and not for the other, read from the point in
   time report of the previous release day, or one sentence that they are
   the same or that no earlier release is recorded.
+  Whether a CI run is recorded comes from the evidence of the release read
+  alone; the commit read adds only the runs and the results of that run. When
+  the release names a CI run that the commit read does not return, because it
+  failed or because the run is older than the newest runs it returns, the trust
+  line reads "results not read" and Evidence says that the ledger records that
+  run with its result and why its results are not shown, never that no run is
+  recorded.
   Evidence: the runs of the commit, each linked to the run page of REQ-0010
   with its checkpoint and result; for the CI run of the release the number
   of deterministic checks and of reviews judged by a model and the

@@ -221,6 +221,50 @@ test('states who reported the release, how it was authenticated and how many res
   expect(keyed.querySelector('img')).toBeNull()
 })
 
+// @verifies REQ-0032.
+test('states that a CI run is recorded whenever the release evidence names one, also when the commit read leaves it out', async () => {
+  const releases = respond('/v1/releases/latest?limit=100')!.body as {
+    repository: string
+    version: string
+    commit: string
+    evidence: unknown
+  }[]
+  const withEvidence = releases.filter((entry) => entry.evidence !== null)
+  const beyond = withEvidence.find((entry) => {
+    const detail = detailOf(entry.version, entry.repository)
+    const runs = respond(
+      `/v1/commits/detail?${new URLSearchParams({ repository: entry.repository, commit: entry.commit })}`,
+    )!.body as { id: string }[]
+    return !runs.some(({ id }) => id === detail.evidence!.id)
+  })!
+  const root = await open(releasePath(beyond.repository, beyond.version))
+  const evidence = textOf(
+    root.querySelector('section[aria-labelledby="evidence"]'),
+  )
+  expect(textOf(root.querySelector('#trust'))).toContain('results not read')
+  expect(evidence).toContain(
+    'The ledger records a CI run as the evidence of this release, with the result . It is not among the 100 runs of this commit that the ledger returns',
+  )
+  const pills = root.querySelectorAll<HTMLElement & { status: string }>(
+    'section[aria-labelledby="evidence"] > p pb-status-pill',
+  )
+  expect([...pills].map(({ status }) => status)).toEqual([
+    detailOf(beyond.version, beyond.repository).evidence!.overall,
+  ])
+  expect(evidence).not.toContain('No run is recorded')
+
+  document.body.replaceChildren()
+  const unread = await open(releasePath(repository, '2.0'), {
+    '/v1/commits/detail': new Error('unavailable'),
+  })
+  expect(textOf(unread.querySelector('#trust'))).toContain('results not read')
+  expect(
+    textOf(unread.querySelector('section[aria-labelledby="evidence"]')),
+  ).toContain(
+    'The runs of this commit could not be read. The ledger records a CI run as the evidence of this release, with the result . Its results could not be read.',
+  )
+})
+
 test('names when it was released, its commit, where it runs and the previous release', async () => {
   const root = await open(releasePath(repository, '2.0'))
   const strip = root.querySelector<FactStrip>('pb-fact-strip')!

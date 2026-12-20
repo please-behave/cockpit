@@ -475,6 +475,9 @@ for (const [attestation, entry] of [
 export const deliveredCommitId = `${sha('c').slice(0, -2)}01`
 export const localOnlyCommitId = sha('9')
 export const busyCommitId = sha('8')
+// A release commit whose CI run is older than the newest runs that the commit read returns.
+export const crowdedReleaseRepository = 'github.com/acme/crowded-release'
+export const crowdedCommitId = sha('7')
 
 const commitRuns = [
   {
@@ -508,6 +511,21 @@ const commitRuns = [
     results: verifiedResults.slice(0, 1),
     sender: index % 5 === 0 ? 'ci@example.com' : 'MacBook',
   })),
+  ...Array.from({ length: 100 }, () => ({
+    repository: crowdedReleaseRepository,
+    commit: crowdedCommitId,
+    points: ['pre-commit'],
+    overall: 'PASS',
+    results: verifiedResults.slice(0, 1),
+    sender: 'MacBook',
+  })),
+  {
+    repository: crowdedReleaseRepository,
+    commit: crowdedCommitId,
+    points: ['check'],
+    overall: 'FAIL',
+    results: [{ ...verifiedResults[0], status: 'FAIL' }],
+  },
 ].map((entry, index) => {
   const attestation = summarize(
     entry,
@@ -518,16 +536,42 @@ const commitRuns = [
   return attestation
 })
 
-/** The CI run of a commit that evidences a release, else the newest run of the history. */
-export function evidenceRunId(repository, commit) {
-  return (
-    commitRuns.find(
-      (run) =>
-        run.repository === repository &&
-        run.commit === commit &&
-        run.execution_points.includes('check'),
-    ) ?? history[0]
-  ).id
+const commitCheckRuns = (repository, commit) =>
+  [...commitRuns, ...releaseRuns].filter(
+    (run) =>
+      run.repository === repository &&
+      run.commit === commit &&
+      run.execution_points.includes('check'),
+  )
+
+/** The CI runs that evidence releases whose commit has no CI run among the other fixtures. */
+const releaseRuns = []
+
+/**
+ * The CI run that evidences a release: the newest CI run of the release commit. A commit without a CI
+ * run among the fixtures gets one with the outcome of the release evidence.
+ */
+export function evidenceRun(release) {
+  const { repository, commit, evidence, received_at } = release
+  const [latestCheck] = commitCheckRuns(repository, commit)
+  if (latestCheck) {
+    return latestCheck.id
+  }
+  const entry = {
+    repository,
+    commit,
+    points: ['check'],
+    overall: evidence.overall,
+    results: [{ ...verifiedResults[0], status: evidence.overall }],
+  }
+  const run = summarize(
+    entry,
+    uuid(20_000 + releaseRuns.length),
+    Date.parse(received_at) - 60_000,
+  )
+  details.set(run.id, { ...run, results: entry.results })
+  releaseRuns.push(run)
+  return run.id
 }
 
 const pushRecords = [
@@ -641,6 +685,7 @@ export function commitDetail(params) {
     pushTipAttestation,
     prePushAttestation,
     ...commitRuns,
+    ...releaseRuns,
     ...history,
   ].filter(
     (entry) =>

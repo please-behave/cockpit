@@ -9,7 +9,8 @@ export interface Trust {
   /** The agent the sender names for itself, untrusted text. */
   agent?: string | undefined
   verified: number
-  results: number
+  /** Undefined when a run is recorded but its results were not read. */
+  results: number | undefined
 }
 
 export const trustLineStyles = css`
@@ -18,6 +19,16 @@ export const trustLineStyles = css`
     .trust-note { margin-block: var(--space-1) 0; }
   }
 `
+
+function resultsPart(verified: number, results: number | undefined) {
+  if (results === undefined) {
+    return html`<span class="muted">results not read</span>`
+  }
+  if (results === 0) {
+    return html`<span class="muted">no results recorded</span>`
+  }
+  return `${verified} of ${counted(results, results === 1 ? 'result' : 'results')} verified`
+}
 
 /**
  * The trust line of every evidence page: who reported, how the sender was authenticated and how many
@@ -32,11 +43,7 @@ export function trustLine({
 }: Trust) {
   return html`<p class="trust-line" id="trust">Reported by ${sender} ·
     ${authentication ?? html`<span class="muted">authentication not recorded</span>`} ·
-    ${
-      results === 0
-        ? html`<span class="muted">no results recorded</span>`
-        : `${verified} of ${counted(results, results === 1 ? 'result' : 'results')} verified`
-    }${
+    ${resultsPart(verified, results)}${
       agent
         ? html` · Agent ${agent} <span class="muted">(self-reported)</span>`
         : nothing

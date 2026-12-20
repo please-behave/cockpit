@@ -120,6 +120,26 @@ function verdict(data: Release): TemplateResult {
   return metSentence(requirements(report, release.evidence), data)
 }
 
+/**
+ * The release evidence names a CI run that the commit read did not return: the page says that the run
+ * is recorded and why its results are missing, instead of claiming that no run exists.
+ */
+function unreadEvidence(
+  release: ReleaseDetail,
+  runs: readonly CommitAttestation[] | undefined,
+) {
+  if (!release.evidence) {
+    return nothing
+  }
+  const recorded = html`The ledger records a CI run as the evidence of this release, with the result
+    <pb-status-pill .status=${release.evidence.overall}></pb-status-pill>.`
+  if (runs === undefined) {
+    return html`<p>${recorded} Its results could not be read.</p>`
+  }
+  return html`<p>${recorded} It is not among the ${counted(runs.length, 'run', 'runs')} of this commit
+    that the ledger returns, newest first, so its results are not shown.</p>`
+}
+
 const authentication = {
   github_oidc: `authenticated by ${authMethodLabels.github_oidc}`,
   api_key: `${authMethodLabels.api_key}, self-asserted and not bound to the repository`,
@@ -256,8 +276,13 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     return id === undefined ? undefined : runs?.find((run) => run.id === id)
   }
 
+  /** The release evidence says whether a CI run is recorded; the commit read only adds its results. */
   private verification(data: Release) {
-    const results = this.evidenceRun(data)?.results ?? []
+    const run = this.evidenceRun(data)
+    if (data.release.evidence && !run) {
+      return { verified: 0, results: undefined }
+    }
+    const results = run?.results ?? []
     return {
       verified: results.filter(
         ({ verification }) => verification.status === 'verified',
@@ -344,7 +369,9 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     if (runs === undefined) {
       body = html`<p>The runs of this commit could not be read.</p>`
     } else if (runs.length === 0) {
-      body = html`<p>No run is recorded for this commit.</p>`
+      body = release.evidence
+        ? html``
+        : html`<p>No run is recorded for this commit.</p>`
     } else {
       body = html`<ul class="runs">${runs.map(
         (
@@ -357,7 +384,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     return html`<section aria-labelledby="evidence">
       <h2 id="evidence">Evidence</h2>
       ${body}
-      ${ci ? this.ciRun(ci) : nothing}
+      ${ci ? this.ciRun(ci) : unreadEvidence(release, runs)}
       <p><a data-route href=${scoped(commitPath(release.repository, release.commit))}>Every run and result of commit ${release.commit.slice(0, 7)}</a></p>
     </section>`
   }

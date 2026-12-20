@@ -21,7 +21,11 @@ import {
   sha,
   validFilterValues,
 } from './base.mjs'
-import { evidenceRunId } from './attestations.mjs'
+import {
+  crowdedCommitId,
+  crowdedReleaseRepository,
+  evidenceRun,
+} from './attestations.mjs'
 
 export const releaseRepository = 'github.com/acme/return-navigation'
 
@@ -58,6 +62,10 @@ export const releaseFacts = [
   release('github.com/acme/gadget', '1.0', 7, 'PASS', {
     ruleSets: [baselineSet],
   }),
+  // Its CI run is older than the newest runs of its commit that the commit read returns.
+  release(crowdedReleaseRepository, '1.0', 11, 'FAIL', {
+    commit: crowdedCommitId,
+  }),
   // A passing run whose passing members the ledger cannot verify.
   release(unverifiedRepository, '1.0', 9, 'PASS'),
   ...Array.from({ length: longHistorySize }, (_, index) =>
@@ -76,6 +84,13 @@ export const releaseFacts = [
     compare(b.received_at, a.received_at) ||
     compare(b.repository, a.repository) ||
     compare(b.version, a.version),
+)
+
+/** The CI run that evidences each release with evidence, fixed once so every read names the same run. */
+const evidenceRunIds = new Map(
+  releaseFacts
+    .filter((fact) => fact.evidence !== null)
+    .map((fact) => [fact, evidenceRun(fact)]),
 )
 
 /**
@@ -109,12 +124,16 @@ function release(
   version,
   minutesAgo,
   overall,
-  { ruleSets = [], authMethod = 'github_oidc' } = {},
+  {
+    ruleSets = [],
+    authMethod = 'github_oidc',
+    commit = sha('c').slice(0, -2) + minutesAgo.toString(16).padStart(2, '0'),
+  } = {},
 ) {
   return {
     repository,
     version,
-    commit: sha('c').slice(0, -2) + minutesAgo.toString(16).padStart(2, '0'),
+    commit,
     sender: 'ci@example.com',
     auth_method: authMethod,
     received_at: new Date(now - minutesAgo * 60_000).toISOString(),
@@ -150,7 +169,7 @@ export function releaseDetail(params) {
   return json(200, {
     ...fact,
     evidence: {
-      id: evidenceRunId(repository, fact.commit),
+      id: evidenceRunIds.get(fact),
       overall,
       received_at: fact.received_at,
       sender: fact.sender,

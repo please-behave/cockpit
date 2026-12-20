@@ -641,6 +641,13 @@ const cases = [
     'Every Rule Set required on the release day was met for the release commit',
   ],
   [
+    'Release (CI run beyond the commit read)',
+    '/releases/acme/crowded-release/1.0',
+    'pb-release',
+    '#verdict, .runs li',
+    'The CI run of the release is older than the newest runs the commit read returns: recorded, results not shown',
+  ],
+  [
     'Release (no CI run)',
     '/releases/acme/return-navigation/1.8',
     'pb-release',
