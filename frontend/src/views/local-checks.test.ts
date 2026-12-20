@@ -10,9 +10,13 @@ import {
   fixtureTargets,
   historyRepository,
   respond,
+  unsteadyRerunsRepository,
   youngHistoryRepository,
   youngOwner,
 } from '../../../tools/preview/fixtures.mjs'
+import type { DataTable } from '../components/pb-data-table'
+import type { RankedBars } from '../components/pb-ranked-bars'
+import { meanRuns } from './local-check-numbers'
 import { LocalChecksView } from './local-checks'
 import { routeFor } from './router'
 
@@ -116,12 +120,14 @@ test('starts both charts on the first recorded day and says how many repositorie
   const view = await mount('/local-checks?mine=0')
   const coverage = readOf<HookCoverageReport>('hook-coverage')
   const friction = readOf<HookFrictionReport>('hook-friction')
+  expect(
+    section(view, 'coverage')!.querySelector('pb-time-series'),
+  ).not.toBeNull()
   for (const [id, data] of [
     ['coverage', coverage],
     ['reruns', friction],
   ] as const) {
     const block = section(view, id)!
-    expect(block.querySelector('pb-time-series')).not.toBeNull()
     expect(
       [...block.querySelectorAll('p')].some((line) =>
         text(line)?.startsWith('History starts'),
@@ -137,6 +143,59 @@ test('starts both charts on the first recorded day and says how many repositorie
     `Shows 25 of ${friction.rules.total} rules.`,
   )
   expect(section(view, 'reporters')).toBeNull()
+})
+
+// @verifies REQ-0074.
+test('draws the five repositories with the highest share without local runs, each with its unit, and tables all', async () => {
+  const view = await mount('/local-checks?mine=0')
+  const coverage = readOf<HookCoverageReport>('hook-coverage')
+  const block = section(view, 'coverage')!
+  const ranking = block.querySelector<RankedBars>('pb-ranked-bars')!
+  await ranking.updateComplete
+  expect(ranking.heading).toBe(
+    'Which repositories had the highest share of commits without local runs?',
+  )
+  expect(ranking.valueHeading).toBe('Commits without local runs (%)')
+  const shown = Math.min(coverage.by_repository.entries.length, 25)
+  expect(ranking.items).toHaveLength(shown)
+  const numbers = [
+    ...ranking.shadowRoot!.querySelectorAll('svg text.label'),
+  ].filter((label) => label.hasAttribute('x'))
+  expect(numbers).toHaveLength(5)
+  for (const number of numbers) {
+    expect(number.textContent).toMatch(/^\d+(\.\d)?\u00a0%$/u)
+  }
+  expect(text(block.querySelector('#drawn-repositories'))).toBe(
+    `The 5 highest of ${shown} are drawn; all ${shown} are in the table.`,
+  )
+  expect(
+    ranking.shadowRoot!.querySelector<DataTable>('pb-data-table')!.rows,
+  ).toHaveLength(shown)
+})
+
+// @verifies REQ-0074.
+test('says the runs per commit in one sentence while the daily values move by less than half a run', async () => {
+  const view = await mount('/local-checks?mine=0')
+  const friction = readOf<HookFrictionReport>('hook-friction')
+  const daily = friction.days
+    .map((day) => meanRuns(day.points, 1))
+    .filter((value) => value !== null)
+  const block = section(view, 'reruns')!
+  expect(block.querySelector('pb-time-series')).toBeNull()
+  const one = (value: number) => value.toFixed(1)
+  expect(text(block.querySelector('#runs-per-commit'))).toBe(
+    `A pushed commit had ${one(meanRuns(friction.points, 1)!)} local runs on average, between ${one(Math.min(...daily))} and ${one(Math.max(...daily))} per day.`,
+  )
+})
+
+// @verifies REQ-0074.
+test('draws the runs per commit when the daily values move by half a run or more', async () => {
+  const view = await mount(
+    `/local-checks?${new URLSearchParams({ repository: unsteadyRerunsRepository })}`,
+  )
+  const block = section(view, 'reruns')!
+  expect(block.querySelector('pb-time-series')).not.toBeNull()
+  expect(block.querySelector('#runs-per-commit')).toBeNull()
 })
 
 // @verifies REQ-0074.

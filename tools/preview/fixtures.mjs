@@ -117,6 +117,7 @@ export {
 } from './fixtures/reports.mjs'
 export { policySource } from './fixtures/policies.mjs'
 export { isOverviewVariant } from './fixtures/overview-scopes.mjs'
+export { unsteadyRerunsRepository } from './fixtures/report-hooks.mjs'
 
 const policyFixture = createPolicyFixture()
 

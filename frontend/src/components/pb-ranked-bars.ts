@@ -11,6 +11,8 @@ export class RankedBars extends ChartElement {
     items: { attribute: false },
     labelHeading: { type: String, attribute: 'label-heading' },
     valueHeading: { type: String, attribute: 'value-heading' },
+    unit: { type: String },
+    limit: { type: Number },
   }
 
   static override styles = [
@@ -27,12 +29,24 @@ export class RankedBars extends ChartElement {
   declare labelHeading: string
   /** Names the ranked quantity, such as "Failures". */
   declare valueHeading: string
+  /** Shown after the number at each bar, such as "%"; the table names it in its heading. */
+  declare unit: string
+  /** The most bars drawn; the table holds every item. */
+  declare limit: number | undefined
 
   constructor() {
     super()
     this.items = []
     this.labelHeading = 'Name'
     this.valueHeading = 'Value'
+    this.unit = ''
+  }
+
+  /** The number at a bar, with its unit on the same line. */
+  private barValue(value: number) {
+    return this.unit
+      ? `${formatValue(value)}\u00a0${this.unit}`
+      : formatValue(value)
   }
 
   protected override get empty() {
@@ -42,10 +56,10 @@ export class RankedBars extends ChartElement {
   protected override renderChart() {
     const { width } = this
     const rem = rootFontSize()
-    const items = rankItems(this.items)
+    const items = rankItems(this.items).slice(0, this.limit)
     const maximum = Math.max(0, ...items.map((item) => item.value))
     const valueWidth =
-      Math.max(...items.map((item) => formatValue(item.value).length)) *
+      Math.max(...items.map((item) => this.barValue(item.value).length)) *
       characterWidth *
       rem *
       0.875
@@ -64,7 +78,7 @@ export class RankedBars extends ChartElement {
         return svg`<g class="tone-${item.tone ?? 'neutral'}">
           ${item.href ? svg`<a href=${scoped(item.href)} tabindex="-1">${label}</a>` : label}
           <rect class="bar" x="0" y=${top + labelHeight} width=${x(item.value)} height=${barHeight}></rect>
-          <text class="label" x=${x(item.value) + rem * 0.25} y=${top + labelHeight + barHeight / 2} dy="0.35em">${formatValue(item.value)}</text>
+          <text class="label" x=${x(item.value) + rem * 0.25} y=${top + labelHeight + barHeight / 2} dy="0.35em">${this.barValue(item.value)}</text>
         </g>`
       })}
     </svg>`

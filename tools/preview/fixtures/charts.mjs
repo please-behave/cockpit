@@ -128,6 +128,19 @@ export const chartFixtures = {
         value,
       })),
     },
+    share: {
+      heading:
+        'Which repositories had the highest share of commits without local runs?',
+      labelHeading: 'Repository',
+      valueHeading: 'Commits without local runs (%)',
+      unit: '%',
+      limit: 5,
+      items: [33.3, 27.8, 100, 12.5, 0, 50, 8.3, 66.7].map((value, index) => ({
+        key: `share-${index}`,
+        label: `github.com/acme/service-${index + 1}`,
+        value,
+      })),
+    },
     empty: {
       heading: 'Which rules fail most often?',
       labelHeading: 'Rule',

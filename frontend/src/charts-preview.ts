@@ -24,11 +24,17 @@ const sections = [
   ],
   [
     'Ranked bars',
-    [rankedBars.typical, rankedBars.empty, rankedBars.dense].map(
+    [
+      rankedBars.typical,
+      rankedBars.share,
+      rankedBars.empty,
+      rankedBars.dense,
+    ].map(
       (
         chart,
       ) => html`<pb-ranked-bars .heading=${chart.heading} .items=${chart.items}
-      .labelHeading=${chart.labelHeading} .valueHeading=${chart.valueHeading}></pb-ranked-bars>`,
+      .labelHeading=${chart.labelHeading} .valueHeading=${chart.valueHeading}
+      .unit=${chart.unit ?? ''} .limit=${chart.limit}></pb-ranked-bars>`,
     ),
   ],
   [

@@ -4,6 +4,12 @@ const day = 86_400_000
 const rulesSource = 'github.com/acme/rules'
 const points = ['pre-commit', 'pre-push']
 
+/**
+ * A repository outside the overview whose commits need two more local runs on every other day, so its
+ * runs per commit move by more than half a run while every other scope stays nearly flat.
+ */
+export const unsteadyRerunsRepository = 'github.com/fleet/service-01'
+
 const catalog = [
   { id: 'license-file', version: '1.1', point: 'pre-commit', failure: 0.2 },
   { id: 'secret-scan', version: '2.0', point: 'pre-push', failure: 0.1 },
@@ -194,12 +200,19 @@ function createCoverage(allCommits, { periodDates, recordedSince }) {
 function createFriction(allCommits, { periodDates, recordedSince }) {
   /** Runs at each execution point of a commit: one run, repeated when its seed says so. */
   function runsOf(commit) {
+    const unsteady =
+      commit.repository === unsteadyRerunsRepository &&
+      Date.parse(commit.date) % (2 * day) === 0
+        ? 2
+        : 0
     return points.flatMap((point, index) => {
       if (index === 1 && commit.seed % 4 === 0) {
         return []
       }
       const runs =
-        1 + (commit.seed % (index + 3) === 0 ? 1 + (commit.seed % 3) : 0)
+        1 +
+        unsteady +
+        (commit.seed % (index + 3) === 0 ? 1 + (commit.seed % 3) : 0)
       return [{ point, runs, notPassed: runs - 1 }]
     })
   }

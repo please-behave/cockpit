@@ -48,6 +48,7 @@ export const organizationOverviews: Record<
 >
 export const readOnlyRepository: string
 export const pagedHistoryRepository: string
+export const unsteadyRerunsRepository: string
 export const unpolicedRepository: string
 export const unpolicedAdministeredRepository: string
 export const unclassifiedRepository: string
@@ -201,6 +202,15 @@ interface TimeSeriesCase {
   series: Series[]
 }
 
+interface RankedBarsCase {
+  heading: string
+  labelHeading: string
+  valueHeading: string
+  unit?: string
+  limit?: number
+  items: RankedItem[]
+}
+
 interface IntervalTimelineCase {
   heading: string
   labelHeading: string
@@ -219,12 +229,7 @@ interface IntervalTimelineCase {
 
 export const chartFixtures: {
   timeSeries: ChartCases<TimeSeriesCase> & { line: TimeSeriesCase }
-  rankedBars: ChartCases<{
-    heading: string
-    labelHeading: string
-    valueHeading: string
-    items: RankedItem[]
-  }>
+  rankedBars: ChartCases<RankedBarsCase> & { share: RankedBarsCase }
   intervalTimeline: ChartCases<IntervalTimelineCase> & {
     history: IntervalTimelineCase
   }

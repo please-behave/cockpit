@@ -1,4 +1,11 @@
-import { css, html, nothing, type CSSResult, type PropertyValues } from 'lit'
+import {
+  css,
+  html,
+  nothing,
+  type CSSResult,
+  type PropertyValues,
+  type TemplateResult,
+} from 'lit'
 import {
   type HookCoverageReport,
   type HookFrictionPoint,
@@ -135,6 +142,32 @@ function failed(heading: string, message: string, retry: () => void) {
 }
 
 /** The local checks of a scope: how many checked commits had local runs and how often they ran. */
+/** The repository ranking draws this many bars; its table holds every repository. */
+const drawnRepositories = 5
+/** Daily runs per commit closer together than this are said in one sentence instead of drawn. */
+const flatSpread = 0.5
+const oneDecimal = new Intl.NumberFormat('en', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+
+/** The runs per commit as a chart, or as one sentence when the daily values hardly move. */
+function runsPerCommit(
+  values: readonly (number | null)[],
+  average: number | null,
+  chart: TemplateResult,
+) {
+  const days = values.filter((value) => value !== null)
+  if (days.length === 0 || average === null) {
+    return chart
+  }
+  const lowest = Math.min(...days)
+  const highest = Math.max(...days)
+  return highest - lowest < flatSpread
+    ? html`<p id="runs-per-commit">A pushed commit had ${oneDecimal.format(average)} local runs on average, between ${oneDecimal.format(lowest)} and ${oneDecimal.format(highest)} per day.</p>`
+    : chart
+}
+
 export class LocalChecksView extends CockpitView<RepositoryOverview> {
   static override properties = {
     search: { type: String },
@@ -316,9 +349,14 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
           ${
             repositories.length === 0 || this.repository !== undefined
               ? nothing
-              : html`<pb-ranked-bars class="chart" .heading=${'Which repositories had the lowest share of commits with local runs?'}
+              : html`<pb-ranked-bars class="chart" .heading=${'Which repositories had the highest share of commits without local runs?'}
                   .items=${repositories} .labelHeading=${'Repository'}
-                  .valueHeading=${'Commits without local runs (%)'}></pb-ranked-bars>
+                  .valueHeading=${'Commits without local runs (%)'} unit="%" .limit=${drawnRepositories}></pb-ranked-bars>
+                ${
+                  repositories.length > drawnRepositories
+                    ? html`<p id="drawn-repositories">The ${drawnRepositories} highest of ${repositories.length} are drawn; all ${repositories.length} are in the table.</p>`
+                    : nothing
+                }
                 ${shownOf(repositories.length, data.by_repository.total, 'repositories')}`
           }`
         },
@@ -359,9 +397,13 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
           ${
             start === undefined
               ? nothing
-              : html`<pb-time-series class="chart" .heading=${'How many local runs did a pushed commit have per day?'}
-                  .start=${start} .end=${reads.to} .series=${series}
-                  .valueLabel=${'Runs per commit'}></pb-time-series>`
+              : runsPerCommit(
+                  series[0]?.values ?? [],
+                  meanRuns(data.points, 1),
+                  html`<pb-time-series class="chart" .heading=${'How many local runs did a pushed commit have per day?'}
+                    .start=${start} .end=${reads.to} .series=${series}
+                    .valueLabel=${'Runs per commit'}></pb-time-series>`,
+                )
           }
           ${history.note}
           ${

@@ -336,6 +336,32 @@ test('draws a taller row, groups the legend under labels and marks days across t
   ])
 })
 
+// @verifies REQ-0051. Ranked bars with a unit after each number and a limit of drawn bars; the table holds all.
+test('draws at most the limit of bars with the unit after each number and tables every item', async () => {
+  const chart = new RankedBars()
+  chart.heading = 'Which repositories had the highest share?'
+  chart.valueHeading = 'Share (%)'
+  chart.unit = '%'
+  chart.limit = 2
+  chart.items = [12.5, 50, 33.3].map((value, index) => ({
+    key: `r${index}`,
+    label: `r${index}`,
+    value,
+  }))
+  const root = await show(chart)
+  expect(root.querySelectorAll('rect.bar')).toHaveLength(2)
+  expect(
+    [...root.querySelectorAll('text.label')]
+      .filter((label) => label.hasAttribute('x'))
+      .map((label) => label.textContent),
+  ).toEqual(['50\u00a0%', '33.3\u00a0%'])
+  expect(table(root).rows.map((row) => row.cells[1])).toEqual([
+    '50',
+    '33.3',
+    '12.5',
+  ])
+})
+
 // @verifies REQ-0051. Chart tables show dates in full, without a distance from today.
 test('shows the dates of the chart tables as plain dates', async () => {
   const dates = async (chart: TimeSeries | IntervalTimeline) => {

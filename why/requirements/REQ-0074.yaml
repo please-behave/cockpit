@@ -25,15 +25,26 @@ description: >-
   is later, with "History starts" and that day; with fewer than seven recorded
   days it names the day from which the chart appears instead of drawing it,
   and without a recorded day it says that nothing is recorded. Across a scope
-  ranked bars follow with the repositories with the lowest share, each linking
-  this page for that repository, and when the ledger ranks more repositories
-  than are shown one line says how many are shown of how many.
+  ranked bars follow under the title "Which repositories had the highest share
+  of commits without local runs?": they draw the five repositories with the
+  highest share of commits without local runs, each linking this page for that
+  repository and ending with its number and "%" on one line, and their folded
+  table holds every repository of the ranking under the value heading "Commits
+  without local runs (%)". When more than five are ranked, one line says "The
+  5 highest of N are drawn; all N are in the table.", and when the ledger
+  ranks more repositories than are shown one line says how many are shown of
+  how many.
 
   Local reruns lists per checkpoint the commits with runs, those with more
   than one run, the runs per commit and the share with repeats; a time series
-  of the runs per commit per day with its own "History starts"; and ranked
-  bars of the rules that most often did not pass before a push, each linking
-  its rule page, with the same line on how many are shown.
+  of the runs per commit per day with its own "History starts", drawn only
+  when the lowest and the highest daily value of the drawn days differ by 0.5
+  runs per commit or more, and otherwise replaced by one sentence with the
+  average of the period as the verdict computes it and the lowest and highest
+  daily value, as in "A pushed commit had 1.2 local runs on average, between
+  1.0 and 1.3 per day.", where days without runs count in neither bound; and
+  ranked bars of the rules that most often did not pass before a push, each
+  linking its rule page, with the same line on how many are shown.
 
   By reporter appears only with repository in the address. For a viewer whose
   viewer_permission on that repository is push, maintain or admin it lists the

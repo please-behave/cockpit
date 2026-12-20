@@ -1,6 +1,7 @@
 import {
   historyDays,
   historyRepository,
+  unsteadyRerunsRepository,
   policySource,
   repositoryPage,
   reviewTargets,
@@ -227,7 +228,7 @@ const cases = [
     '/local-checks?mine=0',
     'pb-local-checks',
     'section[aria-labelledby="coverage"] pb-ranked-bars, section[aria-labelledby="reruns"] pb-data-table',
-    'The local checks of every visible repository: coverage with its lowest repositories, reruns per checkpoint and the rules that most often did not pass',
+    'The local checks of every visible repository: coverage with the five repositories with the highest share without local runs, reruns per checkpoint, the runs per commit in one sentence and the rules that most often did not pass',
   ],
   [
     'Local checks (one repository)',
@@ -235,6 +236,13 @@ const cases = [
     'pb-local-checks',
     'pb-data-table[name="local-check-reporters"]',
     'One repository the viewer can push to: the breakdown by reporter with self-reported agents',
+  ],
+  [
+    'Local checks (unsteady reruns)',
+    `/local-checks?${new URLSearchParams({ repository: unsteadyRerunsRepository })}`,
+    'pb-local-checks',
+    'section[aria-labelledby="reruns"] pb-time-series',
+    'One repository whose runs per commit move by more than half a run per day: the chart is drawn instead of the sentence',
   ],
   [
     'Local checks (young history)',
