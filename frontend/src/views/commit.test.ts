@@ -173,6 +173,7 @@ test('links the CI run from the verdict and states its trust once', async () => 
     overall: 'FAIL',
     execution_points: ['check'],
     sender: 'ci@example.com',
+    auth_method: 'github_oidc',
   })
   const local = run({ id: 'local', execution_points: ['pre-commit'] })
   const { root } = await open(path, [local, ci])
@@ -181,7 +182,7 @@ test('links the CI run from the verdict and states its trust once', async () => 
   )
   expect(root.querySelectorAll('#trust')).toHaveLength(1)
   expect(textOf(root.querySelector('#trust'))).toMatch(
-    /^Reported by ci@example\.com · authentication not recorded · \d+ of \d+ results verified$/u,
+    /^Reported by ci@example\.com · authenticated by GitHub OIDC · \d+ of \d+ results verified$/u,
   )
 
   const { root: localOnly } = await open(path, [local])

@@ -1,11 +1,19 @@
 import { css, html, nothing } from 'lit'
+import type { AuthMethod } from '../api/client'
 import { counted } from '../line-breaks'
+import { authMethodLabels } from './sender'
+
+/** How the gateway authenticated the sender, in the same words on every evidence page. */
+const authentication: Record<AuthMethod, string> = {
+  github_oidc: `authenticated by ${authMethodLabels.github_oidc}`,
+  api_key: `${authMethodLabels.api_key}, self-asserted and not bound to the repository`,
+}
 
 /** What an evidence page knows about who reported it and how far its results are verified. */
 export interface Trust {
   sender: string
-  /** How the gateway authenticated the sender; absent while the read does not return it. */
-  authentication?: string | undefined
+  /** How the gateway authenticated the sender; null or absent for runs stored before it was recorded. */
+  authMethod?: AuthMethod | null | undefined
   /** The agent the sender names for itself, untrusted text. */
   agent?: string | undefined
   verified: number
@@ -36,22 +44,22 @@ function resultsPart(verified: number, results: number | undefined) {
  */
 export function trustLine({
   sender,
-  authentication,
+  authMethod,
   agent,
   verified,
   results,
 }: Trust) {
   return html`<p class="trust-line" id="trust">Reported by ${sender} ·
-    ${authentication ?? html`<span class="muted">authentication not recorded</span>`} ·
+    ${authMethod ? authentication[authMethod] : html`<span class="muted">authentication not recorded</span>`} ·
     ${resultsPart(verified, results)}${
       agent
         ? html` · Agent ${agent} <span class="muted">(self-reported)</span>`
         : nothing
     }</p>
     ${
-      authentication === undefined
-        ? html`<p class="trust-note muted">The ledger does not yet return how the sender of a
-          run was authenticated.</p>`
-        : nothing
+      authMethod
+        ? nothing
+        : html`<p class="trust-note muted">Runs reported before the ledger recorded how their
+          sender was authenticated carry no authentication.</p>`
     }`
 }

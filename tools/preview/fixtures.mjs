@@ -430,6 +430,7 @@ export const reviewTargets = {
   attestationError: fixtureTargets.details[3],
   attestationHook: `/v1/attestations/${history.find((summary) => summary.execution_points.includes('pre-commit'))?.id}`,
   attestationUnlinkedHook: `/v1/attestations/${history.find((summary) => summary.execution_points.includes('commit-msg') && !summary.commit)?.id}`,
+  attestationUnauthenticated: `/v1/attestations/${history.find((summary) => summary.auth_method === null)?.id}`,
   attestationLong: `/v1/attestations/${history.find((summary) => summary.repository.includes(longName))?.id}`,
   // The CI run that the requirements of a repository with a policy rest on.
   runDeciding: `/runs/${history.find((summary) => summary.repository === 'github.com/acme/return-navigation' && summary.execution_points.includes('check'))?.id}`,

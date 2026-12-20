@@ -31,6 +31,7 @@ import {
   reviewTargets,
   statusPillLabels,
 } from './fixtures.mjs'
+import { history as storedRuns } from './fixtures/attestations.mjs'
 
 const isString = (value: unknown): value is string => typeof value === 'string'
 const isCount = (value: unknown) =>
@@ -61,6 +62,9 @@ function expectSummary(summary: Summary) {
   ).toBe(true)
   expect(summary.execution_points.every(isString)).toBe(true)
   expect(['PASS', 'FAIL', 'ERROR']).toContain(summary.overall)
+  expect([undefined, null, 'github_oidc', 'api_key']).toContain(
+    summary.auth_method,
+  )
   expect(
     [summary.warn_count, summary.not_run_count, summary.result_count].every(
       isCount,
@@ -637,6 +641,25 @@ test('serves every attestation in the client shape with matching counts', () => 
   expect(factStrip.repository.length).toBeGreaterThan(70)
   expect(factStrip.commit).toMatch(/^[0-9a-f]{40}$/u)
   expect(respond('/v1/attestations/missing')!.status).toBe(404)
+})
+
+test('serves runs with and without their authentication and CI log address', () => {
+  const runs = storedRuns.map((summary) =>
+    body<Attestation>(`/v1/attestations/${summary.id}`),
+  )
+  expect(new Set(runs.map((run) => run.auth_method))).toEqual(
+    new Set([undefined, null, 'github_oidc', 'api_key']),
+  )
+  const logged = runs.filter((run) => run.ci_run_url)
+  expect(logged.length).toBeGreaterThan(0)
+  for (const run of logged) {
+    expect(run.ci_run_url).toMatch(/^https:\/\/[^/?#\s][^\s]*$/u)
+    expect(run.auth_method).toBe('github_oidc')
+  }
+  expect(
+    runs.some((run) => run.auth_method === 'github_oidc' && !run.ci_run_url),
+  ).toBe(true)
+  expect(runs.some((run) => !('ci_run_url' in run))).toBe(true)
 })
 
 test('serves registered rules and their versions in the client shape', () => {

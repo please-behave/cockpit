@@ -15,7 +15,14 @@ export function compareAuthMethods(a: AuthMethod, b: AuthMethod) {
   return authMethodLabels[a].localeCompare(authMethodLabels[b])
 }
 
-export function senderCell(identity: string, authMethod: AuthMethod) {
+/** The sender with its authentication; a run stored before it was recorded names none. */
+export function senderCell(
+  identity: string,
+  authMethod: AuthMethod | null | undefined,
+) {
+  if (!authMethod) {
+    return html`${identity} · <span class="muted">authentication not recorded</span>`
+  }
   return authMethod === 'api_key'
     ? html`${identity} <pb-tooltip hint .description=${selfAsserted}>
         <pb-status-pill status="API key"></pb-status-pill>

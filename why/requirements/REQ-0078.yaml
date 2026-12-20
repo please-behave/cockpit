@@ -5,10 +5,15 @@ description: >-
   Every evidence page states trust in one place and in the same words, the
   trust line, below its verdict: "Reported by <sender> · <how the sender was
   authenticated> · <n> of <m> results verified". The sender is escaped plain
-  text and is never called self-reported. While the read of a page does not
-  return the authentication, the middle part reads "authentication not
-  recorded" in muted text and a sentence below says that the ledger does not
-  yet return how the sender of a run was authenticated. When the run names
+  text and is never called self-reported. The authentication is the one the
+  ledger returns for the run or release, in the same words on the run, commit
+  and release pages: "authenticated by GitHub OIDC", or "API key,
+  self-asserted and not bound to the repository". When the ledger returns none
+  for a run stored before it recorded the authentication, the middle part
+  reads "authentication not recorded" in muted text and a sentence below says
+  that runs reported before the ledger recorded how their sender was
+  authenticated carry none; nothing is inferred from the form of the sender.
+  When the run names
   an agent, the line ends with "Agent <agent> (self-reported)". The counts
   are those of the results of the page's evidence whose verification is
   verified, against all of its results; without recorded results the part

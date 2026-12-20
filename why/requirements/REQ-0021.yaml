@@ -51,7 +51,9 @@ description: >-
   reported context as one escaped plain-text value and stays empty when none
   was reported. Result is the status of REQ-0016. "Reported by" shows one
   escaped plain-text value, "<sender>/<agent>" when an agent was reported and
-  the sender alone otherwise. The repository, checkpoint, variant, result and
+  the sender alone otherwise, with the authentication of the run as the
+  release and deployment lists show it (REQ-0034), or "authentication not
+  recorded" in muted text for a run stored before the ledger recorded it. The repository, checkpoint, variant, result and
   reported by cells offer the filter button; a cell without a variant offers
   none. The list includes runs of every checkpoint, such as the Git-hook
   points. Cells in each row share a baseline. Column headers and result

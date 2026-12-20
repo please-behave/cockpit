@@ -48,6 +48,10 @@
         "commit": {
           "type": "string"
         },
+        "auth_method": {
+          "enum": ["api_key", "github_oidc", null],
+          "description": "How the gateway authenticated the sender, as the release and deployment reads state it; null or absent when the stored attestation records none, never meaning that the sender was not authenticated."
+        },
         "agent": {
           "type": "string",
           "description": "Untrusted text reported by the sender."
@@ -89,6 +93,11 @@
   },
   "properties": {
     "linked_commit": { "$ref": "#/$defs/linkedCommit" },
+    "ci_run_url": {
+      "type": ["string", "null"],
+      "pattern": "^https://[^/?#\\s][^\\s]*$",
+      "description": "The address of the CI run that produced the attestation, null or absent when none was stored."
+    },
     "rule_sets": {
       "type": "array",
       "description": "Stored Rule Set bindings in reported order, or an empty array when none were stored.",

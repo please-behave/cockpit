@@ -51,9 +51,11 @@ description: >-
   reason in words; kind, result and verification carry the explanations of
   REQ-0016. Viewers sort the results within each group under REQ-0018.
   Output: a sentence says that the cockpit holds the result of each rule and
-  not its output and links the checks of the commit on GitHub in a new tab
-  for a github.com repository under DEC-0011, otherwise it names the CI job
-  or the developer's terminal as the place to read it.
+  not its output and links the CI log, the address the run read returns as
+  `ci_run_url`, in a new tab. Without that address it links the checks of the
+  commit on GitHub in a new tab for a github.com repository under DEC-0011,
+  otherwise it names the CI job or the developer's terminal as the place to
+  read it.
   Record: a fact strip with the attestation ID, Received with the relative
   time and the exact local time in a popup, the full commit and the commit
   linked by the sender's local hook when reported, and the repository

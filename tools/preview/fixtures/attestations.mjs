@@ -247,13 +247,28 @@ const newest = [
   minutesAgo: 5 + index,
 }))
 
+/**
+ * How the gateway authenticated a run: CI runs by OIDC, local runs by API key, unless the entry states
+ * it, as null for a run stored before the ledger recorded it or as undefined for a response without it.
+ */
+function authMethodOf(entry) {
+  if ('authMethod' in entry) {
+    return entry.authMethod
+  }
+  return (entry.sender ?? 'ci@example.com') === 'ci@example.com'
+    ? 'github_oidc'
+    : 'api_key'
+}
+
 function summarize(entry, id, receivedAt) {
   const count = (status) =>
     entry.results.filter((item) => item.status === status).length
+  const authMethod = authMethodOf(entry)
   return {
     id,
     received_at: new Date(receivedAt).toISOString(),
     sender: entry.sender ?? 'ci@example.com',
+    ...(authMethod !== undefined && { auth_method: authMethod }),
     repository: entry.repository,
     ...(entry.commit && { commit: entry.commit }),
     ...(entry.linkedCommit && { linked_commit: entry.linkedCommit }),
@@ -271,14 +286,37 @@ export const history = []
 
 export const details = new Map()
 
+/** A CI run authenticated by OIDC links its CI log on GitHub; other runs carry no address. */
+function detailOf(summary, results) {
+  const [host, owner, name] = summary.repository.split('/')
+  const linked =
+    summary.auth_method === 'github_oidc' &&
+    summary.execution_points.includes('check') &&
+    host === 'github.com'
+  return {
+    ...summary,
+    ...(linked && {
+      ci_run_url: `https://github.com/${owner}/${name}/actions/runs/${Number.parseInt(summary.id.slice(-6), 16)}`,
+    }),
+    results,
+  }
+}
+
 export const total = 130
+
+const storedBeforeAuthentication = 30
 
 for (let number = total; number >= 1; number -= 1) {
   const latestIndex = total - number
   const entry =
     latestIndex < newest.length
       ? newest[latestIndex]
-      : { ...newest[number % newest.length], minutesAgo: latestIndex * 20 }
+      : {
+          ...newest[number % newest.length],
+          minutesAgo: latestIndex * 20,
+          // The oldest runs were stored before the ledger recorded the authentication.
+          ...(number <= storedBeforeAuthentication && { authMethod: null }),
+        }
   const summary = summarize(
     entry,
     uuid(number),
@@ -289,7 +327,7 @@ for (let number = total; number >= 1; number -= 1) {
     summary.received_at = summary.received_at.replace(/Z$/u, '123Z')
   }
   history.push(summary)
-  details.set(summary.id, { ...summary, results: entry.results })
+  details.set(summary.id, detailOf(summary, entry.results))
 }
 
 // Older than every generated history entry, so appending keeps the newest-first order.
@@ -320,13 +358,15 @@ pointRuns.forEach(([points, overall, minutesAgo, reported], index) => {
     overall,
     results: overall === 'PASS' ? verifiedResults : mixedResults,
     commit: points.includes('pre-commit') ? undefined : sha(String(index + 1)),
+    // Older than every other run: read before the ledger returned the authentication at all.
+    authMethod: undefined,
     ...reported,
   }
   // Below every generated identifier, in the same newest-first order.
   const id = `00000000-0000-4000-7fff-${(4095 - index).toString(16).padStart(12, '0')}`
   const summary = summarize(entry, id, now - minutesAgo * 60_000)
   history.push(summary)
-  details.set(id, { ...summary, results: entry.results })
+  details.set(id, detailOf(summary, entry.results))
 })
 
 const absentFirst = (left, right) => {
@@ -390,10 +430,10 @@ const directCommitAttestation = summarize(
   now,
 )
 
-details.set(directCommitAttestation.id, {
-  ...directCommitAttestation,
-  results: directCommitEntry.results,
-})
+details.set(
+  directCommitAttestation.id,
+  detailOf(directCommitAttestation, directCommitEntry.results),
+)
 
 export const verificationCommitId = sha('d')
 
@@ -425,10 +465,10 @@ const verificationCommitAttestation = summarize(
   now,
 )
 
-details.set(verificationCommitAttestation.id, {
-  ...verificationCommitAttestation,
-  results: verificationCommitEntry.results,
-})
+details.set(
+  verificationCommitAttestation.id,
+  detailOf(verificationCommitAttestation, verificationCommitEntry.results),
+)
 
 // A commit pushed twice: the newest push carries the pre-push run and failed local runs, the older one
 // has no pre-push run, was truncated and updated a second reference whose tip has no check yet.
@@ -466,7 +506,7 @@ for (const [attestation, entry] of [
   [pushTipAttestation, pushTipEntry],
   [prePushAttestation, prePushEntry],
 ]) {
-  details.set(attestation.id, { ...attestation, results: entry.results })
+  details.set(attestation.id, detailOf(attestation, entry.results))
 }
 
 // The release commit of the release repository, a commit with local runs only and one with more runs
@@ -532,7 +572,7 @@ const commitRuns = [
     uuid(10_100 + index),
     now - (index + 1) * 60_000,
   )
-  details.set(attestation.id, { ...attestation, results: entry.results })
+  details.set(attestation.id, detailOf(attestation, entry.results))
   return attestation
 })
 
@@ -569,7 +609,7 @@ export function evidenceRun(release) {
     uuid(20_000 + releaseRuns.length),
     Date.parse(received_at) - 60_000,
   )
-  details.set(run.id, { ...run, results: entry.results })
+  details.set(run.id, detailOf(run, entry.results))
   releaseRuns.push(run)
   return run.id
 }

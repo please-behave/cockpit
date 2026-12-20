@@ -214,6 +214,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
         ci
           ? trustLine({
               sender: ci.sender,
+              authMethod: ci.auth_method,
               agent: ci.agent,
               verified: ci.results.filter(
                 ({ verification }) => verification.status === 'verified',

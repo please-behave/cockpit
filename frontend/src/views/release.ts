@@ -38,7 +38,6 @@ import {
 import { addressedRepository } from './repository-address'
 import { commitPath } from './router'
 import { releasePath } from './evidence-address'
-import { authMethodLabels } from './sender'
 import { trustLine, trustLineStyles } from './trust-line'
 
 /** A read the page stands without; absent when it failed. */
@@ -139,11 +138,6 @@ function unreadEvidence(
   return html`<p>${recorded} It is not among the ${counted(runs.length, 'run', 'runs')} of this commit
     that the ledger returns, newest first, so its results are not shown.</p>`
 }
-
-const authentication = {
-  github_oidc: `authenticated by ${authMethodLabels.github_oidc}`,
-  api_key: `${authMethodLabels.api_key}, self-asserted and not bound to the repository`,
-} as const
 
 export class ReleaseView extends CockpitView<ReleaseData> {
   static override properties = {
@@ -260,7 +254,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
         counts as required, and “verified” is judged against the rules as they are registered today.</p>
       ${trustLine({
         sender: release.sender,
-        authentication: authentication[release.auth_method],
+        authMethod: release.auth_method,
         ...this.verification(data),
       })}
       ${this.facts(data)}

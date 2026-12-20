@@ -126,6 +126,8 @@ export interface Summary {
   id: string
   received_at: string
   sender: string
+  /** How the gateway authenticated the sender; null or absent for runs stored before it was recorded. */
+  auth_method?: AuthMethod | null
   repository: string
   commit?: string
   linked_commit?: string
@@ -152,6 +154,8 @@ export interface CommitAttestation extends Summary {
 
 export interface Attestation extends CommitAttestation {
   rule_sets?: BoundRuleSet[]
+  /** The address of the CI run that produced the run; null or absent when none was stored. */
+  ci_run_url?: string | null
 }
 
 type Verification =

@@ -329,10 +329,36 @@ test('states who reported, that the authentication is not recorded and how many 
   )
   expect(trust.querySelector('img, i')).toBeNull()
   expect(text(trust.nextElementSibling)).toBe(
-    'The ledger does not yet return how the sender of a run was authenticated.',
+    'Runs reported before the ledger recorded how their sender was authenticated carry no authentication.',
   )
   expect(root.textContent).not.toMatch(/sender[^.]*self-reported/iu)
+
+  document.body.replaceChildren()
+  const absent = await mount(run({ auth_method: null }))
+  expect(text(absent.querySelector('#trust'))).toContain(
+    '· authentication not recorded ·',
+  )
 })
+
+// @verifies REQ-0078.
+test.each([
+  ['github_oidc', 'authenticated by GitHub OIDC'],
+  ['api_key', 'API key, self-asserted and not bound to the repository'],
+] as const)(
+  'states a run authenticated by %s in the words of the release page',
+  async (method, words) => {
+    const root = await mount(
+      run({ sender: 'ci@example.com', auth_method: method }),
+    )
+    const trust = root.querySelector('#trust')!
+    expect(text(trust)).toBe(
+      `Reported by ci@example.com · ${words} · 6 of 7 results verified`,
+    )
+    expect(trust.nextElementSibling?.classList.contains('trust-note')).toBe(
+      false,
+    )
+  },
+)
 
 // @verifies REQ-0010, REQ-0027.
 test('lists the Rule Sets not passed in full first and folds those passed in full to one line', async () => {
@@ -410,6 +436,21 @@ test('explains the kind and the verification of a result in a popup', async () =
   )
 })
 
+// @verifies REQ-0010.
+test('links the CI log of a run that names it, in a new tab', async () => {
+  const log = 'https://github.com/acme/widget/actions/runs/42'
+  const root = await mount(run({ auth_method: 'github_oidc', ci_run_url: log }))
+  const links = root.querySelectorAll<HTMLAnchorElement>('#output ~ p a')
+  expect(links).toHaveLength(1)
+  expect(links[0]!.href).toBe(log)
+  expect(links[0]!.target).toBe('_blank')
+  expect(links[0]!.rel).toBe('noopener noreferrer')
+  expect(text(root.querySelector('#output ~ p'))).toBe(
+    'The cockpit holds the result of each rule, not its output. Read the output in its CI log (opens in a new tab).',
+  )
+})
+
+// @verifies REQ-0010.
 test('points to the checks of the commit on GitHub for the output, or says where the run took place', async () => {
   const root = await mount()
   const link = root.querySelector<HTMLAnchorElement>('#output ~ p a')!
@@ -417,6 +458,12 @@ test('points to the checks of the commit on GitHub for the output, or says where
   expect(link.target).toBe('_blank')
   expect(text(root.querySelector('#output ~ p'))).toMatch(
     /^The cockpit holds the result of each rule, not its output\./u,
+  )
+
+  document.body.replaceChildren()
+  const unstored = await mount(run({ ci_run_url: null }))
+  expect(unstored.querySelector<HTMLAnchorElement>('#output ~ p a')!.href).toBe(
+    `https://${repository}/commit/${commit}/checks`,
   )
 
   document.body.replaceChildren()

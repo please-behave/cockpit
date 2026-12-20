@@ -32,6 +32,7 @@ import '../components/pb-status-pill'
 import { CockpitView } from './cockpit-view'
 import { evidencePath, runPath } from './evidence-address'
 import { routePatterns } from './router'
+import { senderCell } from './sender'
 
 const pageSize = 100
 
@@ -533,7 +534,7 @@ export class HistoryView extends CockpitView<Summary[]> {
           reportedExecutionPoint(summary),
           summary.context ?? '',
           html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
-          reportedSender(summary),
+          senderCell(reportedSender(summary), summary.auth_method),
         ],
       }
     })

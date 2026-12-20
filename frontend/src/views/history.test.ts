@@ -249,7 +249,7 @@ test('shows linked and unlinked hook runs separately and prefers a reported comm
       id: summary(2).id,
       execution_points: ['commit-msg'],
     },
-    { ...summary(3), linked_commit: linkedCommit },
+    { ...summary(3), linked_commit: linkedCommit, auth_method: 'github_oidc' },
   ])
   const view = await mount()
   const root = await tableRoot(view)
@@ -262,7 +262,7 @@ test('shows linked and unlinked hook runs separately and prefers a reported comm
   }
   expect(pointAndSender(linked)).toEqual([
     'pre-commit',
-    `workstation/${markup}`,
+    `workstation/${markup} · authentication not recorded`,
   ])
   expect(linked!.querySelector('img')).toBeNull()
   expect(linked!.querySelector('pb-commit-link')).toHaveProperty(
@@ -271,7 +271,7 @@ test('shows linked and unlinked hook runs separately and prefers a reported comm
   )
   expect(cells(unlinked)[2]).toBe('')
   expect(unlinked!.querySelector('pb-commit-link')).toBeNull()
-  expect(pointAndSender(check)).toEqual(['check', 'sender'])
+  expect(pointAndSender(check)).toEqual(['check', 'sender · GitHub OIDC'])
   expect(check!.querySelector('pb-commit-link')).toHaveProperty(
     'commit',
     commit,

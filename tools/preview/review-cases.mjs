@@ -332,6 +332,16 @@ const cases = [
     'Rule result rows for a commit-msg run without a commit link',
   ],
   [
+    'Attestation detail (authentication not recorded)',
+    reviewTargets.attestationUnauthenticated.replace(
+      '/v1/attestations/',
+      '/runs/',
+    ),
+    'pb-attestation',
+    '#trust, #output',
+    'A run stored before the ledger recorded how its sender was authenticated',
+  ],
+  [
     'Attestation detail (long values)',
     reviewTargets.attestationLong.replace('/v1/attestations/', '/runs/'),
     'pb-attestation',
@@ -343,7 +353,7 @@ const cases = [
     reviewTargets.runDeciding,
     'pb-attestation',
     '#verdict, #trust',
-    'The CI run that decides the requirements of its repository, with the trust line',
+    'The CI run that decides the requirements of its repository, with the trust line and its CI log',
   ],
   [
     'Run (not found)',

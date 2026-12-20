@@ -10,7 +10,11 @@ carries the sender's `agent` and `context`, untrusted texts, when reported. The
 between runs of one execution point at one commit; the ledger gives it no
 meaning ([why:DEC-0034](https://github.com/please-behave/why/blob/main/why/decisions/DEC-0034.yaml)). The optional
 `linked_commit` is the full Git commit ID resolved by the ledger from the
-sender's local post-commit link. Cockpit preserves the ledger's fields and
+sender's local post-commit link. The summary's `auth_method` states how the
+gateway authenticated the sender (`github_oidc` or `api_key`) and is `null`
+or absent for runs stored before the ledger recorded it. The detail's
+`ci_run_url` is the HTTPS address of the CI run that produced the
+attestation, `null` or absent when none was stored. Cockpit preserves the ledger's fields and
 values, including the `received_at` timestamp, which follows
 [why:DEC-0027](https://github.com/please-behave/why/blob/main/why/decisions/DEC-0027.yaml).
 Each binding in `rule_sets` contains the set's `source`, `path`, `id`, `version` and

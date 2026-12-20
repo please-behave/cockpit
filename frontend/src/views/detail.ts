@@ -343,6 +343,7 @@ export class DetailView extends CockpitView<Detail> {
       <p id="verdict" class="verdict">${resultSentence(attestation)} ${decisionSentence(detail)}</p>
       ${trustLine({
         sender: attestation.sender,
+        authMethod: attestation.auth_method,
         agent: attestation.agent,
         verified: attestation.results.filter(
           ({ verification }) => verification.status === 'verified',
@@ -399,17 +400,19 @@ export class DetailView extends CockpitView<Detail> {
     </section>`
   }
 
-  private output({ repository, commit }: Attestation) {
+  private output({ repository, commit, ci_run_url }: Attestation) {
     const checks = commit && commitUrl(repository, commit)
+    let where = html`Read the output where the run took place: its CI job or the developer's terminal.`
+    if (ci_run_url) {
+      where = html`Read the output in its <a href=${ci_run_url} target="_blank" rel="noopener noreferrer">CI
+        log<span class="assistive"> (opens in a new tab)</span></a>.`
+    } else if (checks) {
+      where = html`Read the output in <a href=${`${checks}/checks`} target="_blank" rel="noopener noreferrer">the checks
+        of the commit on GitHub<span class="assistive"> (opens in a new tab)</span></a>.`
+    }
     return html`<section aria-labelledby="output">
       <h2 id="output">Output</h2>
-      <p>The cockpit holds the result of each rule, not its output.
-        ${
-          checks
-            ? html`Read the output in <a href=${`${checks}/checks`} target="_blank" rel="noopener noreferrer">the checks
-                of the commit on GitHub<span class="assistive"> (opens in a new tab)</span></a>.`
-            : html`Read the output where the run took place: its CI job or the developer's terminal.`
-        }</p>
+      <p>The cockpit holds the result of each rule, not its output. ${where}</p>
     </section>`
   }
 
