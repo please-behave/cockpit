@@ -84,7 +84,7 @@
               "waived",
               "met"
             ],
-            "description": "Failing, or any outcome with outcomes=all."
+            "description": "Failing, an unmet outcome with outcomes=unmet, or any outcome with outcomes=all."
           },
           "next_outcome": {
             "anyOf": [

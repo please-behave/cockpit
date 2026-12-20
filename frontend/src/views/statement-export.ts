@@ -82,7 +82,16 @@ export function statementExport(
       summary: parts.compliance ?? null,
       what_was_required: parts.required ?? null,
       how_it_developed: parts.compliance?.days ?? null,
-      what_was_not_met: parts.violations ?? null,
+      what_was_not_met: parts.violations
+        ? {
+            ...parts.violations,
+            // The ledger states no outcome where it returns only failing stretches.
+            violations: parts.violations.violations.map((violation) => ({
+              ...violation,
+              outcome: violation.outcome ?? 'failing',
+            })),
+          }
+        : null,
       what_could_not_be_judged: parts.notChecked ?? null,
       exemptions: shared(parts.exemptions, names, withoutNames),
       releases: shared(parts.releases, names, releasesWithout),

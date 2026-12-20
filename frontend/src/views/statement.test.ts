@@ -28,6 +28,7 @@ import {
 import { inScope } from '../scope'
 import { runPath } from './evidence-address'
 import { requiredOn } from './release-requirements'
+import { outcomeLabels } from './repository-history'
 import { routeFor } from './router'
 import type { StatementView } from './statement'
 import {
@@ -146,12 +147,16 @@ test('reads exactly the scope and the period the address names, so the address r
   const address = `/statement?org=acme&mine=1&from=${daysBefore(30)}&to=${daysBefore(2)}`
   const { root, fetch } = await open(address)
   await settled(root)
-  for (const path of ['/v1/reports/compliance', '/v1/reports/violations']) {
+  for (const [path, extra] of [
+    ['/v1/reports/compliance', {}],
+    ['/v1/reports/violations', { outcomes: 'unmet' }],
+  ] as const) {
     expect(Object.fromEntries(reads(fetch, path)[0]!.searchParams)).toEqual({
       ...reportOwner,
       mine: 'true',
       from: daysBefore(30),
       to: daysBefore(2),
+      ...extra,
     })
   }
   expect(textOf(root.querySelector('#verdict'))).toContain(
@@ -512,11 +517,45 @@ test('lists the stretches longest first, says how many are shown of how many and
   ])
 })
 
-test('says for a set that the ledger returns only the stretches that failed', async () => {
-  const { root } = await open('/statement?org=acme&mine=0')
+test('lists every unmet outcome for an organization and counts the stretches by outcome', async () => {
+  const { root, fetch } = await open('/statement?org=acme&mine=0')
   await settled(root)
+  const [read] = reads(fetch, '/v1/reports/violations')
+  expect(read!.searchParams.get('outcomes')).toBe('unmet')
+  const data = respond(`/v1/reports/violations?${read!.searchParams}`)!
+    .body as ViolationReport
+  const outcomes = data.violations.map(({ outcome }) => outcome!)
+  expect(new Set(outcomes).size).toBeGreaterThanOrEqual(3)
+  const rows = tableIn(root, '#not-met').rows
+  expect(rows).toHaveLength(data.violations.length)
+  expect(new Set(rows.map(({ cells }) => cells[2]))).toEqual(
+    new Set(outcomes.map((outcome) => outcomeLabels[outcome][0])),
+  )
+  const count = textOf(root.querySelector('#not-met > p:not(.definition)'))
+  expect(count).toMatch(
+    new RegExp(`^${data.violations.length} stretches: `, 'u'),
+  )
+  for (const outcome of new Set(outcomes)) {
+    const many = outcomes.filter((entry) => entry === outcome).length
+    expect(count).toContain(
+      `${many} ${outcomeLabels[outcome][0].replace(/^./u, (first) => first.toLowerCase())}`,
+    )
+  }
+  expect(textOf(root.querySelector('#not-met'))).not.toContain(
+    'the ledger returns only',
+  )
+})
+
+// @verifies REQ-0079.
+test('says for a selection without an organization that the ledger returns only the stretches that failed', async () => {
+  const { root, fetch } = await open(
+    `/statement?${new URLSearchParams({ mine: '0', prop: `${propertyFixture.name}:${propertyFixture.value}` })}`,
+  )
+  await settled(root)
+  const [read] = reads(fetch, '/v1/reports/violations')
+  expect(read!.searchParams.has('outcomes')).toBe(false)
   expect(textOf(root.querySelector('#not-met > p:not(.definition)'))).toBe(
-    "For a set of repositories the ledger returns only the stretches in which a required Rule Set was not passed in full; the other outcomes are on each repository's statement.",
+    'For this selection the ledger returns only the stretches in which a required Rule Set was not passed in full; every unmet outcome is on the statement of an organization or of a repository.',
   )
 })
 
@@ -844,6 +883,10 @@ test('prints the page and exports every section with its daily values, without n
   expect(document.sections.how_it_developed).toHaveLength(
     fixtureCompliance(ownerQuery()).days.length,
   )
+  const stretches = (document.sections.what_was_not_met as ViolationReport)
+    .violations
+  expect(stretches.length).toBeGreaterThan(0)
+  expect(stretches.every(({ outcome }) => outcome !== undefined)).toBe(true)
   const text = JSON.stringify(document)
   for (const name of exemptionNames()) {
     expect(text).not.toContain(JSON.stringify(name).slice(1, -1))

@@ -522,19 +522,50 @@ function pageIntervals(repository) {
 
 const pageViolations = Object.keys(pageHistories).flatMap(pageIntervals)
 
-/** The `outcomes` parameter of the violation report: failing or all, once, and all only for one repository. */
+/**
+ * The `outcomes` parameter of the violation report: failing, unmet or all, once; all only for one
+ * repository, unmet also for a selection that names an organization.
+ */
 function violationOutcomes(params) {
   const values = params.getAll('outcomes')
   if (values.length === 0) {
     return 'failing'
   }
-  if (values.length > 1 || !['failing', 'all'].includes(values[0])) {
+  if (values.length > 1 || !['failing', 'unmet', 'all'].includes(values[0])) {
     return
   }
-  return values[0] === 'all' && !params.has('repository')
-    ? undefined
-    : values[0]
+  if (values[0] === 'all') {
+    return params.has('repository') ? 'all' : undefined
+  }
+  if (values[0] === 'unmet') {
+    return params.has('repository') || params.has('owner') ? 'unmet' : undefined
+  }
+  return values[0]
 }
+
+/** The outcomes `unmet` reports: every one that leaves a required Rule Set unmet. */
+const reportedUnmet = new Set(['no_evidence', 'missing', 'outdated', 'failing'])
+
+/** The stretches of the other unmet outcomes of the report owner, which only `unmet` returns for it. */
+const acmeOtherUnmet = [
+  ['github.com/acme/gadget', securitySet, 'outdated', 16, 11, 'met'],
+  ['github.com/acme/pending', reportRuleSet, 'missing', 22, 14, 'failing'],
+  ['github.com/acme/stale-sync', releaseSet, 'no_evidence', 6, null, null],
+  ['github.com/acme/policy-waived', securitySet, 'no_evidence', 27, 21, 'met'],
+  ['github.com/acme/widget', securitySet, 'outdated', 8, null, null],
+].map(([repository, set, outcome, startDays, endDays, next]) => ({
+  ...violation(repository, set, startDays, endDays),
+  outcome,
+  next_outcome: next,
+}))
+
+/** The failing stretches of the report owner with the outcome and what followed, as `unmet` returns them. */
+const acmeFailingStated = () =>
+  acmeViolations.map((entry) => ({
+    ...entry,
+    outcome: 'failing',
+    next_outcome: entry.end === null ? null : 'met',
+  }))
 
 function intersects(entry, { from, to }) {
   return (
@@ -923,15 +954,23 @@ export const reportRoutes = new Map([
           repositories: scope.repositories.length,
           recorded_since: recordedSince(scope.repositories),
           violations: inScope(
-            requested === 'all'
-              ? [
-                  ...acmeViolations.map((entry) => ({
-                    ...entry,
-                    outcome: 'failing',
-                  })),
-                  ...pageViolations,
-                ]
-              : failing,
+            {
+              all: () => [
+                ...acmeViolations.map((entry) => ({
+                  ...entry,
+                  outcome: 'failing',
+                })),
+                ...pageViolations,
+              ],
+              unmet: () => [
+                ...acmeFailingStated(),
+                ...acmeOtherUnmet,
+                ...pageViolations.filter((entry) =>
+                  reportedUnmet.has(entry.outcome),
+                ),
+              ],
+              failing: () => failing,
+            }[requested](),
             scope,
             period,
           ),

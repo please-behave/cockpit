@@ -6,6 +6,7 @@ import type {
   PolicyOwner,
   ReportDay,
   RuleIdentity,
+  PolicyOutcome,
   Violation,
   ViolationReport,
 } from '../api/client'
@@ -311,13 +312,39 @@ function stretchRow(violation: Violation, index: number): DataTableRow {
   }
 }
 
-/** Section 4: every stretch of an outcome other than met, the longest first. */
+/** The stretches by outcome, the most frequent first, as "3 not passed in full and 2 no CI run". */
+function byOutcome(stretches: readonly Violation[]) {
+  const counts = new Map<PolicyOutcome, number>()
+  for (const { outcome = 'failing' } of stretches) {
+    counts.set(outcome, (counts.get(outcome) ?? 0) + 1)
+  }
+  return outcomeList.format(
+    [...counts]
+      .toSorted(([, left], [, right]) => right - left)
+      .map(([outcome, count]) =>
+        counted(count, inSentence(outcomeLabels[outcome][0])),
+      ),
+  )
+}
+
+const outcomeList = new Intl.ListFormat('en', { type: 'conjunction' })
+
+/** A label inside a sentence: its first letter in lower case, so "No CI run" reads "no CI run". */
+const inSentence = (label: string) =>
+  `${label.slice(0, 1).toLowerCase()}${label.slice(1)}`
+
+/**
+ * Section 4: every stretch of an outcome other than met, the longest first. `outcomes` is what the
+ * report was asked for: every outcome for one repository, every unmet one for a selection bounded by
+ * an organization, and else only failing.
+ */
 export function notMetContent(
   report: ViolationReport,
   period: Period,
-  repositoryScope: boolean,
+  outcomes: 'all' | 'unmet' | undefined,
   now: Date,
 ) {
+  const repositoryScope = outcomes === 'all'
   const stretches = report.violations
     .filter((violation) => violation.outcome !== 'met')
     .toSorted(
@@ -326,22 +353,28 @@ export function notMetContent(
         durationOf(left.start, left.end, now),
     )
   const shown = stretches.slice(0, stretchLimit)
-  const scopeNote = repositoryScope
+  const scopeNote = outcomes
     ? nothing
-    : html`<p>For a set of repositories the ledger returns only the stretches in which a required Rule Set was not passed in full; the other outcomes are on each repository's statement.</p>`
-  const count =
+    : html`<p>For this selection the ledger returns only the stretches in which a required Rule Set was not passed in full; every unmet outcome is on the statement of an organization or of a repository.</p>`
+  const shownNote =
     shown.length < stretches.length
       ? html`<p role="note">The ${shown.length} longest of ${counted(stretches.length, 'stretches')} are shown.</p>`
       : nothing
+  const count =
+    repositoryScope || stretches.length === 0
+      ? shownNote
+      : html`<p>${counted(stretches.length, stretches.length === 1 ? 'stretch' : 'stretches')}: ${byOutcome(stretches)}.</p>${shownNote}`
   return html`${scopeNote}${count}
     ${
       shown.length > 0
         ? html`<pb-data-table label="Stretches not met" hide-caption name="statement-not-met"
           .columns=${stretchColumns} .rows=${shown.map(stretchRow)} row-header-column="0"></pb-data-table>`
         : html`<p>${
-            repositoryScope
-              ? 'Every requirement was met throughout this period.'
-              : 'No required Rule Set failed in this period.'
+            {
+              all: 'Every requirement was met throughout this period.',
+              unmet: 'No required Rule Set was left unmet in this period.',
+              failing: 'No required Rule Set failed in this period.',
+            }[outcomes ?? 'failing']
           }</p>`
     }
     ${historyStarts(report, period)}`

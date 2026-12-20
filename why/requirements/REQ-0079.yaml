@@ -52,10 +52,13 @@ description: >-
   the words of the cockpit, from (with "or earlier" where the history starts
   inside it), to or "Still open", and what followed ("Nothing yet" while
   open, "Ended; the ledger does not state what followed" where the read
-  does not say). For a set the ledger
-  returns only the stretches in which a required Rule Set was not passed in
-  full, and the section says so. The table holds the 100 longest, and a note
-  says how many are shown of how many.
+  does not say). For a set bounded by an organization (the organization alone
+  or with mine, a class or a property) the section lists the stretches of
+  every unmet outcome (outcomes=unmet of CON-0025), and a line counts them by
+  outcome. For every other set the ledger returns only the stretches in which
+  a required Rule Set was not passed in full, and the section says so. The
+  table holds the 100 longest, and a note says how many are shown of how
+  many. The export carries the outcome of every stretch.
   5 What could not be judged: the repositories in scope that are Not checked
   today, grouped by the reason of REQ-0019, each named and linked, from the
   repository overview (CON-0014). For a period that ends before today the

@@ -117,6 +117,18 @@ export function statementSelection(
   return { query: `${query}` }
 }
 
+/**
+ * The outcomes the violation report returns for a query: every outcome for one repository, every
+ * unmet one for a selection bounded by an organization, and else only failing, the ledger's default.
+ */
+export function violationOutcomes(query: string): 'all' | 'unmet' | undefined {
+  const params = new URLSearchParams(query)
+  if (params.has('repository')) {
+    return 'all'
+  }
+  return params.has('owner') ? 'unmet' : undefined
+}
+
 /** The scope in words, for the head of the statement. */
 export function scopeWords(
   scope: StatementScope,

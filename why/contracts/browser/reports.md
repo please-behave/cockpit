@@ -34,8 +34,12 @@ default, or `errors`, which lists in `failed` only the rule versions with an
 and `errors` states how many of the `failures` are `ERROR` results, in each
 entry of `failed` and each day of the series. The violation read also takes
 `outcomes`: `failing`, the default, returns the intervals in which a required
-Rule Set failed; `all`, allowed only with the `repository` scope, returns the
-intervals of every outcome. Each interval carries its `outcome` and, once it
+Rule Set failed; `unmet`, allowed with the `repository` scope and with a
+selection that names `platform`, `host` and `owner` (alone or with a class, a
+property or `mine`), returns the intervals of `no_evidence`, `missing`,
+`outdated` and `failing`; `all`, allowed only with the `repository` scope,
+returns the intervals of every outcome. Any other scope with `unmet` or `all`
+is refused with the invalid query error. Each interval carries its `outcome` and, once it
 ended, the `next_outcome` that followed it, `not_required` when no stage
 required the Rule Set any more; `next_outcome` is null while the interval is
 open. The point in time takes `repository` and `date`; its `check` names the

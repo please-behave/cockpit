@@ -1010,7 +1010,7 @@ export interface Violation {
   start: string
   end: string | null
   history_start: boolean
-  /** The outcome of the interval; with `outcomes=all` any outcome, else failing. */
+  /** The outcome of the interval: any with `outcomes=all`, an unmet one with `outcomes=unmet`, else failing. */
   outcome?: PolicyOutcome
   /** The outcome that ends the interval, `not_required` once no stage requires the Rule Set; null while open. */
   next_outcome?: PolicyOutcome | 'not_required' | null

@@ -25,6 +25,7 @@ import type {
   PolicyCompliance,
   StateChangesReport,
   Summary,
+  ViolationReport,
 } from '../../frontend/src/api/client'
 import {
   repositoryState,
@@ -42,6 +43,7 @@ import {
   pagedHistoryRepository,
   policyDays,
   policyOwners,
+  propertyFixture,
   reportOwner,
   respond,
   reviewTargets,
@@ -1981,6 +1983,42 @@ test('counts on the last day of the compliance report the states the overview sh
     }
   }
   expect(compared).toBeGreaterThan(4)
+})
+
+// @verifies REQ-0079.
+test('returns every unmet outcome for one repository or an organization and refuses unmet for every other scope', () => {
+  const days = { from: dateBefore(89), to: dateBefore(0), outcomes: 'unmet' }
+  const read = (scope: Record<string, string>) =>
+    respond(
+      `/v1/reports/violations?${new URLSearchParams({ ...scope, ...days })}`,
+    )!
+  const property = {
+    property: propertyFixture.name,
+    value: propertyFixture.value,
+  }
+  for (const scope of [{ all: 'true' }, { mine: 'true' }, property]) {
+    expect(read(scope).status, JSON.stringify(scope)).toBe(400)
+  }
+  const unmet = ['no_evidence', 'missing', 'outdated', 'failing']
+  for (const scope of [
+    reportOwner,
+    { ...reportOwner, mine: 'true' },
+    { ...reportOwner, ...property },
+    { repository: historyRepository },
+  ]) {
+    const response = read(scope)
+    expect(response.status, JSON.stringify(scope)).toBe(200)
+    const { violations } = response.body as ViolationReport
+    expect(violations.length, JSON.stringify(scope)).toBeGreaterThan(0)
+    for (const entry of violations) {
+      expect(unmet).toContain(entry.outcome)
+      expect(entry.next_outcome === null).toBe(entry.end === null)
+    }
+  }
+  const organization = read(reportOwner).body as ViolationReport
+  expect(
+    new Set(organization.violations.map(({ outcome }) => outcome)).size,
+  ).toBeGreaterThanOrEqual(3)
 })
 
 // @verifies REQ-0071.

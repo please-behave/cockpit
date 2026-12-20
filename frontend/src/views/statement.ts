@@ -48,6 +48,7 @@ import {
   statementPeriod,
   statementScope,
   statementSelection,
+  violationOutcomes,
 } from './statement-scope'
 import { downloadStatement, statementExport } from './statement-export'
 import {
@@ -284,8 +285,9 @@ export class StatementView extends CockpitView<StatementData> {
     )
     this.violations.follow(key, (signal) => {
       const result = params()
-      if (known?.scope.kind === 'repository') {
-        result.set('outcomes', 'all')
+      const outcomes = violationOutcomes(query ?? '')
+      if (outcomes) {
+        result.set('outcomes', outcomes)
       }
       return report('violations', result, signal)
     })
@@ -432,7 +434,14 @@ export class StatementView extends CockpitView<StatementData> {
       ${frame(
         sections.notMet,
         this.reportBody(selection, this.violations, 'stretches', (value) =>
-          notMetContent(value, period, scope.kind === 'repository', new Date()),
+          notMetContent(
+            value,
+            period,
+            violationOutcomes(
+              selection && 'query' in selection ? selection.query : '',
+            ),
+            new Date(),
+          ),
         ),
       )}
       ${frame(
