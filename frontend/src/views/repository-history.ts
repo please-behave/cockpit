@@ -207,9 +207,3 @@ export function historyTimeline(
       .start=${start} .end=${reads.to} .rows=${rows} .marked=${marked}></pb-interval-timeline>
     <p>History starts ${reportDateMarkup(since)}.</p>`
 }
-
-/** The earliest and latest day the date field offers. */
-export function pastDayRange(reads: HistoryReads | undefined, today: string) {
-  const since = reads?.compliance.recorded_since ?? null
-  return since === null ? undefined : { min: since, max: addDays(today, -1) }
-}

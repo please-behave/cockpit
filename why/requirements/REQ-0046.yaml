@@ -50,7 +50,13 @@ description: >-
   organization, all of its repositories and the last 90 days.
 
   The parameter on, a calendar date before today in UTC, shows the page as of
-  the end of that day from CON-0035; today, an invalid date and no date show
+  the end of that day from CON-0035. Under History, after the chart on
+  today's page and alone in that section on the page as of a day, the date
+  field "Show as of" of the repository page (REQ-0070), with the same words,
+  validation and look, offers the days from the owner's first recorded
+  binding event (bindings_recorded_since of CON-0035) to yesterday and opens
+  the page as of the chosen day; without a recorded binding it is not
+  offered; today, an invalid date and no date show
   today's page, so for today's date the policies and requirements are those
   of the page without it. Under the breadcrumb the bar of REQ-0071 names the
   day with a link back to today. The verdict says how many policies were
@@ -69,7 +75,7 @@ description: >-
   definition) and the waivers that version declares (repository, Rule Set,
   reason, expiry and whether it was in force or expired on that day). The
   page as of a day is read-only: it offers no binding or unbinding and has no
-  counts, exemptions, history or binding history.
+  counts, exemptions, chart of the history or binding history.
 rationale: >-
   A viewer can see which policy sources the owner follows, what each class
   covers and trace changes to those bindings (P2-W32, P4-W17, P4-W21).

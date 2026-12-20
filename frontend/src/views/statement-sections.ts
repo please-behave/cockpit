@@ -27,7 +27,7 @@ import { dayOf, durationOf, reportDateText } from './report-format'
 import type { Period } from './calendar-period'
 import { outcomeLabels } from './repository-history'
 import { policyLabel } from './policy-source'
-import { ruleSetPath } from './router'
+import { policiesPath, ruleSetPath } from './router'
 
 /** The policies of one owner of a set of repositories at the end of the period; absent when they could not be read. */
 export interface OwnerRequirements {
@@ -186,7 +186,21 @@ function policyPart(policy: PolicyAsOf) {
     }`
 }
 
-function ownerPart({ owner, asOf }: OwnerRequirements, several: boolean) {
+/** The policies page of an owner as of the last day of the period. */
+function policiesOnLastDay(owner: PolicyOwner, period: Period) {
+  const query = new URLSearchParams({
+    platform: owner.platform,
+    host: owner.host,
+    on: period.to,
+  })
+  return html`<p><a data-route href=${scoped(`${policiesPath(owner)}?${query}`)}>Policies of ${owner.host}/${owner.owner} as of ${reportDateText(period.to)}</a></p>`
+}
+
+function ownerPart(
+  { owner, asOf }: OwnerRequirements,
+  several: boolean,
+  period: Period,
+) {
   const name = `${owner.host}/${owner.owner}`
   let body: TemplateResult
   if (!asOf) {
@@ -196,7 +210,7 @@ function ownerPart({ owner, asOf }: OwnerRequirements, several: boolean) {
   } else {
     body = html`${asOf.policies.map(policyPart)}`
   }
-  return html`${several ? html`<h3>${name}</h3>` : nothing}${body}`
+  return html`${several ? html`<h3>${name}</h3>` : nothing}${body}${policiesOnLastDay(owner, period)}`
 }
 
 const repositoryColumns: DataTableColumn[] = [
@@ -253,7 +267,7 @@ export function requiredContent(required: Required, period: Period) {
     return html`<p>No organization you can see belongs to this scope.</p>`
   }
   const several = required.owners.length > 1
-  return html`${required.owners.map((part) => ownerPart(part, several))}`
+  return html`${required.owners.map((part) => ownerPart(part, several, period))}`
 }
 
 /** The table holds this many stretches; the section says how many there are. */

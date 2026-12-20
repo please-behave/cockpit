@@ -40,7 +40,9 @@ description: >-
   organization of the repositories in scope, each with the policies bound at
   the end of the period, at the version registered by then, and the
   requirements in force on that day with the date of their stage, from the
-  policies of the organization as of that day (CON-0035).
+  policies of the organization as of that day (CON-0035), and a link
+  "Policies of <host>/<organization> as of <date>" to its policies page as of
+  that day (REQ-0046).
   3 How it developed: the required Rule Sets per day by outcome as the time
   series of REQ-0051 with its folded table, as the trend of REQ-0019 draws
   it, with a marker on each day in the period on which a requirement of

@@ -877,7 +877,7 @@ test('shows what the policies required on a past day, read-only and without the 
   for (const selector of [
     '#bind-policy',
     '#exemptions',
-    '#history',
+    '#history pb-period-control',
     '#policies-and-classes',
   ]) {
     expect(root.querySelector(selector)).toBeNull()
@@ -898,4 +898,39 @@ test('says that nothing was required on a day before the first binding', async (
     `The policy bindings of ${policyOwners.administrator} are recorded from ${since}, so nothing was required on that day.`,
   )
   expect(root.querySelector('pb-data-table')).toBeNull()
+})
+
+const dayField = (root: ShadowRoot) =>
+  root.querySelector<HTMLInputElement>(
+    '#history form.as-of-form input[name="on"]',
+  )!
+
+// @verifies REQ-0046.
+test('offers the day from the first binding to yesterday under History, today and on a past day, as the repository page does', async () => {
+  const since = asOfFixture(policyDays.beforeBindings).bindings_recorded_since
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  const { app } = await open(reviewTargets.policies)
+  const root = await policies(app)
+  await vi.waitFor(() => expect(dayField(root)).toBeTruthy())
+  expect([
+    dayField(root).min,
+    dayField(root).max,
+    dayField(root).value,
+  ]).toEqual([since, yesterday, ''])
+  expect(text(root.querySelector('#history form label'))).toBe('Show as of')
+  dayField(root).value = '2001-01-01'
+  root.querySelector<HTMLButtonElement>('#history form button')!.click()
+  await vi.waitFor(() =>
+    expect(text(root.querySelector('#day-problem'))).toBe(
+      'Choose a day from the start of the history to yesterday.',
+    ),
+  )
+  expect(dayField(root).getAttribute('aria-invalid')).toBe('true')
+  dayField(root).value = policyDays.replaced
+  root.querySelector<HTMLButtonElement>('#history form button')!.click()
+  await vi.waitFor(() =>
+    expect(window.location.search).toBe(`?on=${policyDays.replaced}`),
+  )
+  const past = await pastPolicies(app)
+  await vi.waitFor(() => expect(dayField(past).value).toBe(policyDays.replaced))
 })

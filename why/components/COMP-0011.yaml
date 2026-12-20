@@ -21,6 +21,7 @@ files:
   - frontend/src/views/organizations.ts
   - frontend/src/views/policies.ts
   - frontend/src/views/policies-as-of.ts
+  - frontend/src/views/day-form.ts
   - frontend/src/views/policy-compliance.ts
   - frontend/src/views/policy-exemptions.ts
   - frontend/src/views/policy-bindings.ts

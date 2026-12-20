@@ -46,6 +46,7 @@ import {
   upcomingChangeHint,
 } from '../repository-health'
 import { scoped } from '../scope'
+import { chosenDay, dayForm, dayFormStyles, pastDays } from './day-form'
 import { CockpitView } from './cockpit-view'
 import { addressedRepository } from './repository-address'
 import {
@@ -61,7 +62,6 @@ import { repositoryVerdict } from './repository-verdict'
 import { dayRequirements, dayVerdictSection } from './repository-day'
 import {
   historyTimeline,
-  pastDayRange,
   readHistory,
   type HistoryReads,
 } from './repository-history'
@@ -196,6 +196,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     ruleSetListStyles,
     disclosureStyles,
     dialogStyles,
+    dayFormStyles,
     css`
     @layer components {
       .canonical { margin: 0; overflow-wrap: anywhere; }
@@ -236,7 +237,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         }
       }
       .see-all { margin-block-start: var(--space-2); }
-      .as-of-form { max-inline-size: 20rem; }
       form { display: grid; gap: var(--space-3); max-inline-size: var(--measure-prose); }
       .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
       fieldset { display: grid; gap: var(--space-2); margin: 0; padding: 0; min-inline-size: 0; }
@@ -347,19 +347,13 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   private readonly showDay = (event: SubmitEvent) => {
-    event.preventDefault()
-    const field = (event.currentTarget as HTMLFormElement).elements.namedItem(
-      'on',
-    ) as HTMLInputElement
-    const { value, min, max } = field
-    if (!value || value < min || value > max) {
-      this.dayProblem =
-        'Choose a day from the start of the history to yesterday.'
-      void this.updateComplete.then(() => field.focus())
+    const chosen = chosenDay(event)
+    this.dayProblem = chosen.problem
+    if (chosen.problem) {
+      void this.updateComplete.then(() => chosen.field.focus())
       return
     }
-    this.dayProblem = undefined
-    this.changeAddress(this.address({ on: value, period: undefined }))
+    this.changeAddress(this.address({ on: chosen.day, period: undefined }))
   }
 
   /** The canonical name of the page's repository, once the address resolved to one. */
@@ -660,7 +654,12 @@ export class RepositoryView extends CockpitView<RepositoryData> {
               @retry=${this.retryHistory}></pb-error-state>`
           : nothing
       }${reads ? historyTimeline(reads, this.on) : nothing}
-      ${this.dayForm(reads)}
+      ${dayForm(
+        pastDays(reads?.compliance.recorded_since, todayUtc()),
+        this.on,
+        this.dayProblem,
+        this.showDay,
+      )}
       ${this.monitoringHistory(data.history)}
     </section>`
   }
@@ -669,22 +668,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     if (this.repository !== undefined) {
       void this.loadHistory(this.repository)
     }
-  }
-
-  private dayForm(reads: HistoryReads | undefined) {
-    const range = pastDayRange(reads, todayUtc())
-    if (!range || range.min > range.max) {
-      return nothing
-    }
-    const problem = this.dayProblem
-    return html`<form class="as-of-form" novalidate aria-label="Show as of a past day" @submit=${this.showDay}>
-      <label class="field">Show as of
-        <input name="on" type="date" min=${range.min} max=${range.max} .value=${this.on ?? ''}
-          aria-invalid=${problem ? 'true' : nothing}
-          aria-describedby=${problem ? 'day-problem' : nothing}></label>
-      ${problem ? html`<p id="day-problem" role="alert">${problem}</p>` : nothing}
-      <div class="actions"><button type="submit">Show</button></div>
-    </form>`
   }
 
   private monitoringHistory(first: MonitoringEvent[]) {

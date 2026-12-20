@@ -36,6 +36,13 @@ import { defaultPeriod, type PeriodDays, periodRange } from '../period'
 import { scoped } from '../scope'
 import { disclosureStyles } from '../styles/controls'
 import { dialogStyles } from '../styles/dialog'
+import {
+  chosenDay,
+  dayBefore,
+  dayForm,
+  dayFormStyles,
+  pastDays,
+} from './day-form'
 import { CockpitView } from './cockpit-view'
 import { organizationOwners } from './overview-blocks'
 import { policiesOnDay } from './policies-as-of'
@@ -85,6 +92,8 @@ type Change = { action: 'bind' } | { action: 'unbind'; policy: PolicySource }
 
 type OrganizationData = { kind: 'organization' } & PolicyBindings & {
     compliance: PolicyCompliance[]
+    /** The day of the owner's first binding event, null without one, undefined when it could not be read. */
+    bindingsSince: string | null | undefined
     /** The registered versions of the bound policies whole, undefined when one could not be read. */
     registrations: PolicyRegistration[] | undefined
   }
@@ -109,12 +118,14 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     older: { state: true },
     paginationError: { state: true },
     paging: { state: true },
+    dayProblem: { state: true },
   }
 
   static override styles = [
     CockpitView.styles as CSSResult,
     dialogStyles,
     disclosureStyles,
+    dayFormStyles,
     css`
       @layer components {
         section { margin-block-start: var(--space-4); }
@@ -224,6 +235,28 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     return query.size > 0 ? `?${query}` : ''
   }
 
+  private readonly showDay = (event: SubmitEvent) => {
+    const chosen = chosenDay(event)
+    this.dayProblem = chosen.problem
+    if (chosen.problem) {
+      void this.updateComplete.then(() => chosen.field.focus())
+      return
+    }
+    const query = new URLSearchParams(this.todayQuery(defaultPeriod))
+    query.set('on', chosen.day)
+    dispatchAddressChange(this, `?${query}`)
+  }
+
+  /** "Show as of" from the owner's first binding to yesterday. */
+  private dayForm(since: string | null | undefined) {
+    return dayForm(
+      pastDays(since, todayUtc()),
+      this.on,
+      this.dayProblem,
+      this.showDay,
+    )
+  }
+
   private readonly choosePeriod = (event: Event) => {
     dispatchAddressChange(
       this,
@@ -243,6 +276,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     | undefined
   declare private paginationError: string | undefined
   declare private paging?: boolean
+  declare private dayProblem: string | undefined
   private operation: AbortController | undefined
 
   override disconnectedCallback() {
@@ -309,9 +343,14 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       }
       return { kind: 'past', ...past }
     }
-    const [bindings, summary] = await Promise.all([
+    const [bindings, summary, since] = await Promise.all([
       policyBindings(owner, signal),
       policySummary(owner, signal),
+      // The day of the first binding does not depend on the day asked for.
+      policiesAsOf(owner, dayBefore(todayUtc()), signal).then(
+        ({ bindings_recorded_since }) => bindings_recorded_since,
+        () => undefined,
+      ),
     ])
     const registrations = await Promise.all(
       bindings.bindings.flatMap(({ policy, registration }) =>
@@ -334,6 +373,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       kind: 'organization',
       ...bindings,
       compliance: summary.policies,
+      bindingsSince: since,
       registrations: registrations.every((entry) => entry !== undefined)
         ? registrations
         : undefined,
@@ -361,7 +401,11 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       return html`${nothing}`
     }
     if (data.kind === 'past') {
-      return policiesOnDay(this.organization, data, this.on ?? '')
+      return html`${policiesOnDay(this.organization, data, this.on ?? '')}
+        <section id="history" aria-labelledby="history-block-heading">
+          <h2 id="history-block-heading">History</h2>
+          ${this.dayForm(data.bindings_recorded_since)}
+        </section>`
     }
     if (data.kind !== 'organization') {
       return this.unresolved(data)
@@ -369,7 +413,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     return html`
       ${requirementBlocks(this.organization, data.bindings, data.compliance)}
       ${this.exemptionsSection(data.registrations)}
-      ${this.historySection(data.registrations)}
+      ${this.historySection(data.registrations, data.bindingsSince)}
       ${this.bindingsSection(data)}
       ${data.viewer_administers_owner ? this.dialog(data) : nothing}
     `
@@ -394,7 +438,10 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   }
 
   /** The requirements of the organization per day, with the days on which one started marked. */
-  private historySection(registrations: PolicyRegistration[] | undefined) {
+  private historySection(
+    registrations: PolicyRegistration[] | undefined,
+    bindingsSince: string | null | undefined,
+  ) {
     const { state } = this.history
     const markers = (registrations ?? []).flatMap(({ document }) =>
       document.assignments.flatMap(({ rule_set, stages }) =>
@@ -422,6 +469,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
             markers,
           ),
       )}
+      ${this.dayForm(bindingsSince)}
     </section>`
   }
 

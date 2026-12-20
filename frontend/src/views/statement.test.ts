@@ -382,6 +382,18 @@ test('lists the policies of an organization as they stood on the last day of a p
     policy!.assignments.filter((assignment) => assignment.stage).length,
   )
   expect(textOf(root.querySelector('#required'))).not.toContain('today')
+  const link = root.querySelector<HTMLAnchorElement>(
+    '#required a[href^="/policies/"]',
+  )!
+  const target = new URL(link.href)
+  expect(target.pathname).toBe(`/policies/${reportOwner.owner}`)
+  expect(
+    ['platform', 'host', 'on'].map((key) => target.searchParams.get(key)),
+  ).toEqual([reportOwner.platform, reportOwner.host, to])
+  expect(routeFor(`${target.pathname}${target.search}`)).toMatchObject({
+    view: 'policies',
+    on: to,
+  })
 })
 
 test('gives one part per organization for a set across organizations', async () => {
@@ -399,6 +411,9 @@ test('gives one part per organization for a set across organizations', async () 
       (heading) => heading.textContent,
     ),
   ).toEqual([...owners].toSorted())
+  expect(root.querySelectorAll('#required a[href^="/policies/"]')).toHaveLength(
+    owners.size,
+  )
   expect(root.querySelector('#required img')).toBeNull()
 })
 
