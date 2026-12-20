@@ -9,12 +9,14 @@ import {
 import { repeat } from 'lit/directives/repeat.js'
 import {
   ApiError,
+  policiesAsOf,
   policyBindings,
   policyRegistration,
   policySummary,
   report,
   repositoryOverview,
   writePolicyBinding,
+  type PoliciesAsOf,
   type PolicyBindingEvent,
   type PolicyBindings,
   type PolicyCompliance,
@@ -23,6 +25,7 @@ import {
   type PolicyOwner,
   type PolicySource,
 } from '../api/client'
+import '../components/pb-as-of'
 import '../components/pb-breadcrumb'
 import '../components/pb-error-state'
 import '../components/pb-period-control'
@@ -35,6 +38,7 @@ import { disclosureStyles } from '../styles/controls'
 import { dialogStyles } from '../styles/dialog'
 import { CockpitView } from './cockpit-view'
 import { organizationOwners } from './overview-blocks'
+import { policiesOnDay } from './policies-as-of'
 import { classesSection } from './policy-compliance'
 import {
   bindContent,
@@ -87,6 +91,7 @@ type OrganizationData = { kind: 'organization' } & PolicyBindings & {
 
 type PoliciesData =
   | OrganizationData
+  | ({ kind: 'past' } & PoliciesAsOf)
   | { kind: 'ambiguous'; owners: PolicyOwner[] }
   | { kind: 'unknown' }
 
@@ -96,6 +101,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     host: { attribute: false },
     platform: { attribute: false },
     period: { attribute: false },
+    on: { attribute: false },
     change: { state: true },
     saving: { state: true },
     problem: { state: true },
@@ -158,7 +164,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
           padding: 0;
           list-style: none;
         }
-        .policy h4 { overflow-wrap: anywhere; }
+        .policy :is(h3, h4) { overflow-wrap: anywhere; }
         .policy pb-data-table + pb-data-table { margin-block-start: var(--space-3); }
         form h2, form p { margin-block: 0; }
       }
@@ -170,6 +176,8 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   declare host: string | undefined
   declare platform: string | undefined
   declare period: PeriodDays
+  /** The past day the page shows, read-only; undefined for today. */
+  declare on: string | undefined
   /** The owner the address resolved to. */
   private owner: PolicyOwner | undefined
   private readonly exemptions = new KeyedRead<ExemptionReport>(this)
@@ -184,7 +192,11 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     const { owner } = this
-    const query = owner ? `${new URLSearchParams({ ...owner })}` : undefined
+    // A past day shows what was required then; the exemptions and the history belong to today's page.
+    const query =
+      owner && this.on === undefined
+        ? `${new URLSearchParams({ ...owner })}`
+        : undefined
     const today = todayUtc()
     this.exemptions.follow(query && `${query} ${today}`, (signal) => {
       const { from, to } = periodRange(endedDays, today)
@@ -199,17 +211,24 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     )
   }
 
-  private readonly choosePeriod = (event: Event) => {
+  /** The query of the page for today with a period. */
+  private todayQuery(period: PeriodDays) {
     const query = new URLSearchParams()
     if (this.host !== undefined && this.platform !== undefined) {
       query.set('platform', this.platform)
       query.set('host', this.host)
     }
-    const period = (event as CustomEvent<PeriodDays>).detail
     if (period !== defaultPeriod) {
       query.set('period', String(period))
     }
-    dispatchAddressChange(this, query.size > 0 ? `?${query}` : '')
+    return query.size > 0 ? `?${query}` : ''
+  }
+
+  private readonly choosePeriod = (event: Event) => {
+    dispatchAddressChange(
+      this,
+      this.todayQuery((event as CustomEvent<PeriodDays>).detail),
+    )
   }
   declare private change: Change | undefined
   declare private saving?: boolean
@@ -236,7 +255,12 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   }
 
   protected override breadcrumb() {
-    return html`<pb-breadcrumb .crumbs=${[
+    return html`${
+      this.on
+        ? html`<pb-as-of .day=${this.on}
+            .today=${`${window.location.pathname}${this.todayQuery(this.period)}`}></pb-as-of>`
+        : nothing
+    }<pb-breadcrumb .crumbs=${[
       { label: 'Policies', href: routePatterns.organizations },
       { label: this.organization },
     ]}></pb-breadcrumb>`
@@ -278,6 +302,13 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       return resolved
     }
     const { owner } = resolved
+    if (this.on !== undefined) {
+      const past = await policiesAsOf(owner, this.on, signal)
+      if (!signal.aborted) {
+        this.owner = owner
+      }
+      return { kind: 'past', ...past }
+    }
     const [bindings, summary] = await Promise.all([
       policyBindings(owner, signal),
       policySummary(owner, signal),
@@ -309,7 +340,9 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     }
   }
 
-  private unresolved(data: Exclude<PoliciesData, { kind: 'organization' }>) {
+  private unresolved(
+    data: Exclude<PoliciesData, { kind: 'organization' | 'past' }>,
+  ) {
     if (data.kind === 'unknown') {
       return html`<p>The ledger knows no organization ${this.organization}, or you cannot see a repository of it.</p>`
     }
@@ -326,6 +359,9 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   protected override content(data?: PoliciesData) {
     if (!data) {
       return html`${nothing}`
+    }
+    if (data.kind === 'past') {
+      return policiesOnDay(this.organization, data, this.on ?? '')
     }
     if (data.kind !== 'organization') {
       return this.unresolved(data)

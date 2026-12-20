@@ -48,6 +48,28 @@ description: >-
   Each part says so in one sentence when it is empty.
   Under History, "Export for a period" opens the statement of REQ-0079 for the
   organization, all of its repositories and the last 90 days.
+
+  The parameter on, a calendar date before today in UTC, shows the page as of
+  the end of that day from CON-0035; today, an invalid date and no date show
+  today's page, so for today's date the policies and requirements are those
+  of the page without it. Under the breadcrumb the bar of REQ-0071 names the
+  day with a link back to today. The verdict says how many policies were
+  bound for the organization at the end of that day and how many of their
+  requirements were in force, or that nothing was required: without a
+  recorded binding, on a day before the first one (naming the day the
+  bindings are recorded from), or with no registered policy bound. A sentence
+  below it says that who meets and who lags each requirement is counted for
+  today only and links the statement of REQ-0079 for the organization and the
+  90 days up to that day. Required on that day lists each requirement in
+  force with the Rule Set and "Needs <version> or newer", the policy with the
+  version in force then, its classes and "required since <date>"; Not started
+  by that day lists each stage of those versions that had not started, with
+  "required from <date>". Policies, classes and waivers has one part per
+  policy under its file and version, with its classes (class, type,
+  definition) and the waivers that version declares (repository, Rule Set,
+  reason, expiry and whether it was in force or expired on that day). The
+  page as of a day is read-only: it offers no binding or unbinding and has no
+  counts, exemptions, history or binding history.
 rationale: >-
   A viewer can see which policy sources the owner follows, what each class
   covers and trace changes to those bindings (P2-W32, P4-W17, P4-W21).

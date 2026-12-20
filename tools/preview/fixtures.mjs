@@ -1,6 +1,7 @@
 import {
   createPolicyFixture,
   overviewResponse,
+  policyDays,
   policyOwners,
   policySource,
   requiredSetFixtures,
@@ -91,6 +92,7 @@ export {
 } from './fixtures/repositories.mjs'
 export {
   createPolicyFixture,
+  policyDays,
   policyOwners,
   policyRegistrationFixture,
   policyWaivers,
@@ -378,6 +380,8 @@ export const reviewTargets = {
   policiesLarge: policiesPage(policyOwners.large),
   policiesPending: policiesPage(policyOwners.pending),
   policiesMet: policiesPage(policyOwners.met),
+  policiesOnDay: `${policiesPage(policyOwners.administrator)}?${new URLSearchParams({ on: policyDays.replaced })}`,
+  policiesBeforeBindings: `${policiesPage(policyOwners.administrator)}?${new URLSearchParams({ on: policyDays.beforeBindings })}`,
   releaseFilters: `/evidence?${new URLSearchParams([
     ['tab', 'releases'],
     ['repository', 'github.com/acme/missing-evidence'],

@@ -135,7 +135,7 @@ export class CockpitApp extends LitElement {
       case 'policies':
         return html`<pb-policies .organization=${route.organization}
           .host=${route.host} .platform=${route.platform}
-          .period=${route.period ?? defaultPeriod}></pb-policies>`
+          .period=${route.period ?? defaultPeriod} .on=${route.on}></pb-policies>`
       case 'repository':
         return html`<pb-repository .organization=${route.organization} .name=${route.name}
             .host=${route.host} .period=${route.period ?? defaultPeriod} .on=${route.on}></pb-repository>`

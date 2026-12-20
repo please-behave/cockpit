@@ -14,7 +14,7 @@ import { classValue, routePatterns } from './router'
 
 type ClassDefinition = PolicyRegistration['document']['classes'][string]
 
-function definitionText(definition: ClassDefinition | undefined) {
+export function definitionText(definition: ClassDefinition | undefined) {
   if (!definition) {
     return 'Not available: the registered policy could not be read'
   }
@@ -30,7 +30,7 @@ function definitionText(definition: ClassDefinition | undefined) {
   }
 }
 
-const classTypes: Record<PolicyClass['type'], string> = {
+export const classTypes: Record<PolicyClass['type'], string> = {
   all: 'All repositories',
   attribute: 'Property',
   repositories: 'Repository list',

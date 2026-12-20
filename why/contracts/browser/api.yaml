@@ -167,3 +167,8 @@ contracts:
     document: reports.md
     schema: state-changes-report.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0019]
+  - id: CON-0035
+    name: Organization Policies as of a Day
+    document: policies-as-of.md
+    schema: policies-as-of.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0046, REQ-0049, REQ-0079]

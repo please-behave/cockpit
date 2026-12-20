@@ -1151,6 +1151,95 @@ async fn browser_policy_summary_preserves_the_ledger_response_and_maps_errors() 
     }
 }
 
+// @verifies REQ-0049.
+#[tokio::test]
+async fn browser_policies_as_of_preserve_the_ledger_response_and_map_errors() {
+    const QUERY: &str = "platform=github&host=github.com&owner=acme&date=2026-10-04";
+    let body = json!({
+        "bindings_recorded_since": "2026-10-01",
+        "policies": [{
+            "source": "github.com/acme/governance", "path": ".",
+            "ref": "refs/heads/main", "version": "<b>2.0</b>",
+            "classes": [
+                {"id": "all", "type": "all"},
+                {"id": "critical", "type": "repositories", "repositories": ["github.com/acme/widget"]},
+                {"id": "services", "type": "attribute", "name": "tier", "values": ["service"]}
+            ],
+            "assignments": [{
+                "position": 0,
+                "set": {"source": "github.com/acme/rules", "path": "sets/baseline", "id": "baseline"},
+                "classes": ["all"],
+                "required_since": "2026-10-01",
+                "stage": {"date": "2026-10-01", "minimum_version": "1.0"},
+                "stages": [
+                    {"date": "2026-10-01", "minimum_version": "1.0", "started": true},
+                    {"date": "2026-12-05", "minimum_version": "2.0", "started": false}
+                ]
+            }],
+            "waivers": [{
+                "repository": "github.com/acme/widget",
+                "set": {"source": "github.com/acme/rules", "path": "sets/baseline", "id": "baseline"},
+                "reason": "Vendor fix pending", "expires": "2026-11-01", "in_force": true
+            }]
+        }]
+    })
+    .to_string();
+    let malformed = r#"{"bindings_recorded_since":null,"policies":[{"version":"1"}]}"#;
+    let upstream = body.clone();
+    let site = TestSite::start_with_ledger(Router::new().route(
+        "/v1/policy-bindings/as-of",
+        get(move |RawQuery(query): RawQuery| async move {
+            match query.as_deref() {
+                Some(QUERY) => (StatusCode::OK, upstream),
+                Some("platform=github&host=github.com&owner=broken&date=2026-10-04") => {
+                    (StatusCode::OK, malformed.to_owned())
+                }
+                _ => (StatusCode::BAD_REQUEST, String::new()),
+            }
+        }),
+    ))
+    .await;
+    let path = format!("/v1/policy-bindings/as-of?{QUERY}");
+
+    assert_api_error(
+        site.get(&path).send().await.unwrap(),
+        StatusCode::UNAUTHORIZED,
+        "unauthorized",
+    )
+    .await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+    let response = site
+        .get(&path)
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_api_headers(&response);
+    assert_eq!(response.text().await.unwrap(), body);
+
+    for (path, status, code) in [
+        (
+            "/v1/policy-bindings/as-of?platform=github&host=github.com&owner=acme",
+            StatusCode::BAD_REQUEST,
+            "invalid_query",
+        ),
+        (
+            "/v1/policy-bindings/as-of?platform=github&host=github.com&owner=broken&date=2026-10-04",
+            StatusCode::SERVICE_UNAVAILABLE,
+            "ledger_unavailable",
+        ),
+    ] {
+        let response = site
+            .get(path)
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap();
+        assert_api_error(response, status, code).await;
+    }
+}
+
 // @verifies REQ-0075.
 #[tokio::test]
 async fn browser_policy_registration_preserves_the_ledger_response_and_maps_errors() {

@@ -7,7 +7,11 @@ import type {
   RuleRunFilter,
   StateChangesReport,
 } from './report-types'
-import type { PolicyRegistration } from './policy-types'
+import type {
+  PoliciesAsOf,
+  PolicyRegistration,
+  PolicySummary,
+} from './policy-types'
 import type {
   ReleaseDetail,
   ReleaseFilters,
@@ -603,38 +607,6 @@ export type PolicyOutcome =
   | 'waived'
   | 'met'
 
-export interface PolicyClass {
-  id: string
-  type: 'all' | 'attribute' | 'repositories'
-  members: number
-  unknown?: number
-}
-
-export interface PolicyAssignment {
-  position: number
-  set: { source: string; path: string; id: string }
-  classes: string[]
-  stage: { date: string; minimum_version: string } | null
-  repositories: number
-  outcomes: Record<PolicyOutcome, number> | null
-  next: {
-    date: string
-    minimum_version: string
-    ready: number
-    not_ready: number
-  } | null
-}
-
-export interface PolicyCompliance extends PolicySource {
-  version: string
-  classes: PolicyClass[]
-  assignments: PolicyAssignment[]
-}
-
-export interface PolicySummary {
-  policies: PolicyCompliance[]
-}
-
 export function policySummary(
   owner: PolicyOwner,
   signal: AbortSignal,
@@ -642,6 +614,20 @@ export function policySummary(
   const { platform, host, owner: name } = owner
   return read(
     `/v1/policy-bindings/summary?${new URLSearchParams({ platform, host, owner: name })}`,
+    signal,
+    'invalid_query',
+  )
+}
+
+/** What the policies of an owner required at the end of a past day. */
+export function policiesAsOf(
+  owner: PolicyOwner,
+  date: string,
+  signal: AbortSignal,
+): Promise<PoliciesAsOf> {
+  const { platform, host, owner: name } = owner
+  return read(
+    `/v1/policy-bindings/as-of?${new URLSearchParams({ platform, host, owner: name, date })}`,
     signal,
     'invalid_query',
   )
@@ -1074,7 +1060,13 @@ export type {
   StateChangesReport,
 } from './report-types'
 export type {
+  PoliciesAsOf,
+  PolicyAsOf,
+  PolicyAssignment,
+  PolicyClass,
+  PolicyCompliance,
   PolicyRegistration,
+  PolicySummary,
   PolicyWaiver,
 } from './policy-types'
 export type {

@@ -37,11 +37,10 @@ description: >-
   Sets with their minimum version, policy and the date they are required
   since, from its point in time report at the end of the period (CON-0027);
   for a set, one part per
-  organization of the repositories in scope, each with the bound policies and
-  their versions and the requirements in force with the date of their stage,
-  from the policy summary (CON-0021). The ledger serves the policies of an
-  organization only as they are bound today, and the section says so for a
-  period that ends before today.
+  organization of the repositories in scope, each with the policies bound at
+  the end of the period, at the version registered by then, and the
+  requirements in force on that day with the date of their stage, from the
+  policies of the organization as of that day (CON-0035).
   3 How it developed: the required Rule Sets per day by outcome as the time
   series of REQ-0051 with its folded table, as the trend of REQ-0019 draws
   it, with a marker on each day in the period on which a requirement of

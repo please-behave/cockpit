@@ -11,7 +11,7 @@ import {
   type ComplianceReport,
   type PolicyOwner,
   pointInTimeReport,
-  policySummary,
+  policiesAsOf,
   report,
   type ExemptionReport,
   type RepositoryOverviewEntry,
@@ -352,7 +352,7 @@ export class StatementView extends CockpitView<StatementData> {
       owners: await Promise.all(
         owners.map(async (owner) => ({
           owner,
-          summary: await optional(policySummary(owner, signal)),
+          asOf: await optional(policiesAsOf(owner, to, signal)),
         })),
       ),
     }
@@ -420,7 +420,7 @@ export class StatementView extends CockpitView<StatementData> {
           required,
           this.requirements.retry,
           'what was required',
-          (value) => requiredContent(value, period, todayUtc()),
+          (value) => requiredContent(value, period),
         ),
       )}
       ${frame(

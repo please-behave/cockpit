@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   acmeRepositories,
   fixtureTargets,
+  policyDays,
   policySource,
   propertyFixture,
   reportOwner,
@@ -10,7 +11,7 @@ import {
 } from '../../../tools/preview/fixtures.mjs'
 import type {
   ComplianceReport,
-  PolicySummary,
+  PoliciesAsOf,
   PointInTimeReport,
   ReleasesReport,
   RepositoryOverview,
@@ -317,7 +318,7 @@ test.each([
 // @verifies REQ-0079.
 test.each([
   ['/v1/reports/violations', ['not-met']],
-  ['/v1/policy-bindings/summary', []],
+  ['/v1/policy-bindings/as-of', []],
   ['/v1/reports/compliance', ['summary', 'development']],
 ])('keeps the other sections when %s fails', async (read, failed) => {
   const { root } = await open('/statement?org=acme&mine=0', {
@@ -328,7 +329,7 @@ test.each([
     .filter((section) => section.querySelector('pb-error-state'))
     .map((section) => section.id)
   expect(broken).toEqual(failed)
-  if (read.includes('summary')) {
+  if (read.includes('as-of')) {
     expect(textOf(root.querySelector('#required > p:not(.definition)'))).toBe(
       `The requirements of ${reportOwner.host}/${reportOwner.owner} could not be read.`,
     )
@@ -339,10 +340,10 @@ test.each([
 test('lists the policies of an organization with their versions and the requirements in force with their dates, and marks them in the chart', async () => {
   const { root } = await open('/statement?org=acme&mine=0')
   await settled(root)
-  const summary = respond(
-    `/v1/policy-bindings/summary?${new URLSearchParams({ ...reportOwner })}`,
-  )!.body as PolicySummary
-  const [policy] = summary.policies
+  const asOf = respond(
+    `/v1/policy-bindings/as-of?${new URLSearchParams({ ...reportOwner, date: today() })}`,
+  )!.body as PoliciesAsOf
+  const [policy] = asOf.policies
   const inForce = policy!.assignments.filter((assignment) => assignment.stage)
   expect(textOf(root.querySelector('#required h4'))).toContain(
     `, version ${policy!.version}`,
@@ -358,7 +359,32 @@ test('lists the policies of an organization with their versions and the requirem
   )
 })
 
-test('gives one part per organization for a set across organizations, and says that a past period shows today\u2019s requirements', async () => {
+// @verifies REQ-0079.
+test('lists the policies of an organization as they stood on the last day of a past period', async () => {
+  const to = policyDays.replaced
+  const { root, fetch } = await open(
+    `/statement?${new URLSearchParams({ org: 'acme', mine: '0', from: daysBefore(400), to })}`,
+  )
+  await settled(root)
+  const asOf = respond(
+    `/v1/policy-bindings/as-of?${new URLSearchParams({ ...reportOwner, date: to })}`,
+  )!.body as PoliciesAsOf
+  const [policy] = asOf.policies
+  expect(
+    reads(fetch, '/v1/policy-bindings/as-of').map((url) =>
+      url.searchParams.get('date'),
+    ),
+  ).toEqual([to])
+  expect(textOf(root.querySelector('#required h4'))).toContain(
+    `, version ${policy!.version}`,
+  )
+  expect(tableIn(root, '#required').rows).toHaveLength(
+    policy!.assignments.filter((assignment) => assignment.stage).length,
+  )
+  expect(textOf(root.querySelector('#required'))).not.toContain('today')
+})
+
+test('gives one part per organization for a set across organizations', async () => {
   const { root } = await open(
     `/statement?mine=0&from=${daysBefore(20)}&to=${daysBefore(1)}`,
   )
@@ -373,9 +399,6 @@ test('gives one part per organization for a set across organizations, and says t
       (heading) => heading.textContent,
     ),
   ).toEqual([...owners].toSorted())
-  expect(textOf(root.querySelector('#required > p:not(.definition)'))).toBe(
-    "The ledger serves the policies of an organization only as they are bound today, so these are today's requirements.",
-  )
   expect(root.querySelector('#required img')).toBeNull()
 })
 

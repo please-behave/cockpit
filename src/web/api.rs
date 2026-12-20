@@ -56,6 +56,7 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
         ));
     let lists = Router::new()
         .route("/v1/policy-bindings/summary", get(policy_summary))
+        .route("/v1/policy-bindings/as-of", get(policies_as_of))
         .route("/v1/rule-sets/compliance", get(rule_set_compliance))
         .route_layer(middleware::from_fn_with_state(
             (cache.clone(), LIST_LIFETIME),
@@ -331,6 +332,17 @@ async fn policy_summary(
 ) -> Result<Response, ApiError> {
     let body = ledger
         .policy_summary_response(&viewer.id, query.as_deref())
+        .await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn policies_as_of(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger
+        .policies_as_of_response(&viewer.id, query.as_deref())
         .await?;
     Ok(json_response(StatusCode::OK, body))
 }

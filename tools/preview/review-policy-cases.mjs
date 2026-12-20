@@ -37,6 +37,20 @@ export const policyCases = [
     'Verdict with every requirement met, the requirements collapsed to one line, and no upcoming requirement',
   ],
   [
+    'Policies (as of a day)',
+    reviewTargets.policiesOnDay,
+    'pb-policies',
+    `#verdict, #today-only, ${tableRows}`,
+    'A past day: the bar naming it, the version in force then that was later replaced, its requirements in force and not yet started, its classes and an expired waiver, read-only and without counts',
+  ],
+  [
+    'Policies (before the bindings)',
+    reviewTargets.policiesBeforeBindings,
+    'pb-policies',
+    '#verdict, #today-only',
+    'A day before the first recorded binding: the sentence that nothing was required then',
+  ],
+  [
     'Policies (ten assignments)',
     reviewTargets.policiesLarge,
     'pb-policies',

@@ -183,6 +183,18 @@ test('recognizes the policies page of an organization, with host and platform on
     platform: 'github',
     host: 'h',
   })
+  expect(routeFor('/policies/acme?on=2026-10-04')).toEqual({
+    view: 'policies',
+    organization: 'acme',
+    on: '2026-10-04',
+  })
+  // Today and invalid days show today's page.
+  for (const on of [todayUtc(), '2026-13-40', '']) {
+    expect(routeFor(`/policies/acme?${new URLSearchParams({ on })}`)).toEqual({
+      view: 'policies',
+      organization: 'acme',
+    })
+  }
   expect(routeFor('/policies/acme?host=h')).toEqual({ view: 'not-found' })
   expect(routeFor('/policies/%E0')).toEqual({ view: 'not-found' })
   expect(policiesPath({ platform: 'github', host: 'h', owner: 'a b' })).toBe(

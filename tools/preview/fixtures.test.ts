@@ -20,6 +20,7 @@ import type {
   PointSummary,
   ComplianceReport,
   PointInTimeReport,
+  PoliciesAsOf,
   PolicyCompliance,
   StateChangesReport,
   Summary,
@@ -33,6 +34,7 @@ import {
   historyDays,
   historyRepository,
   pagedHistoryRepository,
+  policyDays,
   policyOwners,
   reportOwner,
   respond,
@@ -1947,4 +1949,43 @@ test('names for today the run the repository overview names as the latest check,
     `/v1/reports/point-in-time?${new URLSearchParams({ repository: historyRepository, date: historyDays.recorded })}`,
   )
   expect([before.history, before.check]).toEqual([true, null])
+})
+
+const policiesAsOf = (date: string) =>
+  respond(
+    `/v1/policy-bindings/as-of?${new URLSearchParams({ ...reportOwner, date })}`,
+  )!.body as PoliciesAsOf
+
+// @verifies REQ-0046.
+test('serves for today the policies and requirements of the summary, and for a past day a replaced version with a stage ahead', () => {
+  const today = new Date().toISOString().slice(0, 10)
+  const summary = respond(
+    `/v1/policy-bindings/summary?${new URLSearchParams({ ...reportOwner })}`,
+  )!.body as { policies: PolicyCompliance[] }
+  const requirements = (
+    policies: (PolicyCompliance | PoliciesAsOf['policies'][number])[],
+  ) =>
+    policies.map(({ source, path, ref, version, assignments }) => ({
+      policy: [source, path, ref, version],
+      assignments: assignments.map(({ position, set, classes, stage }) => ({
+        position,
+        set,
+        classes,
+        stage,
+      })),
+    }))
+  expect(requirements(policiesAsOf(today).policies)).toEqual(
+    requirements(summary.policies),
+  )
+  const [past] = policiesAsOf(policyDays.replaced).policies
+  const [current] = summary.policies
+  expect(past!.version).not.toBe(current!.version)
+  expect(
+    past!.assignments.some(({ stages }) =>
+      stages.some(({ started }) => !started),
+    ),
+  ).toBe(true)
+  const before = policiesAsOf(policyDays.beforeBindings)
+  expect(before.policies).toEqual([])
+  expect(before.bindings_recorded_since! > policyDays.beforeBindings).toBe(true)
 })

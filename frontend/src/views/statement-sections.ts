@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit'
 import type {
   ComplianceReport,
   PointInTimeReport,
-  PolicyCompliance,
+  PolicyAsOf,
   PolicyOwner,
   ReportDay,
   RuleIdentity,
@@ -29,13 +29,13 @@ import { outcomeLabels } from './repository-history'
 import { policyLabel } from './policy-source'
 import { ruleSetPath } from './router'
 
-/** The requirements of one owner of a set of repositories; the summary is absent when it could not be read. */
+/** The policies of one owner of a set of repositories at the end of the period; absent when they could not be read. */
 export interface OwnerRequirements {
   owner: PolicyOwner
-  summary: { policies: PolicyCompliance[] } | undefined
+  asOf: { policies: PolicyAsOf[] } | undefined
 }
 
-/** What was required of the scope: for one repository at the end of the period, for a set per owner today. */
+/** What was required of the scope at the end of the period: of one repository, or of a set per owner. */
 export type Required =
   | { kind: 'repository'; repository: string; report: PointInTimeReport }
   | { kind: 'set'; owners: OwnerRequirements[] }
@@ -123,8 +123,8 @@ export function requirementMarkers(required: Required): TrendMarker[] {
       label: versioned(entry.set.id, entry.minimum_version),
     }))
   }
-  return required.owners.flatMap(({ summary }) =>
-    (summary?.policies ?? []).flatMap((policy) =>
+  return required.owners.flatMap(({ asOf }) =>
+    (asOf?.policies ?? []).flatMap((policy) =>
       policy.assignments.flatMap(({ set, stage }) =>
         stage
           ? [
@@ -159,7 +159,7 @@ const requiredColumns: DataTableColumn[] = [
   { label: 'Required since', share: 30, holds: 'date' },
 ]
 
-function policyPart(policy: PolicyCompliance) {
+function policyPart(policy: PolicyAsOf) {
   const rows: DataTableRow[] = policy.assignments.flatMap(
     ({ position, set, classes, stage }) =>
       stage
@@ -186,15 +186,15 @@ function policyPart(policy: PolicyCompliance) {
     }`
 }
 
-function ownerPart({ owner, summary }: OwnerRequirements, several: boolean) {
+function ownerPart({ owner, asOf }: OwnerRequirements, several: boolean) {
   const name = `${owner.host}/${owner.owner}`
   let body: TemplateResult
-  if (!summary) {
+  if (!asOf) {
     body = html`<p>The requirements of ${name} could not be read.</p>`
-  } else if (summary.policies.length === 0) {
-    body = html`<p>No policy is bound to ${name}.</p>`
+  } else if (asOf.policies.length === 0) {
+    body = html`<p>No registered policy was bound to ${name} at the end of the period.</p>`
   } else {
-    body = html`${summary.policies.map(policyPart)}`
+    body = html`${asOf.policies.map(policyPart)}`
   }
   return html`${several ? html`<h3>${name}</h3>` : nothing}${body}`
 }
@@ -245,11 +245,7 @@ function repositoryRequired(
 }
 
 /** Section 2: the policies in force with their versions and the requirements with their dates. */
-export function requiredContent(
-  required: Required,
-  period: Period,
-  today: string,
-) {
+export function requiredContent(required: Required, period: Period) {
   if (required.kind === 'repository') {
     return repositoryRequired(required.repository, required.report, period)
   }
@@ -257,11 +253,7 @@ export function requiredContent(
     return html`<p>No organization you can see belongs to this scope.</p>`
   }
   const several = required.owners.length > 1
-  return html`${
-    period.to === today
-      ? nothing
-      : html`<p>The ledger serves the policies of an organization only as they are bound today, so these are today's requirements.</p>`
-  }${required.owners.map((part) => ownerPart(part, several))}`
+  return html`${required.owners.map((part) => ownerPart(part, several))}`
 }
 
 /** The table holds this many stretches; the section says how many there are. */

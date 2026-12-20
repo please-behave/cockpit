@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   createPolicyFixture,
+  policyDays,
   policyOwners,
   policyRegistrationFixture,
   policyWaivers,
@@ -10,6 +11,7 @@ import {
 import type {
   ComplianceReport,
   ExemptionReport,
+  PoliciesAsOf,
   PolicyBindings,
   PolicyOutcome,
   PolicySummary,
@@ -804,4 +806,96 @@ test("shows today's distribution while the history is young, and keeps the page 
   expect(
     root.querySelector('pb-data-table[name="policy-required"]'),
   ).not.toBeNull()
+})
+
+/** The page as of a past day, which has neither the history nor the binding history of today's page. */
+async function pastPolicies(app: CockpitApp) {
+  const view = app.shadowRoot!.querySelector('pb-policies')!
+  return vi.waitFor(() => {
+    expect(view.shadowRoot?.querySelector('#verdict')).toBeTruthy()
+    return view.shadowRoot!
+  })
+}
+
+const asOfFixture = (date: string) =>
+  respond(
+    `/v1/policy-bindings/as-of?${new URLSearchParams({
+      platform: 'github',
+      host: 'github.com',
+      owner: policyOwners.administrator,
+      date,
+    })}`,
+  )!.body as PoliciesAsOf
+
+// @verifies REQ-0046, REQ-0049.
+test('shows what the policies required on a past day, read-only and without the counts of today', async () => {
+  const day = policyDays.replaced
+  const { app, fetch } = await open(reviewTargets.policiesOnDay)
+  const root = await pastPolicies(app)
+  const [policy] = asOfFixture(day).policies
+  const assignments = policy!.assignments
+  const inForce = assignments.filter(({ stage }) => stage !== null)
+  const ahead = assignments.flatMap(({ stages }) =>
+    stages.filter(({ started }) => !started),
+  )
+  expect(policy!.version).not.toBe(policyRegistrationFixture.version)
+  const bar = root.querySelector<HTMLElement & { day: string; today: string }>(
+    'pb-as-of',
+  )!
+  expect([bar.day, bar.today]).toEqual([
+    day,
+    `/policies/${policyOwners.administrator}`,
+  ])
+  expect(text(root.querySelector('#verdict'))).toBe(
+    `1 policy was bound for ${policyOwners.administrator} at the end of that day. ${inForce.length} of ${assignments.length} requirements ${inForce.length === 1 ? 'was' : 'were'} in force.`,
+  )
+  expect(await tableRows(root, 'policy-required-on-day')).toHaveLength(
+    inForce.length,
+  )
+  expect(await tableRows(root, 'policy-ahead-on-day')).toHaveLength(
+    ahead.length,
+  )
+  expect(text(root.querySelector('#policies-on-day h3'))).toContain(
+    `version ${policy!.version}`,
+  )
+  expect(
+    (await tableRows(root, 'policy-classes-on-day')).map(
+      (row) => cells(row)[0],
+    ),
+  ).toEqual(policy!.classes.map(({ id }) => id))
+  expect(
+    (await tableRows(root, 'policy-waivers-on-day')).map((row) =>
+      cells(row).at(-1),
+    ),
+  ).toEqual(
+    policy!.waivers.map(({ in_force }) => (in_force ? 'In force' : 'Expired')),
+  )
+  const statement = new URL(
+    root.querySelector<HTMLAnchorElement>('#today-only a')!.href,
+  )
+  expect(statement.searchParams.get('to')).toBe(day)
+  for (const selector of [
+    '#bind-policy',
+    '#exemptions',
+    '#history',
+    '#policies-and-classes',
+  ]) {
+    expect(root.querySelector(selector)).toBeNull()
+  }
+  const paths = fetch.mock.calls.map(
+    ([target]) => new URL(String(target), location.origin).pathname,
+  )
+  expect(paths).not.toContain('/v1/policy-bindings/summary')
+  expect(paths).not.toContain('/v1/reports/exemptions')
+})
+
+// @verifies REQ-0046.
+test('says that nothing was required on a day before the first binding', async () => {
+  const { app } = await open(reviewTargets.policiesBeforeBindings)
+  const root = await pastPolicies(app)
+  const since = asOfFixture(policyDays.beforeBindings).bindings_recorded_since
+  expect(text(root.querySelector('#verdict'))).toBe(
+    `The policy bindings of ${policyOwners.administrator} are recorded from ${since}, so nothing was required on that day.`,
+  )
+  expect(root.querySelector('pb-data-table')).toBeNull()
 })

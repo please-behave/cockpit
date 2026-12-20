@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Policies of an organization as of a day",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bindings_recorded_since", "policies"],
+  "properties": {
+    "bindings_recorded_since": {
+      "description": "The UTC day of the first recorded binding event of the owner; null without one.",
+      "anyOf": [{ "$ref": "policy-summary.schema.json#/$defs/date" }, { "type": "null" }]
+    },
+    "policies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "path", "ref", "version", "classes", "assignments", "waivers"],
+        "properties": {
+          "source": { "type": "string" },
+          "path": { "type": "string" },
+          "ref": { "type": "string" },
+          "version": { "type": "string" },
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "type"],
+              "properties": {
+                "id": { "type": "string" },
+                "type": { "enum": ["all", "attribute", "repositories"] },
+                "name": { "type": "string" },
+                "values": { "type": "array", "items": { "type": "string" } },
+                "repositories": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["position", "set", "classes", "required_since", "stage", "stages"],
+              "properties": {
+                "position": { "type": "integer", "minimum": 0 },
+                "set": { "$ref": "policy-summary.schema.json#/$defs/set" },
+                "classes": { "type": "array", "items": { "type": "string" } },
+                "required_since": { "$ref": "policy-summary.schema.json#/$defs/date" },
+                "stage": {
+                  "description": "The stage in force at the end of the day; null before the first.",
+                  "anyOf": [{ "$ref": "policy-summary.schema.json#/$defs/stage" }, { "type": "null" }]
+                },
+                "stages": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["date", "minimum_version", "started"],
+                    "properties": {
+                      "date": { "$ref": "policy-summary.schema.json#/$defs/date" },
+                      "minimum_version": { "type": "string" },
+                      "started": { "type": "boolean" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "waivers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["repository", "set", "reason", "expires", "in_force"],
+              "properties": {
+                "repository": { "type": "string" },
+                "set": { "$ref": "policy-summary.schema.json#/$defs/set" },
+                "reason": { "type": "string" },
+                "expires": { "$ref": "policy-summary.schema.json#/$defs/date" },
+                "in_force": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

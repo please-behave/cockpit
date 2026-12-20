@@ -17,6 +17,7 @@ export function createPolicyFixture(): (
 ) => { status: number; body: unknown } | undefined
 export const policyRegistrationFixture: PolicyRegistration
 export const policyWaivers: readonly PolicyWaiver[]
+export const policyDays: { beforeBindings: string; replaced: string }
 export const policyOwners: {
   administrator: string
   viewer: string
@@ -82,6 +83,8 @@ export const reviewTargets: {
   policiesLarge: string
   policiesPending: string
   policiesMet: string
+  policiesOnDay: string
+  policiesBeforeBindings: string
   deploymentFilters: string
   deploymentsByRepository: string
   runDeciding: string

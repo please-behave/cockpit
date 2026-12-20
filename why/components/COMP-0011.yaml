@@ -9,7 +9,7 @@ scope:
   - "Shows and maintains organization policy bindings and their history."
   - "Shows and edits a repository's monitoring and archived state, and the history of its monitoring changes."
   - "States the verdict of a repository and shows its requirements: the classes through which they apply, the deciding CI run, required now and upcoming."
-  - "Shows the compliance per policy assignment of an organization."
+  - "Shows the compliance per policy assignment of an organization, and what its policies required on a past day."
   - "Shows the history of a repository over a period and the repository as of a past day."
 out_of_scope:
   - description: "Overview of the repositories."
@@ -20,6 +20,7 @@ must_not:
 files:
   - frontend/src/views/organizations.ts
   - frontend/src/views/policies.ts
+  - frontend/src/views/policies-as-of.ts
   - frontend/src/views/policy-compliance.ts
   - frontend/src/views/policy-exemptions.ts
   - frontend/src/views/policy-bindings.ts

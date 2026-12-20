@@ -592,6 +592,127 @@ export const policyRegistrationFixture = {
   },
 }
 
+/**
+ * The days of the policies as of a day: one before the first binding, and one on which the version in force was
+ * later replaced and a stage of it had not started yet.
+ */
+export const policyDays = {
+  beforeBindings: '2026-09-30',
+  replaced: '2026-10-04',
+}
+
+/** The registered versions of the policy in the order of their registration; 2.1 replaced 2.0. */
+const policyVersions = [
+  {
+    version: '2.0',
+    registered_at: '2026-10-02T12:00:00Z',
+    document: {
+      classes: {
+        all: classDefinitions.all,
+        critical: classDefinitions.critical,
+      },
+      assignments: [
+        {
+          rule_set: summarySet('baseline'),
+          classes: ['all'],
+          stages: [
+            { date: '2026-10-01', minimum_version: '1.0' },
+            { date: daysAgo(15), minimum_version: '2.0' },
+          ],
+        },
+        {
+          rule_set: summarySet('security'),
+          classes: ['critical'],
+          stages: [{ date: daysAgo(45), minimum_version: '1.5' }],
+        },
+      ],
+      waivers: [
+        {
+          repository: 'github.com/acme/widget',
+          rule_set: summarySet('baseline'),
+          reason: 'Migration to the new build in progress',
+          expires: '2026-10-03',
+        },
+      ],
+    },
+  },
+  {
+    version: policyRegistrationFixture.version,
+    registered_at: policyRegistrationFixture.registered_at,
+    document: policyRegistrationFixture.document,
+  },
+]
+
+const isCalendarDay = (value) =>
+  /^\d{4}-\d{2}-\d{2}$/u.test(value ?? '') && !Number.isNaN(Date.parse(value))
+
+/** The registered version of the policy at the end of a day as the ledger replays it. */
+function policyAsOf(day, end) {
+  const registered = policyVersions.filter(
+    (entry) => Date.parse(entry.registered_at) <= end,
+  )
+  const latest = registered.at(-1)
+  if (!latest) {
+    return []
+  }
+  const { classes, assignments, waivers = [] } = latest.document
+  return [
+    {
+      ...policySource,
+      version: latest.version,
+      classes: Object.entries(classes)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([id, definition]) => ({ id, ...definition })),
+      assignments: assignments.map(
+        ({ rule_set, classes: ids, stages }, position) => ({
+          position,
+          set: rule_set,
+          classes: ids,
+          required_since: stages[0].date,
+          stage: stages.filter(({ date }) => date <= day).at(-1) ?? null,
+          stages: stages.map((stage) => ({
+            ...stage,
+            started: stage.date <= day,
+          })),
+        }),
+      ),
+      waivers: waivers
+        .map(({ rule_set, ...waiver }) => ({
+          ...waiver,
+          set: rule_set,
+          in_force: waiver.expires >= day,
+        }))
+        .sort(
+          (left, right) =>
+            left.repository.localeCompare(right.repository) ||
+            left.set.id.localeCompare(right.set.id),
+        ),
+    },
+  ]
+}
+
+function policiesAsOfResponse(events, searchParams) {
+  const owner = searchParams.get('owner')
+  const day = searchParams.get('date')
+  if (
+    !(owner && searchParams.get('host') && searchParams.get('platform')) ||
+    !isCalendarDay(day) ||
+    day > new Date().toISOString().slice(0, 10)
+  ) {
+    return code(400, 'invalid_query')
+  }
+  const end = Date.parse(`${day}T23:59:59.999Z`)
+  const ownerHistory = events.get(owner) ?? []
+  const bound = latestPolicyBindings(
+    ownerHistory.filter((entry) => Date.parse(entry.occurred_at) <= end),
+  ).some((entry) => policyKey(entry.policy) === policyKey(policySource))
+  const first = ownerHistory.at(-1)
+  return json(200, {
+    bindings_recorded_since: first ? first.occurred_at.slice(0, 10) : null,
+    policies: bound ? policyAsOf(day, end) : [],
+  })
+}
+
 function policyRegistrationResponse(searchParams) {
   const keys = ['source', 'path', 'ref', 'version']
   if (keys.some((key) => !searchParams.get(key))) {
@@ -704,6 +825,9 @@ export function createPolicyFixture() {
       url.pathname === '/v1/policy-registrations/detail'
     ) {
       return policyRegistrationResponse(url.searchParams)
+    }
+    if (method === 'GET' && url.pathname === `${policyApi}/as-of`) {
+      return policiesAsOfResponse(events, url.searchParams)
     }
     if (method === 'GET' && url.pathname === `${policyApi}/summary`) {
       return policySummaryResponse(events, url.searchParams)

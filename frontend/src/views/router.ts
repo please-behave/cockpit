@@ -66,6 +66,8 @@ export type Route =
       platform?: string
       /** Absent for the default period. */
       period?: PeriodDays
+      /** The past day the page shows; absent for today. */
+      on?: string
     }
   | {
       view: 'release'
@@ -135,11 +137,12 @@ function isCalendarDate(value: string | null): value is string {
   return (
     value !== null &&
     calendarDate.test(value) &&
+    !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
     new Date(`${value}T00:00:00Z`).toISOString().startsWith(value)
   )
 }
 
-/** A past day the repository page can show: a valid calendar date before today (UTC). */
+/** A past day the repository and policies pages can show: a valid calendar date before today (UTC). */
 function pastDay(value: string | null): string | undefined {
   return isCalendarDate(value) && value < todayUtc() ? value : undefined
 }
@@ -423,8 +426,8 @@ function decoded(value: string) {
   }
 }
 
-/** The parameters of a policies page; an invalid period counts as absent. */
-const policiesKeys = ['platform', 'host', 'period']
+/** The parameters of a policies page; an invalid period or day counts as absent. */
+const policiesKeys = ['platform', 'host', 'period', 'on']
 
 /** The policies page of an organization; host and platform are optional and come together. */
 function policiesRoute(path: string, search: string): Route | undefined {
@@ -446,11 +449,13 @@ function policiesRoute(path: string, search: string): Route | undefined {
     return undefined
   }
   const period = periodOf(params.get('period'))
+  const on = pastDay(params.get('on'))
   return {
     view: 'policies',
     organization,
     ...(platform && host ? { platform, host } : {}),
     ...(period === defaultPeriod ? {} : { period }),
+    ...(on === undefined ? {} : { on }),
   }
 }
 
