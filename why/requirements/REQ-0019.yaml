@@ -142,6 +142,8 @@ description: >-
   link has visible keyboard focus. The toolbar contains the refresh control of
   REQ-0020. The overview follows REQ-0015 in both themes and forced colors,
   with every state conveyed in text.
+  Below the trend, "Export for a period" opens the statement of REQ-0079 for
+  the scope of the page and the last 90 days.
 rationale: >-
   A governance owner sees at a glance whether anything needs them (P1-W01) and
   how many repositories meet everything, how many do not and how many cannot

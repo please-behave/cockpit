@@ -61,7 +61,12 @@ import { dispatchAddressChange } from '../components/filter-state'
 import { type Counts, verdict } from './overview-verdict'
 import { reasonMarkup } from './repositories'
 import { counted } from '../line-breaks'
-import { repositoryListPath, repositoryPath, routePatterns } from './router'
+import {
+  repositoryListPath,
+  repositoryPath,
+  routePatterns,
+  statementPath,
+} from './router'
 
 const toFixRows = 10
 const comingUpRows = 5
@@ -452,6 +457,7 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
         .empty=${scopeEmptyState(this, scope, organizations, 'The ledger has no repositories to show.')}
         .state=${this.trendRead.state} .retry=${this.trendRead.retry}
         @period-select=${this.choosePeriod} @trend-select=${this.chooseTrend}></pb-overview-trend>
+      <p><a data-route class="export" href=${scoped(statementPath())}>Export for a period</a></p>
       ${this.unitSection(scope.org, inScopeEntries)}
       ${localChecksSection(
         selection && 'query' in selection ? selection.query : undefined,

@@ -20,6 +20,7 @@ import { CockpitApp } from '../components/app'
 import type { DataTable } from '../components/pb-data-table'
 import type { TimeSeries } from '../components/pb-time-series'
 import { repositoryStateLabels, stateCounts } from '../repository-state'
+import { inScope } from '../scope'
 import { requiredOn } from './release-requirements'
 import { routeFor } from './router'
 import type { StatementView } from './statement'
@@ -190,7 +191,7 @@ test.each([
   },
 )
 
-test('numbers its four sections in the fixed order, each with its definition line', async () => {
+test('numbers its nine sections in the fixed order of the target, each with its definition line', async () => {
   const { root } = await open('/statement?org=acme&mine=0')
   await settled(root)
   const sections = [...root.querySelectorAll('section[id]')]
@@ -199,6 +200,11 @@ test('numbers its four sections in the fixed order, each with its definition lin
     'required',
     'development',
     'not-met',
+    'not-judged',
+    'exemptions',
+    'releases',
+    'rules',
+    'left-out',
   ])
   expect(
     sections.map((section) => textOf(section.querySelector('h2'))),
@@ -207,6 +213,11 @@ test('numbers its four sections in the fixed order, each with its definition lin
     '2. What was required',
     '3. How it developed',
     '4. What was not met, and for how long',
+    '5. What could not be judged',
+    '6. Exemptions',
+    '7. Releases',
+    '8. The rules that ran',
+    '9. What this statement does not contain',
   ])
   for (const section of sections) {
     expect(section.querySelector('.definition')?.textContent).toBeTruthy()
@@ -507,4 +518,217 @@ test('reads the scope and period of an address', () => {
   expect(
     statementSelection({ kind: 'set', mine: true }, overview.repositories),
   ).toEqual({ query: 'mine=true' })
+})
+
+/** The text of the page with the text of its tables. */
+function pageText(root: ShadowRoot) {
+  return [
+    root,
+    ...[...root.querySelectorAll('pb-data-table')].map(
+      (table) => table.shadowRoot!,
+    ),
+  ]
+    .map((part) => part.textContent)
+    .join(' ')
+    .replace(/\s+/gu, ' ')
+}
+
+const exemptionNames = () =>
+  (
+    respond(`/v1/reports/exemptions?${ownerQuery()}`)!.body as {
+      exemptions: {
+        actor_name?: string
+        waiver?: { sender: string } | null
+      }[]
+    }
+  ).exemptions.flatMap(({ actor_name, waiver }) =>
+    [actor_name, waiver?.sender].filter((name): name is string => !!name),
+  )
+
+// @verifies REQ-0079.
+test('names who set an exemption only with names=1, and then says so in the head', async () => {
+  const names = exemptionNames()
+  expect(names.length).toBeGreaterThan(0)
+  const without = await open('/statement?org=acme&mine=0')
+  await settled(without.root)
+  for (const name of names) {
+    expect(pageText(without.root)).not.toContain(name)
+  }
+  expect(textOf(without.root.querySelector('#verdict'))).not.toContain('names')
+  const toggle = without.root.querySelector<HTMLInputElement>('.names input')!
+  expect(toggle.checked).toBe(false)
+  toggle.click()
+  await vi.waitFor(() =>
+    expect(new URLSearchParams(window.location.search).get('names')).toBe('1'),
+  )
+  document.body.replaceChildren()
+  const named = await open('/statement?org=acme&mine=0&names=1')
+  await settled(named.root)
+  expect(textOf(named.root.querySelector('#verdict'))).toContain(
+    'This statement contains names of people.',
+  )
+  expect(pageText(named.root)).toContain(names[0]!.replace(/\s+/gu, ' '))
+  expect(named.root.querySelector('#exemptions img')).toBeNull()
+})
+
+test('lists the repositories that could not be judged by reason today, and only their number for an earlier day', async () => {
+  const current = await open('/statement?org=acme&mine=0')
+  await settled(current.root)
+  const counts = stateCounts(
+    overview.repositories.filter((entry) =>
+      inScope(entry, { org: 'acme', mine: false }),
+    ),
+  )
+  const listed = current.root.querySelectorAll(
+    '#not-judged .reasons > li > ul > li',
+  )
+  expect(listed).toHaveLength(counts['not-checked'])
+  document.body.replaceChildren()
+  const earlier = await open(
+    `/statement?org=acme&mine=0&from=${daysBefore(30)}&to=${daysBefore(3)}`,
+  )
+  await settled(earlier.root)
+  expect(textOf(earlier.root.querySelector('#not-judged'))).toContain(
+    'The repositories behind this number and their reasons are named only for today.',
+  )
+  expect(earlier.root.querySelector('#not-judged .reasons')).toBeNull()
+})
+
+test('says that a custom property lists neither its repositories nor its releases', async () => {
+  const { root } = await open(
+    `/statement?${new URLSearchParams({ mine: '0', prop: `${propertyFixture.name}:${propertyFixture.value}` })}`,
+  )
+  await settled(root)
+  expect(textOf(root.querySelector('#not-judged'))).toContain(
+    'No read names the repositories of a custom property',
+  )
+  expect(textOf(root.querySelector('#releases'))).toContain(
+    'No read names the repositories of a custom property, so their releases are not listed.',
+  )
+})
+
+// @verifies REQ-0079.
+test('lists every release of one repository in the period and the latest of each repository for a set, with that limit', async () => {
+  const single = await open(`/statement?${new URLSearchParams({ repository })}`)
+  await settled(single.root)
+  const history = respond(
+    `/v1/releases?${new URLSearchParams({ limit: '100', repository })}`,
+  )!.body as { received_at: string }[]
+  const from = daysBefore(89)
+  expect(tableIn(single.root, '#releases').rows).toHaveLength(
+    history.filter(({ received_at }) => received_at.slice(0, 10) >= from)
+      .length,
+  )
+  expect(textOf(single.root.querySelector('#releases'))).not.toContain(
+    'Only the latest release',
+  )
+  document.body.replaceChildren()
+  const set = await open('/statement?org=acme&mine=0')
+  await settled(set.root)
+  expect(textOf(set.root.querySelector('#releases'))).toContain(
+    'Only the latest release of each repository is listed, and only when it lies in the period. Each release page states whether the release was evidenced in full.',
+  )
+})
+
+test('counts the rules that ran, failed and could not run', async () => {
+  const { root } = await open('/statement?org=acme&mine=0')
+  await settled(root)
+  const data = respond(`/v1/reports/rule-effectiveness?${ownerQuery()}`)!
+    .body as {
+    failed: { total: number; entries: { errors?: number }[] }
+    never_failed: { total: number }
+  }
+  const couldNotRun = data.failed.entries.filter(
+    ({ errors }) => (errors ?? 0) > 0,
+  ).length
+  expect(textOf(root.querySelector('#rules > p:not(.definition)'))).toBe(
+    `${data.failed.total + data.never_failed.total} rule versions ran, ${data.failed.total} failed at least once and ${couldNotRun} could not run at least once.`,
+  )
+  expect(root.querySelectorAll('#left-out li')).toHaveLength(5)
+})
+
+// @verifies REQ-0079.
+test('prints the page and exports every section with its daily values, without names unless asked for', async () => {
+  const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+  const blobs: Blob[] = []
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+    blobs.push(blob as Blob)
+    return 'blob:statement'
+  })
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const { root } = await open('/statement?org=acme&mine=0')
+  await settled(root)
+  const [printButton, exportButton] =
+    root.querySelectorAll<HTMLButtonElement>('.actions button')
+  printButton!.click()
+  expect(print).toHaveBeenCalledOnce()
+  exportButton!.click()
+  const document = JSON.parse(await blobs[0]!.text()) as {
+    scope: Record<string, string>
+    period: { from: string; to: string }
+    generated_at: string
+    contains_names: boolean
+    sections: Record<string, unknown>
+  }
+  expect(document.scope).toEqual({ ...reportOwner })
+  expect(document.period).toEqual({ from: daysBefore(89), to: today() })
+  expect(document.contains_names).toBe(false)
+  expect(Object.keys(document.sections)).toEqual([
+    'summary',
+    'what_was_required',
+    'how_it_developed',
+    'what_was_not_met',
+    'what_could_not_be_judged',
+    'exemptions',
+    'releases',
+    'rules_that_ran',
+  ])
+  expect(document.sections.how_it_developed).toHaveLength(
+    fixtureCompliance(ownerQuery()).days.length,
+  )
+  const text = JSON.stringify(document)
+  for (const name of exemptionNames()) {
+    expect(text).not.toContain(JSON.stringify(name).slice(1, -1))
+  }
+})
+
+// @verifies REQ-0019, REQ-0033, REQ-0046.
+test.each([
+  ['/overview?org=acme&mine=0', 'pb-overview', '/statement?org=acme&mine=0'],
+  [
+    '/repositories/acme/return-navigation',
+    'pb-repository',
+    `/statement?${new URLSearchParams({ repository })}`,
+  ],
+  ['/policies/acme', 'pb-policies', '/statement?org=acme&mine=0'],
+])('offers the statement for the scope of %s', async (path, tag, target) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const fixture = respond(url)!
+      return Response.json(fixture.body, { status: fixture.status })
+    }),
+  )
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  window.history.replaceState(null, '', path)
+  const app = new CockpitApp()
+  document.body.append(app)
+  await app.updateComplete
+  const view = app.shadowRoot!.querySelector(tag)!
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector('a.export')).not.toBeNull(),
+  )
+  const link = new URL(
+    view.shadowRoot!.querySelector('a.export')!.getAttribute('href')!,
+    location.origin,
+  )
+  const expected = new URL(target, location.origin)
+  expect(link.pathname).toBe(expected.pathname)
+  for (const [key, value] of expected.searchParams) {
+    expect(link.searchParams.get(key)).toBe(value)
+  }
+  expect(view.shadowRoot!.querySelector('a.export')!.textContent).toBe(
+    'Export for a period',
+  )
 })

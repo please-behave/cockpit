@@ -193,6 +193,14 @@ function reportRepository(params: URLSearchParams) {
     : undefined
 }
 
+/** The statement for a scope over the last 90 days. */
+export function statementPath(scope: Record<string, string> = {}) {
+  const query = new URLSearchParams(scope)
+  return query.size > 0
+    ? `${routePatterns.statement}?${query}`
+    : routePatterns.statement
+}
+
 /** The policies page of an organization; `full` also names its host and platform. */
 export function policiesPath(
   { platform, host, owner }: PolicyOwner,

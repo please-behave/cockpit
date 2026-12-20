@@ -112,6 +112,8 @@ description: >-
   scrolling. Every table can be sorted by every column under REQ-0018; in By
   checkpoint sorting orders the rows within each group and keeps the order of
   the groups, and Latest runs keeps ledger order until a viewer sorts.
+  Under History, "Export for a period" opens the statement of REQ-0079 for the
+  repository and the last 90 days.
 rationale: >-
   Viewers reach a repository at an address that names it the way people do,
   read first whether it is in order and what it must meet, then what is

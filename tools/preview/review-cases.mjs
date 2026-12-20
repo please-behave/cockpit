@@ -90,6 +90,20 @@ const cases = [
     'A set chosen by a class of a policy and a custom property, across organizations',
   ],
   [
+    'Statement (with names)',
+    '/statement?org=acme&mine=0&names=1',
+    'pb-statement',
+    `#verdict, ${tableRows}`,
+    'With names asked for: who set each exemption, and the head says that the statement contains names',
+  ],
+  [
+    'Statement (period before today)',
+    '/statement?org=acme&mine=0&from=2026-11-01&to=2026-11-30',
+    'pb-statement',
+    `#verdict, ${tableRows}`,
+    'A period that ends before today: Not checked only as a number, and the requirements as bound today',
+  ],
+  [
     'Statement (choose a scope)',
     '/statement',
     'pb-statement',

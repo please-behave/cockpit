@@ -13,8 +13,11 @@ import {
   pointInTimeReport,
   policySummary,
   report,
+  type ExemptionReport,
   type RepositoryOverviewEntry,
+  releases,
   repositoryOverview,
+  type RuleEffectivenessReport,
   type ViolationReport,
 } from '../api/client'
 import '../components/pb-error-state'
@@ -47,6 +50,19 @@ import {
   statementScope,
   statementSelection,
 } from './statement-scope'
+import { downloadStatement, statementExport } from './statement-export'
+import {
+  exemptionsContent,
+  leftOut,
+  notCheckedGroups,
+  notJudgedContent,
+  releasesContent,
+  rulesContent,
+  type StatementReleases,
+} from './statement-later'
+
+/** The ledger returns this many releases of one repository in one read. */
+const releasePage = 100
 
 interface StatementData {
   entries: RepositoryOverviewEntry[]
@@ -87,6 +103,26 @@ function ownersOf(entries: readonly RepositoryOverviewEntry[]): PolicyOwner[] {
   )
 }
 
+/** The repositories of a scope as the overview holds them; undefined for a custom property, which no read lists. */
+async function membersOf(
+  scope: StatementScope,
+  entries: RepositoryOverviewEntry[],
+  signal: AbortSignal,
+): Promise<RepositoryOverviewEntry[] | undefined> {
+  if (scope.kind === 'repository') {
+    return entries.filter((entry) => entry.repository === scope.repository)
+  }
+  if (scope.property) {
+    return undefined
+  }
+  const listed = scope.policyClass
+    ? (await repositoryOverview(signal, { policyClass: scope.policyClass }))
+        .repositories
+    : entries
+  const chosen = setScope(scope, entries)
+  return listed.filter((entry) => inScope(entry, chosen))
+}
+
 interface SectionFrame {
   id: string
   number: number
@@ -123,6 +159,40 @@ const sections = {
     definition:
       'A stretch is the time a required Rule Set of one repository kept an outcome other than met.',
   },
+  notJudged: {
+    id: 'not-judged',
+    number: 5,
+    title: 'What could not be judged',
+    definition:
+      'A repository is Not checked when nothing tells whether it meets what is required of it.',
+  },
+  exemptions: {
+    id: 'exemptions',
+    number: 6,
+    title: 'Exemptions',
+    definition:
+      'A waiver excuses one requirement; a monitoring mode of Lenient or Ignored changes how a whole repository counts.',
+  },
+  releases: {
+    id: 'releases',
+    number: 7,
+    title: 'Releases',
+    definition:
+      'The check of a release is the result of the CI run of its commit.',
+  },
+  rules: {
+    id: 'rules',
+    number: 8,
+    title: 'The rules that ran',
+    definition:
+      'A rule failed when a result of it was Fail, and could not run when a result was Error.',
+  },
+  leftOut: {
+    id: 'left-out',
+    number: 9,
+    title: 'What this statement does not contain',
+    definition: 'These limits hold for every statement.',
+  },
 } as const satisfies Record<string, SectionFrame>
 
 function frame(section: SectionFrame, body: TemplateResult | typeof nothing) {
@@ -154,8 +224,25 @@ export class StatementView extends CockpitView<StatementData> {
           gap: var(--space-2) var(--space-3);
         }
         label { display: grid; gap: var(--space-1); }
+        label.names {
+          display: inline-flex;
+          align-items: center;
+          gap: var(--space-1);
+        }
+        .actions { align-items: center; }
         input { min-inline-size: 0; }
         h4 { margin-block: var(--space-3) var(--space-1); }
+        .reasons, .reasons ul { padding-inline-start: var(--space-4); }
+        .reasons h3 { margin-block: var(--space-2) var(--space-1); }
+        .actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: var(--space-2) var(--space-3);
+        }
+
+        @media print {
+          form, .actions { display: none; }
+        }
       }
     `,
   ]
@@ -163,6 +250,13 @@ export class StatementView extends CockpitView<StatementData> {
   private readonly compliance = new KeyedRead<ComplianceReport>(this)
   private readonly violations = new KeyedRead<ViolationReport>(this)
   private readonly requirements = new KeyedRead<Required>(this)
+  /** The repositories of the scope as the overview holds them; undefined for a custom property, which no read lists. */
+  private readonly members = new KeyedRead<
+    RepositoryOverviewEntry[] | undefined
+  >(this)
+  private readonly exemptions = new KeyedRead<ExemptionReport>(this)
+  private readonly rules = new KeyedRead<RuleEffectivenessReport>(this)
+  private readonly releaseList = new KeyedRead<StatementReleases>(this)
   /** The scope, period and repositories once the page read them. */
   private known: StatementData | undefined
 
@@ -202,13 +296,42 @@ export class StatementView extends CockpitView<StatementData> {
       }
       return report('violations', result, signal)
     })
-    this.requirements.follow(
-      known && `${JSON.stringify(known.scope)} ${to}`,
-      (signal) =>
-        known
-          ? this.readRequired(known.scope, known.entries, to, signal)
-          : Promise.reject(new Error('no scope')),
+    this.exemptions.follow(key, (signal) =>
+      report('exemptions', params(), signal),
     )
+    this.rules.follow(key, (signal) =>
+      report('rule-effectiveness', params(), signal),
+    )
+    const scopeKey = known && JSON.stringify(known.scope)
+    const members = (signal: AbortSignal) =>
+      known
+        ? membersOf(known.scope, known.entries, signal)
+        : Promise.reject(new Error('no scope'))
+    this.members.follow(scopeKey, members)
+    this.requirements.follow(scopeKey && `${scopeKey} ${to}`, (signal) =>
+      known
+        ? this.readRequired(known.scope, to, signal)
+        : Promise.reject(new Error('no scope')),
+    )
+    this.releaseList.follow(scopeKey, async (signal) => {
+      if (known?.scope.kind === 'repository') {
+        return {
+          kind: 'repository',
+          releases: await releases(known.scope.repository, signal),
+        }
+      }
+      const listed = await members(signal)
+      if (listed === undefined) {
+        return { kind: 'unlisted' }
+      }
+      const names = new Set(listed.map((entry) => entry.repository))
+      return {
+        kind: 'latest',
+        releases: (await releases(null, signal)).filter((release) =>
+          names.has(release.repository),
+        ),
+      }
+    })
   }
 
   /** The scope and period once known and valid, with the report query of the scope where it has one. */
@@ -230,7 +353,6 @@ export class StatementView extends CockpitView<StatementData> {
 
   private async readRequired(
     scope: StatementScope,
-    entries: RepositoryOverviewEntry[],
     to: string,
     signal: AbortSignal,
   ): Promise<Required> {
@@ -241,15 +363,10 @@ export class StatementView extends CockpitView<StatementData> {
         report: await pointInTimeReport(scope.repository, to, signal),
       }
     }
-    const members = scope.policyClass
-      ? (
-          await repositoryOverview(signal, {
-            policyClass: scope.policyClass,
-          })
-        ).repositories
-      : entries
-    const chosen = setScope(scope, entries)
-    const owners = ownersOf(members.filter((entry) => inScope(entry, chosen)))
+    const known = this.known?.entries ?? []
+    const members =
+      (await membersOf({ ...scope, property: undefined }, known, signal)) ?? []
+    const owners = ownersOf(members)
     return {
       kind: 'set',
       owners: await Promise.all(
@@ -278,8 +395,16 @@ export class StatementView extends CockpitView<StatementData> {
       <section class="head" aria-label="Scope and period">
         <p id="verdict">This statement covers ${scopeWords(scope, data.entries)}
           from ${reportDateMarkup(period.from)} to ${reportDateMarkup(period.to)}${this.coverage()}.
-          Produced <pb-time value=${data.produced}></pb-time>.</p>
+          Produced <pb-time value=${data.produced}></pb-time>.${
+            this.names ? ' This statement contains names of people.' : nothing
+          }</p>
         ${this.periodForm(period)}
+        <div class="actions">
+          <label class="names"><input type="checkbox" .checked=${this.names}
+            @change=${this.toggleNames}> Include names</label>
+          <button type="button" @click=${() => window.print()}>Print</button>
+          <button type="button" @click=${() => this.export(data, scope)}>Export JSON</button>
+        </div>
         ${problem ? html`<p role="alert">${problem.message}</p>` : nothing}
       </section>
       ${problem ? nothing : this.sections(data, scope)}
@@ -330,7 +455,90 @@ export class StatementView extends CockpitView<StatementData> {
           notMetContent(value, period, scope.kind === 'repository', new Date()),
         ),
       )}
+      ${frame(
+        sections.notJudged,
+        this.body(
+          this.members.state,
+          this.members.retry,
+          'repositories',
+          (value) =>
+            notJudgedContent(
+              value,
+              this.loaded(this.compliance),
+              period,
+              todayUtc(),
+            ),
+        ),
+      )}
+      ${frame(
+        sections.exemptions,
+        this.reportBody(selection, this.exemptions, 'exemptions', (value) =>
+          exemptionsContent(value, period, this.names),
+        ),
+      )}
+      ${frame(
+        sections.releases,
+        this.body(
+          this.releaseList.state,
+          this.releaseList.retry,
+          'releases',
+          (value) => releasesContent(value, period, releasePage),
+        ),
+      )}
+      ${frame(
+        sections.rules,
+        this.reportBody(selection, this.rules, 'rules', (value) =>
+          rulesContent(value, period),
+        ),
+      )}
+      ${frame(sections.leftOut, leftOut)}
     `
+  }
+
+  /** Whether the address asks for the names of people. */
+  private get names() {
+    return new URLSearchParams(window.location.search).get('names') === '1'
+  }
+
+  private readonly toggleNames = () => {
+    const params = new URLSearchParams(window.location.search)
+    if (this.names) {
+      params.delete('names')
+    } else {
+      params.set('names', '1')
+    }
+    dispatchAddressChange(this, `?${params}`)
+  }
+
+  private loaded<T>(read: KeyedRead<T>): T | undefined {
+    return read.state.kind === 'loaded' ? read.state.value : undefined
+  }
+
+  private export(data: StatementData, scope: StatementScope) {
+    const selection = statementSelection(scope, data.entries)
+    const query = selection && 'query' in selection ? selection.query : ''
+    const members = this.loaded(this.members)
+    downloadStatement(
+      statementExport(
+        {
+          compliance: this.loaded(this.compliance),
+          required: this.loaded(this.requirements),
+          violations: this.loaded(this.violations),
+          notChecked: members && notCheckedGroups(members),
+          exemptions: this.loaded(this.exemptions),
+          releases: this.loaded(this.releaseList),
+          rules: this.loaded(this.rules),
+        },
+        {
+          scope: Object.fromEntries(new URLSearchParams(query)),
+          words: scopeWords(scope, data.entries),
+          period: data.period,
+          produced: data.produced,
+          names: this.names,
+        },
+      ),
+      this.ownerDocument,
+    )
   }
 
   /** The body of a section built from a report of the selection. */

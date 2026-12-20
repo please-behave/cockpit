@@ -27,6 +27,8 @@ files:
   - frontend/src/views/report-rules.ts
   - frontend/src/views/reports.ts
   - frontend/src/views/statement.ts
+  - frontend/src/views/statement-export.ts
+  - frontend/src/views/statement-later.ts
   - frontend/src/views/statement-scope.ts
   - frontend/src/views/statement-sections.ts
 depends_on:

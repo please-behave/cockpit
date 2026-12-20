@@ -50,12 +50,43 @@ description: >-
   returns only the stretches in which a required Rule Set was not passed in
   full, and the section says so. The table holds the 100 longest, and a note
   says how many are shown of how many.
-  Names of people appear nowhere in these sections. Stored text is escaped
+  5 What could not be judged: the repositories in scope that are Not checked
+  today, grouped by the reason of REQ-0019, each named and linked, from the
+  repository overview (CON-0014). For a period that ends before today the
+  section gives the number of Not checked repositories on the last day from
+  the compliance report and says that the repositories behind it are named
+  only for today. A set chosen by a custom property says that no read names
+  its repositories.
+  6 Exemptions: the waivers and monitoring modes in effect during the period
+  from the exemption report (CON-0026): repository, kind (with the Rule Set
+  of a waiver), from, until or "Still in effect", and the reason.
+  7 Releases: for one repository its releases in the period with the check of
+  each commit (CON-0011), with a note when the newest 100 do not reach back
+  to the start of the period; for a set the latest release of each of its
+  repositories when it lies in the period, with one sentence stating this
+  limit. A sentence says that each release page states whether a release was
+  evidenced in full. A set chosen by a custom property says that its
+  releases are not listed.
+  8 The rules that ran: how many rule versions ran, how many failed at least
+  once and how many could not run at least once, from the rule effectiveness
+  report (CON-0028), with the table of the rule versions that failed and the
+  note that the ledger ranks only the versions with the most failures.
+  9 What this statement does not contain: local runs count for no
+  requirement; the output of rules is not held; the version a repository used
+  on a past day is not recorded; "verified" is judged against the rules as
+  registered today; names of people are left out unless asked for.
+  Names: without names=1 no person is named on the page or in its export.
+  The control "Include names" sets names=1; then section 6 shows who set each
+  exemption and the head says that the statement contains names. Print and
+  export follow REQ-0058 and REQ-0057. "Export for a period" on the
+  Overview, the repository page and the policies page opens the statement
+  for the scope of that page and the last 90 days. Stored text is escaped
   plain text under REQ-0004.
 rationale: >-
   An auditor and a governance lead read what applied to a scope over a
   period, how it developed and every stretch in which a requirement was not
   met, in one document with its scope, period and time of production stated
-  (P1-W02, P1-W32, P4-W06, P4-W14, P4-W15, P4-W24).
+  (P1-W02, P1-W32, P4-W06, P4-W14, P4-W15, P4-W16, P4-W18, P4-W24); names
+  of people stay out unless they are asked for.
 decisions:
   - why:DEC-0048

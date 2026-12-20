@@ -46,6 +46,8 @@ description: >-
   folded, newest first, with the number of changes shown in its summary, the
   actor and time of each bound and unbound event, and Load older changes.
   Each part says so in one sentence when it is empty.
+  Under History, "Export for a period" opens the statement of REQ-0079 for the
+  organization, all of its repositories and the last 90 days.
 rationale: >-
   A viewer can see which policy sources the owner follows, what each class
   covers and trace changes to those bindings (P2-W32, P4-W17, P4-W21).

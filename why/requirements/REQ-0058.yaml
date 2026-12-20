@@ -1,16 +1,18 @@
 id: REQ-0058
-name: Report Print View
+name: Statement Print View
 area: reports
 description: >-
-  Each report with a result offers a "Print" button that opens the browser's
-  print dialog, from which the report can also be saved as PDF. The print
-  stylesheet leaves out the header, the navigation, the toolbar, the footer,
-  the back-to-top button, the form and the buttons, and prints the title, the
-  question, the scope, period and visible count, the statements, the charts
-  and their tables at the full width of the page. Every chart table prints in
-  full, open or not, without its summary and without the line about weekly
-  rows, and the table of a time series prints one row per day.
+  The statement of REQ-0079 offers "Print", which opens the browser's print
+  dialog, from which it can also be saved as PDF. The print stylesheet leaves
+  out the header, the navigation, the footer, the forms and the buttons, and
+  prints the head with scope, period and time of production and every
+  section in order, the charts and their tables at the full width of the
+  page. Every chart table prints in full, open or not, without its summary
+  and without the line about weekly rows, and the table of a time series
+  prints one row per day. The report pages keep their own print view until
+  they end.
 rationale: >-
-  A report can be handed on as paper or PDF without the controls of the page.
+  A statement can be handed on as paper or PDF without the controls of the
+  page (P4-W24).
 decisions:
   - why:DEC-0048

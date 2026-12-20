@@ -71,7 +71,7 @@ import '../components/pb-period-control'
 import { defaultPeriod, type PeriodDays } from '../period'
 import { dispatchAddressChange } from '../components/filter-state'
 import { todayUtc } from './report-request'
-import { repositoryPath, routePatterns } from './router'
+import { repositoryPath, routePatterns, statementPath } from './router'
 import {
   checkpoints,
   latestRuns,
@@ -647,6 +647,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     return html`<section id="history" aria-labelledby="history-heading">
       <h2 id="history-heading">History</h2>
       <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+      <p><a data-route class="export" href=${scoped(statementPath({ repository: data.repository }))}>Export for a period</a></p>
       ${
         state.kind === 'loading'
           ? html`<p role="status">Loading the history…</p>`

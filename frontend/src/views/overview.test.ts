@@ -192,6 +192,7 @@ test('reads the overview and the compliance report of the trend and shows the ve
     'p',
     'coming-up',
     'pb-overview-trend',
+    'p',
     'organizations',
     'local-checks',
   ])

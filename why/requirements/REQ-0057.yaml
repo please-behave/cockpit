@@ -1,21 +1,19 @@
 id: REQ-0057
-name: Report JSON Export
+name: Statement JSON Export
 area: reports
 description: >-
-  Each report with a result offers an "Export JSON" button that saves a file
-  named report-<report>-<from>-to-<to>.json, or report-point-in-time-<day>.json,
-  without a further request. The file holds the report name and title, the
-  scope as the ledger's query parameters, the period or day, the generation
-  time, the number of visible repositories, the references the report names,
-  and the complete answer of the ledger as data, including the entries a
-  table leaves out; a time series keeps its value for every day there, while
-  its table on the page shows one row per week. The references list the owners, repositories, Rule Set
-  identities, rule versions, policy versions and the provider IDs and display
-  names of the actors that the data names; the selection of a rule version
-  of the rule effectiveness report is part of the scope; the report reads of why:DEC-0048 shown here
-  name no commits.
+  The statement of REQ-0079 offers "Export JSON", which saves a file named
+  statement-<from>-to-<to>.json without a further request. The file holds
+  the title, the scope as the ledger's query parameters and in words, the
+  period, the time of production, whether it contains names, the number of
+  repositories covered and the data of every section as the reads returned
+  it, a section that is still loading or failed as null. A time series keeps
+  its value for every day, while its table on the page shows one row per
+  week. Without names=1 the people who set an exemption and the senders of
+  releases are left out. The report pages keep their own export until they
+  end.
 rationale: >-
-  A report can be archived and processed outside the cockpit with all its
-  entries and the identities it refers to.
+  A statement can be archived and processed outside the cockpit with all its
+  entries (P4-W24, P1-W46).
 decisions:
   - why:DEC-0048

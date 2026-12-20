@@ -50,7 +50,7 @@ import { requirementBlocks } from './policy-requirements'
 import { readTrend, type TrendRead, trendContent } from './overview-trend'
 import { todayUtc } from './report-request'
 import { branchPrefix, sourceLink } from './policy-source'
-import { policiesPath, routePatterns } from './router'
+import { policiesPath, routePatterns, statementPath } from './router'
 
 const failures: Partial<Record<ApiError['code'], string>> = {
   invalid_policy_binding:
@@ -370,6 +370,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     return html`<section id="history" aria-labelledby="history-block-heading">
       <h2 id="history-block-heading">History</h2>
       <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+      <p><a data-route class="export" href=${scoped(statementPath({ org: this.organization, mine: '0' }))}>Export for a period</a></p>
       ${blockBody(
         state,
         html`<pb-error-state heading="History unavailable"
