@@ -6,6 +6,7 @@ scope:
   - "Shows compliance over time, violation duration, exemptions, rule effectiveness, hook friction and hook coverage with charts and tables, and offers the point in time form, which opens the repository page."
   - "Exports a report as JSON and prepares it for printing."
   - "Shows the local checks of a scope or one repository from the hook coverage and hook friction reports."
+  - "Shows the statement for a scope and a period, built from the report, policy and point in time reads."
 out_of_scope:
   - description: "Drawing the charts."
     owner: COMP-0008
@@ -25,6 +26,9 @@ files:
   - frontend/src/views/report-request.ts
   - frontend/src/views/report-rules.ts
   - frontend/src/views/reports.ts
+  - frontend/src/views/statement.ts
+  - frontend/src/views/statement-scope.ts
+  - frontend/src/views/statement-sections.ts
 depends_on:
   - COMP-0005
   - COMP-0006
@@ -43,3 +47,4 @@ requirements:
   - REQ-0060
   - REQ-0061
   - REQ-0074
+  - REQ-0079

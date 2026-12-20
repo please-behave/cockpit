@@ -1,6 +1,7 @@
 import {
   historyDays,
   historyRepository,
+  policySource,
   repositoryPage,
   reviewTargets,
 } from './fixtures.mjs'
@@ -57,6 +58,50 @@ const cases = [
     'pb-organizations',
     'pb-empty-state',
     'Empty state',
+  ],
+  [
+    'Statement (organization)',
+    '/statement?org=acme&mine=0',
+    'pb-statement',
+    `#verdict, ${tableRows}`,
+    'A statement for one organization over the last 90 days: summary, requirements, development and stretches not met',
+  ],
+  [
+    'Statement (repository)',
+    '/statement?repository=github.com%2Facme%2Freturn-navigation',
+    'pb-statement',
+    `#verdict, ${tableRows}`,
+    'A statement for one repository with the stretches of every outcome other than met',
+  ],
+  [
+    'Statement (class and property)',
+    `/statement?${new URLSearchParams({
+      mine: '0',
+      class: JSON.stringify([
+        policySource.source,
+        policySource.path,
+        policySource.ref,
+        'critical',
+      ]),
+      prop: 'team:core',
+    })}`,
+    'pb-statement',
+    `#verdict, ${tableRows}`,
+    'A set chosen by a class of a policy and a custom property, across organizations',
+  ],
+  [
+    'Statement (choose a scope)',
+    '/statement',
+    'pb-statement',
+    '#choose',
+    'Without a scope the page asks for a set or one repository',
+  ],
+  [
+    'Statement (invalid period)',
+    '/statement?org=acme&mine=0&from=2026-02-10&to=2026-02-01',
+    'pb-statement',
+    '[role="alert"]',
+    'A period that starts after its last day: the reason and no section',
   ],
   [
     'Glossary',

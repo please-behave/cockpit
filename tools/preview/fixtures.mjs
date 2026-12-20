@@ -108,7 +108,9 @@ export {
   youngHistoryRepository,
   youngOwner,
   acmeRepositories,
+  propertyFixture,
 } from './fixtures/reports.mjs'
+export { policySource } from './fixtures/policies.mjs'
 
 const policyFixture = createPolicyFixture()
 

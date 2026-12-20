@@ -1,0 +1,61 @@
+id: REQ-0079
+name: Statement for a Period
+area: reports
+description: >-
+  The page /statement is one document for a scope and a period, outside the
+  five areas. Scope: one repository (repository), or a set of repositories
+  chosen by the parameters of REQ-0062 combined with AND: the organization
+  (org), the viewer's own (mine, with its default where the address names
+  none), a class of a policy (class, as on the repository list of REQ-0019)
+  and a custom property of the code host (prop, as name:value); a set without
+  a further filter is every repository the viewer can see. A policy or a
+  Rule Set is no scope. Without any of these parameters the page asks for a
+  scope with the scope control and a field for one repository. Period: the
+  dates from and to of the address, both included, at most 400 days and not
+  after today; without them the last 90 days. A period the ledger would
+  reject states why and shows no section. The head names the scope, the
+  period, the time the statement was produced and the number of
+  repositories it covers, and offers the two dates.
+  Frame: numbered sections in a fixed order, each with its definition line of
+  REQ-0069 and "History starts" where its history begins inside the period.
+  Each section is built from the reads of the pages through the cache of
+  REQ-0066; a section whose read fails says so with its own retry and leaves
+  the others. The compliance report (CON-0024) serves sections 1 and 3 and the
+  violation report (CON-0025) section 4, both for the scope and period. An
+  organization the ledger keeps on several hosts states this instead of the
+  sections built from a report, like the trend of REQ-0019.
+  1 Summary: the four states of REQ-0019 of the repositories with history on
+  the first and the last recorded day of the period, from the compliance
+  report, and one sentence on the direction: how To fix and In order rose,
+  fell or stayed. For a period that ends today the last day equals the
+  Overview.
+  2 What was required: for one repository, the policies it was bound to with
+  their versions and classes and the required Rule Sets with their minimum
+  version, policy and the date they are required since, from its point in
+  time report at the end of the period (CON-0027); for a set, one part per
+  organization of the repositories in scope, each with the bound policies and
+  their versions and the requirements in force with the date of their stage,
+  from the policy summary (CON-0021). The ledger serves the policies of an
+  organization only as they are bound today, and the section says so for a
+  period that ends before today.
+  3 How it developed: the required Rule Sets per day by outcome as the time
+  series of REQ-0051 with its folded table, as the trend of REQ-0019 draws
+  it, with a marker on each day in the period on which a requirement of
+  section 2 started.
+  4 What was not met, and for how long: the stretches of every outcome other
+  than met, the longest first, each with repository, Rule Set, the outcome in
+  the words of the cockpit, from (with "or earlier" where the history starts
+  inside it), to or "Still open", and what followed ("Nothing yet" while
+  open, "Not returned" where the read does not say). For a set the ledger
+  returns only the stretches in which a required Rule Set was not passed in
+  full, and the section says so. The table holds the 100 longest, and a note
+  says how many are shown of how many.
+  Names of people appear nowhere in these sections. Stored text is escaped
+  plain text under REQ-0004.
+rationale: >-
+  An auditor and a governance lead read what applied to a scope over a
+  period, how it developed and every stretch in which a requirement was not
+  met, in one document with its scope, period and time of production stated
+  (P1-W02, P1-W32, P4-W06, P4-W14, P4-W15, P4-W24).
+decisions:
+  - why:DEC-0048

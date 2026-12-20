@@ -1,6 +1,6 @@
 import { history } from './attestations.mjs'
 import { code, expectedError, json, markup, uuid } from './base.mjs'
-import { policySource, requiredSetFixtures } from './policies.mjs'
+import { classMembers, policySource, requiredSetFixtures } from './policies.mjs'
 import { releaseDayRequirements, releaseRepository } from './releases.mjs'
 import { repositoryOverview } from './repositories.mjs'
 import { createHookReports } from './report-hooks.mjs'
@@ -105,7 +105,15 @@ const objectGroups = [
   ['policy_source', 'policy_path', 'policy_ref'],
   ['rule_set_source', 'rule_set_path', 'rule_set_id'],
 ]
-const attributeFilters = [['all'], ['platform', 'host', 'owner'], ['mine']]
+const attributeFilters = [
+  ['all'],
+  ['platform', 'host', 'owner'],
+  ['mine'],
+  ['class_source', 'class_path', 'class_ref', 'class_id'],
+  ['property', 'value'],
+]
+/** The custom property value of the code host that the fixtures know, and its repositories. */
+export const propertyFixture = { name: 'team', value: 'core' }
 
 /** The viewer's own repositories among the owner's, for the `mine` filter. */
 const mineRepositories = acmeRepositories.filter((_, index) => index % 2 === 0)
@@ -132,6 +140,30 @@ function selectedRepositories(values) {
     } else {
       repositories = []
     }
+  }
+  if (values.class_id !== undefined) {
+    const members = acmeRepositories.slice(
+      0,
+      classMembers(
+        values.class_source,
+        values.class_path,
+        values.class_ref,
+        values.class_id,
+      ),
+    )
+    repositories = repositories.filter((repository) =>
+      members.includes(repository),
+    )
+  }
+  if (values.property !== undefined) {
+    const holders =
+      values.property === propertyFixture.name &&
+      values.value === propertyFixture.value
+        ? acmeRepositories.slice(0, 3)
+        : []
+    repositories = repositories.filter((repository) =>
+      holders.includes(repository),
+    )
   }
   return values.mine === undefined
     ? repositories

@@ -66,7 +66,7 @@ contracts:
     name: Repository Overview
     document: repository-overview.md
     schema: repository-overview.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0019, REQ-0020, REQ-0029, REQ-0039, REQ-0062, REQ-0076]
+    requirements: [REQ-0012, REQ-0013, REQ-0019, REQ-0020, REQ-0029, REQ-0039, REQ-0062, REQ-0076, REQ-0079]
   - id: CON-0015
     name: Commit Detail
     document: commit-detail.md
@@ -101,7 +101,7 @@ contracts:
     name: Organization Policy Compliance Summary
     document: policy-summary.md
     schema: policy-summary.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0026, REQ-0029, REQ-0049]
+    requirements: [REQ-0012, REQ-0013, REQ-0026, REQ-0029, REQ-0049, REQ-0079]
   - id: CON-0022
     name: Commit Pushes
     document: commit-pushes.md
@@ -116,12 +116,12 @@ contracts:
     name: Compliance Over Time Report
     document: reports.md
     schema: compliance-report.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0029, REQ-0052, REQ-0053, REQ-0070]
+    requirements: [REQ-0012, REQ-0013, REQ-0029, REQ-0052, REQ-0053, REQ-0070, REQ-0079]
   - id: CON-0025
     name: Violation Duration Report
     document: reports.md
     schema: violation-report.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0052, REQ-0054, REQ-0070]
+    requirements: [REQ-0012, REQ-0013, REQ-0052, REQ-0054, REQ-0070, REQ-0079]
   - id: CON-0026
     name: Exemptions Report
     document: reports.md
@@ -131,7 +131,7 @@ contracts:
     name: Point in Time Report
     document: reports.md
     schema: point-in-time-report.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0032, REQ-0048, REQ-0052, REQ-0071]
+    requirements: [REQ-0012, REQ-0013, REQ-0032, REQ-0048, REQ-0052, REQ-0071, REQ-0079]
   - id: CON-0028
     name: Rule Effectiveness Report
     document: reports.md

@@ -1,0 +1,510 @@
+// @verifies REQ-0079.
+import { afterEach, expect, test, vi } from 'vitest'
+import {
+  acmeRepositories,
+  fixtureTargets,
+  policySource,
+  propertyFixture,
+  reportOwner,
+  respond,
+} from '../../../tools/preview/fixtures.mjs'
+import type {
+  ComplianceReport,
+  PolicySummary,
+  PointInTimeReport,
+  RepositoryOverview,
+  Violation,
+  ViolationReport,
+} from '../api/client'
+import { CockpitApp } from '../components/app'
+import type { DataTable } from '../components/pb-data-table'
+import type { TimeSeries } from '../components/pb-time-series'
+import { repositoryStateLabels, stateCounts } from '../repository-state'
+import { requiredOn } from './release-requirements'
+import { routeFor } from './router'
+import type { StatementView } from './statement'
+import {
+  statementPeriod,
+  statementScope,
+  statementSelection,
+} from './statement-scope'
+
+const overview = respond(fixtureTargets.repositoryOverview)!
+  .body as RepositoryOverview
+const today = () => new Date().toISOString().slice(0, 10)
+const daysBefore = (days: number) =>
+  new Date(Date.parse(today()) - days * 86_400_000).toISOString().slice(0, 10)
+const repository = 'github.com/acme/return-navigation'
+const ownerQuery = () =>
+  new URLSearchParams({ ...reportOwner, from: daysBefore(89), to: today() })
+
+afterEach(() => {
+  document.body.replaceChildren()
+  window.history.replaceState(null, '', '/')
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+/** Answers each read from the fixtures, or from a replacement for the reads whose path starts with its key. */
+async function open(path: string, replacements: Record<string, unknown> = {}) {
+  const fetch = vi.fn(async (target: string) => {
+    const replaced = Object.entries(replacements).find(([prefix]) =>
+      target.startsWith(prefix),
+    )
+    if (replaced) {
+      return replaced[1] instanceof Error
+        ? Response.json({ code: 'ledger_unavailable' }, { status: 503 })
+        : Response.json(replaced[1])
+    }
+    const fixture = respond(target)!
+    return Response.json(fixture.body, { status: fixture.status })
+  })
+  vi.stubGlobal('fetch', fetch)
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  window.history.replaceState(null, '', path)
+  const app = new CockpitApp()
+  document.body.append(app)
+  await app.updateComplete
+  const root =
+    app.shadowRoot!.querySelector<StatementView>('pb-statement')!.shadowRoot!
+  await vi.waitFor(() =>
+    expect(root.querySelector('#verdict, #choose')).not.toBeNull(),
+  )
+  return { root, fetch }
+}
+
+/** Waits until no section of the statement is loading any more. */
+async function settled(root: ShadowRoot) {
+  await vi.waitFor(() =>
+    expect(root.querySelector('section [role="status"]')).toBeNull(),
+  )
+}
+
+const textOf = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/gu, ' ').trim()
+
+const tableIn = (root: ShadowRoot, selector: string) =>
+  root.querySelector<DataTable>(`${selector} pb-data-table`)!
+
+const reads = (fetch: ReturnType<typeof vi.fn>, path: string) =>
+  fetch.mock.calls
+    .map(([target]) => new URL(String(target), location.origin))
+    .filter((url) => url.pathname === path)
+
+const fixtureCompliance = (query: URLSearchParams) =>
+  respond(`/v1/reports/compliance?${query}`)!.body as ComplianceReport
+
+test('asks for a scope without one: a set through the scope control or one repository', async () => {
+  const { root } = await open('/statement')
+  expect(textOf(root.querySelector('#choose'))).toBe('Choose the repositories')
+  expect(root.querySelector('pb-scope-switch')).not.toBeNull()
+  expect(root.querySelector('section[id]')).toBeNull()
+  const input = root.querySelector<HTMLInputElement>(
+    'input[name="repository"]',
+  )!
+  input.value = repository
+  root.querySelector('form')!.requestSubmit()
+  await vi.waitFor(() =>
+    expect(window.location.pathname + window.location.search).toBe(
+      `/statement?${new URLSearchParams({ repository })}`,
+    ),
+  )
+})
+
+// @verifies REQ-0079.
+test('names scope, period, the time it was produced and the repositories it covers, the last 90 days by default', async () => {
+  const { root, fetch } = await open('/statement?org=acme&mine=0')
+  await settled(root)
+  const covered = fixtureCompliance(ownerQuery()).repositories
+  expect(textOf(root.querySelector('#verdict'))).toBe(
+    `This statement covers every repository you can see in acme from to , ${covered} repositories. Produced .`,
+  )
+  expect(root.querySelector('#verdict pb-time')?.getAttribute('value')).toMatch(
+    /^\d{4}-\d{2}-\d{2}T/u,
+  )
+  const [from, to] = [
+    ...root.querySelectorAll<HTMLInputElement>('form input'),
+  ].map((input) => input.value)
+  expect([from, to]).toEqual([daysBefore(89), today()])
+  const [compliance] = reads(fetch, '/v1/reports/compliance')
+  expect(Object.fromEntries(compliance!.searchParams)).toEqual({
+    ...reportOwner,
+    from,
+    to,
+  })
+})
+
+// @verifies REQ-0079.
+test('reads exactly the scope and the period the address names, so the address reproduces the statement', async () => {
+  const address = `/statement?org=acme&mine=1&from=${daysBefore(30)}&to=${daysBefore(2)}`
+  const { root, fetch } = await open(address)
+  await settled(root)
+  for (const path of ['/v1/reports/compliance', '/v1/reports/violations']) {
+    expect(Object.fromEntries(reads(fetch, path)[0]!.searchParams)).toEqual({
+      ...reportOwner,
+      mine: 'true',
+      from: daysBefore(30),
+      to: daysBefore(2),
+    })
+  }
+  expect(textOf(root.querySelector('#verdict'))).toContain(
+    'your repositories in acme',
+  )
+})
+
+test('changes the period through the form and keeps the scope', async () => {
+  const { root } = await open('/statement?org=acme&mine=0')
+  const [from, to] = root.querySelectorAll<HTMLInputElement>('form input')
+  from!.value = daysBefore(10)
+  to!.value = daysBefore(1)
+  root.querySelector('form')!.requestSubmit()
+  await vi.waitFor(() =>
+    expect(
+      Object.fromEntries(new URLSearchParams(window.location.search)),
+    ).toEqual({
+      org: 'acme',
+      mine: '0',
+      from: daysBefore(10),
+      to: daysBefore(1),
+    }),
+  )
+})
+
+test.each([
+  [
+    `from=${daysBefore(2)}&to=${daysBefore(5)}`,
+    'The period cannot start after its last day.',
+  ],
+  [
+    `from=${daysBefore(500)}&to=${today()}`,
+    'The period can have at most 400 days.',
+  ],
+  [`from=${daysBefore(5)}`, 'Enter the last day of the period.'],
+])(
+  'says why the period %s cannot be shown and reads no section',
+  async (period, message) => {
+    const { root, fetch } = await open(`/statement?org=acme&mine=0&${period}`)
+    expect(textOf(root.querySelector('[role="alert"]'))).toBe(message)
+    expect(root.querySelector('#summary')).toBeNull()
+    expect(reads(fetch, '/v1/reports/compliance')).toHaveLength(0)
+  },
+)
+
+test('numbers its four sections in the fixed order, each with its definition line', async () => {
+  const { root } = await open('/statement?org=acme&mine=0')
+  await settled(root)
+  const sections = [...root.querySelectorAll('section[id]')]
+  expect(sections.map((section) => section.id)).toEqual([
+    'summary',
+    'required',
+    'development',
+    'not-met',
+  ])
+  expect(
+    sections.map((section) => textOf(section.querySelector('h2'))),
+  ).toEqual([
+    '1. Summary',
+    '2. What was required',
+    '3. How it developed',
+    '4. What was not met, and for how long',
+  ])
+  for (const section of sections) {
+    expect(section.querySelector('.definition')?.textContent).toBeTruthy()
+  }
+})
+
+// @verifies REQ-0079, REQ-0019.
+test('ends the summary of a period ending today on the states of the Overview', async () => {
+  const { root } = await open('/statement?org=acme&mine=0')
+  await settled(root)
+  const counts = stateCounts(
+    overview.repositories.filter((entry) =>
+      acmeRepositories.includes(entry.repository),
+    ),
+  )
+  const rows = tableIn(root, '#summary').rows
+  expect(rows.map(({ cells }) => [cells[0], cells[2]])).toEqual(
+    (['in-order', 'to-fix', 'not-checked', 'exempt'] as const).map((state) => [
+      repositoryStateLabels[state],
+      `${counts[state]}`,
+    ]),
+  )
+})
+
+function withStates(
+  start: { in_order: number; to_fix: number },
+  end: { in_order: number; to_fix: number },
+): ComplianceReport {
+  const data = fixtureCompliance(ownerQuery())
+  const days = data.days.map((day, index) => ({
+    ...day,
+    without_history: 0,
+    states: {
+      not_checked: 0,
+      exempt: 0,
+      ...(index === 0 ? start : end),
+    },
+  }))
+  return { ...data, days }
+}
+
+// @verifies REQ-0079.
+test.each([
+  [
+    { in_order: 2, to_fix: 5 },
+    { in_order: 4, to_fix: 3 },
+    'To fix fell from 5 to 3 and In order rose from 2 to 4.',
+  ],
+  [
+    { in_order: 4, to_fix: 1 },
+    { in_order: 1, to_fix: 4 },
+    'To fix rose from 1 to 4 and In order fell from 4 to 1.',
+  ],
+  [
+    { in_order: 3, to_fix: 2 },
+    { in_order: 3, to_fix: 2 },
+    'To fix stayed at 2 and In order stayed at 3.',
+  ],
+])('states the direction from %o to %o', async (start, end, sentence) => {
+  const { root } = await open('/statement?org=acme&mine=0', {
+    '/v1/reports/compliance': withStates(start, end),
+  })
+  await settled(root)
+  expect(textOf(root.querySelector('#direction'))).toBe(`From to , ${sentence}`)
+})
+
+test.each([
+  [
+    'no repository',
+    (data: ComplianceReport) => ({ ...data, repositories: 0 }),
+    'No repository you can see belongs to this scope.',
+  ],
+  [
+    'no recorded day',
+    (data: ComplianceReport) => ({
+      ...data,
+      days: data.days.map(({ states: _states, ...day }) => day),
+    }),
+    'Nothing is recorded for this scope in this period.',
+  ],
+])('says so in the summary for %s', async (_, change, sentence) => {
+  const { root } = await open('/statement?org=acme&mine=0', {
+    '/v1/reports/compliance': change(fixtureCompliance(ownerQuery())),
+  })
+  await settled(root)
+  expect(textOf(root.querySelector('#summary > p:not(.definition)'))).toBe(
+    sentence,
+  )
+})
+
+// @verifies REQ-0079.
+test.each([
+  ['/v1/reports/violations', ['not-met']],
+  ['/v1/policy-bindings/summary', []],
+  ['/v1/reports/compliance', ['summary', 'development']],
+])('keeps the other sections when %s fails', async (read, failed) => {
+  const { root } = await open('/statement?org=acme&mine=0', {
+    [read]: new Error('ledger unavailable'),
+  })
+  await settled(root)
+  const broken = [...root.querySelectorAll('section[id]')]
+    .filter((section) => section.querySelector('pb-error-state'))
+    .map((section) => section.id)
+  expect(broken).toEqual(failed)
+  if (read.includes('summary')) {
+    expect(textOf(root.querySelector('#required > p:not(.definition)'))).toBe(
+      `The requirements of ${reportOwner.host}/${reportOwner.owner} could not be read.`,
+    )
+  }
+})
+
+// @verifies REQ-0079.
+test('lists the policies of an organization with their versions and the requirements in force with their dates, and marks them in the chart', async () => {
+  const { root } = await open('/statement?org=acme&mine=0')
+  await settled(root)
+  const summary = respond(
+    `/v1/policy-bindings/summary?${new URLSearchParams({ ...reportOwner })}`,
+  )!.body as PolicySummary
+  const [policy] = summary.policies
+  const inForce = policy!.assignments.filter((assignment) => assignment.stage)
+  expect(textOf(root.querySelector('#required h4'))).toContain(
+    `, version ${policy!.version}`,
+  )
+  expect(root.querySelector('#required h3')).toBeNull()
+  expect(tableIn(root, '#required').rows).toHaveLength(inForce.length)
+  const chart = root.querySelector<TimeSeries>('#development pb-time-series')!
+  const since = fixtureCompliance(ownerQuery()).recorded_since!
+  expect(chart.markers).toEqual(
+    inForce
+      .map(({ stage }) => stage!.date)
+      .filter((date) => date >= since && date <= today()),
+  )
+})
+
+test('gives one part per organization for a set across organizations, and says that a past period shows today\u2019s requirements', async () => {
+  const { root } = await open(
+    `/statement?mine=0&from=${daysBefore(20)}&to=${daysBefore(1)}`,
+  )
+  await settled(root)
+  const owners = new Set(
+    overview.repositories
+      .filter((entry) => entry.platform)
+      .map((entry) => entry.repository.split('/').slice(0, 2).join('/')),
+  )
+  expect(
+    [...root.querySelectorAll('#required h3')].map(
+      (heading) => heading.textContent,
+    ),
+  ).toEqual([...owners].toSorted())
+  expect(textOf(root.querySelector('#required > p:not(.definition)'))).toBe(
+    "The ledger serves the policies of an organization only as they are bound today, so these are today's requirements.",
+  )
+  expect(root.querySelector('#required img')).toBeNull()
+})
+
+// @verifies REQ-0079.
+test('lists what was required of one repository at the end of the period and every stretch of an outcome other than met', async () => {
+  const to = daysBefore(1)
+  const { root, fetch } = await open(
+    `/statement?${new URLSearchParams({ repository, from: daysBefore(80), to })}`,
+  )
+  await settled(root)
+  const pointInTime = respond(
+    `/v1/reports/point-in-time?${new URLSearchParams({ repository, date: to })}`,
+  )!.body as PointInTimeReport
+  expect(tableIn(root, '#required').rows).toHaveLength(
+    requiredOn(pointInTime).length,
+  )
+  const [violations] = reads(fetch, '/v1/reports/violations')
+  expect(violations!.searchParams.get('outcomes')).toBe('all')
+  const data = respond(`/v1/reports/violations?${violations!.searchParams}`)!
+    .body as ViolationReport
+  const rows = tableIn(root, '#not-met').rows
+  expect(rows).toHaveLength(
+    data.violations.filter(({ outcome }) => outcome !== 'met').length,
+  )
+  expect(textOf(root.querySelector('#not-met'))).not.toContain(
+    'For a set of repositories',
+  )
+})
+
+function stretch(days: number, end: string | null): Violation {
+  return {
+    repository,
+    set: {
+      source: 'github.com/acme/rules',
+      path: 'sets/baseline',
+      id: 'baseline',
+    },
+    start: `${daysBefore(days)}T00:00:00Z`,
+    end,
+    history_start: false,
+    outcome: 'outdated',
+    next_outcome: end === null ? null : 'not_required',
+  }
+}
+
+test('lists the stretches longest first, says how many are shown of how many and what followed', async () => {
+  const ended = `${daysBefore(1)}T00:00:00Z`
+  const report: ViolationReport = {
+    repositories: 1,
+    recorded_since: daysBefore(200),
+    violations: [
+      stretch(3, ended),
+      ...Array.from({ length: 104 }, () => stretch(2, ended)),
+      stretch(60, null),
+    ],
+  }
+  const { root } = await open(
+    `/statement?${new URLSearchParams({ repository })}`,
+    { '/v1/reports/violations': report },
+  )
+  await settled(root)
+  expect(textOf(root.querySelector('#not-met [role="note"]'))).toBe(
+    'The 100 longest of 106 stretches are shown.',
+  )
+  const rows = tableIn(root, '#not-met').rows
+  expect(rows).toHaveLength(100)
+  expect(rows[0]!.cells[2]).toBe('Version too old')
+  expect(rows[1]!.cells[5]).toBe('No longer required')
+})
+
+test('says for a set that the ledger returns only the stretches that failed', async () => {
+  const { root } = await open('/statement?org=acme&mine=0')
+  await settled(root)
+  expect(textOf(root.querySelector('#not-met > p:not(.definition)'))).toBe(
+    "For a set of repositories the ledger returns only the stretches in which a required Rule Set was not passed in full; the other outcomes are on each repository's statement.",
+  )
+})
+
+// @verifies REQ-0079.
+test('reads a class and a custom property as filters of the set and names them in the head', async () => {
+  const policyClass = JSON.stringify([
+    policySource.source,
+    policySource.path,
+    policySource.ref,
+    'critical',
+  ])
+  const prop = `${propertyFixture.name}:${propertyFixture.value}`
+  const { root, fetch } = await open(
+    `/statement?${new URLSearchParams({ mine: '0', class: policyClass, prop })}`,
+  )
+  await settled(root)
+  const params = Object.fromEntries(
+    reads(fetch, '/v1/reports/compliance')[0]!.searchParams,
+  )
+  expect(params).toEqual({
+    class_source: policySource.source,
+    class_path: policySource.path,
+    class_ref: policySource.ref,
+    class_id: 'critical',
+    property: propertyFixture.name,
+    value: propertyFixture.value,
+    from: daysBefore(89),
+    to: today(),
+  })
+  expect(textOf(root.querySelector('#verdict'))).toContain(
+    `every repository you can see of the class critical whose ${propertyFixture.name} is ${propertyFixture.value}`,
+  )
+})
+
+test('names no person anywhere on the page', async () => {
+  const { root } = await open(
+    `/statement?${new URLSearchParams({ repository })}`,
+  )
+  await settled(root)
+  const text = [
+    root,
+    ...[...root.querySelectorAll('pb-data-table')].map(
+      (table) => table.shadowRoot!,
+    ),
+  ]
+    .map((part) => part.textContent)
+    .join(' ')
+  expect(text).not.toMatch(/@|actor|Set by|Reported by/u)
+})
+
+test('reads the scope and period of an address', () => {
+  expect(routeFor('/statement?org=acme')).toEqual({ view: 'statement' })
+  expect(statementScope('')).toBeUndefined()
+  expect(statementScope('?policy=x')).toBeUndefined()
+  expect(statementScope(`?repository=${repository}&org=acme`)).toEqual({
+    kind: 'repository',
+    repository,
+  })
+  expect(statementScope('?prop=team')).toBeUndefined()
+  expect(statementScope('?prop=team:core')).toMatchObject({
+    kind: 'set',
+    property: { name: 'team', value: 'core' },
+  })
+  expect(statementPeriod('', '2026-12-20')).toEqual({
+    from: '2026-09-22',
+    to: '2026-12-20',
+  })
+  expect(
+    statementSelection({ kind: 'set', mine: false }, overview.repositories),
+  ).toEqual({ query: 'all=true' })
+  expect(
+    statementSelection({ kind: 'set', mine: true }, overview.repositories),
+  ).toEqual({ query: 'mine=true' })
+})

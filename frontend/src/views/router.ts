@@ -55,6 +55,7 @@ export type Route =
     }
   | { view: 'organizations' }
   | { view: 'glossary' }
+  | { view: 'statement' }
   | {
       view: 'policies'
       organization: string
@@ -384,6 +385,7 @@ export const routePatterns = {
   repository: /^\/repositories\/(?<organization>[^/]+)\/(?<name>[^/]+)$/u,
   organizations: '/policies',
   glossary: '/glossary',
+  statement: '/statement',
   policies: /^\/policies\/(?<organization>[^/]+)$/u,
   release:
     /^\/releases\/(?<organization>[^/]+)\/(?<name>[^/]+)\/(?<version>.+)$/u,
@@ -426,6 +428,9 @@ function exactParameters<Key extends string>(
 function parameterRoute(path: string, search: string): Route | undefined {
   if (path === routePatterns.organizations) {
     return { view: 'organizations' }
+  }
+  if (path === routePatterns.statement) {
+    return { view: 'statement' }
   }
   if (path === routePatterns.glossary) {
     return { view: 'glossary' }

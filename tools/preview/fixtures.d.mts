@@ -86,6 +86,8 @@ export const historyRepository: string
 export const youngHistoryRepository: string
 export const youngOwner: { platform: string; host: string; owner: string }
 export const acmeRepositories: readonly string[]
+export const propertyFixture: { name: string; value: string }
+export const policySource: { source: string; path: string; ref: string }
 export const historyDays: { recorded: string; beforeHistory: string }
 export const reportFixtureCounts: {
   readonly acmeRepositories: number

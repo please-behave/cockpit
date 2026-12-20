@@ -1,0 +1,342 @@
+import { html, nothing, type TemplateResult } from 'lit'
+import type {
+  ComplianceReport,
+  PointInTimeReport,
+  PolicyCompliance,
+  PolicyOwner,
+  ReportDay,
+  RuleIdentity,
+  Violation,
+  ViolationReport,
+} from '../api/client'
+import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
+import '../components/pb-data-table'
+import { reportDateMarkup } from '../components/pb-date'
+import { shortName } from '../components/pb-short-name'
+import { counted, keepTogether, versioned } from '../line-breaks'
+import {
+  type RepositoryState,
+  repositoryStateLabels,
+} from '../repository-state'
+import { scoped } from '../scope'
+import { type TrendMarker, trendContent } from './overview-trend'
+import { requiredOn } from './release-requirements'
+import { dayOf, durationOf, reportDateText } from './report-format'
+import type { Period } from './report-request'
+import { outcomeLabels } from './repository-history'
+import { policyLabel } from './policy-source'
+import { repositoryPath, ruleSetPath } from './router'
+
+/** The requirements of one owner of a set of repositories; the summary is absent when it could not be read. */
+export interface OwnerRequirements {
+  owner: PolicyOwner
+  summary: { policies: PolicyCompliance[] } | undefined
+}
+
+/** What was required of the scope: for one repository at the end of the period, for a set per owner today. */
+export type Required =
+  | { kind: 'repository'; repository: string; report: PointInTimeReport }
+  | { kind: 'set'; owners: OwnerRequirements[] }
+
+const stateFields: [RepositoryState, keyof NonNullable<ReportDay['states']>][] =
+  [
+    ['in-order', 'in_order'],
+    ['to-fix', 'to_fix'],
+    ['not-checked', 'not_checked'],
+    ['exempt', 'exempt'],
+  ]
+
+const setLink = (set: RuleIdentity, version?: string) =>
+  html`<a data-route href=${scoped(ruleSetPath(set))}>${versioned(set.id, version)}</a>`
+
+const repositoryLink = (repository: string) =>
+  html`<a data-route class="repository-reference" href=${scoped(repositoryPath(repository))}>${repository}</a>`
+
+type StatedDay = ReportDay & { states: NonNullable<ReportDay['states']> }
+
+/** The days of the period on which the states of the repositories with history are recorded. */
+function stateDays(report: ComplianceReport): StatedDay[] {
+  return report.days.filter(
+    (day): day is StatedDay =>
+      day.states !== undefined && day.without_history < report.repositories,
+  )
+}
+
+function movement(label: string, start: number, end: number) {
+  if (start === end) {
+    return `${label} stayed at ${start}`
+  }
+  return `${label} ${end < start ? 'fell' : 'rose'} from ${start} to ${end}`
+}
+
+/** The direction of the period in one sentence: how To fix and In order moved. */
+function direction(first: StatedDay, last: StatedDay) {
+  const start = first.states
+  const end = last.states
+  return html`From ${reportDateMarkup(first.date)} to ${reportDateMarkup(last.date)},
+    ${keepTogether(movement(repositoryStateLabels['to-fix'], start.to_fix, end.to_fix))} and
+    ${keepTogether(movement(repositoryStateLabels['in-order'], start.in_order, end.in_order))}.`
+}
+
+const historyStarts = (
+  report: { recorded_since?: string | null },
+  period: Period,
+) =>
+  report.recorded_since && report.recorded_since > period.from
+    ? html`<p>History starts ${reportDateMarkup(report.recorded_since)}.</p>`
+    : nothing
+
+/** Section 1: the four states at the start and the end of the period and their direction. */
+export function summaryContent(report: ComplianceReport, period: Period) {
+  if (report.repositories === 0) {
+    return html`<p>No repository you can see belongs to this scope.</p>`
+  }
+  const days = stateDays(report)
+  const first = days[0]
+  const last = days.at(-1)
+  if (!first || !last) {
+    return html`<p>Nothing is recorded for this scope in this period.</p>`
+  }
+  const columns: DataTableColumn[] = [
+    { label: 'State', share: 40 },
+    { label: `On ${reportDateText(first.date)}`, share: 30 },
+    { label: `On ${reportDateText(last.date)}`, share: 30 },
+  ]
+  const rows: DataTableRow[] = stateFields.map(([state, field]) => ({
+    key: state,
+    cells: [
+      repositoryStateLabels[state],
+      `${first.states[field]}`,
+      `${last.states[field]}`,
+    ],
+  }))
+  return html`<p id="direction">${direction(first, last)}</p>
+    <pb-data-table label="States of the repositories" hide-caption name="statement-states"
+      .columns=${columns} .rows=${rows} row-header-column="0"></pb-data-table>
+    ${historyStarts(report, period)}`
+}
+
+/** The days in the period on which a requirement started, for the markers of the chart. */
+export function requirementMarkers(required: Required): TrendMarker[] {
+  if (required.kind === 'repository') {
+    return requiredOn(required.report).map((entry) => ({
+      date: entry.stage_date,
+      label: versioned(entry.set.id, entry.minimum_version),
+    }))
+  }
+  return required.owners.flatMap(({ summary }) =>
+    (summary?.policies ?? []).flatMap((policy) =>
+      policy.assignments.flatMap(({ set, stage }) =>
+        stage
+          ? [
+              {
+                date: stage.date,
+                label: versioned(set.id, stage.minimum_version),
+              },
+            ]
+          : [],
+      ),
+    ),
+  )
+}
+
+/** Section 3: the requirements per day by outcome, marked where a requirement started. */
+export function developmentContent(
+  report: ComplianceReport,
+  period: Period,
+  markers: readonly TrendMarker[],
+) {
+  return trendContent(
+    { report, ...period },
+    'requirements',
+    html`<p>No repository you can see belongs to this scope.</p>`,
+    markers,
+  )
+}
+
+const requiredColumns: DataTableColumn[] = [
+  { label: 'Requirement', share: 34, overflow: 'wrap' },
+  { label: 'Applies to', share: 36, overflow: 'wrap' },
+  { label: 'Required since', share: 30 },
+]
+
+function policyPart(policy: PolicyCompliance) {
+  const rows: DataTableRow[] = policy.assignments.flatMap(
+    ({ position, set, classes, stage }) =>
+      stage
+        ? [
+            {
+              key: `${position}`,
+              cells: [
+                setLink(set, stage.minimum_version),
+                classes.length > 0
+                  ? classes.join(', ')
+                  : 'Every repository of the policy',
+                reportDateMarkup(stage.date),
+              ],
+            },
+          ]
+        : [],
+  )
+  return html`<h4>${policyLabel(policy)}, version ${policy.version}</h4>
+    ${
+      rows.length > 0
+        ? html`<pb-data-table label="Requirements" hide-caption name="statement-required"
+          .columns=${requiredColumns} .rows=${rows} row-header-column="0"></pb-data-table>`
+        : html`<p>No requirement of this policy is in force.</p>`
+    }`
+}
+
+function ownerPart({ owner, summary }: OwnerRequirements, several: boolean) {
+  const name = `${owner.host}/${owner.owner}`
+  let body: TemplateResult
+  if (!summary) {
+    body = html`<p>The requirements of ${name} could not be read.</p>`
+  } else if (summary.policies.length === 0) {
+    body = html`<p>No policy is bound to ${name}.</p>`
+  } else {
+    body = html`${summary.policies.map(policyPart)}`
+  }
+  return html`${several ? html`<h3>${name}</h3>` : nothing}${body}`
+}
+
+const repositoryColumns: DataTableColumn[] = [
+  { label: 'Requirement', share: 30, overflow: 'wrap' },
+  { label: 'Policy', share: 44, overflow: 'wrap' },
+  { label: 'Required since', share: 26 },
+]
+
+function repositoryRequired(
+  repository: string,
+  report: PointInTimeReport,
+  period: Period,
+) {
+  if (!report.history) {
+    return html`<p>The recorded history of ${shortName(repository)} starts after ${reportDateMarkup(period.to)}.</p>`
+  }
+  const sets = requiredOn(report)
+  const rows: DataTableRow[] = sets.map((entry, index) => ({
+    key: `${index}`,
+    cells: [
+      setLink({ ...entry.set }, entry.minimum_version),
+      `${policyLabel(entry.policy)}, version ${entry.policy.version}`,
+      reportDateMarkup(entry.stage_date),
+    ],
+  }))
+  return html`<p>On ${reportDateMarkup(period.to)}, ${shortName(repository)}
+      ${
+        report.policies.length === 0
+          ? 'was bound to no policy.'
+          : html`was bound to ${report.policies.map(
+              (policy, index) =>
+                html`${index > 0 ? '; ' : ''}${policyLabel(policy)} in version ${policy.version}${
+                  policy.classes.length > 0
+                    ? ` as ${policy.classes.join(', ')}`
+                    : ''
+                }`,
+            )}.`
+      }</p>
+    ${
+      rows.length > 0
+        ? html`<pb-data-table label="Requirements" hide-caption name="statement-required-repository"
+          .columns=${repositoryColumns} .rows=${rows} row-header-column="0"></pb-data-table>`
+        : html`<p>Nothing was required of ${shortName(repository)}.</p>`
+    }`
+}
+
+/** Section 2: the policies in force with their versions and the requirements with their dates. */
+export function requiredContent(
+  required: Required,
+  period: Period,
+  today: string,
+) {
+  if (required.kind === 'repository') {
+    return repositoryRequired(required.repository, required.report, period)
+  }
+  if (required.owners.length === 0) {
+    return html`<p>No organization you can see belongs to this scope.</p>`
+  }
+  const several = required.owners.length > 1
+  return html`${
+    period.to === today
+      ? nothing
+      : html`<p>The ledger serves the policies of an organization only as they are bound today, so these are today's requirements.</p>`
+  }${required.owners.map((part) => ownerPart(part, several))}`
+}
+
+/** The table holds this many stretches; the section says how many there are. */
+const stretchLimit = 100
+
+const stretchColumns: DataTableColumn[] = [
+  { label: 'Repository', share: 22, overflow: 'wrap' },
+  { label: 'Rule Set', share: 12, overflow: 'wrap' },
+  { label: 'Outcome', share: 14, overflow: 'wrap' },
+  { label: 'From', share: 20, overflow: 'wrap' },
+  { label: 'To', share: 17, overflow: 'wrap' },
+  { label: 'What followed', share: 15, overflow: 'wrap' },
+]
+
+function followed(violation: Violation) {
+  const next = violation.next_outcome
+  if (violation.end === null) {
+    return html`<span class="muted">Nothing yet</span>`
+  }
+  if (next === undefined || next === null) {
+    return html`<span class="muted">Not returned</span>`
+  }
+  return next === 'not_required' ? 'No longer required' : outcomeLabels[next][0]
+}
+
+function stretchRow(violation: Violation, index: number): DataTableRow {
+  return {
+    key: `${index}`,
+    cells: [
+      repositoryLink(violation.repository),
+      setLink(violation.set),
+      outcomeLabels[violation.outcome ?? 'failing'][0],
+      violation.history_start
+        ? html`${reportDateMarkup(dayOf(violation.start))} <span class="muted">or earlier</span>`
+        : reportDateMarkup(dayOf(violation.start)),
+      violation.end === null
+        ? html`<span class="muted">Still open</span>`
+        : reportDateMarkup(dayOf(violation.end)),
+      followed(violation),
+    ],
+  }
+}
+
+/** Section 4: every stretch of an outcome other than met, the longest first. */
+export function notMetContent(
+  report: ViolationReport,
+  period: Period,
+  repositoryScope: boolean,
+  now: Date,
+) {
+  const stretches = report.violations
+    .filter((violation) => violation.outcome !== 'met')
+    .toSorted(
+      (left, right) =>
+        durationOf(right.start, right.end, now) -
+        durationOf(left.start, left.end, now),
+    )
+  const shown = stretches.slice(0, stretchLimit)
+  const scopeNote = repositoryScope
+    ? nothing
+    : html`<p>For a set of repositories the ledger returns only the stretches in which a required Rule Set was not passed in full; the other outcomes are on each repository's statement.</p>`
+  const count =
+    shown.length < stretches.length
+      ? html`<p role="note">The ${shown.length} longest of ${counted(stretches.length, 'stretches')} are shown.</p>`
+      : nothing
+  return html`${scopeNote}${count}
+    ${
+      shown.length > 0
+        ? html`<pb-data-table label="Stretches not met" hide-caption name="statement-not-met"
+          .columns=${stretchColumns} .rows=${shown.map(stretchRow)} row-header-column="0"></pb-data-table>`
+        : html`<p>${
+            repositoryScope
+              ? 'Every requirement was met throughout this period.'
+              : 'No required Rule Set failed in this period.'
+          }</p>`
+    }
+    ${historyStarts(report, period)}`
+}

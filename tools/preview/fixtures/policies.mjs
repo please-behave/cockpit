@@ -49,17 +49,9 @@ const classParameters = ['class_source', 'class_path', 'class_ref', 'class_id']
 
 // Answers the class filter with as many active repositories of the policy's owner as the summary counts.
 function classScope(searchParams, repositories) {
-  const [source, path, ref, id] = classParameters.map((name) =>
-    searchParams.get(name),
+  const members = classMembers(
+    ...classParameters.map((name) => searchParams.get(name)),
   )
-  const matching =
-    policySummaryFixture.source === source &&
-    policySummaryFixture.path === path &&
-    policySummaryFixture.ref === ref
-  const members = matching
-    ? (policySummaryFixture.classes.find((entry) => entry.id === id)?.members ??
-      0)
-    : 0
   return repositories
     .filter(
       (entry) =>
@@ -392,6 +384,18 @@ const policyRegistration = {
 }
 
 const summarySet = (id) => ({ source: ruleSource, path: `sets/${id}`, id })
+
+/** How many repositories of the policy's owner belong to a class of the policy, by the summary. */
+export function classMembers(source, path, ref, id) {
+  const matching =
+    policySummaryFixture.source === source &&
+    policySummaryFixture.path === path &&
+    policySummaryFixture.ref === ref
+  return matching
+    ? (policySummaryFixture.classes.find((entry) => entry.id === id)?.members ??
+        0)
+    : 0
+}
 
 const policySummaryFixture = {
   ...policySource,
