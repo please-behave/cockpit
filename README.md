@@ -160,9 +160,9 @@ that only one of the two runs has (`added`, `removed`):
 CHROME=/path/to/chrome mise run review -- --base HEAD~1 Repository
 ```
 
-It builds the revision in a temporary Git worktree, which it removes again,
-with the installed `frontend/node_modules` and with the sheet of the working
-tree, so that both runs measure the same way. A selected name the revision
+It builds the revision from a `git archive` export in a temporary directory,
+which it removes again, with the installed `frontend/node_modules` and with the
+sheet of the working tree, so that both runs measure the same way. A selected name the revision
 does not have yet measures nothing there. Each run waits at most
 `REVIEW_BUDGET_MS` (default 600,000) milliseconds and ends with the sheet's
 message when the sheet stops. Two runs of one build print the same JSON, and a

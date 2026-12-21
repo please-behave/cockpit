@@ -115,6 +115,18 @@ function twoAnimationFrames(view) {
   })
 }
 
+/** Settle with the work, or fail with the message once the deadline passes while it is pending. */
+export function beforeDeadline(work, deadline, message) {
+  let timer
+  const expired = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(message)),
+      Math.max(0, deadline - performance.now()),
+    )
+  })
+  return Promise.race([work, expired]).finally(() => clearTimeout(timer))
+}
+
 async function measureFrame(frame, reviewCase, theme, sample) {
   const document = frame.contentDocument
   if (!document || document.URL === 'about:blank') {
@@ -129,7 +141,11 @@ async function measureFrame(frame, reviewCase, theme, sample) {
     if (root) {
       const entries = queryDeep(root, reviewCase.selector)
       if (entries.length > 0) {
-        await document.fonts.ready
+        await beforeDeadline(
+          document.fonts.ready,
+          deadline,
+          'Fonts did not load',
+        )
         const metrics = await settledMeasurement(
           () => measure(document, queryDeep(root, reviewCase.selector), root),
           () => twoAnimationFrames(frame.contentWindow),
@@ -142,7 +158,12 @@ async function measureFrame(frame, reviewCase, theme, sample) {
         const omitted = reviewCase.heavy
           ? omittedVolumeEntries(entries)
           : undefined
-        return { metrics, report: await inventory(document, omitted) }
+        const report = await beforeDeadline(
+          inventory(document, omitted),
+          deadline,
+          'Inventory did not finish',
+        )
+        return { metrics, report }
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 50))

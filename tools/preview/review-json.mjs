@@ -6,8 +6,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 const listening = /DevTools listening on (?<address>ws:\/\/\S+)/u
 const sheetState = `JSON.stringify({
-  ready: document.documentElement.dataset.reviewReady === 'true',
-  error: document.documentElement.dataset.reviewError,
+  ready: document.documentElement?.dataset.reviewReady === 'true',
+  error: document.documentElement?.dataset.reviewError,
   json: document.querySelector('#measurements-json')?.textContent,
 })`
 
@@ -73,27 +73,45 @@ async function connect(address) {
     })
 }
 
+/** Settle with the call, or fail once the deadline passes while it is still pending. */
+export function beforeDeadline(call, deadline, budgetMs) {
+  let timer
+  const expired = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`The sheet did not finish within ${budgetMs} ms`)),
+      Math.max(0, deadline - Date.now()),
+    )
+  })
+  return Promise.race([call, expired]).finally(() => clearTimeout(timer))
+}
+
 async function readSheet(send, address, budgetMs, signal) {
-  const { targetId } = await send('Target.createTarget', { url: address })
-  const { sessionId } = await send('Target.attachToTarget', {
+  const deadline = Date.now() + budgetMs
+  const bounded = (...call) => beforeDeadline(send(...call), deadline, budgetMs)
+  const { targetId } = await bounded('Target.createTarget', { url: address })
+  const { sessionId } = await bounded('Target.attachToTarget', {
     targetId,
     flatten: true,
   })
-  const deadline = Date.now() + budgetMs
+  let thrown
   while (Date.now() < deadline) {
     signal?.throwIfAborted()
-    const { result } = await send(
+    const { result, exceptionDetails } = await bounded(
       'Runtime.evaluate',
       { expression: sheetState, returnByValue: true },
       sessionId,
     )
-    const measurements = sheetResult(JSON.parse(result.value))
+    // The page throws while it navigates; a later poll reads the sheet.
+    thrown = exceptionDetails?.exception?.description ?? exceptionDetails?.text
+    const measurements =
+      exceptionDetails === undefined && sheetResult(JSON.parse(result.value))
     if (measurements) {
       return measurements
     }
     await sleep(250, undefined, { signal })
   }
-  throw new Error(`The sheet did not finish within ${budgetMs} ms`)
+  const reason = thrown ? `; the page last threw: ${thrown}` : ''
+  throw new Error(`The sheet did not finish within ${budgetMs} ms${reason}`)
 }
 
 /**

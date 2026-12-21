@@ -80,8 +80,14 @@ async function withBaseCheckout(reference, signal, work) {
   const checkout = await mkdtemp(join(tmpdir(), 'cockpit-review-base-'))
   try {
     await run(
-      'git',
-      ['worktree', 'add', '--detach', checkout, reference],
+      'sh',
+      [
+        '-c',
+        'git archive "$1" | tar -x -C "$2"',
+        'archive',
+        reference,
+        checkout,
+      ],
       repository,
       signal,
     )
@@ -98,7 +104,6 @@ async function withBaseCheckout(reference, signal, work) {
     return await work(checkout)
   } finally {
     await rm(checkout, { recursive: true, force: true })
-    await run('git', ['worktree', 'prune'], repository)
   }
 }
 

@@ -22,7 +22,7 @@ import {
   showConsole,
   withMeasurementFrame,
 } from './review.mjs'
-import { sheetResult } from './review-json.mjs'
+import { beforeDeadline, sheetResult } from './review-json.mjs'
 import { differences, sheetAddress } from './review-run.mjs'
 import {
   failures,
@@ -950,6 +950,15 @@ test('reads the measurements of a finished sheet and the reason of a stopped one
   expect(() =>
     sheetResult({ ready: false, error: 'Unknown view: Dashbord' }),
   ).toThrow('The sheet stopped: Unknown view: Dashbord')
+})
+
+test('fails a browser call still pending at the deadline instead of waiting for it', async () => {
+  await expect(
+    beforeDeadline(new Promise(() => {}), Date.now() + 10, 10),
+  ).rejects.toThrow('The sheet did not finish within 10 ms')
+  await expect(
+    beforeDeadline(Promise.resolve('answer'), Date.now() + 1000, 1000),
+  ).resolves.toBe('answer')
 })
 
 test('measures until two measurements two frames apart agree', async () => {
