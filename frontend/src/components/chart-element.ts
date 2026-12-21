@@ -81,42 +81,50 @@ export abstract class ChartElement extends LitElement {
         white-space: nowrap;
       }
 
+      /* An SVG, not a background: forced colors keep SVG fill and stroke but drop backgrounds. */
       .swatch {
         display: inline-block;
+        flex: none;
         inline-size: 0.75rem;
         block-size: 0.75rem;
-        border: 1px solid var(--tone);
-        background: var(--tone);
-        box-sizing: border-box;
+        overflow: visible;
       }
 
-      .swatch.forecast {
-        border-style: dashed;
-        background: var(--surface-transparent);
-      }
-
-      .swatch.faint {
-        background: color-mix(in srgb, var(--tone) 30%, transparent);
-      }
-
-      .swatch.hatched {
-        background: repeating-linear-gradient(
-          -45deg,
-          var(--tone) 0 0.125rem,
-          var(--surface-transparent) 0.125rem 0.25rem
-        );
-      }
-
+      .swatch.hatched,
       .swatch.dotted {
-        border-style: dotted;
-        border-width: 0.1875rem;
-        background: var(--surface-transparent);
+        inline-size: 1.5rem;
       }
 
-      .swatch.line {
-        border: 0;
-        border-inline-start: 2px dashed var(--text);
-        background: var(--surface-transparent);
+      .swatch .mark {
+        fill: var(--tone);
+        stroke: var(--tone);
+      }
+
+      .swatch.forecast .mark {
+        fill: none;
+        stroke-dasharray: 2 1.5;
+      }
+
+      .swatch.faint .mark {
+        fill-opacity: 0.3;
+        stroke: none;
+      }
+
+      .swatch.hatched .mark {
+        stroke-width: 2;
+        stroke-dasharray: 8 3;
+      }
+
+      .swatch.dotted .mark {
+        stroke-width: 3;
+        stroke-dasharray: 0.1 5;
+        stroke-linecap: round;
+      }
+
+      .swatch.line .mark {
+        stroke: var(--text);
+        stroke-width: 2;
+        stroke-dasharray: 3 2;
       }
 
       figure > svg {
@@ -271,11 +279,23 @@ export function rootFontSize(): number {
   )
 }
 
+/** The swatch of an entry drawn like its series: a pattern as a stroke, a marked day as a rule. */
+function swatch(entry: LegendEntry) {
+  const kind = `${entry.forecast ? 'forecast' : ''} ${entry.faint ? 'faint' : ''} ${entry.pattern ?? ''} ${entry.line ? 'line' : ''}`
+  if (entry.pattern) {
+    return html`<svg class="swatch ${kind}" viewBox="0 0 24 12"><line class="mark" x1="1.5" y1="6" x2="22.5" y2="6"></line></svg>`
+  }
+  if (entry.line) {
+    return html`<svg class="swatch ${kind}" viewBox="0 0 12 12"><line class="mark" x1="6" y1="0" x2="6" y2="12"></line></svg>`
+  }
+  return html`<svg class="swatch ${kind}" viewBox="0 0 12 12"><rect class="mark" x="0.5" y="0.5" width="11" height="11"></rect></svg>`
+}
+
 /** A legend of the tones in a chart, hidden like the drawing it explains. */
 export function legend(entries: readonly LegendEntry[]) {
   return html`<ul class="legend" aria-hidden="true">${entries.map(
     (entry) =>
-      html`<li class="tone-${entry.tone}"><span class="swatch ${entry.forecast ? 'forecast' : ''} ${entry.faint ? 'faint' : ''} ${entry.pattern ?? ''} ${entry.line ? 'line' : ''}"></span>${entry.label}</li>`,
+      html`<li class="tone-${entry.tone}">${swatch(entry)}${entry.label}</li>`,
   )}</ul>`
 }
 

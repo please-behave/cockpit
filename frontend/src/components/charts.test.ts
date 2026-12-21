@@ -44,7 +44,9 @@ test('titles the chart, hides the drawing and tables the same data', async () =>
   expect(root.querySelector('figcaption')?.textContent).toBe(
     'Is compliance improving?',
   )
-  expect(root.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+  expect(root.querySelector('figure > svg')?.getAttribute('aria-hidden')).toBe(
+    'true',
+  )
   expect(root.querySelector('.legend')?.getAttribute('aria-hidden')).toBe(
     'true',
   )
@@ -161,6 +163,12 @@ test('draws a hatched and a dotted line and names their patterns in the legend',
         ) ?? 'solid',
     ),
   ).toEqual(['solid', 'hatched', 'dotted'])
+  // Forced colors drop backgrounds but keep SVG strokes, so the swatches draw their pattern.
+  expect(
+    [...root.querySelectorAll('.legend .swatch')].map(
+      (swatch) => `${swatch.localName} ${swatch.firstElementChild?.localName}`,
+    ),
+  ).toEqual(['svg rect', 'svg line', 'svg line'])
 })
 
 // @verifies REQ-0051. Lines per series, with the forecast part drawn distinctly.
