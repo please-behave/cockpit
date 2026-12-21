@@ -330,7 +330,7 @@ function checkpointRow(point: CheckpointNumbers): DataTableRow {
       checkpointName(point.checkpoint),
       formatValue(point.runs),
       formatValue(point.failed),
-      point.runs > 0 ? percent(point.failed / point.runs) : 'No run',
+      percent(point.failed / point.runs),
       formatValue(point.couldNotRun),
       point.lastFailure
         ? reportDateMarkup(point.lastFailure)
@@ -365,7 +365,7 @@ function dailyChart(
   ]
   return html`<pb-time-series class="chart" .heading=${'How often did it run, fail and not run per day?'}
     .start=${period.from} .end=${period.to} .series=${series}
-    .valueLabel=${'Results'}></pb-time-series>`
+    .valueLabel=${'Results'} bars></pb-time-series>`
 }
 
 function historyStart(recordedSince: string | null | undefined) {
@@ -383,6 +383,31 @@ function rerunSentence(reruns: Reruns) {
     : `It is not among the ${formatValue(reruns.total)} rules with the most local reruns in this period.`
 }
 
+/** The checkpoints in the order a change passes them, CI last. */
+const lifecycle = ['pre-commit', 'commit-msg', 'pre-push', 'check']
+
+const lifecycleRank = (point: string) => {
+  const rank = lifecycle.indexOf(point)
+  return rank < 0 ? lifecycle.length : rank
+}
+
+/** One sentence naming the checkpoints of the version that had no run in the period. */
+function idleSentence(checkpoints: readonly CheckpointNumbers[]) {
+  const idle = checkpoints
+    .filter((point) => point.runs === 0)
+    .map((point) => point.checkpoint)
+    .sort((a, b) => lifecycleRank(a) - lifecycleRank(b) || a.localeCompare(b))
+    .map(checkpointName)
+  if (idle.length === 0) {
+    return nothing
+  }
+  const names =
+    idle.length === 1
+      ? idle[0]
+      : `${idle.slice(0, -1).join(', ')} or ${idle.at(-1)}`
+  return html`<p id="checkpoints-without-runs">No runs at ${names} in this period.</p>`
+}
+
 /** The effectiveness of the shown version per checkpoint and day over the period. */
 export function effectivenessBlock(
   effect: ReadState<RuleEffect>,
@@ -396,12 +421,14 @@ export function effectivenessBlock(
     }</p>`
   }
   const { checkpoints, days, recordedSince, reruns } = effect.value
+  const ran = checkpoints.filter((point) => point.runs > 0)
   return html`
     ${
-      checkpoints.length > 0
+      ran.length > 0
         ? html`<pb-data-table label="Effectiveness per checkpoint" name="rule-checkpoints" hide-caption
-          .columns=${checkpointColumns} .rows=${checkpoints.map(checkpointRow)}
-          row-header-column="0"></pb-data-table>`
+          .columns=${checkpointColumns} .rows=${ran.map(checkpointRow)}
+          row-header-column="0"></pb-data-table>
+          ${idleSentence(checkpoints)}`
         : html`<p>This version has not run at any checkpoint.</p>`
     }
     ${days.some((day) => day.runs > 0) ? dailyChart(days, period) : nothing}

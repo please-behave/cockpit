@@ -358,11 +358,7 @@ test('opens a registered rule and shows the newest version and switches to an ol
       badge.textContent,
       badge.getAttribute('tone'),
     ]),
-  ).toEqual([
-    ['Latest', null],
-    ['review · judged by a model', 'review'],
-    ['Non-blocking', 'neutral'],
-  ])
+  ).toEqual([['Latest', null]])
   const fields = () =>
     Object.fromEntries(
       [...root.querySelectorAll('dt')].map((term) => [
@@ -372,10 +368,8 @@ test('opens a registered rule and shows the newest version and switches to an ol
     )
   const latest = fields()
   expect(latest).toMatchObject({
-    Description: markup,
     Owner: ownerMarkup,
     Prompt: prompt,
-    Blocking: 'Non-blocking',
     Purpose: 'Review the build',
     Problem: 'Unstable builds',
     Value: 'Predictable runs',
@@ -387,10 +381,16 @@ test('opens a registered rule and shows the newest version and switches to an ol
     References: markup,
   })
   expect(latest).not.toHaveProperty('future')
-  expect(
-    root.querySelector('article pb-time')?.shadowRoot?.querySelector('time')
-      ?.dateTime,
-  ).toBe('2026-11-22T09:00:00Z')
+  for (const repeated of [
+    'Name',
+    'Kind',
+    'Registered',
+    'Description',
+    'Blocking',
+  ]) {
+    expect(latest, repeated).not.toHaveProperty(repeated)
+  }
+  expect(root.querySelector('article pb-time')).toBeNull()
   expect(root.querySelector('b, img, [onerror]')).toBeNull()
   select.focus()
   select.value = '1.2'
@@ -411,7 +411,7 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(widget.hasAttribute('accent')).toBe(false)
   expect(
     [...widget.querySelectorAll('pb-badge')].map((badge) => badge.textContent),
-  ).toEqual(['check · deterministic'])
+  ).toEqual([])
   expect(
     [...facts.querySelectorAll('dt')].map((term) => term.textContent),
   ).toEqual([
@@ -426,7 +426,6 @@ test('opens a registered rule and shows the newest version and switches to an ol
   ])
   const first = fields()
   expect(first).toMatchObject({
-    Description: 'First version',
     Owner: 'github.com/team/registrations',
     Purpose: 'Check the build',
     Conditions: 'Use locked tools',
@@ -434,6 +433,10 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(first).not.toHaveProperty('References')
   expect(first).not.toHaveProperty('Prompt')
   expect(first).not.toHaveProperty('Blocking')
+  expect(first).not.toHaveProperty('Description')
+  expect(root.querySelector('.introduction')?.textContent?.trim()).toBe(
+    'First version',
+  )
   expect(
     fetch.mock.calls
       .map(([path]) => path)
@@ -868,10 +871,14 @@ test('states the verdict and the effectiveness per checkpoint of the shown versi
       ).value,
   ).toBe(today)
   expect(await rowsOf(root, 'rule-checkpoints')).toEqual([
-    [markup, '0', '0', 'No run', '0', 'Not in this period'],
     ['CI', '4', '1', '25%', '0', expect.any(String)],
     ['pre-push', '12', '2', '16.7%', '1', expect.any(String)],
   ])
+  expect(
+    root
+      .querySelector('#checkpoints-without-runs')
+      ?.textContent?.replace(/\s+/gu, ' '),
+  ).toBe(`No runs at ${markup} in this period.`)
   expect(root.querySelector('b, img, [onerror]')).toBeNull()
   const chart = root.querySelector<
     HTMLElement & { series: { key: string; values: number[] }[] }

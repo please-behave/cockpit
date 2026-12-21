@@ -115,22 +115,24 @@ description: >-
   visible repository (the report counts no repository) shows one sentence
   saying so instead of a chart. A failed read offers a retry.
 
-
-  Versions in use follows Met over time. It reads the Rule Set versions
-  report of CON-0036 with the Rule Set scope over the period, through the
-  cache and apart from the rest of the page. One sentence names the newest
-  version in use, how many of the repositories that use the Rule Set today
-  (the bindings of CON-0008) use it with its share, and the day since which it
-  has been seen. With more than one version, the number of repositories per
-  version and day follows as the time series of REQ-0051 with its folded
-  table, as lines, since a repository can count for two versions on a day:
-  the two newest versions apart and the rest summed as Older versions. A muted
-  sentence states the limit of the report: a repository counts for a version
-  on every day from the first to the last CI run that bound it, so one that
-  stopped and later resumed a version counts throughout, and one that moved
-  counts for both versions on that day. Without a version in the period one
-  sentence says that no visible repository used the Rule Set then. A failed
-  read offers a retry.
+  Versions in use follows Met over time. It reads the Rule Set versions report
+  of CON-0036 with the Rule Set scope over the period, through the cache and
+  apart from the rest of the page. One sentence names the newest version in
+  use, how many of the repositories that use the Rule Set today (the bindings
+  of CON-0008) use it with its share, and the day since which it has been
+  seen. With more than one version, the number of repositories per version and
+  day follows as the time series of REQ-0051 with its folded table, as lines,
+  since a repository can count for two versions on a day: the two newest
+  versions apart and the rest summed as Older versions. No version is drawn in
+  a status token: the newest in the neutral tone and solid, the second newest
+  in the Rule Set token and hatched, Older versions in the muted text token
+  and dotted, so that the pattern tells them apart where the tokens do not. A
+  muted sentence states the limit of the report: a repository counts for a
+  version on every day from the first to the last CI run that bound it, so one
+  that stopped and later resumed a version counts throughout, and one that
+  moved counts for both versions on that day. Without a version in the period
+  one sentence says that no visible repository used the Rule Set then. A
+  failed read offers a retry.
 
 
   Why it exists and published versions come last. When several versions are

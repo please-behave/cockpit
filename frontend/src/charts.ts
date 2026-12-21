@@ -10,6 +10,8 @@ export type ChartTone =
   | 'not-run'
   | 'allowed'
   | 'neutral'
+  | 'rule-set'
+  | 'muted'
 
 const dayLength = 86_400_000
 
@@ -97,6 +99,8 @@ export interface Series {
   key: string
   label: string
   tone: ChartTone
+  /** Tells a line apart from others of a similar tone, also in greyscale and forced colors; solid without one. */
+  pattern?: 'hatched' | 'dotted'
   /** One value per day of the chart; `null` on a day without a value, which a line leaves open. */
   values: readonly (number | null)[]
 }

@@ -54,6 +54,10 @@ import {
   presetLimit,
   presetOf,
   presetOrder,
+  presetPath,
+  remainingColumns,
+  sharedColumns,
+  unregisteredDefinition,
   type RuleNumbers,
   type RuleReads,
   readRuleReports,
@@ -283,6 +287,7 @@ function unregisteredRow(
   return withNumberCells(
     {
       key: `unregistered ${identity}`,
+      unregistered: true,
       name: rule.id,
       version: rule.version,
       kind: undefined,
@@ -292,13 +297,7 @@ function unregisteredRow(
       numbers: context.numbers.get(identity),
       reruns: context.reruns.get(identity),
     },
-    [
-      html`${rule.version ? versionedName(rule.id, rule.version) : rule.id}
-        <span class="muted">Not registered</span>`,
-      '',
-      '',
-      '',
-    ],
+    [rule.version ? versionedName(rule.id, rule.version) : rule.id, '', '', ''],
     context.state,
   )
 }
@@ -731,12 +730,16 @@ export class RulesView extends CockpitView<Registry> {
 
   private verdict(data: Registry) {
     const state = this.numbers.state
-    const sentence = rulesVerdict({
-      rules: data.rules,
-      sets: data.sets.filter(({ set }) => !set.archived).length,
-      period: this.period,
-      reads: this.numberState.reads,
-    })
+    const sentence = rulesVerdict(
+      {
+        rules: data.rules,
+        sets: data.sets.filter(({ set }) => !set.archived).length,
+        period: this.period,
+        reads: this.numberState.reads,
+      },
+      (text) =>
+        html`<a data-route href=${scoped(presetPath(this.search ?? '', 'unregistered'))}>${text}</a>`,
+    )
     return html`<p id="verdict" class="verdict">${sentence}${
       state.kind === 'failed'
         ? ' How the rules fared in this period could not be read.'
@@ -759,16 +762,31 @@ export class RulesView extends CockpitView<Registry> {
       addressedOrder(search, 'registered-rules', numberedRuleColumns) ??
       presetOrder[preset]
     const limit = presetLimit(preset, shown.length, this.numberState.reads)
+    const shared = sharedColumns(shown, this.numberState, order?.key)
+    const left = new Set(shared.map(({ key }) => key))
+    const kept = numberedRuleColumns.flatMap((column, index) =>
+      left.has(column.key ?? '') ? [] : [index],
+    )
+    const rows = orderedRules(shown, order).map((row) => ({
+      ...row,
+      cells: kept.map((index) => row.cells[index] ?? ''),
+    }))
     return html`<pb-presets label="Questions about rules" .items=${presetItems(rules, search, unverified)}></pb-presets>
+      ${
+        shared.length > 0
+          ? html`<p id="shared-values">${shared.map(({ sentence }, index) => html`${index > 0 ? ' ' : ''}${sentence}`)}</p>`
+          : nothing
+      }
       ${
         shown.length > 0
           ? html`<pb-data-table label="Rules" name="registered-rules" addressed-order
-              .columns=${numberedRuleColumns} .order=${order}
-              .rows=${orderedRules(shown, order)} row-header-column="0"></pb-data-table>`
+              .columns=${remainingColumns(left)} .order=${order}
+              .rows=${rows} row-header-column="0"></pb-data-table>`
           : html`<p>No rule in this scope and period answers this question.</p>`
       }
       ${limit ? html`<p class="limit">${limit}</p>` : nothing}
-      ${numbersDefinition}`
+      ${numbersDefinition}
+      ${preset === 'unregistered' ? unregisteredDefinition : nothing}`
   }
 
   protected override content(data?: Registry) {

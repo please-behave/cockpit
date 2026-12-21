@@ -69,6 +69,100 @@ test('titles the chart, hides the drawing and tables the same data', async () =>
   ])
 })
 
+// @verifies REQ-0051. A count per day with empty days as bars: no mark and no line on a day without a count.
+test('draws a count per day as bars, the first faint behind the others, and no bar on a day without a count', async () => {
+  const chart = new TimeSeries()
+  chart.heading = 'How often did it run, fail and not run per day?'
+  chart.start = '2026-11-29'
+  chart.end = '2026-12-03'
+  chart.bars = true
+  chart.valueLabel = 'Results'
+  chart.series = [
+    { key: 'runs', label: 'Runs', tone: 'neutral', values: [4, 0, 0, 6, 2] },
+    { key: 'failed', label: 'Failed', tone: 'failed', values: [1, 0, 0, 2, 0] },
+    {
+      key: 'could-not-run',
+      label: 'Could not run',
+      tone: 'error',
+      values: [1, 0, 0, 0, 0],
+    },
+  ]
+  const root = await show(chart)
+  expect(root.querySelectorAll('path')).toHaveLength(0)
+  expect(root.querySelectorAll('circle')).toHaveLength(0)
+  const bars = [...root.querySelectorAll<SVGRectElement>('rect.bar')]
+  expect(
+    bars.filter((bar) => bar.classList.contains('tone-neutral')),
+  ).toHaveLength(3)
+  expect(
+    bars.filter((bar) => bar.classList.contains('tone-failed')),
+  ).toHaveLength(2)
+  expect(
+    bars.filter((bar) => bar.classList.contains('tone-error')),
+  ).toHaveLength(1)
+  expect(
+    bars.every(
+      (bar) =>
+        bar.classList.contains('faint') ===
+        bar.classList.contains('tone-neutral'),
+    ),
+  ).toBe(true)
+  const [first, second] = bars
+    .filter((bar) => bar.getAttribute('x') === bars[0]!.getAttribute('x'))
+    .slice(1)
+  // Could not run stands on Failed in front of the faint Runs bar.
+  expect(
+    Number(second?.getAttribute('y')) + Number(second?.getAttribute('height')),
+  ).toBeCloseTo(Number(first?.getAttribute('y')))
+  expect(root.querySelectorAll('.legend .swatch.faint')).toHaveLength(1)
+  expect(table(root).rows.map((row) => row.cells.slice(1))).toEqual([
+    ['4', '1', '1'],
+    ['0', '0', '0'],
+    ['0', '0', '0'],
+    ['6', '2', '0'],
+    ['2', '0', '0'],
+  ])
+})
+
+// @verifies REQ-0051. Series of one family tell apart by pattern in the drawing and the legend.
+test('draws a hatched and a dotted line and names their patterns in the legend', async () => {
+  const chart = timeSeries(false)
+  chart.series = [
+    { key: 'a', label: 'Version 2', tone: 'neutral', values: [1, 2, 3, 4] },
+    {
+      key: 'b',
+      label: 'Version 1',
+      tone: 'rule-set',
+      pattern: 'hatched',
+      values: [2, 2, 1, 1],
+    },
+    {
+      key: 'c',
+      label: 'Older',
+      tone: 'muted',
+      pattern: 'dotted',
+      values: [1, 1, 1, 0],
+    },
+  ]
+  const root = await show(chart)
+  expect(
+    [...root.querySelectorAll('path.line')].map(
+      (line) =>
+        ['hatched', 'dotted'].find((pattern) =>
+          line.classList.contains(pattern),
+        ) ?? 'solid',
+    ),
+  ).toEqual(['solid', 'hatched', 'dotted'])
+  expect(
+    [...root.querySelectorAll('.legend .swatch')].map(
+      (swatch) =>
+        ['hatched', 'dotted'].find((pattern) =>
+          swatch.classList.contains(pattern),
+        ) ?? 'solid',
+    ),
+  ).toEqual(['solid', 'hatched', 'dotted'])
+})
+
 // @verifies REQ-0051. Lines per series, with the forecast part drawn distinctly.
 test('draws a line per series and the forecast part distinctly', async () => {
   const root = await show(timeSeries(false, '2026-12-01'))

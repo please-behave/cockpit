@@ -941,6 +941,14 @@ async function ruleRows(root: ShadowRoot) {
   return displayedRows(table)
 }
 
+/** The cell of a row in the column with this heading, wherever the column stands. */
+function cellIn(root: ShadowRoot, row: HTMLTableRowElement, label: string) {
+  const index = rulesTable(root)!.columns.findIndex(
+    (column) => column.label === label,
+  )
+  return index < 0 ? undefined : row.cells[index]
+}
+
 const rowOf = (rows: HTMLTableRowElement[], name: string) =>
   rows.find((row) => cellText(row.cells[0]!).startsWith(name))!
 
@@ -960,8 +968,8 @@ async function presetCounts(root: ShadowRoot) {
 }
 
 // @verifies REQ-0026.
-test('shows the numbers of each rule with failures apart from results that could not run, and marks identifiers that are not registered', async () => {
-  const { root, fetch } = await fixturePage('/rules?org=acme&mine=0')
+test('shows the numbers of each rule with failures apart from results that could not run, and lists identifiers that are not registered under their own preset', async () => {
+  const { root, view, fetch } = await fixturePage('/rules?org=acme&mine=0')
   const rows = await ruleRows(root)
   const reads = readsMade(fetch)
   const entries = (path: string) => [
@@ -1024,14 +1032,58 @@ test('shows the numbers of each rule with failures apart from results that could
   const bare = reads.effectiveness.failed.entries.find(
     (entry) => !entry.rule.source,
   )!
-  const unregistered = rowOf(rows, bare.rule.id)
-  expect(cellText(unregistered.cells[0]!)).toBe(
-    `${bare.rule.id} Not registered`,
+  expect(rowOf(rows, bare.rule.id)).toBeUndefined()
+  const text = () => root.textContent!.replace(/\s+/gu, ' ')
+  expect(text()).not.toContain('Not registered ran')
+  expect(text()).not.toContain('no registration names them')
+  const link = root.querySelector<HTMLAnchorElement>('#verdict a')!
+  const named = Number(link.textContent!.split(/\s/u)[0])
+  expect(link.textContent!.replaceAll('\u00a0', ' ')).toBe(
+    `${named} ${named === 1 ? 'identifier' : 'identifiers'} ran without being registered.`,
   )
-  expect(unregistered.querySelector('a')).toBeNull()
-  expect(root.textContent!.replace(/\s+/gu, ' ')).toContain(
-    'A rule marked Not registered ran under an identifier',
+  const counts = await presetCounts(root)
+  expect(counts['Not registered']!.count).toBe(named)
+  expect(new URL(link.href).search).toBe(
+    new URL(counts['Not registered']!.href, window.location.origin).search,
   )
+  view.search = new URL(link.href).search
+  await view.updateComplete
+  const unregistered = await ruleRows(root)
+  expect(unregistered).toHaveLength(named)
+  const row = rowOf(unregistered, bare.rule.id)
+  expect(cellText(row.cells[0]!).replaceAll('\u00a0', ' ')).toBe(
+    bare.rule.version ? `${bare.rule.id} · ${bare.rule.version}` : bare.rule.id,
+  )
+  expect(row.querySelector('a')).toBeNull()
+  expect(text()).not.toContain('Not registered ran')
+  expect(text()).toContain(
+    'These identifiers ran in the period, but no registration names them',
+  )
+})
+
+// @verifies REQ-0026, REQ-0018.
+test('leaves out a column whose value is the same in every shown rule and states it, unless the table is ordered by it', async () => {
+  // No report names a rule, so every rule has 0 local reruns and no other number.
+  const { view } = mount()
+  const root = await loaded(view)
+  const rows = await ruleRows(root)
+  const table = rulesTable(root)!
+  expect(rows.length).toBeGreaterThan(1)
+  const headings = () => table.columns.map((column) => column.label)
+  expect(headings()).not.toContain('Local reruns')
+  expect(headings()).toContain('Could not run')
+  expect(table.columns.reduce((sum, column) => sum + column.share, 0)).toBe(100)
+  expect(
+    root.querySelector('#shared-values')?.textContent?.replace(/\s+/gu, ' '),
+  ).toBe('Local reruns: 0 for every rule shown.')
+  expect(rows.every((row) => row.cells.length === table.columns.length)).toBe(
+    true,
+  )
+  view.search = '?rule-sort=reruns&rule-dir=desc'
+  await view.updateComplete
+  await ruleRows(root)
+  expect(headings()).toContain('Local reruns')
+  expect(root.querySelector('#shared-values')).toBeNull()
 })
 
 // @verifies REQ-0026, REQ-0018.
@@ -1046,12 +1098,13 @@ test('answers each preset with the count it shows, in its own order, and keeps t
     'Could not run',
     'Cause most local reruns',
     'Unverified',
+    'Not registered',
   ])
-  const columns: Record<string, number | undefined> = {
-    'Fail most': 5,
-    'Never fail': 4,
-    'Could not run': 6,
-    'Cause most local reruns': 9,
+  const columns: Record<string, string | undefined> = {
+    'Fail most': 'Failed',
+    'Never fail': 'Runs',
+    'Could not run': 'Could not run',
+    'Cause most local reruns': 'Local reruns',
   }
   for (const [label, { count, href }] of Object.entries(counts)) {
     expect(count).toBeGreaterThan(0)
@@ -1061,20 +1114,29 @@ test('answers each preset with the count it shows, in its own order, and keeps t
     expect(rows).toHaveLength(count)
     const column = columns[label]
     if (column !== undefined) {
-      const values = rows.map((row) => Number(cellText(row.cells[column]!)))
+      const values = rows.map((row) =>
+        Number(cellText(cellIn(root, row, column)!)),
+      )
       expect(values).toEqual([...values].sort((a, b) => b - a))
       expect(values.every((value) => value > 0)).toBe(true)
     }
     if (label === 'Never fail') {
-      expect(
-        rows.every(
-          (row) =>
-            cellText(row.cells[5]!) === '0' && cellText(row.cells[6]!) === '0',
-        ),
-      ).toBe(true)
+      for (const heading of ['Failed', 'Could not run']) {
+        expect(
+          rows.every((row) => {
+            const cell = cellIn(root, row, heading)
+            return cell
+              ? cellText(cell) === '0'
+              : root
+                  .querySelector('#shared-values')!
+                  .textContent!.includes(`${heading}: 0 for every rule shown.`)
+          }),
+          heading,
+        ).toBe(true)
+      }
     }
   }
-  expect(new URLSearchParams(view.search).get('preset')).toBe('unverified')
+  expect(new URLSearchParams(view.search).get('preset')).toBe('unregistered')
   expect(new URLSearchParams(view.search).get('org')).toBe('acme')
 })
 
@@ -1094,7 +1156,7 @@ test('states how many rules a preset shows of how many the report holds when it 
   await view.updateComplete
   const rows = await ruleRows(root)
   expect(cellText(root.querySelector('.limit') as HTMLTableCellElement)).toBe(
-    `Shows ${rows.length} rules: the report names ${reads.effectiveness.failed.entries.length} of ${reads.effectiveness.failed.total} rule versions at a checkpoint that failed or could not run and returns at most 100.`,
+    `Shows ${rows.length} ${rows.length === 1 ? 'rule' : 'rules'}: the report names ${reads.effectiveness.failed.entries.length} of ${reads.effectiveness.failed.total} rule versions at a checkpoint that failed or could not run and returns at most 100.`,
   )
   expect(
     rows.some(

@@ -168,6 +168,8 @@ export interface NumberedRuleRow extends DataTableRow {
   identity: string
   numbers: RuleNumbers | undefined
   reruns: number | undefined
+  /** An identifier that ran in the period without a registration. */
+  unregistered?: true
 }
 
 /** The state of the reads behind the numbers, for the cells of every row. */
@@ -183,6 +185,7 @@ const presetChoices = [
   { key: 'could-not-run', label: 'Could not run' },
   { key: 'reruns', label: 'Cause most local reruns' },
   { key: 'unverified', label: 'Unverified' },
+  { key: 'unregistered', label: 'Not registered' },
 ] as const
 
 type PresetKey = (typeof presetChoices)[number]['key']
@@ -199,6 +202,9 @@ export function inPreset(
   unverified: ReadonlySet<string>,
 ) {
   const { numbers, reruns } = row
+  if (row.unregistered || preset === 'unregistered') {
+    return row.unregistered === true && preset === 'unregistered'
+  }
   switch (preset) {
     case 'fail-most':
       return (numbers?.failed ?? 0) > 0
@@ -230,6 +236,19 @@ export const presetOrder: Record<
   'could-not-run': { key: 'could-not-run', direction: 'descending' },
   reruns: { key: 'reruns', direction: 'descending' },
   unverified: undefined,
+  unregistered: undefined,
+}
+
+/** The address of a preset that keeps every other parameter but the order. */
+export function presetPath(search: string, key: PresetKey) {
+  const params = new URLSearchParams(search)
+  params.delete('preset')
+  params.delete('rule-sort')
+  params.delete('rule-dir')
+  if (key !== 'all') {
+    params.set('preset', key)
+  }
+  return `/rules${params.size > 0 ? `?${params}` : ''}`
 }
 
 /** The presets with the rows each would show, as links that keep every other parameter. */
@@ -239,21 +258,12 @@ export function presetItems(
   unverified: ReadonlySet<string>,
 ): Preset[] {
   const current = presetOf(search)
-  return presetChoices.map(({ key, label }) => {
-    const params = new URLSearchParams(search)
-    params.delete('preset')
-    params.delete('rule-sort')
-    params.delete('rule-dir')
-    if (key !== 'all') {
-      params.set('preset', key)
-    }
-    return {
-      label,
-      href: `/rules${params.size > 0 ? `?${params}` : ''}`,
-      count: rows.filter((row) => inPreset(row, key, unverified)).length,
-      current: key === current,
-    }
-  })
+  return presetChoices.map(({ key, label }) => ({
+    label,
+    href: presetPath(search, key),
+    count: rows.filter((row) => inPreset(row, key, unverified)).length,
+    current: key === current,
+  }))
 }
 
 const rankings: Partial<
@@ -294,7 +304,7 @@ export function presetLimit(
   const { total, entries } = read(reads)
   return complete({ total, entries })
     ? undefined
-    : `Shows ${counted(shown, shown === 1 ? 'rule' : 'rules')}: the report names ${entries.length} of ${total} ${noun} and returns at most 100.`
+    : `Shows ${counted(shown, shown === 1 ? 'rule' : 'rules')}: the report names ${entries.length} of ${total}\u00a0${noun} and returns at most 100.`
 }
 
 /** Why a rule has no numbers: the reads are pending or failed, or the reports name it nowhere. */
@@ -340,6 +350,79 @@ export function numberCells(
       : reportDateMarkup(numbers.lastFailure),
     rerunsCell(row, state),
   ]
+}
+
+/** The local reruns of a row as a number, when the report names it or names every rule. */
+function rerunsValue(row: NumberedRuleRow, state: NumberState) {
+  if (row.reruns !== undefined) {
+    return row.reruns
+  }
+  return state.reads && complete(state.reads.friction.rules) ? 0 : undefined
+}
+
+/** The columns that may give way to one sentence when every shown row has the same value in them. */
+const collapsible: {
+  key: string
+  value: (row: NumberedRuleRow, state: NumberState) => string | undefined
+  shown: (value: string) => string | TemplateResult
+}[] = [
+  {
+    key: 'could-not-run',
+    value: (row) => row.numbers && String(row.numbers.couldNotRun),
+    shown: (value) => value,
+  },
+  {
+    key: 'last-failed',
+    value: (row) => row.numbers && (row.numbers.lastFailure ?? ''),
+    shown: (value) =>
+      value === '' ? 'Not in this period' : reportDateMarkup(value),
+  },
+  {
+    key: 'reruns',
+    value: (row, state) => rerunsValue(row, state)?.toString(),
+    shown: (value) => value,
+  },
+]
+
+/**
+ * The columns whose value is the same in every one of two or more shown rows, each with the sentence
+ * that states it; a column the table is ordered by stays.
+ */
+export function sharedColumns(
+  rows: readonly NumberedRuleRow[],
+  state: NumberState,
+  orderKey: string | undefined,
+) {
+  if (rows.length < 2) {
+    return []
+  }
+  return collapsible.flatMap(({ key, value, shown }) => {
+    const values = new Set(rows.map((row) => value(row, state)))
+    const [only] = values
+    const column = numberedRuleColumns.find((entry) => entry.key === key)
+    return values.size === 1 && only !== undefined && key !== orderKey && column
+      ? [
+          {
+            key,
+            sentence: html`${column.label}: ${shown(only)} for every rule shown.`,
+          },
+        ]
+      : []
+  })
+}
+
+/** The columns without the left out ones, their shares grown in proportion so that they add up to 100 again. */
+export function remainingColumns(left: ReadonlySet<string>) {
+  const kept = numberedRuleColumns.filter(
+    (column) => !left.has(column.key ?? ''),
+  )
+  const total = kept.reduce((sum, column) => sum + column.share, 0)
+  const shares = kept.map((column) => Math.floor((column.share * 100) / total))
+  const rest = 100 - shares.reduce((sum, share) => sum + share, 0)
+  return kept.map((column, index) => ({
+    ...column,
+    share: (shares[index] ?? 0) + (index === 0 ? rest : 0),
+  }))
 }
 
 /** The kind with the weight of its results. */
@@ -446,6 +529,9 @@ export const numbersDefinition = html`<p class="muted">The numbers count every
   that failed; Could not run those that could not reach a verdict, apart from
   them. Rate is Failed per run. Last failed or could not run is the newest day
   with either. Local reruns counts the commits whose local runs
-  did not pass because of the rule. A rule marked Not registered ran under an
-  identifier that no registration names, so it has no page, kind, owner or Rule
-  Set.</p>`
+  did not pass because of the rule.</p>`
+
+/** The definition line under the rules table of the preset Not registered. */
+export const unregisteredDefinition = html`<p class="muted">These identifiers
+  ran in the period, but no registration names them, so they have no page,
+  kind, owner or Rule Set.</p>`

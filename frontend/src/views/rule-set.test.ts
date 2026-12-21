@@ -958,6 +958,16 @@ test('draws the repositories per version with the two newest apart and the older
     ['Version 1.9', [1, 1, 1]],
     ['Older versions', [3, 2, 1]],
   ])
+  // No version is an outcome, so none takes a status token; patterns tell apart what a theme may not.
+  expect(
+    (chart.series as unknown as { tone: string; pattern?: string }[]).map(
+      ({ tone, pattern }) => [tone, pattern],
+    ),
+  ).toEqual([
+    ['neutral', undefined],
+    ['rule-set', 'hatched'],
+    ['muted', 'dotted'],
+  ])
   const using = new Set(compliance.map(({ repository }) => repository)).size
   const text = versionsSection(view).textContent?.replace(/\s+/gu, ' ')
   expect(text).toContain(

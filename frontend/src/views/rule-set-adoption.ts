@@ -336,8 +336,19 @@ interface VerdictInput {
 const partial = (ranking: { total: number; entries: readonly unknown[] }) =>
   ranking.total > ranking.entries.length
 
-/** The verdict of the page: what is registered and how the rules fared in the period. */
-export function rulesVerdict({ rules, sets, period, reads }: VerdictInput) {
+/**
+ * The verdict of the page: what is registered and how the rules fared in the period. With `link`, the
+ * sentence on identifiers that ran without a registration becomes what `link` makes of it.
+ */
+export function rulesVerdict(input: VerdictInput): string
+export function rulesVerdict(
+  input: VerdictInput,
+  link: (sentence: string) => TemplateResult,
+): string | TemplateResult
+export function rulesVerdict(
+  { rules, sets, period, reads }: VerdictInput,
+  link?: (sentence: string) => TemplateResult,
+): string | TemplateResult {
   const active = new Set(
     rules.filter((rule) => !rule.archived).map(identityKey),
   )
@@ -368,13 +379,14 @@ export function rulesVerdict({ rules, sets, period, reads }: VerdictInput) {
   const erring = count((entry) => entry.couldNotRun > 0)
   const incomplete =
     partial(failed) || partial(neverFailed) || partial(reads.errors.failed)
-  return `${registered} Of them, ${counted(failing, 'failed')} at least once in the last ${counted(period, 'days')}, ${counted(passing, 'never did')}, ${counted(erring, 'could not run')} at least once.${
+  const fared = `${registered} Of them, ${counted(failing, 'failed')} at least once in the last ${counted(period, 'days')}, ${counted(passing, 'never did')}, ${counted(erring, 'could not run')} at least once.${
     incomplete
       ? ' These three numbers count only the rules the report names; it holds more.'
       : ''
-  }${
-    unregistered > 0
-      ? ` ${plural(unregistered, 'identifier', 'identifiers')} ran without being registered.`
-      : ''
   }`
+  if (unregistered === 0) {
+    return fared
+  }
+  const sentence = `${plural(unregistered, 'identifier', 'identifiers')} ran without being registered.`
+  return link ? html`${fared} ${link(sentence)}` : `${fared} ${sentence}`
 }

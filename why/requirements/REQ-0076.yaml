@@ -49,17 +49,22 @@ description: >-
   verdict names no number of repositories.
 
   Effectiveness: for each checkpoint at which the version has results in
-  CON-0005 or that the CON-0028 ranking names, one series read of CON-0028
-  for the version at that checkpoint gives exact daily counts; FAIL results
-  are its failures minus its errors. A table lists per checkpoint Runs,
-  Failed, Rate (Failed per run, "No run" without runs), Could not run and Last
-  failed or could not run (the newest day with a failure or an error, "Not in
-  this period" without either), with CI for the checkpoint check. A chart of the days of the period shows Runs, Failed and Could not
-  run summed over the checkpoints, with its folded table of REQ-0051. A
-  sentence states "History starts" with the recorded_since of CON-0028, or
-  that nothing is recorded, and the local reruns of the version from the
-  hook friction ranking of CON-0029: its runs not passed and commits when the
-  ranking names it, otherwise that it caused none when the ranking is
+  CON-0005 or that the CON-0028 ranking names, one series read of CON-0028 for
+  the version at that checkpoint gives exact daily counts; FAIL results are
+  its failures minus its errors. A table lists per checkpoint with at least
+  one run in the period Runs, Failed, Rate (Failed per run), Could not run and
+  Last failed or could not run (the newest day with a failure or an error,
+  "Not in this period" without either), with CI for the checkpoint check; one
+  sentence under it names the other checkpoints in the order pre-commit,
+  commit-msg, pre-push, CI, as in "No runs at pre-commit or CI in this
+  period.", and a version without any run says so instead of the table. A
+  chart of the days of the period shows Runs, Failed and Could not run summed
+  over the checkpoints as bars of REQ-0051, Runs faint behind Failed and Could
+  not run, with no bar on a day without runs and with its folded table of
+  REQ-0051. A sentence states "History starts" with the recorded_since of
+  CON-0028, or that nothing is recorded, and the local reruns of the version
+  from the hook friction ranking of CON-0029: its runs not passed and commits
+  when the ranking names it, otherwise that it caused none when the ranking is
   complete or that it is not among the rules with the most reruns. A
   definition line explains Failed, Could not run, Rate, Last failed or could
   not run and local reruns.
@@ -98,24 +103,23 @@ description: >-
   marks the newest as Latest. The version query parameter selects the version
   on open. Changing the selection replaces the current history entry. If the
   requested version is unavailable, the view shows a notice and displays the
-  newest. The newest version's widget has a Latest badge and an accent
-  stripe. The widget shows the name, the kind, Used in with one chip linking
-  to each registered Rule Set version reported by CON-0005 for the selected
-  version (chips of REQ-0015) or "No registered Rule Set", the registration
-  time, the owner as escaped plain text that wraps without truncation
-  (omitted when absent), the description and, for a review, its effective
-  blocking value as a toned text badge with the shared tooltip of REQ-0016
-  and its prompt in its own block with line breaks preserved. The version is
+  newest. The newest version's widget has a Latest badge and an accent stripe.
+  The widget repeats nothing that the title, the introduction and the fact
+  strip already show; it shows Used in with one chip linking to each
+  registered Rule Set version reported by CON-0005 for the selected version
+  (chips of REQ-0015) or "No registered Rule Set", the owner as escaped plain
+  text that wraps without truncation (omitted when absent) and, for a review,
+  its prompt in its own block with line breaks preserved. The version is
   displayed as registered, in two or three parts under why:DEC-0039, wherever
   it appears. Versions compare numerically by three parts with a missing part
   as zero, so 1.2 and 1.2.0 are equal; the dropdown, the Latest badge and
-  every other comparison use that order, and the newest version is the
-  highest one, whatever its registration time. A Registered files block
-  states that a result is verified when the files that ran match the
-  registered rule and shows the registered definition and the file manifest as
-  escaped plain text: each file's path and hash, with shared files marked as
-  such. A version registered without them, under the v1 digest, instead says
-  that its registration predates file coverage.
+  every other comparison use that order, and the newest version is the highest
+  one, whatever its registration time. A Registered files block states that a
+  result is verified when the files that ran match the registered rule and
+  shows the registered definition and the file manifest as escaped plain text:
+  each file's path and hash, with shared files marked as such. A version
+  registered without them, under the v1 digest, instead says that its
+  registration predates file coverage.
 rationale: >-
   A rule author sees which rules fail often or cannot run and where (P3-W04,
   P3-W05, P3-W06), a governance owner whether a failing rule is a pattern

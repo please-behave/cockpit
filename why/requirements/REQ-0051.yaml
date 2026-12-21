@@ -4,26 +4,30 @@ area: cockpit
 description: >-
   The pages and the statement draw their charts with three shared components
   that follow the chart display forms of the interface principles. A time
-  series shows a quantity per UTC day as lines, or as stacked areas when the
-  parts add up to a whole, leaving a line open on a day without a value and
-  marking a day without neighbouring values with a point, with a labeled value
-  axis, a day axis whose ticks fall on whole UTC days and name the month at
-  the first tick and at each month change, and a forecast part drawn
-  distinctly from the recorded part. Ranked bars sort the items by value in
-  descending order, with the label at the start of each bar, linked where the
-  item has a page, and the number at its end, followed by its unit on the same
-  line where the quantity has one, in one palette token unless a bar carries
-  an outcome; they may draw only the first items up to a limit, while their
-  table holds every item. An interval timeline gives each object a row and
-  each interval a segment on a shared day axis, in the token of its state; an
-  open interval reaches the end of the period with a marked end and a forecast
-  interval is drawn distinctly. Intervals are clipped to the period. A row
-  that carries the answer of the chart may be drawn taller than the others,
-  the legend may group the states of rows under a label each, and days such as
-  a stage coming into force may be thin vertical marks across the rows, which
-  the page names in text. Each chart has a text title that states its question
-  and hides its drawing from assistive technology. Following the chart tables
-  of the interface principles, it gives its data as a table folded in a native
+  series shows a quantity per UTC day as lines, as stacked areas when the
+  parts add up to a whole, or as bars for a count per day that has empty days,
+  one per day, the first series faint behind the others stacked in front of it
+  and no bar on a day without a count; a line stays open on a day without a
+  value and a day without neighbouring values is marked with a point. A line
+  may carry a hatched or dotted pattern, named in the legend, to tell apart
+  series of one family. The time series has a labeled value axis, a day
+  axis whose ticks fall on whole UTC days and name the month at the first tick
+  and at each month change, and a forecast part drawn distinctly from the
+  recorded part. Ranked bars sort the items by value in descending order, with
+  the label at the start of each bar, linked where the item has a page, and
+  the number at its end, followed by its unit on the same line where the
+  quantity has one, in one palette token unless a bar carries an outcome; they
+  may draw only the first items up to a limit, while their table holds every
+  item. An interval timeline gives each object a row and each interval a
+  segment on a shared day axis, in the token of its state; an open interval
+  reaches the end of the period with a marked end and a forecast interval is
+  drawn distinctly. Intervals are clipped to the period. A row that carries
+  the answer of the chart may be drawn taller than the others, the legend may
+  group the states of rows under a label each, and days such as a stage coming
+  into force may be thin vertical marks across the rows, which the page names
+  in text. Each chart has a text title that states its question and hides its
+  drawing from assistive technology. Following the chart tables of the
+  interface principles, it gives its data as a table folded in a native
   disclosure directly under the drawing and its legend, closed by default,
   with the summary "The same as a table" in the figure named by the title, so
   that no value depends on color or hover. The summary is reached and operated

@@ -19,6 +19,9 @@ export interface LegendEntry {
   label: string
   tone: ChartTone
   forecast?: boolean
+  pattern?: 'hatched' | 'dotted' | undefined
+  /** Drawn faint, as the whole behind the bars in front of it. */
+  faint?: boolean
   /** A line across the chart, such as a marked day, rather than an area. */
   line?: boolean
 }
@@ -89,6 +92,24 @@ export abstract class ChartElement extends LitElement {
 
       .swatch.forecast {
         border-style: dashed;
+        background: var(--surface-transparent);
+      }
+
+      .swatch.faint {
+        background: color-mix(in srgb, var(--tone) 30%, transparent);
+      }
+
+      .swatch.hatched {
+        background: repeating-linear-gradient(
+          -45deg,
+          var(--tone) 0 0.125rem,
+          var(--surface-transparent) 0.125rem 0.25rem
+        );
+      }
+
+      .swatch.dotted {
+        border-style: dotted;
+        border-width: 0.1875rem;
         background: var(--surface-transparent);
       }
 
@@ -179,6 +200,8 @@ export abstract class ChartElement extends LitElement {
       .tone-not-run { --tone: var(--status-not-run); }
       .tone-allowed { --tone: var(--status-allowed); }
       .tone-neutral { --tone: var(--accent-fill); }
+      .tone-rule-set { --tone: var(--rule-set); }
+      .tone-muted { --tone: var(--text-muted); }
     }
   `
 
@@ -252,7 +275,7 @@ export function rootFontSize(): number {
 export function legend(entries: readonly LegendEntry[]) {
   return html`<ul class="legend" aria-hidden="true">${entries.map(
     (entry) =>
-      html`<li class="tone-${entry.tone}"><span class="swatch ${entry.forecast ? 'forecast' : ''} ${entry.line ? 'line' : ''}"></span>${entry.label}</li>`,
+      html`<li class="tone-${entry.tone}"><span class="swatch ${entry.forecast ? 'forecast' : ''} ${entry.faint ? 'faint' : ''} ${entry.pattern ?? ''} ${entry.line ? 'line' : ''}"></span>${entry.label}</li>`,
   )}</ul>`
 }
 

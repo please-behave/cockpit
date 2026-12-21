@@ -604,25 +604,7 @@ export class RuleView extends CockpitView<RuleDetail> {
         ${latest ? html`<pb-badge slot="metadata">Latest</pb-badge>` : nothing}
         <article>
           <dl class="definitions">
-            ${
-              version.name
-                ? html`<div>
-                  <dt>Name</dt>
-                  <dd class="plain-text">
-                    ${versionedName(version.name, version.version)}
-                  </dd>
-                </div>`
-                : nothing
-            }
-            <div>
-              <dt>Kind</dt>
-              <dd>${kindLabel(version.kind)}</dd>
-            </div>
             ${this.memberships(version)}
-            <div>
-              <dt>Registered</dt>
-              <dd><pb-time .value=${version.registered_at}></pb-time></dd>
-            </div>
             ${
               version.owner === undefined
                 ? nothing
@@ -632,25 +614,11 @@ export class RuleView extends CockpitView<RuleDetail> {
                 </div>`
             }
             ${
-              version.description
-                ? html`<div>
-                  <dt>Description</dt>
-                  <dd class="plain-text">${version.description}</dd>
-                </div>`
-                : nothing
-            }
-            ${
               version.kind === 'review'
-                ? html`
-                  <div>
-                    <dt>Blocking</dt>
-                    <dd>${this.blockingBadge(version.blocking)}</dd>
-                  </div>
-                  <div>
-                    <dt>Prompt</dt>
-                    <dd class="prompt panel plain-text">${version.prompt}</dd>
-                  </div>
-                `
+                ? html`<div>
+                  <dt>Prompt</dt>
+                  <dd class="prompt panel plain-text">${version.prompt}</dd>
+                </div>`
                 : nothing
             }
           </dl>

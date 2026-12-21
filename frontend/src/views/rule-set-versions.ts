@@ -14,7 +14,11 @@ type Version = RuleSetVersionsReport['versions'][number]
 /** How many of the newest versions the chart tells apart; the older ones are summed. */
 const toldApart = 2
 
-const tones = ['neutral', 'allowed'] as const
+/** The newest version solid in the neutral tone, the second newest hatched in the Rule Set token: no version is an outcome. */
+const looks = [
+  { tone: 'neutral' },
+  { tone: 'rule-set', pattern: 'hatched' },
+] as const
 
 const usedOn = (version: Version, index: number) =>
   version.days[index]?.repositories ?? 0
@@ -28,7 +32,7 @@ function versionSeries(newestFirst: readonly Version[]): Series[] {
     ...newest.map((version, position) => ({
       key: version.version,
       label: `Version ${version.version}`,
-      tone: tones[position] ?? 'neutral',
+      ...(looks[position] ?? looks[0]),
       values: days.map((_, index) => usedOn(version, index)),
     })),
     ...(older.length > 0
@@ -36,7 +40,8 @@ function versionSeries(newestFirst: readonly Version[]): Series[] {
           {
             key: 'older',
             label: 'Older versions',
-            tone: 'not-run' as const,
+            tone: 'muted' as const,
+            pattern: 'dotted' as const,
             values: days.map((_, index) =>
               older.reduce((sum, version) => sum + usedOn(version, index), 0),
             ),

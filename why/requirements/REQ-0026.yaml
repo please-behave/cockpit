@@ -45,53 +45,61 @@ description: >-
   repository binds it any more. The table shows no member count or
   description; the set detail shows them.
 
-  The Rules table shows each matching rule that belongs to at least one
-  Rule Set once in ledger order, with the columns Rule (its linked name or
-  ID and version in the same form), Kind ("check · deterministic" or
-  "review · judged by a model"), Owner, In Rule Sets (links to the Rule Sets
-  in its latest-version memberships), Runs, Failed, Could not run, Rate,
-  Last failed or could not run and Local reruns. Local rules, which belong to no Rule Set,
-  appear on the page of their repository under REQ-0033 and not in this
-  view. An archived rule's badge explains that no Rule Set bound by a
-  repository contains it any more. An absent owner says that no owner is
-  registered. The numbers come for the scope and period of the page from
-  the rule effectiveness report (CON-0028), read once ranked by failures and
-  once ranked by errors, and from the hook friction report (CON-0029); each
-  is one read for the whole scope, so the numbers of several organizations
-  are never added up in the browser. They count every version of a rule at
-  every checkpoint the reports name: Failed counts the FAIL results, which
-  are the failures less the errors, and Could not run counts the ERROR
-  results apart from them; Rate is Failed per run; Last failed or could not
-  run is the newest last failure the reports name, a day with a FAIL or an
-  ERROR result, because the ledger's last failure covers both; Local reruns adds up
-  the runs not passed of the hook friction report. A rule the reports name
-  nowhere shows "No run in this period" when they returned every entry, and
-  otherwise "Not among the rules the report names"; it shows no other
-  number, and Local reruns shows 0 when the hook friction report returned
-  every entry. A rule without such a result says "Not in this period" for
-  Last failed or could not run. While the reads run the rule says Loading…, and when they fail it
-  says that the reports could not be read. An identifier that ran in the
-  period but that no registration names is a row of its own after the
-  registered rules, marked "Not registered" without a link, kind, owner or
-  Rule Set, while no kind or set filter is chosen and its identifier matches
-  every search term. A definition line under the table explains the numbers
-  and the mark.
+  The Rules table shows each matching rule that belongs to at least one Rule
+  Set once in ledger order, with the columns Rule (its linked name or ID and
+  version in the same form), Kind ("check · deterministic" or "review · judged
+  by a model"), Owner, In Rule Sets (links to the Rule Sets in its
+  latest-version memberships), Runs, Failed, Could not run, Rate, Last failed
+  or could not run and Local reruns. Local rules, which belong to no Rule Set,
+  appear on the page of their repository under REQ-0033 and not in this view.
+  An archived rule's badge explains that no Rule Set bound by a repository
+  contains it any more. An absent owner says that no owner is registered. The
+  numbers come for the scope and period of the page from the rule
+  effectiveness report (CON-0028), read once ranked by failures and once
+  ranked by errors, and from the hook friction report (CON-0029); each is one
+  read for the whole scope, so the numbers of several organizations are never
+  added up in the browser. They count every version of a rule at every
+  checkpoint the reports name: Failed counts the FAIL results, which are the
+  failures less the errors, and Could not run counts the ERROR results apart
+  from them; Rate is Failed per run; Last failed or could not run is the
+  newest last failure the reports name, a day with a FAIL or an ERROR result,
+  because the ledger's last failure covers both; Local reruns adds up the runs
+  not passed of the hook friction report. A rule the reports name nowhere
+  shows "No run in this period" when they returned every entry, and otherwise
+  "Not among the rules the report names"; it shows no other number, and Local
+  reruns shows 0 when the hook friction report returned every entry. A rule
+  without such a result says "Not in this period" for Last failed or could not
+  run. While the reads run the rule says Loading…, and when they fail it says
+  that the reports could not be read. An identifier that ran in the period but
+  that no registration names is a row of its own, without a link, kind, owner
+  or Rule Set, only under the preset Not registered, while no kind or set
+  filter is chosen and its identifier matches every search term. A definition
+  line under the table explains the numbers, and under that preset one more
+  line explains that these identifiers have no registration. When the table
+  shows two rows or more and every shown row has the same value in Could not
+  run, Last failed or could not run or Local reruns, that column is left out
+  and one sentence above the table states the value, as in "Could not run: 0
+  for every rule shown."; a column the table is ordered by, through the preset
+  or rule-sort, always stays, and the shares of the remaining columns add up
+  to 100.
 
-  Presets above the table answer the frequent questions, each a link with
-  the number of rows it shows under the current filters: All, Fail most
-  (Failed above 0, ordered by Failed), Never fail (runs without a failure
-  or an error, ordered by Runs), Could not run (ordered by it), Cause most
-  local reruns (ordered by Local reruns) and Unverified (rules with a pass
-  that is not verified, unregistered or mismatched, in the latest CI run of
-  a repository in scope under CON-0008). The preset is the preset parameter
-  of the address. A preset without a row says that no rule in this scope
-  and period answers the question. When the report a preset rests on holds
-  more entries than the 100 it returns, a sentence under the table states
-  how many rules it shows and how many of how many entries the report
-  names. Both tables show all matching rows and support sorting by every
-  column under REQ-0018; the order of the Rules table is kept as rule-sort
-  and rule-dir, and without one a preset uses its own order. Registered
-  text is escaped. Table cell text and links use regular weight.
+  Presets above the table answer the frequent questions, each a link with the
+  number of rows it shows under the current filters: All, Fail most (Failed
+  above 0, ordered by Failed), Never fail (runs without a failure or an error,
+  ordered by Runs), Could not run (ordered by it), Cause most local reruns
+  (ordered by Local reruns), Unverified (rules with a pass that is not
+  verified, unregistered or mismatched, in the latest CI run of a repository
+  in scope under CON-0008) and Not registered (the identifiers that ran
+  without a registration, under the key unregistered). The verdict's sentence
+  on identifiers that ran without being registered links this preset. The
+  preset is the preset parameter of the address. A preset without a row says
+  that no rule in this scope and period answers the question. When the report
+  a preset rests on holds more entries than the 100 it returns, a sentence
+  under the table states how many rules it shows and how many of how many
+  entries the report names. Both tables show all matching rows and support
+  sorting by every column under REQ-0018; the order of the Rules table is kept
+  as rule-sort and rule-dir, and without one a preset uses its own order.
+  Registered text is escaped. Table cell text and links use regular weight.
 
   Case-insensitive search matches rule names, IDs and descriptions, set names and IDs,
   and source or bound repositories. A matching set can make its member rules

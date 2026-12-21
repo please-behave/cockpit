@@ -23,7 +23,39 @@ import {
   type LegendEntry,
 } from './chart-element'
 
-/** A quantity per UTC day as lines, or as stacked areas when the parts add up to a whole. */
+type Layer = readonly (readonly [number, number])[]
+type Scale = (value: number) => number
+
+interface Segment {
+  from: number
+  to: number
+  forecast: boolean
+}
+
+/** The first series from zero, as the whole behind the bars; the others stacked from zero in front of it. */
+function barLayers(series: readonly Series[], days: number): Layer[] {
+  const [whole, ...parts] = series
+  const totals = Array.from({ length: days }, () => 0)
+  return [
+    Array.from({ length: days }, (_, day): [number, number] => [
+      0,
+      whole?.values[day] ?? 0,
+    ]),
+    ...parts.map((entry) =>
+      Array.from({ length: days }, (_, day): [number, number] => {
+        const lower = totals[day] ?? 0
+        const upper = lower + (entry.values[day] ?? 0)
+        totals[day] = upper
+        return [lower, upper]
+      }),
+    ),
+  ]
+}
+
+/**
+ * A quantity per UTC day as lines, as stacked areas when the parts add up to a whole, or as bars for a
+ * count per day that has empty days: the first series drawn faint behind the others, which stack in front.
+ */
 export class TimeSeries extends ChartElement {
   static override properties = {
     ...ChartElement.properties,
@@ -31,6 +63,7 @@ export class TimeSeries extends ChartElement {
     end: { type: String },
     series: { attribute: false },
     stacked: { type: Boolean },
+    bars: { type: Boolean },
     forecastFrom: { type: String, attribute: 'forecast-from' },
     valueLabel: { type: String, attribute: 'value-label' },
     markers: { attribute: false },
@@ -50,7 +83,11 @@ export class TimeSeries extends ChartElement {
         .point { fill: var(--tone); }
         .area { fill: var(--tone); fill-opacity: 0.85; }
         .area.forecast { fill-opacity: 0.35; }
+        .bar { fill: var(--tone); }
+        .bar.faint { fill-opacity: 0.3; }
         .line.forecast { stroke-dasharray: 5 4; }
+        .line.hatched { stroke-dasharray: 8 3; }
+        .line.dotted { stroke-dasharray: 0.1 5; stroke-linecap: round; stroke-width: 3; }
 
         .forecast-mark, .day-mark {
           stroke: var(--text-muted);
@@ -66,6 +103,8 @@ export class TimeSeries extends ChartElement {
   declare end: string
   declare series: readonly Series[]
   declare stacked: boolean
+  /** Draws one bar per day instead of lines; a day without a count has no bar. */
+  declare bars: boolean
   /** First day that holds forecast values, if any. */
   declare forecastFrom?: string
   /** Names the quantity on the value axis, such as "Repositories". */
@@ -79,6 +118,7 @@ export class TimeSeries extends ChartElement {
     this.end = ''
     this.series = []
     this.stacked = false
+    this.bars = false
     this.valueLabel = ''
     this.markers = []
   }
@@ -98,10 +138,14 @@ export class TimeSeries extends ChartElement {
   }
 
   private legendEntries(): LegendEntry[] {
-    const entries: LegendEntry[] = this.series.map(({ label, tone }) => ({
-      label,
-      tone,
-    }))
+    const entries: LegendEntry[] = this.series.map(
+      ({ label, tone, pattern }, index) => ({
+        label,
+        tone,
+        pattern,
+        ...(this.bars && index === 0 ? { faint: true } : {}),
+      }),
+    )
     if (this.forecastIndex(this.days) < this.days.length) {
       entries.push({ label: 'Forecast', tone: 'not-run', forecast: true })
     }
@@ -113,11 +157,7 @@ export class TimeSeries extends ChartElement {
     const rem = rootFontSize()
     const { days } = this
     const forecast = this.forecastIndex(days)
-    const layers = this.stacked
-      ? stackSeries(this.series, days.length)
-      : this.series.map((entry) =>
-          days.map((_, day): [number, number] => [0, entry.values[day] ?? 0]),
-        )
+    const layers = this.layersOf(days.length)
     const recorded = (index: number, day: number) =>
       this.series[index]?.values[day] != null
     const maximum = Math.max(0, ...layers.flat().map(([, upper]) => upper))
@@ -149,37 +189,24 @@ export class TimeSeries extends ChartElement {
           ]
         : []),
     ]
-    const marks = layers.map((layer, index) => {
-      const tone = this.series[index]?.tone ?? 'neutral'
-      return segments.map(({ from, to, forecast: isForecast }) => {
-        const indices = days.map((_, day) => day).slice(from, to + 1)
-        const path = this.stacked
-          ? area<number>()
-              .x((day) => x(days[day] ?? this.start))
-              .y0((day) => y(layer[day]?.[0] ?? 0))
-              .y1((day) => y(layer[day]?.[1] ?? 0))(indices)
-          : line<number>()
-              .defined((day) => recorded(index, day))
-              .x((day) => x(days[day] ?? this.start))
-              .y((day) => y(layer[day]?.[1] ?? 0))(indices)
-        const kind = this.stacked ? 'area' : 'line'
-        return svg`<path class="${kind} tone-${tone} ${isForecast ? 'forecast' : ''}" d=${path ?? ''}></path>`
-      })
-    })
+    const marks = this.bars
+      ? this.barMarks(layers, days, x, y, (right - left) / days.length)
+      : this.lineMarks(layers, segments, days, x, y)
     // A day without neighbours that have a value draws no line, so it gets a point.
-    const points = this.stacked
-      ? []
-      : layers.flatMap((layer, index) =>
-          days.flatMap((day, dayIndex) =>
-            recorded(index, dayIndex) &&
-            !recorded(index, dayIndex - 1) &&
-            !recorded(index, dayIndex + 1)
-              ? [
-                  svg`<circle class="point tone-${this.series[index]?.tone ?? 'neutral'}" cx=${x(day)} cy=${y(layer[dayIndex]?.[1] ?? 0)} r=${rem * 0.25}></circle>`,
-                ]
-              : [],
-          ),
-        )
+    const points =
+      this.stacked || this.bars
+        ? []
+        : layers.flatMap((layer, index) =>
+            days.flatMap((day, dayIndex) =>
+              recorded(index, dayIndex) &&
+              !recorded(index, dayIndex - 1) &&
+              !recorded(index, dayIndex + 1)
+                ? [
+                    svg`<circle class="point tone-${this.series[index]?.tone ?? 'neutral'}" cx=${x(day)} cy=${y(layer[dayIndex]?.[1] ?? 0)} r=${rem * 0.25}></circle>`,
+                  ]
+                : [],
+            ),
+          )
     // The forecast part starts where the recorded part ends, so the mark sits on the last recorded day.
     const forecastDay =
       forecast < days.length ? days[Math.max(forecast - 1, 0)] : undefined
@@ -212,6 +239,73 @@ export class TimeSeries extends ChartElement {
       <line class="axis" x1=${left} x2=${right} y1=${bottom} y2=${bottom}></line>
       <text x=${right} y=${bottom + rem * 2.4} text-anchor="end">Day (UTC)</text>
     </svg>`
+  }
+
+  /** The lower and upper bound of each series on each day in the form of the chart. */
+  private layersOf(days: number): Layer[] {
+    if (this.stacked) {
+      return stackSeries(this.series, days)
+    }
+    if (this.bars) {
+      return barLayers(this.series, days)
+    }
+    return this.series.map((entry) =>
+      Array.from({ length: days }, (_, day): [number, number] => [
+        0,
+        entry.values[day] ?? 0,
+      ]),
+    )
+  }
+
+  private lineMarks(
+    layers: readonly Layer[],
+    segments: readonly Segment[],
+    days: readonly string[],
+    x: (day: string) => number,
+    y: Scale,
+  ) {
+    const recorded = (index: number, day: number) =>
+      this.series[index]?.values[day] != null
+    return layers.map((layer, index) => {
+      const tone = this.series[index]?.tone ?? 'neutral'
+      const pattern = this.series[index]?.pattern ?? ''
+      return segments.map(({ from, to, forecast: isForecast }) => {
+        const indices = days.map((_, day) => day).slice(from, to + 1)
+        const path = this.stacked
+          ? area<number>()
+              .x((day) => x(days[day] ?? this.start))
+              .y0((day) => y(layer[day]?.[0] ?? 0))
+              .y1((day) => y(layer[day]?.[1] ?? 0))(indices)
+          : line<number>()
+              .defined((day) => recorded(index, day))
+              .x((day) => x(days[day] ?? this.start))
+              .y((day) => y(layer[day]?.[1] ?? 0))(indices)
+        const kind = this.stacked ? 'area' : 'line'
+        return svg`<path class="${kind} tone-${tone} ${kind === 'line' ? pattern : ''} ${isForecast ? 'forecast' : ''}" d=${path ?? ''}></path>`
+      })
+    })
+  }
+
+  /** One bar per day and series, centred on the day; a day without a count draws none. */
+  private barMarks(
+    layers: readonly Layer[],
+    days: readonly string[],
+    x: (day: string) => number,
+    y: Scale,
+    step: number,
+  ) {
+    const width = Math.max(step * 0.7, 1)
+    return layers.map((layer, index) => {
+      const tone = this.series[index]?.tone ?? 'neutral'
+      return days.flatMap((day, dayIndex) => {
+        const [lower = 0, upper = 0] = layer[dayIndex] ?? []
+        return upper > lower
+          ? [
+              svg`<rect class="bar tone-${tone} ${index === 0 ? 'faint' : ''}" x=${x(day) - width / 2} y=${y(upper)} width=${width} height=${y(lower) - y(upper)}></rect>`,
+            ]
+          : []
+      })
+    })
   }
 
   /** One row per week on the page, from the last day backwards; every day in print. */

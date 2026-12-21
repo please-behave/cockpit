@@ -199,6 +199,7 @@ interface TimeSeriesCase {
   forecastFrom?: string
   valueLabel: string
   stacked: boolean
+  bars?: boolean
   series: Series[]
 }
 
@@ -229,6 +230,7 @@ interface IntervalTimelineCase {
 
 export const chartFixtures: {
   timeSeries: ChartCases<TimeSeriesCase> & { line: TimeSeriesCase }
+  dailyBars: ChartCases<TimeSeriesCase>
   rankedBars: ChartCases<RankedBarsCase> & { share: RankedBarsCase }
   intervalTimeline: ChartCases<IntervalTimelineCase> & {
     history: IntervalTimelineCase

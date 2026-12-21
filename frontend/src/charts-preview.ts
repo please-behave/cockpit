@@ -4,7 +4,7 @@ import './components/pb-interval-timeline'
 import './components/pb-ranked-bars'
 import './components/pb-time-series'
 
-const { timeSeries, rankedBars, intervalTimeline } = chartFixtures
+const { timeSeries, dailyBars, rankedBars, intervalTimeline } = chartFixtures
 
 const sections = [
   [
@@ -14,11 +14,14 @@ const sections = [
       timeSeries.line,
       timeSeries.empty,
       timeSeries.dense,
+      dailyBars.typical,
+      dailyBars.empty,
+      dailyBars.dense,
     ].map(
       (
         chart,
       ) => html`<pb-time-series .heading=${chart.heading} .start=${chart.start} .end=${chart.end}
-      .series=${chart.series} ?stacked=${chart.stacked} .forecastFrom=${chart.forecastFrom}
+      .series=${chart.series} ?stacked=${chart.stacked} ?bars=${chart.bars ?? false} .forecastFrom=${chart.forecastFrom}
       .valueLabel=${chart.valueLabel}></pb-time-series>`,
     ),
   ],

@@ -25,6 +25,39 @@ const denseRepositories = Array.from(
   (_, index) => `github.com/acme/service-${String(index + 1).padStart(2, '0')}`,
 )
 
+/** The runs of a rule per day with the failed and the not run ones in front, as the rule page draws them: a day without runs has none. */
+function dailyResults(days, runsOn) {
+  const runs = Array.from({ length: days }, (_, day) => runsOn(day))
+  return {
+    heading: 'How often did it run, fail and not run per day?',
+    start: chartDay(0),
+    end: chartDay(days - 1),
+    valueLabel: 'Results',
+    stacked: false,
+    bars: true,
+    series: [
+      ['runs', 'Runs', 'neutral', (count) => count],
+      [
+        'failed',
+        'Failed',
+        'failed',
+        (count, day) => (day % 3 === 0 ? Math.ceil(count / 3) : 0),
+      ],
+      [
+        'could-not-run',
+        'Could not run',
+        'error',
+        (count, day) => (day % 5 === 1 && count > 0 ? 1 : 0),
+      ],
+    ].map(([key, label, tone, part]) => ({
+      key,
+      label,
+      tone,
+      values: runs.map((count, day) => part(count, day)),
+    })),
+  }
+}
+
 /** Chart data in the shape of the chart components, with typical, empty and dense cases. */
 export const chartFixtures = {
   timeSeries: {
@@ -109,6 +142,18 @@ export const chartFixtures = {
         ),
       })),
     },
+  },
+  dailyBars: {
+    typical: dailyResults(14, (day) =>
+      day % 7 > 4 || day === 9 ? 0 : 3 + (day % 4) * 2,
+    ),
+    empty: {
+      ...dailyResults(14, () => 0),
+      series: [],
+    },
+    dense: dailyResults(90, (day) =>
+      day % 7 > 4 ? 0 : 20 + chartNoise(day + 1, 60),
+    ),
   },
   rankedBars: {
     typical: {

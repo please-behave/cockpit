@@ -1842,14 +1842,22 @@ test('serves a policy summary in the ledger shape with filterable assignment cou
 })
 
 test('chart fixtures hold one value per day and cover typical, empty and dense data', () => {
-  const { timeSeries, rankedBars, intervalTimeline } = chartFixtures
-  for (const chart of Object.values(timeSeries)) {
+  const { timeSeries, dailyBars, rankedBars, intervalTimeline } = chartFixtures
+  for (const chart of [
+    ...Object.values(timeSeries),
+    ...Object.values(dailyBars),
+  ]) {
     const days = periodDays(chart.start, chart.end).length
     for (const series of chart.series) {
       expect(series.values).toHaveLength(days)
     }
   }
   expect(timeSeries.empty.series).toEqual([])
+  expect(dailyBars.empty.series).toEqual([])
+  expect(
+    periodDays(dailyBars.dense.start, dailyBars.dense.end).length,
+  ).toBeGreaterThan(60)
+  expect(dailyBars.typical.series[0]!.values).toContain(0)
   expect(rankedBars.empty.items).toEqual([])
   expect(intervalTimeline.empty.rows).toEqual([])
   expect(

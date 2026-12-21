@@ -800,6 +800,13 @@ const cases = [
     'Rules with a pass that is not verified in a repository of the organization',
   ],
   [
+    'Rules not registered',
+    '/rules?mine=0&preset=unregistered',
+    'pb-rules',
+    tableRows,
+    'Identifiers that ran in the period without a registration, under their own preset and with its definition line',
+  ],
+  [
     'Rules answering no preset',
     '/rules?org=unpolicied&mine=0&preset=unverified',
     'pb-rules',
