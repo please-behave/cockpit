@@ -120,8 +120,26 @@ test('places the release under its repository, offers no return link and states 
   expect(textOf(root.querySelector('#verdict + .definition'))).toBe(
     'A requirement that started later on counts as required, and “verified” is judged against the rules as they are registered today.',
   )
-  expect(root.textContent).not.toMatch(/may ship|approved|allowed/iu)
+  expect(root.textContent).not.toMatch(/approved|allowed/iu)
 })
+
+// @verifies REQ-0032.
+test.each([
+  ['2.0', releasePath(repository, '2.0')],
+  ['1.8', releasePath(repository, '1.8')],
+])(
+  'says under the verdict of release %s that the cockpit blocks nothing',
+  async (_, path) => {
+    const root = await open(path)
+    const sentence = root.querySelector('#verdict ~ .records')!
+    expect(textOf(sentence)).toBe(
+      'The cockpit records what was shown. It blocks nothing: whether the release may ship stays your decision. What the cockpit does not hold',
+    )
+    expect(sentence.querySelector('a')?.getAttribute('href')).toBe(
+      '/glossary#what-the-cockpit-does-not-hold',
+    )
+  },
+)
 
 const detailPath = '/v1/releases/detail'
 type RequiredSet = RequiredRuleSet
@@ -412,16 +430,195 @@ test('lists the Rule Sets the CI run bound that the verdict does not list', asyn
   expect(items[0]).toMatch(/· Passed in full$/u)
 })
 
+const unevidenced = 'github.com/acme/missing-evidence'
+const unevidencedPath = releasePath(unevidenced, '1.0')
+const requiredSection = (root: ShadowRoot) =>
+  root.querySelector('section[aria-labelledby="required"]')!
+
 // @verifies REQ-0032.
-test('shows no list of required Rule Sets when the verdict is not knowable', async () => {
-  const root = await open(releasePath(repository, '2.0'), {
-    [detailPath]: { ...released, verdict: { ...notKnowable, sets: null } },
-  })
-  expect(root.querySelector('#required ~ pb-data-table')).toBeNull()
-  expect(textOf(root.querySelector('#required ~ p'))).toBe(
-    'Which Rule Sets were required is not knowable, as the verdict says.',
+test('lists what was required on the day of a release without a CI run, never with a recorded outcome', async () => {
+  const root = await open(unevidencedPath)
+  const section = requiredSection(root)
+  expect(textOf(section.querySelector('p'))).toBe(
+    '2 Rule Sets were required of missing-evidence on . Whether this release met them cannot be said.',
   )
+  const table = section.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
+  expect(columnsOf(table)).toEqual([
+    'Rule Set',
+    'Outcome for this commit',
+    'Policy',
+  ])
+  expect(
+    outcomeCells(table).map((cell) => cell?.replaceAll('\u00a0', ' ')),
+  ).toEqual([
+    'Not knowable: no CI run is recorded for this commit',
+    'Waived The scanner is replaced next month Until .',
+  ])
   expect(root.querySelector('.unrequired')).toBeNull()
+})
+
+// @verifies REQ-0032.
+test.each([
+  [
+    'one required Rule Set',
+    report([required('security', '1.5')]),
+    '1 Rule Set was required of missing-evidence on . Whether this release met it cannot be said.',
+  ],
+  [
+    'only a Rule Set no stage requires',
+    report([{ ...required('security', '1.5'), outcome: 'not_required' }]),
+    'Nothing was required of missing-evidence on .',
+  ],
+  [
+    'no recorded state',
+    report([], false),
+    'What was required is not knowable: no state of missing-evidence is recorded by the end of .',
+  ],
+  [
+    'a failed read',
+    new Error('unavailable'),
+    'What was required on could not be read.',
+  ],
+] as const)(
+  'says what was required of a release without a CI run for %s',
+  async (_, replacement, sentence) => {
+    const root = await open(unevidencedPath, { [reportPath]: replacement })
+    expect(textOf(requiredSection(root).querySelector('p'))).toBe(sentence)
+  },
+)
+
+// @verifies REQ-0032.
+test('lists nothing for a release with a CI run but no recorded state on its day', async () => {
+  const root = await open(
+    releasePath('github.com/acme/unverified-baseline', '1.0'),
+  )
+  const section = requiredSection(root)
+  expect(textOf(section.querySelector('p'))).toBe(
+    'What was required is not knowable: no state of unverified-baseline is recorded by the end of .',
+  )
+  expect(section.querySelector('pb-data-table, .unrequired')).toBeNull()
+})
+
+const nextLine = (root: ShadowRoot) =>
+  textOf(requiredSection(root).querySelector('.next'))
+
+const judged =
+  'Readiness is judged on the latest CI run of the repository, not on this release.'
+
+// @verifies REQ-0032.
+test.each([
+  [
+    'gadget',
+    releasePath('github.com/acme/gadget', '1.0'),
+    `Next: requirement starts . gadget is ready for it. ${judged}`,
+  ],
+  [
+    'return-navigation',
+    releasePath(repository, '2.0'),
+    `Next: requirement starts . return-navigation is not ready: privacy not adopted and 1 more. ${judged}`,
+  ],
+])(
+  'names the next change of the requirements of %s',
+  async (_, path, sentence) => {
+    const root = await open(path)
+    expect(nextLine(root)).toBe(sentence)
+  },
+)
+
+// @verifies REQ-0032.
+test('names the end of a waiver as the next change', async () => {
+  const overview = respond('/v1/repositories/overview?include_archived=true')!
+    .body as RepositoryOverview
+  const date = '2099-01-31'
+  const root = await open(releasePath(repository, '2.0'), {
+    '/v1/repositories/overview': {
+      ...overview,
+      repositories: overview.repositories.map((entry) =>
+        entry.repository === repository
+          ? {
+              ...entry,
+              policy: {
+                outcome: 'waived',
+                reasons: [
+                  {
+                    set: fixtureReport.sets[0]!.set,
+                    outcome: 'waived',
+                    reason: 'Migration planned.',
+                    expires: date,
+                  },
+                ],
+              },
+              policy_next: { date, outcome: 'met', reasons: [] },
+            }
+          : entry,
+      ),
+    },
+  })
+  expect(nextLine(root)).toBe(
+    `Next: waiver ends . return-navigation is ready for it. ${judged}`,
+  )
+})
+
+// @verifies REQ-0032.
+test.each([
+  [
+    'without a next change',
+    releasePath('github.com/acme/unverified-baseline', '1.0'),
+  ],
+  ['outside the overview', '/releases/acme/unrequired/1.0'],
+])('names no next change for a repository %s', async (_, path) => {
+  const root = await open(path)
+  expect(root.querySelector('.next')).toBeNull()
+})
+
+const historyOf = () =>
+  respond(`/v1/releases?${new URLSearchParams({ limit: '100', repository })}`)!
+    .body as { version: string; commit: string }[]
+
+async function compareLink(root: ShadowRoot) {
+  const strip = root.querySelector<FactStrip>('pb-fact-strip')!
+  await strip.updateComplete
+  return strip.shadowRoot!.querySelector<
+    HTMLElement & { href: string; text: string }
+  >('pb-external-link')
+}
+
+// @verifies REQ-0032.
+test('links the comparison of the commits of the previous release and this one', async () => {
+  const root = await open(releasePath(repository, '2.0'))
+  const previous = historyOf().find(({ version }) => version === '1.11')!
+  const link = await compareLink(root)
+  expect(link?.text).toBe('Compare 1.11…2.0')
+  expect(link?.href).toBe(
+    `https://github.com/acme/return-navigation/compare/${previous.commit}...${released.commit}`,
+  )
+})
+
+// @verifies REQ-0032.
+test.each([
+  ['without an earlier release', { '/v1/releases?': [] }],
+  [
+    'for another repository form',
+    {
+      [detailPath]: {
+        ...released,
+        repository: 'gitlab.com/acme/return-navigation',
+      },
+    },
+  ],
+  [
+    'when both releases name the same commit',
+    {
+      '/v1/releases?': historyOf().map((entry) => ({
+        ...entry,
+        commit: released.commit,
+      })),
+    },
+  ],
+])('links no comparison %s', async (_, replacements) => {
+  const root = await open(releasePath(repository, '2.0'), replacements)
+  expect(await compareLink(root)).toBeNull()
 })
 
 test('says that the previous release had the same requirements', async () => {

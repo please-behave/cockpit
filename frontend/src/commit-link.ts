@@ -33,6 +33,18 @@ export function commitUrl(
   return url && commitId.test(commit) ? `${url}/commit/${commit}` : undefined
 }
 
+/** The comparison of two commits of a verified repository, from the older to the newer one. */
+export function compareUrl(
+  repositoryValue: string,
+  base: string,
+  head: string,
+): string | undefined {
+  const url = githubRepositoryUrl(repositoryValue)
+  return url && commitId.test(base) && commitId.test(head)
+    ? `${url}/compare/${base}...${head}`
+    : undefined
+}
+
 const ownershipFiles = new Set([
   '.github/CODEOWNERS',
   'CODEOWNERS',

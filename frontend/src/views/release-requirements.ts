@@ -3,6 +3,7 @@ import type {
   PointInTimeReport,
   PolicyOutcome,
   ReleaseDetail,
+  RepositoryOverviewEntry,
   RequiredRuleSet,
   RuleIdentity,
 } from '../api/client'
@@ -10,7 +11,10 @@ import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import { reportDateMarkup } from '../components/pb-date'
 import { versionedName } from '../components/pb-rule-set-chip'
+import { shortName } from '../components/pb-short-name'
+import { changeKind, nextChange } from '../coming-up'
 import { counted } from '../line-breaks'
+import { unmetText } from '../repository-health'
 import { scoped } from '../scope'
 import { compareVersions } from '../version-order'
 import { policyRepository } from './policy-source'
@@ -55,11 +59,14 @@ function outcomeOf({
     : 'failing'
 }
 
+const waiverText = (waiver: NonNullable<RequiredRuleSet['waiver']>) =>
+  html`${waiver.reason} Until ${reportDateMarkup(waiver.expires)}.`
+
 function reason(entry: RequiredRuleSet, outcome: CommitOutcome) {
   const { bound, waiver, minimum_version } = entry
   switch (outcome) {
     case 'waived':
-      return html`${waiver?.reason} Until ${reportDateMarkup(waiver?.expires ?? '')}.`
+      return waiver ? waiverText(waiver) : nothing
     case 'missing':
       return 'The CI run did not bind it.'
     case 'outdated':
@@ -82,24 +89,105 @@ const columns: DataTableColumn<DataTableRow>[] = [
   { label: 'Policy', share: 30, overflow: 'wrap' },
 ]
 
-function row(entry: RequiredRuleSet, index: number): DataTableRow {
-  const outcome = outcomeOf(entry)
+/** A row of the required Rule Sets: the Rule Set, what is said for the commit and the policy. */
+function row(
+  entry: Pick<RequiredRuleSet, 'set' | 'minimum_version' | 'policy'>,
+  outcome: TemplateResult,
+  index: number,
+): DataTableRow {
   return {
     key: String(index),
     cells: [
       html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${versionedName(entry.set.id, entry.minimum_version)}</a>`,
-      html`${outcomeLabels[outcome][0]} <span class="muted">${reason(entry, outcome)}</span>`,
+      outcome,
       versionedName(policyRepository(entry.policy), entry.policy.version),
     ],
   }
 }
 
+const table = (rows: DataTableRow[]) =>
+  html`<pb-data-table label="Required on the day" name="release-requirements" hide-caption
+    .columns=${columns} row-header-column="0" .rows=${rows}></pb-data-table>`
+
 /** The table of the Rule Sets required on the release day, as the ledger's verdict lists them. */
 export function requirementTable(
   sets: readonly RequiredRuleSet[],
 ): TemplateResult {
-  return html`<pb-data-table label="Required on the day" name="release-requirements" hide-caption
-    .columns=${columns} row-header-column="0" .rows=${sets.map(row)}></pb-data-table>`
+  return table(
+    sets.map((entry, index) => {
+      const outcome = outcomeOf(entry)
+      return row(
+        entry,
+        html`${outcomeLabels[outcome][0]} <span class="muted">${reason(entry, outcome)}</span>`,
+        index,
+      )
+    }),
+  )
+}
+
+/**
+ * The Rule Sets of the release day for a commit without a CI run. The outcome the report records
+ * belongs to the CI run of the repository on that day, so only a waiver is stated.
+ */
+function unjudgedTable(sets: readonly DaySet[]) {
+  return table(
+    sets.map((entry, index) =>
+      row(
+        entry,
+        entry.waiver
+          ? html`${outcomeLabels.waived[0]} <span class="muted">${waiverText(entry.waiver)}</span>`
+          : html`Not knowable: no CI run is recorded for this commit`,
+        index,
+      ),
+    ),
+  )
+}
+
+/**
+ * What the point in time report of the release day says was required when the ledger's verdict lists
+ * nothing because it is not knowable.
+ */
+export function unjudged(
+  release: ReleaseDetail,
+  day: string,
+  report: PointInTimeReport | undefined,
+): TemplateResult {
+  const date = reportDateMarkup(day)
+  const name = shortName(release.repository)
+  if (!report) {
+    return html`<p>What was required on ${date} could not be read.</p>`
+  }
+  if (!report.history || release.evidence) {
+    return html`<p>What was required is not knowable: no state of ${name} is recorded by the end of ${date}.</p>`
+  }
+  const sets = requiredOn(report)
+  if (sets.length === 0) {
+    return html`<p>Nothing was required of ${name} on ${date}.</p>`
+  }
+  const one = sets.length === 1
+  return html`<p>${counted(sets.length, one ? 'Rule Set was' : 'Rule Sets were')} required of ${name} on ${date}.
+      Whether this release met ${one ? 'it' : 'them'} cannot be said.</p>${unjudgedTable(sets)}`
+}
+
+/** The next change of the repository's requirements and whether its latest CI run is ready for it. */
+export function upcoming(entry: RepositoryOverviewEntry | undefined) {
+  const change = entry && nextChange(entry)
+  if (!(entry && change)) {
+    return nothing
+  }
+  const kind = changeKind({
+    requirementStarts: !change.waiverEnds,
+    waiverEnds: change.waiverEnds,
+  }).toLowerCase()
+  const [first, ...more] = change.unmet
+  const name = shortName(entry.repository)
+  return html`<p class="next">Next: ${kind} ${reportDateMarkup(change.date)}.
+    ${
+      change.ready || !first
+        ? html`${name} is ready for it.`
+        : html`${name} is not ready: ${unmetText(first, more.length)}.`
+    }
+    Readiness is judged on the latest CI run of the repository, not on this release.</p>`
 }
 
 /** The Rule Sets the CI run bound that the verdict does not list as required. */

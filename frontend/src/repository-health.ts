@@ -71,11 +71,21 @@ function dated(before: string, date: string, after: string): TemplateResult {
   return html`${keepTogether(before)} ${dateMarkup(date)}${keepTogether(after)}`
 }
 
+/** The first unmet Rule Set with its outcome and the number of the others, as a hint words them. */
+export function unmetText(
+  first: { set: { id: string }; outcome: PolicyOutcome },
+  more: number,
+): string {
+  const words =
+    first.outcome === 'met' ? first.outcome : policyOutcomeLabels[first.outcome]
+  return `${first.set.id} ${words}${more > 0 ? ` and ${counted(more, 'more')}` : ''}`
+}
+
 function hintSentence(
   { expiry, date, first, more }: PolicyHint,
   end: string,
 ): TemplateResult {
-  const rest = `: ${first.set.id} ${policyOutcomeLabels[first.outcome]}${more > 0 ? ` and ${counted(more, 'more')}` : ''}${end}`
+  const rest = `: ${unmetText(first, more)}${end}`
   return dated(expiry ? 'Waiver expires' : 'Stage takes effect', date, rest)
 }
 

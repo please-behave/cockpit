@@ -183,6 +183,20 @@ export const policyNexts = {
       policyReason('licensing', 'missing'),
     ],
   },
+  // Past the window of Coming up; the release page names the next change however far ahead it is.
+  'github.com/acme/gadget': {
+    date: daysAhead(120),
+    outcome: 'met',
+    reasons: [],
+  },
+  [releaseRepository]: {
+    date: daysAhead(150),
+    outcome: 'missing',
+    reasons: [
+      policyReason('privacy', 'missing'),
+      policyReason('licensing', 'failing'),
+    ],
+  },
   'github.com/acme/policy-waiver-soon': {
     date: daysAhead(20),
     outcome: 'failing',

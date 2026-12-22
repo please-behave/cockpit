@@ -97,12 +97,25 @@ const evidenceRunIds = new Map(
 
 /**
  * The Rule Sets required of a repository on the day of its release, for the release page: gadget met
- * every requirement, and nothing was required of missing-evidence and unrequired.
+ * every requirement, missing-evidence had two, one of them waived, and no CI run, and nothing was
+ * required of unrequired.
  */
 export const releaseDayRequirements = new Map(
   [
     ['github.com/acme/gadget', [baselineSet]],
-    ['github.com/acme/missing-evidence', []],
+    [
+      'github.com/acme/missing-evidence',
+      [
+        baselineSet,
+        {
+          ...securitySet,
+          waiver: {
+            reason: 'The scanner is replaced next month',
+            expires: '2099-01-31',
+          },
+        },
+      ],
+    ],
     ['github.com/acme/unrequired', []],
   ].map(([repository, sets]) => [
     repository,

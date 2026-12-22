@@ -666,8 +666,8 @@ function pointInTime(params) {
         stage_date: '2026-01-05',
         policy: reportPolicy,
         assignment,
-        waiver: null,
-        outcome: 'met',
+        waiver: set.waiver ?? null,
+        outcome: set.waiver ? 'waived' : 'met',
       })),
     })
   }

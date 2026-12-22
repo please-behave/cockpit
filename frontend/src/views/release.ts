@@ -11,16 +11,20 @@ import {
   type ReleaseDetail,
   type ReleaseSummary,
   releases,
+  type RepositoryOverviewEntry,
   repositoryOverview,
 } from '../api/client'
 import '../components/pb-breadcrumb'
 import '../components/pb-commit-link'
+import { compareUrl } from '../commit-link'
 import { reportDateMarkup } from '../components/pb-date'
+import '../components/pb-external-link'
 import '../components/pb-fact-strip'
 import { shortName } from '../components/pb-short-name'
 import '../components/pb-status-pill'
 import '../components/pb-time'
 import { repositoryReferenceStyles } from '../components/repository-reference'
+import { anchorOf, notHeld } from '../glossary'
 import { scoped } from '../scope'
 import { counted as unbroken } from '../line-breaks'
 import { ruleLabel } from './attestation-results'
@@ -30,11 +34,13 @@ import { repositoryCrumbs, targetNames } from './evidence-page'
 import {
   comparison,
   requirementTable,
+  unjudged,
   unrequired,
   unrequiredList,
+  upcoming,
 } from './release-requirements'
 import { addressedRepository } from './repository-address'
-import { commitPath } from './router'
+import { commitPath, routePatterns } from './router'
 import { releasePath } from './evidence-address'
 import { trustLine, trustLineStyles } from './trust-line'
 import { unverifiedAdvice } from './unverified-advice'
@@ -45,6 +51,8 @@ type Optional<T> = T | undefined
 interface Release {
   kind: 'release'
   release: ReleaseDetail
+  /** The overview entry of the repository; absent when the overview does not hold it. */
+  entry: RepositoryOverviewEntry | undefined
   /** The calendar day of the release in UTC, the day whose requirements apply. */
   day: string
   report: Optional<PointInTimeReport>
@@ -139,7 +147,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     css`
       @layer components {
         :host { overflow-wrap: anywhere; }
-        .definition { margin-block: var(--space-2) 0; }
+        .definition, .records { margin-block: var(--space-2) 0; }
       }
     `,
   ]
@@ -195,6 +203,9 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     return {
       kind: 'release',
       release,
+      entry: overview.repositories.find(
+        (candidate) => candidate.repository === repository,
+      ),
       day,
       report,
       previous,
@@ -237,6 +248,9 @@ export class ReleaseView extends CockpitView<ReleaseData> {
       <p id="verdict" class="verdict">${verdict(data)}</p>
       <p class="definition muted">A requirement that started later on ${reportDateMarkup(data.day)}
         counts as required, and “verified” is judged against the rules as they are registered today.</p>
+      <p class="records muted">The cockpit records what was shown. It blocks nothing: whether the release
+        may ship stays your decision.
+        <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf(notHeld.heading)}`)}>${notHeld.heading}</a></p>
       ${trustLine({
         sender: release.sender,
         authMethod: release.auth_method,
@@ -270,6 +284,19 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     }
   }
 
+  /** The comparison of the code of two releases, built from their commits: a version need not be a tag. */
+  private compareLink(release: ReleaseDetail, previous: ReleaseSummary) {
+    const href =
+      previous.commit === release.commit
+        ? undefined
+        : compareUrl(release.repository, previous.commit, release.commit)
+    if (!href) {
+      return nothing
+    }
+    const label = `Compare ${previous.version}…${release.version}`
+    return html`<br><pb-external-link .href=${href} .text=${label} .description=${label}></pb-external-link>`
+  }
+
   private facts({ release, running, previous }: Release) {
     const targets = running?.filter(
       ({ commit, version }) =>
@@ -294,17 +321,17 @@ export class ReleaseView extends CockpitView<ReleaseData> {
       {
         term: 'Previous release',
         description: previous
-          ? html`<a data-route href=${scoped(releasePath(release.repository, previous.version))}>${previous.version}</a>`
+          ? html`<a data-route href=${scoped(releasePath(release.repository, previous.version))}>${previous.version}</a>${this.compareLink(release, previous)}`
           : html`<span class="muted">None recorded</span>`,
       },
     ]}></pb-fact-strip>`
   }
 
-  private required({ release, day }: Release) {
+  private required({ release, day, report, entry }: Release) {
     const { sets } = release.verdict
     let body: TemplateResult
     if (sets === null) {
-      body = html`<p>Which Rule Sets were required is not knowable, as the verdict says.</p>`
+      body = unjudged(release, day, report)
     } else if (sets.length === 0) {
       body = html`<p>No Rule Set was required on ${reportDateMarkup(day)}.</p>`
     } else {
@@ -318,6 +345,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
           ? html`<h3>Used without being required</h3>${unrequiredList(unrequired(sets, release.evidence))}`
           : nothing
       }
+      ${upcoming(entry)}
     </section>`
   }
 

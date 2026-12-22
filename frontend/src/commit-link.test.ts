@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import {
   commitUrl,
+  compareUrl,
   githubRepositoryUrl,
   ownershipFileUrl,
   ruleSourceLinks,
@@ -46,6 +47,22 @@ test.each([
 test('builds no link for a commit that is not a hexadecimal id', () => {
   expect(commitUrl('github.com/acme/widget', '../../x')).toBeUndefined()
   expect(commitUrl('github.com/acme/widget', '')).toBeUndefined()
+})
+
+// @verifies REQ-0032.
+test('builds a comparison only for a verified repository and two hexadecimal commits', () => {
+  expect(compareUrl('github.com/acme/widget', 'abc1234', 'def5678')).toBe(
+    'https://github.com/acme/widget/compare/abc1234...def5678',
+  )
+  expect(compareUrl('gitlab.com/acme/widget', 'abc1234', 'def5678')).toBe(
+    undefined,
+  )
+  expect(compareUrl('github.com/acme/widget', 'main', 'def5678')).toBe(
+    undefined,
+  )
+  expect(compareUrl('github.com/acme/widget', 'abc1234', '../x')).toBe(
+    undefined,
+  )
 })
 
 const commit = 'abc1234'
