@@ -154,9 +154,11 @@ test('lists one row per binding, folds the paged binding history and offers a vi
   expect(rows.map((row) => row.slice(1, 3))).toEqual(
     bindings.map(({ policy }) => [policy.path, policy.ref.slice(11)]),
   )
-  expect(rows.map((row) => row[3]?.split(',')[0])).toEqual(
+  expect(rows.map((row) => row[3]?.replace(/ registered$/u, ''))).toEqual(
     bindings.map(({ registration }) =>
-      registration ? registration.version : 'Not registered yet',
+      registration
+        ? `commit ${registration.commit.slice(0, 7)}`
+        : 'Not registered yet',
     ),
   )
   expect(rows.map((row) => row[4]?.split(',')[0])).toEqual(
@@ -486,8 +488,9 @@ async function tableRows(root: ShadowRoot, name: string) {
 }
 
 const shown = (node: Node): string =>
-  node instanceof Element && node.localName === 'pb-date'
-    ? (node.shadowRoot!.querySelector('time')?.textContent ?? '')
+  node instanceof Element &&
+  ['pb-date', 'pb-commit-link'].includes(node.localName)
+    ? (node.shadowRoot!.querySelector('time, code')?.textContent ?? '')
     : [...node.childNodes]
         .map((child) =>
           child.nodeType === Node.TEXT_NODE ? child.textContent : shown(child),
@@ -1215,7 +1218,7 @@ test('shows what the policies required on a past day, read-only and without the 
   const ahead = assignments.flatMap(({ stages }) =>
     stages.filter(({ started }) => !started),
   )
-  expect(policy!.version).not.toBe(policyRegistrationFixture.version)
+  expect(policy!.commit).not.toBe(policyRegistrationFixture.commit)
   const bar = root.querySelector<HTMLElement & { day: string; today: string }>(
     'pb-as-of',
   )!
@@ -1238,9 +1241,10 @@ test('shows what the policies required on a past day, read-only and without the 
   expect(await tableRows(root, 'policy-ahead-on-day')).toHaveLength(
     ahead.length,
   )
-  expect(text(root.querySelector('#policies-on-day h3'))).toContain(
-    `version ${policy!.version}`,
-  )
+  const heading = root.querySelector('#policies-on-day h3')!
+  const named = shown(heading).replace(/\s+/gu, ' ')
+  expect(named).toContain(`commit ${policy!.commit.slice(0, 7)}`)
+  expect(named).not.toContain(policy!.version!)
   expect(
     (await tableRows(root, 'policy-classes-on-day')).map(
       (row) => cells(row)[0],

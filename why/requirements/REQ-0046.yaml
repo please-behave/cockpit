@@ -4,7 +4,7 @@ area: operations
 description: >-
   The policies page of an organization lives at /policies/<organization> and
   answers which policies apply to an owner, who bound them and when, the
-  highest registered version, and how the bindings changed. The page resolves
+  policy state registered last, and how the bindings changed. The page resolves
   the organization by the distinct owners of the overview of CON-0014 that
   carry its name: one owner opens its page, several list one link per host to
   choose from, and none says that the ledger knows no such organization or the
@@ -30,12 +30,12 @@ description: >-
   at most six reads in flight after the table is shown, through the cache of
   REQ-0066; a row fills when its read returns and says "Could not be read" when
   it fails. Policies is the number of the summary's policies, the bound policies
-  that have a registered version, or a muted "None". Requirements not met is
+  that have a registered state, or a muted "None". Requirements not met is
   the number of requirements that the verdict of the organization's policies
   page states (REQ-0049): a muted 0, or a number that links that page, and
   empty without a registered policy. Both columns sort; the rows stay ordered
   by name until the viewer sorts. A definition line below the table says that a
-  bound policy without a registered version requires nothing and is not
+  bound policy without a registered state requires nothing and is not
   counted. Above the table, once every read has returned, the verdict says how
   many of the organizations that could be read have a policy and, when
   requirements are not met, how many and in how many organizations, and names
@@ -51,14 +51,21 @@ description: >-
   Policies and classes is last on the page.
   Policies is a table with one row per binding: the repository, shortened
   with its full path in a popup and linked to policy.toml on the code host at
-  the bound branch, the directory, the branch, the highest registered version
-  with its registration time or "Not registered yet", and who bound it when;
+  the bound branch, the directory, the branch, in the column Registration the
+  state registered last as "commit abc1234 registered 2 days ago" or "Not
+  registered yet", and who bound it when. A policy state is named this way
+  wherever the cockpit names one, never by a version (why:DEC-0053): the
+  commit is the one that first registered the content in force, shortened and
+  linked to that commit on the code host, so a later commit that leaves the
+  policy unchanged is not shown. The registration time is relative to now
+  (DEC-0022); the statement of REQ-0079, which is read later, gives the time
+  itself;
   a sentence below it says that a policy not registered yet requires nothing
   and applies once a CI run of its repository registers it from the bound
   branch. Classes lists each class of each registered policy of CON-0021 with
-  its type, its definition from the registered version of CON-0031 (every
+  its type, its definition from the registered state of CON-0031 (every
   repository except forks, the property and its values, or the listed
-  repositories; when that version cannot be read the definition says so), its
+  repositories; when that state cannot be read the definition says so), its
   repositories as a count linked to the repository list with org and class,
   or 0 as plain text, and a note for a class that matches no repository or
   whose properties are unknown for some repositories. Binding history is
@@ -89,12 +96,12 @@ description: >-
   below it says that who meets and who lags each requirement is counted for
   today only and links the statement of REQ-0079 for the organization and the
   90 days up to that day. Required on that day lists each requirement in
-  force with the Rule Set and "Needs <version> or newer", the policy with the
-  version in force then, its classes and the date in Required since; Not started
-  by that day lists each stage of those versions that had not started, with
+  force with the Rule Set and "Needs <version> or newer", the policy with its
+  state then, its classes and the date in Required since; Not started
+  by that day lists each stage of those policies that had not started, with
   the date in Required from. Policies, classes and waivers has one part per
-  policy under its file and version, with its classes (class, type,
-  definition) and the waivers that version declares (repository, Rule Set,
+  policy under its file and state, with its classes (class, type,
+  definition) and the waivers that state declares (repository, Rule Set,
   reason, expiry and whether it was in force or expired on that day). The
   page as of a day is read-only: it offers no binding or unbinding and has no
   counts, exemptions, chart of the history or binding history.
@@ -104,3 +111,4 @@ rationale: >-
 decisions:
   - why:DEC-0037
   - why:DEC-0044
+  - why:DEC-0053

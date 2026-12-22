@@ -7,6 +7,7 @@ import {
   respond,
   youngHistoryRepository,
 } from '../../../tools/preview/fixtures.mjs'
+import type { CommitLink } from '../components/pb-commit-link'
 import type {
   ComplianceReport,
   PointInTimeReport,
@@ -363,9 +364,10 @@ test('shows a past day: bar, verdict, policies, Rule Sets, monitoring and the ma
   expect(text(root.querySelector('#requirements .deciding-run'))).toBe(
     'No CI run had been recorded by the end of that day.',
   )
-  expect(text(root.querySelector('.classification'))).toContain(
-    `version ${report.policies[0]!.version}`,
-  )
+  expect(
+    root.querySelector<CommitLink>('.classification pb-commit-link')?.commit,
+  ).toBe(report.policies[0]!.commit)
+  expect(text(root.querySelector('#requirements'))).not.toMatch(/version|null/u)
   const table = root.querySelector<DataTable>(
     'pb-data-table[name="repository-day-requirements"]',
   )!

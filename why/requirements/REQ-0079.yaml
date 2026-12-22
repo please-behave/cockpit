@@ -31,14 +31,15 @@ description: >-
   fell or stayed. For a period that ends today the last day equals the
   Overview, whose line on the ignored repositories gives the number of Exempt.
   2 What was required: for one repository, the policies it was bound to with
-  their versions and classes, the CI run in force at the end of the period
+  their states (REQ-0046) and classes, the CI run in force at the end of the period
   with its time and commit linked as on the repository page as of a day
   (REQ-0071), or that none had been recorded by then, and the required Rule
   Sets with their minimum version, policy and the date they are required
   since, from its point in time report at the end of the period (CON-0027);
   for a set, one part per
   organization of the repositories in scope, each with the policies bound at
-  the end of the period, at the version registered by then, and the
+  the end of the period, each in the state (REQ-0046) that was current then,
+  and the
   requirements in force on that day with the date of their stage, from the
   policies of the organization as of that day (CON-0035), and a link
   "Policies of <host>/<organization> as of <date>" to its policies page as of
@@ -109,3 +110,4 @@ rationale: >-
   of people stay out unless they are asked for.
 decisions:
   - why:DEC-0048
+  - why:DEC-0053

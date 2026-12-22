@@ -10,8 +10,8 @@ description: >-
   holds no interval, History when the report has no recorded day.
 
   Exemptions reads the exemptions report of CON-0026 for the owner and the 90
-  days that end today, through the cache of REQ-0066, and the registered
-  version of each bound policy whole from CON-0031. A text at the top says how
+  days that end today, through the cache of REQ-0066, and the current
+  state of each bound policy whole from CON-0031. A text at the top says how
   an exemption is obtained and names the two kinds of DEC-0034 in the words of
   the headings: an ending exemption is a waiver that the policy document
   declares, with an end date; a standing exemption is the monitoring mode
@@ -46,11 +46,11 @@ description: >-
   Ended in the last 90 days holds the closed intervals with the repository, the
   exemption ("Waiver for <Rule Set>", "Monitoring Lenient" or "Monitoring
   Ignored"), the reason, By, who declared or set it as above, and their start
-  and end. Declared, not in effect yet holds the waivers of the registered
-  policy versions that have not expired and do not excuse their repository and
+  and end. Declared, not in effect yet holds the waivers of the current
+  policy states that have not expired and do not excuse their repository and
   Rule Set now, with the repository, the Rule Set, the reason and the date
-  until which the waiver holds; a registered version carries no sender, so none
-  is shown. Each row links its repository page. When a registered version
+  until which the waiver holds; a registered state carries no sender, so none
+  is shown. Each row links its repository page. When a registered state
   cannot be read, this part says that its waivers are not shown.
 
   History reads the compliance report of CON-0024 for the owner and the period
@@ -59,8 +59,8 @@ description: >-
   overview (REQ-0019) does, with its movement line above the chart, the outcomes
   not met drawn under the same title, the folded table of REQ-0051 with all six
   outcomes, from the day its history starts, which one sentence names. The days
-  within the period on which a stage of an assignment of a registered policy
-  version starts are numbered markers of REQ-0051, each listed with its day,
+  within the period on which a stage of an assignment of a current policy
+  state starts are numbered markers of REQ-0051, each listed with its day,
   Rule Set and version and the word "required". A history of fewer than seven
   recorded days shows today's distribution and the day from which the trend
   appears.
@@ -75,3 +75,4 @@ decisions:
   - DEC-0034
   - why:DEC-0046
   - why:DEC-0048
+  - why:DEC-0053

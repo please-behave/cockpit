@@ -12,7 +12,7 @@ description: >-
   requirement without a recorded outcome counted as not recorded for this
   day; the monitoring mode and note of that day; the sentence that the
   version in use is not recorded; under Requirements the policies in force
-  with their version and the classes the repository belonged to, as plain
+  with their state (REQ-0046) and the classes the repository belonged to, as plain
   text because the repository list holds the members of today, then, where
   today's page names the latest CI run, "The CI run in force at the end of
   that day:" with its time linked to the run page and its commit linked to
@@ -32,3 +32,4 @@ rationale: >-
   was met (P4-W01) on the page of the repository.
 decisions:
   - why:DEC-0048
+  - why:DEC-0053

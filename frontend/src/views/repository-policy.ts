@@ -14,7 +14,11 @@ import '../components/pb-relative-time'
 import { dateMarkup } from '../components/pb-date'
 import { memberVerificationText } from '../components/value-explanations'
 import { counted, keepTogether, wrappingVersionedMarkup } from '../line-breaks'
-import { policyRepository, policyRepositoryLink } from './policy-source'
+import {
+  policyRepository,
+  policyRepositoryLink,
+  policyState,
+} from './policy-source'
 import { routePatterns, ruleSetPath } from './router'
 import { sinceDayMarkup } from './since'
 import { organizationOf, scoped, classValue } from '../scope'
@@ -23,18 +27,18 @@ type LatestCheck = NonNullable<RepositoryPolicy['latest_check']>
 
 const requiredColumns: DataTableColumn[] = [
   { label: 'Rule Set', share: 16, overflow: 'wrap' },
-  { label: 'Reason', share: 38, overflow: 'wrap' },
+  { label: 'Reason', share: 32, overflow: 'wrap' },
   { label: 'Open since', share: 12, holds: 'date' },
   { label: 'Required since', share: 12, holds: 'date' },
-  { label: 'Source', share: 22, overflow: 'wrap' },
+  { label: 'Source', share: 28, overflow: 'wrap' },
 ]
 
 const metColumns: DataTableColumn[] = [
   { label: 'Rule Set', share: 16, overflow: 'wrap' },
-  { label: 'Reason', share: 38, overflow: 'wrap' },
+  { label: 'Reason', share: 32, overflow: 'wrap' },
   { label: 'Met since', share: 12, holds: 'date' },
   { label: 'Required since', share: 12, holds: 'date' },
-  { label: 'Source', share: 22, overflow: 'wrap' },
+  { label: 'Source', share: 28, overflow: 'wrap' },
 ]
 
 const upcomingColumns: DataTableColumn[] = [
@@ -116,7 +120,7 @@ function requiredRow(entry: RequiredSet) {
       sinceDayMarkup(entry.since),
       minimum ? dateMarkup(minimum.date) : '',
       minimum
-        ? html`${policyRepositoryLink(minimum.policy)} · ${keepTogether(`version ${minimum.policy.version}`)}`
+        ? html`${policyRepositoryLink(minimum.policy)} · ${policyState(minimum.policy)}`
         : '',
     ] as const,
   }
@@ -186,7 +190,7 @@ export function classification(
     const name = policyRepository(policy)
     return html`<p class="classification">${
       policy.classes.length > 0
-        ? html`Applies as member of ${classNames(policy, organization)}${keepTogether(` of ${name} · version ${policy.version}.`)}`
+        ? html`Applies as member of ${classNames(policy, organization)}${keepTogether(` of ${name}`)} at ${policyState(policy)}.`
         : keepTogether(`No class of ${name} selects this repository.`)
     }</p>`
   })

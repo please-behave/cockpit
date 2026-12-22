@@ -751,7 +751,8 @@ async fn browser_repository_policy_preserves_the_ledger_response_and_maps_errors
             "version": "2.0", "date": "2026-12-01", "assignment": 0,
             "policy": {
                 "source": "github.com/acme/governance", "path": ".",
-                "ref": "refs/heads/main", "version": "<b>3</b>"
+                "ref": "refs/heads/main", "registration": "3", "version": null, "commit": "a".repeat(40),
+                "registered_at": "2026-10-05T10:00:00Z"
             }
         },
         "bound_version": "1.0", "outcome": "outdated", "non_passing_members": [],
@@ -1092,7 +1093,8 @@ async fn browser_policy_summary_preserves_the_ledger_response_and_maps_errors() 
     const QUERY: &str = "platform=github&host=github.com&owner=acme";
     let body = json!({"policies": [{
         "source": "github.com/acme/governance", "path": ".",
-        "ref": "refs/heads/main", "version": "<b>3</b>",
+        "ref": "refs/heads/main", "registration": "3", "version": null, "commit": "a".repeat(40),
+                "registered_at": "2026-10-05T10:00:00Z",
         "classes": [
             {"id": "all", "type": "all", "members": 4},
             {"id": "services", "type": "attribute", "members": 0, "unknown": 2}
@@ -1173,7 +1175,8 @@ async fn browser_policies_as_of_preserve_the_ledger_response_and_map_errors() {
         "bindings_recorded_since": "2026-10-01",
         "policies": [{
             "source": "github.com/acme/governance", "path": ".",
-            "ref": "refs/heads/main", "version": "<b>2.0</b>",
+            "ref": "refs/heads/main", "registration": "3", "version": null, "commit": "a".repeat(40),
+                "registered_at": "2026-10-05T10:00:00Z",
             "classes": [
                 {"id": "all", "type": "all"},
                 {"id": "critical", "type": "repositories", "repositories": ["github.com/acme/widget"]},
@@ -1258,13 +1261,13 @@ async fn browser_policies_as_of_preserve_the_ledger_response_and_map_errors() {
 #[tokio::test]
 async fn browser_policy_registration_preserves_the_ledger_response_and_maps_errors() {
     const QUERY: &str =
-        "source=github.com%2Facme%2Fgovernance&path=.&ref=refs%2Fheads%2Fmain&version=2.1";
+        "source=github.com%2Facme%2Fgovernance&path=.&ref=refs%2Fheads%2Fmain&registration=7";
     let body = json!({
         "source": "github.com/acme/governance", "path": ".", "ref": "refs/heads/main",
-        "version": "2.1", "commit": "a".repeat(40), "digest": format!("v2:sha256:{}", "b".repeat(64)),
+        "registration": "7", "version": null, "commit": "a".repeat(40), "digest": format!("v2:sha256:{}", "b".repeat(64)),
         "registered_at": "2026-10-05T10:00:00Z",
         "document": {
-            "kind": "please-behave/policy", "format": 2, "version": "2.1",
+            "kind": "please-behave/policy", "format": 2,
             "classes": {"all": {"type": "all"}},
             "assignments": [{
                 "rule_set": {"source": "github.com/acme/rules", "path": "sets/baseline", "id": "baseline"},
@@ -1285,10 +1288,10 @@ async fn browser_policy_registration_preserves_the_ledger_response_and_maps_erro
         get(move |RawQuery(query): RawQuery| async move {
             match query.as_deref() {
                 Some(QUERY) => (StatusCode::OK, upstream),
-                Some(query) if query.ends_with("version=9") => {
+                Some(query) if query.ends_with("registration=9") => {
                     (StatusCode::NOT_FOUND, String::new())
                 }
-                Some(query) if query.ends_with("version=8") => {
+                Some(query) if query.ends_with("registration=8") => {
                     (StatusCode::OK, r#"{"source":"x"}"#.to_owned())
                 }
                 _ => (StatusCode::BAD_REQUEST, String::new()),
@@ -1315,14 +1318,14 @@ async fn browser_policy_registration_preserves_the_ledger_response_and_maps_erro
     assert_api_headers(&response);
     assert_eq!(response.text().await.unwrap(), body);
 
-    let unknown = QUERY.replace("version=2.1", "version=9");
-    let broken = QUERY.replace("version=2.1", "version=8");
+    let unknown = QUERY.replace("registration=7", "registration=9");
+    let broken = QUERY.replace("registration=7", "registration=8");
     for (query, status, code) in [
         ("source=x", StatusCode::BAD_REQUEST, "invalid_query"),
         (
             unknown.as_str(),
             StatusCode::NOT_FOUND,
-            "policy_version_not_found",
+            "policy_state_not_found",
         ),
         (
             broken.as_str(),
@@ -2052,7 +2055,8 @@ async fn browser_release_detail_preserves_the_ledger_response_and_maps_errors() 
                 "minimum_version": "1.0",
                 "policy": {
                     "source": "github.com/team/policies", "path": "policies/main",
-                    "ref": "refs/heads/main", "version": "1.0"
+                    "ref": "refs/heads/main", "registration": "3", "version": null, "commit": "a".repeat(40),
+                "registered_at": "2026-10-05T10:00:00Z"
                 },
                 "waiver": null, "met": false,
                 "bound": {"version": "1.0", "complete": false}

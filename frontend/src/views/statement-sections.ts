@@ -28,7 +28,7 @@ import { runInForce } from './repository-day'
 import { dayOf, durationOf, reportDateText } from './report-format'
 import type { Period } from './calendar-period'
 import { outcomeLabels } from './repository-history'
-import { policyLabel } from './policy-source'
+import { policyLabel, policyState } from './policy-source'
 import { policiesPath, ruleSetPath } from './router'
 
 /** The policies of one owner of a set of repositories at the end of the period; absent when they could not be read. */
@@ -173,7 +173,7 @@ function policyPart(policy: PolicyAsOf) {
           ]
         : [],
   )
-  return html`<h4>${policyLabel(policy)}, version ${policy.version}</h4>
+  return html`<h4>${policyLabel(policy)}, ${policyState(policy, 'long')}</h4>
     ${
       rows.length > 0
         ? html`<pb-data-table label="Requirements" hide-caption name="statement-required"
@@ -228,7 +228,7 @@ function repositoryRequired(
     key: `${index}`,
     cells: [
       setLink({ ...entry.set }, entry.minimum_version),
-      `${policyLabel(entry.policy)}, version ${entry.policy.version}`,
+      html`${policyLabel(entry.policy)}, ${policyState(entry.policy, 'dated')}`,
       reportDateMarkup(entry.stage_date),
     ],
   }))
@@ -238,7 +238,7 @@ function repositoryRequired(
           ? 'was bound to no policy.'
           : html`was bound to ${report.policies.map(
               (policy, index) =>
-                html`${index > 0 ? '; ' : ''}${policyLabel(policy)} in version ${policy.version}${
+                html`${index > 0 ? '; ' : ''}${policyLabel(policy)} at ${policyState(policy, 'long')}${
                   policy.classes.length > 0
                     ? ` as ${policy.classes.join(', ')}`
                     : ''
@@ -254,7 +254,7 @@ function repositoryRequired(
     }`
 }
 
-/** Section 2: the policies in force with their versions and the requirements with their dates. */
+/** Section 2: the policies in force with their states and the requirements with their dates. */
 export function requiredContent(required: Required, period: Period) {
   if (required.kind === 'repository') {
     return repositoryRequired(required.repository, required.report, period)

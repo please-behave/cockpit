@@ -10,7 +10,7 @@ import { wrappingVersionedMarkup } from '../line-breaks'
 import { countLabel } from './report-format'
 import { checkingLabels, outcomeLabels } from './repository-history'
 import { classification } from './repository-policy'
-import { policyRepository } from './policy-source'
+import { policyRepository, policyState } from './policy-source'
 import { runPath } from './evidence-address'
 import { ruleSetPath } from './router'
 
@@ -23,8 +23,8 @@ const columns: DataTableColumn[] = [
   { label: 'Rule Set', share: 18, overflow: 'wrap' },
   { label: 'Outcome', share: 20, overflow: 'wrap' },
   { label: 'Required since', share: 14, holds: 'date' },
-  { label: 'Policy', share: 20, overflow: 'wrap' },
-  { label: 'Waiver', share: 28, overflow: 'wrap' },
+  { label: 'Policy', share: 26, overflow: 'wrap' },
+  { label: 'Waiver', share: 22, overflow: 'wrap' },
 ]
 
 function outcomeWord(outcome: DaySet['outcome']) {
@@ -45,10 +45,7 @@ function row(entry: DaySet, index: number): DataTableRow {
         ? html`<span class="muted">${notRecorded}</span>`
         : outcomeWord(entry.outcome),
       reportDateMarkup(entry.stage_date),
-      wrappingVersionedMarkup(
-        policyRepository(entry.policy),
-        entry.policy.version,
-      ),
+      html`${policyRepository(entry.policy)} · ${policyState(entry.policy)}`,
       entry.waiver
         ? html`${entry.waiver.reason} Until ${reportDateMarkup(entry.waiver.expires)}.`
         : html`<span class="muted">None</span>`,

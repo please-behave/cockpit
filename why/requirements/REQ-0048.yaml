@@ -9,7 +9,8 @@ description: >-
   including an ignored one of REQ-0042, and the bound policies with their
   classes from the point-in-time read of CON-0027 for today.
   A classification line per bound policy reads "Applies as member of the
-  class critical of acme/governance · version 3.", naming every class that
+  class critical of acme/governance at commit abc1234 registered 2 days
+  ago.", naming every class that
   selects the repository, or "No class of acme/governance selects this
   repository." when none does. Each class links the repository list with the
   class filter of REQ-0039, scoped to the organization of the repository and
@@ -30,7 +31,8 @@ description: >-
   reason as a sentence, Open since (Met since in the met table) from the
   `since` of CON-0020 as a calendar date or "History starts later." when the
   ledger has no value, Required since with the day the stage came into force,
-  and the policy source with its version, as in "acme/governance · version 3".
+  and the policy source with its state (REQ-0046), as in "acme/governance ·
+  commit abc1234 registered 2 days ago".
   The source links to policy.toml on the code host at the bound branch under
   REQ-0046, shows plain text when the value is not a verified link target and
   gives the full path of the file in its popup. The reason sentence names the
@@ -70,3 +72,4 @@ decisions:
   - why:DEC-0046
   - why:DEC-0048
   - why:DEC-0051
+  - why:DEC-0053

@@ -14,12 +14,15 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["source", "path", "ref", "version", "classes", "assignments", "waivers"],
+        "required": ["source", "path", "ref", "registration", "version", "commit", "registered_at", "classes", "assignments", "waivers"],
         "properties": {
           "source": { "type": "string" },
           "path": { "type": "string" },
           "ref": { "type": "string" },
-          "version": { "type": "string" },
+          "registration": { "$ref": "policy-registration.schema.json#/$defs/registration" },
+          "version": { "$ref": "policy-registration.schema.json#/$defs/version" },
+          "commit": { "type": "string" },
+          "registered_at": { "type": "string", "format": "date-time" },
           "classes": {
             "type": "array",
             "items": {

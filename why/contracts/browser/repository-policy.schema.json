@@ -86,7 +86,10 @@
                     "source",
                     "path",
                     "ref",
-                    "version"
+                    "registration",
+                    "version",
+                    "commit",
+                    "registered_at"
                   ],
                   "properties": {
                     "source": {
@@ -98,9 +101,10 @@
                     "ref": {
                       "type": "string"
                     },
-                    "version": {
-                      "type": "string"
-                    }
+                    "registration": { "$ref": "policy-registration.schema.json#/$defs/registration" },
+                    "version": { "$ref": "policy-registration.schema.json#/$defs/version" },
+                    "commit": { "type": "string" },
+                    "registered_at": { "type": "string", "format": "date-time" }
                   }
                 },
                 "assignment": {
@@ -206,7 +210,10 @@
                     "source",
                     "path",
                     "ref",
-                    "version"
+                    "registration",
+                    "version",
+                    "commit",
+                    "registered_at"
                   ],
                   "properties": {
                     "source": {
@@ -218,9 +225,10 @@
                     "ref": {
                       "type": "string"
                     },
-                    "version": {
-                      "type": "string"
-                    }
+                    "registration": { "$ref": "policy-registration.schema.json#/$defs/registration" },
+                    "version": { "$ref": "policy-registration.schema.json#/$defs/version" },
+                    "commit": { "type": "string" },
+                    "registered_at": { "type": "string", "format": "date-time" }
                   }
                 },
                 "ready": {

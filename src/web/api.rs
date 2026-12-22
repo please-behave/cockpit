@@ -689,9 +689,9 @@ impl IntoResponse for ApiError {
                 StatusCode::BAD_REQUEST,
                 r#"{"code":"invalid_rule_set_identity"}"#,
             ),
-            Self::Ledger(ReadError::PolicyVersionNotFound) => (
+            Self::Ledger(ReadError::PolicyStateNotFound) => (
                 StatusCode::NOT_FOUND,
-                r#"{"code":"policy_version_not_found"}"#,
+                r#"{"code":"policy_state_not_found"}"#,
             ),
             Self::Ledger(ReadError::RuleSetNotFound) => {
                 (StatusCode::NOT_FOUND, r#"{"code":"rule_set_not_found"}"#)

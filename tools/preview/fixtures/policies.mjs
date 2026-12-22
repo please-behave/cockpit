@@ -191,10 +191,18 @@ const policyHistory = [
 
 const policyKey = ({ source, path, ref }) => JSON.stringify([source, path, ref])
 
-const requiredPolicy = (version, ref = policySource.ref) => ({
+// The state registered last declares no version; an earlier one still does.
+const policyRegistration = {
+  registration: '2',
+  version: null,
+  commit: sha('a'),
+  registered_at: '2026-10-05T10:00:00Z',
+}
+
+const requiredPolicy = (ref = policySource.ref) => ({
   ...policySource,
   ref,
-  version,
+  ...policyRegistration,
 })
 
 const isoDaysAgo = (days) =>
@@ -211,10 +219,10 @@ const requiredSet = (id, rest) => ({
   ...rest,
 })
 
-const inForce = (version, date, policyVersion = '3') => ({
+const inForce = (version, date) => ({
   version,
   date,
-  policy: requiredPolicy(policyVersion),
+  policy: requiredPolicy(),
   assignment: 0,
 })
 
@@ -259,7 +267,7 @@ const explicitRequiredSetFixtures = {
       ],
     }),
     requiredSet(untrustedSetId, {
-      minimum: inForce('1.0', daysAgo(106), '2'),
+      minimum: inForce('1.0', daysAgo(106)),
       outcome: 'missing',
       since: isoDaysAgo(106),
     }),
@@ -296,7 +304,7 @@ const explicitRequiredSetFixtures = {
       waiver: {
         reason: 'The scanner is replaced next month',
         expires: daysAhead(20),
-        policy: requiredPolicy('3'),
+        policy: requiredPolicy(),
         ready: false,
       },
     }),
@@ -316,7 +324,7 @@ const explicitRequiredSetFixtures = {
       waiver: {
         reason: 'Vendored component is replaced in the next quarter',
         expires: daysAhead(46),
-        policy: requiredPolicy('3'),
+        policy: requiredPolicy(),
         ready: false,
       },
     }),
@@ -327,7 +335,7 @@ const explicitRequiredSetFixtures = {
       waiver: {
         reason: 'Covered by the audit of the parent project',
         expires: daysAhead(196),
-        policy: requiredPolicy('3'),
+        policy: requiredPolicy(),
         ready: true,
       },
     }),
@@ -394,12 +402,6 @@ export const requiredSetFixtures = {
   ),
 }
 
-const policyRegistration = {
-  version: '2.1',
-  commit: sha('a'),
-  registered_at: '2026-10-05T10:00:00Z',
-}
-
 const summarySet = (id) => ({ source: ruleSource, path: `sets/${id}`, id })
 
 /** How many repositories of the policy's owner belong to a class of the policy, by the summary. */
@@ -416,7 +418,7 @@ function classMembers(source, path, ref, id) {
 
 const policySummaryFixture = {
   ...policySource,
-  version: policyRegistration.version,
+  ...policyRegistration,
   classes: [
     { id: 'all', type: 'all', members: 9 },
     { id: 'critical', type: 'repositories', members: 3 },
@@ -595,17 +597,14 @@ export const policyWaivers = [
   },
 ]
 
-/** The registered version of the policy whole, its stages taken from the summary. */
+/** The registered state of the policy whole, its stages taken from the summary. */
 export const policyRegistrationFixture = {
   ...policySource,
-  version: policyRegistration.version,
-  commit: policyRegistration.commit,
+  ...policyRegistration,
   digest: `v2:sha256:${'c'.repeat(64)}`,
-  registered_at: policyRegistration.registered_at,
   document: {
     kind: 'please-behave/policy',
     format: 2,
-    version: policyRegistration.version,
     classes: classDefinitions,
     assignments: policySummaryFixture.assignments.map((entry) => ({
       rule_set: entry.set,
@@ -619,7 +618,7 @@ export const policyRegistrationFixture = {
 }
 
 /**
- * The days of the policies as of a day: one before the first binding, and one on which the version in force was
+ * The days of the policies as of a day: one before the first binding, and one on which the state in force was
  * later replaced and a stage of it had not started yet.
  */
 export const policyDays = {
@@ -627,10 +626,12 @@ export const policyDays = {
   replaced: '2026-10-04',
 }
 
-/** The registered versions of the policy in the order of their registration; 2.1 replaced 2.0. */
-const policyVersions = [
+/** The registered states of the policy in the order of their registration; the second replaced the first. */
+const policyStates = [
   {
+    registration: '1',
     version: '2.0',
+    commit: sha('d'),
     registered_at: '2026-10-02T12:00:00Z',
     document: {
       classes: {
@@ -663,8 +664,7 @@ const policyVersions = [
     },
   },
   {
-    version: policyRegistrationFixture.version,
-    registered_at: policyRegistrationFixture.registered_at,
+    ...policyRegistration,
     document: policyRegistrationFixture.document,
   },
 ]
@@ -672,20 +672,21 @@ const policyVersions = [
 const isCalendarDay = (value) =>
   /^\d{4}-\d{2}-\d{2}$/u.test(value ?? '') && !Number.isNaN(Date.parse(value))
 
-/** The registered version of the policy at the end of a day as the ledger replays it. */
+/** The registered state of the policy at the end of a day as the ledger replays it. */
 function policyAsOf(day, end) {
-  const registered = policyVersions.filter(
+  const registered = policyStates.filter(
     (entry) => Date.parse(entry.registered_at) <= end,
   )
   const latest = registered.at(-1)
   if (!latest) {
     return []
   }
-  const { classes, assignments, waivers = [] } = latest.document
+  const { document, ...state } = latest
+  const { classes, assignments, waivers = [] } = document
   return [
     {
       ...policySource,
-      version: latest.version,
+      ...state,
       classes: Object.entries(classes)
         .sort(([left], [right]) => left.localeCompare(right))
         .map(([id, definition]) => ({ id, ...definition })),
@@ -740,7 +741,7 @@ function policiesAsOfResponse(events, searchParams) {
 }
 
 function policyRegistrationResponse(searchParams) {
-  const keys = ['source', 'path', 'ref', 'version']
+  const keys = ['source', 'path', 'ref', 'registration']
   if (keys.some((key) => !searchParams.get(key))) {
     return code(400, 'invalid_query')
   }
@@ -748,7 +749,7 @@ function policyRegistrationResponse(searchParams) {
     (key) => searchParams.get(key) === policyRegistrationFixture[key],
   )
     ? json(200, policyRegistrationFixture)
-    : code(404, 'policy_version_not_found')
+    : code(404, 'policy_state_not_found')
 }
 
 function latestPolicyBindings(ownerHistory) {

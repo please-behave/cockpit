@@ -284,7 +284,7 @@ export class OrganizationsView extends CockpitView<Listing> {
       </section>
       <pb-data-table label="Organizations" hide-caption name="organizations"
         .columns=${columns} .rows=${organizationRows(listing)} row-header-column="0"></pb-data-table>
-      <p class="muted">A bound policy without a registered version requires
+      <p class="muted">A bound policy without a registered state requires
         nothing and is not counted.</p>`
   }
 }

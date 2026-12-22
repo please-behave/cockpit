@@ -6,10 +6,10 @@ import type {
 } from '../api/client'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
-import { counted, keepTogether } from '../line-breaks'
+import { counted } from '../line-breaks'
 import { scoped, classValue } from '../scope'
 import { registrationOf } from './policy-bindings'
-import { sourceLink } from './policy-source'
+import { policyState, sourceLink } from './policy-source'
 import { routePatterns } from './router'
 
 type ClassDefinition = PolicyRegistration['document']['classes'][string]
@@ -80,7 +80,7 @@ function classRow(
   })
 }
 
-/** The classes of each registered policy, under the policy and the version the summary evaluates. */
+/** The classes of each registered policy, under the policy and the state the summary evaluates. */
 export function classesSection(
   organization: string,
   policies: readonly PolicyCompliance[],
@@ -91,7 +91,7 @@ export function classesSection(
       policy,
       index,
     ) => html`<section class="policy" aria-labelledby=${`policy-${index}`}>
-      <h4 id=${`policy-${index}`}>${sourceLink(policy)} · ${keepTogether(`version ${policy.version}`)}</h4>
+      <h4 id=${`policy-${index}`}>${sourceLink(policy)} · ${policyState(policy)}</h4>
       ${
         policy.classes.length > 0
           ? html`<pb-data-table label="Classes" hide-caption name="policy-classes"

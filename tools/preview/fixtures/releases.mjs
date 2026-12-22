@@ -170,17 +170,29 @@ const releasePolicy = {
   source: 'github.com/acme/governance',
   path: 'policies/release checks',
   ref: 'refs/heads/governance/main',
+  registration: '2',
+  version: null,
+  commit: sha('a'),
+  registered_at: '2026-10-05T10:00:00Z',
+}
+/** The state before it, which still declares a version. */
+const formerReleasePolicy = {
+  ...releasePolicy,
+  registration: '1',
+  version: '1.2',
+  commit: sha('d'),
+  registered_at: '2026-10-02T12:00:00Z',
 }
 
 /** A required Rule Set of a release verdict; `bound` is what the CI run bound of it, or null. */
 const requiredSet = (
   { source, path, id },
   minimum,
-  { bound = null, met = false, waiver = null, policyVersion = '3' } = {},
+  { bound = null, met = false, waiver = null, policy = releasePolicy } = {},
 ) => ({
   set: { source, path, id },
   minimum_version: minimum,
-  policy: { ...releasePolicy, version: policyVersion },
+  policy,
   waiver,
   met,
   bound,
@@ -256,7 +268,7 @@ const knownVerdicts = new Map(
         requiredSet(baselineSet, '1.0', {
           bound: passedInFull('1.0'),
           met: true,
-          policyVersion: '1.2',
+          policy: formerReleasePolicy,
         }),
       ],
     ],

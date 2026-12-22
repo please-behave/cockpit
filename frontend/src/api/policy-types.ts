@@ -1,9 +1,4 @@
-import type {
-  PolicyOutcome,
-  PolicySource,
-  PolicyVersion,
-  RuleIdentity,
-} from './client'
+import type { PolicyOutcome, PolicyState, RuleIdentity } from './client'
 
 /** A class of a policy document: every repository, those with a property value, or a list. */
 type PolicyClassDefinition =
@@ -19,15 +14,13 @@ export interface PolicyWaiver {
   expires: string
 }
 
-/** One registered policy version whole, with its document as registered. */
-export interface PolicyRegistration extends PolicyVersion {
-  commit: string
+/** One registered policy state whole, with its document as registered. */
+export interface PolicyRegistration extends PolicyState {
   digest: string
-  registered_at: string
   document: {
     kind: 'please-behave/policy'
     format: 2
-    version: string
+    version?: string
     classes: Record<string, PolicyClassDefinition>
     assignments: {
       rule_set: RuleIdentity
@@ -38,7 +31,7 @@ export interface PolicyRegistration extends PolicyVersion {
   }
 }
 
-/** One requirement of a policy as of a day: the stage in force then and every stage of the version. */
+/** One requirement of a policy as of a day: the stage in force then and every stage of the policy. */
 interface PolicyAssignmentAsOf {
   position: number
   set: RuleIdentity
@@ -48,8 +41,8 @@ interface PolicyAssignmentAsOf {
   stages: { date: string; minimum_version: string; started: boolean }[]
 }
 
-/** A policy whose binding was in force at the end of a day, at the version registered by then. */
-export interface PolicyAsOf extends PolicyVersion {
+/** A policy whose binding was in force at the end of a day, in the state that was current then. */
+export interface PolicyAsOf extends PolicyState {
   classes: ({ id: string } & PolicyClassDefinition)[]
   assignments: PolicyAssignmentAsOf[]
   waivers: {
@@ -89,8 +82,7 @@ export interface PolicyAssignment {
   } | null
 }
 
-export interface PolicyCompliance extends PolicySource {
-  version: string
+export interface PolicyCompliance extends PolicyState {
   classes: PolicyClass[]
   assignments: PolicyAssignment[]
 }

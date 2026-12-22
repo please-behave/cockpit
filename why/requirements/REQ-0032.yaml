@@ -50,7 +50,7 @@ description: >-
   Sets that the release read returns with it, its single source: a table
   with a row per listed Rule Set, with the Rule Set and its minimum version,
   the outcome for this commit with its reason in words, and the policy with
-  its version. The ledger decides whether a Rule Set was met; the page only
+  its state (REQ-0046). The ledger decides whether a Rule Set was met; the page only
   names the facts it returns: Met with the version bound; Waived with the
   reason and end of the waiver; Not adopted when the run bound nothing;
   Version too old when the bound version is below the minimum; Not passed in
@@ -116,3 +116,4 @@ decisions:
   - why:DEC-0020
   - why:DEC-0021
   - why:DEC-0051
+  - why:DEC-0053

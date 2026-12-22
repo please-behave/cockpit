@@ -180,7 +180,7 @@ pub enum ReadError {
     InvalidRuleSetIdentity,
     RuleSetNotFound,
     ReleaseNotFound,
-    PolicyVersionNotFound,
+    PolicyStateNotFound,
     Unavailable,
 }
 
@@ -790,7 +790,7 @@ impl LedgerClient {
             (StatusCode::NOT_FOUND, Endpoint::ReleaseDetail) => Err(ReadError::ReleaseNotFound),
             (StatusCode::NOT_FOUND, Endpoint::Attestation(_)) => Err(ReadError::NotFound),
             (StatusCode::NOT_FOUND, Endpoint::PolicyRegistration) => {
-                Err(ReadError::PolicyVersionNotFound)
+                Err(ReadError::PolicyStateNotFound)
             }
             (StatusCode::BAD_REQUEST, Endpoint::RuleVersions) => {
                 Err(ReadError::InvalidRuleIdentity)

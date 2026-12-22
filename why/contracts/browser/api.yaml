@@ -1,6 +1,6 @@
 id: API-0001
 name: Browser
-version: 3
+version: 4
 contracts:
   - id: CON-0002
     name: Attestation
@@ -148,7 +148,7 @@ contracts:
     schema: hook-coverage-report.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0019, REQ-0074]
   - id: CON-0031
-    name: Registered Policy Version
+    name: Registered Policy State
     document: policy-registration.md
     schema: policy-registration.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0075]

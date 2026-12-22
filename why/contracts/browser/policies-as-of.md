@@ -7,10 +7,10 @@ the [compliance summary](policy-summary.md).
 
 `bindings_recorded_since` is the day of the owner's first recorded binding
 event, or `null` without one. Each policy whose binding was in force at the end
-of the day is at the highest version registered by then, with its class
+of the day is in the state that was current then, with its class
 definitions, its assignments and its waivers. An assignment names its Rule Set
 and classes, `required_since` (the date of its first stage), the `stage` in
-force on the day or `null` before the first, and every stage of the version
+force on the day or `null` before the first, and every stage of the policy
 with `started`. A waiver states with `in_force` whether it had not yet expired
 on the day. The read says what was required, not how repositories stood:
 it has no counts.

@@ -16,6 +16,7 @@ const vocabulary = [
   'Reported by',
   'Agent',
   'Requirements',
+  'Policy state',
   'Required now',
   'Upcoming requirement',
   'Ready',

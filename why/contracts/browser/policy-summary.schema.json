@@ -66,7 +66,10 @@
         "source",
         "path",
         "ref",
+        "registration",
         "version",
+        "commit",
+        "registered_at",
         "classes",
         "assignments"
       ],
@@ -80,9 +83,10 @@
         "ref": {
           "type": "string"
         },
-        "version": {
-          "type": "string"
-        },
+        "registration": { "$ref": "policy-registration.schema.json#/$defs/registration" },
+        "version": { "$ref": "policy-registration.schema.json#/$defs/version" },
+        "commit": { "type": "string" },
+        "registered_at": { "type": "string", "format": "date-time" },
         "classes": {
           "type": "array",
           "items": {

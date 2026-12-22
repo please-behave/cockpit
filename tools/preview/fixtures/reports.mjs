@@ -1,5 +1,5 @@
 import { history } from './attestations.mjs'
-import { code, expectedError, json, markup, uuid } from './base.mjs'
+import { code, expectedError, json, markup, sha, uuid } from './base.mjs'
 import { classScope, policySource, requiredSetFixtures } from './policies.mjs'
 import {
   releaseDayRequirements,
@@ -49,7 +49,13 @@ export const reportRuleSet = identity('sets/baseline', 'baseline')
 export const reportRepository = 'github.com/acme/widget'
 const releaseSet = identity('sets/release', 'release-checks')
 const securitySet = identity('sets/security', 'security')
-const reportPolicy = { ...policySource, version: '1.2' }
+const reportPolicy = {
+  ...policySource,
+  registration: '2',
+  version: null,
+  commit: sha('a'),
+  registered_at: '2026-10-05T10:00:00Z',
+}
 
 /** The repositories of the report owner's scope; every one is also in the repository overview. */
 export const acmeRepositories = [

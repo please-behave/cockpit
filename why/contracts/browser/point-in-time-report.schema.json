@@ -118,7 +118,10 @@
           "source",
           "path",
           "ref",
+          "registration",
           "version",
+          "commit",
+          "registered_at",
           "classes"
         ],
         "properties": {
@@ -153,11 +156,10 @@
             "maxLength": 255,
             "pattern": "^refs/heads/[^\\s]+(?![\\s\\S])"
           },
-          "version": {
-            "type": "string",
-            "maxLength": 64,
-            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))?(?![\\s\\S])"
-          },
+          "registration": { "$ref": "policy-registration.schema.json#/$defs/registration" },
+          "version": { "$ref": "policy-registration.schema.json#/$defs/version" },
+          "commit": { "type": "string" },
+          "registered_at": { "type": "string", "format": "date-time" },
           "classes": {
             "type": "array",
             "items": {
@@ -218,7 +220,10 @@
               "source",
               "path",
               "ref",
-              "version"
+              "registration",
+              "version",
+              "commit",
+              "registered_at"
             ],
             "properties": {
               "source": {
@@ -252,11 +257,10 @@
                 "maxLength": 255,
                 "pattern": "^refs/heads/[^\\s]+(?![\\s\\S])"
               },
-              "version": {
-                "type": "string",
-                "maxLength": 64,
-                "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(\\.(0|[1-9][0-9]*))?(?![\\s\\S])"
-              }
+              "registration": { "$ref": "policy-registration.schema.json#/$defs/registration" },
+              "version": { "$ref": "policy-registration.schema.json#/$defs/version" },
+              "commit": { "type": "string" },
+              "registered_at": { "type": "string", "format": "date-time" }
             }
           },
           "assignment": {

@@ -1,6 +1,10 @@
 import { html } from 'lit'
-import type { PolicyOutcome, PolicySource } from '../api/client'
+import type { PolicyOutcome, PolicySource, PolicyState } from '../api/client'
+import '../components/pb-commit-link'
+import '../components/pb-relative-time'
+import '../components/pb-time'
 import '../components/pb-tooltip'
+import { keepTogether } from '../line-breaks'
 
 export const branchPrefix = 'refs/heads/'
 const codeHost =
@@ -64,4 +68,20 @@ export function policyRepositoryLink(policy: PolicySource) {
     .description=${policyLabel(policy)} .visibleText=${label}>${
       href ? html`<a href=${href}>${label}</a>` : label
     }</pb-tooltip>`
+}
+
+/**
+ * A policy state named by its commit and registration time, never by a version (why:DEC-0053). The time is
+ * relative to now, except in the statement, which is read later and gives the time itself.
+ */
+export function policyState(
+  { source, commit, registered_at }: Omit<PolicyState, 'path' | 'ref'>,
+  time: 'relative' | 'dated' | 'long' = 'relative',
+) {
+  return html`${keepTogether('commit')}\u00a0<pb-commit-link github-only
+    .repository=${source} .commit=${commit}></pb-commit-link> registered ${
+      time === 'relative'
+        ? html`<pb-relative-time .value=${registered_at}></pb-relative-time>`
+        : html`<pb-time ?long=${time === 'long'} .value=${registered_at}></pb-time>`
+    }`
 }

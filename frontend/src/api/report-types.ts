@@ -1,4 +1,4 @@
-import type { PolicyVersion, RuleIdentity } from './client'
+import type { PolicyState, RuleIdentity } from './client'
 
 /** A rule version as the rule metadata of a result names it; `source`, `path` and `version` are empty without metadata. */
 interface ReportedRule extends RuleIdentity {
@@ -111,7 +111,7 @@ export type Exemption =
       waiver: {
         reason: string
         expires: string
-        policy: PolicyVersion
+        policy: PolicyState
         sender: string
       } | null
     }

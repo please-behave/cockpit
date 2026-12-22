@@ -104,7 +104,7 @@ type OrganizationData = { kind: 'organization' } & PolicyBindings & {
     compliance: PolicyCompliance[]
     /** The day of the owner's first binding event, null without one, undefined when it could not be read. */
     bindingsSince: string | null | undefined
-    /** The registered versions of the bound policies whole, undefined when one could not be read. */
+    /** The current states of the bound policies whole, undefined when one could not be read. */
     registrations: PolicyRegistration[] | undefined
     /** The repositories of the overview, which carry the next change of each. */
     overview: RepositoryOverviewEntry[]
@@ -369,7 +369,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
         registration
           ? [
               policyRegistration(
-                { ...policy, version: registration.version },
+                { ...policy, registration: registration.registration },
                 signal,
               ).catch(() => undefined),
             ]

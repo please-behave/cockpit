@@ -7,8 +7,8 @@ description: >-
   sentence states the status with the overdue step, the verdict of the check
   it records and the monitoring mode with its note, followed by the number of
   required Rule Sets and their counts per outcome. The table "Policies in
-  force" lists Policy, Version and Classes, and the table "Required Rule Sets"
-  lists Rule Set, Minimum version, Stage since, Policy with its version,
+  force" lists Policy, State and Classes, and the table "Required Rule Sets"
+  lists Rule Set, Minimum version, Stage since, Policy with its state,
   Waiver and Outcome, with "Not recorded" when the ledger recorded no outcome.
   A repository the viewer cannot see states that no such repository is
   visible, and a day before the history of the repository states that the

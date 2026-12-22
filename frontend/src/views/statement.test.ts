@@ -8,6 +8,7 @@ import {
   reportOwner,
   respond,
 } from '../../../tools/preview/fixtures.mjs'
+import type { CommitLink } from '../components/pb-commit-link'
 import type {
   ComplianceReport,
   PoliciesAsOf,
@@ -90,6 +91,9 @@ async function settled(root: ShadowRoot) {
 
 const textOf = (element: Element | null | undefined) =>
   element?.textContent?.replace(/\s+/gu, ' ').trim()
+
+const statedCommit = (root: ShadowRoot) =>
+  root.querySelector<CommitLink>('#required h4 pb-commit-link')?.commit
 
 const tableIn = (root: ShadowRoot, selector: string) =>
   root.querySelector<DataTable>(`${selector} pb-data-table`)!
@@ -347,7 +351,7 @@ test.each([
 })
 
 // @verifies REQ-0079.
-test('lists the policies of an organization with their versions and the requirements in force with their dates, and marks them in the chart', async () => {
+test('lists the policies of an organization with their states and the requirements in force with their dates, and marks them in the chart', async () => {
   const { root } = await open('/statement?org=acme&mine=0')
   await settled(root)
   const asOf = respond(
@@ -355,8 +359,10 @@ test('lists the policies of an organization with their versions and the requirem
   )!.body as PoliciesAsOf
   const [policy] = asOf.policies
   const inForce = policy!.assignments.filter((assignment) => assignment.stage)
-  expect(textOf(root.querySelector('#required h4'))).toContain(
-    `, version ${policy!.version}`,
+  expect(policy!.version).toBeNull()
+  expect(statedCommit(root)).toBe(policy!.commit)
+  expect(textOf(root.querySelector('#required h4'))).not.toMatch(
+    /version|null/u,
   )
   expect(root.querySelector('#required h3')).toBeNull()
   expect(tableIn(root, '#required').rows).toHaveLength(inForce.length)
@@ -386,8 +392,9 @@ test('lists the policies of an organization as they stood on the last day of a p
       url.searchParams.get('date'),
     ),
   ).toEqual([to])
-  expect(textOf(root.querySelector('#required h4'))).toContain(
-    `, version ${policy!.version}`,
+  expect(statedCommit(root)).toBe(policy!.commit)
+  expect(textOf(root.querySelector('#required h4'))).not.toContain(
+    policy!.version!,
   )
   expect(tableIn(root, '#required').rows).toHaveLength(
     policy!.assignments.filter((assignment) => assignment.stage).length,

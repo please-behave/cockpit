@@ -115,12 +115,19 @@ interface PolicyActor {
   occurred_at: string
 }
 
+/**
+ * A registered state of a policy (why:DEC-0053): the identifier that reads it, the commit that first registered
+ * its content and the time of its registration. The version is optional and decides nothing.
+ */
+interface PolicyStateFields {
+  registration: string
+  version: string | null
+  commit: string
+  registered_at: string
+}
+
 export interface PolicyBinding extends PolicyActor {
-  registration: {
-    version: string
-    commit: string
-    registered_at: string
-  } | null
+  registration: PolicyStateFields | null
 }
 
 export interface PolicyBindingEvent extends PolicyActor {
@@ -342,7 +349,7 @@ type ApiErrorCode =
   | 'rule_not_found'
   | 'rule_set_not_found'
   | 'release_not_found'
-  | 'policy_version_not_found'
+  | 'policy_state_not_found'
   | 'invalid_commit'
   | 'invalid_release'
   | 'invalid_rule_set_identity'
@@ -640,7 +647,7 @@ export interface RequiredSet {
   minimum: {
     version: string
     date: string
-    policy: PolicySource & { version: string }
+    policy: PolicyState
     assignment: number
   } | null
   bound_version: string | null
@@ -651,7 +658,7 @@ export interface RequiredSet {
   waiver: {
     reason: string
     expires: string
-    policy: PolicySource & { version: string }
+    policy: PolicyState
     ready: boolean
   } | null
   announced: { date: string; minimum_version: string; ready: boolean }[]
@@ -1020,9 +1027,7 @@ export interface ViolationReport {
   violations: Violation[]
 }
 
-export interface PolicyVersion extends PolicySource {
-  version: string
-}
+export interface PolicyState extends PolicySource, PolicyStateFields {}
 
 export interface PointInTimeReport {
   repositories: 0 | 1
@@ -1035,12 +1040,12 @@ export interface PointInTimeReport {
   monitoring: { mode: 'lenient' | 'ignored'; note: string } | null
   /** The check attestation in force at the end of the day; null when none had been recorded by then. */
   check?: RepositoryOverviewEntry['latest_check']
-  policies: (PolicyVersion & { classes: string[] })[]
+  policies: (PolicyState & { classes: string[] })[]
   sets: {
     set: RuleIdentity
     minimum_version: string
     stage_date: string
-    policy: PolicyVersion
+    policy: PolicyState
     assignment: number
     waiver: { reason: string; expires: string } | null
     outcome: PolicyOutcome | 'not_required' | null
@@ -1120,13 +1125,13 @@ export function pointInTimeReport(
   )
 }
 
-/** Reads one registered policy version whole (CON-0031). */
+/** Reads one registered policy state whole (CON-0031). */
 export function policyRegistration(
-  { source, path, ref, version }: PolicyVersion,
+  { source, path, ref, registration }: PolicySource & { registration: string },
   signal: AbortSignal,
 ): Promise<PolicyRegistration> {
   return read(
-    `/v1/policy-registrations/detail?${new URLSearchParams({ source, path, ref, version })}`,
+    `/v1/policy-registrations/detail?${new URLSearchParams({ source, path, ref, registration })}`,
     signal,
     'invalid_query',
   )

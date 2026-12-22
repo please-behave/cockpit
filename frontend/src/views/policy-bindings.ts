@@ -11,7 +11,11 @@ import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-relative-time'
 import { type DialogProblem, fieldProblem } from '../form-dialog'
 import { counted } from '../line-breaks'
-import { branchPrefix, policyRepositoryLink } from './policy-source'
+import {
+  branchPrefix,
+  policyRepositoryLink,
+  policyState,
+} from './policy-source'
 
 /** The most policies the ledger binds for one owner (ledger policy binding writes). */
 const bindingLimit = 100
@@ -38,15 +42,14 @@ const bindingColumns = (administers: boolean): DataTableColumn[] => [
   { label: 'Repository', share: 20, overflow: 'wrap' },
   { label: 'Directory', share: 15, overflow: 'wrap' },
   { label: 'Branch', share: 13, overflow: 'wrap' },
-  { label: 'Version', share: 18, overflow: 'wrap' },
+  { label: 'Registration', share: 18, overflow: 'wrap' },
   { label: 'Bound by', share: administers ? 22 : 34, overflow: 'wrap' },
   ...(administers ? [{ label: 'Action', share: 12 }] : []),
 ]
 
-function registrationCell({ registration }: PolicyBinding) {
+function registrationCell({ policy, registration }: PolicyBinding) {
   return registration
-    ? html`${registration.version}, registered
-      <pb-relative-time .value=${registration.registered_at}></pb-relative-time>`
+    ? policyState({ source: policy.source, ...registration })
     : 'Not registered yet'
 }
 
@@ -93,13 +96,14 @@ export function policiesTable(
     }`
 }
 
-/** The registered version of a policy the summary evaluates, if it could be read. */
+/** The registered state of a policy the summary evaluates, if it could be read. */
 export function registrationOf(
   policy: PolicyCompliance,
   registrations: readonly PolicyRegistration[] | undefined,
 ) {
   return registrations?.find(
-    (entry) => samePolicy(entry, policy) && entry.version === policy.version,
+    (entry) =>
+      samePolicy(entry, policy) && entry.registration === policy.registration,
   )
 }
 

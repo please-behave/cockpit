@@ -72,12 +72,14 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "registration",
         "version",
         "commit",
         "registered_at"
       ],
       "properties": {
-        "version": { "type": "string" },
+        "registration": { "$ref": "policy-registration.schema.json#/$defs/registration" },
+        "version": { "$ref": "policy-registration.schema.json#/$defs/version" },
         "commit": { "type": "string" },
         "registered_at": { "type": "string", "format": "date-time" }
       }

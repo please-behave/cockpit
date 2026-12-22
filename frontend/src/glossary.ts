@@ -105,6 +105,12 @@ export const glossary: readonly GlossaryEntry[] = [
       'What a policy requires of a repository. "Policy" stays the name of the document.',
   },
   {
+    term: 'Policy state',
+    product: 'registration',
+    meaning:
+      'The content of a policy as registered. The state registered last applies. It is named by the commit that first registered this content and by the time of its registration; a later commit that leaves the policy unchanged is not shown.',
+  },
+  {
     term: 'Required now',
     product: 'stage in force',
     meaning:

@@ -6,6 +6,7 @@ import {
   reviewTargets,
   unpolicedAdministeredRepository,
   unpolicedRepository,
+  policyRegistrationFixture,
 } from '../../../tools/preview/fixtures.mjs'
 import type { NextSteps } from '../components/pb-next-steps'
 import type {
@@ -40,6 +41,7 @@ import { LocalChecksView } from './local-checks'
 import { releasePath } from './evidence-address'
 import type { RepositoryView } from './repository'
 import { repositoryVerdict } from './repository-verdict'
+import { relativeTime } from '../relative-time'
 import { render } from 'lit'
 import { todayUtc } from './calendar-period'
 import { periodRange } from '../period'
@@ -1464,6 +1466,16 @@ function shownText(node: Node): string {
   if (node instanceof Element && node.localName === 'pb-date') {
     return node.shadowRoot!.querySelector('time')?.textContent ?? ''
   }
+  if (node instanceof Element && node.localName === 'pb-commit-link') {
+    return node.shadowRoot!.querySelector('code')?.textContent ?? ''
+  }
+  if (node instanceof Element && node.localName === 'pb-relative-time') {
+    return relativeTime(
+      new Date((node as RelativeTime).value),
+      new Date(),
+      false,
+    )
+  }
   return [...node.childNodes]
     .filter((child) => !(child instanceof Element && child.matches('.since')))
     .map((child) =>
@@ -1489,6 +1501,13 @@ async function tableRows(table: DataTable) {
     ),
   )
 }
+
+/** When the policy state registered last was registered, as a current view says it. */
+const registeredAgo = relativeTime(
+  new Date(policyRegistrationFixture.registered_at),
+  new Date(),
+  false,
+).replace(/\s+/gu, ' ')
 
 const policyOf = (name: string) =>
   respond(
@@ -1545,7 +1564,7 @@ test('lists the unmet requirements of Required now with a reason sentence, and c
       'Met: uses 2.1',
       collapsedDateIn(-15),
       collapsedDateIn(-15),
-      'acme/governance · version 3',
+      `acme/governance · commit aaaaaaa registered ${registeredAgo}`,
     ],
   ])
   expect(rows.length + metRows.length).toBe(inForce.length)
@@ -1635,16 +1654,16 @@ test.each([
 test.each([
   [
     'return-navigation',
-    'Applies as member of the classes critical and services of acme/governance · version 1.2.',
+    `Applies as member of the classes critical and services of acme/governance at commit aaaaaaa registered ${registeredAgo}.`,
   ],
   [
     'policy-missing',
-    'Applies as member of the class critical of acme/governance · version 1.2.',
+    `Applies as member of the class critical of acme/governance at commit aaaaaaa registered ${registeredAgo}.`,
   ],
   ['overdue-final', 'No class of acme/governance selects this repository.'],
   [
     'policy-met',
-    'Applies as member of the classes services and class <img src=x onerror=alert(1)> of acme/governance · version 1.2.',
+    `Applies as member of the classes services and class <img src=x onerror=alert(1)> of acme/governance at commit aaaaaaa registered ${registeredAgo}.`,
   ],
 ] as const)(
   'names the class through which the policy applies to %s',
@@ -1652,7 +1671,7 @@ test.each([
     const { root, fetch } = await open(monitoringPath(name))
     expect(
       [...root.querySelectorAll('.classification')].map((element) =>
-        collapse(element.textContent),
+        collapse(shownText(element)),
       ),
     ).toEqual([line])
     expect(root.querySelector('#requirements img')).toBeNull()
@@ -1698,7 +1717,10 @@ const boundPolicy = {
   source: 'github.com/acme/governance',
   path: '.',
   ref: 'refs/heads/main',
-  version: '3',
+  registration: '2',
+  version: null,
+  commit: 'a'.repeat(40),
+  registered_at: '2026-10-05T10:00:00Z',
   classes: ['critical'],
 }
 
@@ -2127,7 +2149,10 @@ test('counts the unmet rows of Required now, else the met requirements', async (
         source: 'github.com/acme/policies',
         path: '.',
         ref: 'refs/heads/main',
-        version: '1',
+        registration: '1',
+        version: null,
+        commit: 'a'.repeat(40),
+        registered_at: '2026-10-05T10:00:00Z',
       },
       assignment: 0,
     },

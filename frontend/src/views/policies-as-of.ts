@@ -6,7 +6,7 @@ import '../components/pb-data-table'
 import { counted, keepTogether } from '../line-breaks'
 import { scoped } from '../scope'
 import { classTypes, definitionText } from './policy-compliance'
-import { policyRepositoryLink, sourceLink } from './policy-source'
+import { policyRepositoryLink, policyState, sourceLink } from './policy-source'
 import { repositoryPath, ruleSetPath } from './router'
 import { statementPath } from './statement-scope'
 
@@ -58,7 +58,7 @@ const setLink = ({ assignment }: StageRow) =>
 function stageCells(row: StageRow) {
   return [
     html`${setLink(row)} ${keepTogether(`Needs ${row.stage.minimum_version} or newer`)}`,
-    html`${policyRepositoryLink(row.policy)} · ${keepTogether(`version ${row.policy.version}`)}`,
+    html`${policyRepositoryLink(row.policy)} · ${policyState(row.policy)}`,
     row.assignment.classes.join(', '),
   ] as const
 }
@@ -126,7 +126,7 @@ function requiredSection(policies: readonly PolicyAsOf[]) {
         ahead.length > 0
           ? html`<pb-data-table label="Not started by that day" hide-caption name="policy-ahead-on-day"
             .columns=${aheadColumns} .rows=${ahead} row-header-column="0"></pb-data-table>`
-          : html`<p>Every stage of these versions had started.</p>`
+          : html`<p>Every stage of these policies had started.</p>`
       }
     </section>`
 }
@@ -161,20 +161,20 @@ function policyPart(policy: PolicyAsOf, index: number) {
     ] as const,
   }))
   return html`<section class="policy" aria-labelledby=${`policy-on-day-${index}`}>
-    <h3 id=${`policy-on-day-${index}`}>${sourceLink(policy)} · ${keepTogether(`version ${policy.version}`)}</h3>
+    <h3 id=${`policy-on-day-${index}`}>${sourceLink(policy)} · ${policyState(policy)}</h3>
     <h4>Classes</h4>
     ${
       classes.length > 0
         ? html`<pb-data-table label="Classes" hide-caption name="policy-classes-on-day"
           .columns=${classColumns} .rows=${classes} row-header-column="0"></pb-data-table>`
-        : html`<p>This version defines no class.</p>`
+        : html`<p>This policy defines no class.</p>`
     }
     <h4>Waivers</h4>
     ${
       waivers.length > 0
         ? html`<pb-data-table label="Waivers" hide-caption name="policy-waivers-on-day"
           .columns=${waiverColumns} .rows=${waivers} row-header-column="0"></pb-data-table>`
-        : html`<p>This version declares no waiver.</p>`
+        : html`<p>This policy declares no waiver.</p>`
     }
   </section>`
 }

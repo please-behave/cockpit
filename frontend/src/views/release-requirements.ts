@@ -17,7 +17,7 @@ import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { unmetText } from '../repository-health'
 import { scoped } from '../scope'
 import { compareVersions } from '../version-order'
-import { policyRepository } from './policy-source'
+import { policyRepository, policyState } from './policy-source'
 import { outcomeLabels } from './repository-history'
 import { ruleSetPath } from './router'
 
@@ -100,10 +100,7 @@ function row(
     cells: [
       html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${wrappingVersionedMarkup(entry.set.id, entry.minimum_version)}</a>`,
       outcome,
-      wrappingVersionedMarkup(
-        policyRepository(entry.policy),
-        entry.policy.version,
-      ),
+      html`${policyRepository(entry.policy)} · ${policyState(entry.policy)}`,
     ],
   }
 }
