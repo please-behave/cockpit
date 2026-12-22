@@ -15,6 +15,7 @@ import type { OverviewView } from '../views/overview'
 import type { HistoryView } from '../views/history'
 import type { DataTable } from './pb-data-table'
 import { CockpitAppShell } from './app-shell'
+import { setupGuideUrl } from './pb-next-steps'
 import type { NavTab } from './pb-nav-tab'
 
 vi.mock(import('../api/client'), async (original) => ({
@@ -90,7 +91,12 @@ test('pb-app renders its content in the application shell', async () => {
   expect(footer.querySelector('span')?.textContent).toBe(
     '© 2026 Christian Pflugradt',
   )
-  const [glossaryLink, movedLink, project] = footer.querySelectorAll('a')
+  const [glossaryLink, movedLink, guide, project] = footer.querySelectorAll('a')
+  expect(guide!.textContent).toBe('Setup guide')
+  expect(guide!.getAttribute('href')).toBe(setupGuideUrl)
+  expect(guide!.getAttribute('target')).toBe('_blank')
+  expect([...guide!.relList]).toEqual(['noopener', 'noreferrer'])
+  expect(guide!.getAttribute('aria-label')).toContain('opens in a new tab')
   expect(glossaryLink!.textContent).toBe('Glossary')
   expect(
     new URL(glossaryLink!.getAttribute('href')!, location.origin).pathname,

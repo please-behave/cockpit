@@ -20,6 +20,7 @@ import { compareUrl } from '../commit-link'
 import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-external-link'
 import '../components/pb-fact-strip'
+import '../components/pb-next-steps'
 import { shortName } from '../components/pb-short-name'
 import '../components/pb-status-pill'
 import '../components/pb-time'
@@ -132,6 +133,14 @@ function unreadEvidence(
     that the ledger returns, newest first, so its results are not shown.</p>`
 }
 
+/** Why a release has no CI run, what follows and the step that sends one. */
+function withoutCiRun() {
+  return html`<p>No CI run is recorded for this commit. The usual causes: CI did not run for this
+      commit, the run did not send its result, or the result names another commit. Once a CI run of
+      this commit arrives, the verdict follows on the next read.</p>
+    <pb-next-steps level="3" .steps=${['publish']}></pb-next-steps>`
+}
+
 export class ReleaseView extends CockpitView<ReleaseData> {
   static override properties = {
     organization: { attribute: false },
@@ -148,6 +157,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
       @layer components {
         :host { overflow-wrap: anywhere; }
         .definition, .records { margin-block: var(--space-2) 0; }
+        pb-next-steps { margin-block: var(--space-3); }
       }
     `,
   ]
@@ -370,14 +380,10 @@ export class ReleaseView extends CockpitView<ReleaseData> {
   private evidence(data: Release) {
     const { release, runs } = data
     const ci = this.evidenceRun(data)
-    let body: TemplateResult
+    let body: TemplateResult | typeof nothing = nothing
     if (runs === undefined) {
       body = html`<p>The runs of this commit could not be read.</p>`
-    } else if (runs.length === 0) {
-      body = release.evidence
-        ? html``
-        : html`<p>No run is recorded for this commit.</p>`
-    } else {
+    } else if (runs.length > 0) {
       body = html`<ul class="runs">${runs.map(
         (
           run,
@@ -388,6 +394,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     }
     return html`<section aria-labelledby="evidence">
       <h2 id="evidence">Evidence</h2>
+      ${release.evidence ? nothing : withoutCiRun()}
       ${body}
       ${ci ? this.ciRun(ci) : unreadEvidence(release, runs)}
       <p><a data-route href=${scoped(commitPath(release.repository, release.commit))}>Every run and result of commit ${release.commit.slice(0, 7)}</a></p>

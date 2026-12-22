@@ -32,3 +32,16 @@ export function repositoryPoliciesLink(
   }
   return { href: policiesPath(owner), label: `Policies of ${owner.owner}` }
 }
+
+/** The policies link of the one owner of several repositories, undefined when they have several. */
+export function soleOwnerPoliciesLink(
+  entries: readonly RepositoryOverviewEntry[],
+  repositories: readonly RepositoryOverviewEntry[],
+) {
+  const links = repositories.map((entry) =>
+    repositoryPoliciesLink(entries, entry.repository, entry.platform),
+  )
+  return links.every((link) => link?.href === links[0]?.href)
+    ? links[0]
+    : undefined
+}

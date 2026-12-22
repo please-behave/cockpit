@@ -1,6 +1,7 @@
 // @verifies REQ-0004, REQ-0015, REQ-0016, REQ-0032.
 import { afterEach, expect, test, vi } from 'vitest'
 import { respond } from '../../../tools/preview/fixtures.mjs'
+import type { NextSteps } from '../components/pb-next-steps'
 import type {
   PointInTimeReport,
   ReleaseDetail,
@@ -778,4 +779,36 @@ test('says what to do for each reason the CI run has unverified results', async 
   expect(
     textOf(root.querySelector('.advice')!.previousElementSibling),
   ).toContain('Unverified: ')
+})
+
+// @verifies REQ-0032.
+test('names why a release has no CI run and shows the CI step, beside the runs of other checkpoints', async () => {
+  const root = await open(releasePath(repository, '1.8'))
+  const evidence = root.querySelector('section[aria-labelledby="evidence"]')!
+  expect(textOf(evidence)).toContain(
+    'No CI run is recorded for this commit. The usual causes: CI did not run for this commit, the run did not send its result, or the result names another commit. Once a CI run of this commit arrives, the verdict follows on the next read.',
+  )
+  expect(evidence.querySelector<NextSteps>('pb-next-steps')!.steps).toEqual([
+    'publish',
+  ])
+
+  document.body.replaceChildren()
+  const other = await open(releasePath(repository, '1.8'), {
+    '/v1/commits/detail': [
+      {
+        id: '1',
+        execution_points: ['pre-push'],
+        received_at: released.received_at,
+        overall: 'PASS',
+        results: [],
+      },
+    ],
+  })
+  const recorded = other.querySelector('section[aria-labelledby="evidence"]')!
+  expect(recorded.querySelectorAll('.runs li')).toHaveLength(1)
+  expect(recorded.querySelector('pb-next-steps')).not.toBeNull()
+
+  document.body.replaceChildren()
+  const evidenced = await open(releasePath(repository, '2.0'))
+  expect(evidenced.querySelector('pb-next-steps')).toBeNull()
 })

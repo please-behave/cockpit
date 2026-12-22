@@ -31,6 +31,7 @@ import '../components/pb-breadcrumb'
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-icon'
+import '../components/pb-next-steps'
 import {
   completedRuleSetChips,
   ruleSetListStyles,
@@ -83,6 +84,7 @@ import { statementPath } from './statement-scope'
 import {
   checkpoints,
   latestRuns,
+  type Part,
   part,
   seeAll,
   visibleRows,
@@ -584,26 +586,56 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       <section id="checks" aria-labelledby="checks-heading">
         <h2 id="checks-heading">Checks</h2>
         ${localChecksLine(repository, this.localChecks.state)}
-        ${part(
+        ${this.checksParts(data)}
+      </section>
+      <section id="delivery" aria-labelledby="delivery-heading">
+        <h2 id="delivery-heading">Delivery</h2>
+        ${this.deliveryParts(data)}
+      </section>
+      ${this.historySection(data)}
+    </div>`
+  }
+
+  /** A section of a repository that was never set up and holds nothing says so once. */
+  private parts(
+    data: RepositoryRecords,
+    parts: readonly (readonly [Part, unknown])[],
+    between: unknown = nothing,
+  ) {
+    if (
+      this.neverSetUp(data.entry) &&
+      parts.every(([, records]) => records === undefined)
+    ) {
+      return html`<p class="muted">This repository reports nothing yet.</p>`
+    }
+    return parts.map(
+      ([heading, records], index) =>
+        html`${index === 2 ? between : nothing}${part(heading, records)}`,
+    )
+  }
+
+  private checksParts(data: RepositoryRecords) {
+    const { repository } = data
+    return this.parts(
+      data,
+      [
+        [
           {
             id: 'by-checkpoint',
             heading: 'By checkpoint',
             empty: 'No checkpoint has reported a run yet.',
           },
           checkpoints(data.points),
-        )}
-        ${part(
+        ],
+        [
           {
             id: 'latest-runs',
             heading: 'Latest runs',
             empty: 'No run reported yet.',
           },
           latestRuns(data.recent, repository),
-        )}
-        <p class="definition muted">A run is one reported execution of the rules for one
-          commit at one checkpoint. Only CI runs count for a requirement.
-          <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf('Run')}`)}>Glossary</a></p>
-        ${part(
+        ],
+        [
           {
             id: 'rule-sets-used',
             heading: 'Rule Sets used',
@@ -612,37 +644,42 @@ export class RepositoryView extends CockpitView<RepositoryData> {
           data.completedSets.length > 0
             ? html`<p>Passed in full in the latest CI run</p>${completedRuleSetChips(data.completedSets, 'row')}`
             : undefined,
-        )}
-        ${part(
+        ],
+        [
           {
             id: 'rules-of-its-own',
             heading: 'Rules of its own',
             empty: 'This repository has no rules of its own.',
           },
           localRuleTable(data.localRules),
-        )}
-      </section>
-      <section id="delivery" aria-labelledby="delivery-heading">
-        <h2 id="delivery-heading">Delivery</h2>
-        ${part(
-          {
-            id: 'releases',
-            heading: 'Releases',
-            empty: 'No release reported yet.',
-          },
-          releaseHistory(data.releases, repository),
-        )}
-        ${part(
-          {
-            id: 'deployments',
-            heading: 'Deployments',
-            empty: 'Nothing deployed yet.',
-          },
-          this.currentDeployments(data.deployments, repository),
-        )}
-      </section>
-      ${this.historySection(data)}
-    </div>`
+        ],
+      ],
+      html`<p class="definition muted">A run is one reported execution of the rules for one
+          commit at one checkpoint. Only CI runs count for a requirement.
+          <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf('Run')}`)}>Glossary</a></p>`,
+    )
+  }
+
+  private deliveryParts(data: RepositoryRecords) {
+    const { repository } = data
+    return this.parts(data, [
+      [
+        {
+          id: 'releases',
+          heading: 'Releases',
+          empty: 'No release reported yet.',
+        },
+        releaseHistory(data.releases, repository),
+      ],
+      [
+        {
+          id: 'deployments',
+          heading: 'Deployments',
+          empty: 'Nothing deployed yet.',
+        },
+        this.currentDeployments(data.deployments, repository),
+      ],
+    ])
   }
 
   private pastDay(data: RepositoryRecords, day: PointInTimeReport) {
@@ -749,6 +786,10 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     }
   }
 
+  private neverSetUp(entry: RepositoryOverviewEntry | undefined) {
+    return entry !== undefined && repositoryState(entry)?.reason === 'never'
+  }
+
   private verdict(entry: RepositoryOverviewEntry, data: RepositoryRecords) {
     return html`
       <section class="verdict" aria-labelledby="verdict-heading">
@@ -759,6 +800,11 @@ export class RepositoryView extends CockpitView<RepositoryData> {
           requires of this repository. The state, In order, To fix, Not checked or Exempt, follows
           from the requirements and the latest CI run.
           <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf('Requirements')}`)}>Glossary</a></p>
+        ${
+          this.neverSetUp(entry)
+            ? html`<pb-next-steps .policies=${data.policiesLink?.href}></pb-next-steps>`
+            : nothing
+        }
         <p id="monitoring-status" role="status">${this.announcement ?? nothing}</p>
         ${entry.viewer_administers && !entry.archived ? this.monitoringDialog(entry) : nothing}
       </section>

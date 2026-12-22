@@ -10,11 +10,27 @@ description: >-
   contentinfo landmarks with a keyboard-accessible skip link. The footer
   follows the main content and reaches the bottom of the viewport on short
   pages. It wraps at 320 CSS pixels and uses muted text in both themes.
-  It links the glossary of REQ-0064 and "Where things moved" of REQ-0081 on
-  every view, then names the copyright
+  It links the glossary of REQ-0064, "Where things moved" of REQ-0081 and
+  the setup guide on every view, then names the copyright
   holder as “© 2026 Christian Pflugradt” and links the product
   name to the Please Behave GitHub organization without an opener or referrer.
   The product link makes no external request before activation.
+  The link "Setup guide" opens the setup guide of the user documentation in a
+  new tab, without scope parameters, opener or referrer, and its accessible
+  name announces the new tab.
+  Where nothing has reported yet, the shared component pb-next-steps shows the
+  heading "Next steps", an ordered list and the link "Setup guide" with the
+  external-link icon and an accessible name that announces the new tab. The
+  address of the guide is defined once. The steps read "Add Please Behave to
+  the repository: `please init` creates `.please/` with a first check.",
+  "Install the Git hooks with `please sync`, so the rules run before a commit
+  and a push.", "Run the rules in CI and send the result with `please publish`.
+  The first CI run that arrives makes the repository checked." and "Bind a
+  policy for the organization on the Policies page to require Rule Sets.
+  Without one, a repository is judged by its latest CI run only." The last
+  step links the policies page of the organization where REQ-0046 links it and
+  is plain text otherwise. A page may leave out steps; it never changes their
+  words.
   The shell shows a Back to top button in the bottom corner after the
   viewer scrolls at least one viewport height, and hides it above that
   threshold. It leaves the footer links and all page content reachable.

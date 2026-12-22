@@ -9,6 +9,7 @@ import {
   type RepositoryOverviewEntry,
 } from '../api/client'
 import type { ErrorState } from '../components/pb-error-state'
+import type { NextSteps } from '../components/pb-next-steps'
 import type { CalendarDate } from '../components/pb-date'
 import type { RelativeTime } from '../components/pb-relative-time'
 import type { StateCounts } from '../components/pb-state-counts'
@@ -901,3 +902,40 @@ test('removes an interval that an earlier release stored and reports no interval
     'view',
   ])
 })
+
+const nextStepsOf = (view: OverviewView) =>
+  root(view).querySelector<NextSteps>('pb-next-steps')
+
+// @verifies REQ-0019.
+test('shows the next steps only while no repository of the scope was ever set up', async () => {
+  const never = fixture('overview-never')
+  overview.mockResolvedValue(never)
+  const view = await mount()
+  expect(nextStepsOf(view)).not.toBeNull()
+
+  document.body.replaceChildren()
+  overview.mockResolvedValue(
+    repositories(...never.repositories, entry('github.com/acme/reported')),
+  )
+  expect(nextStepsOf(await mount())).toBeNull()
+
+  document.body.replaceChildren()
+  overview.mockResolvedValue(repositories())
+  expect(nextStepsOf(await mount())).toBeNull()
+})
+
+// @verifies REQ-0019.
+test.each([
+  [true, '/policies/acme'],
+  [false, undefined],
+])(
+  'links the policies page from the next steps where the owner is administered: %s',
+  async (administers, page) => {
+    const never = fixture('overview-never').repositories.map((item) => ({
+      ...item,
+      viewer_administers_owner: administers,
+    }))
+    overview.mockResolvedValue(repositories(...never))
+    expect(nextStepsOf(await mount())!.policies).toBe(page)
+  },
+)

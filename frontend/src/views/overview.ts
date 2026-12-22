@@ -17,6 +17,7 @@ import {
 import { dateMarkup } from '../components/pb-date'
 import '../components/pb-empty-state'
 import '../components/pb-icon'
+import '../components/pb-next-steps'
 import '../components/pb-relative-time'
 import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import '../components/pb-share-bar'
@@ -80,6 +81,7 @@ import {
   readStateChanges,
   repositoryLink,
 } from './overview-changes'
+import { soleOwnerPoliciesLink } from './policy-link'
 
 const toFixRows = 10
 const comingUpRows = 5
@@ -436,6 +438,21 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     </section>`
   }
 
+  /** The next steps, only while no repository of the scope was ever set up. */
+  private nextSteps(
+    judged: readonly Judged[],
+    all: readonly RepositoryOverviewEntry[],
+  ) {
+    if (judged.some(({ state }) => state.reason !== 'never')) {
+      return nothing
+    }
+    const link = soleOwnerPoliciesLink(
+      all,
+      judged.map(({ entry }) => entry),
+    )
+    return html`<pb-next-steps .policies=${link?.href}></pb-next-steps>`
+  }
+
   /** The three numbers with what they leave out and what the states mean. */
   private numbers(counts: Counts, ignored: number) {
     const hrefs = Object.fromEntries(
@@ -506,6 +523,7 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
         <p class="verdict">${verdict(counts, ignored, toFix[0]?.state.since)}${waiverClause(unreadyWaiverEnds(countedEntries, now))}${verdictChange(this.trendRead.state)}</p>
         ${this.syncNotice(data.heartbeat)}
       </div>
+      ${this.nextSteps(judged, data.repositories)}
       ${this.numbers(counts, ignored)}
       ${changesSection(this.trendRead.state, this.trendRead.retry, this.changedRead.state, this.exemptionsRead.state)}
       ${this.toFix(toFix)}

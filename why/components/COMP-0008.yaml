@@ -8,6 +8,7 @@ scope:
   - "Renders statuses with text and symbol, times, calendar dates, shortened names, commit links, tooltips, tables, sections and states."
   - "Detects shortened and clipped text and reveals its full value on hover, focus and touch."
   - "Edits search and named filters using a shared filter bar."
+  - "Names the next steps where nothing has reported yet and links the setup guide."
   - "Lays out table columns with declared shares and dividers and keeps headers visible on scroll."
 out_of_scope:
   - description: "Loading data."
@@ -45,6 +46,7 @@ files:
   - frontend/src/components/pb-external-link.ts
   - frontend/src/components/pb-fact-strip.ts
   - frontend/src/components/pb-interval-timeline.ts
+  - frontend/src/components/pb-next-steps.ts
   - frontend/src/components/pb-ranked-bars.ts
   - frontend/src/components/pb-date.ts
   - frontend/src/components/pb-relative-time.ts

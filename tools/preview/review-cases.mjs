@@ -224,6 +224,13 @@ const cases = [
     'A failed trend read: the error state inside the trend block, the rest of the overview usable',
   ],
   [
+    'Overview (never set up)',
+    '/overview?mine=0&preview=overview-never',
+    'pb-overview',
+    '.verdict, pb-next-steps',
+    'No repository of the scope was ever set up: the next steps under the verdict, with the setup guide',
+  ],
+  [
     'Overview (all clear)',
     '/overview?preview=dashboard-clear',
     'pb-overview',
@@ -736,7 +743,7 @@ const cases = [
     '/releases/acme/return-navigation/1.8',
     'pb-release',
     '#verdict',
-    'Not knowable: no CI run is recorded for the release commit; the required Rule Sets of the day and the comparison with the previous release',
+    'Not knowable: no CI run is recorded for the release commit; the required Rule Sets of the day, the comparison with the previous release, and the usual causes with the CI step under Evidence',
   ],
   [
     'Release (not knowable, waiver and next change)',

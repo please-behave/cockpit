@@ -46,6 +46,13 @@ description: >-
   Without a completed heartbeat the line under the verdict says "The
   repository list has not been synced yet."
 
+  When the scope holds at least one repository and every repository that is
+  not archived was never set up (REQ-0065, reason never), the next steps of
+  REQ-0015 stand directly under the verdict and the sync notice. The last step
+  links the policies page under REQ-0046 where the scope's repositories have
+  one owner. The block is absent as soon as one repository reported a CI run,
+  and in the empty states of the scope.
+
   Three numbers follow in the order In order, To fix and Not checked, one card
   each with its word and symbol as its heading, under the visually hidden
   heading "Repositories by state". A number above zero links to the repository

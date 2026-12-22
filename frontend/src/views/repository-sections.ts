@@ -188,7 +188,7 @@ export function seeAll(label: string, path: string, repository: string) {
   return html`<p class="see-all"><a data-route href=${scoped(`${url.pathname}${url.search}`)}>${label}</a></p>`
 }
 
-interface Part {
+export interface Part {
   id: string
   heading: string
   /** The muted sentence of a part without records. */

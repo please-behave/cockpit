@@ -56,6 +56,8 @@ import {
   deliveredCommitId,
   details,
   history,
+  hookOnlyRepository,
+  hookOnlyRuns,
   localOnlyCommitId,
   newestByPoint,
   pointRepository,
@@ -246,6 +248,10 @@ function repositoryPolicyResponse(searchParams) {
     : code(400, 'invalid_query')
 }
 
+/** The runs a read takes: the shared history, else those of the repository kept apart from it. */
+const runsOf = (searchParams) =>
+  searchParams.get('repository') === hookOnlyRepository ? hookOnlyRuns : history
+
 const routes = new Map([
   [
     '/v1/repositories/overview',
@@ -253,9 +259,12 @@ const routes = new Map([
   ],
   [
     '/v1/attestations/newest-by-point',
-    ({ searchParams }) => newestByPoint(searchParams),
+    ({ searchParams }) => newestByPoint(searchParams, runsOf(searchParams)),
   ],
-  ['/v1/attestations', ({ searchParams }) => attestations(searchParams)],
+  [
+    '/v1/attestations',
+    ({ searchParams }) => attestations(searchParams, runsOf(searchParams)),
+  ],
   [
     '/v1/releases/latest',
     ({ searchParams }) => releasePage(searchParams, true),
@@ -465,6 +474,7 @@ export const reviewTargets = {
   repositoryWaiverExpired: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waiver-expired' })}`,
   repositoryUnverified: `?${new URLSearchParams({ repository: unverifiedRepository })}`,
   repositoryPending: `?${new URLSearchParams({ repository: 'github.com/acme/pending' })}`,
+  repositoryHooksOnly: `?${new URLSearchParams({ repository: hookOnlyRepository })}`,
   repositoryNeverIntegrated: `?${new URLSearchParams({ repository: 'github.com/acme/no-records' })}`,
   repositoryArchived: `?${new URLSearchParams({ repository: archivedRepository })}`,
   repositoryYoungHistory: `?${new URLSearchParams({ repository: 'github.com/acme/policy-outdated' })}`,

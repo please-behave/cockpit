@@ -111,6 +111,14 @@ description: >-
   and healthy rows are muted. The part shows the first ten rows; when more
   than ten exist, a link "All deployments of this repository" below the table
   opens the Deployments tab filtered to it.
+  For a repository that was never set up (REQ-0065, reason never), the next
+  steps of REQ-0015 stand below the verdict, the monitoring line and the
+  definition line; the last step links the policies page of its owner under
+  REQ-0046. A section Checks or Delivery of such a repository in which every
+  part is empty shows "This repository reports nothing yet." in place of its
+  parts and of the definition of a run; the line on the local checks stays. A
+  section with at least one record stays as described, so local runs of a
+  repository without a CI run stay visible.
   A part without records shows one muted sentence and never a dash, and no
   link to the list of all records: "No checkpoint has reported a run yet.",
   "No run reported yet.", "No Rule Set passed in full in the latest CI run.",

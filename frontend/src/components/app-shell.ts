@@ -9,6 +9,7 @@ import type { Route } from '../views/router'
 import type { IconName } from './icons'
 import './pb-icon'
 import './pb-nav-tab'
+import { setupGuideUrl } from './pb-next-steps'
 import './pb-refresh-status'
 import './pb-theme-toggle'
 import { currentScope, scoped, watchScope } from '../scope'
@@ -504,6 +505,8 @@ export class CockpitAppShell extends LitElement {
       <footer role="contentinfo" class=${wide ? 'wide' : nothing}>
         <a data-route href=${scoped('/glossary')}>Glossary</a>
         <a data-route href=${scoped('/moved')}>Where things moved</a>
+        <a href=${setupGuideUrl} target="_blank" rel="noopener noreferrer"
+          aria-label="Setup guide (opens in a new tab)">Setup guide</a>
         <a href="https://github.com/please-behave" target="_blank" rel="noopener noreferrer">Please Behave</a>
         <span>© 2026 Christian Pflugradt</span>
       </footer>

@@ -369,6 +369,26 @@ pointRuns.forEach(([points, overall, minutesAgo, reported], index) => {
   details.set(id, detailOf(summary, entry.results))
 })
 
+// A repository that was never set up but has a local run; it stays out of the shared history.
+export const hookOnlyRepository = 'github.com/acme/hooks-only'
+
+export const hookOnlyRuns = [
+  summarize(
+    {
+      repository: hookOnlyRepository,
+      points: ['pre-push'],
+      overall: 'PASS',
+      results: verifiedResults,
+      commit: sha('9'),
+      sender: 'MacBook',
+    },
+    '00000000-0000-4000-7ffe-000000000001',
+    now - 90 * 60_000,
+  ),
+]
+
+details.set(hookOnlyRuns[0].id, detailOf(hookOnlyRuns[0], verifiedResults))
+
 const absentFirst = (left, right) => {
   if (left === right) {
     return 0

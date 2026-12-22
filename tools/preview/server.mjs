@@ -91,7 +91,10 @@ const volumeParameters = [
   'delay',
 ]
 // A detail page takes no preview parameter, so these repositories select the fixture that holds them.
-const cappedOnlyPages = new Set(['/repositories/acme/lenient-overdue'])
+const cappedOnlyPages = new Set([
+  '/repositories/acme/lenient-overdue',
+  '/repositories/acme/hooks-only',
+])
 // The reports the Overview and Local checks read beside the overview answer for its variant.
 const overviewReports = new Set([
   '/v1/reports/compliance',

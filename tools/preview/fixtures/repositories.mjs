@@ -514,6 +514,7 @@ const cappedRepositories = [
     ['github.com/acme/lenient-fail', 'overdue', 'FAIL', 2],
     ['github.com/acme/lenient-error', 'pending', 'ERROR'],
     ['github.com/acme/lenient-never', 'never_integrated'],
+    ['github.com/acme/hooks-only', 'never_integrated'],
   ].map(repositoryEntry),
 ]
 
@@ -613,6 +614,17 @@ export const dashboardOverviews = {
       ...repositoryOverview.repositories,
       ...comingUpRepositories,
     ].sort((left, right) => compare(left.repository, right.repository)),
+  },
+  // No repository of this scope was ever set up: two without any record and one with a local run.
+  'overview-never': {
+    heartbeat: { completed_at: oldestSync, stale: false },
+    repositories: ['hooks-only', 'lenient-never', 'no-records'].map(
+      (name, index) =>
+        repositoryEntry(
+          [`github.com/acme/${name}`, 'never_integrated'],
+          repositoryFixtures.length + 300 + index,
+        ),
+    ),
   },
   'dashboard-empty': {
     heartbeat: { completed_at: null, stale: true },

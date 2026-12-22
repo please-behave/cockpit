@@ -7,6 +7,7 @@ import {
   unpolicedAdministeredRepository,
   unpolicedRepository,
 } from '../../../tools/preview/fixtures.mjs'
+import type { NextSteps } from '../components/pb-next-steps'
 import type {
   Deployment,
   HookCoverageReport,
@@ -131,7 +132,7 @@ async function open(
   const view = app.shadowRoot!.querySelector('pb-repository')!
   await vi.waitFor(() =>
     expect(
-      view.shadowRoot!.querySelector('#releases :is(pb-data-table, p.muted)'),
+      view.shadowRoot!.querySelector('#delivery :is(pb-data-table, p.muted)'),
     ).not.toBeNull(),
   )
   return { app, root: view.shadowRoot!, fetch }
@@ -677,14 +678,6 @@ test.each([
       'No run reported yet.',
     ],
   ],
-  [
-    'github.com/acme/no-records',
-    [
-      'No release reported yet.',
-      'Nothing deployed yet.',
-      'No run reported yet.',
-    ],
-  ],
 ])(
   'shows the applicable empty sections as muted lines for %s',
   async (name, empty) => {
@@ -698,6 +691,47 @@ test.each([
     }
   },
 )
+
+const sectionText = (root: ShadowRoot, id: string) =>
+  collapse(root.querySelector(`#${id}`)!.textContent)
+
+const nextSteps = (root: ShadowRoot) =>
+  root.querySelector<NextSteps>('.verdict > pb-next-steps')
+
+// @verifies REQ-0033.
+test('shows the next steps and one sentence per empty section of a never set up repository', async () => {
+  const { root } = await open(repositoryPath('github.com/acme/no-records'))
+  expect(nextSteps(root)).not.toBeNull()
+  expect(nextSteps(root)!.policies).toBe('/policies/acme')
+  for (const id of ['checks', 'delivery']) {
+    expect(sectionText(root, id)).toContain(
+      'This repository reports nothing yet.',
+    )
+    expect(root.querySelector(`#${id} .part`)).toBeNull()
+  }
+})
+
+// @verifies REQ-0033.
+test('keeps the section that holds a local run of a never set up repository', async () => {
+  const { root } = await open(
+    repositoryPath('github.com/acme/hooks-only'),
+    undefined,
+    'dashboard-capped',
+  )
+  expect(nextSteps(root)).not.toBeNull()
+  expect(root.querySelector('#latest-runs pb-data-table')).not.toBeNull()
+  expect(sectionText(root, 'checks')).not.toContain('reports nothing yet')
+  expect(sectionText(root, 'delivery')).toContain(
+    'This repository reports nothing yet.',
+  )
+})
+
+// @verifies REQ-0033.
+test('shows no next steps and every part for a repository that reported a CI run', async () => {
+  const { root } = await open(repositoryPath('github.com/acme/gadget'))
+  expect(nextSteps(root)).toBeNull()
+  expect(root.textContent).not.toContain('reports nothing yet')
+})
 
 test('links the long canonical GitHub path', async () => {
   const path = `/repositories/detail${reviewTargets.repositoryLong}`

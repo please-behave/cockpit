@@ -51,7 +51,14 @@ export const monitoringCases = [
     repositoryPage(reviewTargets.repositoryNeverIntegrated),
     'pb-repository',
     monitoringEntries,
-    'Verdict Not checked for a repository that never reported a CI run, and the monitoring line of a viewer who does not administer it',
+    'Verdict Not checked for a repository that never reported a CI run, the monitoring line of a viewer who does not administer it, the next steps, and one sentence for Checks and Delivery without any record',
+  ],
+  [
+    'Repository (never set up, local run)',
+    repositoryPage(reviewTargets.repositoryHooksOnly),
+    'pb-repository',
+    monitoringEntries,
+    'The next steps of a repository without a CI run whose local run stays visible under Checks, beside Delivery without any record',
   ],
   [
     'Repository (archived)',

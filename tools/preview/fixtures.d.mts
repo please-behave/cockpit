@@ -107,6 +107,7 @@ export const reviewTargets: {
   repositoryLenient: string
   repositoryException: string
   repositoryPending: string
+  repositoryHooksOnly: string
   repositoryNeverIntegrated: string
   repositoryIgnored: string
   repositoryIgnoredToFix: string

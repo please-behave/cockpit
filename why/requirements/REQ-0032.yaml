@@ -89,6 +89,12 @@ description: >-
   line reads "results not read" and Evidence says that the ledger records that
   run with its result and why its results are not shown, never that no run is
   recorded.
+  Without a CI run, Evidence says "No CI run is recorded for this commit. The
+  usual causes: CI did not run for this commit, the run did not send its
+  result, or the result names another commit. Once a CI run of this commit
+  arrives, the verdict follows on the next read." and shows the next steps of
+  REQ-0015 with the step that runs the rules in CI alone. Runs of other
+  checkpoints stay listed below.
   Evidence: the runs of the commit, each linked to the run page of REQ-0010
   with its checkpoint and result; for the CI run of the release the number
   of deterministic checks and of reviews judged by a model and the
