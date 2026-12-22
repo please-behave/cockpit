@@ -8,6 +8,12 @@ import {
 } from 'lit'
 import { ApiError, readAge, readFresh } from '../api/client'
 import '../components/pb-error-state'
+import {
+  defaultRefreshInterval,
+  isRefreshInterval,
+  storedRefreshInterval,
+  storeRefreshInterval,
+} from '../refresh-interval'
 import { controlStyles } from '../styles/controls'
 import { linkStyles } from '../styles/links'
 import { textStyles } from '../styles/text'
@@ -28,20 +34,16 @@ document.addEventListener(
   true,
 )
 
-/** Removes the interval for refreshing by itself that earlier releases stored; no page reads it any more. */
-function forgetStoredInterval() {
-  try {
-    window.localStorage.removeItem('cockpit-refresh-interval')
-  } catch {
-    // Without storage there is nothing to remove.
-  }
-}
-
 export interface RefreshState {
-  view: Element & { refresh: () => void }
+  view: Element & {
+    refresh: () => void
+    setRefreshInterval: (interval: number) => void
+  }
   /** When the server read the data shown. */
   updatedAt: Date
   busy: boolean
+  /** Milliseconds between two automatic refreshes; 0 when they are off. */
+  interval: number
 }
 
 const viewerInput = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
@@ -149,7 +151,10 @@ export abstract class CockpitView<T = never> extends LitElement {
   private refreshing = false
   private stale = false
   private updatedAt?: Date
-  private announced: { updatedAt: Date; busy: boolean } | undefined
+  private announced: Omit<RefreshState, 'view'> | undefined
+  private interval: number = defaultRefreshInterval
+  private timer: number | undefined
+  private hiddenSince: number | undefined
   private shownFragment: string | undefined
 
   constructor() {
@@ -163,8 +168,12 @@ export abstract class CockpitView<T = never> extends LitElement {
   }
   /** A view that brings the entry of a fragment into view itself. */
   protected readonly followsFragment: boolean = false
-  /** A refreshable view reads again on demand and reports the age of its data to the shell. */
+  /** A refreshable view reads again by itself and on demand and reports the age of its data to the shell. */
   protected readonly refreshable: boolean = false
+  /** Whether a read that goes on after `read` returned is still running. */
+  protected get reading(): boolean {
+    return false
+  }
   protected abstract heading(data?: T): string
   /** A view that defines this keeps its headline and the returned content in one row. */
   protected headingExtra?(data?: T): TemplateResult | typeof nothing
@@ -183,9 +192,9 @@ export abstract class CockpitView<T = never> extends LitElement {
       void this.load()
     }
     if (this.refreshable) {
-      forgetStoredInterval()
       this.announced = undefined
       this.requestUpdate()
+      this.startRefreshing()
     }
     void this.updateComplete.then(() => {
       if (!this.isConnected) {
@@ -198,14 +207,85 @@ export abstract class CockpitView<T = never> extends LitElement {
 
   override disconnectedCallback() {
     this.dispose()
+    window.clearInterval(this.timer)
+    document.removeEventListener('visibilitychange', this.visibilityChanged)
     super.disconnectedCallback()
   }
 
-  /** Reads immediately, past the server's cache. */
+  /** A frame of the fixture review sheet is measured and must not change under the measurement. */
+  private get reviewPreview() {
+    return (
+      import.meta.env.MODE === 'preview' &&
+      document.documentElement.hasAttribute('data-review-frame')
+    )
+  }
+
+  private startRefreshing() {
+    this.interval = storedRefreshInterval()
+    if (this.reviewPreview) {
+      return
+    }
+    this.hiddenSince =
+      document.visibilityState === 'hidden' ? Date.now() : undefined
+    document.addEventListener('visibilitychange', this.visibilityChanged)
+    this.startTimer()
+  }
+
+  private startTimer() {
+    window.clearInterval(this.timer)
+    if (this.interval > 0 && !this.reviewPreview) {
+      this.timer = window.setInterval(
+        () => this.refreshAutomatically(),
+        this.interval,
+      )
+    }
+  }
+
+  /** Reads through the server's cache, and only while the viewer can see the view and no read runs. */
+  private refreshAutomatically() {
+    if (
+      document.visibilityState === 'visible' &&
+      this.data !== undefined &&
+      !this.reading
+    ) {
+      void this.load(true)
+    }
+  }
+
+  private readonly visibilityChanged = () => {
+    if (document.visibilityState === 'hidden') {
+      this.hiddenSince = Date.now()
+      return
+    }
+    const since = this.hiddenSince
+    this.hiddenSince = undefined
+    if (
+      this.interval > 0 &&
+      since !== undefined &&
+      Date.now() - since > this.interval
+    ) {
+      this.startTimer()
+      this.refreshAutomatically()
+    }
+  }
+
+  /** Applies and stores the viewer's choice and starts counting the new interval. */
+  setRefreshInterval(interval: number) {
+    if (!isRefreshInterval(interval)) {
+      return
+    }
+    this.interval = interval
+    storeRefreshInterval(interval)
+    this.startTimer()
+    this.requestUpdate()
+  }
+
+  /** Reads immediately, past the server's cache, and restarts the interval. */
   refresh() {
     if (this.refreshing) {
       return
     }
+    this.startTimer()
     void this.load(true, true)
   }
 
@@ -339,14 +419,18 @@ export abstract class CockpitView<T = never> extends LitElement {
   }
 
   private announceRefresh() {
-    const { data, updatedAt, refreshing, announced } = this
+    const { data, updatedAt, refreshing, interval, announced } = this
     if (!(this.refreshable && updatedAt) || data === undefined) {
       return
     }
-    if (announced?.updatedAt === updatedAt && announced.busy === refreshing) {
+    if (
+      announced?.updatedAt === updatedAt &&
+      announced.busy === refreshing &&
+      announced.interval === interval
+    ) {
       return
     }
-    this.announced = { updatedAt, busy: refreshing }
+    this.announced = { updatedAt, busy: refreshing, interval }
     this.dispatchEvent(
       new CustomEvent<RefreshState>('refresh-state', {
         bubbles: true,
@@ -355,6 +439,7 @@ export abstract class CockpitView<T = never> extends LitElement {
           view: this,
           updatedAt,
           busy: refreshing,
+          interval,
         },
       }),
     )

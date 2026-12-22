@@ -1,5 +1,10 @@
 import { css, html, LitElement } from 'lit'
-import { iconControlStyles } from '../styles/controls'
+import {
+  defaultRefreshInterval,
+  refreshIntervalLabel,
+  refreshIntervals,
+} from '../refresh-interval'
+import { controlStyles, iconControlStyles } from '../styles/controls'
 import { describeTime } from './pb-time'
 import { relativeTime } from '../relative-time'
 import './pb-tooltip'
@@ -13,14 +18,16 @@ function updatedText(then: Date, now: Date): string {
 
 const refreshArc = 'M20 12a8 8 0 1 1-0.5-2.78'
 
-/** The age of the data and the button that reads it again; nothing refreshes by itself. */
+/** The age of the data, the button that reads it again and the menu of the automatic refresh. */
 export class RefreshStatus extends LitElement {
   static override properties = {
     updatedAt: { attribute: false },
     busy: { type: Boolean },
+    interval: { type: Number },
   }
 
   static override styles = css`
+    ${controlStyles}
     ${iconControlStyles}
 
     @layer components {
@@ -34,6 +41,7 @@ export class RefreshStatus extends LitElement {
       .controls {
         display: inline-flex;
         align-items: center;
+        gap: var(--space-2);
       }
 
       .icon-control {
@@ -78,6 +86,26 @@ export class RefreshStatus extends LitElement {
         }
       }
 
+      select {
+        padding-inline: var(--space-1);
+        font-size: var(--type-meta);
+        line-height: var(--line-meta);
+      }
+
+      /* The age, the button and the menu do not fit beside each other on the narrowest screens. */
+      @media (max-width: 23rem) {
+        :host {
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 0;
+        }
+      }
+
+      select:focus-visible {
+        outline: var(--focus-ring);
+        outline-offset: var(--focus-offset);
+      }
+
       time {
         font-size: var(--type-meta);
         line-height: var(--line-meta);
@@ -89,12 +117,14 @@ export class RefreshStatus extends LitElement {
 
   declare updatedAt: Date
   declare busy: boolean
+  declare interval: number
   private timer?: number
 
   constructor() {
     super()
     this.updatedAt = new Date(Number.NaN)
     this.busy = false
+    this.interval = defaultRefreshInterval
   }
 
   override connectedCallback() {
@@ -113,6 +143,13 @@ export class RefreshStatus extends LitElement {
     }
   }
 
+  private chooseInterval(event: Event) {
+    const interval = Number((event.target as HTMLSelectElement).value)
+    this.dispatchEvent(
+      new CustomEvent<number>('interval-change', { detail: interval }),
+    )
+  }
+
   override render() {
     return html`
       <pb-tooltip .description=${describeTime(this.updatedAt)}><time
@@ -127,6 +164,14 @@ export class RefreshStatus extends LitElement {
               <path d="M20 4v5h-5"/>
             </svg>
           </button>
+        </pb-tooltip>
+        <pb-tooltip external-trigger description="Refresh interval">
+        <select aria-label="Refresh interval" @change=${this.chooseInterval}>
+          ${refreshIntervals.map(
+            (value) => html`
+            <option value=${value} ?selected=${value === this.interval}>${refreshIntervalLabel(value)}</option>`,
+          )}
+        </select>
         </pb-tooltip>
       </span>
     `

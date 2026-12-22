@@ -18,6 +18,7 @@ must_not:
   - "Modify reported values before display."
 files:
   - frontend/src/components/pb-refresh-status.ts
+  - frontend/src/refresh-interval.ts
   - frontend/src/reported-attestation.ts
   - frontend/src/scope.ts
   - frontend/src/components/pb-scope-switch.ts

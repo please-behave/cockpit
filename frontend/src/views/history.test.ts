@@ -524,6 +524,32 @@ test('abandons a pending page when the view is removed', async () => {
   expect(observers[0]!.observed.size).toBe(0)
 })
 
+// @verifies REQ-0020.
+test('refreshes by itself at the interval, but not while older runs load', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  page.mockResolvedValueOnce(range(2, 100))
+  const view = await mount()
+  let complete!: (summaries: Summary[]) => void
+  page.mockReturnValueOnce(
+    new Promise<Summary[]>((resolve) => {
+      complete = resolve
+    }),
+  )
+  observers[0]!.reach()
+  await vi.advanceTimersByTimeAsync(300_000)
+  expect(page).toHaveBeenCalledTimes(2)
+
+  complete(range(102, 20))
+  page.mockResolvedValue(range(2, 100))
+  await vi.waitFor(() =>
+    expect(announcement(view)).toBe('All 120 runs loaded.'),
+  )
+  await vi.advanceTimersByTimeAsync(300_000)
+  expect(page).toHaveBeenCalledTimes(3)
+  expect(hrefs(view)).toHaveLength(120)
+  vi.useRealTimers()
+})
+
 // @verifies REQ-0020, REQ-0022.
 test('a refresh prepends entries without re-anchoring the page or dropping loaded rows', async () => {
   page

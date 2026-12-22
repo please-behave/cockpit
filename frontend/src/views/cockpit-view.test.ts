@@ -1,0 +1,198 @@
+import { html } from 'lit'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { repositoryOverview } from '../api/client'
+import { CockpitView } from './cockpit-view'
+
+class ProbeView extends CockpitView<number> {
+  protected override readonly refreshable = true
+
+  protected override async read(signal: AbortSignal) {
+    const { repositories } = await repositoryOverview(signal)
+    return repositories.length
+  }
+
+  protected override heading() {
+    return 'Probe'
+  }
+
+  protected override content(count?: number) {
+    return html`<p id="count">${count}</p>`
+  }
+}
+
+customElements.define('pb-probe-view', ProbeView)
+
+const overview = JSON.stringify({
+  heartbeat: { completed_at: null, stale: true },
+  repositories: [],
+})
+const answer = () => new Response(overview, { status: 200 })
+const fetched = vi.fn<typeof fetch>(async () => answer())
+const minutes = (count: number) => count * 60_000
+
+let visibility: 'visible' | 'hidden'
+
+function setVisibility(state: 'visible' | 'hidden') {
+  visibility = state
+  document.dispatchEvent(new Event('visibilitychange'))
+}
+
+const bypasses = () =>
+  fetched.mock.calls.map(
+    ([, init]) =>
+      new Headers(init?.headers).get('Cache-Control') === 'no-cache',
+  )
+
+/** Waiting with faked timers moves them forward, so the tests keep a second of distance to an interval. */
+async function mount() {
+  const view = new ProbeView()
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector('#count')!.textContent).toBe('0'),
+  )
+  return view
+}
+
+beforeEach(() => {
+  visibility = 'visible'
+  vi.spyOn(document, 'visibilityState', 'get').mockImplementation(
+    () => visibility,
+  )
+  fetched.mockClear()
+  fetched.mockImplementation(async () => answer())
+  vi.stubGlobal('fetch', fetched)
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+})
+
+afterEach(() => {
+  document.body.replaceChildren()
+  localStorage.clear()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+// @verifies REQ-0020.
+test('reads again every 5\u00a0minutes by default and stops when it is removed', async () => {
+  const view = await mount()
+  await vi.advanceTimersByTimeAsync(minutes(5) - 1000)
+  expect(fetched).toHaveBeenCalledTimes(1)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(fetched).toHaveBeenCalledTimes(2)
+  await vi.advanceTimersByTimeAsync(minutes(5))
+  expect(fetched).toHaveBeenCalledTimes(3)
+
+  view.remove()
+  await vi.advanceTimersByTimeAsync(minutes(60))
+  setVisibility('hidden')
+  setVisibility('visible')
+  expect(fetched).toHaveBeenCalledTimes(3)
+})
+
+// @verifies REQ-0020.
+test('reads at the stored interval', async () => {
+  localStorage.setItem('cockpit-refresh-interval', '10000')
+  await mount()
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(fetched).toHaveBeenCalledTimes(2)
+})
+
+// @verifies REQ-0020.
+test.each(['1000', 'often'])(
+  'reads every 5\u00a0minutes with the stored value %s',
+  async (value) => {
+    localStorage.setItem('cockpit-refresh-interval', value)
+    await mount()
+    await vi.advanceTimersByTimeAsync(minutes(5) - 1000)
+    expect(fetched).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(fetched).toHaveBeenCalledTimes(2)
+  },
+)
+
+// @verifies REQ-0020.
+test('keeps the default and a choice of this view when storage fails', async () => {
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('denied')
+  })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('denied')
+  })
+  const view = await mount()
+  await vi.advanceTimersByTimeAsync(minutes(5))
+  expect(fetched).toHaveBeenCalledTimes(2)
+
+  view.setRefreshInterval(10_000)
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(fetched).toHaveBeenCalledTimes(3)
+})
+
+// @verifies REQ-0020.
+test('makes no read while hidden and reads once when it returns after longer than the interval', async () => {
+  await mount()
+  setVisibility('hidden')
+  await vi.advanceTimersByTimeAsync(minutes(17))
+  expect(fetched).toHaveBeenCalledTimes(1)
+
+  setVisibility('visible')
+  expect(fetched).toHaveBeenCalledTimes(2)
+  // The interval starts again with that read.
+  await vi.advanceTimersByTimeAsync(minutes(5) - 1000)
+  expect(fetched).toHaveBeenCalledTimes(2)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(fetched).toHaveBeenCalledTimes(3)
+
+  setVisibility('hidden')
+  await vi.advanceTimersByTimeAsync(minutes(4))
+  setVisibility('visible')
+  expect(fetched).toHaveBeenCalledTimes(3)
+})
+
+// @verifies REQ-0020.
+test('reads on request only with Off, also when the tab returns', async () => {
+  localStorage.setItem('cockpit-refresh-interval', '0')
+  const view = await mount()
+  await vi.advanceTimersByTimeAsync(minutes(60))
+  setVisibility('hidden')
+  await vi.advanceTimersByTimeAsync(minutes(60))
+  setVisibility('visible')
+  expect(fetched).toHaveBeenCalledTimes(1)
+
+  view.refresh()
+  expect(fetched).toHaveBeenCalledTimes(2)
+  await vi.advanceTimersByTimeAsync(minutes(60))
+  expect(fetched).toHaveBeenCalledTimes(2)
+})
+
+// @verifies REQ-0020.
+test('starts no automatic read while a read is running', async () => {
+  await mount()
+  let complete!: (response: Response) => void
+  fetched.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve
+      }),
+  )
+  await vi.advanceTimersByTimeAsync(minutes(5))
+  await vi.advanceTimersByTimeAsync(minutes(10))
+  expect(fetched).toHaveBeenCalledTimes(2)
+
+  complete(answer())
+  await vi.waitFor(async () => {
+    await vi.advanceTimersByTimeAsync(minutes(5))
+    expect(fetched).toHaveBeenCalledTimes(3)
+  })
+})
+
+// @verifies REQ-0020, REQ-0066.
+test('bypasses the server cache for the button only, which restarts the interval', async () => {
+  const view = await mount()
+  await vi.advanceTimersByTimeAsync(minutes(5))
+  await vi.advanceTimersByTimeAsync(minutes(3))
+  view.refresh()
+  await vi.advanceTimersByTimeAsync(minutes(5) - 1000)
+  expect(bypasses()).toEqual([false, false, true])
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(bypasses()).toEqual([false, false, true, false])
+})

@@ -14,7 +14,6 @@ import type { CalendarDate } from '../components/pb-date'
 import type { RelativeTime } from '../components/pb-relative-time'
 import type { StateCounts } from '../components/pb-state-counts'
 import type { StatusPill } from '../components/pb-status-pill'
-import type { RefreshState } from './cockpit-view'
 import {
   dashboardOverviews,
   fixtureTargets,
@@ -822,7 +821,7 @@ function setVisibility(state: 'visible' | 'hidden') {
 }
 
 // @verifies REQ-0020.
-test('reads again only on request and keeps focus and the data of a failed refresh', async () => {
+test('keeps focus on a refresh and the data of a failed one', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   overview.mockResolvedValue(
     repositories(failing('acme/one'), failing('acme/two')),
@@ -835,10 +834,6 @@ test('reads again only on request and keeps focus and the data of a failed refre
   ]
   const [first] = rowLinks()
   first!.focus()
-  await vi.advanceTimersByTimeAsync(3_600_000)
-  setVisibility('hidden')
-  setVisibility('visible')
-  expect(overview).toHaveBeenCalledTimes(1)
 
   overview.mockResolvedValue(
     repositories(failing('acme/one'), entry('acme/two')),
@@ -883,24 +878,6 @@ test('review frames read once and again only on demand', async () => {
     document.documentElement.removeAttribute('data-review-frame')
     vi.unstubAllEnvs()
   }
-})
-
-// @verifies REQ-0020.
-test('removes an interval that an earlier release stored and reports no interval', async () => {
-  localStorage.setItem('cockpit-refresh-interval', '30000')
-  overview.mockResolvedValue(repositories(entry('acme/one')))
-  const states: RefreshState[] = []
-  document.addEventListener('refresh-state', (event) =>
-    states.push((event as CustomEvent<RefreshState>).detail),
-  )
-  await mount()
-  expect(localStorage.getItem('cockpit-refresh-interval')).toBeNull()
-  await vi.waitFor(() => expect(states.length).toBeGreaterThan(0))
-  expect(Object.keys(states.at(-1)!).sort()).toEqual([
-    'busy',
-    'updatedAt',
-    'view',
-  ])
 })
 
 const nextStepsOf = (view: OverviewView) =>

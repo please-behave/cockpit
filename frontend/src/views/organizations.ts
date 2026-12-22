@@ -213,6 +213,11 @@ export class OrganizationsView extends CockpitView<Listing> {
 
   /** The reads of the summaries that go on after the table is shown. */
   private summaryRequest: AbortController | undefined
+  private fillingSummaries = false
+
+  protected override get reading() {
+    return this.fillingSummaries
+  }
 
   protected override get headingVisible() {
     return false
@@ -263,7 +268,11 @@ export class OrganizationsView extends CockpitView<Listing> {
   ) {
     const request = new AbortController()
     this.summaryRequest = request
+    this.fillingSummaries = true
     await readSummaries(organizations, request.signal, found)
+    if (this.summaryRequest === request) {
+      this.fillingSummaries = false
+    }
     if (!request.signal.aborted) {
       this.includeAge(readAge(request.signal))
     }

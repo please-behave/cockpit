@@ -276,6 +276,17 @@ export class CockpitAppShell extends LitElement {
         .lists { grid-column: 1 / -1; }
       }
 
+      /* Reserves the two lines of the refresh status before it is shown, so that the content does not move. */
+      @media (max-width: 23rem) {
+        .toolbar {
+          min-block-size: calc(var(--icon-control-size) + var(--target-min-size));
+        }
+
+        .toolbar.listed {
+          grid-template-rows: auto minmax(calc(var(--icon-control-size) + var(--target-min-size)), auto);
+        }
+      }
+
       .view-controls {
         display: flex;
         align-items: center;
@@ -439,8 +450,9 @@ export class CockpitAppShell extends LitElement {
       return nothing
     }
     return html`
-      <pb-refresh-status .updatedAt=${state.updatedAt} .busy=${state.busy}
-        @refresh=${() => state.view.refresh()}>
+      <pb-refresh-status .updatedAt=${state.updatedAt} .busy=${state.busy} .interval=${state.interval}
+        @refresh=${() => state.view.refresh()}
+        @interval-change=${(event: CustomEvent<number>) => state.view.setRefreshInterval(event.detail)}>
       </pb-refresh-status>
     `
   }

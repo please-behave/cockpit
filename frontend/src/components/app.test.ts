@@ -38,6 +38,7 @@ afterEach(() => {
   document.body.replaceChildren()
   window.history.replaceState(null, '', '/')
   vi.restoreAllMocks()
+  localStorage.clear()
   vi.unstubAllGlobals()
 })
 
@@ -663,7 +664,7 @@ test.each([
 })
 
 // @verifies REQ-0020.
-test('ages the text and never reads by itself', async () => {
+test('ages the text between the reads of the interval', async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
   const { shell } = await mountAt('/')
   await vi.waitFor(() => expect(status(shell)).not.toBeNull())
@@ -674,9 +675,32 @@ test('ages the text and never reads by itself', async () => {
 
   await vi.advanceTimersByTimeAsync(60_000)
   await vi.waitFor(() => expect(text()).toBe('Updated 1\u00a0minute\u00a0ago'))
-  await vi.advanceTimersByTimeAsync(3_600_000)
-  expect(repositoryOverview).toHaveBeenCalledTimes(1)
-  expect(status(shell)!.shadowRoot!.querySelector('select')).toBeNull()
+  await vi.advanceTimersByTimeAsync(240_000)
+  expect(repositoryOverview).toHaveBeenCalledTimes(2)
+  await vi.waitFor(() => expect(text()).toBe('Updated a few seconds ago'))
+})
+
+// @verifies REQ-0020.
+test('applies a chosen interval to the next view and to a reloaded page', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  const { shell } = await mountAt('/')
+  await vi.waitFor(() => expect(status(shell)).not.toBeNull())
+  const select = (of: CockpitAppShell) =>
+    status(of)!.shadowRoot!.querySelector('select')!
+  select(shell).value = '10000'
+  select(shell).dispatchEvent(new Event('change'))
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(repositoryOverview).toHaveBeenCalledTimes(2)
+
+  document.body.replaceChildren()
+  vi.mocked(deployments).mockClear()
+  const reloaded = await mountAt('/deployments')
+  await vi.waitFor(() => expect(status(reloaded.shell)).not.toBeNull())
+  await vi.waitFor(() => expect(select(reloaded.shell).value).toBe('10000'))
+  // The counts of the Evidence tabs read the deployments too, but only once.
+  const reads = vi.mocked(deployments).mock.calls.length
+  await vi.advanceTimersByTimeAsync(10_000)
+  expect(deployments).toHaveBeenCalledTimes(reads + 1)
 })
 
 // @verifies REQ-0020.
@@ -711,6 +735,8 @@ test('the button reads at once and is busy meanwhile', async () => {
     'Updated a few seconds ago',
   )
 
-  await vi.advanceTimersByTimeAsync(3_600_000)
+  await vi.advanceTimersByTimeAsync(299_000)
   expect(repositoryOverview).toHaveBeenCalledTimes(2)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(repositoryOverview).toHaveBeenCalledTimes(3)
 })

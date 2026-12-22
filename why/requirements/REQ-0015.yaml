@@ -64,7 +64,11 @@ description: >-
   row fits the refresh status without adding an empty row. The theme toggle
   and the refresh button share a size, with larger targets for coarse
   pointers. The refresh button uses the page surface as specified in
-  REQ-0020.
+  REQ-0020, and the menu of the refresh interval beside it looks like the
+  other selection menus, with the same visible focus ring.
+  Below 23rem, where the age, the button and the menu do not fit beside each
+  other, the age takes a line above the other two, and every view reserves
+  the height of both lines.
   The current segment uses the page surface and semibold text so it is
   distinguishable beyond color alone. It exposes aria-current="page". Overview
   is current on the overview. Repositories is current on the list, the

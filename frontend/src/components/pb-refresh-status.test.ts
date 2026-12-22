@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { refreshIntervalLabel, refreshIntervals } from '../refresh-interval'
 import { RefreshStatus } from './pb-refresh-status'
 import { describeTime } from './pb-time'
 import type { Tooltip } from './pb-tooltip'
@@ -88,12 +89,22 @@ test('requests a refresh and ignores clicks while busy', async () => {
 })
 
 // @verifies REQ-0020.
-test('offers no interval menu and no interval progress: it refreshes only on request', async () => {
+test('offers the interval as a named menu that shows its value', async () => {
   const status = await mount(new Date())
-  const root = status.shadowRoot!
-  expect(root.querySelector('button')?.getAttribute('aria-label')).toBe(
-    'Refresh',
+  status.interval = 30_000
+  await status.updateComplete
+  const select = status.shadowRoot!.querySelector('select')!
+  expect(select.getAttribute('aria-label')).toBe('Refresh interval')
+  expect(select.selectedOptions[0]!.textContent).toBe('30\u00a0seconds')
+  expect([...select.options].map((option) => option.textContent)).toEqual(
+    refreshIntervals.map(refreshIntervalLabel),
   )
-  expect(root.querySelector('select')).toBeNull()
-  expect(root.querySelector('.arc-progress')).toBeNull()
+
+  const change = vi.fn()
+  status.addEventListener('interval-change', (event) =>
+    change((event as CustomEvent<number>).detail),
+  )
+  select.value = '0'
+  select.dispatchEvent(new Event('change'))
+  expect(change).toHaveBeenCalledWith(0)
 })

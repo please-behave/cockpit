@@ -533,6 +533,10 @@ export class HistoryView extends CockpitView<RunsRead> {
   }
   protected override readonly refreshable = true
 
+  protected override get reading() {
+    return this.loadingMore
+  }
+
   protected override content(read?: RunsRead) {
     this.fields = historyFilters(this.loaded)
     const search = this.search ?? ''
