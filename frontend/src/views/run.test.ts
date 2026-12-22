@@ -208,6 +208,7 @@ test('titles the run by its time and checkpoint and places it under its reposito
   const title = root.querySelector('h1')!.textContent!
   expect(title).toMatch(/^Run of .+ · check · linux <b>x64<\/b>$/u)
   expect(root.querySelector('b')).toBeNull()
+  expect(title).not.toMatch(/\d[ \u202f][AP]M/u)
   const crumbs = root.querySelector<HTMLElement & { crumbs: Crumb[] }>(
     'pb-breadcrumb',
   )!.crumbs

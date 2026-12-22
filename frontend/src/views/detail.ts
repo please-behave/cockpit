@@ -63,6 +63,18 @@ const runTime = new Intl.DateTimeFormat(undefined, {
   timeStyle: 'short',
 })
 
+/** The time a run arrived, which a line break never splits from its day period. */
+function runMoment(date: Date) {
+  return runTime
+    .formatToParts(date)
+    .map(({ value }, index, parts) =>
+      parts[index + 1]?.type === 'dayPeriod'
+        ? value.replace(/\s/u, '\u00a0')
+        : value,
+    )
+    .join('')
+}
+
 function versionKey({
   source,
   path,
@@ -335,7 +347,7 @@ export class DetailView extends CockpitView<Detail> {
     const checkpoint =
       attestation.execution_points.join(', ') || 'no checkpoint'
     const variant = attestation.context ? ` · ${attestation.context}` : ''
-    return `Run of ${runTime.format(new Date(attestation.received_at))} · ${checkpoint}${variant}`
+    return `Run of ${runMoment(new Date(attestation.received_at))} · ${checkpoint}${variant}`
   }
 
   protected override breadcrumb(detail?: Detail) {
