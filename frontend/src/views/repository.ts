@@ -32,6 +32,7 @@ import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-icon'
 import '../components/pb-next-steps'
+import '../components/pb-section-nav'
 import {
   completedRuleSetChips,
   ruleSetListStyles,
@@ -83,9 +84,11 @@ import { repositoryPath, routePatterns } from './router'
 import { statementPath } from './statement-scope'
 import {
   checkpoints,
+  daySectionItems,
   latestRuns,
   type Part,
   part,
+  sectionItems,
   seeAll,
   visibleRows,
 } from './repository-sections'
@@ -237,6 +240,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         max-inline-size: var(--measure-prose);
       }
       .verdict > p { margin: 0; }
+      pb-section-nav { margin-block-start: var(--space-4); }
       #requirements > h3 { margin-block-start: var(--space-3); }
       @media (min-width: 64rem) {
         .headline {
@@ -578,18 +582,18 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       return this.pastDay(data, data.day)
     }
     const { repository } = data
-    return html`${this.verdictPart(data)}<div class="sections">
+    return html`${this.verdictPart(data)}<pb-section-nav .items=${sectionItems(data)}></pb-section-nav><div class="sections">
       <section id="requirements" aria-labelledby="requirements-heading">
-        <h2 id="requirements-heading">Requirements</h2>
+        <h2 id="requirements-heading" tabindex="-1">Requirements</h2>
         ${requirementsSection(data)}
       </section>
       <section id="checks" aria-labelledby="checks-heading">
-        <h2 id="checks-heading">Checks</h2>
+        <h2 id="checks-heading" tabindex="-1">Checks</h2>
         ${localChecksLine(repository, this.localChecks.state)}
         ${this.checksParts(data)}
       </section>
       <section id="delivery" aria-labelledby="delivery-heading">
-        <h2 id="delivery-heading">Delivery</h2>
+        <h2 id="delivery-heading" tabindex="-1">Delivery</h2>
         ${this.deliveryParts(data)}
       </section>
       ${this.historySection(data)}
@@ -686,12 +690,13 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     if (day.repositories === 0) {
       return html`<p class="unresolved">The ledger knows no repository ${this.organization}/${this.name}, or you cannot see it.</p>`
     }
+    const navigation = html`<pb-section-nav .items=${daySectionItems(day)}></pb-section-nav>`
     if (!day.history) {
-      return html`${dayVerdictSection(day)}<div class="sections">${this.historySection(data)}</div>`
+      return html`${dayVerdictSection(day)}${navigation}<div class="sections">${this.historySection(data)}</div>`
     }
-    return html`${dayVerdictSection(day)}<div class="sections">
+    return html`${dayVerdictSection(day)}${navigation}<div class="sections">
       <section id="requirements" aria-labelledby="requirements-heading">
-        <h2 id="requirements-heading">Requirements</h2>
+        <h2 id="requirements-heading" tabindex="-1">Requirements</h2>
         ${dayRequirements(data.repository, day)}
       </section>
       <p id="today-only" class="muted">Checks and delivery are shown for today only.</p>
@@ -699,11 +704,16 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     </div>`
   }
 
+  /** The history reads on its own, so an address naming it opens there once that read ended. */
+  protected override fragmentReady(fragment: string) {
+    return fragment !== 'history' || this.historyState.kind !== 'loading'
+  }
+
   private historySection(data: RepositoryRecords) {
     const state = this.historyState
     const reads = state.kind === 'loaded' ? state.reads : undefined
     return html`<section id="history" aria-labelledby="history-heading">
-      <h2 id="history-heading">History</h2>
+      <h2 id="history-heading" tabindex="-1">History</h2>
       <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
       <p><a data-route class="export" href=${scoped(statementPath({ repository: data.repository }))}>Export for a period</a></p>
       ${

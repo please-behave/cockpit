@@ -30,7 +30,24 @@ description: >-
   show nothing, and the page never claims a file is missing. The cockpit does
   not parse the file. The full name wraps within the available width. The
   verdict, the monitoring line and the definition line of REQ-0042 follow the
-  title.
+  title. Below them and above the first section stands the navigation
+  pb-section-nav of REQ-0015 with one item per section the page shows, in
+  their order, from data the page already holds. Requirements says "N not met"
+  with the unmet rows of Required now (REQ-0048) when there are some, else
+  "N met", the requirements counted as met and not waived, when requirements
+  are in force, and nothing without one. Checks says "N checkpoints" with the
+  number of groups of By checkpoint, and nothing when none reported. Delivery
+  says "latest <version>" with the newest release of the Releases part, and
+  nothing without a release. History has no detail. A past day (REQ-0071)
+  lists only the sections that page shows, without details, and an address
+  that resolves to no repository shows no navigation. The sections have the
+  identifiers requirements, checks, delivery and history. Activating a link
+  writes its fragment into the address with a history entry, keeping the
+  parameters, brings the section to the top of the viewport, below the bar of
+  a past day, without animation when reduced motion is requested, and moves
+  the focus to the section's heading. Back returns to the earlier position. An
+  address with one of the fragments does the same once the section is
+  rendered, for History once its read ended.
   Four sections follow, each with one heading and in this reading order,
   which holds at every width and for assistive technology: Requirements
   answers what this repository must meet, through which class, on which CI

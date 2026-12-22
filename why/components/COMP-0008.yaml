@@ -47,6 +47,8 @@ files:
   - frontend/src/components/pb-fact-strip.ts
   - frontend/src/components/pb-interval-timeline.ts
   - frontend/src/components/pb-next-steps.ts
+  - frontend/src/components/pb-section-nav.ts
+  - frontend/src/components/plain-click.ts
   - frontend/src/components/pb-ranked-bars.ts
   - frontend/src/components/pb-date.ts
   - frontend/src/components/pb-relative-time.ts

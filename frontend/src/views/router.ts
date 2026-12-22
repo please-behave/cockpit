@@ -4,6 +4,7 @@ import {
   replacedEvidenceList,
   replacedReleaseAddress,
 } from './evidence-address'
+import { isPlainClick } from '../components/plain-click'
 import { replacedReportAddress } from './report-address'
 import type {
   AssignmentFilter,
@@ -89,17 +90,6 @@ export type Route =
       query: string
     }
   | { view: 'not-found' }
-
-function isPlainClick(event: MouseEvent): boolean {
-  return (
-    !event.defaultPrevented &&
-    event.button === 0 &&
-    !event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.shiftKey
-  )
-}
 
 /**
  * The page of a repository: its organization and short name; `host` is written only when the
@@ -833,6 +823,17 @@ export class Router {
     const url = new URL(window.location.href)
     url.searchParams.set('version', version)
     window.history.replaceState(window.history.state, '', url)
+    this.pop()
+  }
+
+  /** Writes the section of the page into the address, with a history entry to return from. */
+  openSection(section: string) {
+    const url = new URL(window.location.href)
+    url.hash = section
+    if (url.href === window.location.href) {
+      return
+    }
+    window.history.pushState(newEntry(), '', url)
     this.pop()
   }
 

@@ -1,4 +1,4 @@
-// @verifies REQ-0030, REQ-0033, REQ-0042, REQ-0048.
+// @verifies REQ-0030, REQ-0033, REQ-0042, REQ-0048, REQ-0071.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   readOnlyRepository,
@@ -22,6 +22,7 @@ import type { CalendarDate } from '../components/pb-date'
 import type { Tooltip } from '../components/pb-tooltip'
 import type { DataTable } from '../components/pb-data-table'
 import type { RelativeTime } from '../components/pb-relative-time'
+import type { SectionNav } from '../components/pb-section-nav'
 import {
   ruleSetChipStyles,
   type RuleSetChip,
@@ -132,7 +133,9 @@ async function open(
   const view = app.shadowRoot!.querySelector('pb-repository')!
   await vi.waitFor(() =>
     expect(
-      view.shadowRoot!.querySelector('#delivery :is(pb-data-table, p.muted)'),
+      view.shadowRoot!.querySelector(
+        '#delivery :is(pb-data-table, p.muted), #today-only',
+      ),
     ).not.toBeNull(),
   )
   return { app, root: view.shadowRoot!, fetch }
@@ -2050,3 +2053,173 @@ test('shows and reads no local checks for an archived repository', async () => {
   expect(localChecksLine(root)).toBeNull()
   expect(fetch.mock.calls.some(([target]) => isCoverage(target))).toBe(false)
 })
+
+const navigation = (root: ShadowRoot) =>
+  root.querySelector<SectionNav>('pb-section-nav')!
+
+async function navigationLinks(root: ShadowRoot) {
+  await navigation(root).updateComplete
+  return [...navigation(root).shadowRoot!.querySelectorAll('a')]
+}
+
+const linkTexts = async (root: ShadowRoot) =>
+  (await navigationLinks(root)).map((link) =>
+    link.textContent!.replace(/\s+/gu, ' ').trim(),
+  )
+
+/** Answers the reads of the navigation's details with the given records. */
+function detailReads(records: {
+  sets?: RequiredSet[]
+  points?: Partial<PointSummary>[]
+  releases?: { version: string }[]
+}) {
+  const [release] = respond(
+    `/v1/releases?${new URLSearchParams({ repository })}`,
+  )!.body as object[]
+  const answers = [
+    [
+      '/v1/repositories/policy?',
+      records.sets && { sets: records.sets, latest_check: null },
+    ],
+    [newestPath(repository), records.points],
+    [
+      '/v1/releases?',
+      records.releases?.map((entry) => ({ ...release, ...entry })),
+    ],
+  ] as const
+  return async (target: string) => {
+    const body = answers.find(
+      ([path, value]) => value && target.startsWith(path),
+    )?.[1]
+    return body ? Response.json(body) : undefined
+  }
+}
+
+test('shows four links between the verdict and the sections with the numbers the sections show', async () => {
+  const { root } = await open(repositoryPath(repository))
+  const links = await navigationLinks(root)
+  expect(links.map((link) => link.getAttribute('href'))).toEqual([
+    '#requirements',
+    '#checks',
+    '#delivery',
+    '#history',
+  ])
+  expect(navigation(root).previousElementSibling?.className).toBe('verdict')
+  expect(navigation(root).nextElementSibling?.className).toBe('sections')
+  const groups = overviewGroups(overviewTable(root)).length
+  const [newest] = respond(
+    `/v1/releases?${new URLSearchParams({ repository })}`,
+  )!.body as { version: string }[]
+  const texts = await linkTexts(root)
+  expect(texts[1]).toBe(`Checks · ${groups} checkpoints`)
+  expect(texts[2]).toBe(`Delivery · latest ${newest!.version}`)
+  expect(texts[3]).toBe('History')
+})
+
+test('counts the unmet rows of Required now, else the met requirements', async () => {
+  const required: RequiredSet = {
+    set: { source: 'github.com/acme/rules', path: 'baseline', id: 'baseline' },
+    minimum: {
+      version: '1.0',
+      date: '2026-01-01',
+      policy: {
+        source: 'github.com/acme/policies',
+        path: '.',
+        ref: 'refs/heads/main',
+        version: '1',
+      },
+      assignment: 0,
+    },
+    announced: [],
+    bound_version: '1.0',
+    outcome: 'met',
+    since: '2026-01-01',
+    waiver: null,
+    non_passing_members: [],
+  }
+  const met = { ...required, outcome: 'met' as const, waiver: null }
+  const missing = { ...required, outcome: 'missing' as const, waiver: null }
+  for (const [given, expected] of [
+    [[met, missing, missing], 'Requirements · 2 not met'],
+    [[met], 'Requirements · 1 met'],
+    [[{ ...required, minimum: null }], 'Requirements'],
+    [[], 'Requirements'],
+  ] as const) {
+    const { root } = await open(
+      repositoryPath(repository),
+      undefined,
+      undefined,
+      detailReads({ sets: [...given] }),
+    )
+    expect((await linkTexts(root))[0]).toBe(expected)
+    document.body.replaceChildren()
+  }
+})
+
+test('leaves out the details of Checks and Delivery without records', async () => {
+  const none = await open(
+    repositoryPath(repository),
+    undefined,
+    undefined,
+    detailReads({ points: [], releases: [] }),
+  )
+  expect((await linkTexts(none.root)).slice(1)).toEqual([
+    'Checks',
+    'Delivery',
+    'History',
+  ])
+  document.body.replaceChildren()
+  const [point] = respond(newestPath(repository))!.body as PointSummary[]
+  const one = await open(
+    repositoryPath(repository),
+    undefined,
+    undefined,
+    detailReads({ points: [point!] }),
+  )
+  expect((await linkTexts(one.root))[1]).toBe('Checks · 1 checkpoint')
+})
+
+test('lists only the sections of a past day, without details', async () => {
+  const { root } = await open(
+    `${repositoryPath(repository)}?on=${periodRange(30, todayUtc()).from}`,
+  )
+  expect(await linkTexts(root)).toEqual(['Requirements', 'History'])
+})
+
+test('shows no navigation for an address that resolves to no repository', async () => {
+  const root = await openUnresolved('/repositories/acme/nothing-here', [])
+  expect(root.querySelector('pb-section-nav')).toBeNull()
+})
+
+const heading = (root: ShadowRoot, section: string) =>
+  root.getElementById(`${section}-heading`)
+
+test('writes the fragment of a chosen section, scrolls to it and focuses its heading', async () => {
+  const scrolled: Element[] = []
+  Element.prototype.scrollIntoView = function scrollIntoView() {
+    scrolled.push(this)
+  }
+  const address = `${repositoryPath(repository)}?period=90`
+  const { root } = await open(address)
+  const before = window.history.state
+  const delivery = (await navigationLinks(root))[2]!
+  delivery.click()
+  await vi.waitFor(() =>
+    expect(root.activeElement).toBe(heading(root, 'delivery')),
+  )
+  expect(window.location.pathname + window.location.search).toBe(address)
+  expect(window.location.hash).toBe('#delivery')
+  expect(window.history.state).not.toEqual(before)
+  expect(scrolled).toContain(root.getElementById('delivery'))
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+})
+
+test.each(['requirements', 'checks', 'delivery', 'history'])(
+  'opens an address with #%s at that section with its heading focused',
+  async (section) => {
+    const { root } = await open(`${repositoryPath(repository)}#${section}`)
+    await vi.waitFor(() =>
+      expect(root.activeElement).toBe(heading(root, section)),
+    )
+  },
+)

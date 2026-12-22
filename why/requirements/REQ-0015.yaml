@@ -100,7 +100,13 @@ description: >-
   metadata text; a widget without them looks the same. Tables and
   widget views use a wider measure than detail views, and prose has a bounded
   line length. Shared section headings retain their native heading levels and
-  support an optional count and keyboard-accessible link. Shared key-value lists
+  support an optional count and keyboard-accessible link. The shared component
+  pb-section-nav is the navigation within a page: a nav landmark named
+  "Sections of this page" with one link per item to the fragment of its
+  section. An item has a label and an optional detail in muted text after it,
+  as in "Requirements · 2 not met". The links wrap onto further lines at narrow
+  widths, keep the minimum target size and have visible keyboard focus, and the
+  navigation is not sticky. Shared key-value lists
   expose native term and description pairs and reflow to fit the available width.
   Fine pointers use compact density and coarse pointers use
   comfortable density. Metadata is at least 0.75rem. Controls and standalone

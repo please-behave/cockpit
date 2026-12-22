@@ -54,7 +54,16 @@ const settleTime = 2000
  * after the view itself, until the viewer scrolls or types or the content has had time to settle.
  */
 function keepInView(view: HTMLElement, target: Element) {
-  const show = () => target.scrollIntoView?.({ block: 'start' })
+  const show = () => {
+    target.scrollIntoView?.({ block: 'start' })
+    // The bar that names a past day stays at the top and would cover the target.
+    const bar =
+      view.shadowRoot?.querySelector<HTMLElement>('pb-as-of')?.offsetHeight ?? 0
+    const top = target.getBoundingClientRect().top
+    if (top < bar) {
+      window.scrollBy?.(0, top - bar)
+    }
+  }
   show()
   if (typeof ResizeObserver === 'undefined') {
     return
@@ -106,7 +115,7 @@ export abstract class CockpitView<T = never> extends LitElement {
         outline-offset: var(--focus-offset);
       }
 
-      h1:focus:not([data-keyboard]) { outline: none; }
+      :is(h1, h2):focus:not([data-keyboard]) { outline: none; }
     }
 
     @layer utilities {
@@ -143,6 +152,11 @@ export abstract class CockpitView<T = never> extends LitElement {
   private announced: { updatedAt: Date; busy: boolean } | undefined
   private shownFragment: string | undefined
 
+  constructor() {
+    super()
+    this.addEventListener('section-open', this.followSection)
+  }
+
   /** Top-level views hide the headline visually; it stays exposed and focusable. */
   protected get headingVisible(): boolean {
     return true
@@ -157,6 +171,10 @@ export abstract class CockpitView<T = never> extends LitElement {
   /** The object hierarchy above the page, shown above its title. */
   protected breadcrumb?(data?: T): TemplateResult | typeof nothing
   protected abstract content(data?: T): TemplateResult
+  /** Whether the entry of a fragment of the address has its content, so that the view can open at it. */
+  protected fragmentReady(_fragment: string): boolean {
+    return true
+  }
   protected read?(signal: AbortSignal, refresh: boolean): Promise<T>
 
   override connectedCallback() {
@@ -289,12 +307,13 @@ export abstract class CockpitView<T = never> extends LitElement {
    * The content is in a shadow tree, where the browser does not find the fragment of the address on
    * its own: the view scrolls to it once, as soon as a render holds it.
    */
-  private showFragment() {
+  private showFragment(activated = false) {
     const fragment = decodeURIComponent(window.location.hash.slice(1))
     if (
       !fragment ||
       this.followsFragment ||
-      this.shownFragment === window.location.href
+      this.shownFragment === window.location.href ||
+      !(activated || this.fragmentReady(fragment))
     ) {
       return
     }
@@ -304,7 +323,19 @@ export abstract class CockpitView<T = never> extends LitElement {
     if (target) {
       this.shownFragment = window.location.href
       keepInView(this, target)
+      const heading = target.querySelector<HTMLElement>(':scope > h2[tabindex]')
+      if (heading) {
+        this.focusOn(heading)
+      }
     }
+  }
+
+  /** A link of the section navigation; the address names the section once the event has passed. */
+  private readonly followSection = () => {
+    queueMicrotask(() => {
+      this.shownFragment = undefined
+      this.showFragment(true)
+    })
   }
 
   private announceRefresh() {
@@ -335,8 +366,14 @@ export abstract class CockpitView<T = never> extends LitElement {
 
   private focusHeading() {
     const heading = this.renderRoot.querySelector('h1')
-    heading?.toggleAttribute('data-keyboard', keyboardNavigation)
-    heading?.focus({ preventScroll: true })
+    if (heading) {
+      this.focusOn(heading)
+    }
+  }
+
+  private focusOn(heading: HTMLElement) {
+    heading.toggleAttribute('data-keyboard', keyboardNavigation)
+    heading.focus({ preventScroll: true })
   }
 
   private retry() {

@@ -169,6 +169,10 @@ export class CockpitApp extends LitElement {
     this.router.changeScope(event.detail)
   }
 
+  private openSection(event: CustomEvent<string>) {
+    this.router.openSection(event.detail)
+  }
+
   private replaceRoute(event: CustomEvent<string>) {
     this.router.replace(event.detail)
   }
@@ -202,7 +206,8 @@ export class CockpitApp extends LitElement {
     }
     return html`
       <pb-app-shell .currentView=${route.view} @filter-change=${this.changeFilters}
-        @route-replace=${this.replaceRoute} @scope-change=${this.changeScope}>
+        @route-replace=${this.replaceRoute} @scope-change=${this.changeScope}
+        @section-open=${this.openSection}>
         ${keyed(key, this.restored ?? this.view(route))}
       </pb-app-shell>
     `

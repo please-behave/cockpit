@@ -1,6 +1,12 @@
 import { html, nothing } from 'lit'
 import { runPath } from './evidence-address'
-import type { PointSummary, Summary } from '../api/client'
+import type {
+  PointInTimeReport,
+  PointSummary,
+  ReleaseSummary,
+  RepositoryPolicy,
+  Summary,
+} from '../api/client'
 import type {
   DataTableColumn,
   DataTableGroup,
@@ -9,6 +15,9 @@ import '../components/pb-data-table'
 import '../components/pb-relative-time'
 import '../components/pb-status-pill'
 import '../components/pb-commit-link'
+import type { SectionItem } from '../components/pb-section-nav'
+import { countLabel } from './report-format'
+import { requiredNow, unmet } from './repository-policy'
 import { attestationCommit, reportedSender } from '../reported-attestation'
 import { scoped } from '../scope'
 
@@ -224,4 +233,60 @@ export function latestRuns(recent: Summary[], repository: string) {
             : nothing
         }`
     : undefined
+}
+
+/** What the sections of the page show, for the details of its navigation. */
+export interface SectionData {
+  policy: RepositoryPolicy
+  points: PointSummary[]
+  releases: ReleaseSummary[]
+}
+
+function requirementsDetail({ sets }: RepositoryPolicy) {
+  const inForce = requiredNow(sets)
+  if (inForce.length === 0) {
+    return
+  }
+  const open = unmet(sets).length
+  return open > 0
+    ? `${open} not met`
+    : `${inForce.filter((entry) => entry.waiver === null).length} met`
+}
+
+export function sectionItems({
+  policy,
+  points,
+  releases,
+}: SectionData): SectionItem[] {
+  const groups = new Set(points.map((point) => point.execution_point)).size
+  const newest = releases[0]
+  return [
+    {
+      label: 'Requirements',
+      section: 'requirements',
+      detail: requirementsDetail(policy),
+    },
+    {
+      label: 'Checks',
+      section: 'checks',
+      detail:
+        groups > 0
+          ? countLabel(groups, 'checkpoint', 'checkpoints')
+          : undefined,
+    },
+    {
+      label: 'Delivery',
+      section: 'delivery',
+      detail: newest ? `latest ${newest.version}` : undefined,
+    },
+    { label: 'History', section: 'history' },
+  ]
+}
+
+/** The sections of a past day, without details. */
+export function daySectionItems({ history }: PointInTimeReport): SectionItem[] {
+  return [
+    ...(history ? [{ label: 'Requirements', section: 'requirements' }] : []),
+    { label: 'History', section: 'history' },
+  ]
 }
