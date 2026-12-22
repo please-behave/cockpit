@@ -361,12 +361,13 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
   private unitSection(
     organization: string | undefined,
     entries: readonly RepositoryOverviewEntry[],
+    all: readonly RepositoryOverviewEntry[],
   ) {
     if (
       organization === undefined &&
       new Set(entries.map(organizationOf)).size > 1
     ) {
-      return organizationsSection(entries, this.trendRead.state)
+      return organizationsSection(entries, all, this.trendRead.state)
     }
     return classesSection(organization, this.classes.state, this.classes.retry)
   }
@@ -516,7 +517,7 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
         .state=${this.trendRead.state} .retry=${this.trendRead.retry}
         @period-select=${this.choosePeriod} @trend-select=${this.chooseTrend}></pb-overview-trend>
       <p><a data-route class="export" href=${scoped(statementPath())}>Export for a period</a></p>
-      ${this.unitSection(scope.org, inScopeEntries)}
+      ${this.unitSection(scope.org, inScopeEntries, data.repositories)}
       ${localChecksSection(
         selection && 'query' in selection ? selection.query : undefined,
         this.period,

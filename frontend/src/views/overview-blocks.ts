@@ -16,6 +16,7 @@ import '../components/pb-data-table'
 import type { StateHistory } from '../components/pb-state-counts'
 import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-error-state'
+import '../components/pb-sparkline'
 import type { ReadState } from '../keyed-read'
 import { counted } from '../line-breaks'
 import type { PeriodDays } from '../period'
@@ -41,6 +42,7 @@ import {
   repositoryListPath,
   repositoryOwner,
   localChecksPath,
+  policiesPath,
   routePatterns,
 } from './router'
 
@@ -80,7 +82,7 @@ function difference(
   if (now === before) {
     return html`unchanged since ${than}`
   }
-  return html`${Math.abs(now - before)} ${now > before ? 'more' : 'fewer'} than ${
+  return html`${counted(Math.abs(now - before), now > before ? 'more' : 'fewer')} than ${
     typeof than === 'string' ? than : html`on ${than}`
   }`
 }
@@ -112,7 +114,7 @@ export function verdictChange(state: ReadState<TrendRead>) {
   return html` ${counted(now, now === 1 ? 'requirement not met' : 'requirements not met')}, ${difference(now, before, 'a week ago')}.`
 }
 
-/** A sparkline of a state card covers at most this many days, whatever the period of the trend. */
+/** A sparkline covers at most this many days, whatever the period of the trend. */
 const sparklineDays = 30
 
 const stateFields = {
@@ -240,7 +242,7 @@ const stateColumn = (
   state: CountedState,
 ): DataTableColumn<OrganizationRow> => ({
   label: repositoryStateLabels[state],
-  share: 14,
+  share: 11,
   compare: (left, right) => left.counts[state] - right.counts[state],
   ...(state === 'to-fix' ? { sorted: 'descending' as const } : {}),
 })
@@ -248,18 +250,28 @@ const stateColumn = (
 const organizationColumns: DataTableColumn<OrganizationRow>[] = [
   {
     label: 'Organization',
-    share: 32,
+    share: 22,
     compare: (left, right) => compareText(left.name, right.name),
   },
   ...countedStates.map(stateColumn),
   {
     label: 'Requirements not met',
-    share: 26,
+    share: 27,
+    overflow: 'wrap',
     compare: (left, right) => (left.notMet ?? -1) - (right.notMet ?? -1),
+  },
+  {
+    label: 'Policies',
+    share: 18,
+    overflow: 'wrap',
+    compare: (left, right) => compareText(left.name, right.name),
   },
 ]
 
-/** The requirements not met of an organization today and a week before, summed over its owners. */
+/**
+ * The requirements not met of an organization, summed over its owners: today, a week before and per
+ * day of the sparkline, without a value on a day before the history of the organization.
+ */
 function organizationNotMet(data: ComplianceReport, name: string) {
   const owners = data.owners.filter((owner) => owner.owner === name)
   if (owners.length === 0) {
@@ -270,19 +282,45 @@ function organizationNotMet(data: ComplianceReport, name: string) {
       const day = owner.days.at(offset)
       return total + (day ? notMet(day) : 0)
     }, 0)
+  const days = data.days.slice(-sparklineDays)
+  const [since] = owners
+    .flatMap(({ recorded_since }) => recorded_since ?? [])
+    .sort()
   return {
     now: sum(-1),
     before: comparedDays(data) ? sum(-1 - changeDays) : undefined,
+    start: days[0]?.date ?? '',
+    end: days.at(-1)?.date ?? '',
+    values: days.map(({ date }, index) =>
+      since === undefined || date < since ? null : sum(index - days.length),
+    ),
   }
 }
 
-function notMetCell(change: ReturnType<typeof organizationNotMet>) {
+function notMetCell(
+  name: string,
+  change: ReturnType<typeof organizationNotMet>,
+) {
   if (change === undefined) {
     return 'No history'
   }
-  return change.before === undefined
-    ? String(change.now)
-    : html`${change.now}, ${difference(change.now, change.before, 'a week ago')}`
+  const text =
+    change.before === undefined
+      ? String(change.now)
+      : html`${change.now}, ${difference(change.now, change.before, 'a week ago')}`
+  return html`<div class="trended"><span>${text}</span><pb-sparkline tone="failed"
+    .label=${`Requirements not met of ${name}`} .start=${change.start} .end=${change.end}
+    .values=${change.values}></pb-sparkline></div>`
+}
+
+/** One link to the Policies page per host on which the organization has an owner. */
+function policiesCell(name: string, owners: readonly PolicyOwner[]) {
+  const several = owners.length > 1
+  return html`${owners.map((owner, index) => {
+    const label = several ? `Policies (${owner.host})` : 'Policies'
+    return html`${index > 0 ? ' ' : nothing}<a data-route href=${scoped(policiesPath(owner, several))}
+      aria-label=${`${label} of ${name}`}>${label}</a>`
+  })}`
 }
 
 function countCell(organization: string, state: CountedState, count: number) {
@@ -293,9 +331,13 @@ function countCell(organization: string, state: CountedState, count: number) {
       )}>${count}</a>`
 }
 
-/** One row per organization of the scope, with its states and its requirements not met. */
+/**
+ * One row per organization of the scope, with its states, its requirements not met and its Policies
+ * pages, which follow from all entries so that a scope never hides a second host.
+ */
 export function organizationsSection(
   entries: readonly RepositoryOverviewEntry[],
+  all: readonly RepositoryOverviewEntry[],
   trend: ReadState<TrendRead>,
 ) {
   const byOrganization = Map.groupBy(entries, (entry) => organizationOf(entry))
@@ -313,7 +355,8 @@ export function organizationsSection(
           `${routePatterns.overview}?${new URLSearchParams({ org: name })}`,
         )}>${name}</a>`,
         ...countedStates.map((state) => countCell(name, state, counts[state])),
-        trend.kind === 'loaded' ? notMetCell(change) : '…',
+        trend.kind === 'loaded' ? notMetCell(name, change) : '…',
+        policiesCell(name, organizationOwners(all, name)),
       ],
     }
   })

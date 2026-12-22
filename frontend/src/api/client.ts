@@ -1001,7 +1001,12 @@ export interface ComplianceReport {
   /** The first day recorded for the repositories in scope, or null when nothing is recorded. */
   recorded_since?: string | null
   days: ReportDay[]
-  owners: (PolicyOwner & { repositories: number; days: ReportDay[] })[]
+  owners: (PolicyOwner & {
+    repositories: number
+    /** The first day recorded for the owner's repositories in scope. */
+    recorded_since?: string | null
+    days: ReportDay[]
+  })[]
 }
 
 export interface Violation {

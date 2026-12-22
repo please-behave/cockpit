@@ -27,7 +27,11 @@ import type { DayState, StateChangesReport } from '../api/report-types'
 import type { ReadState } from '../keyed-read'
 import { repositoryState, stateCounts } from '../repository-state'
 import { organizationOf } from '../scope'
-import { changesSection, verdictChange } from './overview-blocks'
+import {
+  changesSection,
+  organizationsSection,
+  verdictChange,
+} from './overview-blocks'
 import { OverviewView } from './overview'
 import type { TrendRead } from './overview-trend'
 import { classValue, repositoryListPath, routeFor } from './router'
@@ -685,8 +689,8 @@ test('lists every organization of the scope with its states linked to its list, 
   expect(acme.querySelector('th a')!.getAttribute('href')).toMatch(
     /^\/overview\?org=acme/u,
   )
-  const links = [...acme.querySelectorAll('td a')].map((link) =>
-    link.getAttribute('href'),
+  const links = [...acme.querySelectorAll('td:not(:last-child) a')].map(
+    (link) => link.getAttribute('href'),
   )
   expect(links).toEqual(
     (['in-order', 'to-fix', 'not-checked'] as const)
@@ -699,10 +703,166 @@ test('lists every organization of the scope with its states linked to its list, 
     true,
   )
   await vi.waitFor(() =>
-    expect(text(acme.querySelector('td:last-child'))).toMatch(
+    expect(text(acme.querySelector('td:nth-last-child(2)'))).toMatch(
       /^\d+, (unchanged since|\d+ (more|fewer) than) a week ago$/u,
     ),
   )
+})
+
+async function organizationCells(view: OverviewView) {
+  const table = section(view, 'organizations')!.querySelector<DataTable>(
+    'pb-data-table',
+  )!
+  return Promise.all(
+    (await rowsOf(table)).map(async (row) => {
+      const line = row.querySelector<Sparkline>('pb-sparkline')
+      await line?.updateComplete
+      return {
+        name: text(row.querySelector('th'))!,
+        number: text(row.querySelector('.trended > span'))?.split(',')[0],
+        line,
+        label: line?.shadowRoot
+          ?.querySelector('svg')
+          ?.getAttribute('aria-label'),
+        links: [...row.querySelectorAll('td:last-child a')].map((link) => ({
+          text: text(link),
+          name: link.getAttribute('aria-label'),
+          href: link.getAttribute('href')!,
+        })),
+      }
+    }),
+  )
+}
+
+async function mountSeveralHosts() {
+  const preview = 'overview-hosts'
+  const data = dashboardOverviews[preview]!
+  vi.mocked(repositoryOverview).mockResolvedValue(data)
+  vi.mocked(report).mockImplementation(async (kind, query) => {
+    const params = new URLSearchParams(query)
+    params.set('preview', preview)
+    return fixtureReport(kind, params) as never
+  })
+  const view = await mount('/overview?mine=0')
+  await vi.waitFor(async () =>
+    expect(
+      (await organizationCells(view)).some(({ label }) => label),
+    ).toBeTruthy(),
+  )
+  const params = new URLSearchParams(
+    vi.mocked(report).mock.calls.find(([kind]) => kind === 'compliance')![1],
+  )
+  params.set('preview', preview)
+  return {
+    view,
+    report: fixtureReport('compliance', params) as ComplianceReport,
+  }
+}
+
+// @verifies REQ-0019.
+test('draws the requirements not met per day of each organization, none for a young history', async () => {
+  const { view, report: data } = await mountSeveralHosts()
+  const shown = await organizationCells(view)
+  let young = 0
+  for (const { name, number, line, label } of shown) {
+    const owners = data.owners.filter(({ owner }) => owner === name)
+    const [since] = owners.flatMap((owner) => owner.recorded_since ?? []).sort()
+    const values = data.days.slice(-30).map(({ date }, index) =>
+      date < since!
+        ? null
+        : owners.reduce((total, owner) => {
+            const { outcomes } = owner.days.slice(-30)[index]!
+            return (
+              total + outcomes.outdated + outcomes.failing + outcomes.missing
+            )
+          }, 0),
+    )
+    expect(line!.values).toEqual(values)
+    expect(String(values.at(-1))).toBe(number)
+    if (values.filter((value) => value !== null).length < 7) {
+      young += 1
+      expect(label).toBeUndefined()
+    } else {
+      expect(label).toMatch(
+        new RegExp(`^Requirements not met of ${name}, \\d+ days: `, 'u'),
+      )
+    }
+  }
+  expect(young).toBeGreaterThan(0)
+})
+
+// @verifies REQ-0019.
+test('sums the sparkline over the owners of an organization from the earliest of their histories', () => {
+  const days = Array.from({ length: 8 }, (_, index) => daysBefore(7 - index))
+  const owner = (host: string, since: number, notMet: number) => ({
+    platform: 'github',
+    host,
+    owner: 'acme',
+    repositories: 1,
+    recorded_since: daysBefore(since),
+    days: days.map((date) => day(date, { notMet })),
+  })
+  const entry = overview.repositories.find(
+    (candidate) => organizationOf(candidate) === 'acme',
+  )!
+  const container = document.createElement('div')
+  render(
+    organizationsSection([entry], [entry], {
+      kind: 'loaded',
+      value: {
+        report: {
+          repositories: 2,
+          recorded_since: daysBefore(6),
+          days: days.map((date) => day(date, {})),
+          owners: [
+            owner('github.com', 3, 2),
+            owner('github.example.com', 6, 5),
+          ],
+        },
+        from: days[0]!,
+        to: today(),
+      },
+    }),
+    container,
+  )
+  const [row] = container.querySelector<DataTable>('pb-data-table')!.rows
+  render(html`${row!.cells[4]}`, container)
+  expect(container.querySelector<Sparkline>('pb-sparkline')!.values).toEqual([
+    null,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+    7,
+  ])
+})
+
+// @verifies REQ-0019.
+test('links each organization to its Policies page, once per host', async () => {
+  const { view } = await mountSeveralHosts()
+  const shown = await organizationCells(view)
+  const acme = shown.find(({ name }) => name === 'acme')!
+  expect(acme.links.map((link) => [link.text, link.name])).toEqual([
+    ['Policies (github.com)', 'Policies (github.com) of acme'],
+    ['Policies (github.example.com)', 'Policies (github.example.com) of acme'],
+  ])
+  expect(
+    acme.links.map(({ href }) =>
+      new URL(href, 'http://cockpit').searchParams.get('host'),
+    ),
+  ).toEqual(['github.com', 'github.example.com'])
+  for (const { name, links } of shown) {
+    if (name !== 'acme') {
+      expect(links.map((link) => [link.text, link.name])).toEqual([
+        ['Policies', `Policies of ${name}`],
+      ])
+    }
+    for (const { href } of links) {
+      expect(routeFor(href).view).toBe('policies')
+    }
+  }
 })
 
 // @verifies REQ-0019.

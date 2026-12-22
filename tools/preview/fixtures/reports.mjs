@@ -357,6 +357,7 @@ function complianceReport(scope, period) {
     owners: [...owners.values()].map(({ owner, repositories }) => ({
       ...owner,
       repositories: repositories.length,
+      recorded_since: recordedSince(repositories),
       days: dates.map((date) => scopeDay(date, repositories, scope)),
     })),
   }

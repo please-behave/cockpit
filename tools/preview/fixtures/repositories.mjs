@@ -582,6 +582,17 @@ export const dashboardOverviews = {
       viewer_administers_owner: false,
     })),
   },
+  // One organization on two hosts beside one whose history is young, for the Organizations table.
+  'overview-hosts': {
+    ...repositoryOverview,
+    repositories: [
+      ...repositoryOverview.repositories,
+      repositoryEntry(
+        ['github.example.com/acme/service', 'current', 'PASS'],
+        repositoryFixtures.length,
+      ),
+    ],
+  },
   'coming-up': {
     ...repositoryOverview,
     repositories: [

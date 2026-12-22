@@ -167,6 +167,16 @@ export class DataTable<
 
       .plain { white-space: pre-wrap; }
 
+      /* A value with its sparkline after it, below it where the cell is narrow. */
+      .trended {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: var(--space-2);
+      }
+
+      .trended > pb-sparkline { flex: 1 1 6rem; }
+
       thead th { overflow: visible; }
 
       .header-label {

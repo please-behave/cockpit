@@ -176,10 +176,10 @@ const cases = [
   ],
   [
     'Overview (several organizations)',
-    '/overview?mine=0',
+    '/overview?mine=0&preview=overview-hosts',
     'pb-overview',
     'pb-data-table[name="overview-organizations"], .change-list',
-    'What changed in the last week, one row per organization with its states and requirements not met, and the local checks sentence',
+    'What changed in the last week, one row per organization with its states, its requirements not met with a sparkline and its Policies links, and the local checks sentence',
   ],
   [
     'Overview (one organization)',

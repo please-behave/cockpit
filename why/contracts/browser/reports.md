@@ -71,7 +71,8 @@ Every response but the releases and Rule Set versions reads states in `repositor
 viewer can see, and the compliance, violation, exemption and rule
 effectiveness reports state in `recorded_since` the first day recorded for
 them, for rule effectiveness the earliest first run of a rule in them, null
-when nothing is recorded. A scope the viewer cannot see, including an unknown one,
+when nothing is recorded. The compliance report states it also for each entry
+of `owners`, over that owner's repositories in scope. A scope the viewer cannot see, including an unknown one,
 returns `0` and empty results. Violations and exemptions are not paged;
 rankings hold at most 100 entries and state their total. Notes, reasons and
 names are untrusted text and are escaped when displayed.
