@@ -38,7 +38,18 @@ const leadingNumber = /^\d+(?:\.\d+)*/u
 export function wrappingVersionedMarkup(
   name: string,
   version: string,
-): TemplateResult {
+): TemplateResult
+export function wrappingVersionedMarkup(
+  name: string,
+  version?: string,
+): TemplateResult | string
+export function wrappingVersionedMarkup(
+  name: string,
+  version?: string,
+): TemplateResult | string {
+  if (!version) {
+    return name
+  }
   const number = leadingNumber.exec(version)?.[0] ?? ''
   return html`${name}${noBreakSpace}<span class="nowrap">·${noBreakSpace}${number}</span>${version.slice(number.length)}`
 }

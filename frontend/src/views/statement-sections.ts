@@ -15,7 +15,7 @@ import '../components/pb-data-table'
 import { reportDateMarkup } from '../components/pb-date'
 import { shortName } from '../components/pb-short-name'
 import { repositoryReference } from '../components/repository-reference'
-import { counted, keepTogether, versioned } from '../line-breaks'
+import { counted, keepTogether, wrappingVersionedMarkup } from '../line-breaks'
 import {
   type RepositoryState,
   repositoryStateLabels,
@@ -51,7 +51,7 @@ const stateFields: [RepositoryState, keyof NonNullable<ReportDay['states']>][] =
   ]
 
 const setLink = (set: RuleIdentity, version?: string) =>
-  html`<a data-route href=${scoped(ruleSetPath(set))}>${versioned(set.id, version)}</a>`
+  html`<a data-route href=${scoped(ruleSetPath(set))}>${wrappingVersionedMarkup(set.id, version)}</a>`
 
 type StatedDay = ReportDay & { states: NonNullable<ReportDay['states']> }
 

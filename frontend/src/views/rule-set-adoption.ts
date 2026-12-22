@@ -8,8 +8,7 @@ import type {
   RuleSetCompliance,
 } from '../api/client'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
-import { versionedName } from '../components/pb-rule-set-chip'
-import { counted } from '../line-breaks'
+import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { scoped } from '../scope'
 import type { OwnerPolicies } from './overview-blocks'
 import { policyRepository } from './policy-source'
@@ -291,7 +290,7 @@ function blockedCell(
   const { member, repositories } = blocker
   const name =
     rules.find((rule) => sameIdentity(rule, member))?.name ?? member.id
-  return html`<a data-route href=${scoped(rulePath(member, member.version))}>${versionedName(
+  return html`<a data-route href=${scoped(rulePath(member, member.version))}>${wrappingVersionedMarkup(
     name,
     member.version,
   )}</a>, ${plural(repositories.size, 'repository', 'repositories')}`

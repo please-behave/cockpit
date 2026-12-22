@@ -81,6 +81,7 @@ import {
   versionSelectorStyles,
 } from './registry-version'
 import { rulePath, ruleSetPath } from './router'
+import { wrappingVersionedMarkup } from '../line-breaks'
 import { scoped } from '../scope'
 
 interface RuleSetDetail {
@@ -199,7 +200,7 @@ function memberRows(
         holding,
         owner,
         cells: [
-          html`<a data-route href=${scoped(rulePath(member, member.version))}>${name}</a>${
+          html`<a data-route href=${scoped(rulePath(member, member.version))}>${wrappingVersionedMarkup(shown.name || shown.id, member.version)}</a>${
             member.enabled ? nothing : html` <span class="meta">Disabled</span>`
           }<div>${kindLabel(shown.kind)}</div>`,
           role,
@@ -233,7 +234,7 @@ function holdingBack(bindings: RuleSetCompliance[]): Holding | undefined {
 
 function holdingCell(holding: Holding | undefined) {
   return holding
-    ? html`<a data-route href=${scoped(rulePath(holding.rule, holding.rule.version))}>${versionedName(holding.rule.id, holding.rule.version)}</a>
+    ? html`<a data-route href=${scoped(rulePath(holding.rule, holding.rule.version))}>${wrappingVersionedMarkup(holding.rule.id, holding.rule.version)}</a>
       <span class="nowrap">· ${holding.repositories}</span>`
     : 'None'
 }
@@ -259,7 +260,7 @@ function adoptionRows(
       const meeting = bindings.filter((binding) => binding.complete).length
       const holding = holdingBack(bindings)
       const known = registered.get(version)
-      const label = versionedName(
+      const label = wrappingVersionedMarkup(
         known?.name || known?.id || newest?.name || newest?.id || '',
         version,
       )

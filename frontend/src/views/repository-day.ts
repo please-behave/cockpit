@@ -5,8 +5,8 @@ import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-time'
 import { reportDateMarkup } from '../components/pb-date'
-import { versionedName } from '../components/pb-rule-set-chip'
 import { scoped } from '../scope'
+import { wrappingVersionedMarkup } from '../line-breaks'
 import { countLabel } from './report-format'
 import { checkingLabels, outcomeLabels } from './repository-history'
 import { classification } from './repository-policy'
@@ -40,12 +40,15 @@ function row(entry: DaySet, index: number): DataTableRow {
   return {
     key: `${index}`,
     cells: [
-      html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${versionedName(entry.set.id, entry.minimum_version)}</a>`,
+      html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${wrappingVersionedMarkup(entry.set.id, entry.minimum_version)}</a>`,
       entry.outcome === null
         ? html`<span class="muted">${notRecorded}</span>`
         : outcomeWord(entry.outcome),
       reportDateMarkup(entry.stage_date),
-      versionedName(policyRepository(entry.policy), entry.policy.version),
+      wrappingVersionedMarkup(
+        policyRepository(entry.policy),
+        entry.policy.version,
+      ),
       entry.waiver
         ? html`${entry.waiver.reason} Until ${reportDateMarkup(entry.waiver.expires)}.`
         : html`<span class="muted">None</span>`,

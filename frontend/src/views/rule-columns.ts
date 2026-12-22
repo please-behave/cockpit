@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import type { RegisteredRule } from '../api/client'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
-import { versionedName } from '../components/pb-rule-set-chip'
+import { wrappingVersionedMarkup } from '../line-breaks'
 import { compareVersions } from '../version-order'
 import { rulePath } from './router'
 import { scoped } from '../scope'
@@ -38,7 +38,7 @@ export type LocalRuleRow = RuleRow
 
 /** The linked "Name · version" of a rule version. */
 export function ruleLink(shown: ShownRule, href: string) {
-  return html`<a data-route href=${scoped(href)}>${versionedName(shown.name || shown.id, shown.version)}</a>`
+  return html`<a data-route href=${scoped(href)}>${wrappingVersionedMarkup(shown.name || shown.id, shown.version)}</a>`
 }
 
 export const localRuleColumns: readonly DataTableColumn<LocalRuleRow>[] = [

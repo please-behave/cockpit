@@ -12,7 +12,7 @@ import '../components/pb-data-table'
 import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-status-pill'
 import { repositoryReference } from '../components/repository-reference'
-import { counted, versioned, wrappingVersionedMarkup } from '../line-breaks'
+import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { monitoringLabels } from '../repository-health'
 import {
   reasonLabels,
@@ -219,7 +219,7 @@ export function rulesContent(report: RuleEffectivenessReport, period: Period) {
   const rows: DataTableRow[] = failed.entries.map((entry, index) => ({
     key: `${index}`,
     cells: [
-      versioned(entry.rule.id, entry.rule.version),
+      wrappingVersionedMarkup(entry.rule.id, entry.rule.version),
       entry.execution_point,
       `${entry.runs}`,
       `${entry.failures - (entry.errors ?? 0)}`,

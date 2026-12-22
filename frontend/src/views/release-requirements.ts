@@ -13,7 +13,7 @@ import { reportDateMarkup } from '../components/pb-date'
 import { versionedName } from '../components/pb-rule-set-chip'
 import { shortName } from '../components/pb-short-name'
 import { changeKind, nextChange } from '../coming-up'
-import { counted } from '../line-breaks'
+import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { unmetText } from '../repository-health'
 import { scoped } from '../scope'
 import { compareVersions } from '../version-order'
@@ -98,9 +98,12 @@ function row(
   return {
     key: String(index),
     cells: [
-      html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${versionedName(entry.set.id, entry.minimum_version)}</a>`,
+      html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${wrappingVersionedMarkup(entry.set.id, entry.minimum_version)}</a>`,
       outcome,
-      versionedName(policyRepository(entry.policy), entry.policy.version),
+      wrappingVersionedMarkup(
+        policyRepository(entry.policy),
+        entry.policy.version,
+      ),
     ],
   }
 }

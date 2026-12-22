@@ -4,6 +4,7 @@ import type { CommitAttestation } from '../api/client'
 import type { DataTableRow } from '../components/pb-data-table'
 import { versionedName } from '../components/pb-rule-set-chip'
 import '../components/pb-tooltip'
+import { wrappingVersionedMarkup } from '../line-breaks'
 import { rulePath } from './router'
 import { scoped } from '../scope'
 
@@ -20,12 +21,14 @@ export function hasRegisteredVersion(result: Result) {
   )
 }
 
+function ruleName(result: Result) {
+  return hasRegisteredVersion(result) && result.name
+    ? result.name
+    : (result.rule?.id ?? result.id)
+}
+
 export function ruleLabel(result: Result) {
-  const name =
-    hasRegisteredVersion(result) && result.name
-      ? result.name
-      : (result.rule?.id ?? result.id)
-  return versionedName(name, result.rule?.version)
+  return versionedName(ruleName(result), result.rule?.version)
 }
 
 const teaserLimit = 160
@@ -45,13 +48,13 @@ export function teaser(description?: string) {
 }
 
 export function ruleCell(result: Result) {
-  const label = ruleLabel(result)
   const { rule } = result
   if (!rule?.version) {
-    return label
+    return ruleLabel(result)
   }
+  const label = wrappingVersionedMarkup(ruleName(result), rule.version)
   const description = teaser(result.description)
-  let value: string | ReturnType<typeof html> = label
+  let value = label
   if (hasRegisteredVersion(result)) {
     value = html`<a data-route href=${scoped(rulePath(rule, rule.version))} aria-description=${ifDefined(description)}>${label}</a>`
   } else if (description) {

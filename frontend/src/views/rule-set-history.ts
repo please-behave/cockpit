@@ -26,12 +26,11 @@ import '../components/pb-empty-state'
 import '../components/pb-error-state'
 import '../components/pb-filter-bar'
 import '../components/pb-relative-time'
-import { versionedName } from '../components/pb-rule-set-chip'
 import '../components/pb-status-pill'
 import { repositoryReference } from '../components/repository-reference'
 import { memberVerification } from '../components/value-explanations'
 import type { ReadState } from '../keyed-read'
-import { counted } from '../line-breaks'
+import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import type { PeriodDays } from '../period'
 import { scoped } from '../scope'
 import { compareVersions } from '../version-order'
@@ -175,7 +174,7 @@ export interface RepositoryRow extends DataTableRow {
 function notPassed(members: readonly NonPassingMember[]) {
   return members.map(
     (rule) => html`<div>
-      <a data-route href=${scoped(rulePath(rule, rule.version))}>${versionedName(rule.id, rule.version)}</a>
+      <a data-route href=${scoped(rulePath(rule, rule.version))}>${wrappingVersionedMarkup(rule.id, rule.version)}</a>
       <pb-status-pill .status=${rule.status}></pb-status-pill>
       ${memberVerification(rule)}
     </div>`,

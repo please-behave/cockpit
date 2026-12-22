@@ -13,7 +13,7 @@ import '../components/pb-data-table'
 import '../components/pb-relative-time'
 import { dateMarkup } from '../components/pb-date'
 import { memberVerificationText } from '../components/value-explanations'
-import { counted, keepTogether, versioned } from '../line-breaks'
+import { counted, keepTogether, wrappingVersionedMarkup } from '../line-breaks'
 import { policyRepository, policyRepositoryLink } from './policy-source'
 import { classValue, routePatterns, ruleSetPath } from './router'
 import { sinceDayMarkup } from './since'
@@ -47,7 +47,7 @@ const setKey = ({ source, path, id }: RequiredSet['set']) =>
   JSON.stringify([source, path, id])
 
 function setLink(set: RequiredSet['set'], version?: string) {
-  return html`<a data-route href=${scoped(ruleSetPath(set))}>${versioned(set.id, version)}</a>`
+  return html`<a data-route href=${scoped(ruleSetPath(set))}>${wrappingVersionedMarkup(set.id, version)}</a>`
 }
 
 /** The Rule Sets with a minimum in force: the requirements that the verdict counts. */

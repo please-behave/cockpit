@@ -57,4 +57,5 @@ test('keeps the number of a version on one line while a long name or version wra
   expect(long.textContent).toBe(
     `gadget${noBreakSpace}·${noBreakSpace}1.7.0-rc.2+build`,
   )
+  expect(wrappingVersionedMarkup('gadget', undefined)).toBe('gadget')
 })

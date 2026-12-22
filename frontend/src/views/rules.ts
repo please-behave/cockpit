@@ -39,6 +39,7 @@ import {
   explainValue,
 } from '../components/value-explanations'
 import { compareVersions } from '../version-order'
+import { wrappingVersionedMarkup } from '../line-breaks'
 import { CockpitView } from './cockpit-view'
 import { ruleLink } from './rule-columns'
 import {
@@ -210,7 +211,7 @@ async function readSetRow(
 
 function setLink(set: RegisteredRuleSet) {
   return html`<pb-tooltip external-trigger text-value .description=${setLabel(set)}>
-      <a data-route href=${scoped(ruleSetPath(set, set.version))}>${setLabel(set)}</a>
+      <a data-route href=${scoped(ruleSetPath(set, set.version))}>${wrappingVersionedMarkup(set.name, set.version)}</a>
     </pb-tooltip>${archivedBadge(set.archived, 'Rule Set')}`
 }
 
@@ -297,7 +298,7 @@ function unregisteredRow(
       numbers: context.numbers.get(identity),
       reruns: context.reruns.get(identity),
     },
-    [rule.version ? versionedName(rule.id, rule.version) : rule.id, '', '', ''],
+    [wrappingVersionedMarkup(rule.id, rule.version), '', '', ''],
     context.state,
   )
 }
