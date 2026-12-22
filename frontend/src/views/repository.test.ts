@@ -1109,10 +1109,7 @@ test.each([
     'lenient',
     'An unchecked latest commit is no finding; unmet requirements and failed runs still count.',
   ],
-  [
-    'ignored',
-    'The repository is exempt and appears in no count of To fix or Not checked.',
-  ],
+  ['ignored', 'The repository is exempt and the Overview does not count it.'],
 ])(
   'states the consequence of %s and the state after saving',
   async (mode, consequence) => {

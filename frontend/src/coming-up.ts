@@ -1,6 +1,6 @@
 import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
 import { counted } from './line-breaks'
-import { compareText } from './repository-health'
+import { compareText, hintWindowDays } from './repository-health'
 import { findingOutcomes } from './repository-state'
 
 /** How far ahead the overview looks for a requirement that starts or a waiver that ends, in UTC days. */
@@ -47,14 +47,31 @@ export function nextChange(
 }
 
 /** Whether a calendar date lies from today through the last day of the window, compared as UTC days. */
-function isComingUp(date: string, now: Date): boolean {
+function isComingUp(date: string, now: Date, window = comingUpDays): boolean {
   const today = Date.UTC(
     now.getUTCFullYear(),
     now.getUTCMonth(),
     now.getUTCDate(),
   )
   const days = (Date.parse(date) - today) / dayLength
-  return days >= 0 && days <= comingUpDays
+  return days >= 0 && days <= window
+}
+
+/** The dates of the next 30 days on which a waiver ends for a repository that is not ready, one per repository, earliest first. */
+export function unreadyWaiverEnds(
+  entries: readonly RepositoryOverviewEntry[],
+  now: Date,
+): string[] {
+  return entries
+    .flatMap((entry) => {
+      const change = nextChange(entry)
+      return change?.waiverEnds &&
+        !change.ready &&
+        isComingUp(change.date, now, hintWindowDays)
+        ? [change.date]
+        : []
+    })
+    .sort(compareText)
 }
 
 /** What happens on a date: a requirement starts, a waiver ends, or both. */

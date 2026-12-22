@@ -35,8 +35,7 @@ description: >-
   each with one sentence on its consequence: Full, every finding counts;
   Lenient, an unchecked latest commit is no finding while unmet requirements
   and failed runs still count, and Lenient never makes a state of its own;
-  Ignored, the repository is exempt and appears
-  in no count of To fix or Not checked. Lenient and Ignored show a reason
+  Ignored, the repository is exempt and the Overview does not count it. Lenient and Ignored show a reason
   field and need a reason that is not blank and has at most 1000 characters.
   A line states the state the repository will have after saving, from the
   derivation of REQ-0065 applied to the chosen mode and reason. Choosing Full

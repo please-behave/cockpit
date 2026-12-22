@@ -150,7 +150,7 @@ const cases = [
     '/overview',
     'pb-overview',
     overviewEntries,
-    'Verdict, the four numbers, the repositories to fix, the reasons not checked and the exempt line',
+    'Verdict with the oldest repository to fix and a waiver that ends soon, the three numbers with the line on the ignored repositories, the repositories to fix and the reasons not checked',
   ],
   [
     'Overview (large)',
@@ -199,8 +199,15 @@ const cases = [
     'Overview (young history)',
     '/overview?org=unpolicied',
     'pb-overview',
+    '#trend p',
+    'A history of five days in a scope without a policy: the day from which the trend appears and the sentence that nothing is required',
+  ],
+  [
+    'Overview (young history, repositories)',
+    '/overview?org=unpolicied&trend=repositories',
+    'pb-overview',
     '#trend .rows > li',
-    "A history of five days: today's numbers of the trend and the day from which it appears",
+    "A history of five days: today's numbers of the repositories and the day from which the trend appears",
   ],
   [
     'Overview (trend failed)',
@@ -215,6 +222,20 @@ const cases = [
     'pb-overview',
     overviewEntries,
     'All repositories in order: nothing to fix and nothing not checked',
+  ],
+  [
+    'Overview (all ignored)',
+    '/overview?preview=overview-ignored&mine=0',
+    'pb-overview',
+    overviewEntries,
+    'Every repository of the scope ignored: three zeros and the verdict that says so',
+  ],
+  [
+    'Overview (unchanged week)',
+    '/overview?preview=overview-unchanged&mine=0',
+    'pb-overview',
+    overviewEntries,
+    'What changed for a week in which no count changed',
   ],
   [
     'Overview (unsynced)',

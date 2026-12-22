@@ -440,7 +440,32 @@ const cappedRepositories = [
   ].map(repositoryEntry),
 ]
 
+/** The overview variant whose reports record on every day what they record today. */
+export const unchangedOverview = 'overview-unchanged'
+
+const unchangedRepositories = new Set(
+  [
+    'policy-met',
+    'policy-missing',
+    'pending',
+    'no-records',
+    'overdue-final',
+  ].map((name) => `github.com/acme/${name}`),
+)
+
 export const dashboardOverviews = {
+  'overview-ignored': {
+    ...repositoryOverview,
+    repositories: repositoryOverview.repositories.filter(
+      (entry) => entry.monitoring === 'ignored' && !entry.archived,
+    ),
+  },
+  [unchangedOverview]: {
+    ...repositoryOverview,
+    repositories: repositoryOverview.repositories.filter((entry) =>
+      unchangedRepositories.has(entry.repository),
+    ),
+  },
   'dashboard-large': {
     ...repositoryOverview,
     repositories: [

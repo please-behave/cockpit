@@ -126,7 +126,7 @@ contracts:
     name: Exemptions Report
     document: reports.md
     schema: exemption-report.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0070, REQ-0079]
+    requirements: [REQ-0012, REQ-0013, REQ-0019, REQ-0070, REQ-0079]
   - id: CON-0027
     name: Point in Time Report
     document: reports.md

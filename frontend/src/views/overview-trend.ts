@@ -113,7 +113,6 @@ const trendParts: Record<TrendView, readonly TrendPart[]> = {
       ['in-order', 'in_order', 'passed'],
       ['to-fix', 'to_fix', 'failed'],
       ['not-checked', 'not_checked', 'not-run'],
-      ['exempt', 'exempt', 'muted'],
     ] as const
   ).map(([state, field, tone]) => ({
     key: state,
@@ -225,7 +224,7 @@ export class OverviewTrend extends LitElement {
       </div>
       ${
         this.view === 'repositories'
-          ? html`<p class="muted">A day shows the state of each repository at its end in UTC; repositories without history on a day are not drawn.</p>`
+          ? html`<p class="muted">A day shows the state of each repository at its end in UTC; repositories without history on a day and ignored repositories are not drawn.</p>`
           : nothing
       }
       ${this.body()}
@@ -254,6 +253,12 @@ export class OverviewTrend extends LitElement {
 }
 
 const statesUnavailable = html`<p>The states of the repositories are not available for this period.</p>`
+
+/** Whether no required Rule Set counts today, as in a scope without a policy. */
+function requiresNothing(data: ComplianceReport) {
+  const outcomes = data.days.at(-1)?.outcomes
+  return outcomeOrder.every((outcome) => !outcomes?.[outcome])
+}
 
 /** Today's numbers of a view, for a history too young to draw. */
 function todayValues(data: ComplianceReport, view: TrendView) {
@@ -290,8 +295,13 @@ export function trendContent(
     if (view === 'repositories' && !data.days.at(-1)?.states) {
       return statesUnavailable
     }
-    return html`<p>History starts ${reportDateMarkup(since)}. The trend appears
-      from ${reportDateMarkup(drawnFrom)}; until then today's numbers:</p>
+    const starts = html`History starts ${reportDateMarkup(since)}. The trend appears
+      from ${reportDateMarkup(drawnFrom)}`
+    if (view === 'requirements' && requiresNothing(data)) {
+      return html`<p>${starts}.</p>
+        <p class="muted">No policy requires a Rule Set in this scope today.</p>`
+    }
+    return html`<p>${starts}; until then today's numbers:</p>
       ${todayValues(data, view)}`
   }
   const start = since > from ? since : from

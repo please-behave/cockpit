@@ -28,7 +28,8 @@ function hasPolicyFinding(entry: RepositoryOverviewEntry): boolean {
   return policyReasons(entry).length > 0
 }
 
-const hintWindowDays = 30
+/** How far ahead a change that finds the repository unready is worth a hint, in UTC days. */
+export const hintWindowDays = 30
 
 interface PolicyHint {
   expiry: boolean
@@ -149,8 +150,7 @@ export const monitoringExplanations = {
   full: 'Every finding counts.',
   lenient:
     'An unchecked latest commit is no finding; unmet requirements and failed runs still count.',
-  ignored:
-    'The repository is exempt and appears in no count of To fix or Not checked.',
+  ignored: 'The repository is exempt and the Overview does not count it.',
 } satisfies Record<RepositoryOverviewEntry['monitoring'], string>
 
 function compareCodePoints(left: string, right: string): number {

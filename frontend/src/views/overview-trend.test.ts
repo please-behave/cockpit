@@ -113,7 +113,7 @@ test('reads nothing for an organization with owners on several hosts and names t
 })
 
 // @verifies REQ-0019.
-test('draws the required Rule Sets by default and the four states of the repositories on request', async () => {
+test('draws the required Rule Sets by default and the three counted states of the repositories on request', async () => {
   const requirements = await chartOf(await mount('/overview?mine=0'))
   expect(requirements.heading).toBe('How did the required Rule Sets develop?')
   expect(requirements.stacked).toBe(true)
@@ -148,11 +148,10 @@ test('draws the required Rule Sets by default and the four states of the reposit
     [repositoryStateLabels['in-order'], 'passed'],
     [repositoryStateLabels['to-fix'], 'failed'],
     [repositoryStateLabels['not-checked'], 'not-run'],
-    [repositoryStateLabels.exempt, 'muted'],
   ])
   expect(repositories.stacked).toBe(true)
   expect(text(trendOf(view))).toContain(
-    'A day shows the state of each repository at its end in UTC; repositories without history on a day are not drawn.',
+    'A day shows the state of each repository at its end in UTC; repositories without history on a day and ignored repositories are not drawn.',
   )
   expect(text(trendOf(view))).not.toMatch(
     /not recorded per day|latest commit was checked/u,
@@ -247,7 +246,6 @@ test('draws the trend of an organization as the reload of its address does, toda
     last.states!.in_order,
     last.states!.to_fix,
     last.states!.not_checked,
-    last.states!.exempt,
   ])
   expect(again.end).toBe(today())
   // Repositories archived today are in no report the Overview reads, so it never names one.
@@ -324,7 +322,8 @@ test('starts the chart at the start of the period or of the history and states t
 
 // @verifies REQ-0019.
 test('lists the numbers of today instead of a history younger than seven days', async () => {
-  const view = await mount(`/overview?org=${youngOwner.owner}&mine=0`)
+  stubReport(daysBefore(5))
+  const view = await mount('/overview?mine=0')
   await vi.waitFor(() =>
     expect(trendOf(view).querySelector('.rows')).not.toBeNull(),
   )
@@ -352,9 +351,7 @@ test('lists the numbers of today instead of a history younger than seven days', 
   )
   document.body.replaceChildren()
 
-  const states = await mount(
-    `/overview?org=${youngOwner.owner}&mine=0&trend=repositories`,
-  )
+  const states = await mount('/overview?mine=0&trend=repositories')
   await vi.waitFor(() =>
     expect(trendOf(states).querySelector('.rows')).not.toBeNull(),
   )
@@ -366,8 +363,19 @@ test('lists the numbers of today instead of a history younger than seven days', 
     `In order: ${last.states!.in_order}`,
     `To fix: ${last.states!.to_fix}`,
     `Not checked: ${last.states!.not_checked}`,
-    `Exempt: ${last.states!.exempt}`,
   ])
+})
+
+// @verifies REQ-0019.
+test('says that no policy requires a Rule Set instead of listing zeros for a young history', async () => {
+  const view = await mount(`/overview?org=${youngOwner.owner}&mine=0`)
+  await vi.waitFor(() =>
+    expect(text(trendOf(view))).toContain(
+      'No policy requires a Rule Set in this scope today.',
+    ),
+  )
+  expect(text(trendOf(view))).toMatch(/The trend appears from \./u)
+  expect(trendOf(view).querySelector('.rows')).toBeNull()
 })
 
 // @verifies REQ-0019.

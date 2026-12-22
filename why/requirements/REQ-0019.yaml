@@ -6,22 +6,40 @@ description: >-
   if not, what needs doing. It reads the repository overview of CON-0014; for
   What changed and the trend the compliance report, for the repositories
   behind What changed the state changes of CON-0034 between today and the day
-  seven days before, and for Local checks the
+  seven days before and, for its waivers, the exemptions report of CON-0026 for
+  the same days, and for Local checks the
   hook coverage report of CON-0024, and for Classes the policy summary of
   CON-0021, each through the cache of REQ-0066 and each loading, failing and
   empty on its own; and it counts only the repositories of the scope of REQ-0062 that are not
   archived, each in the state of REQ-0065. Its report reads leave out the
   repositories archived today too, so the verdict, the tiles, the trend and
-  What changed count the same repositories for today. Without mine in the address it
+  What changed count the same repositories for today. A repository whose
+  monitoring is Ignored is exempt (DEC-0034) and counts nowhere on the page but
+  in the line that names how many there are: the verdict, the numbers, To fix,
+  Not checked, Coming up and the Organizations table leave it out, and the
+  compliance report leaves its requirements out of the outcomes. Classes,
+  Local checks and the lines of What changed for the repositories never set up
+  and not checked for too long cover the whole scope as the ledger reports it. Without mine in the address it
   derives the default scope from viewer_administers_owner and viewer_permission
   of the overview (REQ-0062). The blocks follow in this order.
 
   The scope control of REQ-0062 comes first. A verdict follows as one sentence
-  from the four state counts, as in "12 of 240 repositories are to fix and 9
-  are not checked; 214 are in order and 5 exempt."; a part with zero is left
-  out. With nothing to fix and nothing not checked it reads "All 240
-  repositories are in order.", "All 240 repositories are exempt." or "235 of
-  240 repositories are in order; 5 are exempt." When the heartbeat of the
+  from the three counts of the repositories that are not ignored, as in "8 of
+  25 repositories are to fix, the oldest for 31 days, and 6 are not checked; 11
+  are in order."; a part with zero is left out. The time is the longest a
+  repository has been to fix, the since of the first row of To fix, as a
+  duration with the exact time on demand (DEC-0022); without a since the clause
+  is left out. With nothing to fix and nothing not checked it reads "All 25
+  repositories are in order.", and when every repository of the scope is
+  ignored "All 3 repositories of this scope are ignored and not counted." When
+  the next change of at least one counted repository is the end of a waiver,
+  dated from today through the 30th day after it (UTC days), and the repository
+  is not ready for it, the verdict adds one sentence: "1 waiver ends in 20 days
+  and its repository is not ready.", or for several "3 repositories are not
+  ready for a waiver that ends within 30 days, the first in 12 days." It links
+  the repository list with due set to the earliest such date and ready=no; for
+  several the link is the part on the first date, because the list holds only
+  that date. When the heartbeat of the
   repository list is stale, a notice directly under the verdict shows a
   warning symbol, the text "States may be outdated" and "Repository list
   synced" with the relative age of the oldest covering sync, marked "stale",
@@ -29,38 +47,49 @@ description: >-
   Without a completed heartbeat the line under the verdict says "The
   repository list has not been synced yet."
 
-  Four numbers follow in the order In order, To fix, Not checked and Exempt,
-  each with its word and symbol. A number above zero links to the repository
-  list of REQ-0039 with s set to its state and the scope, and its accessible
-  name states the count and the state; zero is the muted digit 0 without a
-  link. The verdict and the four numbers come from the same counts. Once the
+  Three numbers follow in the order In order, To fix and Not checked, each with
+  its word and symbol. A number above zero links to the repository list of
+  REQ-0039 with s set to its state and the scope, and its accessible name
+  states the count and the state; zero is the muted digit 0 without a link.
+  Under them one muted line, "2 ignored repositories are not counted", is a
+  link to the repository list with s=exempt and the scope; without an ignored
+  repository it is left out. The definition line of REQ-0069 follows: "In
+  order: everything required is met and the latest CI run did not fail. To fix:
+  a requirement is not met or the latest CI run failed. Not checked: the
+  cockpit cannot say. Ignored repositories are exempt and not counted." It
+  links the glossary entry State. The verdict and the three numbers come from the same counts. Once the
   history reaches back a week, the verdict adds the line of What changed for
   the requirements not met as a sentence, as in "14 requirements not met, 3
   more than a week ago."
 
-  What changed follows the four numbers. From the compliance read of the
+  What changed follows the three numbers. From the compliance read of the
   trend it compares today with the day seven days before in one line each for
-  the repositories to fix and the repositories not checked from the four
-  states per day, the requirements not met (outdated, failing and missing),
-  the requirements without a CI run, the requirements waived, the
-  repositories never set up, the repositories not checked for too long and
-  the repositories exempt, as in "14 requirements not met, 3 more than on
-  11 December 2026", "2 fewer than" or "unchanged since"; a line whose count
-  is zero on both days is left out. The exempt repositories are the state
-  Exempt of both days; when either day carries no states, the lines of the
-  repositories to fix and not checked are left out and the exempt
-  repositories are those monitored leniently or ignored. The numbers are
-  plain text. Under each line of a state (to fix, not checked and exempt,
-  when both days carry states) the repositories behind it follow from the
-  state changes: "Newly <state>" with those that entered the state and "No
-  longer <state>" with those that left it, each a link to its repository
-  page, at most five per list followed by "and N more"; the counts come
-  from the transitions, so the names add up to the movement of the line.
-  When more entered than are named, a link to the repository list filtered
-  by the state says that the list shows today's state, not the change. A
-  list without a repository is left out; when the read fails, the counts
-  stay and one sentence says that the repositories behind the changes could
-  not be read.
+  the repositories to fix and the repositories not checked from the states per
+  day, the requirements not met (outdated, failing and missing), the
+  requirements without a CI run, the repositories never set up and the
+  repositories not checked for too long, as in "14 requirements not met, 3 more
+  than on 11 December 2026" or "2 fewer than"; a line whose count is the same
+  on both days is left out, and when none remains one muted sentence says that
+  no count changed since the earlier day. When either day carries no states,
+  the lines of the repositories to fix and not checked are left out. The
+  numbers are plain text. Under each line of a state (to fix and not checked)
+  the repositories behind it follow from the state changes: "Newly <state>"
+  with those that entered the state and "No longer <state>" with those that
+  left it, each a link to its repository page, at most five per list followed
+  by "and N more"; the counts come from the transitions, so the names add up to
+  the movement of the line. When more entered than are named, a link to the
+  repository list filtered by the state says that the list shows today's
+  state, not the change. A list without a repository is left out; when the
+  read fails, the counts stay and one sentence says that the repositories
+  behind the changes could not be read.
+  After the counts follows what somebody decided, each a list of at most five
+  repository links and "and N more", left out without a name: "Newly ignored"
+  and "No longer ignored" from the state changes, the repositories that entered
+  or left the state Exempt, and "Waiver added" and "Waiver ended" from the
+  exemptions report, the waived intervals whose start or whose end lies after
+  the earlier day, each name with its Rule Set in parentheses. An interval that
+  began with the history is not added. The exemptions read loads apart; when it
+  fails, one sentence says that the waivers that changed could not be read.
   While the history has fewer than eight recorded days, one line says from
   which day changes appear.
 
@@ -76,11 +105,6 @@ description: >-
   and "No commit observed yet", each with its count as a link to the list with
   s=not-checked and that reason. With none, one muted line says that every
   repository is checked.
-
-  One line sums up the exempt repositories as in "5 exempt: 2 ignored, 3
-  lenient", the total and each number a link to its list with s=exempt and,
-  for a part, its reason; a part with zero is left out. With none, one muted
-  sentence says that no repository is exempt.
 
   Coming up follows. It lists the dates from today through the 90th day after
   it (UTC days) on which the next policy change (policy_next of CON-0014) of at
@@ -107,18 +131,20 @@ description: >-
   passed in full, Not adopted and No CI run, titled "How did the required Rule
   Sets develop?". Repositories draws a stacked time series of the
   repositories per day by their state of REQ-0065 at the end of the day, from
-  the states of the report: In order, To fix, Not checked and Exempt, in the
-  words and tones of the four numbers, titled "How did the state of the
+  the states of the report: In order, To fix and Not checked, in the
+  words and tones of the three numbers, titled "How did the state of the
   repositories develop?", with a definition line that a day shows the state
   of each repository at its end in UTC and that repositories without history
-  on a day are not drawn. When a day of the drawn period carries no states,
+  on a day and ignored repositories are not drawn. When a day of the drawn period carries no states,
   the view says in one sentence that the states of the repositories are not
   available for this period and draws nothing. Each chart is a time series of REQ-0051 with its table. Under it
   "History starts" names recorded_since, and nothing is drawn before that
   day; with recorded_since null one sentence says that nothing is recorded
   for the scope. When fewer than seven days lie between recorded_since and
   today, a list of today's numbers of the chosen view replaces the chart and
-  names the day from which the trend appears. The block says it is loading
+  names the day from which the trend appears; when no required Rule Set counts
+  today, as in a scope without a policy, one sentence says so instead of the
+  list of outcomes. The block says it is loading
   while it reads; a failed read shows the shared error state with a retry
   inside the block and leaves the rest of the page as it is; a report without
   repositories shows the empty state of the scope. An organization with
@@ -127,9 +153,9 @@ description: >-
 
   When the scope holds more than one organization, Organizations follows: a
   table of REQ-0018 with one row per organization, its name linking to the
-  overview of that organization, its four state counts linking to the
+  overview of that organization, its three state counts linking to the
   repository list of that organization and state, a zero muted and without a
-  link, and its requirements not met today with the change against a week
+  link and three zeros when all its repositories are ignored, and its requirements not met today with the change against a week
   before from owners of the compliance read, summed over its owners. Rows
   are ordered by To fix, then Not checked, both descending, then by name, and
   every column sorts. A sentence says that classes belong to an organization.
@@ -179,3 +205,4 @@ decisions:
   - why:DEC-0029
   - why:DEC-0031
   - why:DEC-0032
+  - DEC-0034

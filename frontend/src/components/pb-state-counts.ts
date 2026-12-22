@@ -1,19 +1,12 @@
 import { css, html, LitElement } from 'lit'
 import {
-  type RepositoryState,
+  type CountedState,
+  countedStates,
   repositoryStateLabels,
 } from '../repository-state'
 import { scoped } from '../scope'
 import { linkStyles } from '../styles/links'
 import './pb-status-pill'
-
-/** The order in which the overview names the four states. */
-const order: readonly RepositoryState[] = [
-  'in-order',
-  'to-fix',
-  'not-checked',
-  'exempt',
-]
 
 /** The number of repositories in each state with its word and symbol; a number above zero links to its list. */
 export class StateCounts extends LitElement {
@@ -55,11 +48,11 @@ export class StateCounts extends LitElement {
     `,
   ]
 
-  declare counts: Record<RepositoryState, number>
-  declare hrefs: Record<RepositoryState, string>
+  declare counts: Record<CountedState, number>
+  declare hrefs: Record<CountedState, string>
 
   override render() {
-    return html`<ul>${order.map((state) => {
+    return html`<ul>${countedStates.map((state) => {
       const count = this.counts[state]
       const label = repositoryStateLabels[state]
       const number =

@@ -2,6 +2,7 @@ import { html, render } from 'lit'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   type ComplianceReport,
+  type ExemptionReport,
   type HookCoverageReport,
   policySummary,
   type PolicySummary,
@@ -9,12 +10,16 @@ import {
   repositoryOverview,
   type RepositoryOverview,
 } from '../api/client'
+import type { CalendarDate } from '../components/pb-date'
 import type { DataTable } from '../components/pb-data-table'
 import {
+  dashboardOverviews,
   fixtureTargets,
   reportOwner,
   respond,
 } from '../../../tools/preview/fixtures.mjs'
+import type { StateCounts } from '../components/pb-state-counts'
+import type { TimeSeries } from '../components/pb-time-series'
 import type { DayState, StateChangesReport } from '../api/report-types'
 import type { ReadState } from '../keyed-read'
 import { repositoryState, stateCounts } from '../repository-state'
@@ -65,6 +70,7 @@ function day(
   counts: {
     notMet?: number
     waived?: number
+    ignored?: number
     overdue?: number
     lenient?: number
     states?: { toFix: number; notChecked: number; exempt?: number }
@@ -89,7 +95,7 @@ function day(
       missing: 0,
       no_evidence: 0,
     },
-    monitoring: { lenient: counts.lenient ?? 0, ignored: 0 },
+    monitoring: { lenient: counts.lenient ?? 0, ignored: counts.ignored ?? 0 },
     ...(counts.states
       ? {
           states: {
@@ -134,39 +140,45 @@ const noChange: StateChangesReport = {
 function changes(
   state: ReadState<TrendRead>,
   names: ReadState<StateChangesReport> = { kind: 'loaded', value: noChange },
+  exemptions: ReadState<ExemptionReport> = {
+    kind: 'loaded',
+    value: { repositories: 3, exemptions: [] },
+  },
 ) {
   const container = document.createElement('div')
   document.body.append(container)
   render(
-    changesSection(state, () => {}, names),
+    changesSection(state, () => {}, names, exemptions),
     container,
   )
   return container
 }
 
 // @verifies REQ-0019.
-test('words each change against the day a week ago and leaves out a count zero on both days', () => {
+test('words each change against the day a week ago and leaves out a count that did not change', () => {
   const container = changes(
     loaded(
-      { notMet: 11, waived: 4, overdue: 0 },
-      { notMet: 14, waived: 2, overdue: 0 },
+      { notMet: 11, waived: 4, overdue: 3 },
+      { notMet: 14, waived: 2, overdue: 3 },
     ),
   )
   const lines = [...container.querySelectorAll('.changes > li')].map(text)
-  expect(lines).toHaveLength(2)
+  expect(lines).toHaveLength(1)
   expect(lines[0]).toMatch(/^14 requirements not met, 3 more than on/u)
-  expect(lines[1]).toMatch(/^2 requirements waived, 2 fewer than on/u)
   expect(text(container)).not.toContain('not named')
   expect(container.querySelector('.changed-names')).toBeNull()
 
   const unchanged = changes(loaded({ notMet: 1 }, { notMet: 1 }))
-  expect(text(unchanged.querySelector('.changes > li'))).toMatch(
-    /^1 requirement not met, unchanged since/u,
-  )
+  expect(unchanged.querySelector('.changes')).toBeNull()
+  expect(text(unchanged)).toMatch(/No count changed since \.$/u)
+  expect(unchanged.querySelector<CalendarDate>('pb-date')).toMatchObject({
+    value: daysBefore(7),
+    plain: true,
+  })
 })
 
 // @verifies REQ-0019.
-test('puts the repositories to fix and not checked first, and counts the exempt from the states', () => {
+test('puts the repositories to fix and not checked first, and has no line for exempt or lenient ones', () => {
   const lines = (
     before: Parameters<typeof day>[1],
     now: Parameters<typeof day>[1],
@@ -182,23 +194,16 @@ test('puts the repositories to fix and not checked first, and counts the exempt 
   ).toEqual([
     expect.stringMatching(/^6 repositories to fix, 2 more than on/u),
     expect.stringMatching(/^1 repository not checked, 2 fewer than on/u),
-    expect.stringMatching(/^2 repositories exempt, 1 more than on/u),
   ])
-  expect(
-    lines(
-      { states: { toFix: 2, notChecked: 0 } },
-      { states: { toFix: 2, notChecked: 0 } },
-    ),
-  ).toEqual([expect.stringMatching(/^2 repositories to fix, unchanged since/u)])
   document.body.replaceChildren()
 
-  // Without states on either day the two lines are left out and the exempt count comes from monitoring.
+  // Without states on either day the two lines are left out.
   expect(
     lines(
       { lenient: 1, states: { toFix: 4, notChecked: 3, exempt: 9 } },
-      { lenient: 3 },
+      { lenient: 3, ignored: 2 },
     ),
-  ).toEqual([expect.stringMatching(/^3 repositories exempt, 2 more than on/u)])
+  ).toEqual([])
 })
 
 /** A state changes read whose entries move between the given states, one repository each. */
@@ -224,7 +229,7 @@ function moved(...pairs: [DayState, DayState, number][]): StateChangesReport {
 
 const statesMoving = loaded(
   { states: { toFix: 4, notChecked: 3, exempt: 1 } },
-  { states: { toFix: 7, notChecked: 3, exempt: 1 } },
+  { states: { toFix: 7, notChecked: 5, exempt: 1 } },
 )
 
 // @verifies REQ-0019.
@@ -274,11 +279,98 @@ test('shows no list for a scope with no change and keeps the counts with one sen
   document.body.replaceChildren()
 
   const failed = changes(statesMoving, { kind: 'failed' })
-  expect(failed.querySelectorAll('.changes > li')).toHaveLength(3)
+  expect(failed.querySelectorAll('.changes > li')).toHaveLength(2)
   expect(failed.querySelector('.changed-names')).toBeNull()
   expect(text(failed)).toContain(
     'The repositories behind the changes could not be read.',
   )
+})
+
+const decisions = (container: Element) =>
+  [...container.querySelectorAll('.decisions > li')].map(text)
+
+type Waiver = Extract<ExemptionReport['exemptions'][number], { kind: 'waived' }>
+
+function waived(
+  repository: string,
+  start: number,
+  end: number | null,
+  begun = false,
+): Waiver {
+  return {
+    kind: 'waived',
+    repository: `github.com/acme/${repository}`,
+    set: { source: 'github.com/acme/rules', path: 'sets/a', id: 'security' },
+    start: `${daysBefore(start)}T08:00:00Z`,
+    end: end === null ? null : `${daysBefore(end)}T08:00:00Z`,
+    history_start: begun,
+    waiver: null,
+  }
+}
+
+// @verifies REQ-0019.
+test('names after the counts what was decided: repositories ignored or not any more, waivers added and ended', () => {
+  const container = changes(
+    statesMoving,
+    {
+      kind: 'loaded',
+      value: moved(['in_order', 'exempt', 7], ['exempt', 'to_fix', 1]),
+    },
+    {
+      kind: 'loaded',
+      value: {
+        repositories: 20,
+        exemptions: [
+          waived('new', 6, null),
+          waived('short', 3, 1),
+          waived('old', 30, 2),
+          waived('from-history', 5, null, true),
+          waived('on-the-day', 7, 7),
+          waived('lasting', 30, null),
+        ],
+      },
+    },
+  )
+  expect(decisions(container)).toEqual([
+    expect.stringMatching(
+      /^Newly ignored: (acme\/[^,]+, ){4}acme\/\S+ and 2 more\.$/u,
+    ),
+    'No longer ignored: acme/to_fix-from-exempt-0.',
+    'Waiver added: acme/new (security), acme/short (security).',
+    'Waiver ended: acme/short (security), acme/old (security).',
+  ])
+  expect(
+    container
+      .querySelector('.decisions > li:nth-child(3) a')!
+      .getAttribute('href'),
+  ).toBe('/repositories/acme/new')
+})
+
+// @verifies REQ-0019.
+test('names at most five waivers and says how many more there are', () => {
+  const exemptions = Array.from({ length: 6 }, (_, index) =>
+    waived(`w-${index}`, 1, null),
+  )
+  const container = changes(statesMoving, undefined, {
+    kind: 'loaded',
+    value: { repositories: 20, exemptions },
+  })
+  expect(container.querySelectorAll('.decisions a')).toHaveLength(5)
+  expect(decisions(container)[0]).toMatch(/and 1 more\.$/u)
+})
+
+// @verifies REQ-0019.
+test('keeps the rest of the block when the waivers cannot be read', () => {
+  const container = changes(
+    statesMoving,
+    { kind: 'loaded', value: moved(['in_order', 'exempt', 1]) },
+    { kind: 'failed' },
+  )
+  expect(text(container)).toContain(
+    'The waivers that changed could not be read.',
+  )
+  expect(container.querySelectorAll('.changes > li')).toHaveLength(3)
+  expect(decisions(container)).toHaveLength(1)
 })
 
 // @verifies REQ-0019.
@@ -329,21 +421,139 @@ test('equals each change line to the difference of the two days in the table of 
   const data = fixtureReport('compliance', query) as ComplianceReport
   const now = data.days.at(-1)!
   const before = data.days.at(-8)!
-  const [first] = [
-    ...section(view, 'changes')!.querySelectorAll('.changes > li'),
-  ]
   const toFix = (entry: typeof now) => entry.states!.to_fix
   const difference = toFix(now) - toFix(before)
-  expect(text(first)).toMatch(
+  expect(difference).not.toBe(0)
+  expect(
+    text(section(view, 'changes')!.querySelector('.changes > li')),
+  ).toMatch(
     new RegExp(
-      `^${toFix(now)} repositor(y|ies) to fix, ${
-        difference === 0
-          ? 'unchanged since'
-          : `${Math.abs(difference)} ${difference > 0 ? 'more' : 'fewer'} than on`
-      }`,
+      `^${toFix(now)} repositor(y|ies) to fix, ${Math.abs(difference)} ${difference > 0 ? 'more' : 'fewer'} than on`,
       'u',
     ),
   )
+})
+
+// @verifies REQ-0019.
+test('names the newly ignored repositories and the waivers of the week from the reads of the scope', async () => {
+  const view = await mount('/overview?mine=0')
+  await vi.waitFor(() =>
+    expect(decisions(section(view, 'changes')!)).toHaveLength(3),
+  )
+  const [ignored, added, ended] = decisions(section(view, 'changes')!)
+  for (const { repository } of overview.repositories.filter(
+    (entry) => entry.monitoring === 'ignored' && !entry.archived,
+  )) {
+    expect(ignored).toContain(repository.split('/').slice(1).join('/'))
+  }
+  expect(added).toMatch(/^Waiver added: /u)
+  expect(ended).toMatch(/^Waiver ended: /u)
+  const [, query] = vi
+    .mocked(report)
+    .mock.calls.find(([kind]) => kind === 'exemptions')!
+  expect(Object.fromEntries(query)).toEqual({
+    all: 'true',
+    from: daysBefore(7),
+    to: today(),
+  })
+})
+
+/** The three numbers of a day of the compliance report, in the order of the overview. */
+const threeStates = ({ states }: ComplianceReport['days'][number]) => [
+  states!.in_order,
+  states!.to_fix,
+  states!.not_checked,
+]
+
+// @verifies REQ-0019.
+test.each(
+  Object.keys(dashboardOverviews).filter(
+    (preview) => dashboardOverviews[preview]!.repositories.length > 0,
+  ),
+)(
+  'states the same counts in the verdict, the numbers, the trend and What changed for %s',
+  async (preview) => {
+    const data = respond(
+      `${fixtureTargets.repositoryOverview}?preview=${preview}`,
+    )!.body as RepositoryOverview
+    vi.mocked(repositoryOverview).mockResolvedValue(data)
+    vi.mocked(report).mockImplementation(async (kind, query) => {
+      const params = new URLSearchParams(query)
+      params.set('preview', preview)
+      return fixtureReport(kind, params) as never
+    })
+    const view = await mount('/overview?mine=0&trend=repositories')
+    await vi.waitFor(() =>
+      expect(view.shadowRoot!.querySelector('pb-time-series')).not.toBeNull(),
+    )
+    const params = new URLSearchParams(
+      vi.mocked(report).mock.calls.find(([kind]) => kind === 'compliance')![1],
+    )
+    params.set('preview', preview)
+    const { days } = fixtureReport('compliance', params) as ComplianceReport
+    const [last, before] = [days.at(-1)!, days.at(-8)!]
+    const numbers = threeStates(last)
+    expect(
+      Object.values(
+        view.shadowRoot!.querySelector<StateCounts>('pb-state-counts')!.counts,
+      ).toSorted(),
+    ).toEqual(numbers.toSorted())
+    expect(
+      view
+        .shadowRoot!.querySelector<TimeSeries>('pb-time-series')!
+        .series.map(({ values }) => values.at(-1)),
+    ).toEqual(numbers)
+    const total = numbers.reduce((sum, count) => sum + count, 0)
+    const ignored = last.states!.exempt
+    expect(text(view.shadowRoot!.querySelector('.verdict'))).toMatch(
+      new RegExp(` ${total || ignored} repositor(y|ies) `, 'u'),
+    )
+    expect(
+      text(view.shadowRoot!.querySelector('.numbers a.muted')) ?? '0',
+    ).toMatch(new RegExp(`^${ignored}`, 'u'))
+    const lines = [
+      ...section(view, 'changes')!.querySelectorAll('.changes > li'),
+    ].map(text)
+    for (const [index, phrase] of [
+      [1, 'to fix'],
+      [2, 'not checked'],
+    ] as const) {
+      const line = lines.find((item) =>
+        new RegExp(`^\\d+ repositor(y|ies) ${phrase}, `, 'u').test(item!),
+      )
+      expect(line === undefined).toBe(
+        numbers[index] === threeStates(before)[index],
+      )
+      expect(line ?? `${numbers[index]}`).toMatch(
+        new RegExp(`^${numbers[index]}`, 'u'),
+      )
+    }
+  },
+)
+
+// @verifies REQ-0019.
+test('keeps the row of an organization whose repositories are all ignored with three zeros', async () => {
+  const [first] = overview.repositories
+  vi.mocked(repositoryOverview).mockResolvedValue({
+    ...overview,
+    repositories: [
+      ...overview.repositories,
+      {
+        ...first!,
+        repository: 'github.com/quiet/service',
+        archived: false,
+        monitoring: 'ignored',
+      },
+    ],
+  })
+  const view = await mount('/overview?mine=0')
+  const rows = await rowsOf(
+    section(view, 'organizations')!.querySelector<DataTable>('pb-data-table')!,
+  )
+  const quiet = rows.find((row) => text(row.querySelector('th')) === 'quiet')!
+  expect(
+    [...quiet.querySelectorAll('td')].slice(0, 3).map((cell) => text(cell)),
+  ).toEqual(['0', '0', '0'])
 })
 
 async function rowsOf(table: DataTable) {
@@ -379,7 +589,7 @@ test('lists every organization of the scope with its states linked to its list, 
     link.getAttribute('href'),
   )
   expect(links).toEqual(
-    (['in-order', 'to-fix', 'not-checked', 'exempt'] as const)
+    (['in-order', 'to-fix', 'not-checked'] as const)
       .filter((state) => counts[state] > 0)
       .map((state) =>
         expect.stringContaining(repositoryListPath({ s: [state] }, 'acme')),

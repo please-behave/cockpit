@@ -1,5 +1,6 @@
 import { css, html, nothing, type CSSResult, type PropertyValues } from 'lit'
 import {
+  type ExemptionReport,
   repositoryOverview,
   type RepositoryOverview,
   type HookCoverageReport,
@@ -11,6 +12,7 @@ import {
   changeKind,
   comingUp,
   comingUpDays,
+  unreadyWaiverEnds,
 } from '../coming-up'
 import { dateMarkup } from '../components/pb-date'
 import '../components/pb-empty-state'
@@ -20,9 +22,9 @@ import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import '../components/pb-state-counts'
 import { compareText } from '../repository-health'
 import {
-  type RepositoryState,
+  type CountedState,
+  countedStates,
   repositoryState,
-  repositoryStates,
   type StateReason,
   type StateVerdict,
   stateCounts,
@@ -59,13 +61,19 @@ import { KeyedRead } from '../keyed-read'
 import './overview-trend'
 import { defaultPeriod, type PeriodDays, periodOf } from '../period'
 import { dispatchAddressChange } from '../components/filter-state'
-import { type Counts, verdict } from './overview-verdict'
+import {
+  type Counts,
+  ignoredLine,
+  verdict,
+  waiverClause,
+} from './overview-verdict'
+import { anchorOf } from '../glossary'
 import { reasonMarkup } from './repositories'
 import { counted } from '../line-breaks'
 import { repositoryListPath, repositoryPath, routePatterns } from './router'
 import { statementPath } from './statement-scope'
 import { todayUtc } from './calendar-period'
-import { readStateChanges } from './overview-changes'
+import { readExemptions, readStateChanges } from './overview-changes'
 
 const toFixRows = 10
 const comingUpRows = 5
@@ -84,7 +92,7 @@ interface Judged {
   state: StateVerdict
 }
 
-const stateHref = (state: RepositoryState, reason?: StateReason) =>
+const stateHref = (state: CountedState, reason?: StateReason) =>
   repositoryListPath({ s: [state], ...(reason ? { reason: [reason] } : {}) })
 
 /** A count of a date of Coming up: a link to its repositories, or a muted zero. */
@@ -128,7 +136,7 @@ function compareToFix(left: Judged, right: Judged) {
   return compareText(left.entry.repository, right.entry.repository)
 }
 
-/** The answer to "is everything in order, and if not, what": a verdict, the four numbers and the lists behind them. */
+/** The answer to "is everything in order, and if not, what": a verdict, three numbers and the lists behind them. */
 export class OverviewView extends CockpitView<RepositoryOverview> {
   static override styles = [
     CockpitView.styles as CSSResult,
@@ -138,6 +146,11 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
           display: grid;
           grid-template-columns: minmax(0, 1fr);
           gap: var(--space-6);
+        }
+
+        .numbers {
+          display: grid;
+          gap: var(--space-2);
         }
 
         section > h2 { margin-block: 0 var(--space-2); }
@@ -207,6 +220,7 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
   private readonly trendRead = new KeyedRead<TrendRead>(this)
   /** The repositories whose state differs between today and the day a week before. */
   private readonly changedRead = new KeyedRead<StateChangesReport>(this)
+  private readonly exemptionsRead = new KeyedRead<ExemptionReport>(this)
   private readonly localChecks = new KeyedRead<HookCoverageReport>(this)
   private readonly classes = new KeyedRead<OwnerPolicies[]>(this)
 
@@ -292,9 +306,13 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     const period = this.period
     this.trendRead.follow(key, (signal) => readTrend(query, period, signal))
     const today = todayUtc()
-    this.changedRead.follow(
-      selection && 'query' in selection ? `${query} ${today}` : undefined,
-      (signal) => readStateChanges(query, today, signal),
+    const week =
+      selection && 'query' in selection ? `${query} ${today}` : undefined
+    this.changedRead.follow(week, (signal) =>
+      readStateChanges(query, today, signal),
+    )
+    this.exemptionsRead.follow(week, (signal) =>
+      readExemptions(query, today, signal),
     )
     this.localChecks.follow(key, (signal) =>
       readLocalChecks(query, period, signal),
@@ -341,11 +359,9 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     </div>`
   }
 
-  private toFix(judged: readonly Judged[], count: number) {
-    const rows = judged
-      .filter(({ state }) => state.state === 'to-fix')
-      .sort(compareToFix)
-      .slice(0, toFixRows)
+  private toFix(toFix: readonly Judged[]) {
+    const count = toFix.length
+    const rows = toFix.slice(0, toFixRows)
     return html`<section aria-labelledby="to-fix">
       <h2 id="to-fix">To fix</h2>
       ${
@@ -387,20 +403,19 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     </section>`
   }
 
-  private exempt(judged: readonly Judged[], count: number) {
-    if (count === 0) {
-      return html`<p class="muted">No repository is exempt.</p>`
-    }
-    const of = (reason: StateReason) =>
-      judged.filter(({ state }) => state.reason === reason).length
-    const parts = (['ignored'] as const)
-      .map((reason) => [reason, of(reason)] as const)
-      .filter(([, number]) => number > 0)
-    const part = ([reason, number]: readonly [StateReason, number]) =>
-      html`<a data-route href=${scoped(stateHref('exempt', reason))}>${number}</a> ${reason}`
-    return html`<p><a data-route href=${scoped(stateHref('exempt'))}>${count} exempt</a>: ${parts.map(
-      (entry, index) => html`${index > 0 ? ', ' : ''}${part(entry)}`,
-    )}</p>`
+  /** The three numbers with what they leave out and what the states mean. */
+  private numbers(counts: Counts, ignored: number) {
+    const hrefs = Object.fromEntries(
+      countedStates.map((state) => [state, stateHref(state)]),
+    ) as Record<CountedState, string>
+    return html`<div class="numbers">
+      <pb-state-counts .counts=${counts} .hrefs=${hrefs}></pb-state-counts>
+      ${ignoredLine(ignored)}
+      <p class="definition muted">In order: everything required is met and the latest CI run did not fail.
+        To fix: a requirement is not met or the latest CI run failed. Not checked: the cockpit cannot say.
+        Ignored repositories are exempt and not counted.
+        <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf('State')}`)}>Glossary</a></p>
+    </div>`
   }
 
   private comingUp(entries: readonly RepositoryOverviewEntry[], now: Date) {
@@ -443,26 +458,25 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
       </div>`
     }
     const inScopeEntries = judged.map(({ entry }) => entry)
-    const counts: Counts = stateCounts(inScopeEntries)
+    const { exempt: ignored, ...counts } = stateCounts(inScopeEntries)
+    const countedEntries = judged
+      .filter(({ state }) => state.state !== 'exempt')
+      .map(({ entry }) => entry)
+    const toFix = judged
+      .filter(({ state }) => state.state === 'to-fix')
+      .sort(compareToFix)
     const selection = trendSelection(data.repositories, scope)
-    const hrefs = Object.fromEntries(
-      repositoryStates.map((state) => [state, stateHref(state)]),
-    ) as Record<RepositoryState, string>
     return html`<div class="overview">
       ${switcher}
       <div>
-        <p class="verdict">${verdict(counts)}${verdictChange(this.trendRead.state)}</p>
+        <p class="verdict">${verdict(counts, ignored, toFix[0]?.state.since)}${waiverClause(unreadyWaiverEnds(countedEntries, now))}${verdictChange(this.trendRead.state)}</p>
         ${this.syncNotice(data.heartbeat)}
       </div>
-      <pb-state-counts .counts=${counts} .hrefs=${hrefs}></pb-state-counts>
-      ${changesSection(this.trendRead.state, this.trendRead.retry, this.changedRead.state)}
-      ${this.toFix(judged, counts['to-fix'])}
+      ${this.numbers(counts, ignored)}
+      ${changesSection(this.trendRead.state, this.trendRead.retry, this.changedRead.state, this.exemptionsRead.state)}
+      ${this.toFix(toFix)}
       ${this.notChecked(judged)}
-      ${this.exempt(judged, counts.exempt)}
-      ${this.comingUp(
-        judged.map(({ entry }) => entry),
-        now,
-      )}
+      ${this.comingUp(countedEntries, now)}
       <pb-overview-trend .selection=${selection}
         .period=${this.period} .view=${this.trend}
         .empty=${scopeEmptyState(this, scope, organizations, 'The ledger has no repositories to show.')}

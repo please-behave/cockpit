@@ -33,7 +33,7 @@ description: >-
   summary of CON-0021 of each owner of the organization. The repository list
   narrows to one class of an organization with the class filter of REQ-0039,
   which the ledger applies. On the overview of REQ-0019 the scope applies to the verdict,
-  the four numbers and the lists; the stale sync notice keeps covering the
+  the three numbers and the lists; the stale sync notice keeps covering the
   whole overview read. On
   the repository list it narrows the rows before the filter chips of REQ-0036
   apply. My repositories without a matching repository shows an explicit

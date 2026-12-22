@@ -1,3 +1,4 @@
+import { html, render } from 'lit'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   ApiError,
@@ -9,15 +10,20 @@ import {
 } from '../api/client'
 import type { ErrorState } from '../components/pb-error-state'
 import type { CalendarDate } from '../components/pb-date'
+import type { RelativeTime } from '../components/pb-relative-time'
 import type { StateCounts } from '../components/pb-state-counts'
 import type { StatusPill } from '../components/pb-status-pill'
 import type { RefreshState } from './cockpit-view'
-import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
+import {
+  dashboardOverviews,
+  fixtureTargets,
+  respond,
+} from '../../../tools/preview/fixtures.mjs'
 import { repositoryState, stateCounts } from '../repository-state'
 import { isMine } from '../scope'
 import { OverviewView } from './overview'
-import { verdict } from './overview-verdict'
-import { comingUp } from '../coming-up'
+import { verdict, waiverClause } from './overview-verdict'
+import { comingUp, nextChange, unreadyWaiverEnds } from '../coming-up'
 
 vi.mock(import('../api/client'), async (original) => ({
   ...(await original()),
@@ -111,46 +117,69 @@ const links = (element: Element) =>
     link.getAttribute('href'),
   ])
 
+const rendered = (content: unknown) => {
+  const container = document.createElement('div')
+  render(html`${content}`, container)
+  return container
+}
+const toFixSince = '2026-11-21T00:00:00Z'
+
 // @verifies REQ-0019.
 test.each([
+  [[4, 0, 0], 0, undefined, 'All 4\u00a0repositories are in order.'],
+  [[1, 0, 0], 2, undefined, 'All 1\u00a0repository is in order.'],
   [
-    { 'in-order': 4, 'to-fix': 0, 'not-checked': 0, exempt: 0 },
-    'All 4\u00a0repositories are in order.',
+    [0, 0, 0],
+    2,
+    undefined,
+    'All 2\u00a0repositories of this scope are ignored and not counted.',
   ],
   [
-    { 'in-order': 1, 'to-fix': 0, 'not-checked': 0, exempt: 0 },
-    'All 1\u00a0repository is in order.',
+    [11, 8, 6],
+    3,
+    toFixSince,
+    '8\u00a0of 25\u00a0repositories are to fix, the oldest for , and 6\u00a0are not checked; 11\u00a0are in order.',
   ],
   [
-    { 'in-order': 0, 'to-fix': 0, 'not-checked': 0, exempt: 2 },
-    'All 2\u00a0repositories are exempt.',
+    [5, 2, 1],
+    0,
+    undefined,
+    '2\u00a0of 8\u00a0repositories are to fix and 1\u00a0is not checked; 5\u00a0are in order.',
   ],
   [
-    { 'in-order': 3, 'to-fix': 0, 'not-checked': 0, exempt: 2 },
-    '3\u00a0of 5\u00a0repositories are in order; 2\u00a0are exempt.',
+    [2, 1, 0],
+    0,
+    toFixSince,
+    '1\u00a0of 3\u00a0repositories is to fix, the oldest for ; 2\u00a0are in order.',
   ],
+  [[0, 1, 0], 1, undefined, '1\u00a0of 1\u00a0repository is to fix.'],
   [
-    { 'in-order': 5, 'to-fix': 2, 'not-checked': 1, exempt: 3 },
-    '2\u00a0of 11\u00a0repositories are to fix and 1\u00a0is not checked; 5\u00a0are in order and 3\u00a0exempt.',
-  ],
-  [
-    { 'in-order': 0, 'to-fix': 1, 'not-checked': 0, exempt: 0 },
-    '1\u00a0of 1\u00a0repository is to fix.',
-  ],
-  [
-    { 'in-order': 2, 'to-fix': 0, 'not-checked': 3, exempt: 0 },
+    [2, 0, 3],
+    0,
+    undefined,
     '3\u00a0of 5\u00a0repositories are not checked; 2\u00a0are in order.',
   ],
-  [
-    { 'in-order': 0, 'to-fix': 1, 'not-checked': 0, exempt: 1 },
-    '1\u00a0of 2\u00a0repositories is to fix; 1\u00a0is exempt.',
-  ],
-] as const)('words the verdict for %j', (counts, sentence) => {
-  expect(verdict(counts)).toBe(sentence)
-})
+] as const)(
+  'words the verdict for %j and %i ignored, to fix since %s',
+  (numbers, ignored, oldest, sentence) => {
+    const [inOrder, toFix, notChecked] = numbers
+    const container = rendered(
+      verdict(
+        { 'in-order': inOrder, 'to-fix': toFix, 'not-checked': notChecked },
+        ignored,
+        oldest,
+      ),
+    )
+    // The duration itself renders in the shadow tree of the relative time.
+    expect(text(container)).toBe(sentence)
+    const time = container.querySelector<RelativeTime>('pb-relative-time')
+    expect(time?.value).toBe(oldest)
+    expect(time?.duration).toBe(oldest === undefined ? undefined : true)
+  },
+)
 
 // @verifies REQ-0019, REQ-0020.
-test('reads the overview and the compliance report of the trend and shows the verdict, the four numbers and the lists in order', async () => {
+test('reads the overview and the compliance report of the trend and shows the verdict, the three numbers and the lists in order', async () => {
   overview.mockResolvedValue(fixtures)
   const view = await mount()
   expect(overview).toHaveBeenCalledTimes(1)
@@ -158,39 +187,46 @@ test('reads the overview and the compliance report of the trend and shows the ve
   expect(vi.mocked(report).mock.calls.map(([kind]) => kind)).toEqual([
     'compliance',
     'state-changes',
+    'exemptions',
     'hook-coverage',
   ])
 
-  const counts = stateCounts(fixtures.repositories)
-  expect(text(root(view).querySelector('.verdict'))).toBe(verdict(counts))
+  const { exempt, ...counts } = stateCounts(fixtures.repositories)
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0)
+  expect(total + exempt).toBe(
+    fixtures.repositories.filter((item) => !item.archived).length,
+  )
+  expect(text(root(view).querySelector('.verdict'))).toMatch(
+    new RegExp(`^${counts['to-fix']}\u00a0of ${total}\u00a0repositories`, 'u'),
+  )
   const numbers = root(view).querySelector<StateCounts>('pb-state-counts')!
   expect(numbers.counts).toEqual(counts)
   expect(numbers.hrefs).toEqual({
     'in-order': '/repositories?s=in-order',
     'to-fix': '/repositories?s=to-fix',
     'not-checked': '/repositories?s=not-checked',
-    exempt: '/repositories?s=exempt',
   })
   await numbers.updateComplete
   const order = [
     ...numbers.shadowRoot!.querySelectorAll<StatusPill>('pb-status-pill'),
   ].map((pill) => pill.status)
-  expect(order).toEqual(['In order', 'To fix', 'Not checked', 'Exempt'])
+  expect(order).toEqual(['In order', 'To fix', 'Not checked'])
   const scopedLink = numbers.shadowRoot!.querySelector('a.count')!
   expect(scopedLink.getAttribute('href')).toMatch(/[?&]mine=0$/u)
 
   expect(
     [...root(view).querySelectorAll('.overview > *')].map(
-      (element) => element.getAttribute('aria-labelledby') ?? element.localName,
+      (element) =>
+        element.getAttribute('aria-labelledby') ??
+        (element.className || element.localName),
     ),
   ).toEqual([
     'pb-scope-switch',
     'div',
-    'pb-state-counts',
+    'numbers',
     'changes',
     'to-fix',
     'not-checked',
-    'p',
     'coming-up',
     'pb-overview-trend',
     'p',
@@ -207,7 +243,6 @@ test('shows a zero as a muted number without a link', async () => {
   await numbers.updateComplete
   const zeros = [...numbers.shadowRoot!.querySelectorAll('.count.zero')]
   expect(zeros.map((zero) => [zero.localName, zero.textContent])).toEqual([
-    ['span', '0'],
     ['span', '0'],
     ['span', '0'],
   ])
@@ -299,7 +334,8 @@ test('says that nothing is to fix and that every repository is checked', async (
     'Every repository is checked.',
   )
   expect(text(root(view).querySelector('.verdict'))).toBe(
-    verdict(stateCounts(clear.repositories)),
+    text(rendered(verdict(stateCounts(clear.repositories), 0))) +
+      waiverSentence(clear.repositories),
   )
 })
 
@@ -365,30 +401,149 @@ test('lists one row per reason not checked, in a fixed order, with a count linki
   ])
 })
 
+const ignoredLine = (view: OverviewView) =>
+  root(view).querySelector('.numbers > p:not(.definition)')
+
 // @verifies REQ-0019.
-test('sums up the exempt repositories by reason, and says when none is exempt', async () => {
+test('leaves the ignored repositories out of every number and names them in one muted link', async () => {
+  const ignored = (repository: string) =>
+    entry(repository, {
+      ...failing(repository, '2026-01-01T00:00:00Z'),
+      policy_next: changing(repository, tomorrow(), ['security']).policy_next!,
+      monitoring: 'ignored',
+    })
   overview.mockResolvedValue(
-    repositories(
-      entry('acme/one', { monitoring: 'ignored' }),
-      entry('acme/two', { monitoring: 'ignored' }),
-      entry('acme/three', { monitoring: 'lenient', state: 'overdue' }),
-      entry('acme/fine'),
-    ),
+    repositories(ignored('acme/one'), ignored('acme/two'), entry('acme/fine')),
   )
   const view = await mount()
-  const line = root(view).querySelector('.overview > p')!
-  expect(text(line)).toBe('2 exempt: 2 ignored')
-  expect(links(line)).toEqual([
-    ['2 exempt', '/repositories?s=exempt&mine=0'],
-    ['2', '/repositories?s=exempt&reason=ignored&mine=0'],
+  expect(text(root(view).querySelector('.verdict'))).toBe(
+    'All 1\u00a0repository is in order.',
+  )
+  expect(links(ignoredLine(view)!)).toEqual([
+    [
+      '2\u00a0ignored repositories are not counted',
+      '/repositories?s=exempt&mine=0',
+    ],
   ])
+  expect(text(section(view, 'to-fix').querySelector('p'))).toBe(
+    'Nothing to fix.',
+  )
+  expect(comingRows(view)).toHaveLength(0)
   view.remove()
 
-  overview.mockResolvedValue(repositories(entry('acme/fine')))
-  const clear = await mount()
-  expect(text(root(clear).querySelector('.overview > p'))).toBe(
-    'No repository is exempt.',
+  overview.mockResolvedValue(
+    repositories(ignored('acme/one'), entry('acme/fine')),
   )
+  const single = await mount()
+  expect(text(ignoredLine(single))).toBe(
+    '1\u00a0ignored repository is not counted',
+  )
+  single.remove()
+
+  overview.mockResolvedValue(repositories(entry('acme/fine')))
+  expect(ignoredLine(await mount())).toBeNull()
+})
+
+// @verifies REQ-0019.
+test('counts three zeros and says so when every repository of the scope is ignored', async () => {
+  const all = fixture('overview-ignored')
+  overview.mockResolvedValue(all)
+  const view = await mount()
+  expect(text(root(view).querySelector('.verdict'))).toBe(
+    `All ${all.repositories.length}\u00a0repositories of this scope are ignored and not counted.`,
+  )
+  const numbers = root(view).querySelector<StateCounts>('pb-state-counts')!
+  expect(Object.values(numbers.counts)).toEqual([0, 0, 0])
+})
+
+// @verifies REQ-0019, REQ-0069.
+test('explains the states once and says exempt nowhere else', async () => {
+  overview.mockResolvedValue(fixtures)
+  const view = await mount()
+  const definition = root(view).querySelector('.definition')!
+  expect(text(definition)).toBe(
+    'In order: everything required is met and the latest CI run did not fail. To fix: a requirement is not met or the latest CI run failed. Not checked: the cockpit cannot say. Ignored repositories are exempt and not counted. Glossary',
+  )
+  expect(links(definition)).toEqual([['Glossary', '/glossary?mine=0#state']])
+  definition.remove()
+  expect(root(view).textContent).not.toMatch(/exempt/iu)
+})
+
+// @verifies REQ-0019.
+test('names in the verdict the time of the first repository to fix', async () => {
+  overview.mockResolvedValue(fixtures)
+  const view = await mount()
+  const first = section(view, 'to-fix').querySelector<RelativeTime>(
+    'ul.rows > li pb-relative-time',
+  )!
+  const oldest = root(view).querySelector<RelativeTime>(
+    '.verdict pb-relative-time',
+  )!
+  expect(oldest.value).toBe(first.value)
+})
+
+const waiverSentence = (entries: readonly RepositoryOverviewEntry[]) =>
+  rendered(waiverClause(unreadyWaiverEnds(entries, new Date())))
+    .textContent!.replace(/[ \t\n]+/gu, ' ')
+    .trimEnd()
+
+const daysAhead = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+const tomorrow = () => daysAhead(1)
+
+// @verifies REQ-0019.
+test('adds a sentence for waivers that end within 30 days without the repository being ready', () => {
+  const ends = (days: number, unmet = ['security']) =>
+    changing(`acme/in-${days}`, daysAhead(days), unmet, 'security')
+  expect(waiverSentence([ends(20)])).toBe(
+    ' 1\u00a0waiver ends in\u00a020\u00a0days and its repository is not ready.',
+  )
+  expect(waiverSentence([ends(30), ends(12), ends(0)])).toBe(
+    ' 3\u00a0repositories are not ready for a waiver that ends within 30\u00a0days, the first today.',
+  )
+  expect(
+    links(
+      rendered(
+        waiverClause(unreadyWaiverEnds([ends(30), ends(12)], new Date())),
+      ),
+    ),
+  ).toEqual([
+    [
+      'the first in\u00a012\u00a0days',
+      `/repositories?due=${daysAhead(12)}&ready=no&mine=0`,
+    ],
+  ])
+  expect(
+    waiverSentence([
+      ends(31),
+      ends(5, []),
+      changing('acme/stage', daysAhead(5), ['security']),
+    ]),
+  ).toBe('')
+})
+
+// @verifies REQ-0019.
+test('shows the waiver sentence only in the fixtures with such a waiver', async () => {
+  const shown = new Set<boolean>()
+  for (const preview of Object.keys(dashboardOverviews)) {
+    const data = fixture(preview)
+    overview.mockResolvedValue(data)
+    const view = await mount()
+    const expected = data.repositories.some((item) => {
+      const change = nextChange(item)
+      return (
+        item.monitoring !== 'ignored' &&
+        change?.waiverEnds &&
+        !change.ready &&
+        change.date <= daysAhead(30)
+      )
+    })
+    const sentence = root(view).querySelector('.verdict')?.textContent ?? ''
+    expect(/waiver/u.test(sentence), preview).toBe(expected)
+    shown.add(expected)
+    view.remove()
+  }
+  expect(shown.size).toBe(2)
 })
 
 // @verifies REQ-0019.

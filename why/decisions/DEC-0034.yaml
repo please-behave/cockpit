@@ -21,9 +21,9 @@ decision: >-
   days and its repository is not ready for the end. Nothing lasting uses that
   color. The ledger derives the states of earlier days on read, so the past
   follows. The Overview therefore counts no ignored repository as one to
-  look after, which the Overview itself states. This changes DEC-0033 only in
-  what the fourth number counts: it names the exempt repositories, which are
-  the ignored ones.
+  look after, which the Overview itself states. This changes DEC-0033: the
+  Overview shows three numbers, for In order, To fix and Not checked, and one
+  muted line names how many ignored repositories it does not count.
 rationale: >-
   A state that flips with the age of the last CI run states nothing. Whether
   something lasts is a property the viewer can read from the end date it has

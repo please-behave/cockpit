@@ -313,14 +313,14 @@ test('the overview narrows with the scope, its read carries no choice and only t
   const counts = () =>
     view(app, 'pb-overview').querySelector<StateCounts>('pb-state-counts')
   await vi.waitFor(() => expect(counts()).toBeTruthy())
-  expect(counts()!.counts).toEqual(
-    stateCounts(overview.repositories.filter((entry) => isMine(entry))),
+  const { exempt: _mine, ...ownCounts } = stateCounts(
+    overview.repositories.filter((entry) => isMine(entry)),
   )
+  const { exempt: _all, ...allCounts } = stateCounts(overview.repositories)
+  expect(counts()!.counts).toEqual(ownCounts)
   const total = (values: Record<string, number>) =>
     Object.values(values).reduce((sum, count) => sum + count, 0)
-  expect(total(counts()!.counts)).toBeLessThan(
-    total(stateCounts(overview.repositories)),
-  )
+  expect(total(counts()!.counts)).toBeLessThan(total(allCounts))
   const reads = () =>
     vi.mocked(globalThis.fetch).mock.calls.map(([url]) => String(url))
   await vi.waitFor(() =>

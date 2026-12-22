@@ -25,11 +25,11 @@ description: >-
   violation report (CON-0025) section 4, both for the scope and period. An
   organization the ledger keeps on several hosts states this instead of the
   sections built from a report, like the trend of REQ-0019.
-  1 Summary: the four states of REQ-0019 of the repositories with history on
+  1 Summary: the four states of REQ-0065 of the repositories with history on
   the first and the last recorded day of the period, from the compliance
   report, and one sentence on the direction: how To fix and In order rose,
   fell or stayed. For a period that ends today the last day equals the
-  Overview.
+  Overview, whose line on the ignored repositories gives the number of Exempt.
   2 What was required: for one repository, the policies it was bound to with
   their versions and classes, the CI run in force at the end of the period
   with its time and commit linked as on the repository page as of a day

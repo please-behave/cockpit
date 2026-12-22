@@ -1965,6 +1965,7 @@ function todayOf(covered: RepositoryOverview['repositories']) {
     },
     statuses,
     notMet: covered
+      .filter((entry) => entry.monitoring !== 'ignored')
       .flatMap((entry) => entry.policy?.reasons ?? [])
       .filter((reason) => unmetOutcomes.has(reason.outcome)).length,
   }

@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit'
 import {
   type ComplianceReport,
+  type ExemptionReport,
   type HookCoverageReport,
   type PolicyCompliance,
   type PolicyOwner,
@@ -19,7 +20,8 @@ import { counted } from '../line-breaks'
 import type { PeriodDays } from '../period'
 import { compareText } from '../repository-health'
 import {
-  type RepositoryState,
+  type CountedState,
+  countedStates,
   repositoryStateLabels,
   stateCounts,
 } from '../repository-state'
@@ -29,6 +31,7 @@ import {
   changeDays,
   changedNames,
   changedNamesProblem,
+  decisionLines,
 } from './overview-changes'
 import type { TrendRead } from './overview-trend'
 import { periodQuery } from './overview-trend'
@@ -68,9 +71,9 @@ const addDays = (date: string, days: number) =>
 interface Measure {
   one: string
   many: string
-  /** The state the line counts, whose repositories it names when the four states are known. */
+  /** The state the line counts, whose repositories it names when the states are known. */
   changed?: ChangedState
-  /** The count of a day; with `states` from the four states of both compared days, else undefined where it needs them. */
+  /** The count of a day; with `states` from the states of both compared days, else undefined where it needs them. */
   value: (day: ReportDay, states: boolean) => number | undefined
 }
 
@@ -108,11 +111,6 @@ const measures: readonly Measure[] = [
     value: (day) => day.outcomes.no_evidence,
   },
   {
-    one: 'requirement waived',
-    many: 'requirements waived',
-    value: (day) => day.outcomes.waived,
-  },
-  {
     one: 'repository never set up',
     many: 'repositories never set up',
     value: (day) => day.statuses.never_integrated,
@@ -121,14 +119,6 @@ const measures: readonly Measure[] = [
     one: 'repository not checked for too long',
     many: 'repositories not checked for too long',
     value: (day) => day.statuses.overdue,
-  },
-  {
-    one: 'repository exempt',
-    many: 'repositories exempt',
-    changed: { state: 'exempt', phrase: 'exempt', list: 'exempt' },
-    value: (day, states) =>
-      (states ? day.states?.exempt : undefined) ??
-      day.monitoring.lenient + day.monitoring.ignored,
   },
 ]
 
@@ -176,6 +166,7 @@ export function verdictChange(state: ReadState<TrendRead>) {
 function changeLines(
   data: ComplianceReport,
   names: ReadState<StateChangesReport>,
+  exemptions: ReadState<ExemptionReport>,
 ) {
   const since = data.recorded_since ?? null
   if (since === null) {
@@ -189,9 +180,7 @@ function changeLines(
   const lines = measures.flatMap((measure) => {
     const now = measure.value(days.today, states)
     const before = measure.value(days.before, states)
-    return now === undefined ||
-      before === undefined ||
-      (now === 0 && before === 0)
+    return now === undefined || before === undefined || now === before
       ? []
       : [
           html`<li>${counted(now, now === 1 ? measure.one : measure.many)}, ${difference(
@@ -204,15 +193,16 @@ function changeLines(
   return html`${
     lines.length > 0
       ? html`<ul class="changes">${lines}</ul>`
-      : html`<p class="muted">Every count is zero today and a week ago.</p>`
-  }${changedNamesProblem(names)}`
+      : html`<p class="muted">No count changed since ${reportDateMarkup(days.before.date)}.</p>`
+  }${decisionLines(names, exemptions, days.before.date)}${changedNamesProblem(names)}`
 }
 
-/** What changed in the last week, from the compliance read of the trend. */
+/** What changed in the last week: the counts of the compliance read of the trend, then what somebody decided. */
 export function changesSection(
   state: ReadState<TrendRead>,
   retry: () => void,
   names: ReadState<StateChangesReport>,
+  exemptions: ReadState<ExemptionReport>,
 ) {
   let body: TemplateResult
   if (state.kind === 'failed') {
@@ -220,7 +210,7 @@ export function changesSection(
       message="Cockpit could not load what changed in this scope." retryable
       @retry=${retry}></pb-error-state>`
   } else if (state.kind === 'loaded') {
-    body = changeLines(state.value.report, names)
+    body = changeLines(state.value.report, names, exemptions)
   } else if (state.kind === 'loading') {
     body = html`<p role="status">Loading what changed…</p>`
   } else {
@@ -232,25 +222,17 @@ export function changesSection(
   </section>`
 }
 
-/** The states in the order of the four numbers of the overview. */
-const countedStates: readonly RepositoryState[] = [
-  'in-order',
-  'to-fix',
-  'not-checked',
-  'exempt',
-]
-
 interface OrganizationRow extends DataTableRow {
   name: string
-  counts: Record<RepositoryState, number>
+  counts: Record<CountedState, number>
   notMet: number | undefined
 }
 
 const stateColumn = (
-  state: RepositoryState,
+  state: CountedState,
 ): DataTableColumn<OrganizationRow> => ({
   label: repositoryStateLabels[state],
-  share: 12,
+  share: 14,
   compare: (left, right) => left.counts[state] - right.counts[state],
   ...(state === 'to-fix' ? { sorted: 'descending' as const } : {}),
 })
@@ -258,13 +240,13 @@ const stateColumn = (
 const organizationColumns: DataTableColumn<OrganizationRow>[] = [
   {
     label: 'Organization',
-    share: 28,
+    share: 32,
     compare: (left, right) => compareText(left.name, right.name),
   },
   ...countedStates.map(stateColumn),
   {
     label: 'Requirements not met',
-    share: 24,
+    share: 26,
     compare: (left, right) => (left.notMet ?? -1) - (right.notMet ?? -1),
   },
 ]
@@ -295,11 +277,7 @@ function notMetCell(change: ReturnType<typeof organizationNotMet>) {
     : html`${change.now}, ${difference(change.now, change.before, 'a week ago')}`
 }
 
-function countCell(
-  organization: string,
-  state: RepositoryState,
-  count: number,
-) {
+function countCell(organization: string, state: CountedState, count: number) {
   return count === 0
     ? html`<span class="muted">0</span>`
     : html`<a data-route href=${scoped(

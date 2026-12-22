@@ -8,7 +8,7 @@ import {
   verdictOf,
 } from './releases.mjs'
 import { createHookReports } from './report-hooks.mjs'
-import { archivedRepository } from './repositories.mjs'
+import { archivedRepository, unchangedOverview } from './repositories.mjs'
 import { createComplianceDays, seededStatuses } from './compliance-days.mjs'
 import {
   entriesByRepository,
@@ -238,6 +238,7 @@ function scopeOf(params, periodKeys, preview) {
     return {
       repositories: selectedRepositories(values, archived, preview),
       entries,
+      unchanged: preview === unchangedOverview,
       wide: values.all !== undefined,
     }
   }
@@ -556,6 +557,20 @@ const acmeExemptions = [
     waiver: null,
   },
 ]
+
+/** A waiver that began in the last week, for a repository that is not ready for its end. */
+const recentWaiver = {
+  kind: 'waived',
+  repository: 'github.com/acme/policy-waiver-soon',
+  set: securitySet,
+  start: daysAgo(4),
+  end: null,
+  history_start: false,
+  waiver: waiver(
+    'The scanner is replaced next month',
+    'governance@example.com',
+  ),
+}
 
 const pageExemptions = [
   {
@@ -910,7 +925,12 @@ export const reportRoutes = new Map([
         repositories: scope.repositories.length,
         recorded_since: recordedSince(scope.repositories),
         exemptions: inScope(
-          [...acmeExemptions, ...fleetExemptions, ...pageExemptions],
+          [
+            ...acmeExemptions,
+            recentWaiver,
+            ...fleetExemptions,
+            ...pageExemptions,
+          ],
           scope,
           period,
         ),

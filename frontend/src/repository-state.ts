@@ -12,6 +12,15 @@ export const repositoryStates = [
 
 export type RepositoryState = (typeof repositoryStates)[number]
 
+/** The states the overview counts, in the order of its numbers; it leaves out the ignored repositories. */
+export const countedStates = [
+  'in-order',
+  'to-fix',
+  'not-checked',
+] as const satisfies readonly RepositoryState[]
+
+export type CountedState = (typeof countedStates)[number]
+
 export const repositoryStateLabels = {
   'to-fix': 'To fix',
   'not-checked': 'Not checked',

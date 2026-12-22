@@ -67,6 +67,13 @@ function requiredOutcomes(entry, onlySet) {
     : outcomes
 }
 
+/** The monitoring mode at the end of a day: the setting of the overview entry from the day it was made, Full before. */
+function monitoringOn(entry, date) {
+  return entry && (entry.monitoring_set_at ?? '').slice(0, 10) <= date
+    ? entry.monitoring
+    : 'full'
+}
+
 /**
  * What the compliance report counts of a scope per day. Today follows from the overview entries in
  * scope; a past day is seeded, each repository changing about once a week, and derives its state the
@@ -107,9 +114,9 @@ export function createComplianceDays({ historyStart, hash, today }) {
       return null
     }
     const entry = scope.entries.get(repository)
-    const monitoring = entry?.monitoring ?? 'full'
+    const monitoring = monitoringOn(entry, date)
     const recorded =
-      entry && date === today()
+      entry && (scope.unchanged || date === today())
         ? todayRecorded(entry, scope)
         : pastRecorded(date, repository, entry, scope)
     const unmet = recorded.setOutcomes.some((outcome) =>
@@ -136,8 +143,11 @@ export function createComplianceDays({ historyStart, hash, today }) {
       if (verdict) {
         entry.verdicts[verdict] += 1
       }
-      for (const outcome of setOutcomes) {
-        entry.outcomes[outcome] += 1
+      // The ledger leaves out the Rule Sets of an ignored repository, except for a policy or Rule Set scope.
+      if (scope.partial || monitoring !== 'ignored') {
+        for (const outcome of setOutcomes) {
+          entry.outcomes[outcome] += 1
+        }
       }
       if (monitoring !== 'full') {
         entry.monitoring[monitoring] += 1
