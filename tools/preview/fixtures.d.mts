@@ -1,4 +1,9 @@
-import type { Interval, RankedItem, Series } from '../../frontend/src/charts'
+import type {
+  DayMark,
+  Interval,
+  RankedItem,
+  Series,
+} from '../../frontend/src/charts'
 import type {
   PolicyRegistration,
   PolicyWaiver,
@@ -195,6 +200,7 @@ interface TimeSeriesCase {
   stacked: boolean
   bars?: boolean
   series: Series[]
+  markers?: DayMark[]
 }
 
 interface RankedBarsCase {
@@ -223,7 +229,10 @@ interface IntervalTimelineCase {
 }
 
 export const chartFixtures: {
-  timeSeries: ChartCases<TimeSeriesCase> & { line: TimeSeriesCase }
+  timeSeries: ChartCases<TimeSeriesCase> & {
+    line: TimeSeriesCase
+    outcomes: TimeSeriesCase
+  }
   dailyBars: ChartCases<TimeSeriesCase>
   rankedBars: ChartCases<RankedBarsCase> & { share: RankedBarsCase }
   shareBar: Record<

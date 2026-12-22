@@ -560,3 +560,100 @@ test.each([
     Array.from({ length }, (_, index) => String(index)),
   )
 })
+
+// @verifies REQ-0051. A series in the table only is neither drawn nor in the legend, and areas of one tone differ by pattern.
+test('fills areas of one tone by pattern and keeps a series in the table only out of the drawing', async () => {
+  const chart = timeSeries(true)
+  chart.series = [
+    {
+      key: 'a',
+      label: 'Not passed in full',
+      tone: 'failed',
+      values: [1, 1, 2, 2],
+    },
+    {
+      key: 'b',
+      label: 'Version too old',
+      tone: 'failed',
+      pattern: 'hatched',
+      values: [2, 2, 1, 1],
+    },
+    {
+      key: 'c',
+      label: 'No CI run',
+      tone: 'warning',
+      pattern: 'forced-stripes',
+      values: [1, 1, 1, 1],
+    },
+    {
+      key: 'd',
+      label: 'Met',
+      tone: 'passed',
+      tableOnly: true,
+      values: [90, 90, 90, 90],
+    },
+  ]
+  const root = await show(chart)
+  expect(root.querySelectorAll('path.area')).toHaveLength(3)
+  expect(
+    [...root.querySelectorAll('path.overlay')].map((path) => [
+      path.getAttribute('class'),
+      path.getAttribute('fill'),
+    ]),
+  ).toEqual([
+    ['overlay hatched', 'url(#fill-hatched)'],
+    ['overlay forced-stripes', 'url(#fill-forced-stripes)'],
+  ])
+  expect(root.querySelector('pattern#fill-hatched')).not.toBeNull()
+  expect(
+    [...root.querySelectorAll('.legend li')].map((entry) => [
+      entry.textContent,
+      entry.querySelector('.overlay')?.getAttribute('fill') ?? 'solid',
+    ]),
+  ).toEqual([
+    ['Not passed in full', 'solid'],
+    ['Version too old', 'url(#fill-hatched)'],
+    ['No CI run', 'url(#fill-forced-stripes)'],
+  ])
+  // The value axis spans what is drawn, not the series in the table.
+  expect(
+    [...root.querySelectorAll('figure > svg text')].map((t) => t.textContent),
+  ).not.toContain('90')
+  expect(table(root).columns.map((column) => column.label)).toContain('Met')
+})
+
+// @verifies REQ-0051. Marked days are numbered from the earliest and listed under the drawing, one number per day.
+test('numbers the marked days and lists them under the drawing', async () => {
+  const chart = timeSeries(true)
+  chart.markers = [
+    { date: '2026-12-01', label: 'release 1.1 required' },
+    { date: '2026-11-30', label: 'security 2.0 required' },
+    { date: '2026-12-01', label: 'licensing 3.0 required' },
+    { date: '2026-12-02', label: 'tests 1.0 required' },
+    { date: '2026-12-20', label: 'outside 1.0 required' },
+  ]
+  const root = await show(chart)
+  expect(
+    [...root.querySelectorAll('text.mark-number')].map((t) => t.textContent),
+  ).toEqual(['1', '2', '3'])
+  expect(root.querySelectorAll('line.day-mark')).toHaveLength(3)
+  const list = root.querySelector('ol.marks')!
+  expect(list.closest('[aria-hidden]')).toBeNull()
+  expect(
+    [...list.querySelectorAll('li')].map((item) => [
+      item.textContent?.replace(/\s+/gu, ' ').split(':')[0]?.trim(),
+      item.querySelector<HTMLElement & { value: string }>('pb-date')?.value,
+      item.textContent?.split(': ').at(-1),
+    ]),
+  ).toEqual([
+    ['1 ·', '2026-11-30', 'security 2.0 required'],
+    ['2 ·', '2026-12-01', 'release 1.1 required, licensing 3.0 required'],
+    ['3 ·', '2026-12-02', 'tests 1.0 required'],
+  ])
+  expect([...root.querySelectorAll('.legend li')].at(-1)?.textContent).toBe(
+    'Requirement started',
+  )
+  expect(list.compareDocumentPosition(root.querySelector('details')!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+})

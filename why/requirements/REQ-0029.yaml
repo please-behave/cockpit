@@ -105,15 +105,16 @@ description: >-
   filter keys. Filters narrow this list only.
 
 
-  Met over time reads the compliance report of CON-0024 with the Rule Set
-  scope over the period, through the cache of REQ-0066 and apart from the
-  rest of the page, and shows the outcomes of the requirement per day as the
-  stacked time series of REQ-0051 with its folded table, from the first
-  recorded day (History starts), with markers on the days on which a
-  requirement in force started, and while fewer than seven days are recorded
-  the numbers of today instead. A Rule Set that was never required of a
-  visible repository (the report counts no repository) shows one sentence
-  saying so instead of a chart. A failed read offers a retry.
+  Met over time reads the compliance report of CON-0024 with the Rule Set scope
+  over the period, through the cache of REQ-0066 and apart from the rest of the
+  page, and shows the outcomes of the requirement per day as the trend of
+  REQ-0019 draws them, with its movement line, the outcomes not met in the
+  stacked time series of REQ-0051 and all six in its folded table, from the
+  first recorded day (History starts), with numbered markers on the days on
+  which a requirement in force started, and while fewer than seven days are
+  recorded the numbers of today instead. A Rule Set that was never required of a
+  visible repository (the report counts no repository) shows one sentence saying
+  so instead of a chart. A failed read offers a retry.
 
   Versions in use follows Met over time. It reads the Rule Set versions report
   of CON-0036 with the Rule Set scope over the period, through the cache and

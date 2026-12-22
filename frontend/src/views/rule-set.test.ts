@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import type { TimeSeries } from '../components/pb-time-series'
 import type {
   RegisteredRuleSet,
   RegisteredRuleSetVersion,
@@ -882,17 +883,19 @@ test('draws how the requirement was met from the first recorded day with the day
   await vi.waitFor(() =>
     expect(section().querySelector('pb-time-series')).not.toBeNull(),
   )
-  const chart = section().querySelector('pb-time-series') as unknown as {
-    markers: string[]
-    start: string
-  }
+  const chart = section().querySelector<TimeSeries>('pb-time-series')!
   expect(chart.start).toBe(daysAgo(29))
   expect(section().textContent).not.toContain('not recorded as a history')
   expect(section().textContent).toContain('History starts')
-  await vi.waitFor(() => expect(chart.markers).toEqual([daysAgo(10)]))
-  expect(section().textContent?.replace(/\s+/gu, ' ')).toContain(
-    `Marked days, on which a requirement started: ${identity.id} 1.10 on`,
+  await vi.waitFor(() =>
+    expect(chart.markers).toEqual([
+      {
+        date: daysAgo(10),
+        label: `${identity.id}\u00a0·\u00a01.10 required`,
+      },
+    ]),
   )
+  expect(section().querySelector('.movement')).not.toBeNull()
 })
 
 // @verifies REQ-0029.

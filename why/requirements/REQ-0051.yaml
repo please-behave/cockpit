@@ -3,48 +3,60 @@ name: Shared Chart Components
 area: cockpit
 description: >-
   The pages and the statement draw their charts with three shared components
-  that follow the chart display forms of the interface principles. A time
-  series shows a quantity per UTC day as lines, as stacked areas when the
-  parts add up to a whole, or as bars for a count per day that has empty days,
-  one per day, the first series faint behind the others stacked in front of it
-  and no bar on a day without a count; a line stays open on a day without a
-  value and a day without neighbouring values is marked with a point. A line
-  may carry a hatched or dotted pattern, named in the legend, to tell apart
-  series of one family. A legend swatch is drawn like its series, with its
-  fill, faintness or stroke pattern, so that the legend still tells the series
-  apart in forced colors. The time series has a labeled value axis, a day
+  that follow the chart display forms of the interface principles. A time series
+  shows a quantity per UTC day as lines, as stacked areas when the parts add up
+  to a whole, or as bars for a count per day that has empty days, one per day,
+  the first series faint behind the others stacked in front of it and no bar on
+  a day without a count; a line stays open on a day without a value and a day
+  without neighbouring values is marked with a point. A line may carry a hatched
+  or dotted stroke and an area of a stacked series a fill pattern of diagonal
+  lines or dots, named in the legend, to tell apart series of one family in one
+  tone; the patterns are drawn in both themes and in print. In forced colors the
+  areas take the system text color and the patterns alone tell them apart, so an
+  area that is solid otherwise may take horizontal stripes there. A series may
+  be in the table only, neither drawn nor in the legend, and the value axis
+  spans what is drawn. A time series takes its marked days with what happened on
+  each: it draws each as a vertical line with a number above the plot, counted
+  from the earliest drawn day, one number for all that happened on one day,
+  offsetting numbers of days that lie close together so that none overlap. An
+  ordered list directly under the drawing, visible and exposed to assistive
+  technology, names each number with the day as a report date in full and what
+  happened, and the legend names the line. A marked day outside the drawn days
+  is neither drawn nor listed. A legend swatch is drawn like its series, with
+  its fill, faintness or stroke pattern, so that the legend still tells the
+  series apart in forced colors. The time series has a labeled value axis, a day
   axis whose ticks fall on whole UTC days and name the month at the first tick
   and at each month change, and a forecast part drawn distinctly from the
   recorded part. Ranked bars sort the items by value in descending order, with
-  the label at the start of each bar, linked where the item has a page, and
-  the number at its end, followed by its unit on the same line where the
-  quantity has one, in one palette token unless a bar carries an outcome; they
-  may draw only the first items up to a limit, while their table holds every
-  item. An interval timeline gives each object a row and each interval a
-  segment on a shared day axis, in the token of its state; an open interval
-  reaches the end of the period with a marked end and a forecast interval is
-  drawn distinctly. Intervals are clipped to the period. A row that carries
-  the answer of the chart may be drawn taller than the others, the legend may
-  group the states of rows under a label each, and days such as a stage coming
-  into force may be thin vertical marks across the rows, which the page names
-  in text. Each chart has a text title that states its question and hides its
-  drawing from assistive technology. Following the chart tables of the
+  the label at the start of each bar, linked where the item has a page, and the
+  number at its end, followed by its unit on the same line where the quantity
+  has one, in one palette token unless a bar carries an outcome; they may draw
+  only the first items up to a limit, while their table holds every item. An
+  interval timeline gives each object a row and each interval a segment on a
+  shared day axis, in the token of its state; an open interval reaches the end
+  of the period with a marked end and a forecast interval is drawn distinctly.
+  Intervals are clipped to the period. A row that carries the answer of the
+  chart may be drawn taller than the others, the legend may group the states of
+  rows under a label each, and days such as a stage coming into force may be
+  thin vertical marks across the rows of an interval timeline, which the page
+  names in text. Each chart has a text title that states its question and hides
+  its drawing from assistive technology. Following the chart tables of the
   interface principles, it gives its data as a table folded in a native
-  disclosure directly under the drawing and its legend, closed by default,
-  with the summary "The same as a table" in the figure named by the title, so
-  that no value depends on color or hover. The summary is reached and operated
-  by keyboard with Enter and Space, shows the visible focus ring of the other
-  controls and offers a target of at least 24 by 24 CSS pixels. Each chart
-  opens and closes on its own, and the state is not stored. On the page the
-  table of a time series shows the last day of the period and every seventh
-  day before it, oldest first, with the columns of every day, sampling and
-  never aggregating; a line under the summary says that one day per week is
-  shown and that every day is in the export and in print. A period of seven
-  days or fewer shows every day without that line. Ranked bars and the
-  interval timeline table all their rows. A chart without data shows its title
-  and a message instead, without a disclosure. Colors come from design tokens,
-  so both themes and the print view apply, and the drawing fits the available
-  width down to 320 CSS pixels and at 200 percent zoom.
+  disclosure directly under the drawing and its legend, closed by default, with
+  the summary "The same as a table" in the figure named by the title, so that no
+  value depends on color or hover. The summary is reached and operated by
+  keyboard with Enter and Space, shows the visible focus ring of the other
+  controls and offers a target of at least 24 by 24 CSS pixels. Each chart opens
+  and closes on its own, and the state is not stored. On the page the table of a
+  time series shows the last day of the period and every seventh day before it,
+  oldest first, with the columns of every day, sampling and never aggregating; a
+  line under the summary says that one day per week is shown and that every day
+  is in the export and in print. A period of seven days or fewer shows every day
+  without that line. Ranked bars and the interval timeline table all their rows.
+  A chart without data shows its title and a message instead, without a
+  disclosure. Colors come from design tokens, so both themes and the print view
+  apply, and the drawing fits the available width down to 320 CSS pixels and at
+  200 percent zoom.
 
   A share bar is a fourth shared component and no chart: it has no title and no
   table. It shows one share of a total as a filled part in one tone on an

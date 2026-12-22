@@ -5,11 +5,18 @@ import {
   type PolicyOutcome,
   type RepositoryOverviewEntry,
 } from '../api/client'
-import type { ChartTone, Series } from '../charts'
+import {
+  type ChartPattern,
+  type ChartTone,
+  type DayMark,
+  formatValue,
+  type Series,
+} from '../charts'
 import '../components/pb-error-state'
 import '../components/pb-option-group'
 import '../components/pb-period-control'
 import { reportDateMarkup } from '../components/pb-date'
+import { versioned } from '../line-breaks'
 import '../components/pb-time-series'
 import { ownerName } from '../components/pb-short-name'
 import type { ReadState } from '../keyed-read'
@@ -89,6 +96,8 @@ interface TrendPart {
   key: string
   label: string
   tone: ChartTone
+  pattern?: ChartPattern
+  tableOnly?: boolean
   value: (day: ComplianceReport['days'][number]) => number
 }
 
@@ -101,11 +110,29 @@ const outcomeOrder: PolicyOutcome[] = [
   'no_evidence',
 ]
 
+/**
+ * The outcomes as the trend draws them, from the axis: those that do not meet a requirement, then
+ * those that are in the table only. The three not met share their tone and differ by pattern.
+ */
+const requirementSeries: readonly [
+  PolicyOutcome,
+  ChartTone,
+  Pick<TrendPart, 'pattern' | 'tableOnly'>,
+][] = [
+  ['failing', 'failed', {}],
+  ['outdated', 'failed', { pattern: 'hatched' }],
+  ['missing', 'failed', { pattern: 'dotted' }],
+  ['no_evidence', 'warning', { pattern: 'forced-stripes' }],
+  ['waived', 'allowed', { tableOnly: true }],
+  ['met', 'passed', { tableOnly: true }],
+]
+
 const trendParts: Record<TrendView, readonly TrendPart[]> = {
-  requirements: outcomeOrder.map((outcome) => ({
+  requirements: requirementSeries.map(([outcome, tone, form]) => ({
     key: outcome,
     label: outcomeLabels[outcome][0],
-    tone: outcomeLabels[outcome][1],
+    tone,
+    ...form,
     value: (day) => day.outcomes[outcome],
   })),
   repositories: (
@@ -123,7 +150,7 @@ const trendParts: Record<TrendView, readonly TrendPart[]> = {
 }
 
 const trendHeadings: Record<TrendView, string> = {
-  requirements: 'How did the required Rule Sets develop?',
+  requirements: 'How many required Rule Sets were not met per day?',
   repositories: 'How did the state of the repositories develop?',
 }
 
@@ -263,17 +290,76 @@ function requiresNothing(data: ComplianceReport) {
 /** Today's numbers of a view, for a history too young to draw. */
 function todayValues(data: ComplianceReport, view: TrendView) {
   const today = data.days.at(-1)
+  // The list keeps the order of the outcomes; the drawing orders its series from the axis.
+  const parts =
+    view === 'requirements'
+      ? outcomeOrder.flatMap((outcome) =>
+          trendParts.requirements.filter((part) => part.key === outcome),
+        )
+      : trendParts.repositories
   return html`<ul class="rows">
-    ${trendParts[view].map(
+    ${parts.map(
       (part) => html`<li>${part.label}: ${today ? part.value(today) : 0}</li>`,
     )}
   </ul>`
 }
 
-/** A day on which a requirement started, with what started. */
-export interface TrendMarker {
-  date: string
+/** The marker of a requirement that started, the same in every place that draws the trend. */
+export function requirementMark(
+  date: string,
+  name: string,
+  version: string,
+): DayMark {
+  return { date, label: `${versioned(name, version)} required` }
+}
+
+interface Movement {
   label: string
+  value: TrendPart['value']
+}
+
+/** What the movement line of a view counts, in its order. */
+const movements: Record<TrendView, readonly Movement[]> = {
+  requirements: [
+    {
+      label: 'Not met',
+      value: ({ outcomes }) =>
+        outcomes.outdated + outcomes.failing + outcomes.missing,
+    },
+    ...(['no_evidence', 'waived', 'met'] as const).map((outcome) => ({
+      label: outcomeLabels[outcome][0],
+      value: ({ outcomes }: ComplianceReport['days'][number]) =>
+        outcomes[outcome],
+    })),
+  ],
+  repositories: ['to-fix', 'not-checked', 'in-order'].flatMap((key) =>
+    trendParts.repositories.filter((part) => part.key === key),
+  ),
+}
+
+/** How the numbers moved from the first drawn day to the last; a part that is zero on both is left out. */
+function movementLine(
+  days: ComplianceReport['days'],
+  view: TrendView,
+): TemplateResult | typeof nothing {
+  const [first, last] = [days[0], days.at(-1)]
+  if (!first || !last) {
+    return nothing
+  }
+  const parts = movements[view]
+    .map(({ label, value }) => ({
+      label,
+      from: value(first),
+      to: value(last),
+    }))
+    .filter(({ from, to }) => from !== 0 || to !== 0)
+  if (parts.length === 0) {
+    return nothing
+  }
+  return html`<p class="movement">${reportDateMarkup(first.date)} to ${reportDateMarkup(last.date)}: ${parts.map(
+    ({ label, from, to }, index) =>
+      html`${index > 0 ? ' · ' : nothing}<span class="nowrap">${label} <span aria-hidden="true">${formatValue(from)} → ${formatValue(to)}</span><span class="visually-hidden">from ${formatValue(from)} to ${formatValue(to)}</span></span>`,
+  )}</p>`
 }
 
 /** The trend of a report from the day its history starts, or today's numbers while it is young. */
@@ -281,7 +367,7 @@ export function trendContent(
   { report: data, from, to }: TrendRead,
   view: TrendView,
   empty: TemplateResult | typeof nothing,
-  markers: readonly TrendMarker[] = [],
+  markers: readonly DayMark[] = [],
 ) {
   if (data.repositories === 0) {
     return empty
@@ -313,24 +399,15 @@ export function trendContent(
     key: part.key,
     label: part.label,
     tone: part.tone,
+    ...(part.pattern ? { pattern: part.pattern } : {}),
+    ...(part.tableOnly ? { tableOnly: true } : {}),
     values: days.map(part.value),
   }))
-  const shown = markers.filter(
-    (marker) => marker.date >= start && marker.date <= to,
-  )
-  return html`<pb-time-series class="chart" .heading=${trendHeadings[view]}
+  return html`${movementLine(days, view)}
+    <pb-time-series class="chart" .heading=${trendHeadings[view]}
       .start=${start} .end=${to} stacked .series=${series}
-      .markers=${shown.map((marker) => marker.date)}
+      .markers=${markers}
       .valueLabel=${trendUnits[view]}></pb-time-series>
-    ${
-      shown.length > 0
-        ? html`<p>Marked days, on which a requirement started:
-          ${shown.map(
-            (marker, index) =>
-              html`${index > 0 ? '; ' : ''}${marker.label} on ${reportDateMarkup(marker.date)}`,
-          )}.</p>`
-        : nothing
-    }
     <p>History starts ${reportDateMarkup(since)}.</p>`
 }
 

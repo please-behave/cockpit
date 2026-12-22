@@ -6,6 +6,7 @@ import {
   dayTicks,
   periodDays,
   rankItems,
+  spreadLabels,
   stackSeries,
   utcDay,
   valueScale,
@@ -151,4 +152,31 @@ test('ranks items by value in descending order, ties by label', () => {
 test('splits column shares to a total of 100', () => {
   expect(columnShares(25, 3)).toEqual([25, 25, 25, 25])
   expect(columnShares(25, 4)).toEqual([28, 18, 18, 18, 18])
+})
+
+// @verifies REQ-0051. Numbers of days that lie close together are offset and never overlap.
+test('offsets labels that would overlap, inside the width, and takes rows when one cannot hold them', () => {
+  const apart = (placed: { at: number; row: number }[], width: number) =>
+    placed.every(
+      (label, index) =>
+        label.at - 5 >= 0 &&
+        label.at + 5 <= width &&
+        placed.every(
+          (other, otherIndex) =>
+            index === otherIndex ||
+            label.row !== other.row ||
+            Math.abs(label.at - other.at) >= 12,
+        ),
+    )
+  const close = [100, 102, 298, 300].map((at) => ({ at, width: 10 }))
+  const spread = spreadLabels(close, 300, 2)
+  expect(spread.map(({ row }) => row)).toEqual([0, 0, 0, 0])
+  expect(apart(spread, 300)).toBe(true)
+  const many = Array.from({ length: 30 }, (_, index) => ({
+    at: index * 3,
+    width: 10,
+  }))
+  const rows = spreadLabels(many, 100, 2)
+  expect(new Set(rows.map(({ row }) => row)).size).toBeGreaterThan(1)
+  expect(apart(rows, 100)).toBe(true)
 })

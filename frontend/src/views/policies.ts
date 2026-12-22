@@ -59,7 +59,12 @@ import { type DialogProblem, formDialog } from '../form-dialog'
 import { counted } from '../line-breaks'
 import { endedDays, exemptionParts } from './policy-exemptions'
 import { requirementBlocks } from './policy-requirements'
-import { readTrend, type TrendRead, trendContent } from './overview-trend'
+import {
+  readTrend,
+  requirementMark,
+  type TrendRead,
+  trendContent,
+} from './overview-trend'
 import { todayUtc } from './calendar-period'
 import { branchPrefix, sourceLink } from './policy-source'
 import { policiesPath, routePatterns } from './router'
@@ -451,10 +456,9 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     const { state } = this.history
     const markers = (registrations ?? []).flatMap(({ document }) =>
       document.assignments.flatMap(({ rule_set, stages }) =>
-        stages.map(({ date, minimum_version }) => ({
-          date,
-          label: `${rule_set.id} ${minimum_version}`,
-        })),
+        stages.map(({ date, minimum_version }) =>
+          requirementMark(date, rule_set.id, minimum_version),
+        ),
       ),
     )
     return html`<section id="history" aria-labelledby="history-block-heading">

@@ -115,28 +115,24 @@ test('reads nothing for an organization with owners on several hosts and names t
 // @verifies REQ-0019.
 test('draws the required Rule Sets by default and the three counted states of the repositories on request', async () => {
   const requirements = await chartOf(await mount('/overview?mine=0'))
-  expect(requirements.heading).toBe('How did the required Rule Sets develop?')
-  expect(requirements.stacked).toBe(true)
-  expect(requirements.series.map(({ label }) => label)).toEqual([
-    'Met',
-    'Waived',
-    'Version too old',
-    'Not passed in full',
-    'Not adopted',
-    'No CI run',
-  ])
-  expect(requirements.series.map(({ tone }) => tone)).toEqual(
-    (
-      [
-        'met',
-        'waived',
-        'outdated',
-        'failing',
-        'missing',
-        'no_evidence',
-      ] as const
-    ).map((outcome) => outcomeLabels[outcome][1]),
+  expect(requirements.heading).toBe(
+    'How many required Rule Sets were not met per day?',
   )
+  expect(requirements.stacked).toBe(true)
+  expect(
+    requirements.series.map(({ label, tone, pattern, tableOnly }) => [
+      label,
+      tone,
+      pattern ?? (tableOnly ? 'table only' : 'solid'),
+    ]),
+  ).toEqual([
+    ['Not passed in full', 'failed', 'solid'],
+    ['Version too old', 'failed', 'hatched'],
+    ['Not adopted', 'failed', 'dotted'],
+    ['No CI run', 'warning', 'forced-stripes'],
+    ['Waived', 'allowed', 'table only'],
+    ['Met', 'passed', 'table only'],
+  ])
   document.body.replaceChildren()
 
   const view = await mount('/overview?mine=0&trend=repositories')
@@ -419,4 +415,91 @@ test('shows the empty state of the scope when the report counts no repository', 
   await vi.waitFor(() =>
     expect(trendOf(view).querySelector('pb-empty-state')).not.toBeNull(),
   )
+})
+
+const movementOf = (view: OverviewView) =>
+  text(trendOf(view).querySelector('.movement'))
+
+// @verifies REQ-0019.
+test.each([
+  [
+    'requirements',
+    [
+      [
+        'Not met',
+        ({ outcomes }: ComplianceReport['days'][number]) =>
+          outcomes.outdated + outcomes.failing + outcomes.missing,
+      ],
+      [
+        'No CI run',
+        ({ outcomes }: ComplianceReport['days'][number]) =>
+          outcomes.no_evidence,
+      ],
+      [
+        'Waived',
+        ({ outcomes }: ComplianceReport['days'][number]) => outcomes.waived,
+      ],
+      ['Met', ({ outcomes }: ComplianceReport['days'][number]) => outcomes.met],
+    ],
+  ],
+  [
+    'repositories',
+    [
+      [
+        'To fix',
+        ({ states }: ComplianceReport['days'][number]) => states!.to_fix,
+      ],
+      [
+        'Not checked',
+        ({ states }: ComplianceReport['days'][number]) => states!.not_checked,
+      ],
+      [
+        'In order',
+        ({ states }: ComplianceReport['days'][number]) => states!.in_order,
+      ],
+    ],
+  ],
+] as const)(
+  'states above the chart how the numbers of the %s view moved over the drawn days, leaving out what is zero on both',
+  async (name, parts) => {
+    const view = await mount(`/overview?mine=0&trend=${name}`)
+    const chart = await chartOf(view)
+    const { days } = fixtureReport(readQuery())
+    const first = days.find((day) => day.date === chart.start)!
+    const last = days.at(-1)!
+    const stated = parts.filter(
+      ([, value]) => value(first) !== 0 || value(last) !== 0,
+    )
+    const visible = stated.map(
+      ([label, value]) => `${label} ${value(first)} → ${value(last)}`,
+    )
+    const spoken = stated.map(
+      ([, value]) => `from ${value(first)} to ${value(last)}`,
+    )
+    const line = trendOf(view).querySelector('.movement')!
+    expect(
+      [...line.querySelectorAll('.nowrap')].map((part) => {
+        const copy = part.cloneNode(true) as HTMLElement
+        copy.querySelector('.visually-hidden')!.remove()
+        return text(copy)
+      }),
+    ).toEqual(visible)
+    expect([...line.querySelectorAll('.visually-hidden')].map(text)).toEqual(
+      spoken,
+    )
+    expect([...line.querySelectorAll('pb-date')]).toHaveLength(2)
+    expect(line.compareDocumentPosition(chart)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  },
+)
+
+// @verifies REQ-0019.
+test('states no movement for a history younger than seven days', async () => {
+  stubReport(daysBefore(5))
+  const view = await mount('/overview?mine=0')
+  await vi.waitFor(() =>
+    expect(trendOf(view).querySelector('.rows')).not.toBeNull(),
+  )
+  expect(movementOf(view)).toBeUndefined()
 })

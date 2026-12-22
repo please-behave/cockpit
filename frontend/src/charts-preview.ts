@@ -13,6 +13,7 @@ const sections = [
     'Time series',
     [
       timeSeries.typical,
+      timeSeries.outcomes,
       timeSeries.line,
       timeSeries.empty,
       timeSeries.dense,
@@ -24,7 +25,7 @@ const sections = [
         chart,
       ) => html`<pb-time-series .heading=${chart.heading} .start=${chart.start} .end=${chart.end}
       .series=${chart.series} ?stacked=${chart.stacked} ?bars=${chart.bars ?? false} .forecastFrom=${chart.forecastFrom}
-      .valueLabel=${chart.valueLabel}></pb-time-series>`,
+      .valueLabel=${chart.valueLabel} .markers=${chart.markers ?? []}></pb-time-series>`,
     ),
   ],
   [

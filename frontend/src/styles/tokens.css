@@ -45,6 +45,7 @@
     --rule-set: light-dark(#637a92, #91a6bd);
     --rule-set-surface: light-dark(#e7edf4, #2b3949);
     --rule-set-text: light-dark(#344a61, #c8d8e7);
+    --chart-pattern-mark: var(--surface);
 
     --status-passed: light-dark(#176639, #78d69a);
     --status-failed: light-dark(#a41c2c, #ff929c);
@@ -158,6 +159,8 @@
       --rule-set: CanvasText;
       --rule-set-surface: Canvas;
       --rule-set-text: CanvasText;
+      --chart-area-forced: CanvasText;
+      --chart-pattern-mark: Canvas;
       --panel-surface: Canvas;
       --panel-surface-prominent: Canvas;
       --focus-ring: 0.125rem solid Highlight;

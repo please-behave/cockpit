@@ -131,29 +131,41 @@ description: >-
   REQ-0062 maps it and for the period of REQ-0072, and offers two views by a
   control kept as trend in the address: requirements, the default and not
   written, and repositories. Requirements draws a stacked time series of the
-  required Rule Sets per day by outcome, Met, Waived, Version too old, Not
-  passed in full, Not adopted and No CI run, titled "How did the required Rule
-  Sets develop?". Repositories draws a stacked time series of the
-  repositories per day by their state of REQ-0065 at the end of the day, from
-  the states of the report: In order, To fix and Not checked, in the
-  words and tones of the three numbers, titled "How did the state of the
-  repositories develop?", with a definition line that a day shows the state
-  of each repository at its end in UTC and that repositories without history
-  on a day and ignored repositories are not drawn. When a day of the drawn period carries no states,
-  the view says in one sentence that the states of the repositories are not
-  available for this period and draws nothing. Each chart is a time series of REQ-0051 with its table. Under it
-  "History starts" names recorded_since, and nothing is drawn before that
-  day; with recorded_since null one sentence says that nothing is recorded
-  for the scope. When fewer than seven days lie between recorded_since and
-  today, a list of today's numbers of the chosen view replaces the chart and
-  names the day from which the trend appears; when no required Rule Set counts
-  today, as in a scope without a policy, one sentence says so instead of the
-  list of outcomes. The block says it is loading
-  while it reads; a failed read shows the shared error state with a retry
-  inside the block and leaves the rest of the page as it is; a report without
-  repositories shows the empty state of the scope. An organization with
-  owners on several hosts reads nothing and says in one sentence that a
-  history is kept per host, naming the hosts.
+  required Rule Sets per day that do not meet a requirement, from the axis Not
+  passed in full, Version too old, Not adopted and No CI run, titled "How many
+  required Rule Sets were not met per day?"; Met and Waived are in its table
+  only. The first three share the tone of a failure and differ by the fill
+  patterns of REQ-0051, solid, diagonal lines and dots, and No CI run takes the
+  tone of a warning. The days on which a requirement started, where a page gives
+  them, are the numbered markers of REQ-0051, each naming the Rule Set as "Name
+  · major.minor" and the word "required". Repositories draws a stacked time
+  series of the repositories per day by their state of REQ-0065 at the end of
+  the day, from the states of the report: In order, To fix and Not checked, in
+  the words and tones of the three numbers, titled "How did the state of the
+  repositories develop?", with a definition line that a day shows the state of
+  each repository at its end in UTC and that repositories without history on a
+  day and ignored repositories are not drawn. When a day of the drawn period
+  carries no states, the view says in one sentence that the states of the
+  repositories are not available for this period and draws nothing. Above each
+  chart one line states how the numbers moved from the first drawn day to the
+  last, both days as report dates in full, as in "21 November 2026 to 20
+  December 2026: Not met 23 → 22 · No CI run 4 → 4 · Waived 2 → 2 · Met 20 →
+  19". Not met is Version too old, Not passed in full and Not adopted together.
+  The view repositories states To fix, Not checked and In order in that order. A
+  part that is zero on both days is left out, and assistive technology reads
+  each pair in words, as in "Not met from 23 to 22". Each chart is a time series
+  of REQ-0051 with its table. Under it "History starts" names recorded_since,
+  and nothing is drawn before that day; with recorded_since null one sentence
+  says that nothing is recorded for the scope. When fewer than seven days lie
+  between recorded_since and today, a list of today's numbers of the chosen view
+  replaces the movement line and the chart and names the day from which the
+  trend appears; when no required Rule Set counts today, as in a scope without a
+  policy, one sentence says so instead of the list of outcomes. The block says
+  it is loading while it reads; a failed read shows the shared error state with
+  a retry inside the block and leaves the rest of the page as it is; a report
+  without repositories shows the empty state of the scope. An organization with
+  owners on several hosts reads nothing and says in one sentence that a history
+  is kept per host, naming the hosts.
 
   When the scope holds more than one organization, Organizations follows: a
   table of REQ-0018 with one row per organization, its name linking to the

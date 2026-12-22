@@ -21,7 +21,8 @@ import {
   repositoryStateLabels,
 } from '../repository-state'
 import { scoped } from '../scope'
-import { type TrendMarker, trendContent } from './overview-trend'
+import type { DayMark } from '../charts'
+import { requirementMark, trendContent } from './overview-trend'
 import { requiredOn } from './release-requirements'
 import { runInForce } from './repository-day'
 import { dayOf, durationOf, reportDateText } from './report-format'
@@ -117,23 +118,17 @@ export function summaryContent(report: ComplianceReport, period: Period) {
 }
 
 /** The days in the period on which a requirement started, for the markers of the chart. */
-export function requirementMarkers(required: Required): TrendMarker[] {
+export function requirementMarkers(required: Required): DayMark[] {
   if (required.kind === 'repository') {
-    return requiredOn(required.report).map((entry) => ({
-      date: entry.stage_date,
-      label: versioned(entry.set.id, entry.minimum_version),
-    }))
+    return requiredOn(required.report).map((entry) =>
+      requirementMark(entry.stage_date, entry.set.id, entry.minimum_version),
+    )
   }
   return required.owners.flatMap(({ asOf }) =>
     (asOf?.policies ?? []).flatMap((policy) =>
       policy.assignments.flatMap(({ set, stage }) =>
         stage
-          ? [
-              {
-                date: stage.date,
-                label: versioned(set.id, stage.minimum_version),
-              },
-            ]
+          ? [requirementMark(stage.date, set.id, stage.minimum_version)]
           : [],
       ),
     ),
@@ -144,7 +139,7 @@ export function requirementMarkers(required: Required): TrendMarker[] {
 export function developmentContent(
   report: ComplianceReport,
   period: Period,
-  markers: readonly TrendMarker[],
+  markers: readonly DayMark[],
 ) {
   return trendContent(
     { report, ...period },

@@ -5,10 +5,13 @@ import {
   dayScale,
   dayTicks,
   formatValue,
+  groupMarks,
   periodDays,
+  spreadLabels,
   stackSeries,
   utcDay,
   valueScale,
+  type DayMark,
   type Series,
 } from '../charts'
 import type { DataTableColumn, DataTableRow } from './pb-data-table'
@@ -18,6 +21,8 @@ import {
   characterWidth,
   dayAxis,
   legend,
+  patternDefs,
+  patternFill,
   rootFontSize,
   tickCount,
   type LegendEntry,
@@ -93,6 +98,16 @@ export class TimeSeries extends ChartElement {
           stroke: var(--text-muted);
           stroke-dasharray: 3 3;
         }
+
+        .mark-leader { stroke: var(--text-muted); }
+
+        .marks {
+          margin: 0;
+          padding: 0;
+          list-style: none;
+          font-size: var(--type-meta);
+          line-height: var(--line-meta);
+        }
       }
     `,
   ]
@@ -109,8 +124,8 @@ export class TimeSeries extends ChartElement {
   declare forecastFrom?: string
   /** Names the quantity on the value axis, such as "Repositories". */
   declare valueLabel: string
-  /** Days that changed what is counted, drawn as vertical marks; the page names them in text. */
-  declare markers: readonly string[]
+  /** Days that changed what is counted, drawn as numbered vertical marks and listed under the drawing. */
+  declare markers: readonly DayMark[]
 
   constructor() {
     super()
@@ -133,21 +148,40 @@ export class TimeSeries extends ChartElement {
     return index === -1 ? days.length : index
   }
 
+  private get drawn() {
+    return this.series.filter((entry) => !entry.tableOnly)
+  }
+
+  /** The marked days inside the drawn days, one per day; their numbers count from the earliest. */
+  private get marked() {
+    return groupMarks(
+      this.markers.filter(({ date }) => date >= this.start && date <= this.end),
+    )
+  }
+
   protected override get empty() {
     return this.days.length === 0 || this.series.length === 0
   }
 
   private legendEntries(): LegendEntry[] {
-    const entries: LegendEntry[] = this.series.map(
+    const entries: LegendEntry[] = this.drawn.map(
       ({ label, tone, pattern }, index) => ({
         label,
         tone,
         pattern,
+        area: this.stacked,
         ...(this.bars && index === 0 ? { faint: true } : {}),
       }),
     )
     if (this.forecastIndex(this.days) < this.days.length) {
       entries.push({ label: 'Forecast', tone: 'not-run', forecast: true })
+    }
+    if (this.marked.length > 0) {
+      entries.push({
+        label: 'Requirement started',
+        tone: 'neutral',
+        line: true,
+      })
     }
     return entries
   }
@@ -158,14 +192,13 @@ export class TimeSeries extends ChartElement {
     const { days } = this
     const forecast = this.forecastIndex(days)
     const layers = this.layersOf(days.length)
+    const series = this.drawn
     const recorded = (index: number, day: number) =>
-      this.series[index]?.values[day] != null
+      series[index]?.values[day] != null
     const maximum = Math.max(0, ...layers.flat().map(([, upper]) => upper))
     const plotHeight = rem * 12
-    const top = rem * 1.5
-    const bottom = top + plotHeight
-    const y = valueScale(maximum, [bottom, top])
-    const valueTicks = y.ticks(4)
+    const marked = this.marked
+    const valueTicks = valueScale(maximum, [plotHeight, 0]).ticks(4)
     const labelWidth =
       Math.max(...valueTicks.map((tick) => formatValue(tick).length)) *
       characterWidth *
@@ -175,6 +208,19 @@ export class TimeSeries extends ChartElement {
     const right = width - rem
     const scale = dayScale(this.start, this.end, [left, right])
     const x = (day: string) => scale(utcDay(day))
+    const numbers = spreadLabels(
+      marked.map(({ date }, index) => ({
+        at: x(date),
+        width: `${index + 1}`.length * characterWidth * rem * 0.875,
+      })),
+      width,
+      rem * 0.25,
+    )
+    const numberRows = Math.max(0, ...numbers.map(({ row }) => row + 1))
+    // The numbers of the marked days take rows of their own between the value label and the plot.
+    const top = rem * 1.5 + numberRows * rem * 1.25
+    const bottom = top + plotHeight
+    const y = valueScale(maximum, [bottom, top])
     const ticks = dayTicks(this.start, this.end, tickCount(right - left, rem))
     const height = bottom + rem * 3
     const segments = [
@@ -202,7 +248,7 @@ export class TimeSeries extends ChartElement {
               !recorded(index, dayIndex - 1) &&
               !recorded(index, dayIndex + 1)
                 ? [
-                    svg`<circle class="point tone-${this.series[index]?.tone ?? 'neutral'}" cx=${x(day)} cy=${y(layer[dayIndex]?.[1] ?? 0)} r=${rem * 0.25}></circle>`,
+                    svg`<circle class="point tone-${series[index]?.tone ?? 'neutral'}" cx=${x(day)} cy=${y(layer[dayIndex]?.[1] ?? 0)} r=${rem * 0.25}></circle>`,
                   ]
                 : [],
             ),
@@ -211,6 +257,7 @@ export class TimeSeries extends ChartElement {
     const forecastDay =
       forecast < days.length ? days[Math.max(forecast - 1, 0)] : undefined
     return html`${legend(this.legendEntries())}<svg aria-hidden="true" width=${width} height=${height} viewBox="0 0 ${width} ${height}">
+      ${this.stacked ? patternDefs() : ''}
       <text x="0" y=${rem * 0.75}>${this.valueLabel}</text>
       ${valueTicks.map(
         (tick) => svg`
@@ -220,12 +267,13 @@ export class TimeSeries extends ChartElement {
       ${dayAxis({ ticks, x, range: [left, right], top, bottom, rem })}
       ${marks}
       ${points}
-      ${this.markers
-        .filter((day) => day >= this.start && day <= this.end)
-        .map(
-          (day) =>
-            svg`<line class="day-mark" x1=${x(day)} x2=${x(day)} y1=${top} y2=${bottom}></line>`,
-        )}
+      ${marked.map(({ date }, index) => {
+        const { at, row } = numbers[index] ?? { at: x(date), row: 0 }
+        const baseline = top - rem * 0.5 - row * rem * 1.25
+        return svg`<line class="day-mark" x1=${x(date)} x2=${x(date)} y1=${top} y2=${bottom}></line>
+          <line class="mark-leader" x1=${at} x2=${x(date)} y1=${baseline + rem * 0.2} y2=${top}></line>
+          <text class="mark-number" x=${at} y=${baseline} text-anchor="middle">${index + 1}</text>`
+      })}
       ${
         forecastDay
           ? svg`<line class="forecast-mark" x1=${x(forecastDay)} x2=${x(forecastDay)} y1=${top - rem * 0.5} y2=${bottom}></line>
@@ -238,18 +286,25 @@ export class TimeSeries extends ChartElement {
       }
       <line class="axis" x1=${left} x2=${right} y1=${bottom} y2=${bottom}></line>
       <text x=${right} y=${bottom + rem * 2.4} text-anchor="end">Day (UTC)</text>
-    </svg>`
+    </svg>${
+      marked.length > 0
+        ? html`<ol class="marks">${marked.map(
+            ({ date, labels }, index) =>
+              html`<li>${index + 1} · ${reportDateMarkup(date)}: ${labels.join(', ')}</li>`,
+          )}</ol>`
+        : ''
+    }`
   }
 
   /** The lower and upper bound of each series on each day in the form of the chart. */
   private layersOf(days: number): Layer[] {
     if (this.stacked) {
-      return stackSeries(this.series, days)
+      return stackSeries(this.drawn, days)
     }
     if (this.bars) {
-      return barLayers(this.series, days)
+      return barLayers(this.drawn, days)
     }
-    return this.series.map((entry) =>
+    return this.drawn.map((entry) =>
       Array.from({ length: days }, (_, day): [number, number] => [
         0,
         entry.values[day] ?? 0,
@@ -264,11 +319,12 @@ export class TimeSeries extends ChartElement {
     x: (day: string) => number,
     y: Scale,
   ) {
+    const series = this.drawn
     const recorded = (index: number, day: number) =>
-      this.series[index]?.values[day] != null
+      series[index]?.values[day] != null
     return layers.map((layer, index) => {
-      const tone = this.series[index]?.tone ?? 'neutral'
-      const pattern = this.series[index]?.pattern ?? ''
+      const tone = series[index]?.tone ?? 'neutral'
+      const pattern = series[index]?.pattern
       return segments.map(({ from, to, forecast: isForecast }) => {
         const indices = days.map((_, day) => day).slice(from, to + 1)
         const path = this.stacked
@@ -281,7 +337,12 @@ export class TimeSeries extends ChartElement {
               .x((day) => x(days[day] ?? this.start))
               .y((day) => y(layer[day]?.[1] ?? 0))(indices)
         const kind = this.stacked ? 'area' : 'line'
-        return svg`<path class="${kind} tone-${tone} ${kind === 'line' ? pattern : ''} ${isForecast ? 'forecast' : ''}" d=${path ?? ''}></path>`
+        return svg`<path class="${kind} tone-${tone} ${kind === 'line' ? (pattern ?? '') : ''} ${isForecast ? 'forecast' : ''}" d=${path ?? ''}></path>
+          ${
+            this.stacked && pattern
+              ? svg`<path class="overlay ${pattern}" fill=${patternFill(pattern)} d=${path ?? ''}></path>`
+              : ''
+          }`
       })
     })
   }
@@ -296,7 +357,7 @@ export class TimeSeries extends ChartElement {
   ) {
     const width = Math.max(step * 0.7, 1)
     return layers.map((layer, index) => {
-      const tone = this.series[index]?.tone ?? 'neutral'
+      const tone = this.drawn[index]?.tone ?? 'neutral'
       return days.flatMap((day, dayIndex) => {
         const [lower = 0, upper = 0] = layer[dayIndex] ?? []
         return upper > lower

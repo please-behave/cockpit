@@ -43,11 +43,10 @@ description: >-
   policies of the organization as of that day (CON-0035), and a link
   "Policies of <host>/<organization> as of <date>" to its policies page as of
   that day (REQ-0046).
-  3 How it developed: the required Rule Sets per day by outcome as the time
-  series of REQ-0051 with its folded table, as the trend of REQ-0019 draws
-  it, with a marker on each day in the period on which a requirement of
-  section 2 started.
-  4 What was not met, and for how long: the stretches of every outcome other
+  3 How it developed: the required Rule Sets per day as the trend of REQ-0019
+  draws them, with its movement line, the outcomes not met in the time series of
+  REQ-0051 under its title, all six outcomes in the folded table, and a numbered
+  marker on each day in the period on which a requirement of section 2 started.4 What was not met, and for how long: the stretches of every outcome other
   than met, the longest first, each with repository, Rule Set, the outcome in
   the words of the cockpit, from (with "or earlier" where the history starts
   inside it), to or "Still open", and what followed ("Nothing yet" while

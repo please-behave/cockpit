@@ -7,7 +7,7 @@ import type {
   RuleIdentity,
   RuleSetCompliance,
 } from '../api/client'
-import { formatValue } from '../charts'
+import { type DayMark, formatValue } from '../charts'
 import {
   filterValues,
   type FilterField,
@@ -35,11 +35,7 @@ import { counted } from '../line-breaks'
 import type { PeriodDays } from '../period'
 import { scoped } from '../scope'
 import { compareVersions } from '../version-order'
-import {
-  type TrendMarker,
-  type TrendRead,
-  trendContent,
-} from './overview-trend'
+import { type TrendRead, trendContent } from './overview-trend'
 import { rulePath } from './router'
 
 const sameRule = (a: RuleIdentity, b: RuleIdentity) =>
@@ -311,7 +307,7 @@ export function orderedAddress(query: string, order: DataTableOrder) {
 /** Met over time: the outcomes of the requirement per day, with the days on which one started marked. */
 export function metOverTimeBlock(
   history: ReadState<TrendRead>,
-  markers: readonly TrendMarker[],
+  markers: readonly DayMark[],
   retry: () => void,
 ) {
   let body: TemplateResult | typeof nothing

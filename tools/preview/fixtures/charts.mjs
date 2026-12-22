@@ -111,6 +111,43 @@ export const chartFixtures = {
         },
       ],
     },
+    outcomes: {
+      heading: 'How many required Rule Sets were not met per day?',
+      start: chartDay(0),
+      end: chartDay(29),
+      valueLabel: 'Rule Sets',
+      stacked: true,
+      series: [
+        ['failing', 'Not passed in full', 'failed', 3, {}],
+        ['outdated', 'Version too old', 'failed', 4, { pattern: 'hatched' }],
+        ['missing', 'Not adopted', 'failed', 3, { pattern: 'dotted' }],
+        [
+          'no-evidence',
+          'No CI run',
+          'warning',
+          2,
+          { pattern: 'forced-stripes' },
+        ],
+        ['waived', 'Waived', 'allowed', 2, { tableOnly: true }],
+        ['met', 'Met', 'passed', 20, { tableOnly: true }],
+      ].map(([key, label, tone, level, form], index) => ({
+        key,
+        label,
+        tone,
+        ...form,
+        values: Array.from(
+          { length: 30 },
+          (_, dayIndex) => level + ((dayIndex + index * 3) % 3),
+        ),
+      })),
+      markers: [
+        [5, 'security · 2.0 required'],
+        [14, 'release-checks · 1.1 required'],
+        [14, 'licensing · 3.0 required'],
+        [20, 'baseline · 2.0 required'],
+        [21, 'tests · 1.4 required'],
+      ].map(([day, label]) => ({ date: chartDay(day), label })),
+    },
     empty: {
       heading: 'Is compliance improving?',
       start: chartDay(0),

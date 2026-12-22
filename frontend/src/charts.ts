@@ -95,12 +95,21 @@ export function valueScale(maximum: number, range: [number, number]) {
     .range(range)
 }
 
+/**
+ * Tells series of a similar tone apart, also in greyscale, print and forced colors: a stroke pattern
+ * on a line, a fill pattern on an area. `forced-stripes` fills an area only in forced colors, where
+ * tones no longer tell apart, and leaves it solid otherwise.
+ */
+export type ChartPattern = 'hatched' | 'dotted' | 'forced-stripes'
+
 export interface Series {
   key: string
   label: string
   tone: ChartTone
-  /** Tells a line apart from others of a similar tone, also in greyscale and forced colors; solid without one. */
-  pattern?: 'hatched' | 'dotted'
+  /** Solid without one. */
+  pattern?: ChartPattern
+  /** In the table only, neither in the drawing nor in the legend. */
+  tableOnly?: boolean
   /** One value per day of the chart; `null` on a day without a value, which a line leaves open. */
   values: readonly (number | null)[]
 }
@@ -115,6 +124,55 @@ export function stackSeries(
     .keys(series.map((_, index) => index))
     .value((day, index) => series[index]?.values[day] ?? 0)(rows)
     .map((layer) => layer.map(([lower, upper]) => [lower, upper]))
+}
+
+/** A day on which something happened, such as a requirement starting. */
+export interface DayMark {
+  date: string
+  label: string
+}
+
+/** Labels of the same day joined under one mark, in day order. */
+export function groupMarks(marks: readonly DayMark[]) {
+  const days = new Map<string, Set<string>>()
+  for (const { date, label } of marks) {
+    days.set(date, (days.get(date) ?? new Set()).add(label))
+  }
+  return [...days]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([date, labels]) => ({ date, labels: [...labels] }))
+}
+
+/**
+ * Centres for labels wanted at ascending positions, inside 0 to `width` and `gap` apart. Labels that
+ * do not fit one row take turns on several.
+ */
+export function spreadLabels(
+  labels: readonly { at: number; width: number }[],
+  width: number,
+  gap: number,
+): { at: number; row: number }[] {
+  const total = labels.reduce((sum, label) => sum + label.width + gap, 0)
+  const rows = Math.max(1, Math.ceil(total / width))
+  const placed = labels.map((label, index) => ({
+    at: label.at,
+    row: index % rows,
+    half: label.width / 2,
+  }))
+  for (let row = 0; row < rows; row += 1) {
+    const line = placed.filter((label) => label.row === row)
+    let edge = 0
+    for (const label of line) {
+      label.at = Math.max(label.at, edge + label.half)
+      edge = label.at + label.half + gap
+    }
+    let limit = width
+    for (const label of line.toReversed()) {
+      label.at = Math.min(label.at, limit - label.half)
+      limit = label.at - label.half - gap
+    }
+  }
+  return placed.map(({ at, row }) => ({ at, row }))
 }
 
 export interface Interval {

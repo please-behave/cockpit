@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { TimeSeries } from '../components/pb-time-series'
 import {
   createPolicyFixture,
   policyDays,
@@ -974,9 +975,7 @@ test('draws the requirements per day with the days a requirement started marked 
   const { app } = await open(reviewTargets.policies)
   const root = await policies(app)
   const series = await vi.waitFor(() => {
-    const chart = root.querySelector<HTMLElement & { markers: string[] }>(
-      '#history pb-time-series',
-    )
+    const chart = root.querySelector<TimeSeries>('#history pb-time-series')
     expect(chart).not.toBeNull()
     return chart!
   })
@@ -984,11 +983,12 @@ test('draws the requirements per day with the days a requirement started marked 
     ({ stages }) => stages.map(({ date }) => date),
   )
   expect(series.markers.length).toBeGreaterThan(0)
-  expect(series.markers.every((day) => started.includes(day))).toBe(true)
+  expect(series.markers.every(({ date }) => started.includes(date))).toBe(true)
   const historyText = text(root.querySelector('#history'))!
-  expect(historyText).toContain(
-    'Marked days, on which a requirement started: baseline 2.0 on',
+  expect(series.markers.map(({ label }) => label)).toContain(
+    'baseline\u00a0·\u00a02.0 required',
   )
+  expect(root.querySelector('#history .movement')).not.toBeNull()
   expect(historyText).toMatch(/History starts \S/u)
   expect(root.querySelector('#history pb-period-control')).not.toBeNull()
 })

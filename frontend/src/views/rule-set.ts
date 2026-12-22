@@ -69,7 +69,12 @@ import {
 } from './rule-set-history'
 import { versionsInUseBlock } from './rule-set-versions'
 import { kindLabel } from './rule-numbers'
-import { periodQuery, readTrend, type TrendRead } from './overview-trend'
+import {
+  periodQuery,
+  readTrend,
+  requirementMark,
+  type TrendRead,
+} from './overview-trend'
 import {
   selectedVersion,
   versionSelector,
@@ -627,10 +632,11 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
       ? state.value.flatMap(({ assignment }) =>
           assignment.stage
             ? [
-                {
-                  date: assignment.stage.date,
-                  label: `${assignment.set.id} ${assignment.stage.minimum_version}`,
-                },
+                requirementMark(
+                  assignment.stage.date,
+                  assignment.set.id,
+                  assignment.stage.minimum_version,
+                ),
               ]
             : [],
         )

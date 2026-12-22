@@ -3,6 +3,14 @@ import { css } from 'lit'
 export const textStyles = css`
   @layer components {
     .nowrap { white-space: nowrap; }
+    .visually-hidden {
+      position: absolute;
+      overflow: hidden;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     .muted { color: var(--text-muted); }
     .hint { color: var(--status-allowed); }
     .meta { color: var(--text-muted); font-size: var(--type-meta); line-height: var(--line-meta); }

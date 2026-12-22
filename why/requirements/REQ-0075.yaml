@@ -52,13 +52,14 @@ description: >-
   cannot be read, this part says that its waivers are not shown.
 
   History reads the compliance report of CON-0024 for the owner and the period
-  of REQ-0072, chosen by the period control and kept as period in the
-  address, and draws the required Rule Sets per day by outcome as the
-  requirements trend of the overview (REQ-0019) does, with its folded table of
-  REQ-0051, from the day its history starts, which one sentence names. The
-  days within the period on which a stage of an assignment of a registered
-  policy version starts are vertical marks in the chart and are named with
-  Rule Set and version in one sentence below it. A history of fewer than seven
+  of REQ-0072, chosen by the period control and kept as period in the address,
+  and draws the required Rule Sets per day as the requirements trend of the
+  overview (REQ-0019) does, with its movement line above the chart, the outcomes
+  not met drawn under the same title, the folded table of REQ-0051 with all six
+  outcomes, from the day its history starts, which one sentence names. The days
+  within the period on which a stage of an assignment of a registered policy
+  version starts are numbered markers of REQ-0051, each listed with its day,
+  Rule Set and version and the word "required". A history of fewer than seven
   recorded days shows today's distribution and the day from which the trend
   appears.
 rationale: >-

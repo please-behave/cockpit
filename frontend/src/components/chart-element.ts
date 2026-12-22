@@ -6,7 +6,7 @@ import {
   svg,
   type TemplateResult,
 } from 'lit'
-import type { ChartTone, DayTick } from '../charts'
+import type { ChartPattern, ChartTone, DayTick } from '../charts'
 import type { DataTableColumn, DataTableRow } from './pb-data-table'
 import './pb-data-table'
 import { toneStyles } from '../styles/tones'
@@ -20,7 +20,9 @@ export interface LegendEntry {
   label: string
   tone: ChartTone
   forecast?: boolean
-  pattern?: 'hatched' | 'dotted' | undefined
+  pattern?: ChartPattern | undefined
+  /** An area, whose pattern fills it instead of stroking a line. */
+  area?: boolean
   /** Drawn faint, as the whole behind the bars in front of it. */
   faint?: boolean
   /** A line across the chart, such as a marked day, rather than an area. */
@@ -96,6 +98,32 @@ export abstract class ChartElement extends LitElement {
       .swatch.hatched,
       .swatch.dotted {
         inline-size: 1.5rem;
+      }
+
+      .swatch.area {
+        inline-size: 1rem;
+        block-size: 1rem;
+      }
+
+      .pattern-mark {
+        fill: var(--chart-pattern-mark);
+      }
+
+      .overlay.forced-stripes {
+        display: none;
+      }
+
+      @media (forced-colors: active) {
+        path.area,
+        .swatch.area .mark {
+          fill: var(--chart-area-forced);
+          stroke: var(--chart-area-forced);
+          fill-opacity: 1;
+        }
+
+        .overlay.forced-stripes {
+          display: inline;
+        }
       }
 
       .swatch .mark {
@@ -272,8 +300,30 @@ export function rootFontSize(): number {
   )
 }
 
-/** The swatch of an entry drawn like its series: a pattern as a stroke, a marked day as a rule. */
+/** The fill patterns of the areas, referenced by `patternFill` from anywhere in the same shadow tree. */
+export function patternDefs() {
+  const tile = (name: ChartPattern, mark: unknown, turn = 0) =>
+    svg`<pattern id="fill-${name}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(${turn})">${mark}</pattern>`
+  return svg`<defs>
+    ${tile('hatched', svg`<rect class="pattern-mark" width="2" height="6"></rect>`, 45)}
+    ${tile('dotted', svg`<circle class="pattern-mark" cx="3" cy="3" r="1.5"></circle>`)}
+    ${tile('forced-stripes', svg`<rect class="pattern-mark" width="6" height="2"></rect>`)}
+  </defs>`
+}
+
+export function patternFill(pattern: ChartPattern) {
+  return `url(#fill-${pattern})`
+}
+
+/** The swatch of an entry drawn like its series: a pattern as a stroke or a fill, a marked day as a rule. */
 function swatch(entry: LegendEntry) {
+  if (entry.area) {
+    return html`<svg class="swatch area" viewBox="0 0 16 16"><rect class="mark" x="0.5" y="0.5" width="15" height="15"></rect>${
+      entry.pattern
+        ? svg`<rect class="overlay ${entry.pattern}" width="16" height="16" fill=${patternFill(entry.pattern)}></rect>`
+        : ''
+    }</svg>`
+  }
   const kind = `${entry.forecast ? 'forecast' : ''} ${entry.faint ? 'faint' : ''} ${entry.pattern ?? ''} ${entry.line ? 'line' : ''}`
   if (entry.pattern) {
     return html`<svg class="swatch ${kind}" viewBox="0 0 24 12"><line class="mark" x1="1.5" y1="6" x2="22.5" y2="6"></line></svg>`

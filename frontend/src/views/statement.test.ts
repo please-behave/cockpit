@@ -362,7 +362,8 @@ test('lists the policies of an organization with their versions and the requirem
   expect(tableIn(root, '#required').rows).toHaveLength(inForce.length)
   const chart = root.querySelector<TimeSeries>('#development pb-time-series')!
   const since = fixtureCompliance(ownerQuery()).recorded_since!
-  expect(chart.markers).toEqual(
+  expect(root.querySelector('#development .movement')).not.toBeNull()
+  expect(chart.markers.map(({ date }) => date)).toEqual(
     inForce
       .map(({ stage }) => stage!.date)
       .filter((date) => date >= since && date <= today()),
