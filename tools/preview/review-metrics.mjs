@@ -123,10 +123,10 @@ function wraps(entry, styleFor) {
 /**
  * Values that belong together: a number with its word or unit, a date in full, a name with its
  * version after a middle dot and the digits of a number, not of a long identifier. A line may break
- * between such units, not inside one. A date in full keeps its parts together with no-break spaces.
+ * between such units, not inside one. Digits that end an identifier, as in test-002, are no number. A date in full keeps its parts together with no-break spaces.
  */
 const units = [
-  /\d(?:[\d.,:]*\d)?[ \u00a0]+\p{L}[\p{L}'-]*/gu,
+  /(?<!\p{L}[\p{L}\d._-]*)\d(?:[\d.,:]*\d)?[ \u00a0]+\p{L}[\p{L}'-]*/gu,
   /\d{4}-\d{2}-\d{2}(?:T[\d:]+Z)?/gu,
   /\d{1,2}\u00a0\p{L}+\u00a0\d{4}|\p{L}+\u00a0\d{1,2},?\u00a0\d{4}/gu,
   /[\p{L}\d][\p{L}\d._-]*[ ]·[ ]\d[\d.]*/gu,

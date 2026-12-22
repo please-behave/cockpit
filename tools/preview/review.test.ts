@@ -740,7 +740,7 @@ test('reports a number, a date, a date in full, a versioned name and digits that
   const page = document.implementation.createHTMLDocument()
   const paragraph = page.createElement('p')
   paragraph.textContent =
-    'Ready: 7 ready, until 2027-01-01 and Safety check · 1.2 and 9\u00a0not\u00a0ready, since 20\u00a0November\u00a02026 and 12,345 runs'
+    'Ready: 7 ready, until 2027-01-01 and Safety check · 1.2 and 9\u00a0not\u00a0ready, since 20\u00a0November\u00a02026 and 12,345 runs on test-002 and v2 hosts'
   const closed = page.createElement('p')
   closed.textContent = 'in a closed disclosure: 7 hidden'
   closed.checkVisibility = () => false
@@ -755,6 +755,8 @@ test('reports a number, a date, a date in full, a versioned name and digits that
     '20\u00a0November\u00a02026',
     '12,345',
     '7 hidden',
+    '002 and',
+    '2 hosts',
   ])
   const original = Range.prototype.getClientRects
   Range.prototype.getClientRects = function (this: Range) {
