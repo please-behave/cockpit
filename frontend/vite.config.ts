@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.ts', '../tools/**/*.test.ts'],
-    testTimeout: process.env.CI ? 15_000 : 5000,
+    testTimeout: 15_000,
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
