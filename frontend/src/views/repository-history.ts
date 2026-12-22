@@ -56,7 +56,7 @@ const stateParts: Record<keyof DayStates, [string, ChartTone]> = {
   in_order: [repositoryStateLabels['in-order'], 'passed'],
   to_fix: [repositoryStateLabels['to-fix'], 'failed'],
   not_checked: [repositoryStateLabels['not-checked'], 'not-run'],
-  exempt: [repositoryStateLabels.exempt, 'allowed'],
+  exempt: [repositoryStateLabels.exempt, 'muted'],
 }
 
 /** Why a repository was Not checked, from the status of the same day. */
@@ -254,6 +254,7 @@ function monitoringRow(exemptions: ExemptionReport): TimelineRow {
   return {
     key: 'monitoring',
     label: 'Monitoring',
+    group: 'Monitoring',
     intervals: intervals.toSorted((a, b) => a.start.localeCompare(b.start)),
   }
 }

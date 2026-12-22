@@ -177,17 +177,25 @@ export interface RepositoryListFilter {
   ready?: 'yes' | 'no'
 }
 
-/** What each health of the dashboard means on the repository list; without a reason, every reason of the state. */
+/**
+ * What each health of the dashboard means on the repository list; without a reason, every reason of the state.
+ * The health exception is no state of its own: it names the monitoring mode lenient.
+ */
 const healthFilters = {
   failed: { s: 'to-fix' },
   warning: { s: 'not-checked', reason: ['unchecked'] },
   'not-run': { s: 'not-checked', reason: ['not-synced', 'no-commit'] },
-  exception: { s: 'exempt', reason: ['lenient'] },
   passed: { s: 'in-order' },
 } satisfies Record<
-  DashboardHealth,
+  Exclude<DashboardHealth, 'exception'>,
   { s: RepositoryState; reason?: readonly StateReason[] }
 >
+
+function isStateHealth(
+  value: DashboardHealth,
+): value is Exclude<DashboardHealth, 'exception'> {
+  return Object.hasOwn(healthFilters, value)
+}
 
 function reasonsOf(state: RepositoryState): StateReason[] {
   return (Object.keys(reasonStates) as StateReason[]).filter(
@@ -197,15 +205,19 @@ function reasonsOf(state: RepositoryState): StateReason[] {
 
 /**
  * The list filter of a selection of dashboard healths. Because the filter keys narrow each other,
- * a state without reasons beside one with reasons lists all of its own reasons.
+ * a state without reasons beside one with reasons lists all of its own reasons, and the health
+ * exception beside other healths is dropped, because the monitoring mode it names would narrow their states.
  */
 export function healthListFilter(
   health: readonly DashboardHealth[],
 ): RepositoryListFilter {
-  if (health.length === 0) {
-    return { mon: ['full', 'lenient'] }
+  const states = health.filter(isStateHealth)
+  if (states.length === 0) {
+    return health.length === 0
+      ? { mon: ['full', 'lenient'] }
+      : { mon: ['lenient'] }
   }
-  const selected = health.map(
+  const selected = states.map(
     (value): { s: RepositoryState; reason?: readonly StateReason[] } =>
       healthFilters[value],
   )
@@ -569,7 +581,7 @@ function registryPath(
 
 const statusReasons = {
   never_integrated: ['never'],
-  overdue: ['unchecked', 'lenient'],
+  overdue: ['unchecked'],
   unknown: ['not-synced', 'no-commit'],
   current: [],
   pending: [],
@@ -595,16 +607,23 @@ export function replacedListParameters(
   search: string,
 ): URLSearchParams | undefined {
   const params = new URLSearchParams(search)
-  if (!legacyListKeys.some((key) => params.has(key))) {
+  if (
+    !legacyListKeys.some((key) => params.has(key)) &&
+    !params.getAll('reason').includes(lenientReason)
+  ) {
     return undefined
   }
   const health = params
     .getAll('health')
-    .filter((value): value is DashboardHealth =>
-      Object.hasOwn(healthFilters, value),
+    .filter(
+      (value): value is DashboardHealth =>
+        value === 'exception' || Object.hasOwn(healthFilters, value),
     )
-  const { s = [], reason = [] } =
-    health.length > 0 ? healthListFilter(health) : {}
+  const {
+    s = [],
+    reason = [],
+    mon = [],
+  } = health.length > 0 ? healthListFilter(health) : {}
   const reasons = [
     ...reason,
     ...params
@@ -617,7 +636,7 @@ export function replacedListParameters(
     ...params.getAll('policy').flatMap((value) => policyReasons[value] ?? []),
   ]
   const organizations = params.getAll('organization')
-  const monitoring = params.getAll('monitoring')
+  const monitoring = [...params.getAll('monitoring'), ...mon]
   for (const key of legacyListKeys) {
     params.delete(key)
   }
@@ -636,7 +655,34 @@ export function replacedListParameters(
       params.append(key, value)
     }
   }
+  replaceLenientReason(params)
   return params
+}
+
+/** The reason lenient of the earlier states: Lenient became a monitoring mode that is no state. */
+const lenientReason = 'lenient'
+
+/** Names the monitoring mode lenient where the address asked for the reason lenient, and drops the state Exempt that came with it. */
+function replaceLenientReason(params: URLSearchParams) {
+  const reasons = params.getAll('reason')
+  if (!reasons.includes(lenientReason)) {
+    return
+  }
+  const kept = reasons.filter((reason) => reason !== lenientReason)
+  params.delete('reason')
+  for (const reason of kept) {
+    params.append('reason', reason)
+  }
+  if (kept.length === 0) {
+    const states = params.getAll('s').filter((state) => state !== 'exempt')
+    params.delete('s')
+    for (const state of states) {
+      params.append('s', state)
+    }
+  }
+  if (!params.getAll('mon').includes('lenient')) {
+    params.append('mon', 'lenient')
+  }
 }
 
 /** Addresses of earlier releases that named a repository by its canonical name. */

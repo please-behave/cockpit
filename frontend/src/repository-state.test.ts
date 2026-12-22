@@ -131,10 +131,20 @@ const rows: [string, Partial<RepositoryOverviewEntry>, StateVerdict][] = [
   [
     '8 lenient and overdue',
     { state: 'overdue', monitoring: 'lenient', monitoring_note: note },
+    { state: 'in-order' },
+  ],
+  [
+    '8 lenient and overdue, with a failed run',
     {
-      state: 'exempt',
-      reason: 'lenient',
-      sentence: `Lenient: the latest commit is unchecked, which is no finding here (${note})`,
+      state: 'overdue',
+      monitoring: 'lenient',
+      monitoring_note: note,
+      latest_check: check('FAIL'),
+    },
+    {
+      state: 'to-fix',
+      reason: 'ci-failed',
+      sentence: 'The latest CI run failed',
       since,
     },
   ],

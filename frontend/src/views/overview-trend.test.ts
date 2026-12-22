@@ -148,7 +148,7 @@ test('draws the required Rule Sets by default and the four states of the reposit
     [repositoryStateLabels['in-order'], 'passed'],
     [repositoryStateLabels['to-fix'], 'failed'],
     [repositoryStateLabels['not-checked'], 'not-run'],
-    [repositoryStateLabels.exempt, 'allowed'],
+    [repositoryStateLabels.exempt, 'muted'],
   ])
   expect(repositories.stacked).toBe(true)
   expect(text(trendOf(view))).toContain(

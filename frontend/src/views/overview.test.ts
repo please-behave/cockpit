@@ -377,11 +377,10 @@ test('sums up the exempt repositories by reason, and says when none is exempt', 
   )
   const view = await mount()
   const line = root(view).querySelector('.overview > p')!
-  expect(text(line)).toBe('3 exempt: 2 ignored, 1 lenient')
+  expect(text(line)).toBe('2 exempt: 2 ignored')
   expect(links(line)).toEqual([
-    ['3 exempt', '/repositories?s=exempt&mine=0'],
+    ['2 exempt', '/repositories?s=exempt&mine=0'],
     ['2', '/repositories?s=exempt&reason=ignored&mine=0'],
-    ['1', '/repositories?s=exempt&reason=lenient&mine=0'],
   ])
   view.remove()
 

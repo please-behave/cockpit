@@ -19,7 +19,7 @@ const statuses = [
   ['In order', 'passed', 'check'],
   ['To fix', 'failed', 'cross'],
   ['Not checked', 'not-run', 'circle'],
-  ['Exempt', 'allowed', 'sliders'],
+  ['Exempt', 'neutral', 'sliders'],
   ['constructor', 'unknown', 'question'],
 ]
 

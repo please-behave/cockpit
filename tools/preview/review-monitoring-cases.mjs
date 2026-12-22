@@ -9,14 +9,14 @@ export const monitoringCases = [
     repositoryPage(reviewTargets.repositoryLenient),
     'pb-repository',
     monitoringEntries,
-    'Verdict Exempt for the lenient setting, and the monitoring line with its reason, who set it and when and the Change monitoring button',
+    'Verdict Not checked for a lenient repository whose list is out of date, which Lenient does not excuse, and the monitoring line with its reason, who set it and when and the Change monitoring button',
   ],
   [
     'Repository (exception)',
     repositoryPage(reviewTargets.repositoryException),
     'pb-repository',
     monitoringEntries,
-    'Verdict Exempt for a lenient repository whose latest commit is unchecked, with who set the monitoring and when',
+    'Verdict In order for a lenient repository whose latest commit is unchecked, saying that this is no finding, and the monitoring line with who set the monitoring and when',
   ],
   [
     'Repository (ignored)',

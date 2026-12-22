@@ -2,12 +2,12 @@ import { html, type TemplateResult } from 'lit'
 import { counted, keepTogether } from './line-breaks'
 import { dateMarkup } from './components/pb-date'
 import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
+import { findingOutcomes } from './repository-state'
 
+/** The words of an outcome that leaves a repository not ready for its next change, as the state reasons say them. */
 const policyOutcomeLabels = {
+  ...findingOutcomes,
   no_evidence: 'no evidence',
-  missing: 'missing',
-  outdated: 'outdated',
-  failing: 'failing',
   waived: 'waived',
 } satisfies Record<Exclude<PolicyOutcome, 'met'>, string>
 
@@ -70,6 +70,14 @@ function dated(before: string, date: string, after: string): TemplateResult {
   return html`${keepTogether(before)} ${dateMarkup(date)}${keepTogether(after)}`
 }
 
+function hintSentence(
+  { expiry, date, first, more }: PolicyHint,
+  end: string,
+): TemplateResult {
+  const rest = `: ${first.set.id} ${policyOutcomeLabels[first.outcome]}${more > 0 ? ` and ${counted(more, 'more')}` : ''}${end}`
+  return dated(expiry ? 'Waiver expires' : 'Stage takes effect', date, rest)
+}
+
 /**
  * The hint at the next change of a repository's requirements, as one sentence; undefined when a
  * requirement is not met now or no change within 30 days finds the repository unready.
@@ -82,9 +90,44 @@ export function upcomingChangeHint(
   if (hasPolicyFinding(entry) || hint === undefined) {
     return
   }
-  const { expiry, date, first, more } = hint
-  const rest = `: ${first.set.id} ${policyOutcomeLabels[first.outcome]}${more > 0 ? ` and ${counted(more, 'more')}` : ''}.`
-  return dated(expiry ? 'Waiver expires' : 'Stage takes effect', date, rest)
+  return hintSentence(hint, '.')
+}
+
+/** The hint of a waiver that ends within 30 days for a repository that is not ready, without a full stop, for a table cell. */
+export function waiverExpiryHint(
+  entry: RepositoryOverviewEntry,
+  now: Date,
+): TemplateResult | undefined {
+  const hint = policyHint(entry, now)
+  if (hasPolicyFinding(entry) || hint === undefined || !hint.expiry) {
+    return
+  }
+  return hintSentence(hint, '')
+}
+
+/** The waived Rule Sets that end, the one that ends first leading. */
+function endingWaivers(entry: RepositoryOverviewEntry) {
+  return (entry.policy?.reasons ?? [])
+    .flatMap(({ outcome, set, expires }) =>
+      outcome === 'waived' && expires !== undefined ? [{ set, expires }] : [],
+    )
+    .sort(
+      (left, right) =>
+        compareText(left.expires, right.expires) ||
+        compareText(left.set.id, right.set.id),
+    )
+}
+
+/** What a waiver excuses and until when, as muted text of an In order row: the Rule Set that ends first and the number of the others. */
+export function waiverNote(
+  entry: RepositoryOverviewEntry,
+): TemplateResult | undefined {
+  const [first, ...more] = endingWaivers(entry)
+  if (first === undefined) {
+    return
+  }
+  const rest = more.length > 0 ? ` and ${counted(more.length, 'more')}` : ''
+  return html`${keepTogether(`Waived: ${first.set.id} until`)} ${dateMarkup(first.expires)}${rest}`
 }
 
 /** The health values that addresses of earlier releases name in their list filters. */

@@ -9,13 +9,16 @@ description: >-
   are met, and the latest commit was checked 2 hours ago.", naming waived and
   unmet requirements by count when not every requirement is met, "its 1
   requirement" for a single one, that no requirement is in force yet, or that
-  the latest commit is not checked yet and within its grace period; without a
+  the latest commit is not checked yet and within its grace period, or, for a
+  lenient repository whose head is overdue, "In order: all 4 requirements are
+  met, and the latest commit is unchecked, which is no finding under lenient
+  monitoring.", which never says that the latest commit was checked; without a
   policy "In order: the latest CI run passed, reported 2 hours ago. No policy
   applies." To fix for unmet requirements: "To fix: 2 of 5 requirements are
   not met, the oldest since 3 December.", counting the rows of Required now of
   REQ-0048, or "open since before the history starts" when a `since` is
   unknown. Every other state uses the reason sentence of the state derivation
-  with its since; Exempt adds who set the monitoring and when. Counts keep
+  with its since; Exempt, which is Ignored monitoring only, adds who set the monitoring and when. Counts keep
   their word on the same line. A linked number keeps its target size through
   a hit area that does not widen its text, so no gap wider than a space
   stands between the number and the next word.

@@ -26,7 +26,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'In order',
     meaning:
-      'The repository is checked, and nothing that is required is open. Without a policy, the latest check passed.',
+      'Nothing that is required is open and the latest CI run did not fail. Without a policy, the latest check passed. A latest commit left unchecked is no finding under Lenient monitoring.',
   },
   {
     term: 'To fix',
@@ -40,8 +40,7 @@ export const glossary: readonly GlossaryEntry[] = [
   },
   {
     term: 'Exempt',
-    meaning:
-      'Monitoring of the repository is ignored, or it is lenient and thereby keeps a finding from counting. A requirement in force that is not met makes a lenient repository To fix.',
+    meaning: 'Left out on purpose: monitoring of the repository is Ignored.',
   },
   {
     term: 'Never set up',
@@ -166,7 +165,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Exemptions',
     meaning:
-      'Every way a repository is excused: a waiver, lenient monitoring or ignored monitoring.',
+      'Every way a repository is excused: a waiver, which ends on a date, or a monitoring mode of Lenient or Ignored, which lasts.',
   },
   {
     term: 'Full',
@@ -176,7 +175,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Lenient',
     meaning:
-      'Monitoring in which a head without direct evidence is no finding. A reason is required.',
+      'A monitoring mode under which an unchecked latest commit is no finding. Unmet requirements and failed CI runs still count, and Lenient never makes a state of its own. A reason is required.',
   },
   {
     term: 'Ignored',

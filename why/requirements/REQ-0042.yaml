@@ -25,18 +25,21 @@ description: >-
   lists an unmet set, never a waived one. The hint reads "Stage takes effect "
   and the date in full, or "Waiver expires " and the date in full when a
   waived Rule Set of the entry's current summary expires on that date, as in
-  "Stage takes effect 27 December 2026", then a colon, the identifier and
-  outcome of the first unmet set and "and N more" for further unmet sets. A
-  hint is no finding: it changes no state.
+  "Stage takes effect 27 December 2026", then a colon, the identifier of the
+  first unmet set and its outcome in the words of the state reasons (not
+  adopted, version too old, not passed in full), "and N more" for further
+  unmet sets and a full stop, as the repository list words the hint of a
+  waiver. A hint is no finding: it changes no state.
   Nothing is edited inline: the button opens the dialog "Change monitoring",
   built as the dialog block of REQ-0073. It offers Full, Lenient and Ignored,
   each with one sentence on its consequence: Full, every finding counts;
   Lenient, an unchecked latest commit is no finding while unmet requirements
-  and failed runs still count; Ignored, the repository is exempt and appears
+  and failed runs still count, and Lenient never makes a state of its own;
+  Ignored, the repository is exempt and appears
   in no count of To fix or Not checked. Lenient and Ignored show a reason
   field and need a reason that is not blank and has at most 1000 characters.
   A line states the state the repository will have after saving, from the
-  derivation of REQ-0039 applied to the chosen mode and reason. Choosing Full
+  derivation of REQ-0065 applied to the chosen mode and reason. Choosing Full
   clears the setting together with its reason. The dialog submits through the
   write route of REQ-0040; a refused write, also after the viewer lost the
   administration, is an alert inside the open dialog. On success the page
@@ -66,3 +69,4 @@ decisions:
   - why:DEC-0045
   - why:DEC-0046
   - why:DEC-0048
+  - DEC-0034

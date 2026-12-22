@@ -523,12 +523,12 @@ const cases = [
     [
       'exempt',
       reviewTargets.repositoriesExempt,
-      'Exempt repositories with their monitoring notes',
+      'Exempt repositories, only those with monitoring Ignored, last in the default order, with their monitoring notes',
     ],
     [
       'in order',
       reviewTargets.repositoriesInOrder,
-      'Repositories In order without a reason',
+      'Repositories In order: lenient ones with an unchecked head, and waivers in muted text or as a hint in the allowed color',
     ],
   ].map(([preset, path, description]) => [
     `Repositories (${preset})`,

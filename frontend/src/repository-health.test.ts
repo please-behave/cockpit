@@ -60,9 +60,13 @@ test.each([
   [
     'stage-soon',
     `Stage takes effect ${fullDateIn(10)}`,
-    ': baseline outdated and 1\u00a0more',
+    ': baseline version too old and 1\u00a0more',
   ],
-  ['waiver-soon', `Waiver expires ${fullDateIn(20)}`, ': security failing'],
+  [
+    'waiver-soon',
+    `Waiver expires ${fullDateIn(20)}`,
+    ': security not passed in full',
+  ],
   ['stage-later', undefined, ''],
   ['stage-ready', undefined, ''],
   ['met', undefined, ''],

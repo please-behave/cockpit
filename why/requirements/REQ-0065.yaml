@@ -17,23 +17,25 @@ description: >-
   Not checked with the reason no-commit, "No commit observed yet", when the
   state is unknown and no head was observed; Not checked with the reason
   not-synced, "The repository list is out of date", when the state is
-  unknown; Exempt with the reason lenient, "Lenient: the latest commit is
-  unchecked, which is no finding here" and the monitoring note, when the
-  state is overdue and monitoring is lenient; Not checked with the reason
-  unchecked, "Latest commit not checked for " and the waiting time of the
-  head, when the state is overdue; and In order otherwise, without a reason.
+  unknown; Not checked with the reason unchecked, "Latest commit not checked
+  for " and the waiting time of the head, when the state is overdue and
+  monitoring is not lenient; and In order otherwise, without a reason, also
+  when the state is overdue and monitoring is lenient: Lenient is a
+  monitoring mode that never makes a state of its own, and only Ignored is
+  Exempt (DEC-0034).
   A waived Rule Set and the outcome no_evidence are no reason to fix; a
   pending head is in order; an archived repository has no state. Since when
   a state holds is the entry's since for the reasons ci-failed to unchecked,
   policy.unmet_since of the entry for the reason requirement, and absent for
   ignored, because the overview does not carry it, and wherever the field is
   absent or null; absent is shown as no text, never as a dash. The states rank
-  To fix, Not checked, Exempt, In order, and the counts of the four states of
+  To fix, Not checked, In order, Exempt, and the counts of the four states of
   a list of entries add up to its entries that are not archived. A state is
   shown as an outcome with its word and its own symbol in the status tokens
   status-failed (To fix, a cross), status-not-run (Not checked, a circle),
-  status-allowed (Exempt, sliders) and status-passed (In order, a check), in
-  both themes and in forced colors, never by color alone (REQ-0016).
+  text-muted (Exempt, sliders) and status-passed (In order, a check), in
+  both themes and in forced colors, never by color alone (REQ-0016). The
+  color status-allowed marks no state.
 rationale: >-
   A governance owner tells a real violation from a check that could not run
   at a glance (P1-W18 of the personas): a repository that never reported is
@@ -41,4 +43,5 @@ rationale: >-
   reason in one sentence.
 decisions:
   - why:DEC-0032
+  - DEC-0034
   - why:DEC-0046

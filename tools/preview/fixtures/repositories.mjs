@@ -26,6 +26,8 @@ const monitoringModes = {
   'github.com/acme/never-synced': 'ignored',
   'github.com/acme/stale-sync': 'lenient',
   'github.com/acme/policy-lenient': 'lenient',
+  'github.com/acme/lenient-unchecked': 'lenient',
+  'github.com/acme/lenient-failed': 'lenient',
   'github.com/acme/policy-ignored': 'ignored',
   [archivedRepository]: 'ignored',
   ...Object.fromEntries(
@@ -123,6 +125,15 @@ export const policySummaries = {
       }),
     ],
   },
+  'github.com/acme/policy-waiver-ready': {
+    outcome: 'waived',
+    reasons: [
+      policyReason('security', 'waived', {
+        reason: 'The scanner is replaced next month',
+        expires: daysAhead(15),
+      }),
+    ],
+  },
   'github.com/acme/policy-lenient': {
     outcome: 'missing',
     reasons: [policyReason('security', 'missing')],
@@ -146,6 +157,11 @@ export const policyNexts = {
     date: daysAhead(20),
     outcome: 'failing',
     reasons: [policyReason('security', 'failing')],
+  },
+  'github.com/acme/policy-waiver-ready': {
+    date: daysAhead(15),
+    outcome: 'met',
+    reasons: [],
   },
   'github.com/acme/policy-stage-later': {
     date: daysAhead(45),
@@ -190,7 +206,10 @@ export const repositoryFixtures = [
   ['github.com/acme/policy-waiver-soon', 'current', 'PASS'],
   ['github.com/acme/policy-stage-later', 'current', 'PASS'],
   ['github.com/acme/policy-stage-ready', 'current', 'PASS'],
+  ['github.com/acme/policy-waiver-ready', 'current', 'PASS'],
   ['github.com/acme/policy-lenient', 'overdue', 'PASS', 4],
+  ['github.com/acme/lenient-unchecked', 'overdue', 'PASS', 4],
+  ['github.com/acme/lenient-failed', 'overdue', 'FAIL', 2],
   ['github.com/acme/policy-ignored', 'current', 'PASS'],
   [unpolicedRepository, 'current', 'PASS'],
   [unpolicedAdministeredRepository, 'current', 'PASS'],

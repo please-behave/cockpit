@@ -32,6 +32,7 @@ import {
   Router,
 } from './router'
 import { releasePath } from './evidence-address'
+import { fullDateIn } from '../../../tools/preview/fixture-days.mjs'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -168,6 +169,86 @@ test('shows the state view by state, then name, with reason, latest CI run and m
   expect(
     unmet.some((row) => !row.cells[2]!.querySelector('pb-relative-time')),
   ).toBe(true)
+})
+
+// @verifies REQ-0039, REQ-0065. Lenient is no state: only Ignored is Exempt, and Exempt comes last.
+test('lists a lenient repository with an unchecked head as In order and Exempt only for Ignored', async () => {
+  const { rows, entryOf } = await mounted()
+  const stateOf = (name: string) => {
+    const row = rows().find(
+      (candidate) =>
+        candidate.querySelector('th a')!.getAttribute('aria-label') ===
+        `github.com/acme/${name}`,
+    )!
+    return {
+      state: row.querySelector<StatusPill>('pb-status-pill')!.status,
+      entry: entryOf(row),
+    }
+  }
+  expect(stateOf('lenient-unchecked').state).toBe('In order')
+  expect(stateOf('lenient-unchecked').entry.monitoring).toBe('lenient')
+  expect(stateOf('lenient-failed').state).toBe('To fix')
+  expect(stateOf('policy-lenient').state).toBe('To fix')
+  expect(stateOf('policy-ignored').state).toBe('Exempt')
+  const exempt = rows().filter(
+    (row) =>
+      row.querySelector<StatusPill>('pb-status-pill')!.status === 'Exempt',
+  )
+  expect(exempt.length).toBeGreaterThan(0)
+  expect(exempt.every((row) => entryOf(row).monitoring === 'ignored')).toBe(
+    true,
+  )
+  expect(rows().slice(-exempt.length)).toEqual(exempt)
+})
+
+/** The reason cell of a repository, with its calendar dates written out. */
+async function reasonOf(name: string) {
+  const { rows } = await mounted()
+  const row = rows().find(
+    (candidate) =>
+      candidate.querySelector('th a')!.getAttribute('aria-label') ===
+      `github.com/acme/${name}`,
+  )!
+  const cell = row.cells[2]!
+  const dates = [...cell.querySelectorAll<CalendarDate>('pb-date')]
+  await Promise.all(dates.map((date) => date.updateComplete))
+  for (const date of dates) {
+    date.replaceWith(date.shadowRoot!.querySelector('time')!.textContent)
+  }
+  return {
+    muted: cell.querySelector('.muted') !== null,
+    hint: cell.querySelector('.hint') !== null,
+    text: text(cell).replace(/\s/gu, ' '),
+    cell,
+  }
+}
+
+const plainDate = (days: number) => fullDateIn(days).replaceAll('\u00a0', ' ')
+
+// @verifies REQ-0039. A waiver that ends later than 30 days is muted text, the one that ends first leads.
+test('states a waiver of an In order row in muted text', async () => {
+  const { muted, hint, text: reason } = await reasonOf('policy-waived')
+  expect(muted).toBe(true)
+  expect(hint).toBe(false)
+  expect(reason).toBe(`Waived: licensing until ${plainDate(46)} and 1 more`)
+})
+
+// @verifies REQ-0039. A waiver that ends within 30 days of a repository that is not ready is a hint.
+test('shows a waiver that ends soon for a repository that is not ready as a hint', async () => {
+  const { muted, hint, text: reason } = await reasonOf('policy-waiver-soon')
+  expect(hint).toBe(true)
+  expect(muted).toBe(false)
+  expect(reason).toBe(
+    `Waiver expires ${plainDate(20)}: security not passed in full`,
+  )
+})
+
+// @verifies REQ-0039. A ready repository needs no hint.
+test('keeps a waiver that ends soon for a ready repository muted', async () => {
+  const { muted, hint, text: reason } = await reasonOf('policy-waiver-ready')
+  expect(hint).toBe(false)
+  expect(muted).toBe(true)
+  expect(reason).toBe(`Waived: security until ${plainDate(15)}`)
 })
 
 // @verifies REQ-0039.
@@ -478,10 +559,13 @@ test.each([
   ['health=failed', 's=to-fix'],
   ['health=warning', 's=not-checked&reason=unchecked'],
   ['health=not-run', 's=not-checked&reason=not-synced&reason=no-commit'],
-  ['health=exception', 's=exempt&reason=lenient'],
+  ['health=exception', 'mon=lenient'],
+  ['health=exception&health=failed', 's=to-fix'],
+  ['s=exempt&reason=lenient', 'mon=lenient'],
+  ['reason=lenient', 'mon=lenient'],
   ['health=passed', 's=in-order'],
   ['status=never_integrated', 'reason=never'],
-  ['status=overdue', 'reason=unchecked&reason=lenient'],
+  ['status=overdue', 'reason=unchecked'],
   ['status=unknown', 'reason=not-synced&reason=no-commit'],
   ['status=current', ''],
   ['status=pending', ''],
@@ -548,8 +632,8 @@ test.each(['', '?preview=dashboard-clear', '?org=acme'])(
         unarchived.filter((entry) => repositoryState(entry)?.reason === 'never')
           .length,
       ],
-      ['Exempt', counts.exempt],
       ['In order', counts['in-order']],
+      ['Exempt', counts.exempt],
       ['Archived', inScope.filter(({ archived }) => archived).length],
     ])
     expect(

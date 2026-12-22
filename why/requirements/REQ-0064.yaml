@@ -11,7 +11,9 @@ description: >-
   lower case with every run of other characters as one hyphen. The entries
   cover the vocabulary of the restructure, the four states of a repository
   (In order, To fix, Not checked, Exempt), the reason Never set up of
-  REQ-0065 and the three kinds of monitoring (Full, Lenient, Ignored); "Run" names "attestation" and "Checkpoint" names
+  REQ-0065 and the three kinds of monitoring (Full, Lenient, Ignored), of which only Ignored
+  is Exempt and Lenient is a monitoring mode that never makes a state of its
+  own (DEC-0034); "Run" names "attestation" and "Checkpoint" names
   "execution point" as product terms. No meaning contradicts the explanations
   of single values elsewhere in the cockpit. The page shows the headline
   "Glossary", one sentence that the cockpit uses these words and names the

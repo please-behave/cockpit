@@ -4,6 +4,7 @@ export const textStyles = css`
   @layer components {
     .nowrap { white-space: nowrap; }
     .muted { color: var(--text-muted); }
+    .hint { color: var(--status-allowed); }
     .meta { color: var(--text-muted); font-size: var(--type-meta); line-height: var(--line-meta); }
     .regular { font-weight: normal; }
     .strong { font-weight: var(--weight-semibold); }

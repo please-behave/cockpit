@@ -113,7 +113,7 @@ const trendParts: Record<TrendView, readonly TrendPart[]> = {
       ['in-order', 'in_order', 'passed'],
       ['to-fix', 'to_fix', 'failed'],
       ['not-checked', 'not_checked', 'not-run'],
-      ['exempt', 'exempt', 'allowed'],
+      ['exempt', 'exempt', 'muted'],
     ] as const
   ).map(([state, field, tone]) => ({
     key: state,

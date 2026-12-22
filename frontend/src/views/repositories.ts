@@ -40,7 +40,7 @@ import { counted } from '../line-breaks'
 import { shortName } from '../components/pb-short-name'
 import '../components/pb-status-pill'
 import { repositoryReference } from '../components/repository-reference'
-import { compareText } from '../repository-health'
+import { compareText, waiverExpiryHint, waiverNote } from '../repository-health'
 import {
   reasonLabels,
   reasonStates,
@@ -145,6 +145,7 @@ const views = {
         key: 'reason',
         label: 'Reason',
         share: 30,
+        holds: 'date',
         overflow: 'wrap',
         compare: (a, b) =>
           compareText(a.sentence, b.sentence) || compareStates(a, b),
@@ -364,8 +365,8 @@ const presets: readonly {
   { label: 'To fix', s: 'to-fix' },
   { label: 'Not checked', s: 'not-checked' },
   { label: 'Never set up', s: 'not-checked', reason: 'never' },
-  { label: 'Exempt', s: 'exempt' },
   { label: 'In order', s: 'in-order' },
+  { label: 'Exempt', s: 'exempt' },
   { label: 'Archived', archived: true },
 ]
 
@@ -438,6 +439,26 @@ export function reasonMarkup(state: ReturnType<typeof repositoryState>) {
     : state.sentence
 }
 
+/**
+ * The reason cell of a row: the reason of its state, or, for an In order row, what a waiver excuses
+ * in muted text, as a hint in the allowed color when the waiver ends within 30 days and the repository is not ready.
+ */
+function reasonCell(
+  entry: RepositoryOverviewEntry,
+  state: ReturnType<typeof repositoryState>,
+  now: Date,
+) {
+  if (state?.state !== 'in-order') {
+    return reasonMarkup(state)
+  }
+  const hint = waiverExpiryHint(entry, now)
+  if (hint) {
+    return html`<span class="hint">${hint}</span>`
+  }
+  const note = waiverNote(entry)
+  return note ? html`<span class="muted">${note}</span>` : ''
+}
+
 function receiptTime(fact: { received_at: string } | null) {
   return fact ? Date.parse(fact.received_at) : Number.MIN_SAFE_INTEGER
 }
@@ -461,7 +482,10 @@ function deploymentCell(
   )
 }
 
-function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
+function repositoryRow(
+  entry: RepositoryOverviewEntry,
+  now = new Date(),
+): RepositoryRow {
   const {
     repository,
     latest_release: release,
@@ -521,7 +545,7 @@ function repositoryRow(entry: RepositoryOverviewEntry): RepositoryRow {
       state: [
         reference,
         stateCell,
-        reasonMarkup(state),
+        reasonCell(entry, state, now),
         entry.last_evidence_at
           ? html`<pb-relative-time .value=${entry.last_evidence_at}></pb-relative-time>`
           : noneYet,
@@ -660,7 +684,7 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     const current = repositories.filter((entry) => !entry.archived)
     applyDefaultScope(this, current)
     return {
-      rows: repositories.map(repositoryRow),
+      rows: repositories.map((entry) => repositoryRow(entry)),
       mineByDefault: defaultMine(current),
     }
   }

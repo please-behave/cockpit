@@ -147,7 +147,7 @@ test('groups the legend into the state and each requirement, every tone with one
   )
   expect(
     labelled.map((group) => text(group.querySelector('.legend-label'))),
-  ).toEqual(['State of the repository', 'Each requirement'])
+  ).toEqual(['State of the repository', 'Each requirement', 'Monitoring'])
   const entries = groups.flatMap((group) => [...group.querySelectorAll('li')])
   expect(entries.length).toBeLessThanOrEqual(8)
   for (const group of labelled) {

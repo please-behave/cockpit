@@ -39,6 +39,9 @@ function oldestOpen(open: readonly RequiredSet[]): TemplateResult {
 
 function checked(entry: RepositoryOverviewEntry): TemplateResult {
   const check = entry.latest_check
+  if (entry.state === 'overdue') {
+    return html`the latest commit is unchecked, which is no finding under lenient monitoring`
+  }
   if (entry.state === 'pending' || check === null) {
     return html`the latest commit is not checked yet and within its grace period`
   }

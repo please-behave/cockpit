@@ -34,8 +34,8 @@ description: >-
   states the mode that held throughout, as "Monitoring was Lenient
   throughout this period.", and nothing is said for Full. The legend has two
   labelled groups, "State of the repository" with the states that occur and
-  "Each requirement" with the tones that occur; Lenient and Ignored follow
-  them while the Monitoring row is drawn. The days within the drawn period
+  "Each requirement" with the tones that occur, and a third, "Monitoring", with
+  Lenient and Ignored, which is shown only while the Monitoring row is drawn. The days within the drawn period
   on which a stage of a requirement came into force for this repository, the
   `minimum.date` of the rows of Required now (CON-0020), are thin vertical
   marks across the rows, distinct from the mark of "Show as of", and one

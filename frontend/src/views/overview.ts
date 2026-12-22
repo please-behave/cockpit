@@ -393,7 +393,7 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     }
     const of = (reason: StateReason) =>
       judged.filter(({ state }) => state.reason === reason).length
-    const parts = (['ignored', 'lenient'] as const)
+    const parts = (['ignored'] as const)
       .map((reason) => [reason, of(reason)] as const)
       .filter(([, number]) => number > 0)
     const part = ([reason, number]: readonly [StateReason, number]) =>

@@ -404,7 +404,7 @@ export const reviewTargets = {
     ['mon', 'ignored'],
     ['archived', ''],
   ])}`,
-  repositoriesNoMatch: '/repositories?mon=lenient&s=in-order',
+  repositoriesNoMatch: '/repositories?mon=ignored&s=in-order',
   repositoriesToFix: '/repositories?s=to-fix',
   repositoriesNotChecked: '/repositories?s=not-checked',
   repositoriesNeverSetUp: '/repositories?s=not-checked&reason=never',

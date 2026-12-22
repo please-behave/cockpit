@@ -1,0 +1,35 @@
+id: DEC-0034
+name: Lasting and Time-Limited Exemptions
+context: >-
+  The state Exempt had two sources: monitoring Ignored, and monitoring Lenient
+  while the head of the repository was overdue. A repository whose head is by
+  design never checked was therefore Exempt on most days and In order for the
+  grace period after each CI run, and every flip was a state change, shown in
+  the loudest status color for something that needs nobody. This contradicts
+  why:DEC-0032, under which Lenient keeps the repository on the dashboard and
+  an unchecked head is no finding; only Ignored takes it out. The one
+  exemption that does run out, a waiver of why:DEC-0046, was almost invisible.
+decision: >-
+  An exemption is time-limited when it has an end date, which is a waiver
+  (why:DEC-0046), and lasting when it has none, which is a monitoring mode
+  (why:DEC-0032). Monitoring modes get no end date. Lenient with an overdue
+  head is In order; Exempt means only Ignored. A failed or errored latest CI
+  run and an unmet requirement stay To fix under Lenient, and under Full an
+  overdue head stays Not checked. The states rank To fix, Not checked, In
+  order, Exempt. A waiver is quiet while its end is far: it shows as muted
+  text. It becomes a hint in the color status-allowed when it ends within 30
+  days and its repository is not ready for the end. Nothing lasting uses that
+  color. The ledger derives the states of earlier days on read, so the past
+  follows. The Overview therefore counts no ignored repository as one to
+  look after, which the Overview itself states. This changes DEC-0033 only in
+  what the fourth number counts: it names the exempt repositories, which are
+  the ignored ones.
+rationale: >-
+  A state that flips with the age of the last CI run states nothing. Whether
+  something lasts is a property the viewer can read from the end date it has
+  or lacks, and the colors can follow it: a lasting exemption needs nobody and
+  stays muted, while a waiver that runs out is the one exemption that needs
+  someone before a date. An end date for monitoring modes was rejected: it
+  needs new data and a write change in the ledger and turns a lasting case
+  into a recurring chore, while the time-limited path already exists as a
+  waiver.

@@ -868,14 +868,14 @@ test('states the verdict of a repository without a policy with its latest CI run
 })
 
 // @verifies REQ-0042, REQ-0067.
-test('states the exemption of a lenient repository whose latest commit is unchecked', async () => {
+test('states a lenient repository whose latest commit is unchecked as in order', async () => {
   const { root } = await open(
     repositoryPath('github.com/acme/lenient-overdue'),
     undefined,
     'dashboard-capped',
   )
   expect(await verdictOf(root)).toMatch(
-    /^Exempt: Lenient: the latest commit is unchecked, which is no finding here \(Not part of the release process\)\. Set by Ada Lovelace .+\.$/u,
+    /^In order: the latest CI run passed, reported .+\. No policy applies\.$/u,
   )
 })
 
@@ -899,6 +899,29 @@ test('counts in the verdict the oldest day since which a requirement is open', a
     `To fix: ${unmetSets.length} of ${dated.length} requirements are not met, the oldest since .`,
   )
   expect(container.querySelector<CalendarDate>('pb-date')?.value).toBe(oldest)
+})
+
+// @verifies REQ-0042, REQ-0065. A lenient repository whose latest commit is unchecked is In order and does not claim it was checked.
+test('says what holds for a lenient repository with an unchecked head and every requirement met', () => {
+  const entry = {
+    ...overviewEntries().find(
+      (candidate) => candidate.repository === repository,
+    )!,
+    state: 'overdue' as const,
+    monitoring: 'lenient' as const,
+    policy: null,
+  }
+  const sets = (
+    respond(`/v1/repositories/policy?${new URLSearchParams({ repository })}`)!
+      .body as { sets: RequiredSet[] }
+  ).sets.filter(({ outcome }) => outcome === 'met')
+  const container = document.createElement('p')
+  document.body.append(container)
+  render(repositoryVerdict(entry, sets, true), container)
+  expect(collapse(container.textContent)).toBe(
+    `In order: ${sets.length === 1 ? 'its 1 requirement is' : `all ${sets.length} requirements are`} met, and the latest commit is unchecked, which is no finding under lenient monitoring.`,
+  )
+  expect(container.textContent).not.toContain('was checked')
 })
 
 // @verifies REQ-0042.

@@ -25,7 +25,7 @@ const statuses = new Map<
   ['In order', { style: 'passed', icon: 'check' }],
   ['To fix', { style: 'failed', icon: 'cross' }],
   ['Not checked', { style: 'not-run', icon: 'circle' }],
-  ['Exempt', { style: 'allowed', icon: 'sliders' }],
+  ['Exempt', { style: 'neutral', icon: 'sliders' }],
 ])
 
 export function outcomeLabel(status: string) {

@@ -7,7 +7,7 @@ export const unmetOutcomes = new Set(['failing', 'missing', 'outdated'])
 /**
  * The state a repository records at the end of a day, in the order of the cockpit's derivation
  * (REQ-0065): from the day's status, the verdict of its check, whether a required Rule Set is not met,
- * and its monitoring mode.
+ * and its monitoring mode. Only Ignored is Exempt; an unchecked head under Lenient is no finding.
  */
 export function stateOf({ status, verdict, unmet, monitoring }) {
   if (monitoring === 'ignored') {
@@ -20,7 +20,7 @@ export function stateOf({ status, verdict, unmet, monitoring }) {
     return 'not_checked'
   }
   if (status === 'overdue') {
-    return monitoring === 'lenient' ? 'exempt' : 'not_checked'
+    return monitoring === 'lenient' ? 'in_order' : 'not_checked'
   }
   return 'in_order'
 }

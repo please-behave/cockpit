@@ -2,12 +2,12 @@ import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
 import { relativeTime } from './relative-time'
 import { counted } from './line-breaks'
 
-/** The four states of a repository, in the order of their rank. */
+/** The four states of a repository, in the order of their rank; only Ignored monitoring is Exempt. */
 export const repositoryStates = [
   'to-fix',
   'not-checked',
-  'exempt',
   'in-order',
+  'exempt',
 ] as const
 
 export type RepositoryState = (typeof repositoryStates)[number]
@@ -15,8 +15,8 @@ export type RepositoryState = (typeof repositoryStates)[number]
 export const repositoryStateLabels = {
   'to-fix': 'To fix',
   'not-checked': 'Not checked',
-  exempt: 'Exempt',
   'in-order': 'In order',
+  exempt: 'Exempt',
 } satisfies Record<RepositoryState, string>
 
 /** The reason of each state other than In order, keyed as in the address. */
@@ -28,7 +28,6 @@ export const reasonStates = {
   never: 'not-checked',
   'no-commit': 'not-checked',
   'not-synced': 'not-checked',
-  lenient: 'exempt',
   unchecked: 'not-checked',
 } as const satisfies Record<string, Exclude<RepositoryState, 'in-order'>>
 
@@ -42,7 +41,6 @@ export const reasonLabels = {
   never: 'Never set up',
   'no-commit': 'No commit observed',
   'not-synced': 'List out of date',
-  lenient: 'Lenient',
   unchecked: 'Latest commit not checked',
 } satisfies Record<StateReason, string>
 
@@ -152,14 +150,7 @@ export function repositoryState(
   }
   if (entry.state === 'overdue') {
     if (entry.monitoring === 'lenient') {
-      const text =
-        'Lenient: the latest commit is unchecked, which is no finding here'
-      return verdict(
-        'exempt',
-        'lenient',
-        entry.monitoring_note ? `${text} (${entry.monitoring_note})` : text,
-        since,
-      )
+      return { state: 'in-order' }
     }
     const waited = relativeTime(
       new Date(now.getTime() - (entry.pending_age_seconds ?? 0) * 1000),

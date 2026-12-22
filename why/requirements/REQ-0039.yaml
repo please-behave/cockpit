@@ -17,7 +17,17 @@ description: >-
   to the repository page under REQ-0033; a long name is cut in the middle so
   that its end stays visible. State shows the state of REQ-0065. Reason wraps
   and shows its reason sentence and, where the state carries one, "since"
-  with the relative time. Latest CI run reported shows the relative time at
+  with the relative time. An In order row whose policy summary holds a waived
+  Rule Set (policy.reasons with the outcome waived and its expires, CON-0014)
+  shows a muted reason in the form "Waived: security until 9 January 2027",
+  the date in the display form of calendar dates; with several waivers it
+  names the one that ends first and "and N more". When the policy_next of the
+  repository is the end of that waiver, dated from today through the 30th day
+  after it (UTC days), and the repository is not ready for it, the reason is
+  the hint "Waiver expires 9 January 2027: security not adopted", then "and N
+  more", in the color status-allowed, its text carrying the meaning; the
+  outcome uses the words of the state reasons (not adopted, version too old,
+  not passed in full). A hint is no finding and changes no state (DEC-0034). Latest CI run reported shows the relative time at
   which the ledger received the repository's newest attestation at check
   across all commits, with the exact local time in an accessible popup.
   Monitoring names the mode where it is not Full and stays empty for Full.
@@ -38,10 +48,10 @@ description: >-
   name, in the Delivery view. The view requests the overview with archived
   repositories included. Above the filter bar a row of presets answers the
   frequent questions, each a link with its count: All, To fix, Not checked,
-  Never set up (Not checked for the reason never), Exempt, In order and
+  Never set up (Not checked for the reason never), In order, Exempt and
   Archived. A count covers the repositories of the scope of REQ-0062,
   independent of the other filters. All and the state presets count no
-  archived repository, so To fix, Not checked, Exempt and In order add up to
+  archived repository, so To fix, Not checked, In order and Exempt add up to
   All, and each preset opens a list with exactly its count. A state preset
   sets s and reason, removes archived, which leaves the chip archived=false
   as the default, and keeps the search and the other parameters; Archived
@@ -93,9 +103,10 @@ description: >-
   replaced in the address without a history entry, and the other parameters
   stay: health=failed by s=to-fix, health=warning by s=not-checked and
   reason=unchecked, health=not-run by s=not-checked and the reasons
-  not-synced and no-commit, health=exception by s=exempt and reason=lenient,
-  health=passed by s=in-order, status=never_integrated by reason=never,
-  status=overdue by the reasons unchecked and lenient, status=unknown by the
+  not-synced and no-commit, health=exception by mon=lenient when it is the
+  only health value and dropped beside other health values, because mon would
+  narrow their states, health=passed by s=in-order, status=never_integrated by
+  reason=never, status=overdue by reason=unchecked, status=unknown by the
   reasons not-synced and no-commit, policy=violates by reason=requirement and
   monitoring by mon; status=current, status=pending, policy=waived and
   policy=meets are dropped. Where several health values name both a state
@@ -104,7 +115,9 @@ description: >-
   organization filter value is replaced by the same address with org, and
   several values are dropped. The overview of REQ-0019 links the list with these
   parameters. The view explains an empty overview, an empty filtered result
-  and a failed read.
+  and a failed read. The address s=exempt with reason=lenient, and reason=lenient
+  alone, are replaced in the same way by mon=lenient, because Lenient is a
+  monitoring mode and no reason.
 rationale: Viewers can find a repository and its latest activity directly from the main navigation.
 decisions:
   - DEC-0008
@@ -112,3 +125,4 @@ decisions:
   - DEC-0017
   - DEC-0024
   - why:DEC-0046
+  - DEC-0034
