@@ -3,7 +3,7 @@ name: Repository Scope
 area: operations
 description: >-
   The scope of the overview and the repository list is part of the address
-  (DEC-0031). The parameter org names one organization by the owner segment of
+  (DEC-0031). Its parameters are org, mine and class. The parameter org names one organization by the owner segment of
   the repository identifier, "/" for entries without one; without it every
   organization counts. The parameter mine is 1 for only the repositories where
   the viewer has at least push access and 0 for all; any other value counts as
@@ -15,36 +15,55 @@ description: >-
   whose viewer_administers_owner is true starts on all repositories; any other
   viewer starts on My repositories when at least one entry is mine and at
   least one is not, and on all otherwise. The view then replaces the address
-  with the explicit value without a history entry. Both views offer the
+  with the explicit value without a history entry. The parameter class names
+  one class of a policy as one value, a JSON array of the policy source, path,
+  ref and the class identifier. It counts only together with org, and only
+  when it names a class of a policy that the organization binds; otherwise it
+  counts as absent and is removed from the address without a history entry.
+  The view reads the policy summary of CON-0021 of each owner of the
+  organization to know the classes; while the summary loads or when it fails,
+  a class in the address still applies and the control offers no class. The
+  statement of REQ-0079 takes class as a parameter of its own, also without
+  org. Both views offer the
   control "All repositories" and "My repositories", which states in an
   accessible description that My repositories are those where the viewer has
   at least push access and that a shared link shows each reader their own,
   and before it, when the loaded overview holds more than one organization, a
-  choice of "All organizations" or one organization. A change writes the
-  address with a history entry, so Back restores the previous scope. The
-  browser filters the overview it has loaded and requests no other data for
-  the scope, except the trend of REQ-0019, which reads the compliance report
+  choice of "All organizations" or one organization. On the views that apply a
+  class, the overview, the repository list and the page of REQ-0074, the
+  control shows after it a choice "Class" when the address names one
+  organization and its policies define at least one class: "All classes" and
+  one option per class, labelled with the class identifier and the policy
+  source. Every other view with the control offers no class and keeps the
+  parameter in its links. A change writes the address with a history entry,
+  so Back restores the previous scope, and choosing another organization
+  removes the class. The browser filters the overview it has loaded by org and
+  mine and requests no other data for them, except the trend of REQ-0019, which reads the compliance report
   with all=true for all organizations and all repositories, mine=true for all
   organizations and My repositories, and the platform, host and owner of the
   organization's overview entries for one organization, with mine=true for My
   repositories. An organization with owners on several hosts reads no report,
-  as the ledger keeps a history per host. The Local checks block of REQ-0019 reads the hook
+  as the ledger keeps a history per host. A class is applied by the ledger: the
+  view reads the overview again with class_source, class_path, class_ref and
+  class_id of CON-0014 and keeps the unfiltered overview for the choices of
+  the control, and every report read adds the same four parameters to the
+  organization and mine. The Local checks block of REQ-0019 reads the hook
   coverage report with the same parameters, and the Classes block the policy
-  summary of CON-0021 of each owner of the organization. The repository list
-  narrows to one class of an organization with the class filter of REQ-0039,
-  which the ledger applies. On the overview of REQ-0019 the scope applies to the verdict,
+  summary of CON-0021 of each owner of the organization. On the overview of REQ-0019 the scope applies to the verdict,
   the three numbers and the lists; the stale sync notice keeps covering the
   whole overview read. On
   the repository list it narrows the rows before the filter chips of REQ-0036
   apply. My repositories without a matching repository shows an explicit
   empty state that names the minimum level, at least push, and offers to
-  switch to All repositories; an org that no visible repository belongs to
+  switch to All repositories; a class without a repository shows an empty
+  state that offers all classes; an org that no visible repository belongs to
   shows an empty state that names it and offers to switch to all
   organizations. Every internal link of the cockpit, in the header, the
-  Evidence navigation, tables, widgets and charts, carries org and mine of the
-  current address unless the link names its own organization, also on views
-  that do not filter by them; external links, the sign-out link and export
-  downloads do not. Views read their own parameters without org and mine, and
+  Evidence navigation, tables, widgets and charts, carries org, mine and class
+  of the current address, also on views that do not filter by them; a link
+  that names its own organization drops the class of the current one and
+  takes its own org in place of the current one; external links, the sign-out link and export
+  downloads do not. Views read their own parameters without org, mine and class, and
   a change of their filters keeps them. No scope is stored in the browser, and
   a value stored under the earlier key cockpit-scope is removed.
 rationale: >-

@@ -22,6 +22,11 @@ description: >-
   derives the default scope from viewer_administers_owner and viewer_permission
   of the overview (REQ-0062). The blocks follow in this order.
 
+  With a class in the scope of REQ-0062 the page reads the overview with the
+  four class parameters of CON-0014, so the verdict, the numbers and the lists
+  count the members of the class, and its report reads of the trend, What
+  changed and Local checks add the same four to the organization and mine.
+
   The scope control of REQ-0062 comes first. A verdict follows as one sentence
   from the three counts of the repositories that are not ignored, as in "8 of
   25 repositories are to fix, the oldest for 31 days, and 6 are not checked; 11
@@ -200,7 +205,8 @@ description: >-
   in words (Every repository, By properties, Listed repositories), its member
   count linking to the repository list with the class filter of REQ-0039 and
   that organization, an empty class as the plain digit 0, and for a class by
-  properties how many repositories have unknown properties. Without a bound
+  properties how many repositories have unknown properties. The class of the
+  scope is marked "(chosen)". Without a bound
   policy one muted line says so; with a single organization in scope and no
   organization in the address, one sentence says that classes belong to an
   organization.

@@ -17,6 +17,13 @@ const options: { mine: boolean; label: string }[] = [
 ]
 
 const allOrganizations = ''
+const allClasses = ''
+
+/** A class of a policy of the organization, offered by its value of the parameter class. */
+export interface ClassChoice {
+  value: string
+  label: string
+}
 
 /** The organizations of the entries, sorted, for the choice of the scope. */
 export function organizationsIn(
@@ -42,6 +49,12 @@ export function scopeEmptyState(
       <button type="button" @click=${() => requestScope(target, { mine: scope.mine }, 'push')}>Show all organizations</button>
     </pb-empty-state>`
   }
+  if (scope.class !== undefined && !scope.mine) {
+    return html`<pb-empty-state heading="No repositories in this class"
+      message="No repository you can see belongs to this class.">
+      <button type="button" @click=${() => requestScope(target, { ...scope, class: undefined }, 'push')}>Show all classes</button>
+    </pb-empty-state>`
+  }
   if (scope.mine) {
     return html`<pb-empty-state heading="No repositories of yours"
       message="You have no repository with at least push access in the overview.">
@@ -55,6 +68,7 @@ export class ScopeSwitch extends LitElement {
   static override properties = {
     scope: { attribute: false },
     organizations: { attribute: false },
+    classes: { attribute: false },
   }
 
   static override styles = [
@@ -116,11 +130,14 @@ export class ScopeSwitch extends LitElement {
   declare scope: Scope
   /** The organizations of the loaded overview. */
   declare organizations: readonly string[]
+  /** The classes of the organization, only on a view that applies a class. */
+  declare classes: readonly ClassChoice[]
 
   constructor() {
     super()
     this.scope = {}
     this.organizations = []
+    this.classes = []
   }
 
   private choose(scope: Scope) {
@@ -157,9 +174,31 @@ export class ScopeSwitch extends LitElement {
     </label>`
   }
 
+  private chooseClass(event: Event) {
+    const { value } = event.target as HTMLSelectElement
+    this.choose({ class: value === allClasses ? undefined : value })
+  }
+
+  private classChoice() {
+    if (this.scope.org === undefined || this.classes.length === 0) {
+      return nothing
+    }
+    const selected = this.scope.class ?? allClasses
+    return html`<label>Class
+      <select @change=${this.chooseClass}>
+        <option value=${allClasses} ?selected=${selected === allClasses}>All classes</option>
+        ${this.classes.map(
+          ({ value, label }) => html`<option value=${value}
+            ?selected=${selected === value}>${label}</option>`,
+        )}
+      </select>
+    </label>`
+  }
+
   override render() {
     return html`
       ${this.organizationChoice()}
+      ${this.classChoice()}
       <div class="group" role="group" aria-label="Repository scope"
         aria-describedby="scope-rule">
         ${options.map(

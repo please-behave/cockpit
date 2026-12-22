@@ -61,7 +61,7 @@ description: >-
   aria-current, and a count of zero is the muted digit 0. The shared filter
   bar of REQ-0036 searches the repository name as the viewer types in the
   browser over the loaded overview and offers the filters s, reason, mon,
-  archived, assignment, class and outcome. The scope of REQ-0062 narrows the rows
+  archived, assignment and outcome. The scope of REQ-0062 narrows the rows
   before these filters apply and is no chip. s matches the state (in-order,
   to-fix, not-checked, exempt), reason matches the reason key of REQ-0065 and
   mon matches the monitoring mode full, lenient or ignored; an archived
@@ -76,16 +76,14 @@ description: >-
   when either changes, and the other filters apply on top. A value that names
   no assignment is ignored. Waived narrows the assignment to the repositories
   whose unexpired waiver of why:DEC-0046 replaces its outcome; the view
-  forwards it like the other outcomes. The outcome links of REQ-0049 open the
-  list with both filters. The class filter names one class of a policy as
-  one value, a JSON array of the policy source, path, ref and the class
-  identifier, shown as "Class" with the identifier and the policy source. It
-  is applied by the ledger like the assignment filter: the view requests the
-  overview with class_source, class_path, class_ref and class_id under
-  CON-0014, reads it again when the class changes, and a value that names no
-  class is ignored. Within one organization of REQ-0062 the list then holds
-  exactly the members of the class that are not archived; the Classes block of
-  REQ-0019 links it. Below the table a link "Local checks" opens the page of
+  forwards it like the other outcomes. The outcome links of REQ-0049 The class of the scope of
+  REQ-0062 is applied by the ledger like the assignment filter: the view
+  requests the overview with class_source, class_path, class_ref and class_id
+  under CON-0014 and reads it again when the class changes. It is scope and no
+  filter, so the filter bar offers no class key, and the scope control shows
+  the choice. Within one organization the list then holds exactly the members
+  of the class that are not archived; the Classes block of REQ-0019 links it.
+  Below the table a link "Local checks" opens the page of
   REQ-0074 with the scope of the list. The due filter names the date of a repository's
   next policy change (policy_next of CON-0014) and the ready filter, Ready
   (yes) or Not ready (no), whether the repository is ready for it: it is when

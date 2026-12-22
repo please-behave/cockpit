@@ -6,7 +6,8 @@ description: >-
   what they cost in reruns. Its current navigation segment is Repositories;
   the repository list and the Local checks block of REQ-0019 link it. It takes
   the scope of the address, mapped to the report reads as the trend of
-  REQ-0019 maps it, the period of REQ-0072 and optionally repository for one
+  REQ-0019 maps it, so that both report reads add the four class parameters of
+  a class in the scope, the period of REQ-0072 and optionally repository for one
   repository, and reads the hook coverage report of CON-0030 and the hook
   friction report of CON-0029 through the cache of REQ-0066; each block loads,
   fails with its own retry and is empty on its own.

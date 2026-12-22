@@ -6,6 +6,7 @@ import {
   repositoryPage,
   reviewTargets,
 } from './fixtures.mjs'
+import { classCases } from './review-class-cases.mjs'
 import { monitoringCases } from './review-monitoring-cases.mjs'
 import { policyCases } from './review-policy-cases.mjs'
 
@@ -724,6 +725,7 @@ const cases = [
   ],
   ...monitoringCases,
   ...policyCases,
+  ...classCases,
   [
     'Release detail',
     '/releases/acme/return-navigation/2.0',

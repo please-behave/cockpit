@@ -21,6 +21,7 @@ files:
   - frontend/src/reported-attestation.ts
   - frontend/src/scope.ts
   - frontend/src/components/pb-scope-switch.ts
+  - frontend/src/views/scope-classes.ts
   - frontend/src/components/pb-state-counts.ts
   - frontend/src/repository-health.ts
   - frontend/src/views/cockpit-view.ts

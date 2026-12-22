@@ -27,7 +27,13 @@ import {
   repositoryStateLabels,
   stateCounts,
 } from '../repository-state'
-import { inScope, organizationOf, type Scope, scoped } from '../scope'
+import {
+  inScope,
+  organizationOf,
+  type Scope,
+  scoped,
+  classValue,
+} from '../scope'
 import {
   changeDays,
   changesProblems,
@@ -38,7 +44,6 @@ import type { TrendRead } from './overview-trend'
 import { periodQuery } from './overview-trend'
 import { policyLabel } from './policy-source'
 import {
-  classValue,
   repositoryListPath,
   repositoryOwner,
   localChecksPath,
@@ -445,7 +450,11 @@ const classColumns: DataTableColumn<ClassRow>[] = [
   { label: 'Unknown properties', share: 18, overflow: 'wrap' },
 ]
 
-function classRows(organization: string, read: readonly OwnerPolicies[]) {
+function classRows(
+  organization: string,
+  read: readonly OwnerPolicies[],
+  chosen: string | undefined,
+) {
   return read.flatMap(({ policies }) =>
     policies.flatMap((policy) =>
       policy.classes.map((entry): ClassRow => {
@@ -460,7 +469,9 @@ function classRows(organization: string, read: readonly OwnerPolicies[]) {
           policy: label,
           members: entry.members,
           cells: [
-            entry.id,
+            classValue(policy, entry.id) === chosen
+              ? html`<strong>${entry.id}</strong> <span class="muted">(chosen)</span>`
+              : entry.id,
             label,
             classKinds[entry.type],
             entry.members === 0
@@ -484,6 +495,7 @@ export function classesSection(
   organization: string | undefined,
   state: ReadState<OwnerPolicies[]>,
   retry: () => void,
+  chosen?: string,
 ) {
   let body: TemplateResult
   if (organization === undefined) {
@@ -493,7 +505,7 @@ export function classesSection(
       message="Cockpit could not load the classes of this organization." retryable
       @retry=${retry}></pb-error-state>`
   } else if (state.kind === 'loaded') {
-    const rows = classRows(organization, state.value)
+    const rows = classRows(organization, state.value, chosen)
     body =
       rows.length === 0
         ? html`<p class="muted">This organization binds no policy.</p>`

@@ -22,15 +22,11 @@ import {
   repositoryStates,
   stateCounts,
 } from '../repository-state'
-import { withoutScope } from '../scope'
+import { classValue, withoutScope } from '../scope'
 import { comingUp } from '../coming-up'
 import { RepositoriesView } from './repositories'
-import {
-  classValue,
-  replacedListParameters,
-  repositoryPath,
-  Router,
-} from './router'
+import type { ScopeSwitch } from '../components/pb-scope-switch'
+import { replacedListParameters, repositoryPath, Router } from './router'
 import { releasePath } from './evidence-address'
 import { fullDateIn } from '../../../tools/preview/fixture-days.mjs'
 
@@ -47,7 +43,13 @@ const fullOverview = () =>
 /** Mounts the list with the given query and follows the address changes the list asks for. */
 async function mounted(search = '') {
   const overview = fullOverview()
-  const fetch = vi.fn(async () => Response.json(overview))
+  const fetch = vi.fn(async (target: string) =>
+    Response.json(
+      target.startsWith('/v1/policy-bindings/summary')
+        ? respond(target)!.body
+        : overview,
+    ),
+  )
   vi.stubGlobal('fetch', fetch)
   const view = new RepositoriesView()
   view.search = search
@@ -447,7 +449,13 @@ async function listed(
 ) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json(overview)),
+    vi.fn(async (target: string) =>
+      Response.json(
+        target.startsWith('/v1/policy-bindings/summary')
+          ? respond(target)!.body
+          : overview,
+      ),
+    ),
   )
   window.history.replaceState(null, '', `/repositories${search}`)
   const view = new RepositoriesView()
@@ -845,14 +853,14 @@ test('opens the list of a class with exactly its members that are not archived',
     Response.json(respond(target)!.body),
   )
   vi.stubGlobal('fetch', fetch)
-  const search = `?${new URLSearchParams({ class: classValue(policy!, member.id) })}`
+  const value = classValue(policy!, member.id)
   window.history.replaceState(
     null,
     '',
-    `/repositories${search}&org=acme&mine=0`,
+    `/repositories?${new URLSearchParams({ org: 'acme', mine: '0', class: value })}`,
   )
   const view = new RepositoriesView()
-  view.search = search
+  view.search = ''
   document.body.append(view)
   const names = () => [
     ...(view.shadowRoot
@@ -870,7 +878,11 @@ test('opens the list of a class with exactly its members that are not archived',
   })
   const bar = view.shadowRoot!.querySelector<FilterBar>('pb-filter-bar')!
   await bar.updateComplete
-  expect(bar.shadowRoot!.textContent!.replace(/\s+/gu, ' ')).toContain(
-    `class: Class ${member.id} of`,
-  )
+  expect(bar.shadowRoot!.textContent).not.toContain('class:')
+  const scope = view.shadowRoot!.querySelector<ScopeSwitch>('pb-scope-switch')!
+  await vi.waitFor(() => expect(scope.classes).not.toEqual([]))
+  await scope.updateComplete
+  expect(
+    scope.shadowRoot!.querySelectorAll<HTMLSelectElement>('select')[1]!.value,
+  ).toBe(value)
 })

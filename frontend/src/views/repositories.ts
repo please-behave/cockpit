@@ -58,6 +58,7 @@ import {
   defaultMine,
   isMine,
   organizationOf,
+  parseClass,
   type Scope,
   scoped,
   watchScope,
@@ -65,13 +66,9 @@ import {
 import { CockpitView } from './cockpit-view'
 import { reportDateText } from './report-format'
 import { outcomeLabels, policyLabel } from './policy-source'
-import {
-  localChecksPath,
-  parseAssignment,
-  parseClass,
-  routePatterns,
-} from './router'
+import { localChecksPath, parseAssignment, routePatterns } from './router'
 import { releasePath } from './evidence-address'
+import { ScopeClasses } from './scope-classes'
 
 interface RepositoryRow extends DataTableRow {
   entry: RepositoryOverviewEntry
@@ -291,16 +288,6 @@ const filterFields: FilterField[] = [
     },
   },
   {
-    key: 'class',
-    max: 1,
-    label: (value) => {
-      const policyClass = parseClass(value)
-      return policyClass
-        ? `Class ${policyClass.id} of ${policyLabel(policyClass.policy)}`
-        : value
-    },
-  },
-  {
     key: 'outcome',
     fixed: Object.keys(outcomeLabels),
     max: 1,
@@ -322,16 +309,9 @@ function assignmentFilter(search: string): AssignmentFilter | undefined {
     : assignment
 }
 
-/** The class filter that the ledger applies when it reads the overview. */
-function classFilter(search: string) {
-  const { chips } = readFilters(search, filterFields)
-  const [value] = filterValues(chips, 'class')
-  return value === undefined ? undefined : parseClass(value)
-}
-
 /** The filters of the overview read; a change reads the overview again. */
 const ledgerFilters = (search: string) =>
-  JSON.stringify([assignmentFilter(search), classFilter(search)])
+  JSON.stringify(assignmentFilter(search))
 
 function filterRows(rows: RepositoryRow[], search: string) {
   const { chips, query } = readFilters(search, filterFields)
@@ -572,6 +552,10 @@ interface RepositoryList {
   rows: RepositoryRow[]
   /** The `mine` of the scope while the address names none. */
   mineByDefault: boolean
+  /** Every repository of the overview, for the choices of the scope and its organization's owners. */
+  entries: readonly RepositoryOverviewEntry[]
+  /** The class of the scope the rows were read for. */
+  policyClass: string | undefined
 }
 
 /** The position of the Reason column in the State view. */
@@ -612,6 +596,10 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
 
   protected override readonly refreshable = true
   private unwatchScope?: () => void
+  private readonly classes = new ScopeClasses(this)
+  private entries: readonly RepositoryOverviewEntry[] | undefined
+  /** The class of the last read; another one reads the list again. */
+  private readClass: string | undefined
 
   override connectedCallback() {
     super.connectedCallback()
@@ -673,19 +661,39 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     ) {
       void this.load()
     }
+    if (this.entries) {
+      const scope = currentScope()
+      if (scope.class !== this.readClass) {
+        this.readClass = scope.class
+        void this.load()
+      }
+      this.classes.follow(this.entries, scope)
+    }
   }
 
   protected override async read(signal: AbortSignal) {
-    const { repositories } = await repositoryOverview(signal, {
-      includeArchived: true,
-      assignment: assignmentFilter(this.search ?? ''),
-      policyClass: classFilter(this.search ?? ''),
-    })
-    const current = repositories.filter((entry) => !entry.archived)
+    const value = currentScope().class
+    this.readClass = value
+    const policyClass = value === undefined ? undefined : parseClass(value)
+    const [{ repositories }, unfiltered] = await Promise.all([
+      repositoryOverview(signal, {
+        includeArchived: true,
+        assignment: assignmentFilter(this.search ?? ''),
+        policyClass,
+      }),
+      policyClass
+        ? repositoryOverview(signal, { includeArchived: true })
+        : undefined,
+    ])
+    const entries = unfiltered?.repositories ?? repositories
+    const current = entries.filter((entry) => !entry.archived)
     applyDefaultScope(this, current)
+    this.entries = entries
     return {
       rows: repositories.map((entry) => repositoryRow(entry)),
       mineByDefault: defaultMine(current),
+      entries,
+      policyClass: value,
     }
   }
 
@@ -723,26 +731,33 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     if (list === undefined) {
       return html`${nothing}`
     }
-    const { rows, mineByDefault } = list
+    const { rows, mineByDefault, entries } = list
     const search = this.search ?? ''
-    if (
-      rows.length === 0 &&
-      !assignmentFilter(search) &&
-      !classFilter(search)
-    ) {
+    if (entries.length === 0 && !assignmentFilter(search)) {
       return html`<pb-empty-state heading="No repositories"
         message="The repository overview is empty."></pb-empty-state>`
     }
     const address = currentScope()
     const scope = { ...address, mine: address.mine ?? mineByDefault }
+    const organizations = organizationsIn(entries)
+    return html`
+      <pb-scope-switch .scope=${scope} .organizations=${organizations}
+        .classes=${this.classes.choices}></pb-scope-switch>
+      ${list.policyClass === scope.class ? this.list(rows, scope, organizations) : nothing}
+    `
+  }
+
+  /** What follows the scope control, once the rows of its class are read. */
+  private list(
+    rows: readonly RepositoryRow[],
+    scope: Scope,
+    organizations: readonly string[],
+  ) {
+    const search = this.search ?? ''
     const inScopeRows = rows.filter((row) => rowInScope(row, scope))
     const matching = filterRows(inScopeRows, search)
-    const organizations = organizationsIn(
-      rows.map(({ key }) => ({ repository: key })),
-    )
     const table = this.table(scope, organizations, inScopeRows.length, matching)
     return html`
-      <pb-scope-switch .scope=${scope} .organizations=${organizations}></pb-scope-switch>
       <pb-presets label="Presets" .items=${presetItems(inScopeRows, search)}></pb-presets>
       <pb-filter-bar label="Search and filter repositories" .fields=${filterFields}
         .search=${search}></pb-filter-bar>

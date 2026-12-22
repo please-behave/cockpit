@@ -54,8 +54,8 @@ const namedMembers = {
   services: [releaseRepository, 'github.com/acme/policy-met'],
 }
 
-// Answers the class filter with as many active repositories of the policy's owner as the summary counts.
-function classScope(searchParams, repositories) {
+/** The members of a class: as many active repositories of the policy's owner as the summary counts. */
+export function classScope(searchParams, repositories) {
   const members = classMembers(
     ...classParameters.map((name) => searchParams.get(name)),
   )
@@ -403,7 +403,7 @@ const policyRegistration = {
 const summarySet = (id) => ({ source: ruleSource, path: `sets/${id}`, id })
 
 /** How many repositories of the policy's owner belong to a class of the policy, by the summary. */
-export function classMembers(source, path, ref, id) {
+function classMembers(source, path, ref, id) {
   const matching =
     policySummaryFixture.source === source &&
     policySummaryFixture.path === path &&

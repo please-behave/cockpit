@@ -37,7 +37,8 @@ import {
   watchScope,
 } from '../scope'
 import { CockpitView } from './cockpit-view'
-import { periodQuery, trendSelection } from './overview-trend'
+import { classSelection, periodQuery, trendSelection } from './overview-trend'
+import { ScopeClasses } from './scope-classes'
 import { percent, percentValue, rankingLimit } from './report-format'
 import { failingRules, localRunShare, meanRuns } from './local-check-numbers'
 import { localChecksPath, routePatterns } from './router'
@@ -69,7 +70,10 @@ function readQuery(
   if (overview.repositories.length === 0) {
     return
   }
-  const selection = trendSelection(overview.repositories, scope)
+  const selection = classSelection(
+    trendSelection(overview.repositories, scope),
+    scope.class,
+  )
   return selection && 'query' in selection ? selection.query : undefined
 }
 
@@ -200,6 +204,7 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
   protected override readonly refreshable = true
   private unwatchScope?: () => void
   private overview: RepositoryOverview | undefined
+  private readonly classes = new ScopeClasses(this)
   private readonly coverage = new KeyedRead<Reads<HookCoverageReport>>(this)
   private readonly friction = new KeyedRead<Reads<HookFrictionReport>>(this)
 
@@ -245,11 +250,11 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
     if (!this.overview) {
       return
     }
-    const query = readQuery(
-      this.overview,
-      effectiveScope(this.overview.repositories),
-      this.repository,
-    )
+    const scope = effectiveScope(this.overview.repositories)
+    if (this.repository === undefined) {
+      this.classes.follow(this.overview.repositories, scope)
+    }
+    const query = readQuery(this.overview, scope, this.repository)
     const period = this.period
     const key =
       query === undefined
@@ -500,7 +505,8 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
     return html`<div class="local-checks">
       ${
         this.repository === undefined
-          ? html`<pb-scope-switch .scope=${scope} .organizations=${organizations}></pb-scope-switch>`
+          ? html`<pb-scope-switch .scope=${scope} .organizations=${organizations}
+              .classes=${this.classes.choices}></pb-scope-switch>`
           : html`<p><a data-route href=${scoped(routePatterns.localChecks)}>All local checks</a></p>`
       }
       <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>

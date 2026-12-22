@@ -1,6 +1,10 @@
 import { nothing } from 'lit'
 import { AsyncDirective, directive } from 'lit/async-directive.js'
-import type { RepositoryOverviewEntry } from './api/client'
+import type {
+  ClassFilter,
+  PolicySource,
+  RepositoryOverviewEntry,
+} from './api/client'
 import { ownerName } from './components/pb-short-name'
 
 /** The repositories a page is read for, as the address states them. */
@@ -9,12 +13,14 @@ export interface Scope {
   org?: string | undefined
   /** Whether only the viewer's repositories count; absent until the view decides the default. */
   mine?: boolean | undefined
+  /** One class of a policy of the organization, as `classValue` writes it; only with `org`. */
+  class?: string | undefined
 }
 
 /** The organization of an entry without an owner segment. */
 export const noOrganization = '/'
 
-export const scopeKeys = ['org', 'mine'] as const
+export const scopeKeys = ['org', 'mine', 'class'] as const
 
 const mineLevels = new Set(['push', 'maintain', 'admin'])
 
@@ -25,15 +31,54 @@ try {
   // Storage that cannot be reached holds no value either.
 }
 
-function readScope(search: string): Scope {
+/** The class of a policy as one value of the parameter class. */
+export function classValue({ source, path, ref }: PolicySource, id: string) {
+  return JSON.stringify([source, path, ref, id])
+}
+
+export function parseClass(value: string): ClassFilter | undefined {
+  try {
+    const parsed: unknown = JSON.parse(value)
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === 4 &&
+      parsed.every((part) => typeof part === 'string' && part)
+    ) {
+      const [source, path, ref, id] = parsed as [string, string, string, string]
+      return { policy: { source, path, ref }, id }
+    }
+  } catch {
+    // A hand-edited value that is not JSON names no class.
+  }
+  return undefined
+}
+
+/** Adds the parameters of the ledger for a class to a query. */
+export function setClass(query: URLSearchParams, { policy, id }: ClassFilter) {
+  query.set('class_source', policy.source)
+  query.set('class_path', policy.path)
+  query.set('class_ref', policy.ref)
+  query.set('class_id', id)
+}
+
+/** A class counts with an organization only; the statement has it as a parameter of its own. */
+function readScope(search: string, classAlone = false): Scope {
   const params = new URLSearchParams(search)
   const org = params.get('org')
   const mine = params.get('mine')
+  const value = params.get('class')
+  const policyClass =
+    value !== null && (org || classAlone) ? parseClass(value) : undefined
   return {
     ...(org ? { org } : {}),
     ...(mine === '1' || mine === '0' ? { mine: mine === '1' } : {}),
+    ...(policyClass
+      ? { class: classValue(policyClass.policy, policyClass.id) }
+      : {}),
   }
 }
+
+const statementPage = '/statement'
 
 /** Sets the parameters of the scope in a query, replacing those it had. */
 export function scopeSearch(search: string, scope: Scope): string {
@@ -47,6 +92,9 @@ export function scopeSearch(search: string, scope: Scope): string {
   if (scope.mine !== undefined) {
     params.set('mine', scope.mine ? '1' : '0')
   }
+  if (scope.class !== undefined) {
+    params.set('class', scope.class)
+  }
   const encoded = params.toString()
   return encoded ? `?${encoded}` : ''
 }
@@ -58,7 +106,23 @@ export function withoutScope(search: string): string {
 
 /** The scope of the current address. */
 export function currentScope(): Scope {
-  return readScope(window.location.search)
+  return readScope(
+    window.location.search,
+    window.location.pathname === statementPage,
+  )
+}
+
+/** Removes a class that does not count from an address; returns whether it did. */
+export function replacedClassAddress(url: URL): boolean {
+  if (
+    url.pathname === statementPage ||
+    !url.searchParams.has('class') ||
+    readScope(url.search).class !== undefined
+  ) {
+    return false
+  }
+  url.searchParams.delete('class')
+  return true
 }
 
 /** The organization of an entry, by the owner segment of its repository. */
@@ -161,7 +225,12 @@ function scopedPath(path: string, scope = currentScope()): string {
   }
   const url = new URL(path, window.location.origin)
   const own = readScope(url.search)
-  url.search = scopeSearch(url.search, { ...scope, ...own })
+  // A link that names its own organization drops the class of the current one.
+  url.search = scopeSearch(url.search, {
+    ...scope,
+    ...(own.org === undefined ? {} : { class: undefined }),
+    ...own,
+  })
   return url.pathname + url.search + url.hash
 }
 

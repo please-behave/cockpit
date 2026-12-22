@@ -1,6 +1,6 @@
 import { history } from './attestations.mjs'
 import { code, expectedError, json, markup, uuid } from './base.mjs'
-import { classMembers, policySource, requiredSetFixtures } from './policies.mjs'
+import { classScope, policySource, requiredSetFixtures } from './policies.mjs'
 import {
   releaseDayRequirements,
   releaseFacts,
@@ -166,15 +166,10 @@ function selectedRepositories(values, archived, preview) {
     repositories = ownerRepositories(values, archived, preview)
   }
   if (values.class_id !== undefined) {
-    const members = acmeRepositories.slice(
-      0,
-      classMembers(
-        values.class_source,
-        values.class_path,
-        values.class_ref,
-        values.class_id,
-      ),
-    )
+    const members = classScope(
+      new URLSearchParams(values),
+      overviewEntries(archived, preview),
+    ).map((entry) => entry.repository)
     repositories = repositories.filter((repository) =>
       members.includes(repository),
     )

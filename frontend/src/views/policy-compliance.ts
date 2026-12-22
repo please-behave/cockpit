@@ -7,10 +7,10 @@ import type {
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import { counted, keepTogether } from '../line-breaks'
-import { scoped } from '../scope'
+import { scoped, classValue } from '../scope'
 import { registrationOf } from './policy-bindings'
 import { sourceLink } from './policy-source'
-import { classValue, routePatterns } from './router'
+import { routePatterns } from './router'
 
 type ClassDefinition = PolicyRegistration['document']['classes'][string]
 

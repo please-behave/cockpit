@@ -15,9 +15,9 @@ import { dateMarkup } from '../components/pb-date'
 import { memberVerificationText } from '../components/value-explanations'
 import { counted, keepTogether, wrappingVersionedMarkup } from '../line-breaks'
 import { policyRepository, policyRepositoryLink } from './policy-source'
-import { classValue, routePatterns, ruleSetPath } from './router'
+import { routePatterns, ruleSetPath } from './router'
 import { sinceDayMarkup } from './since'
-import { organizationOf, scoped } from '../scope'
+import { organizationOf, scoped, classValue } from '../scope'
 
 type LatestCheck = NonNullable<RepositoryPolicy['latest_check']>
 

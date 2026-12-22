@@ -4,15 +4,21 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   dashboardOverviews,
   fixtureTargets,
+  reportOwner,
   respond,
 } from '../../tools/preview/fixtures.mjs'
-import type { RepositoryOverview, RepositoryOverviewEntry } from './api/client'
+import type {
+  PolicySummary,
+  RepositoryOverview,
+  RepositoryOverviewEntry,
+} from './api/client'
 import { CockpitApp } from './components/app'
 import type { DataTable } from './components/pb-data-table'
 import type { StateCounts } from './components/pb-state-counts'
 import { stateCounts } from './repository-state'
 import type { ScopeSwitch } from './components/pb-scope-switch'
 import {
+  classValue,
   defaultMine,
   inScope,
   isMine,
@@ -383,4 +389,163 @@ test('a walk through a repository, an attestation and a rule keeps the scope', a
   expect(window.location.pathname).toBe('/repositories')
   expect(parameters().get('org')).toBe('acme')
   expect(parameters().get('mine')).toBe('0')
+})
+
+const summaryOwner = new URLSearchParams(reportOwner)
+const [policy] = (
+  respond(`/v1/policy-bindings/summary?${summaryOwner}`)!.body as PolicySummary
+).policies
+const chosenClass = policy!.classes.find((entry) => entry.id === 'critical')!
+const chosen = classValue(policy!, chosenClass.id)
+
+const scopedPage = (path: string, value = chosen) =>
+  `${path}?${new URLSearchParams({ org: 'acme', mine: '0', class: value })}`
+
+async function scopeControl(app: CockpitApp, page: string) {
+  return await vi.waitFor(() => {
+    const control = view(app, page).querySelector<ScopeSwitch>(
+      'pb-scope-switch',
+    )!
+    expect(control.classes.length).toBeGreaterThan(0)
+    return control
+  })
+}
+
+const classChoice = (control: ScopeSwitch) =>
+  [...control.shadowRoot!.querySelectorAll('label')]
+    .find((label) => label.textContent!.trim().startsWith('Class'))
+    ?.querySelector('select')
+
+const requested = () =>
+  vi
+    .mocked(fetch)
+    .mock.calls.map(([url]) => new URL(String(url), location.origin))
+
+// @verifies REQ-0062.
+test.each([
+  `/overview?${new URLSearchParams({ mine: '0', class: chosen })}`,
+  scopedPage('/overview', 'critical'),
+])('drops a class that does not count from %s', async (path) => {
+  await open(path)
+  await vi.waitFor(() => expect(parameters().has('class')).toBe(false))
+  expect(parameters().get('mine')).toBe('0')
+})
+
+// @verifies REQ-0062.
+test.each(['/overview', '/repositories', '/local-checks'])(
+  'drops a class that no policy of the organization defines on %s',
+  async (path) => {
+    const entries = window.history.length
+    await open(scopedPage(path, classValue(policy!, 'unknown')))
+    await vi.waitFor(() => expect(parameters().has('class')).toBe(false))
+    expect(parameters().get('org')).toBe('acme')
+    expect(window.history.length).toBe(entries)
+  },
+)
+
+// @verifies REQ-0062.
+test('offers the classes of one organization and drops the choice with it', async () => {
+  const app = await open('/overview?org=acme&mine=0')
+  const control = await scopeControl(app, 'pb-overview')
+  await control.updateComplete
+  const select = classChoice(control)!
+  expect([...select.options].map((option) => option.text)).toEqual([
+    'All classes',
+    ...policy!.classes.map(
+      (entry) => expect.stringContaining(`${entry.id} of `) as unknown,
+    ),
+  ])
+  const entries = window.history.length
+  select.value = chosen
+  select.dispatchEvent(new Event('change'))
+  await vi.waitFor(() => expect(parameters().get('class')).toBe(chosen))
+  expect(window.history.length).toBe(entries + 1)
+  const organization = control.shadowRoot!.querySelector('select')!
+  organization.value = ''
+  organization.dispatchEvent(new Event('change'))
+  await vi.waitFor(() => expect(parameters().has('org')).toBe(false))
+  expect(parameters().has('class')).toBe(false)
+  await control.updateComplete
+  expect(classChoice(control)).toBeUndefined()
+})
+
+// @verifies REQ-0019, REQ-0062.
+test('reads the overview and its reports for the members of the class', async () => {
+  const app = await open(scopedPage('/overview'))
+  await scopeControl(app, 'pb-overview')
+  const counts = await vi.waitFor(() => {
+    const found = view(app, 'pb-overview').querySelector<StateCounts>(
+      'pb-state-counts',
+    )!
+    expect(found).not.toBeNull()
+    return found
+  })
+  const members = (
+    respond(
+      `${fixtureTargets.repositoryOverview}?${new URLSearchParams({
+        class_source: policy!.source,
+        class_path: policy!.path,
+        class_ref: policy!.ref,
+        class_id: chosenClass.id,
+      })}`,
+    )!.body as RepositoryOverview
+  ).repositories
+  const { exempt: _exempt, ...expected } = stateCounts(members)
+  expect(members.length).toBe(chosenClass.members)
+  expect(counts.counts).toEqual(expected)
+  await vi.waitFor(() => {
+    const reads = requested().filter((url) =>
+      url.pathname.startsWith('/v1/reports/'),
+    )
+    expect(new Set(reads.map((url) => url.pathname.split('/').at(-1)))).toEqual(
+      new Set(['compliance', 'state-changes', 'exemptions', 'hook-coverage']),
+    )
+    for (const url of reads) {
+      expect(url.searchParams.get('class_id')).toBe(chosenClass.id)
+      expect(url.searchParams.get('owner')).toBe(reportOwner.owner)
+    }
+  })
+  await vi.waitFor(() =>
+    expect(
+      view(app, 'pb-overview')
+        .querySelector('pb-data-table[name="overview-classes"]')
+        ?.shadowRoot?.querySelector('strong')?.textContent,
+    ).toBe(chosenClass.id),
+  )
+  expect(
+    view(app, 'pb-overview').querySelector('a.export')!.getAttribute('href'),
+  ).toContain(new URLSearchParams({ class: chosen }).toString())
+})
+
+// @verifies REQ-0074, REQ-0062.
+test('reads both local check reports for the members of the class', async () => {
+  const app = await open(scopedPage('/local-checks'))
+  await scopeControl(app, 'pb-local-checks')
+  await vi.waitFor(() => {
+    const reads = requested().filter((url) =>
+      url.pathname.startsWith('/v1/reports/'),
+    )
+    expect(reads.map((url) => url.pathname.split('/').at(-1)).sort()).toEqual([
+      'hook-coverage',
+      'hook-friction',
+    ])
+    for (const url of reads) {
+      expect(url.searchParams.get('class_id')).toBe(chosenClass.id)
+    }
+  })
+})
+
+// @verifies REQ-0062.
+test('keeps the class in internal links and drops it where a link names its organization', async () => {
+  window.history.replaceState(null, '', scopedPage('/rules'))
+  const links = document.createElement('div')
+  render(
+    html`<a href=${scoped('/overview')}></a><a href=${scoped('/overview?org=other')}></a>`,
+    links,
+  )
+  const [same, other] = [...links.querySelectorAll('a')].map(
+    (link) => new URL(link.getAttribute('href')!, location.origin).searchParams,
+  )
+  expect(same!.get('class')).toBe(chosen)
+  expect(other!.has('class')).toBe(false)
 })

@@ -75,7 +75,8 @@ test('pb-app renders its content in the application shell', async () => {
       tab.querySelector('pb-icon')?.getAttribute('name'),
     ]),
   ).toEqual([
-    ['Please Behave Overview', '/overview', undefined],
+    ['Please Behave', '/overview', undefined],
+    ['Overview', '/overview', 'overview'],
     ['Repositories', '/repositories', 'repositories'],
     ['Policies', '/policies', 'policies'],
     ['Rules', '/rules', 'rules'],

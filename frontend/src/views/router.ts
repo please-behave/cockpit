@@ -8,7 +8,6 @@ import { isPlainClick } from '../components/plain-click'
 import { replacedReportAddress } from './report-address'
 import type {
   AssignmentFilter,
-  ClassFilter,
   PolicyOutcome,
   PolicyOwner,
   PolicySource,
@@ -31,6 +30,7 @@ import {
 } from '../period'
 import {
   currentScope,
+  replacedClassAddress,
   noOrganization,
   scopeKeys,
   scopeSearch,
@@ -283,36 +283,6 @@ export function parseAssignment(value: string): AssignmentFilter | undefined {
     }
   } catch {
     // A hand-edited value that is not JSON names no assignment.
-  }
-  return undefined
-}
-
-/** The class of a policy as one value of the list parameter class. */
-export function classValue({ source, path, ref }: PolicySource, id: string) {
-  return JSON.stringify([source, path, ref, id])
-}
-
-export function parseClass(value: string): ClassFilter | undefined {
-  try {
-    const parsed: unknown = JSON.parse(value)
-    if (Array.isArray(parsed)) {
-      const [source, path, ref, id] = parsed as unknown[]
-      if (
-        parsed.length === 4 &&
-        typeof source === 'string' &&
-        typeof path === 'string' &&
-        typeof ref === 'string' &&
-        typeof id === 'string' &&
-        source &&
-        path &&
-        ref &&
-        id
-      ) {
-        return { policy: { source, path, ref }, id }
-      }
-    }
-  } catch {
-    // A hand-edited value that is not JSON names no class.
   }
   return undefined
 }
@@ -782,6 +752,9 @@ function normalizeAddress() {
     replacedOverviewAddress(url) ||
     replacedListAddress(url)
   ) {
+    window.history.replaceState(window.history.state, '', url)
+  }
+  if (replacedClassAddress(url)) {
     window.history.replaceState(window.history.state, '', url)
   }
 }

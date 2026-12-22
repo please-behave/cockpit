@@ -21,7 +21,7 @@ import '../components/pb-time-series'
 import { ownerName } from '../components/pb-short-name'
 import type { ReadState } from '../keyed-read'
 import { type PeriodDays, periodRange } from '../period'
-import { organizationOf, type Scope } from '../scope'
+import { organizationOf, parseClass, type Scope, setClass } from '../scope'
 import { outcomeLabels } from './repository-history'
 import { repositoryStateLabels } from '../repository-state'
 
@@ -79,6 +79,20 @@ export function trendSelection(
     }
   }
   return { query: `${new URLSearchParams({ ...only, ...mine })}` }
+}
+
+/** Narrows the query of a selection to the members of a class of its organization. */
+export function classSelection(
+  selection: TrendSelection,
+  value: string | undefined,
+): TrendSelection {
+  const policyClass = value === undefined ? undefined : parseClass(value)
+  if (!(policyClass && selection && 'query' in selection)) {
+    return selection
+  }
+  const query = new URLSearchParams(selection.query)
+  setClass(query, policyClass)
+  return { query: `${query}` }
 }
 
 /** A trend younger than this many recorded days is listed instead of drawn. */

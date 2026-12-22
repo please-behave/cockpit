@@ -24,6 +24,12 @@ const segments: {
   views: readonly View[]
 }[] = [
   {
+    label: 'Overview',
+    href: '/overview',
+    icon: 'overview',
+    views: ['overview'],
+  },
+  {
     label: 'Repositories',
     href: '/repositories',
     icon: 'repositories',
@@ -138,8 +144,11 @@ export class CockpitAppShell extends LitElement {
 
       .bar { flex-wrap: wrap; }
 
+      /* Shrinks before it takes a row of its own, so the navigation keeps the header low. */
       .go-to {
-        flex: 0 1 16rem;
+        flex: 99 1 7rem;
+        min-inline-size: 0;
+        max-inline-size: 16rem;
         align-self: center;
         padding-inline: var(--space-2);
       }
@@ -174,6 +183,7 @@ export class CockpitAppShell extends LitElement {
         .go-to {
           order: 3;
           flex-basis: 100%;
+          max-inline-size: none;
           padding-block-end: var(--space-2);
         }
 
@@ -475,7 +485,7 @@ export class CockpitAppShell extends LitElement {
       <header tabindex="-1">
         <div class="bar">
           <nav aria-label="Main">
-            <pb-nav-tab class="brand" href="/overview" label="Please Behave Overview" .active=${this.currentView === 'overview'}>
+            <pb-nav-tab class="brand" href="/overview" label="Please Behave">
               <img class="logo-light" src=${logo} alt="">
               <img class="logo-dark" src=${logoDark} alt="">
             </pb-nav-tab>

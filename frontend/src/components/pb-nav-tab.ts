@@ -58,7 +58,7 @@ export class NavTab extends LitElement {
         font-weight: var(--weight-semibold);
       }
 
-      @media (max-width: 52rem) {
+      @media (max-width: 54rem) {
         :host(.brand) .label {
           position: absolute;
           inline-size: 1px;
@@ -68,7 +68,7 @@ export class NavTab extends LitElement {
         }
       }
 
-      @media (max-width: 40rem) {
+      @media (max-width: 45rem) {
         :host(:not(.brand)) slot {
           display: contents;
         }

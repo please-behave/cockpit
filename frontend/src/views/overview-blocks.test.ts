@@ -26,7 +26,7 @@ import type { TimeSeries } from '../components/pb-time-series'
 import type { DayState, StateChangesReport } from '../api/report-types'
 import type { ReadState } from '../keyed-read'
 import { repositoryState, stateCounts } from '../repository-state'
-import { organizationOf } from '../scope'
+import { classValue, organizationOf } from '../scope'
 import {
   changesSection,
   organizationsSection,
@@ -34,7 +34,7 @@ import {
 } from './overview-blocks'
 import { OverviewView } from './overview'
 import type { TrendRead } from './overview-trend'
-import { classValue, repositoryListPath, routeFor } from './router'
+import { repositoryListPath, routeFor } from './router'
 
 vi.mock(import('../api/client'), async (original) => ({
   ...(await original()),

@@ -12,9 +12,12 @@ context: >-
   organization.
 decision: >-
   The scope is part of the address: `org` names one organization and `mine`
-  says whether only the repositories the viewer can at least push to count.
-  Every internal link carries both, so a link states what was shown and a walk
-  through the cockpit keeps them. `mine` is relative to the reader and holds
+  says whether only the repositories the viewer can at least push to count,
+  and `class` narrows the organization to one class of a policy it binds. A
+  class belongs to a policy of an organization, so it counts only with `org`.
+  Every internal link carries them, so a link states what was shown and a walk
+  through the cockpit keeps them; a link that names its own organization drops
+  the class. `mine` is relative to the reader and holds
   no viewer ID, so nothing personal enters links or request logs. When the
   address names no `mine`, the browser decides the default from the overview
   it has loaded: an administrator of an organization starts on all

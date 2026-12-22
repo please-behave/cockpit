@@ -1,8 +1,8 @@
 import type { ClassFilter, RepositoryOverviewEntry } from '../api/client'
-import { type Scope, defaultMine } from '../scope'
+import { type Scope, defaultMine, parseClass, setClass } from '../scope'
 import { type TrendSelection, trendSelection } from './overview-trend'
 import type { Period } from './calendar-period'
-import { parseClass, routePatterns } from './router'
+import { routePatterns } from './router'
 
 /** A custom property of the code host and one of its values. */
 interface Property {
@@ -101,10 +101,7 @@ export function statementSelection(
   const query = new URLSearchParams(selection.query)
   const { policyClass, property } = scope
   if (policyClass) {
-    query.set('class_source', policyClass.policy.source)
-    query.set('class_path', policyClass.policy.path)
-    query.set('class_ref', policyClass.policy.ref)
-    query.set('class_id', policyClass.id)
+    setClass(query, policyClass)
   }
   if (property) {
     query.set('property', property.name)

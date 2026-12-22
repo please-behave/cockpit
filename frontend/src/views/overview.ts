@@ -33,7 +33,9 @@ import {
 } from '../repository-state'
 import {
   applyDefaultScope,
+  currentScope,
   effectiveScope,
+  parseClass,
   inScope,
   organizationOf,
   scoped,
@@ -41,6 +43,7 @@ import {
 } from '../scope'
 import { CockpitView } from './cockpit-view'
 import {
+  classSelection,
   readTrend,
   type TrendRead,
   type TrendView,
@@ -52,16 +55,14 @@ import {
   changesSection,
   classesSection,
   localChecksSection,
-  type OwnerPolicies,
-  organizationOwners,
   organizationsSection,
-  readClasses,
   readLocalChecks,
   stateHistory,
   verdictChange,
 } from './overview-blocks'
 import { KeyedRead } from '../keyed-read'
 import './overview-trend'
+import { ScopeClasses } from './scope-classes'
 import { defaultPeriod, type PeriodDays, periodOf } from '../period'
 import { dispatchAddressChange } from '../components/filter-state'
 import {
@@ -95,6 +96,15 @@ const notCheckedReasons = [
   ['not-synced', 'Repository list out of date'],
   ['no-commit', 'No commit observed yet'],
 ] as const satisfies readonly (readonly [StateReason, string])[]
+
+interface OverviewData {
+  /** Every repository, for the choices of the scope and the owners of its organization. */
+  all: RepositoryOverview
+  /** The repositories of the class of the scope, else all of them. */
+  members: readonly RepositoryOverviewEntry[]
+  /** The class the members were read for. */
+  policyClass: string | undefined
+}
 
 interface Judged {
   entry: RepositoryOverviewEntry
@@ -160,7 +170,7 @@ function compareToFix(left: Judged, right: Judged) {
 }
 
 /** The answer to "is everything in order, and if not, what": a verdict, three numbers and the lists behind them. */
-export class OverviewView extends CockpitView<RepositoryOverview> {
+export class OverviewView extends CockpitView<OverviewData> {
   static override styles = [
     CockpitView.styles as CSSResult,
     css`
@@ -256,7 +266,9 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
   private readonly changedRead = new KeyedRead<StateChangesReport>(this)
   private readonly exemptionsRead = new KeyedRead<ExemptionReport>(this)
   private readonly localChecks = new KeyedRead<HookCoverageReport>(this)
-  private readonly classes = new KeyedRead<OwnerPolicies[]>(this)
+  private readonly classes = new ScopeClasses(this)
+  /** The class of the last read; another one reads the members again. */
+  private readClass: string | undefined
 
   constructor() {
     super()
@@ -313,13 +325,21 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     super.disconnectedCallback()
   }
 
-  protected override async read(
-    signal: AbortSignal,
-  ): Promise<RepositoryOverview> {
-    const overview = await repositoryOverview(signal)
-    applyDefaultScope(this, overview.repositories)
-    this.entries = overview.repositories
-    return overview
+  protected override async read(signal: AbortSignal): Promise<OverviewData> {
+    const value = currentScope().class
+    this.readClass = value
+    const policyClass = value === undefined ? undefined : parseClass(value)
+    const [all, members] = await Promise.all([
+      repositoryOverview(signal),
+      policyClass ? repositoryOverview(signal, { policyClass }) : undefined,
+    ])
+    applyDefaultScope(this, all.repositories)
+    this.entries = all.repositories
+    return {
+      all,
+      members: (members ?? all).repositories,
+      policyClass: value,
+    }
   }
 
   protected override heading() {
@@ -334,7 +354,14 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
       return
     }
     const scope = effectiveScope(entries)
-    const selection = trendSelection(entries, scope)
+    if (scope.class !== this.readClass) {
+      this.readClass = scope.class
+      void this.load()
+    }
+    const selection = classSelection(
+      trendSelection(entries, scope),
+      scope.class,
+    )
     const key = trendKey(selection, this.period)
     const query = selection && 'query' in selection ? selection.query : ''
     const period = this.period
@@ -351,12 +378,7 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     this.localChecks.follow(key, (signal) =>
       readLocalChecks(query, period, signal),
     )
-    const owners =
-      scope.org === undefined ? [] : organizationOwners(entries, scope.org)
-    this.classes.follow(
-      scope.org === undefined ? undefined : JSON.stringify([scope.org, owners]),
-      (signal) => readClasses(owners, signal),
-    )
+    this.classes.follow(entries, scope)
   }
 
   /** Organizations when the scope holds several, else the classes of the one it names. */
@@ -371,7 +393,12 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     ) {
       return organizationsSection(entries, all, this.trendRead.state)
     }
-    return classesSection(organization, this.classes.state, this.classes.retry)
+    return classesSection(
+      organization,
+      this.classes.state,
+      this.classes.retry,
+      currentScope().class,
+    )
   }
 
   protected override get headingVisible() {
@@ -487,26 +514,36 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     </section>`
   }
 
-  protected override content(data?: RepositoryOverview) {
+  protected override content(data?: OverviewData) {
     if (!data) {
       return html``
     }
-    const scope = effectiveScope(data.repositories)
-    const organizations = organizationsIn(data.repositories)
+    const scope = effectiveScope(data.all.repositories)
+    const organizations = organizationsIn(data.all.repositories)
+    return html`<div class="overview">
+      <pb-scope-switch .scope=${scope} .organizations=${organizations}
+        .classes=${this.classes.choices}></pb-scope-switch>
+      ${data.policyClass === scope.class ? this.blocks(data, scope, organizations) : nothing}
+    </div>`
+  }
+
+  /** What follows the scope control, once the members of its class are read. */
+  private blocks(
+    data: OverviewData,
+    scope: ReturnType<typeof effectiveScope>,
+    organizations: readonly string[],
+  ) {
+    const { repositories, heartbeat } = data.all
     const now = new Date()
-    const judged = data.repositories
+    const judged = data.members
       .filter((entry) => inScope(entry, scope))
       .flatMap((entry) => {
         const state = repositoryState(entry, now)
         return state ? [{ entry, state }] : []
       })
-    const switcher = html`<pb-scope-switch .scope=${scope} .organizations=${organizations}></pb-scope-switch>`
     if (judged.length === 0) {
-      return html`<div class="overview">
-        ${switcher}
-        ${this.syncNotice(data.heartbeat)}
-        ${scopeEmptyState(this, scope, organizations, 'The ledger has no repositories to show.')}
-      </div>`
+      return html`${this.syncNotice(heartbeat)}
+        ${scopeEmptyState(this, scope, organizations, 'The ledger has no repositories to show.')}`
     }
     const inScopeEntries = judged.map(({ entry }) => entry)
     const { exempt: ignored, ...counts } = stateCounts(inScopeEntries)
@@ -516,14 +553,16 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
     const toFix = judged
       .filter(({ state }) => state.state === 'to-fix')
       .sort(compareToFix)
-    const selection = trendSelection(data.repositories, scope)
-    return html`<div class="overview">
-      ${switcher}
+    const selection = classSelection(
+      trendSelection(repositories, scope),
+      scope.class,
+    )
+    return html`
       <div>
         <p class="verdict">${verdict(counts, ignored, toFix[0]?.state.since)}${waiverClause(unreadyWaiverEnds(countedEntries, now))}${verdictChange(this.trendRead.state)}</p>
-        ${this.syncNotice(data.heartbeat)}
+        ${this.syncNotice(heartbeat)}
       </div>
-      ${this.nextSteps(judged, data.repositories)}
+      ${this.nextSteps(judged, repositories)}
       ${this.numbers(counts, ignored)}
       ${changesSection(this.trendRead.state, this.trendRead.retry, this.changedRead.state, this.exemptionsRead.state)}
       ${this.toFix(toFix)}
@@ -535,14 +574,14 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
         .state=${this.trendRead.state} .retry=${this.trendRead.retry}
         @period-select=${this.choosePeriod} @trend-select=${this.chooseTrend}></pb-overview-trend>
       <p><a data-route class="export" href=${scoped(statementPath())}>Export for a period</a></p>
-      ${this.unitSection(scope.org, inScopeEntries, data.repositories)}
+      ${this.unitSection(scope.org, inScopeEntries, repositories)}
       ${localChecksSection(
         selection && 'query' in selection ? selection.query : undefined,
         this.period,
         this.localChecks.state,
         this.localChecks.retry,
       )}
-    </div>`
+    `
   }
 }
 

@@ -38,20 +38,21 @@ description: >-
   themes and forced colors. It scrolls to the top and moves focus to the
   header, without animation when reduced motion is requested.
   The header presents adjoining, full-height navigation segments on the raised
-  surface, in this order: Overview, the logo labeled "Please Behave Overview",
-  which opens the overview at /overview; "Repositories"; "Policies", which opens the
+  surface, in this order: the logo labeled "Please Behave", a link to the
+  overview that is never marked as current; "Overview", which opens the
+  overview at /overview; "Repositories"; "Policies", which opens the
   organizations list at /policies; "Rules"; "Evidence", which opens the
-  Evidence page of REQ-0077 at /evidence. There is no sixth entry. At desktop
+  Evidence page of REQ-0077 at /evidence. There is no seventh entry. At desktop
   widths and default zoom the header is at most 3rem high. The logo is at
   least 32 CSS pixels high.
   The field "Go to" of REQ-0080 sits between the navigation and the header
   actions; where the header has no room for it, below 34rem, it takes a row
   of its own beneath them at the full width.
   The segments and header actions stay on one row at 320 CSS pixels and above.
-  At narrow widths the Overview segment shows only the logo symbol with its
+  At narrow widths the logo segment shows only the logo symbol with its
   full accessible name. At the narrowest widths the sign-out link uses a
   symbol with the accessible name "Sign out". Where there is room for all
-  section names, the five section segments show their names. At narrower widths
+  section names, the five section segments show their names. Overview has a symbol of its own like the others. At narrower widths
   they each show a distinct symbol and only the active section also shows its
   name. Every navigation segment retains its accessible name. A visually hidden
   name is available as a tooltip on hover and keyboard focus. Touch activation
