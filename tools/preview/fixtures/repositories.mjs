@@ -22,6 +22,10 @@ export const unpolicedRepository = 'github.com/unpolicied/service'
 export const unpolicedAdministeredRepository =
   'github.com/unpolicied-admin/service'
 
+/** A repository whose waiver the exemptions report holds without the waiver itself. */
+export const unrecordedWaiverRepository =
+  'github.com/acme/policy-waiver-unrecorded'
+
 const monitoringModes = {
   'github.com/acme/never-synced': 'ignored',
   'github.com/acme/stale-sync': 'lenient',
@@ -36,6 +40,21 @@ const monitoringModes = {
       'lenient',
     ]),
   ),
+}
+
+/** Who set a monitoring mode, when and why, where it differs from the setting of the other repositories. */
+const monitoringSettings = {
+  'github.com/acme/policy-lenient': {
+    // Before the 30 days of the default period, so its history holds a period without a monitoring change.
+    daysAgo: 40,
+    note: 'Migration to the shared pipeline is under way and its first runs fail for reasons that are understood',
+  },
+  'github.com/acme/policy-ignored': {
+    daysAgo: 5,
+    note: 'Retired in favour of another service',
+    actor: '1002',
+    actorName: 'Grace Hopper',
+  },
 }
 
 // The level of the viewer on repositories that do not grant administration; every other
@@ -134,6 +153,15 @@ export const policySummaries = {
       }),
     ],
   },
+  [unrecordedWaiverRepository]: {
+    outcome: 'waived',
+    reasons: [
+      policyReason('licensing', 'waived', {
+        reason: 'The license review is under way',
+        expires: daysAhead(70),
+      }),
+    ],
+  },
   'github.com/acme/policy-lenient': {
     outcome: 'missing',
     reasons: [policyReason('security', 'missing')],
@@ -160,6 +188,23 @@ export const policyNexts = {
   },
   'github.com/acme/policy-waiver-ready': {
     date: daysAhead(15),
+    outcome: 'met',
+    reasons: [],
+  },
+  // The first of its two waivers ends; the other one ends after this change.
+  'github.com/acme/policy-waived': {
+    date: daysAhead(46),
+    outcome: 'outdated',
+    reasons: [
+      policyReason('licensing', 'outdated'),
+      policyReason('privacy', 'waived', {
+        reason: 'Covered by the audit of the parent project',
+        expires: daysAhead(196),
+      }),
+    ],
+  },
+  [unrecordedWaiverRepository]: {
+    date: daysAhead(70),
     outcome: 'met',
     reasons: [],
   },
@@ -207,6 +252,7 @@ export const repositoryFixtures = [
   ['github.com/acme/policy-stage-later', 'current', 'PASS'],
   ['github.com/acme/policy-stage-ready', 'current', 'PASS'],
   ['github.com/acme/policy-waiver-ready', 'current', 'PASS'],
+  [unrecordedWaiverRepository, 'current', 'PASS'],
   ['github.com/acme/policy-lenient', 'overdue', 'PASS', 4],
   ['github.com/acme/lenient-unchecked', 'overdue', 'PASS', 4],
   ['github.com/acme/lenient-failed', 'overdue', 'FAIL', 2],
@@ -257,15 +303,24 @@ const ownershipFiles = {
 
 function monitoringFields(repository) {
   const monitoring = monitoringModes[repository] ?? 'full'
-  const monitored = monitoring !== 'full'
+  if (monitoring === 'full') {
+    return {
+      monitoring,
+      monitoring_note: null,
+      monitoring_set_by: null,
+      monitoring_set_by_name: null,
+      monitoring_set_at: null,
+    }
+  }
+  const setting = monitoringSettings[repository] ?? {}
   return {
     monitoring,
-    monitoring_note: monitored ? 'Not part of the release process' : null,
-    monitoring_set_by: monitored ? '1001' : null,
-    monitoring_set_by_name: monitored ? 'Ada Lovelace' : null,
-    monitoring_set_at: monitored
-      ? new Date(overviewNow - 3 * 86_400_000).toISOString()
-      : null,
+    monitoring_note: setting.note ?? 'Not part of the release process',
+    monitoring_set_by: setting.actor ?? '1001',
+    monitoring_set_by_name: setting.actorName ?? 'Ada Lovelace',
+    monitoring_set_at: new Date(
+      overviewNow - (setting.daysAgo ?? 3) * 86_400_000,
+    ).toISOString(),
   }
 }
 

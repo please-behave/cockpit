@@ -9,21 +9,47 @@ description: >-
 
   Exemptions reads the exemptions report of CON-0026 for the owner and the 90
   days that end today, through the cache of REQ-0066, and the registered
-  version of each bound policy whole from CON-0031. One sentence says how an
-  exemption is obtained: a waiver that the policy document declares, or the
-  monitoring of the repository, which an administrator of the organization
-  sets on the repository page. Three parts follow, each a table or, without
-  rows, one sentence: In effect now, the open intervals with the repository,
-  the exemption ("Waiver for <Rule Set>", "Monitoring Lenient" or "Monitoring
-  Ignored"), the reason or note, or "Not recorded" for a waived interval
-  without a stored waiver, and since when, for a waiver with "waived until"
-  its end date; Ended in the last 90 days, the closed intervals with their
-  start and end; and Declared, not in effect yet, the waivers of the
-  registered policy versions that have not expired and do not excuse their
-  repository and Rule Set now, with the repository, the Rule Set, the reason
-  and the date until which the waiver holds. Each row links its repository
-  page. When a registered version cannot be read, the third part says that
-  its waivers are not shown.
+  version of each bound policy whole from CON-0031. A text at the top says how
+  an exemption is obtained and names the two kinds of DEC-0034 in the words of
+  the headings: an ending exemption is a waiver that the policy document
+  declares, with an end date; a standing exemption is the monitoring mode
+  Lenient or Ignored, which an administrator of the organization sets on the
+  repository page and which lasts until it is changed. Four parts follow, each
+  a table or, without rows, one sentence. Ending and Standing together are
+  exactly the open intervals of the report.
+
+  Ending holds the open waived intervals with the columns Repository, Rule Set,
+  linked to its page, Reason, Declared by, the sender that registered the
+  waiver, Waived until and Ready for the end, the earliest end first. An
+  interval without a stored waiver comes last and shows "Not recorded" for the
+  reason, the sender and the end, and "Not known" for the readiness. Ready for
+  the end follows from the repository's entry in the overview of CON-0014,
+  which carries only the next change of its requirements (policy_next). When
+  that change falls on the end of the waiver, the cell says "Ready" or "Not
+  ready: " with the first unmet Rule Set in the words of the state reasons and
+  "and N more", in agreement with the repository list of REQ-0039 for that
+  date. When it falls on an earlier day, the cell says "An earlier change comes
+  first" and links the repository page. Without an entry, or when the entry
+  carries no change up to the end, it says "Not known". The end of a waiver
+  that falls from today through the 30th day after it (UTC days) for a
+  repository that is not ready is a hint in the color status-allowed; every
+  other row stays plain. Without rows the part says "No waiver is in effect."
+
+  Standing holds the open monitoring intervals with the columns Repository,
+  Monitoring (Lenient or Ignored), Reason, Set by, the name of the actor or the
+  actor when the name is empty, and Since, the day the interval started, the
+  oldest first. Without rows it says "No repository is monitored leniently or
+  ignored."
+
+  Ended in the last 90 days holds the closed intervals with the repository, the
+  exemption ("Waiver for <Rule Set>", "Monitoring Lenient" or "Monitoring
+  Ignored"), the reason, By, who declared or set it as above, and their start
+  and end. Declared, not in effect yet holds the waivers of the registered
+  policy versions that have not expired and do not excuse their repository and
+  Rule Set now, with the repository, the Rule Set, the reason and the date
+  until which the waiver holds; a registered version carries no sender, so none
+  is shown. Each row links its repository page. When a registered version
+  cannot be read, this part says that its waivers are not shown.
 
   History reads the compliance report of CON-0024 for the owner and the period
   of REQ-0072, chosen by the period control and kept as period in the
@@ -36,10 +62,13 @@ description: >-
   recorded days shows today's distribution and the day from which the trend
   appears.
 rationale: >-
-  Who is excused, since when and why, and which exceptions wait to take
-  effect, sit beside the requirements they excuse (P1-W38, P4-W16), and the
-  development of the organization's requirements shows whether things get
-  better and which requirement changed the picture (P1-W06, P1-W12).
+  Who is excused, by whom, since when and why, and which exceptions wait to
+  take effect, sit beside the requirements they excuse (P1-W38, P4-W16). A
+  waiver raises the question whether its repository is ready for the end, a
+  monitoring mode whether its reason is still true, so each has its own part
+  and order. The development of the organization's requirements shows whether
+  things get better and which requirement changed the picture (P1-W06, P1-W12).
 decisions:
+  - DEC-0034
   - why:DEC-0046
   - why:DEC-0048

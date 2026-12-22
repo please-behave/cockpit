@@ -15,7 +15,9 @@ import type {
   PolicyBindings,
   PolicyOutcome,
   PolicySummary,
+  RepositoryOverview,
 } from '../api/client'
+import { nextChange } from '../coming-up'
 import { CockpitApp } from '../components/app'
 import { outcomeLabels } from './repository-history'
 
@@ -653,30 +655,227 @@ function exemptionsOf(fetch: ReturnType<typeof vi.fn>) {
   return respond(`${call.pathname}${call.search}`)!.body as ExemptionReport
 }
 
+const daysFromToday = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+
+type Exemption = ExemptionReport['exemptions'][number]
+const isWaived = (
+  entry: Exemption,
+): entry is Extract<Exemption, { kind: 'waived' }> => entry.kind === 'waived'
+const isMonitored = (
+  entry: Exemption,
+): entry is Exclude<Exemption, { kind: 'waived' }> => entry.kind !== 'waived'
+
+/** The report with other exemptions, for a case the fixtures do not hold. */
+const withExemptions =
+  (change: (entries: Exemption[]) => Exemption[]): Alter =>
+  (url, result) => {
+    if (url.pathname !== '/v1/reports/exemptions') {
+      return result
+    }
+    const body = result.body as ExemptionReport
+    return {
+      ...result,
+      body: { ...body, exemptions: change(body.exemptions) },
+    }
+  }
+
+const dateIn = (cell: Element) =>
+  cell.querySelector<HTMLElement & { value: string }>('pb-date')?.value
+
 // @verifies REQ-0075.
-test('lists who is excused now, who was in the last 90 days and which declared waivers wait to take effect', async () => {
+test('splits the exemptions in effect into ending waivers and standing monitoring modes, each with who granted it', async () => {
   const { app, fetch } = await open(reviewTargets.policies)
   const root = await policies(app)
-  const now = await blockRows(root, 'policy-exemptions-now')
-  const data = exemptionsOf(fetch)
-  const current = data.exemptions.filter((entry) => entry.end === null)
-  const ended = data.exemptions.filter((entry) => entry.end !== null)
-  expect(current.length).toBeGreaterThan(0)
-  expect(ended.length).toBeGreaterThan(0)
-  expect(now.map((row) => row[0])).toEqual(
-    current.map((entry) => entry.repository),
+  const ending = await tableRows(root, 'policy-exemptions-ending')
+  const standing = await tableRows(root, 'policy-exemptions-standing')
+  const current = exemptionsOf(fetch).exemptions.filter(
+    (entry) => entry.end === null,
   )
-  expect(
-    (await blockRows(root, 'policy-exemptions-ended')).map((row) => row[0]),
-  ).toEqual(ended.map((entry) => entry.repository))
-  const waived = current.find((entry) => entry.kind === 'waived')!
-  const waivedRow = now[current.indexOf(waived)]!
-  expect(waivedRow[1]).toBe(
-    `Waiver for ${waived.kind === 'waived' ? waived.set.id : ''}`,
-  )
-  expect(waivedRow[3]).toMatch(/^since \S.*, waived until \S/u)
+  expect(ending.length + standing.length).toBe(current.length)
 
-  const today = new Date().toISOString().slice(0, 10)
+  const waivers = current.filter(isWaived)
+  expect(ending.map((row) => cells(row).slice(0, 4)).toSorted()).toEqual(
+    waivers
+      .map(({ repository, set, waiver }) => [
+        repository,
+        set.id,
+        waiver?.reason ?? 'Not recorded',
+        waiver?.sender ?? 'Not recorded',
+      ])
+      .toSorted(),
+  )
+  const ends = ending.map((row) => dateIn(row.cells[4]!))
+  expect(ends).toEqual([
+    ...waivers.flatMap(({ waiver }) => waiver?.expires ?? []).toSorted(),
+    ...waivers.filter(({ waiver }) => !waiver).map(() => undefined),
+  ])
+  expect(ends.at(-1)).toBeUndefined()
+  expect(cells(ending.at(-1)!).slice(4)).toEqual(['Not recorded', 'Not known'])
+  expect(new URL(ending[0]!.cells[1]!.querySelector('a')!.href).pathname).toBe(
+    '/rule-sets/detail',
+  )
+
+  const modes = current
+    .filter(isMonitored)
+    .toSorted((left, right) => left.start.localeCompare(right.start))
+  expect(new Set(modes.map(({ kind }) => kind)).size).toBe(2)
+  expect(new Set(modes.map(({ actor }) => actor)).size).toBeGreaterThan(1)
+  expect(standing.map((row) => dateIn(row.cells[4]!))).toEqual(
+    modes.map(({ start }) => start.slice(0, 10)),
+  )
+  expect(standing.map((row) => cells(row).slice(0, 4)).toSorted()).toEqual(
+    modes
+      .map((entry) => [
+        entry.repository,
+        entry.kind === 'lenient' ? 'Lenient' : 'Ignored',
+        entry.note,
+        entry.actor_name,
+      ])
+      .toSorted(),
+  )
+  expect(root.querySelector('#exemptions img')).toBeNull()
+})
+
+// @verifies REQ-0075.
+test('says per waiver whether its repository is ready for the end and hints only at an unready one within 30 days', async () => {
+  const { app } = await open(reviewTargets.policies)
+  const root = await policies(app)
+  const rows = await tableRows(root, 'policy-exemptions-ending')
+  const { repositories } = respond('/v1/repositories/overview')!
+    .body as RepositoryOverview
+  const seen = new Set<string>()
+  for (const row of rows) {
+    const [name, , , , , readiness] = cells(row)
+    const end = dateIn(row.cells[4]!)
+    if (end === undefined) {
+      continue
+    }
+    const change = nextChange(
+      repositories.find(({ repository }) => repository === name)!,
+    )!
+    const hinted = row.querySelector('.hint') !== null
+    expect(hinted, name).toBe(
+      change.date === end && !change.ready && end <= daysFromToday(30),
+    )
+    if (change.date < end) {
+      expect(readiness).toBe('An earlier change comes first')
+      expect(new URL(row.cells[5]!.querySelector('a')!.href).pathname).toBe(
+        `/repositories/${name!.split('/').slice(1).join('/')}`,
+      )
+      seen.add('earlier')
+    } else if (change.ready) {
+      expect(readiness).toBe('Ready')
+      seen.add('ready')
+    } else {
+      expect(readiness).toMatch(
+        new RegExp(`^Not ready: ${change.unmet[0]!.set.id} \\S`, 'u'),
+      )
+      seen.add(hinted ? 'unready soon' : 'unready later')
+    }
+  }
+  expect(seen).toEqual(
+    new Set(['earlier', 'ready', 'unready soon', 'unready later']),
+  )
+})
+
+// @verifies REQ-0075.
+test.each([
+  ['today', 0, true],
+  ['on the 30th day', 30, true],
+  ['on the 31st day', 31, false],
+])(
+  'hints at an unready waiver that ends %s: %s days, %s',
+  async (_name, days, hinted) => {
+    const expires = daysFromToday(days)
+    const { app } = await open(
+      reviewTargets.policies,
+      undefined,
+      undefined,
+      (url, result) => {
+        if (url.pathname === '/v1/repositories/overview') {
+          const body = result.body as RepositoryOverview
+          return {
+            ...result,
+            body: {
+              ...body,
+              repositories: body.repositories.map((entry) =>
+                entry.policy_next
+                  ? {
+                      ...entry,
+                      policy_next: { ...entry.policy_next, date: expires },
+                    }
+                  : entry,
+              ),
+            },
+          }
+        }
+        return withExemptions((entries) =>
+          entries
+            .filter(isWaived)
+            .filter(({ repository }) =>
+              repository.endsWith('/policy-waiver-soon'),
+            )
+            .map((entry) => ({
+              ...entry,
+              waiver: { ...entry.waiver!, expires },
+            })),
+        )(url, result)
+      },
+    )
+    const [row] = await tableRows(
+      await policies(app),
+      'policy-exemptions-ending',
+    )
+    expect(cells(row!)[5]).toMatch(/^Not ready: /u)
+    expect(row!.querySelector('.hint') !== null).toBe(hinted)
+  },
+)
+
+// @verifies REQ-0075.
+test('shows an unknown readiness for a repository outside the overview and the actor where the name is empty', async () => {
+  const { app } = await open(
+    reviewTargets.policies,
+    undefined,
+    undefined,
+    withExemptions((entries) =>
+      entries.map((entry) =>
+        isMonitored(entry)
+          ? { ...entry, actor: 'actor-7', actor_name: '' }
+          : { ...entry, repository: 'github.com/acme/outside' },
+      ),
+    ),
+  )
+  const root = await policies(app)
+  const ending = await blockRows(root, 'policy-exemptions-ending')
+  expect(new Set(ending.map((row) => row[5]))).toEqual(new Set(['Not known']))
+  const standing = await blockRows(root, 'policy-exemptions-standing')
+  expect(new Set(standing.map((row) => row[3]))).toEqual(new Set(['actor-7']))
+})
+
+// @verifies REQ-0075.
+test('lists the exemptions that ended in the last 90 days with who granted them, and the declared waivers that wait', async () => {
+  const { app, fetch } = await open(reviewTargets.policies)
+  const root = await policies(app)
+  const { exemptions } = exemptionsOf(fetch)
+  const current = exemptions.filter((entry) => entry.end === null)
+  const ended = exemptions.filter((entry) => entry.end !== null)
+  expect(ended.length).toBeGreaterThan(0)
+  expect(
+    (await blockRows(root, 'policy-exemptions-ended')).map((row) => [
+      row[0],
+      row[3],
+    ]),
+  ).toEqual(
+    ended.map((entry) => [
+      entry.repository,
+      isWaived(entry)
+        ? (entry.waiver?.sender ?? 'Not recorded')
+        : entry.actor_name,
+    ]),
+  )
+
+  const today = daysFromToday(0)
   const declared = policyWaivers.filter(
     (waiver) =>
       waiver.expires >= today &&
@@ -699,8 +898,8 @@ test('lists who is excused now, who was in the last 90 days and which declared w
   expect(new URL(link.href).pathname).toBe(
     `/repositories/${declared[0]!.repository.split('/').slice(1).join('/')}`,
   )
-  expect(text(root.querySelector('#exemptions > p'))).toContain(
-    'waiver that its policy declares',
+  expect(text(root.querySelector('#exemptions > p'))).toMatch(
+    /ending exemption is a waiver .* standing exemption is the monitoring mode/u,
   )
 })
 
@@ -712,7 +911,8 @@ test('says so in each part without exemptions, and when the registered policy ca
     expect(
       [...emptyRoot.querySelectorAll('#exemptions > p:not(.muted)')].map(text),
     ).toEqual([
-      'No repository is excused now.',
+      'No waiver is in effect.',
+      'No repository is monitored leniently or ignored.',
       'No exemption ended in the last 90 days.',
       'No declared waiver waits to take effect.',
     ]),

@@ -47,7 +47,11 @@ export function nextChange(
 }
 
 /** Whether a calendar date lies from today through the last day of the window, compared as UTC days. */
-function isComingUp(date: string, now: Date, window = comingUpDays): boolean {
+export function isComingUp(
+  date: string,
+  now: Date,
+  window = comingUpDays,
+): boolean {
   const today = Date.UTC(
     now.getUTCFullYear(),
     now.getUTCMonth(),
@@ -150,13 +154,18 @@ export function comingUp(
     .sort((left, right) => compareText(left.date, right.date))
 }
 
-/** The sentence of a repository's next change after its date, such as ": security not adopted and 1 more". */
-export function changeOutcome(change: NextChange): string {
+/** What a repository does not meet at its next change, such as "security not adopted and 1 more"; undefined when it is ready. */
+export function changeShortfall(change: NextChange): string | undefined {
   const [first, ...more] = change.unmet
   if (change.ready || first === undefined) {
-    return ': ready'
+    return undefined
   }
   const words = unmetOutcomes[first.outcome as keyof typeof unmetOutcomes]
-  const text = `: ${first.set.id} ${words ?? first.outcome}`
+  const text = `${first.set.id} ${words ?? first.outcome}`
   return more.length > 0 ? `${text} and ${counted(more.length, 'more')}` : text
+}
+
+/** The sentence of a repository's next change after its date, such as ": security not adopted and 1 more". */
+export function changeOutcome(change: NextChange): string {
+  return `: ${changeShortfall(change) ?? 'ready'}`
 }

@@ -22,6 +22,7 @@ import {
   type PolicyCompliance,
   type PolicyRegistration,
   type ExemptionReport,
+  type RepositoryOverviewEntry,
   type PolicyOwner,
   type PolicySource,
 } from '../api/client'
@@ -96,6 +97,8 @@ type OrganizationData = { kind: 'organization' } & PolicyBindings & {
     bindingsSince: string | null | undefined
     /** The registered versions of the bound policies whole, undefined when one could not be read. */
     registrations: PolicyRegistration[] | undefined
+    /** The repositories of the overview, which carry the next change of each. */
+    overview: RepositoryOverviewEntry[]
   }
 
 type PoliciesData =
@@ -327,7 +330,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
         ? [repository.slice(prefix.length)]
         : [],
     )
-    return { kind: 'owner', owner } as const
+    return { kind: 'owner', owner, repositories } as const
   }
 
   protected override async read(signal: AbortSignal): Promise<PoliciesData> {
@@ -372,6 +375,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     return {
       kind: 'organization',
       ...bindings,
+      overview: resolved.repositories,
       compliance: summary.policies,
       bindingsSince: since,
       registrations: registrations.every((entry) => entry !== undefined)
@@ -412,27 +416,29 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     }
     return html`
       ${requirementBlocks(this.organization, data.bindings, data.compliance)}
-      ${this.exemptionsSection(data.registrations)}
+      ${this.exemptionsSection(data)}
       ${this.historySection(data.registrations, data.bindingsSince)}
       ${this.bindingsSection(data)}
       ${data.viewer_administers_owner ? this.dialog(data) : nothing}
     `
   }
 
-  private exemptionsSection(registrations: PolicyRegistration[] | undefined) {
+  private exemptionsSection({ registrations, overview }: OrganizationData) {
     const { state } = this.exemptions
     return html`<section id="exemptions" aria-labelledby="exemptions-heading">
       <h2 id="exemptions-heading">Exemptions</h2>
-      <p class="muted">A repository is excused by a waiver that its policy
-        declares in the policy document, or by its monitoring, which an
-        administrator of the organization sets on the repository page.</p>
+      <p class="muted">An ending exemption is a waiver that its policy declares in
+        the policy document, with the date on which it ends. A standing
+        exemption is the monitoring mode Lenient or Ignored, which an
+        administrator of the organization sets on the repository page and which
+        lasts until it is changed.</p>
       ${blockBody(
         state,
         html`<pb-error-state heading="Exemptions unavailable"
           message="Cockpit could not load the exemptions of this organization." retryable
           @retry=${this.exemptions.retry}></pb-error-state>`,
         'Loading the exemptions…',
-        (value) => exemptionParts(value, registrations, todayUtc()),
+        (value) => exemptionParts(value, registrations, overview, todayUtc()),
       )}
     </section>`
   }

@@ -71,14 +71,6 @@ export const historyDays: {
   withRun: string
   beforeHistory: string
 }
-export const reportFixtureCounts: {
-  readonly acmeRepositories: number
-  readonly policyRepositories: number
-  readonly acmeViolations: number
-  readonly policyViolations: number
-  readonly acmeExemptions: number
-}
-
 export const reviewTargets: {
   policies: string
   policiesViewer: string

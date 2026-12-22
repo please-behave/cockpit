@@ -105,7 +105,6 @@ export {
   historyDaysAgo,
   historyRepository,
   invisibleOwner,
-  reportFixtureCounts,
   reportOwner,
   reportRepository,
   reportRuleSet,

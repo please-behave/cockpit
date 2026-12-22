@@ -25,6 +25,7 @@ import type {
   PolicyCompliance,
   StateChangesReport,
   Summary,
+  ExemptionReport,
   ViolationReport,
 } from '../../frontend/src/api/client'
 import {
@@ -2026,6 +2027,52 @@ test('counts on the last day of the compliance report what the overview beside i
     }
   }
   expect(compared).toBeGreaterThan(20)
+})
+
+// @verifies REQ-0075, REQ-0079.
+test('opens in the exemptions and violations reports exactly what the overview entries state today', () => {
+  const { repositories } = body<RepositoryOverview>(
+    fixtureTargets.repositoryOverview,
+  )
+  const entries = repositories.filter(({ repository }) =>
+    repository.startsWith(`${reportOwner.host}/${reportOwner.owner}/`),
+  )
+  const days = { from: dateBefore(89), to: dateBefore(0) }
+  const reasonsOf = (matches: (outcome: string) => boolean) =>
+    entries.flatMap(({ repository, policy }) =>
+      (policy?.reasons ?? [])
+        .filter(({ outcome }) => matches(outcome))
+        .map(({ set, outcome }) => `${repository} ${set.id} ${outcome}`),
+    )
+  const open = body<ExemptionReport>(
+    `/v1/reports/exemptions?${new URLSearchParams({ ...reportOwner, ...days })}`,
+  ).exemptions.filter(({ end }) => end === null)
+  expect(
+    open
+      .map((entry) =>
+        entry.kind === 'waived'
+          ? `${entry.repository} ${entry.set.id} waived`
+          : `${entry.repository} ${entry.kind}`,
+      )
+      .toSorted(),
+  ).toEqual(
+    [
+      ...entries
+        .filter(({ monitoring }) => monitoring !== 'full')
+        .map(({ repository, monitoring }) => `${repository} ${monitoring}`),
+      ...reasonsOf((outcome) => outcome === 'waived'),
+    ].toSorted(),
+  )
+  const unmet = body<ViolationReport>(
+    `/v1/reports/violations?${new URLSearchParams({ ...reportOwner, ...days, outcomes: 'unmet' })}`,
+  ).violations.filter(({ end }) => end === null)
+  expect(
+    unmet
+      .map(
+        ({ repository, set, outcome }) => `${repository} ${set.id} ${outcome}`,
+      )
+      .toSorted(),
+  ).toEqual(reasonsOf((outcome) => outcome !== 'waived').toSorted())
 })
 
 // @verifies REQ-0079.

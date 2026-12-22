@@ -4,16 +4,28 @@ import type {
   ExemptionReport,
   PolicyRegistration,
   PolicyWaiver,
+  RepositoryOverviewEntry,
   RuleIdentity,
 } from '../api/client'
+import { changeShortfall, isComingUp, nextChange } from '../coming-up'
 import { dateMarkup } from '../components/pb-date'
-import type { DataTableColumn } from '../components/pb-data-table'
+import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
+import {
+  compareText,
+  hintWindowDays,
+  monitoringLabels,
+} from '../repository-health'
 import { scoped } from '../scope'
-import { repositoryPath } from './router'
+import { repositoryPath, ruleSetPath } from './router'
 
 /** How far back the ended exemptions reach, in days including today. */
 export const endedDays = 90
+
+type Waived = Extract<Exemption, { kind: 'waived' }>
+type Monitored = Exclude<Exemption, { kind: 'waived' }>
+
+const notRecorded = 'Not recorded'
 
 const sameSet = (left: RuleIdentity, right: RuleIdentity) =>
   left.source === right.source &&
@@ -46,63 +58,173 @@ function declaredWaivers(
   )
 }
 
-const columns: DataTableColumn[] = [
+const endingColumns: DataTableColumn[] = [
+  { label: 'Repository', share: 18, overflow: 'wrap' },
+  { label: 'Rule Set', share: 13, overflow: 'wrap' },
+  { label: 'Reason', share: 21, overflow: 'wrap' },
+  { label: 'Declared by', share: 15, overflow: 'wrap' },
+  { label: 'Waived until', share: 15, overflow: 'wrap', holds: 'date' },
+  { label: 'Ready for the end', share: 18, overflow: 'wrap' },
+]
+
+const standingColumns: DataTableColumn[] = [
+  { label: 'Repository', share: 22, overflow: 'wrap' },
+  { label: 'Monitoring', share: 13, overflow: 'wrap' },
+  { label: 'Reason', share: 33, overflow: 'wrap' },
+  { label: 'Set by', share: 16, overflow: 'wrap' },
+  { label: 'Since', share: 16, overflow: 'wrap', holds: 'date' },
+]
+
+const endedColumns: DataTableColumn[] = [
+  { label: 'Repository', share: 20, overflow: 'wrap' },
+  { label: 'Exemption', share: 17, overflow: 'wrap' },
+  { label: 'Reason', share: 27, overflow: 'wrap' },
+  { label: 'By', share: 16, overflow: 'wrap' },
+  { label: 'When', share: 20, overflow: 'wrap', holds: 'date' },
+]
+
+const declaredColumns: DataTableColumn[] = [
   { label: 'Repository', share: 24, overflow: 'wrap' },
   { label: 'Exemption', share: 20, overflow: 'wrap' },
   { label: 'Reason', share: 34, overflow: 'wrap' },
   { label: 'When', share: 22, overflow: 'wrap', holds: 'date' },
 ]
 
-const repositoryLink = (repository: string, withHost = false) =>
-  html`<a data-route href=${scoped(repositoryPath(repository, withHost))}>${repository}</a>`
+const repositoryLink = (
+  repository: string,
+  withHost = false,
+  label = repository,
+) =>
+  html`<a data-route href=${scoped(repositoryPath(repository, withHost))}>${label}</a>`
 
 const dayOf = (timestamp: string) => timestamp.slice(0, 10)
 
 function exemptionName(entry: Exemption) {
   return entry.kind === 'waived'
     ? `Waiver for ${entry.set.id}`
-    : `Monitoring ${entry.kind === 'lenient' ? 'Lenient' : 'Ignored'}`
+    : `Monitoring ${monitoringLabels[entry.kind]}`
 }
 
 function reasonOf(entry: Exemption) {
-  if (entry.kind !== 'waived') {
-    return entry.note
-  }
-  return entry.waiver?.reason ?? 'Not recorded'
+  return entry.kind === 'waived'
+    ? (entry.waiver?.reason ?? notRecorded)
+    : entry.note
 }
 
-function inEffectWhen(entry: Exemption) {
-  const since = html`since ${dateMarkup(dayOf(entry.start))}`
-  if (entry.kind !== 'waived') {
-    return html`${since}, until changed`
-  }
-  return entry.waiver
-    ? html`${since}, waived until ${dateMarkup(entry.waiver.expires)}`
-    : since
+/** Who granted an exemption: the sender that registered the waiver, or the person who set the monitoring mode. */
+function grantedBy(entry: Exemption) {
+  return entry.kind === 'waived'
+    ? (entry.waiver?.sender ?? notRecorded)
+    : entry.actor_name || entry.actor
 }
 
-const row = (
-  entry: Exemption,
-  when: TemplateResult,
-): { key: string; cells: readonly (string | TemplateResult)[] } => ({
-  key: JSON.stringify([
+const keyOf = (entry: Exemption) =>
+  JSON.stringify([
     entry.kind,
     entry.repository,
     entry.start,
     entry.kind === 'waived' ? entry.set : null,
-  ]),
-  cells: [
-    repositoryLink(entry.repository),
-    exemptionName(entry),
-    reasonOf(entry),
-    when,
-  ],
-})
+  ])
+
+/** The end of a waiver and whether its repository is ready for it, as far as the overview knows its next change. */
+function waiverEnd(
+  { repository, waiver }: Waived,
+  entry: RepositoryOverviewEntry | undefined,
+  now: Date,
+): [end: string | TemplateResult, readiness: string | TemplateResult] {
+  if (waiver === null) {
+    return [notRecorded, 'Not known']
+  }
+  const end = dateMarkup(waiver.expires)
+  const change = entry && nextChange(entry)
+  if (change === undefined || change.date > waiver.expires) {
+    return [end, 'Not known']
+  }
+  if (change.date < waiver.expires) {
+    return [
+      end,
+      repositoryLink(repository, false, 'An earlier change comes first'),
+    ]
+  }
+  const shortfall = changeShortfall(change)
+  if (shortfall === undefined) {
+    return [end, 'Ready']
+  }
+  return [
+    isComingUp(waiver.expires, now, hintWindowDays)
+      ? html`<span class="hint">${end}</span>`
+      : end,
+    `Not ready: ${shortfall}`,
+  ]
+}
+
+/** The waivers in effect, the earliest end first and those without a stored waiver last. */
+function endingRows(
+  waived: readonly Waived[],
+  overview: readonly RepositoryOverviewEntry[],
+): DataTableRow[] {
+  const now = new Date()
+  const entries = new Map(
+    overview.map((entry) => [entry.repository.toLowerCase(), entry]),
+  )
+  return waived
+    .toSorted(
+      (left, right) =>
+        Number(left.waiver === null) - Number(right.waiver === null) ||
+        compareText(left.waiver?.expires ?? '', right.waiver?.expires ?? '') ||
+        compareText(left.repository, right.repository) ||
+        compareText(left.set.id, right.set.id),
+    )
+    .map((entry) => ({
+      key: keyOf(entry),
+      cells: [
+        repositoryLink(entry.repository),
+        html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${entry.set.id}</a>`,
+        reasonOf(entry),
+        grantedBy(entry),
+        ...waiverEnd(entry, entries.get(entry.repository.toLowerCase()), now),
+      ],
+    }))
+}
+
+/** The monitoring modes in effect, the oldest first. */
+function standingRows(monitored: readonly Monitored[]): DataTableRow[] {
+  return monitored
+    .toSorted(
+      (left, right) =>
+        Date.parse(left.start) - Date.parse(right.start) ||
+        compareText(left.repository, right.repository),
+    )
+    .map((entry) => ({
+      key: keyOf(entry),
+      cells: [
+        repositoryLink(entry.repository),
+        monitoringLabels[entry.kind],
+        reasonOf(entry),
+        grantedBy(entry),
+        dateMarkup(dayOf(entry.start)),
+      ],
+    }))
+}
+
+function endedRow(entry: Exemption & { end: string }): DataTableRow {
+  return {
+    key: keyOf(entry),
+    cells: [
+      repositoryLink(entry.repository),
+      exemptionName(entry),
+      reasonOf(entry),
+      grantedBy(entry),
+      html`from ${dateMarkup(dayOf(entry.start))} to ${dateMarkup(dayOf(entry.end))}`,
+    ],
+  }
+}
 
 function table(
   name: string,
   label: string,
-  rows: readonly { key: string; cells: readonly (string | TemplateResult)[] }[],
+  columns: readonly DataTableColumn[],
+  rows: readonly DataTableRow[],
   empty: string,
 ) {
   return html`<h3>${label}</h3>${
@@ -113,33 +235,43 @@ function table(
   }`
 }
 
-/** The exemptions of an organization: in effect now, ended in the last 90 days and declared for later. */
+/** The exemptions of an organization: ending and standing now, ended in the last 90 days and declared for later. */
 export function exemptionParts(
   report: ExemptionReport,
   registrations: readonly PolicyRegistration[] | undefined,
+  overview: readonly RepositoryOverviewEntry[],
   today: string,
 ) {
   const current = report.exemptions.filter((entry) => entry.end === null)
-  const ended = report.exemptions.filter((entry) => entry.end !== null)
+  const ended = report.exemptions.filter(
+    (entry): entry is Exemption & { end: string } => entry.end !== null,
+  )
   const declared =
     registrations === undefined
       ? undefined
       : declaredWaivers(registrations, report.exemptions, today)
   return html`${table(
-    'policy-exemptions-now',
-    'In effect now',
-    current.map((entry) => row(entry, inEffectWhen(entry))),
-    'No repository is excused now.',
+    'policy-exemptions-ending',
+    'Ending',
+    endingColumns,
+    endingRows(
+      current.filter((entry) => entry.kind === 'waived'),
+      overview,
+    ),
+    'No waiver is in effect.',
   )}
+    ${table(
+      'policy-exemptions-standing',
+      'Standing',
+      standingColumns,
+      standingRows(current.filter((entry) => entry.kind !== 'waived')),
+      'No repository is monitored leniently or ignored.',
+    )}
     ${table(
       'policy-exemptions-ended',
       `Ended in the last ${endedDays} days`,
-      ended.map((entry) =>
-        row(
-          entry,
-          html`from ${dateMarkup(dayOf(entry.start))} to ${dateMarkup(dayOf(entry.end ?? entry.start))}`,
-        ),
-      ),
+      endedColumns,
+      ended.map(endedRow),
       `No exemption ended in the last ${endedDays} days.`,
     )}
     ${
@@ -149,6 +281,7 @@ export function exemptionParts(
         : table(
             'policy-exemptions-declared',
             'Declared, not in effect yet',
+            declaredColumns,
             declared.map((waiver) => ({
               key: JSON.stringify([
                 waiver.policy.source,

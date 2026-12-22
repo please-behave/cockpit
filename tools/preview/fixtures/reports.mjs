@@ -8,7 +8,11 @@ import {
   verdictOf,
 } from './releases.mjs'
 import { createHookReports } from './report-hooks.mjs'
-import { archivedRepository, unchangedOverview } from './repositories.mjs'
+import {
+  archivedRepository,
+  unchangedOverview,
+  unrecordedWaiverRepository,
+} from './repositories.mjs'
 import { createComplianceDays, seededStatuses } from './compliance-days.mjs'
 import {
   entriesByRepository,
@@ -129,10 +133,16 @@ const attributeFilters = [
 /** The custom property value of the code host that the fixtures know, and its repositories. */
 export const propertyFixture = { name: 'team', value: 'core' }
 
+const propertyRepositories = [
+  'github.com/acme/widget',
+  'github.com/acme/gadget',
+  'github.com/acme/policy-failing',
+]
+
 /** The repositories whose custom property has the value today; only the fixture property has any. */
 export const propertyHolders = (name, value) =>
   name === propertyFixture.name && value === propertyFixture.value
-    ? acmeRepositories.slice(0, 3)
+    ? propertyRepositories
     : []
 
 /** An owner whose history began five days ago, too young for the overview trend to draw. */
@@ -368,20 +378,40 @@ const violation = (
   history_start: historyStartFlag,
 })
 
-const acmeViolations = [
-  violation('github.com/acme/stale-sync', reportRuleSet, 2, null),
-  violation('github.com/acme/pending', securitySet, 5.1, 4.9),
-  violation('github.com/acme/gadget', reportRuleSet, 9, 7.5),
-  violation('github.com/acme/widget', reportRuleSet, 12.25, null),
+/** The stretches of the report owner that have ended, all of repositories with a policy. */
+const endedFailing = [
+  violation('github.com/acme/policy-met', securitySet, 5.1, 4.9),
+  violation('github.com/acme/policy-met', reportRuleSet, 9, 7.5),
   violation('github.com/acme/policy-failing', releaseSet, 25.5, 18.2),
-  violation(
-    'github.com/acme/policy-failing',
-    reportRuleSet,
-    historyDaysAgo,
-    null,
-    true,
-  ),
-]
+].map((entry) => ({ ...entry, outcome: 'failing', next_outcome: 'met' }))
+
+/** How long ago the open stretches began that are younger than the history. */
+const openDaysAgo = 2
+
+/**
+ * The open stretches of the overview entries: one for each Rule Set an entry does not meet today, from
+ * the start of the history where the entry does not know since when. A page history holds its own.
+ */
+const openUnmet = (scope) =>
+  [...scope.entries.values()]
+    .filter(({ repository }) => !(repository in pageHistories))
+    .flatMap(({ repository, policy }) =>
+      (policy?.reasons ?? [])
+        .filter(({ outcome }) => reportedUnmet.has(outcome))
+        .map(({ set, outcome }) => ({
+          ...violation(
+            repository,
+            set,
+            openDaysAgo,
+            null,
+            policy.unmet_since === null,
+          ),
+          outcome,
+          next_outcome: null,
+        })),
+    )
+
+const isFailing = (entry) => entry.outcome === 'failing'
 
 const fleetViolations = fleetRepositories.flatMap((repository, index) =>
   Array.from({ length: 5 }, (_, step) =>
@@ -468,27 +498,17 @@ function violationOutcomes(params) {
 /** The outcomes `unmet` reports: every one that leaves a required Rule Set unmet. */
 const reportedUnmet = new Set(['no_evidence', 'missing', 'outdated', 'failing'])
 
-/** The stretches of the other unmet outcomes of the report owner, which only `unmet` returns for it. */
-const acmeOtherUnmet = [
-  ['github.com/acme/gadget', securitySet, 'outdated', 16, 11, 'met'],
-  ['github.com/acme/pending', reportRuleSet, 'missing', 22, 14, 'failing'],
-  ['github.com/acme/stale-sync', releaseSet, 'no_evidence', 6, null, null],
+/** The ended stretches of the other unmet outcomes of the report owner, which only `unmet` returns for it. */
+const endedOtherUnmet = [
+  ['github.com/acme/policy-met', securitySet, 'outdated', 16, 11, 'met'],
+  ['github.com/acme/policy-met', reportRuleSet, 'missing', 22, 14, 'met'],
   ['github.com/acme/policy-waived', securitySet, 'no_evidence', 27, 21, 'met'],
-  ['github.com/acme/widget', securitySet, 'outdated', 8, null, null],
   [archivedRepository, reportRuleSet, 'missing', 20, 12, 'met'],
 ].map(([repository, set, outcome, startDays, endDays, next]) => ({
   ...violation(repository, set, startDays, endDays),
   outcome,
   next_outcome: next,
 }))
-
-/** The failing stretches of the report owner with the outcome and what followed, as `unmet` returns them. */
-const acmeFailingStated = () =>
-  acmeViolations.map((entry) => ({
-    ...entry,
-    outcome: 'failing',
-    next_outcome: entry.end === null ? null : 'met',
-  }))
 
 function intersects(entry, { from, to }) {
   return (
@@ -509,24 +529,62 @@ function inScope(entries, scope, period) {
     .sort(byStartDescending)
 }
 
-const waiver = (reason, sender) => ({
-  reason,
-  expires: dateIn(20),
-  policy: reportPolicy,
-  sender,
+/** The monitoring mode an overview entry has today, open since it was set. */
+const openMonitoring = (entry) => ({
+  kind: entry.monitoring,
+  repository: entry.repository,
+  start: entry.monitoring_set_at,
+  end: null,
+  note: entry.monitoring_note,
+  actor: entry.monitoring_set_by,
+  actor_name: entry.monitoring_set_by_name,
 })
 
-const acmeExemptions = [
-  {
-    kind: 'lenient',
-    repository: 'github.com/acme/policy-lenient',
-    // Before the 30 days of the default period, so its history holds a period without a monitoring change.
-    start: daysAgo(40),
+/** How many days ago a waiver began, for those that began after the history of their repository. */
+const waiverDaysAgo = {
+  // In the last week, for a repository that is not ready for its end.
+  'github.com/acme/policy-waiver-soon': 4,
+  'github.com/acme/policy-waiver-ready': 12,
+}
+const waiverSenders = {
+  'github.com/acme/policy-waived': `governance ${markup}`,
+}
+
+/** A waiver that excuses an overview entry today. */
+function openWaiver(repository, { set, reason, expires }) {
+  const began = waiverDaysAgo[repository]
+  return {
+    kind: 'waived',
+    repository,
+    set,
+    start:
+      began === undefined
+        ? new Date(historyStart(repository)).toISOString()
+        : daysAgo(began),
     end: null,
-    note: 'Migration to the shared pipeline is under way and its first runs fail for reasons that are understood',
-    actor: '1001',
-    actor_name: 'Ada Lovelace',
-  },
+    history_start: began === undefined,
+    waiver:
+      repository === unrecordedWaiverRepository
+        ? null
+        : {
+            reason,
+            expires,
+            policy: reportPolicy,
+            sender: waiverSenders[repository] ?? 'governance@example.com',
+          },
+  }
+}
+
+/** The open intervals of the overview entries: their monitoring modes and the waivers that excuse them today. */
+const openExemptions = (scope) =>
+  [...scope.entries.values()].flatMap((entry) => [
+    ...(entry.monitoring === 'full' ? [] : [openMonitoring(entry)]),
+    ...(entry.policy?.reasons ?? [])
+      .filter(({ outcome }) => outcome === 'waived')
+      .map((reason) => openWaiver(entry.repository, reason)),
+  ])
+
+const endedExemptions = [
   {
     kind: 'ignored',
     repository: 'github.com/acme/stale-sync',
@@ -538,39 +596,14 @@ const acmeExemptions = [
   },
   {
     kind: 'waived',
-    repository: 'github.com/acme/policy-waived',
-    set: reportRuleSet,
-    start: new Date(
-      historyStart('github.com/acme/policy-waived'),
-    ).toISOString(),
-    end: null,
-    history_start: true,
-    waiver: waiver(`Vendor fix pending ${markup}`, 'governance@example.com'),
-  },
-  {
-    kind: 'waived',
-    repository: 'github.com/acme/widget',
-    set: securitySet,
+    repository: 'github.com/acme/policy-met',
+    set: releaseSet,
     start: daysAgo(8),
     end: daysAgo(3),
     history_start: false,
     waiver: null,
   },
 ]
-
-/** A waiver that began in the last week, for a repository that is not ready for its end. */
-const recentWaiver = {
-  kind: 'waived',
-  repository: 'github.com/acme/policy-waiver-soon',
-  set: securitySet,
-  start: daysAgo(4),
-  end: null,
-  history_start: false,
-  waiver: waiver(
-    'The scanner is replaced next month',
-    'governance@example.com',
-  ),
-}
 
 const pageExemptions = [
   {
@@ -882,11 +915,6 @@ export const reportRoutes = new Map([
       if (requested === undefined) {
         return code(400, 'invalid_query')
       }
-      const failing = [
-        ...acmeViolations,
-        ...fleetViolations,
-        ...pageViolations.filter((entry) => entry.outcome === 'failing'),
-      ]
       return scopedReport(
         searchParams,
         (scope, period) => ({
@@ -895,20 +923,24 @@ export const reportRoutes = new Map([
           violations: inScope(
             {
               all: () => [
-                ...acmeViolations.map((entry) => ({
-                  ...entry,
-                  outcome: 'failing',
-                })),
+                ...openUnmet(scope),
+                ...endedFailing,
                 ...pageViolations,
               ],
               unmet: () => [
-                ...acmeFailingStated(),
-                ...acmeOtherUnmet,
+                ...openUnmet(scope),
+                ...endedFailing,
+                ...endedOtherUnmet,
                 ...pageViolations.filter((entry) =>
                   reportedUnmet.has(entry.outcome),
                 ),
               ],
-              failing: () => failing,
+              failing: () => [
+                ...openUnmet(scope).filter(isFailing),
+                ...endedFailing,
+                ...fleetViolations,
+                ...pageViolations.filter(isFailing),
+              ],
             }[requested](),
             scope,
             period,
@@ -926,8 +958,8 @@ export const reportRoutes = new Map([
         recorded_since: recordedSince(scope.repositories),
         exemptions: inScope(
           [
-            ...acmeExemptions,
-            recentWaiver,
+            ...openExemptions(scope),
+            ...endedExemptions,
             ...fleetExemptions,
             ...pageExemptions,
           ],
@@ -1042,12 +1074,4 @@ export const historyDays = {
     ) + day,
   ),
   beforeHistory: dateIn(-pageHistories[historyRepository] - 10),
-}
-
-export const reportFixtureCounts = {
-  acmeRepositories: acmeRepositories.length,
-  policyRepositories: acmeRepositories.length + fleetRepositories.length,
-  acmeViolations: acmeViolations.length,
-  policyViolations: acmeViolations.length + fleetViolations.length,
-  acmeExemptions: acmeExemptions.length,
 }

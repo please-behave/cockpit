@@ -6,6 +6,7 @@ import {
   daysAhead,
   policyNexts,
   policySummaries,
+  unrecordedWaiverRepository,
   untrustedSetId,
 } from './repositories.mjs'
 
@@ -547,14 +548,23 @@ const classDefinitions = {
   tooling: { type: 'attribute', name: 'tier', values: ['tooling'] },
 }
 
-/** The waivers of the registered policy: one in effect, one declared for later and one expired. */
+/** The waivers in effect, as the overview entries of their repositories state them. */
+const waiversInEffect = Object.entries(policySummaries)
+  .filter(([repository]) => repository !== unrecordedWaiverRepository)
+  .flatMap(([repository, { reasons }]) =>
+    reasons
+      .filter(({ outcome }) => outcome === 'waived')
+      .map(({ set, reason, expires }) => ({
+        repository,
+        rule_set: set,
+        reason,
+        expires,
+      })),
+  )
+
+/** The waivers of the registered policy: those in effect, one declared for later and one expired. */
 export const policyWaivers = [
-  {
-    repository: 'github.com/acme/policy-waived',
-    rule_set: summarySet('baseline'),
-    reason: 'Vendor fix pending',
-    expires: daysAhead(20),
-  },
+  ...waiversInEffect,
   {
     repository: 'github.com/acme/widget',
     rule_set: summarySet('security'),
