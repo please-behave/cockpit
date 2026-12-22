@@ -229,7 +229,11 @@ export function latestRuns(recent: Summary[], repository: string) {
         .rows=${recent.slice(0, visibleRows).map(runRow)}></pb-data-table>
         ${
           recent.length > visibleRows
-            ? seeAll('All runs of this repository', '/evidence', repository)
+            ? seeAll(
+                'All runs of this repository',
+                '/evidence?period=400',
+                repository,
+              )
             : nothing
         }`
     : undefined

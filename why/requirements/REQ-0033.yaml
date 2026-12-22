@@ -94,7 +94,7 @@ description: >-
   Checkpoint, Reported by and Variant, in that order and without a Repository
   column (why:DEC-0034). When more than ten runs exist, a link "All runs of
   this repository" below the table opens the run list filtered to this
-  repository, where its status filter applies. A definition line under it
+  repository over 400 days, where its status filter applies. A definition line under it
   says that a run is one reported execution of the rules for one commit at
   one checkpoint and that only CI runs count for a requirement, and links the
   glossary entry Run. Neither run table orders rows by attention or mutes

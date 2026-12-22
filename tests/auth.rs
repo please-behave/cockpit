@@ -1870,6 +1870,45 @@ async fn browser_api_forwards_the_list_and_its_query() {
     .await;
 }
 
+// @verifies REQ-0011, REQ-0021.
+#[tokio::test]
+async fn browser_api_forwards_the_scope_and_period_of_the_list_and_its_count() {
+    const COUNTED: &str = "mine=true&from=2026-01-01&to=2026-01-30";
+    let site = TestSite::start_with_ledger(Router::new().route(
+        "/v1/attestations/count",
+        get(|RawQuery(query): RawQuery| async move {
+            match query.as_deref() {
+                Some(COUNTED) => (StatusCode::OK, r#"{"total":3213}"#),
+                _ => (StatusCode::BAD_REQUEST, ""),
+            }
+        }),
+    ))
+    .await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+    let response = site
+        .get(&format!("{API_LIST}/count?{COUNTED}"))
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_api_headers(&response);
+    assert_eq!(response.text().await.unwrap(), r#"{"total":3213}"#);
+    let response = site
+        .get(&format!("{API_LIST}/count?limit=1"))
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    assert_api_error(response, StatusCode::BAD_REQUEST, "invalid_query").await;
+    let response = site
+        .get(&format!("{API_LIST}/count?{COUNTED}"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
 #[tokio::test]
 async fn browser_api_list_hides_an_unreachable_ledger() {
     let site = TestSite::start().await;

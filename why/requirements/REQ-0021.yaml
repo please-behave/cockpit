@@ -8,19 +8,35 @@ description: >-
   sorted. It answers in the order Where, Verdict, presets, filters, list and
   definition line.
 
-  Verdict: the ledger pages the list and gives no totals, so the sentence of
-  REQ-0067 counts the loaded runs and says so: "The newest 100 runs of
-  <repository> that match: 7 failed, 2 could not run." while older runs remain,
-  "All 12 runs ..." or "The only run ..." once the last page has loaded, "...:
-  every one passed." without a failed run or one that could not run, "No run
-  matches these filters." for a filter without matches and "No run has been
-  reported yet." for an empty ledger. "of <repository>" names the repository
-  filter and "that match" any other filter. The sentence never states a
-  number the ledger did not return, and its numbers are plain text.
+  Scope and period: the tab shows the control of REQ-0062 and, beside it, the
+  period control of REQ-0072 above the verdict. The period narrows the rows and
+  the number alike. The browser filters nothing for the scope: one
+  organization goes to the ledger as the platform, host and owner of its
+  overview entries and "My repositories" as mine=true, beside the from and to
+  of the period. An organization with owners on several hosts has no list of
+  its own, as the ledger keeps runs per host: the tab says in one sentence that
+  runs are kept per host and links each host, and the parameter host of the
+  address chooses one of them. With exactly one repository filter the tab
+  reads no overview, shows no scope control and passes no scope. An
+  organization that no visible repository belongs to and My repositories
+  without one show the empty states of REQ-0062.
+
+  Verdict: the ledger pages the list and reports the number of runs that match
+  the scope, the period and the filters (ledger:CON-0055), so the sentence of
+  REQ-0067 leads with that number and says what the loaded runs add:
+  "3,213 runs were reported in the last 30 days. Of the newest 100: 7 failed,
+  2 could not run." while older runs remain, "12 runs were reported in the last
+  30 days: 1 failed, none could not run." or "...: every one passed." (for one
+  run "it passed") once the last page has loaded, "No run was reported in the
+  last 30 days." without runs and "No run of the last 30 days matches these
+  filters." for filters without matches. "of <repository>" names the repository
+  filter and "that match" any other filter. The sentence never states a number
+  the ledger did not return and the page computes no total; its numbers are
+  plain text.
 
   Presets of REQ-0036: All, Failed, Could not run and Passed, each a link to
   the list with that result and every other parameter kept, without counts,
-  because the ledger gives none; the one matching the result filter is
+  because the ledger gives no number per result; the one matching the result filter is
   current.
 
   Filters of REQ-0036 with the keys `result` (Failed, Could not run, Passed
@@ -69,8 +85,13 @@ description: >-
 
   The definition line of REQ-0069 says what a run is, with a link to the
   glossary, that Could not run counts runs that ended in an error and are not
-  violations, and that the list loads older runs as the viewer scrolls and
-  its numbers count the loaded runs.
+  violations, that the list loads older runs as the viewer scrolls and that the
+  first number of the verdict counts every run of the period and the others the
+  runs loaded.
+
+  Links into the tab state the period they mean: the rule page of REQ-0076
+  passes its own period and "All runs of this repository" of REQ-0033 passes
+  400 days.
 rationale: >-
   Viewers can find any run that was ever reported, not only the latest one of
   each repository, and narrow it to the failures or errors of one rule in one

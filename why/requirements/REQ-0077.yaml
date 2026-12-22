@@ -6,7 +6,7 @@ description: >-
   kept as the parameter tab of the address: Runs (REQ-0021), the default,
   which is never written; Releases (tab=releases, REQ-0030) and Deployments
   (tab=deployments, REQ-0034). Any other value of tab, or tab given twice,
-  opens the not-found page. The header entry Evidence of REQ-0015 opens the
+  opens the not-found page. Each tab applies the scope of REQ-0062. The header entry Evidence of REQ-0015 opens the
   page, and its toolbar navigation links the three tabs. The breadcrumb of
   REQ-0068 names Evidence. The links Releases and Deployments of the toolbar
   navigation carry the number of latest releases and of current deployments

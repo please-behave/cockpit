@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { ApiError, attestationPage, type Summary } from '../api/client'
+import {
+  ApiError,
+  attestationCount,
+  attestationPage,
+  repositoryOverview,
+  type Summary,
+} from '../api/client'
 import type { CommitLink } from '../components/pb-commit-link'
 import type { DataTable } from '../components/pb-data-table'
 import type { FilterBar } from '../components/pb-filter-bar'
@@ -11,10 +17,16 @@ import { HistoryView } from './history'
 
 vi.mock(import('../api/client'), async (original) => ({
   ...(await original()),
+  attestationCount: vi.fn(),
   attestationPage: vi.fn(),
+  repositoryOverview: vi.fn(),
 }))
 
 const page = vi.mocked(attestationPage)
+const countRead = vi.mocked(attestationCount)
+const overview = vi.mocked(repositoryOverview)
+
+const period = { from: expect.any(String), to: expect.any(String) }
 
 let observers: MockObserver[]
 
@@ -64,6 +76,11 @@ const range = (from: number, count: number) =>
 
 beforeEach(() => {
   observers = []
+  overview.mockResolvedValue({
+    repositories: [],
+    last_synced_at: null,
+  } as never)
+  countRead.mockResolvedValue({ total: 0 })
   vi.stubGlobal('IntersectionObserver', MockObserver)
 })
 
@@ -139,7 +156,10 @@ test('loads the first page of 100, shows the loading state and the heading', asy
   expect(root.querySelector('[role=status]')?.textContent).toBe('Loading…')
   expect(root.activeElement).toBe(root.querySelector('h1'))
   expect(document.title).toBe('Runs | Please Behave')
-  expect(page).toHaveBeenCalledWith({ limit: 100 }, expect.any(AbortSignal))
+  expect(page).toHaveBeenCalledWith(
+    { ...period, limit: 100 },
+    expect.any(AbortSignal),
+  )
 
   complete(range(1, 100))
   await vi.waitFor(() =>
@@ -284,7 +304,7 @@ test('has an explicit empty state without table and sentinel', async () => {
   const view = await mount()
   const root = view.shadowRoot!
   expect(root.querySelector('pb-empty-state')!.getAttribute('message')).toBe(
-    'No runs have been reported yet.',
+    'No run was reported in this period.',
   )
   expect(root.querySelector('pb-data-table, .sentinel')).toBeNull()
 })
@@ -310,7 +330,7 @@ test('loads follow-up pages with the cursor until a short page ends the list', a
   )
   await reach(view)
   expect(page).toHaveBeenLastCalledWith(
-    { before: lastOfFirst, limit: 100 },
+    { ...period, before: lastOfFirst, limit: 100 },
     expect.any(AbortSignal),
   )
   expect(await rowCount(view)).toBe(200)
@@ -319,7 +339,7 @@ test('loads follow-up pages with the cursor until a short page ends the list', a
   page.mockResolvedValueOnce([summary(800), summary(799)])
   await reach(view)
   expect(page).toHaveBeenLastCalledWith(
-    { before: 'id-0801', limit: 100 },
+    { ...period, before: 'id-0801', limit: 100 },
     expect.any(AbortSignal),
   )
   expect(await rowCount(view)).toBe(202)
@@ -381,7 +401,7 @@ test('shows rows that arrive twice once and keeps their order', async () => {
     '/runs/id-0400',
   ])
   expect(page).toHaveBeenLastCalledWith(
-    { before: 'id-0401', limit: 100 },
+    { ...period, before: 'id-0401', limit: 100 },
     expect.any(AbortSignal),
   )
 })
@@ -464,7 +484,7 @@ test('keeps loaded rows on a failed later page, offers an inline retry and conti
   expect(view.shadowRoot!.querySelector('pb-error-state')).toBeNull()
   expect(await rowCount(view)).toBe(101)
   expect(page).toHaveBeenLastCalledWith(
-    { before: 'id-0801', limit: 100 },
+    { ...period, before: 'id-0801', limit: 100 },
     expect.any(AbortSignal),
   )
 })
@@ -524,7 +544,10 @@ test('a refresh prepends entries without re-anchoring the page or dropping loade
     ),
   ).toBe(true)
   expect(hrefs(view)[1]).toBe('/runs/id-0002')
-  expect(page).toHaveBeenLastCalledWith({ limit: 100 }, expect.any(AbortSignal))
+  expect(page).toHaveBeenLastCalledWith(
+    { ...period, limit: 100 },
+    expect.any(AbortSignal),
+  )
   expect(
     view.shadowRoot!.querySelector('[role=status]:not(.assistive)'),
   ).toBeNull()
@@ -591,13 +614,13 @@ test('sends the filters of the address to the ledger and keeps them for later pa
     repository: 'github.com/acme/widget',
   }
   expect(page).toHaveBeenLastCalledWith(
-    { ...filters, limit: 100 },
+    { ...filters, ...period, limit: 100 },
     expect.any(AbortSignal),
   )
   await view.updateComplete
   await reach(view)
   expect(page).toHaveBeenLastCalledWith(
-    { ...filters, before: 'id-0200', limit: 100 },
+    { ...filters, ...period, before: 'id-0200', limit: 100 },
     expect.any(AbortSignal),
   )
 })
@@ -610,7 +633,7 @@ test('ignores a search without terms and keeps one repository', async () => {
   document.body.append(view)
   await vi.waitFor(() => expect(page).toHaveBeenCalled())
   expect(page).toHaveBeenLastCalledWith(
-    { repository: 'b', limit: 100 },
+    { repository: 'b', ...period, limit: 100 },
     expect.any(AbortSignal),
   )
 })
@@ -635,7 +658,7 @@ test('reads again from the first page when the filter changes and drops stale pa
   await vi.waitFor(() => expect(rowCount(view)).resolves.toBe(1))
   expect(stale.aborted).toBe(true)
   expect(page).toHaveBeenLastCalledWith(
-    { overall: ['PASS'], limit: 100 },
+    { overall: ['PASS'], ...period, limit: 100 },
     expect.any(AbortSignal),
   )
   expect(announcement(view)).toBe('All 1 run loaded.')
@@ -781,59 +804,59 @@ const verdict = (view: HistoryView) =>
 // @verifies REQ-0021.
 test.each([
   [
-    'the newest loaded runs while older ones remain',
+    'the period while older runs remain',
     '',
     range(1, 100),
-    'The newest 100 runs: 50 failed, 0 could not run.',
+    3213,
+    '3,213 runs were reported in the last 30 days. Of the newest 100: 50 failed, none could not run.',
   ],
   [
     'every run of a filtered repository once all are loaded',
-    '?repository=github.com%2Facme%2Fwidget&reported-by=sender',
+    '?repository=github.com%2Facme%2Fwidget&reported-by=sender&period=90',
     [summary(1), { ...summary(2), overall: 'ERROR' }, summary(4)],
-    'All 3 runs of github.com/acme/widget that match: 1 failed, 1 could not run.',
+    3,
+    '3 runs of github.com/acme/widget that match were reported in the last 90 days: 1 failed, 1 could not run.',
   ],
   [
     'the only run, which passed',
     '?result=PASS',
     [summary(2)],
-    'The only run that matches: it passed.',
+    1,
+    '1 run that matches was reported in the last 30 days: it passed.',
   ],
   [
     'runs that all passed',
     '',
     [summary(2), summary(4)],
-    'All 2 runs: every one passed.',
+    2,
+    '2 runs were reported in the last 30 days: every one passed.',
   ],
   [
     'no run for a filter',
     `?${new URLSearchParams({ rule_source: '', rule_path: '', rule_id: 'local' })}`,
     [],
-    'No run matches these filters.',
+    0,
+    'No run of the last 30 days matches these filters.',
   ],
-  ['no run at all', '', [], 'No run has been reported yet.'],
+  ['no run at all', '', [], 0, 'No run was reported in the last 30 days.'],
+  [
+    'the runs of one repository',
+    '?repository=github.com%2Facme%2Fwidget',
+    [summary(1), summary(2)],
+    2,
+    '2 runs of github.com/acme/widget were reported in the last 30 days: 1 failed, none could not run.',
+  ],
 ] as const)(
-  'words the verdict for %s and counts only what is loaded',
-  async (_, search, runs, sentence) => {
+  'words the verdict for %s with the number of the ledger',
+  async (_, search, runs, total, sentence) => {
     page.mockResolvedValue([...runs])
+    countRead.mockResolvedValue({ total })
     const view = new HistoryView()
     view.search = search
     document.body.append(view)
     await vi.waitFor(() => expect(verdict(view)).toBe(sentence))
   },
 )
-
-// @verifies REQ-0021.
-test('shows the verdict of the loaded page with the repository filter', async () => {
-  page.mockResolvedValue([summary(1), summary(2)])
-  const view = new HistoryView()
-  view.search = '?repository=github.com%2Facme%2Fwidget'
-  document.body.append(view)
-  await vi.waitFor(() =>
-    expect(verdict(view)).toBe(
-      'All 2 runs of github.com/acme/widget: 1 failed, 0 could not run.',
-    ),
-  )
-})
 
 // @verifies REQ-0021, REQ-0036.
 test('offers the result presets without counts, keeping every other parameter', async () => {
@@ -900,6 +923,7 @@ test('passes one rule with its version and result to the ledger and shows it as 
       rule_version: '2.0',
       rule_status: 'FAIL',
       repository: 'a',
+      ...period,
       limit: 100,
     },
     expect.any(AbortSignal),
@@ -928,7 +952,10 @@ test.each([
   view.search = `?${new URLSearchParams(params)}`
   document.body.append(view)
   await vi.waitFor(() => expect(page).toHaveBeenCalled())
-  expect(page).toHaveBeenLastCalledWith({ limit: 100 }, expect.any(AbortSignal))
+  expect(page).toHaveBeenLastCalledWith(
+    { ...period, limit: 100 },
+    expect.any(AbortSignal),
+  )
   await view.updateComplete
   expect(view.shadowRoot!.querySelector('.rule-chip')).toBeNull()
 })

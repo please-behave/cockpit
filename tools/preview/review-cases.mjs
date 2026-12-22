@@ -7,6 +7,7 @@ import {
   reviewTargets,
 } from './fixtures.mjs'
 import { classCases } from './review-class-cases.mjs'
+import { runsCases } from './review-runs-cases.mjs'
 import { monitoringCases } from './review-monitoring-cases.mjs'
 import { policyCases } from './review-policy-cases.mjs'
 
@@ -315,56 +316,7 @@ const cases = [
     'pb-empty-state',
     'Empty state of a viewer without a repository of their own',
   ],
-  [
-    'Runs',
-    '/evidence',
-    'pb-history',
-    tableRows,
-    'Runs tab of the Evidence page with its verdict, presets and Reported by values with and without an agent',
-  ],
-  [
-    'Runs (empty)',
-    '/evidence?preview=empty',
-    'pb-history',
-    'pb-empty-state',
-    'Empty state',
-  ],
-  [
-    'Runs (filtered)',
-    '/evidence?result=FAIL&reported-by=MacBook&checkpoint=pre-commit',
-    'pb-history',
-    tableRows,
-    'Runs matching three filter chips, with the Failed preset current',
-  ],
-  [
-    'Runs of a rule',
-    '/evidence?rule_source=github.com%2Fplease-behave%2Frules&rule_path=checks%2Flicense&rule_id=license-file&rule_status=FAIL',
-    'pb-history',
-    tableRows,
-    'Runs in which one rule failed, with the rule as one removable chip',
-  ],
-  [
-    'Runs (no match)',
-    '/evidence?q=no-such-sender',
-    'pb-history',
-    'pb-empty-state',
-    'Empty state for a search without matches',
-  ],
-  [
-    'Runs (error)',
-    '/evidence?preview=error',
-    'pb-history',
-    'pb-error-state',
-    'Error state',
-  ],
-  [
-    'Runs (volume)',
-    '/evidence?preview=volume',
-    'pb-history',
-    tableRows,
-    'Runs from 20,000 generated attestations',
-    true,
-  ],
+  ...runsCases,
   [
     'Attestation detail',
     reviewTargets.attestation.replace('/v1/attestations/', '/runs/'),

@@ -1,4 +1,5 @@
 import { ownerName, shortName } from '../components/pb-short-name'
+import { defaultPeriod, type PeriodDays } from '../period'
 import type { Route } from './router'
 
 /** The Evidence page, `routePatterns.evidence` of the router. */
@@ -45,7 +46,11 @@ export function evidencePath(
 /** The run list of one rule, optionally of one version, status and repository. */
 export function ruleRunsPath(
   rule: { source: string; path: string; id: string; version?: string },
-  { status, repository }: { status?: string; repository?: string } = {},
+  {
+    status,
+    repository,
+    period = defaultPeriod,
+  }: { status?: string; repository?: string; period?: PeriodDays } = {},
 ) {
   const params = new URLSearchParams({
     rule_source: rule.source,
@@ -60,6 +65,9 @@ export function ruleRunsPath(
   }
   if (repository !== undefined) {
     params.set('repository', repository)
+  }
+  if (period !== defaultPeriod) {
+    params.set('period', String(period))
   }
   return evidencePath('runs', params)
 }

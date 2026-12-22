@@ -476,11 +476,15 @@ const repositoryColumns: DataTableColumn[] = [
  * The newest run in which the version failed, or could not run when it never failed there, and the
  * list of every such run of the repository.
  */
-function failingRuns(entry: RuleFailureEntry, version: Version) {
+function failingRuns(
+  entry: RuleFailureEntry,
+  version: Version,
+  period: PeriodDays,
+) {
   const { failed_attestation, errored_attestation, repository } = entry
   const id = failed_attestation ?? errored_attestation
   const status = failed_attestation ? 'FAIL' : 'ERROR'
-  const all = html`<a data-route href=${scoped(ruleRunsPath(version, { status, repository }))}>${
+  const all = html`<a data-route href=${scoped(ruleRunsPath(version, { status, repository, period }))}>${
     status === 'FAIL' ? 'All failed' : 'All that could not run'
   }</a>`
   if (id === null) {
@@ -492,6 +496,7 @@ function failingRuns(entry: RuleFailureEntry, version: Version) {
 function repositoryRow(
   entry: RuleFailureEntry,
   version: Version,
+  period: PeriodDays,
 ): DataTableRow {
   return {
     key: entry.repository,
@@ -500,7 +505,7 @@ function repositoryRow(
       formatValue(entry.failures - entry.errors),
       formatValue(entry.errors),
       reportDateMarkup(entry.last_failure_at.slice(0, 10)),
-      failingRuns(entry, version),
+      failingRuns(entry, version, period),
     ],
   }
 }
@@ -511,8 +516,8 @@ export function whereItFailsBlock(
   period: PeriodDays,
   version: Version,
 ) {
-  const runs = html`<p><a data-route href=${scoped(ruleRunsPath({ source: version.source, path: version.path, id: version.id }))}>All runs with this rule</a>
-    · <a data-route href=${scoped(ruleRunsPath(version, { status: 'FAIL' }))}>Runs in which version ${version.version} failed</a></p>`
+  const runs = html`<p><a data-route href=${scoped(ruleRunsPath({ source: version.source, path: version.path, id: version.id }, { period }))}>All runs with this rule</a>
+    · <a data-route href=${scoped(ruleRunsPath(version, { status: 'FAIL', period }))}>Runs in which version ${version.version} failed</a></p>`
   if (failures.kind !== 'loaded') {
     return html`${runs}<p class="muted">${
       failures.kind === 'failed'
@@ -536,7 +541,7 @@ export function whereItFailsBlock(
           : ''
       }</p>
     <pb-data-table label="Failures by repository" name="rule-repositories" hide-caption
-      .columns=${repositoryColumns} .rows=${entries.map((entry) => repositoryRow(entry, version))}
+      .columns=${repositoryColumns} .rows=${entries.map((entry) => repositoryRow(entry, version, period))}
       row-header-column="0"></pb-data-table>
   `
 }

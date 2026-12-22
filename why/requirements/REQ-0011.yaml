@@ -5,11 +5,15 @@ description: >-
   The cockpit serves same-origin, read-only JSON endpoints for the newest
   attestation summary per execution point and context of one repository, a
   paged list of attestation summaries with the
-  optional query parameters limit, before and repository, and a single
+  optional query parameters limit, before and repository, the number of
+  attestations that match a query of the list, and a single
   attestation by identifier under /v1. It uses its bounded ledger client to validate each
-  successful response from ledger:CON-0030, ledger:CON-0003 or ledger:CON-0004
+  successful response from ledger:CON-0030, ledger:CON-0003, ledger:CON-0004 or
+  ledger:CON-0055
   and forwards the reported JSON with its fields, values and order intact.
-  The repository and list queries are forwarded to the ledger.
+  The repository, list and count queries are forwarded to the ledger, with the
+  owner (platform, host and owner), mine and the period (from and to) that the
+  list and its count take.
 rationale: >-
   The browser needs the evidence held by the ledger through the cockpit
   origin, with its original meaning and ordering preserved.

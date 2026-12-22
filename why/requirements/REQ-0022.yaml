@@ -5,7 +5,8 @@ description: >-
   The history loads 100 attestations first and a further page of 100 whenever
   the end of the loaded rows comes within one viewport height of the visible
   area, measured against the page viewport. Each page asks for the attestations
-  before the last loaded one and passes the filters of REQ-0021 unchanged. A page with fewer than 100 attestations ends
+  before the last loaded one and passes the scope, the period and the filters
+  of REQ-0021 unchanged. A page with fewer than 100 attestations ends
   the list. The loading message is visible while a further page loads. The
   end of the list has no visible message. An attestation that arrives twice
   is shown once. A failed page keeps the loaded rows and shows an inline error
@@ -14,8 +15,8 @@ description: >-
   pages loaded below stay. If the page contains no loaded attestation, it replaces the list.
   Appending a page or refreshing keeps the page scroll position, within the
   bounds of the resulting page. A visually hidden status announces the loaded
-  and end states to assistive technology. Another filter selection reads
-  again. Going Back or Forward through the browser history to a list shows it
+  and end states to assistive technology. Another filter selection, scope or
+  period reads again. Going Back or Forward through the browser history to a list shows it
   as the viewer left it: its loaded pages, its filters and order, which the
   address holds, and its page scroll position, without a request. The cockpit
   keeps the views of the last ten history entries the viewer left, by history

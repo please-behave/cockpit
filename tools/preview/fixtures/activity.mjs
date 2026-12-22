@@ -1,6 +1,10 @@
 import { code, json } from './base.mjs'
 import { generateVolume } from '../volume.mjs'
-import { attestations, newestByPoint } from './attestations.mjs'
+import {
+  attestationCount,
+  attestations,
+  newestByPoint,
+} from './attestations.mjs'
 import { deploymentPage, releasePage } from './releases.mjs'
 import {
   registryRead,
@@ -10,6 +14,7 @@ import {
 
 export const previewLists = new Set([
   '/v1/attestations',
+  '/v1/attestations/count',
   '/v1/releases/latest',
   '/v1/deployments',
   '/v1/releases',
@@ -40,7 +45,14 @@ export function volumeResponse(pathname, searchParams, { options, invalid }) {
     '/v1/repositories/overview': () => json(200, data.overview),
     '/v1/repositories/completed-rule-sets': () =>
       json(200, data.completedRuleSets),
-    '/v1/attestations': () => attestations(searchParams, data.attestations),
+    '/v1/attestations': () =>
+      attestations(searchParams, data.attestations, data.overview.repositories),
+    '/v1/attestations/count': () =>
+      attestationCount(
+        searchParams,
+        data.attestations,
+        data.overview.repositories,
+      ),
     '/v1/attestations/newest-by-point': () =>
       newestByPoint(searchParams, data.attestations),
     '/v1/releases/latest': () =>

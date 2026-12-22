@@ -177,3 +177,8 @@ contracts:
     document: reports.md
     schema: rule-set-versions-report.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0029]
+  - id: CON-0037
+    name: Attestation Count
+    document: count.md
+    schema: count.schema.json
+    requirements: [REQ-0011, REQ-0012, REQ-0013, REQ-0020, REQ-0021]

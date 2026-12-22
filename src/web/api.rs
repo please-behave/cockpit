@@ -118,6 +118,7 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
         .route("/v1/policy-bindings/remove", post(unbind_policy))
         .route("/v1/policy-registrations/detail", get(policy_registration))
         .route("/v1/attestations", get(list))
+        .route("/v1/attestations/count", get(count))
         .route("/v1/attestations/newest-by-point", get(newest_by_point))
         .route(
             "/v1/repositories/completed-rule-sets",
@@ -481,6 +482,15 @@ async fn list(
     RawQuery(query): RawQuery,
 ) -> Result<Response, ApiError> {
     let body = ledger.list_response(&viewer.id, query.as_deref()).await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn count(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger.count_response(&viewer.id, query.as_deref()).await?;
     Ok(json_response(StatusCode::OK, body))
 }
 

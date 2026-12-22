@@ -250,6 +250,7 @@ enum Endpoint<'a> {
     RepositoryOverview,
     CompletedRuleSets,
     List,
+    Count,
     Attestation(&'a str),
     Rules,
     RuleVersions,
@@ -289,6 +290,7 @@ impl Endpoint<'_> {
             Self::NewestByPoint => "CON-0030",
             Self::Attestation(_) => "CON-0003",
             Self::List => "CON-0004",
+            Self::Count => "CON-0055",
             Self::Rules => "CON-0007",
             Self::RuleVersions => "CON-0008",
             Self::RuleSets => "CON-0011",
@@ -458,8 +460,16 @@ impl LedgerClient {
         self.read(Endpoint::List, query, viewer).await
     }
 
+    pub async fn count_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::Count, query, viewer).await
+    }
+
     pub async fn attestation_response(&self, viewer: &str, id: &str) -> Result<Bytes, ReadError> {
-        if matches!(id, "" | "." | ".." | "latest" | "newest-by-point") {
+        if matches!(id, "" | "." | ".." | "latest" | "newest-by-point" | "count") {
             return Err(ReadError::InvalidId);
         }
         self.read(Endpoint::Attestation(id), None, viewer).await
@@ -678,6 +688,7 @@ impl LedgerClient {
             Endpoint::RepositoryOverview => "/v1/repositories/overview",
             Endpoint::CompletedRuleSets => "/v1/repositories/completed-rule-sets",
             Endpoint::List | Endpoint::Attestation(_) => "/v1/attestations",
+            Endpoint::Count => "/v1/attestations/count",
             Endpoint::Rules => "/v1/rules",
             Endpoint::RuleVersions => "/v1/rules/detail",
             Endpoint::RuleSets => "/v1/rule-sets",
@@ -746,6 +757,7 @@ impl LedgerClient {
             (
                 StatusCode::BAD_REQUEST,
                 Endpoint::List
+                | Endpoint::Count
                 | Endpoint::NewestByPoint
                 | Endpoint::RepositoryOverview
                 | Endpoint::Rules

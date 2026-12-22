@@ -1263,6 +1263,14 @@ test('reads the period of the address and writes a chosen period into it', async
         path.startsWith('/v1/rules/detail?') && path.includes('period'),
     ),
   ).toBe(false)
+  await vi.waitFor(() =>
+    expect(
+      root
+        .querySelector('section[aria-labelledby="where"] > p a')
+        ?.getAttribute('href'),
+    ).toBe(ruleRunsPath(identity, { period: 90 })),
+  )
+  expect(ruleRunsPath(identity, { period: 90 })).toContain('&period=90')
   const control = root.querySelector('pb-period-control')!
   control.dispatchEvent(new CustomEvent('period-select', { detail: 400 }))
   await vi.waitFor(() =>

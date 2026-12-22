@@ -431,6 +431,35 @@ async fn reads_a_page_of_the_list_with_the_given_query() {
     );
 }
 
+// @verifies REQ-0011, REQ-0021.
+#[tokio::test]
+async fn reads_the_count_of_the_list_and_validates_it() {
+    const SCOPED: &str = "platform=github&host=github.com&owner=acme&from=2026-01-01&to=2026-01-30";
+    let router = Router::new().route(
+        "/v1/attestations/count",
+        get(|RawQuery(query): RawQuery| async move {
+            match query.as_deref() {
+                Some(SCOPED) => (StatusCode::OK, r#"{"total":3213}"#),
+                Some("mine=true") => (StatusCode::OK, r#"{"total":-1}"#),
+                _ => (StatusCode::BAD_REQUEST, ""),
+            }
+        }),
+    );
+    let (ledger, _mock) = mock_ledger(router).await;
+    assert_eq!(
+        ledger.count_response("42", Some(SCOPED)).await.unwrap(),
+        r#"{"total":3213}"#.as_bytes()
+    );
+    assert_eq!(
+        ledger.count_response("42", Some("mine=true")).await,
+        Err(ReadError::Unavailable)
+    );
+    assert_eq!(
+        ledger.count_response("42", None).await,
+        Err(ReadError::InvalidQuery)
+    );
+}
+
 #[tokio::test]
 async fn a_failed_list_read_is_a_ledger_failure() {
     let router = Router::new().route(

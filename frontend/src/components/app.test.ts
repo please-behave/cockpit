@@ -30,6 +30,7 @@ vi.mock(import('../api/client'), async (original) => ({
   releases: vi.fn(async () => []),
   deployments: vi.fn(async () => []),
   getAttestation: vi.fn(),
+  attestationCount: vi.fn(async () => ({ total: 0 })),
   attestationPage: vi.fn(async () => []),
 }))
 
@@ -287,9 +288,11 @@ test('mounts the history at its route', async () => {
   expect(
     history.shadowRoot!.querySelector('h1')?.classList.contains('assistive'),
   ).toBe(true)
-  expect(attestationPage).toHaveBeenCalledWith(
-    { limit: 100 },
-    expect.any(AbortSignal),
+  await vi.waitFor(() =>
+    expect(attestationPage).toHaveBeenCalledWith(
+      { from: expect.any(String), to: expect.any(String), limit: 100 },
+      expect.any(AbortSignal),
+    ),
   )
 })
 
@@ -425,7 +428,13 @@ describe('the run list after a run page', () => {
     expect(app.shadowRoot!.querySelector('pb-history')).toBe(history)
     await vi.waitFor(() =>
       expect(attestationPage).toHaveBeenLastCalledWith(
-        { sender: ['ci'], overall: ['PASS', 'FAIL'], limit: 100 },
+        {
+          sender: ['ci'],
+          overall: ['PASS', 'FAIL'],
+          from: expect.any(String),
+          to: expect.any(String),
+          limit: 100,
+        },
         expect.any(AbortSignal),
       ),
     )

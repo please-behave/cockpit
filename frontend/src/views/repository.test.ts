@@ -252,7 +252,7 @@ test.each([repositoryPath(repository)])(
     )!
     expect(seeAll.textContent).toBe('All runs of this repository')
     expect(seeAll.getAttribute('href')).toBe(
-      '/evidence?repository=github.com%2Facme%2Freturn-navigation',
+      '/evidence?period=400&repository=github.com%2Facme%2Freturn-navigation',
     )
     expect(
       history!.shadowRoot

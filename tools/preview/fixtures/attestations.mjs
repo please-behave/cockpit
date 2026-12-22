@@ -889,22 +889,66 @@ function matchesRule(summary, params) {
   )
 }
 
-export function attestations(params, entries = history) {
-  const limit = limitFrom(params)
-  const before = params.get('before')
+const scopeParameters = ['platform', 'host', 'owner', 'mine', 'from', 'to']
+
+const mineLevels = new Set(['push', 'maintain', 'admin'])
+
+const calendarDay = /^\d{4}-\d{2}-\d{2}$/u
+
+const dayLength = 24 * 60 * 60_000
+
+/** An owner and a period are named whole, as the ledger reads them. */
+function scopeValid(params) {
+  const owner = ['platform', 'host', 'owner'].map((key) => params.get(key))
+  const period = [params.get('from'), params.get('to')]
+  return (
+    (owner.every((value) => value === null) || owner.every(Boolean)) &&
+    (params.get('mine') === null || params.get('mine') === 'true') &&
+    (period.every((value) => value === null) ||
+      (period.every((value) => calendarDay.test(value ?? '')) &&
+        period[0] <= period[1]))
+  )
+}
+
+/** The fixture runs have a fixed age, so a period keeps those as old as it is long at most. */
+function inScopeAndPeriod(params, repositories) {
+  const host = params.get('host')
+  const prefix = host && `${host}/${params.get('owner')}/`
+  const days =
+    params.get('from') &&
+    (Date.parse(params.get('to')) - Date.parse(params.get('from'))) /
+      dayLength +
+      1
+  const mine =
+    params.get('mine') &&
+    new Set(
+      repositories
+        .filter((entry) => mineLevels.has(entry.viewer_permission))
+        .map((entry) => entry.repository),
+    )
+  return (summary) =>
+    (!prefix || summary.repository.startsWith(prefix)) &&
+    (!days || Date.parse(summary.received_at) >= now - days * dayLength) &&
+    (!mine || mine.has(summary.repository))
+}
+
+/** The runs that match the query, or undefined for a query the ledger rejects. */
+function matchingRuns(params, entries, repositories) {
   const repository = params.get('repository')
+  const before = params.get('before')
   const single = [
     'limit',
     'before',
     'repository',
     'preview',
+    ...scopeParameters,
     ...ruleIdentityKeys,
     'rule_version',
     'rule_status',
   ]
   if (
-    limit === undefined ||
     !ruleFilterValid(params) ||
+    !scopeValid(params) ||
     repository === '' ||
     repository?.includes('\0') ||
     (before !== null && !uuidPattern.test(before)) ||
@@ -915,14 +959,36 @@ export function attestations(params, entries = history) {
     ) ||
     !attestationFilters.every((key) => validFilterValues(params, key))
   ) {
-    return code(400, 'invalid_query')
+    return
   }
-  const page = entries.filter(
+  const inScope = inScopeAndPeriod(params, repositories)
+  return entries.filter(
     (summary) =>
       (before === null || summary.id < before) &&
       (repository === null || summary.repository === repository) &&
+      inScope(summary) &&
       matchesFilters(summary, params) &&
       matchesRule(summary, params),
   )
+}
+
+export function attestations(params, entries = history, repositories = []) {
+  const limit = limitFrom(params)
+  const page = matchingRuns(params, entries, repositories)
+  if (limit === undefined || page === undefined) {
+    return code(400, 'invalid_query')
+  }
   return json(200, page.slice(0, limit))
+}
+
+export function attestationCount(params, entries = history, repositories = []) {
+  const runs = matchingRuns(params, entries, repositories)
+  if (
+    runs === undefined ||
+    ['limit', 'before'].some((key) => params.has(key)) ||
+    !params.has('from')
+  ) {
+    return code(400, 'invalid_query')
+  }
+  return json(200, { total: runs.length })
 }

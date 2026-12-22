@@ -80,7 +80,8 @@ description: >-
   when it never failed there), a link to the Runs tab of REQ-0021 filtered by
   the version, that result and the repository. Above the block, "All runs
   with this rule" links the Runs tab filtered by the rule in every version and
-  "Runs in which version <version> failed" by the version and FAIL. When the ledger names fewer repositories than
+  "Runs in which version <version> failed" by the version and FAIL. Each of
+  these links carries the period of the page. When the ledger names fewer repositories than
   failed, a sentence says how many are shown of how many. A version that
   failed nowhere says so in one sentence. When all repositories are shown,
   the Failed and Could not run columns sum to the verdict.

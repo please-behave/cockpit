@@ -58,7 +58,8 @@ description: >-
   switch to All repositories; a class without a repository shows an empty
   state that offers all classes; an org that no visible repository belongs to
   shows an empty state that names it and offers to switch to all
-  organizations. Every internal link of the cockpit, in the header, the
+  organizations. The Runs tab of REQ-0021 passes the scope to the
+  ledger instead of filtering what it loaded. Every internal link of the cockpit, in the header, the
   Evidence navigation, tables, widgets and charts, carries org, mine and class
   of the current address, also on views that do not filter by them; a link
   that names its own organization drops the class of the current one and

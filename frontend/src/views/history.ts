@@ -1,5 +1,13 @@
-import { css, html, nothing, type CSSResult, type PropertyValues } from 'lit'
-import { attestationPage, type PageOptions, type Summary } from '../api/client'
+import { css, html, nothing, type CSSResult } from 'lit'
+import {
+  attestationCount,
+  attestationPage,
+  type CountOptions,
+  type PageOptions,
+  type RepositoryOverviewEntry,
+  repositoryOverview,
+  type Summary,
+} from '../api/client'
 import type { RuleRunFilter } from '../api/report-types'
 import {
   type FilterField,
@@ -16,21 +24,34 @@ import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-error-state'
 import '../components/pb-filter-bar'
+import '../components/pb-period-control'
 import '../components/pb-presets'
 import '../components/pb-relative-time'
+import '../components/pb-scope-switch'
+import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import type { Preset } from '../components/pb-presets'
 import { repositoryReference } from '../components/repository-reference'
 import { anchorOf } from '../glossary'
+import { formatValue } from '../charts'
 import { counted } from '../line-breaks'
+import { type PeriodDays, defaultPeriod, periodOf } from '../period'
 import {
   attestationCommit,
   reportedExecutionPoint,
   reportedSender,
 } from '../reported-attestation'
-import { scoped } from '../scope'
+import {
+  applyDefaultScope,
+  defaultMine,
+  effectiveScope,
+  inScope,
+  type Scope,
+  scoped,
+} from '../scope'
 import '../components/pb-status-pill'
 import { CockpitView } from './cockpit-view'
 import { evidencePath, runPath } from './evidence-address'
+import { periodQuery, trendSelection } from './overview-trend'
 import { routePatterns } from './router'
 import { senderCell } from './sender'
 
@@ -95,39 +116,47 @@ function ruleFilter(search: string): RuleRunFilter | undefined {
   return filter
 }
 
-/** The sentence that answers the list: it counts the loaded runs and never a total the ledger did not give. */
+/** What the newest loaded rows say: how many failed and could not run. */
+function outcomes(runs: readonly Pick<Summary, 'overall'>[]) {
+  const failed = runs.filter(({ overall }) => overall === 'FAIL').length
+  const errors = runs.filter(({ overall }) => overall === 'ERROR').length
+  if (failed + errors === 0) {
+    return runs.length === 1 ? 'it passed' : 'every one passed'
+  }
+  return `${failed || 'none'}\u00a0failed, ${errors || 'none'}\u00a0could not run`
+}
+
+/** The sentence that answers the list: the ledger's number of the period and what the loaded rows add. */
 function runsVerdict({
   runs,
+  total,
+  days,
   ended,
   filtered,
   repository,
 }: {
   runs: readonly Pick<Summary, 'overall'>[]
+  total: number
+  days: PeriodDays
   ended: boolean
   filtered: boolean
   repository: string | undefined
 }) {
-  if (runs.length === 0) {
-    return filtered
-      ? 'No run matches these filters.'
-      : 'No run has been reported yet.'
-  }
+  const period = `in the last ${counted(days, 'days')}`
   const of = repository ? ` of ${repository}` : ''
-  const match = filtered ? ' that match' : ''
-  let subject: string
+  if (total === 0 && runs.length === 0) {
+    return filtered
+      ? `No run${of} of the last ${counted(days, 'days')} matches these filters.`
+      : `No run${of} was reported ${period}.`
+  }
+  const matching = total === 1 ? ' that matches' : ' that match'
+  const match = filtered ? matching : ''
+  const count = counted(formatValue(total), total === 1 ? 'run' : 'runs')
+  const reported = `${count}${of}${match} ${total === 1 ? 'was' : 'were'} reported ${period}`
   if (!ended) {
-    subject = `The newest ${counted(runs.length, 'runs')}${of}${match}`
-  } else if (runs.length === 1) {
-    subject = `The only run${of}${filtered ? ' that matches' : ''}`
-  } else {
-    subject = `All ${counted(runs.length, 'runs')}${of}${match}`
+    return `${reported}. Of the newest ${runs.length}: ${outcomes(runs)}.`
   }
-  const failed = runs.filter(({ overall }) => overall === 'FAIL').length
-  const errors = runs.filter(({ overall }) => overall === 'ERROR').length
-  if (failed + errors === 0) {
-    return `${subject}: ${runs.length === 1 ? 'it passed' : 'every one passed'}.`
-  }
-  return `${subject}: ${failed} failed, ${errors} could not run.`
+  return `${reported}: ${outcomes(runs)}.`
 }
 // The ledger accepts at most 10 values per repeatable filter and 256 characters per value.
 const repeatLimit = 10
@@ -201,13 +230,53 @@ function isFiltered(search: string) {
   )
 }
 
+const hostList = new Intl.ListFormat('en', { type: 'conjunction' })
+
+/**
+ * What the ledger reads for the scope: the parameters of its owner, the hosts of an organization
+ * it keeps on several of them, or nothing for one it names no owner of.
+ */
+function runSelection(
+  overview: readonly RepositoryOverviewEntry[],
+  scope: Scope,
+  host: string | null,
+): {
+  query?: CountOptions | undefined
+  hosts?: readonly string[] | undefined
+} {
+  let selection = trendSelection(overview, scope)
+  const hosts = selection && 'hosts' in selection ? selection.hosts : undefined
+  if (hosts && host !== null && hosts.includes(host)) {
+    selection = trendSelection(
+      overview.filter(({ repository }) => repository.startsWith(`${host}/`)),
+      scope,
+    )
+  }
+  if (!(selection && 'query' in selection)) {
+    return { hosts }
+  }
+  const params = new URLSearchParams(selection.query)
+  // The list read covers every repository by naming no scope.
+  params.delete('all')
+  return { query: Object.fromEntries(params) as CountOptions, hosts }
+}
+
+interface RunsRead {
+  key: string
+  days: PeriodDays
+  /** The ledger's number of runs of the scope, the period and the filters; none without a list. */
+  total: number | undefined
+  /** The hosts of an organization whose runs are kept per host. */
+  hosts?: readonly string[] | undefined
+}
+
 function withoutRepository(search: string) {
   const params = new URLSearchParams(search)
   params.delete('repository')
   return `?${params}`
 }
 
-/** The presets of the list: one result each, every other filter kept; the list has no totals, so they show none. */
+/** The presets of the list: one result each, every other filter kept; the ledger gives no number per result, so they show none. */
 function presetItems(search: string): Preset[] {
   const params = new URLSearchParams(search)
   const results = params.getAll('result')
@@ -266,7 +335,7 @@ function withoutDuplicates(
   })
 }
 
-export class HistoryView extends CockpitView<Summary[]> {
+export class HistoryView extends CockpitView<RunsRead> {
   static override properties = {
     loaded: { state: true },
     ended: { state: true },
@@ -290,8 +359,20 @@ export class HistoryView extends CockpitView<Summary[]> {
         margin-block-start: var(--space-4);
       }
 
-      pb-filter-bar, pb-presets, .rule-chip {
+      pb-filter-bar, pb-presets, .rule-chip, .controls {
         margin-block-end: var(--space-4);
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-3);
+      }
+
+      .controls pb-scope-switch {
+        min-inline-size: 0;
+        max-inline-size: 100%;
       }
 
       .rule-chip {
@@ -313,6 +394,10 @@ export class HistoryView extends CockpitView<Summary[]> {
   private observer: IntersectionObserver | undefined
   private more: AbortController | undefined
   private watching: Element | undefined
+  private overview: RepositoryOverviewEntry[] | undefined
+  /** The parameters of the list shown, which every further page passes again. */
+  private query: CountOptions = {}
+  private requested: string | undefined
 
   constructor() {
     super()
@@ -325,9 +410,13 @@ export class HistoryView extends CockpitView<Summary[]> {
     )
   }
 
-  protected override willUpdate(changed: PropertyValues<this>) {
-    // A changed filter reads again from the first page.
-    if (this.hasUpdated && changed.has('search')) {
+  protected override willUpdate() {
+    // A changed filter, scope or period reads again from the first page.
+    if (
+      this.hasUpdated &&
+      this.requested !== undefined &&
+      this.requested !== this.listKey()
+    ) {
       this.more?.abort()
       this.more = undefined
       this.loadingMore = false
@@ -360,17 +449,68 @@ export class HistoryView extends CockpitView<Summary[]> {
     super.disconnectedCallback()
   }
 
-  protected override async read(signal: AbortSignal, refresh: boolean) {
-    const page = await attestationPage(
-      { ...requestFilters(this.search ?? ''), limit: pageSize },
-      signal,
-    )
+  /** Everything of the address the list depends on. */
+  private listKey() {
+    const search = this.search ?? ''
+    const filters = requestFilters(search)
+    const params = new URLSearchParams(search)
+    // The default of mine that the address still lacks counts like the written one.
+    const mine =
+      params.get('mine') ?? (defaultMine(this.overview ?? []) ? '1' : '0')
+    return JSON.stringify([
+      filters,
+      periodOf(params.get('period')),
+      filters.repository ? null : [params.get('org'), mine, params.get('host')],
+    ])
+  }
+
+  protected override async read(
+    signal: AbortSignal,
+    refresh: boolean,
+  ): Promise<RunsRead> {
+    const search = this.search ?? ''
+    const params = new URLSearchParams(search)
+    const days = periodOf(params.get('period'))
+    this.requested = this.listKey()
+    const filters = requestFilters(search)
+    let selection: ReturnType<typeof runSelection> = { query: {} }
+    // The list of one repository takes no scope.
+    if (filters.repository === undefined) {
+      const { repositories } = await repositoryOverview(signal)
+      signal.throwIfAborted()
+      this.overview = repositories
+      applyDefaultScope(this, repositories)
+      this.requested = this.listKey()
+      selection = runSelection(
+        repositories,
+        effectiveScope(repositories),
+        params.get('host'),
+      )
+    }
+    const read = { key: this.requested, days, hosts: selection.hosts }
+    if (!selection.query) {
+      this.show([])
+      return { ...read, total: undefined }
+    }
+    const { from, to } = periodQuery('', days)
+    const query = { ...filters, ...selection.query, from, to }
+    const [page, { total }] = await Promise.all([
+      attestationPage({ ...query, limit: pageSize }, signal),
+      attestationCount(query, signal),
+    ])
+    signal.throwIfAborted()
+    this.query = query
     const known = new Set(this.loaded.map((summary) => summary.id))
     if (refresh && page.some((summary) => known.has(summary.id))) {
       // Pages already loaded below stay; only entries not yet loaded move to the top.
       this.loaded = [...withoutDuplicates(page, known), ...this.loaded]
-      return page
+    } else {
+      this.show(page)
     }
+    return { ...read, total }
+  }
+
+  private show(page: Summary[]) {
     this.more?.abort()
     this.more = undefined
     this.loadingMore = false
@@ -378,7 +518,6 @@ export class HistoryView extends CockpitView<Summary[]> {
     this.loaded = withoutDuplicates(page)
     this.ended = page.length < pageSize
     this.reloading = false
-    return page
   }
 
   protected override heading() {
@@ -394,19 +533,24 @@ export class HistoryView extends CockpitView<Summary[]> {
   }
   protected override readonly refreshable = true
 
-  protected override content(page?: Summary[]) {
+  protected override content(read?: RunsRead) {
     this.fields = historyFilters(this.loaded)
     const search = this.search ?? ''
     const [repository] = filterValues(
       readFilters(search, requestFields).chips,
       'repository',
     )
+    const current = read?.key === this.listKey() ? read : undefined
     return html`
+      ${this.controls(repository)}
+      ${current ? this.hostLinks(current) : nothing}
       ${
-        page === undefined
+        current?.total === undefined
           ? nothing
           : html`<p id="verdict" class="verdict">${runsVerdict({
               runs: this.loaded,
+              total: current.total,
+              days: current.days,
               ended: this.ended,
               filtered: isFiltered(withoutRepository(search)),
               repository,
@@ -416,13 +560,62 @@ export class HistoryView extends CockpitView<Summary[]> {
       ${ruleChip(search, this)}
       <pb-filter-bar label="Search and filter runs" .fields=${this.fields}
         .search=${search}></pb-filter-bar>
-      ${page === undefined ? nothing : this.history()}
+      ${read === undefined ? nothing : this.history(read)}
       <p class="muted">A <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf('Run')}`)}>run</a>
         is one reported execution of the rules for one commit at one checkpoint.
         Could not run counts the runs that ended in an error, which are not
         violations. The list stays newest first and loads older runs as you
-        scroll; its numbers count the runs loaded.</p>
+        scroll; the first number counts every run of the period and the others
+        the runs loaded.</p>
     `
+  }
+
+  private controls(repository: string | undefined) {
+    const overview = this.overview
+    const days = periodOf(new URLSearchParams(this.search ?? '').get('period'))
+    return html`<div class="controls">
+      ${
+        repository === undefined && overview
+          ? html`<pb-scope-switch .scope=${effectiveScope(overview)}
+              .organizations=${organizationsIn(overview)}></pb-scope-switch>`
+          : nothing
+      }
+      <pb-period-control .value=${days} @period-select=${this.choosePeriod}></pb-period-control>
+    </div>`
+  }
+
+  private readonly choosePeriod = (event: Event) => {
+    const params = new URLSearchParams(this.search ?? '')
+    const days = (event as CustomEvent<PeriodDays>).detail
+    if (days === defaultPeriod) {
+      params.delete('period')
+    } else {
+      params.set('period', String(days))
+    }
+    const rest = params.toString()
+    dispatchAddressChange(this, rest ? `?${rest}` : '')
+  }
+
+  private hostLinks({ hosts }: RunsRead) {
+    if (!hosts) {
+      return nothing
+    }
+    const params = new URLSearchParams(this.search ?? '')
+    const chosen = params.get('host')
+    const links = hosts.map((host) => {
+      params.set('host', host)
+      return { host, href: evidencePath('runs', params) }
+    })
+    let next = 0
+    return html`<p class="hosts">Runs are kept per host, and this organization has owners on
+      ${hostList.formatToParts(hosts).map(({ type, value }) => {
+        if (type !== 'element') {
+          return value
+        }
+        const { host, href } = links[next++] as (typeof links)[number]
+        return html`<a data-route href=${scoped(href)}
+          aria-current=${host === chosen ? 'true' : nothing}>${host}</a>`
+      })}.</p>`
   }
 
   protected override updated() {
@@ -479,7 +672,7 @@ export class HistoryView extends CockpitView<Summary[]> {
     try {
       const page = await attestationPage(
         {
-          ...requestFilters(this.search ?? ''),
+          ...this.query,
           before: last.id,
           limit: pageSize,
         },
@@ -506,13 +699,38 @@ export class HistoryView extends CockpitView<Summary[]> {
     void this.loadMore()
   }
 
-  private history() {
+  private empty({ total, hosts }: RunsRead) {
+    if (total === undefined && hosts) {
+      return nothing
+    }
+    const overview = this.overview
+    if (overview && !requestFilters(this.search ?? '').repository) {
+      const scope = effectiveScope(overview)
+      if (
+        overview.length > 0 &&
+        !overview.some((entry) => inScope(entry, scope))
+      ) {
+        return scopeEmptyState(
+          this,
+          scope,
+          organizationsIn(overview),
+          'No run has been reported yet.',
+        )
+      }
+    }
+    if (total === undefined) {
+      return html`<p class="muted">Nothing is recorded for this scope.</p>`
+    }
+    return isFiltered(this.search ?? '')
+      ? html`<pb-empty-state heading="No matching runs"
+          message="Try changing the filters or the period."></pb-empty-state>`
+      : html`<pb-empty-state heading="No runs"
+          message="No run was reported in this period."></pb-empty-state>`
+  }
+
+  private history(read: RunsRead) {
     if (this.loaded.length === 0) {
-      return isFiltered(this.search ?? '')
-        ? html`<pb-empty-state heading="No matching runs"
-          message="Try changing the filters."></pb-empty-state>`
-        : html`<pb-empty-state heading="No runs"
-          message="No runs have been reported yet."></pb-empty-state>`
+      return this.empty(read)
     }
 
     const rows = this.loaded.map((summary) => {

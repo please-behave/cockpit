@@ -145,6 +145,26 @@ export interface RuleRunFilter {
   rule_status?: string
 }
 
+export interface PageOptions extends RuleRunFilter {
+  before?: string
+  limit?: number
+  repository?: string
+  q?: string
+  sender?: readonly string[]
+  overall?: readonly string[]
+  execution_point?: readonly string[]
+  context?: readonly string[]
+  platform?: string
+  host?: string
+  owner?: string
+  mine?: string
+  from?: string
+  to?: string
+}
+
+/** The filters of the list: the count takes every one and no paging. */
+export type CountOptions = Omit<PageOptions, 'before' | 'limit'>
+
 export interface RuleFailures {
   /** The visible repositories in which the rule ran in the period. */
   repositories: number

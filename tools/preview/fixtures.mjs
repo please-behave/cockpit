@@ -47,6 +47,7 @@ import {
   unverifiedRepository,
 } from './fixtures/rule-sets.mjs'
 import {
+  attestationCount,
   attestations,
   busyCommitId,
   commitDetail,
@@ -181,12 +182,12 @@ function previewListResponse(pathname, searchParams) {
     return
   }
   if (preview === 'empty') {
-    return json(200, [])
+    return json(200, pathname === '/v1/attestations/count' ? { total: 0 } : [])
   }
   if (preview !== 'error') {
     return
   }
-  if (pathname === '/v1/attestations') {
+  if (pathname.startsWith('/v1/attestations')) {
     return expectedError(503, 'ledger_unavailable', 'Attestation list error')
   }
   const hidden = hiddenBlockReads[pathname]
@@ -264,7 +265,21 @@ const routes = new Map([
   ],
   [
     '/v1/attestations',
-    ({ searchParams }) => attestations(searchParams, runsOf(searchParams)),
+    ({ searchParams }) =>
+      attestations(
+        searchParams,
+        runsOf(searchParams),
+        repositoryOverview.repositories,
+      ),
+  ],
+  [
+    '/v1/attestations/count',
+    ({ searchParams }) =>
+      attestationCount(
+        searchParams,
+        runsOf(searchParams),
+        repositoryOverview.repositories,
+      ),
   ],
   [
     '/v1/releases/latest',

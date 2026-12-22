@@ -1,10 +1,11 @@
 import type {
+  CountOptions,
   ExemptionReport,
   HookCoverageReport,
   HookFrictionReport,
+  PageOptions,
   RuleEffectivenessReport,
   RuleFailures,
-  RuleRunFilter,
   RuleSetVersionsReport,
   StateChangesReport,
 } from './report-types'
@@ -706,21 +707,7 @@ export function completedRuleSets(
   return read('/v1/repositories/completed-rule-sets', signal)
 }
 
-export interface PageOptions extends RuleRunFilter {
-  before?: string
-  limit?: number
-  repository?: string
-  q?: string
-  sender?: readonly string[]
-  overall?: readonly string[]
-  execution_point?: readonly string[]
-  context?: readonly string[]
-}
-
-export function attestationPage(
-  options: PageOptions,
-  signal: AbortSignal,
-): Promise<Summary[]> {
+function readRuns<T>(path: string, options: PageOptions, signal: AbortSignal) {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(options)) {
     for (const item of [value ?? []].flat()) {
@@ -728,8 +715,14 @@ export function attestationPage(
     }
   }
   const suffix = query.size > 0 ? `?${query}` : ''
-  return read(`/v1/attestations${suffix}`, signal, 'invalid_query')
+  return read<T>(`/v1/attestations${path}${suffix}`, signal, 'invalid_query')
 }
+
+export const attestationPage = (options: PageOptions, signal: AbortSignal) =>
+  readRuns<Summary[]>('', options, signal)
+
+export const attestationCount = (options: CountOptions, signal: AbortSignal) =>
+  readRuns<{ total: number }>('/count', options, signal)
 
 const pageSize = 100
 
@@ -1055,6 +1048,8 @@ export interface PointInTimeReport {
 }
 
 export type {
+  CountOptions,
+  PageOptions,
   Exemption,
   ExemptionReport,
   HookCoverageReport,

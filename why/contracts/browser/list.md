@@ -13,6 +13,9 @@ are untrusted text.
 
 | Query parameter | Meaning |
 | --- | --- |
+| `platform`, `host`, `owner` | One owner by its platform, host and name, all three together. Only attestations of its repositories match. |
+| `mine` | `true`: only attestations of repositories where the viewer has at least push access. |
+| `from`, `to` | Days as `YYYY-MM-DD` in UTC, both or neither, at most 400 and `to` not after today. Only attestations received on these days match. |
 | `limit` | The greatest number of summaries to return, an integer from 1 to 200. The ledger defaults it to 100. |
 | `before` | A UUID. Only attestations with a smaller identifier are returned. Without it the page starts at the newest attestation. |
 | `repository` | A URL-encoded normalized repository identity. Only attestations with the exact stored identity match. Omit it to include all repositories. |
@@ -29,6 +32,9 @@ A repeatable parameter given more than once matches any of its values, and
 different parameters must all match. A rule parameter without the complete
 rule identity, or given more than once, is an invalid query. The ledger applies the filters before
 the page limit.
+
+[Attestation count](count.md) gives the number of attestations that match the
+same filters.
 
 Cockpit forwards the query to the ledger unchanged and does not validate it. A
 reader pages by passing the identifier of the last summary it received as

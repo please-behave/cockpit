@@ -6,7 +6,7 @@ import { scoped } from '../scope'
 export interface Preset {
   label: string
   href: string
-  /** Absent for a list that knows no totals, such as the paged run list. */
+  /** Absent for a list that knows no number per preset, such as the paged run list. */
   count?: number
   current: boolean
 }
