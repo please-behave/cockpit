@@ -12,8 +12,9 @@ import {
   omittedVolumeEntries,
   volumeSampleSize,
 } from './review-inventory.mjs'
-import { monitor } from './review-diagnostics.mjs'
+import { monitor, trackReads } from './review-diagnostics.mjs'
 import {
+  measureFrame,
   publishMeasurements,
   runMeasurements,
   selectCases,
@@ -1086,4 +1087,81 @@ test('reports the metrics that differ between two runs and the frames only one o
     { view: 'Added', ...frame, added: true },
     { view: 'Removed', ...frame, removed: true },
   ])
+})
+
+/** A frame of the sheet whose fixture reads wait until the test answers them. */
+function readingFrame() {
+  const answers: ((body: unknown) => void)[] = []
+  const view = {
+    fetch: () =>
+      new Promise<Response>((resolve) => {
+        answers.push((body) => resolve(Response.json(body)))
+      }),
+    requestAnimationFrame: (callback: () => void) => setTimeout(callback, 16),
+  }
+  trackReads(view)
+  const page = document.implementation.createHTMLDocument()
+  Object.defineProperties(page, {
+    URL: { value: 'http://preview.test/view' },
+    defaultView: { value: window },
+    fonts: { value: { ready: Promise.resolve() } },
+  })
+  return {
+    frame: { contentDocument: page, contentWindow: view },
+    page,
+    answers,
+    read: async () => (await view.fetch()).json(),
+  }
+}
+
+const delayedCase = { name: 'Delayed', root: 'main', selector: 'p' }
+
+// Verifies REQ-0035.
+test('measures a view with a delayed second read only after that read has rendered', async () => {
+  vi.useFakeTimers()
+  try {
+    const { frame, page, answers, read } = readingFrame()
+    const main = page.body.appendChild(page.createElement('main'))
+    const append = (text: string) => {
+      main.appendChild(page.createElement('p')).textContent = text
+    }
+    const view = async () => {
+      append(await read())
+      for (const text of await read()) {
+        append(text)
+      }
+    }
+    void view()
+    const measured = vi.fn()
+    void measureFrame(frame, delayedCase, 'light', false).then(measured)
+    answers[0]!('first')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(main.childElementCount).toBe(1)
+    expect(measured).not.toHaveBeenCalled()
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect')
+    answers[1]!(['second'])
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(measured).toHaveBeenCalledOnce()
+    expect(rects.mock.contexts).toContain(main.lastElementChild)
+  } finally {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  }
+})
+
+// Verifies REQ-0035.
+test('fails a frame whose read does not finish and names the case', async () => {
+  vi.useFakeTimers()
+  try {
+    const { frame, page, read } = readingFrame()
+    page.body.innerHTML = '<main><p>Loading…</p></main>'
+    void read()
+    const result = expect(
+      measureFrame(frame, delayedCase, 'light', false),
+    ).rejects.toThrow('Reads of Delayed did not finish')
+    await vi.advanceTimersByTimeAsync(16_000)
+    await result
+  } finally {
+    vi.useRealTimers()
+  }
 })

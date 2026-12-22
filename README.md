@@ -108,9 +108,12 @@ entries fit in the initial 900-pixel viewport, header and toolbar heights,
 how many rendered entries have wrapped text, how far the page itself scrolls
 sideways (Page overflow) and the largest sideways scroll of a region inside it,
 such as a wide table (Table scroll). Each view lists the entries
-it counts. The sheet measures a frame until two measurements two animation
-frames apart agree, so the numbers do not depend on how busy the browser is; a
-frame whose layout does not settle is listed as failed instead. The sheet
+it counts. The sheet measures a frame only after every read of its view has
+finished and rendered; a frame whose reads do not finish in time is listed as
+failed with the name of its case. It then measures until two measurements two
+animation frames apart agree, so the numbers do not depend on how busy the
+browser is; a frame whose layout does not settle is listed as failed instead.
+The sheet
 releases each measurement frame when it finishes. Keep the review tab in the
 foreground while it measures: a browser that backgrounds the tab renders no
 animation frames, and those frames fail.

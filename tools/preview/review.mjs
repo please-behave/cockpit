@@ -127,48 +127,68 @@ export function beforeDeadline(work, deadline, message) {
   return Promise.race([work, expired]).finally(() => clearTimeout(timer))
 }
 
-async function measureFrame(frame, reviewCase, theme, sample) {
+/**
+ * Measure the entries once every read of the view has finished and rendered; null while the view
+ * still reads or shows no entry. A read that starts while the layout settles discards the numbers.
+ */
+async function loadedMeasurement(frame, reviewCase, deadline) {
+  const document = frame.contentDocument
+  const reads = frame.contentWindow.reviewReads
+  const [root] = queryDeep(document, reviewCase.root)
+  const entries = () => queryDeep(root, reviewCase.selector)
+  if (reads.pending > 0 || !root || entries().length === 0) {
+    return null
+  }
+  const { started } = reads
+  await beforeDeadline(document.fonts.ready, deadline, 'Fonts did not load')
+  const metrics = await settledMeasurement(
+    () => measure(document, entries(), root),
+    () => twoAnimationFrames(frame.contentWindow),
+  )
+  return reads.pending === 0 && reads.started === started
+    ? { metrics, entries: entries() }
+    : null
+}
+
+export async function measureFrame(frame, reviewCase, theme, sample) {
   const document = frame.contentDocument
   if (!document || document.URL === 'about:blank') {
     throw new Error('Frame unavailable')
+  }
+  const reads = frame.contentWindow.reviewReads
+  if (!reads) {
+    throw new Error(`Reads of ${reviewCase.name} are not tracked`)
   }
   document.documentElement.dataset.theme = theme
 
   // The shell loads before some views finish their fixture requests and render their rows.
   const deadline = performance.now() + (reviewCase.heavy ? 90_000 : 15_000)
   while (performance.now() < deadline) {
-    const [root] = queryDeep(document, reviewCase.root)
-    if (root) {
-      const entries = queryDeep(root, reviewCase.selector)
-      if (entries.length > 0) {
-        await beforeDeadline(
-          document.fonts.ready,
-          deadline,
-          'Fonts did not load',
-        )
-        const metrics = await settledMeasurement(
-          () => measure(document, queryDeep(root, reviewCase.selector), root),
-          () => twoAnimationFrames(frame.contentWindow),
-        )
-        if (!sample) {
-          return { metrics }
-        }
-        // Allow size-dependent tooltips to render before probing.
-        await new Promise((resolve) => setTimeout(resolve, 50))
-        const omitted = reviewCase.heavy
-          ? omittedVolumeEntries(entries)
-          : undefined
-        const report = await beforeDeadline(
-          inventory(document, omitted),
-          deadline,
-          'Inventory did not finish',
-        )
-        return { metrics, report }
+    const loaded = await loadedMeasurement(frame, reviewCase, deadline)
+    if (loaded) {
+      const { metrics, entries } = loaded
+      if (!sample) {
+        return { metrics }
       }
+      // Allow size-dependent tooltips to render before probing.
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      const omitted = reviewCase.heavy
+        ? omittedVolumeEntries(entries)
+        : undefined
+      const report = await beforeDeadline(
+        inventory(document, omitted),
+        deadline,
+        'Inventory did not finish',
+      )
+      return { metrics, report }
     }
     await new Promise((resolve) => setTimeout(resolve, 50))
   }
-  throw new Error('Fixture entries did not render')
+  throw new Error(
+    reads.pending > 0
+      ? `Reads of ${reviewCase.name} did not finish`
+      : `Fixture entries of ${reviewCase.name} did not render`,
+  )
 }
 
 function addCase(reviewCase, index, measured, sheet) {

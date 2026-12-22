@@ -4,7 +4,10 @@ area: preview
 description: >-
   The fixture review sheet measures the rendered entries at 1440, 1024, 640 and
   320 CSS pixels in light and dark themes, with a viewport height of 900 CSS
-  pixels. During measurement it reports the completed count as each frame
+  pixels. A frame is measured only after every read of its view has finished and
+  the result has rendered. A frame whose reads do not finish in time is listed
+  as failed with a message naming its case and is never measured in its loading
+  state. During measurement it reports the completed count as each frame
   finishes, which frames are running, and elapsed time for the running batch.
   The consistency inventory samples both themes at 1440 and 320 CSS pixels.
   Each volume fixture contributes only its 320-pixel light frame, with at most

@@ -1,3 +1,30 @@
+/**
+ * Count the reads of a fixture on its window, so the sheet can wait for them. A read is pending until
+ * its response has arrived and, when the app parses it, until the body is parsed.
+ */
+export function trackReads(view) {
+  const reads = { started: 0, pending: 0 }
+  const originalFetch = view.fetch
+  const track = async (work) => {
+    reads.pending += 1
+    try {
+      return await work()
+    } finally {
+      reads.pending -= 1
+    }
+  }
+  view.fetch = (...args) => {
+    reads.started += 1
+    return track(async () => {
+      const response = await originalFetch.apply(view, args)
+      const json = response.json.bind(response)
+      response.json = () => track(json)
+      return response
+    })
+  }
+  view.reviewReads = reads
+}
+
 /** Observe the messages a fixture can expose to the sheet before its app starts. */
 export function monitor(view, report) {
   const originalFetch = view.fetch
@@ -58,6 +85,7 @@ export function monitor(view, report) {
 if (window.frameElement && new URL(import.meta.url).searchParams.has('frame')) {
   const frame = window.frameElement
   document.documentElement.setAttribute('data-review-frame', '')
+  trackReads(window)
   monitor(window, (message, expected) => {
     frame.dispatchEvent(
       new CustomEvent('review-message', { detail: { message, expected } }),
