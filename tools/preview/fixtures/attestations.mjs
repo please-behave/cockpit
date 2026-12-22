@@ -583,6 +583,36 @@ export const busyCommitId = sha('8')
 export const crowdedReleaseRepository = 'github.com/acme/crowded-release'
 export const crowdedCommitId = sha('7')
 
+// Runs before the push and in CI that disagree about some rules, and two runs before the commit.
+export const matrixCommitId = sha('6')
+
+const [licensePassed, secretsPassed, designPassed] = verifiedResults
+const docsPassed = mixedResults[3]
+
+const matrixRuns = [
+  [
+    ['check'],
+    'FAIL',
+    [
+      licensePassed,
+      { ...secretsPassed, status: 'FAIL' },
+      designPassed,
+      docsPassed,
+      mismatchedResult,
+    ],
+  ],
+  [['pre-push'], 'FAIL', [{ ...licensePassed, status: 'FAIL' }, secretsPassed]],
+  [['pre-commit'], 'PASS', [licensePassed, secretsPassed, mismatchedResult]],
+  [['pre-commit'], 'FAIL', [{ ...licensePassed, status: 'FAIL' }]],
+].map(([points, overall, results]) => ({
+  repository: commitRepository,
+  commit: matrixCommitId,
+  points,
+  overall,
+  results,
+  ...(points[0] !== 'check' && { sender: 'MacBook' }),
+}))
+
 const commitRuns = [
   {
     repository: 'github.com/acme/return-navigation',
@@ -630,6 +660,7 @@ const commitRuns = [
     overall: 'FAIL',
     results: [{ ...verifiedResults[0], status: 'FAIL' }],
   },
+  ...matrixRuns,
 ].map((entry, index) => {
   const attestation = summarize(
     entry,

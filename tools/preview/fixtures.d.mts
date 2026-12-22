@@ -138,6 +138,7 @@ export const reviewTargets: {
   commitDelivered: string
   commitLocalOnly: string
   commitBusy: string
+  commitMatrix: string
   release: string
   releaseFilters: string
   releasesNoMatch: string

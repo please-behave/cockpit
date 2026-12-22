@@ -26,6 +26,7 @@ files:
   - frontend/src/views/cockpit-view.ts
   - frontend/src/views/attestation-results.ts
   - frontend/src/views/commit-pushes.ts
+  - frontend/src/views/commit-matrix.ts
   - frontend/src/views/commit.ts
   - frontend/src/views/detail.ts
   - frontend/src/views/evidence-address.ts

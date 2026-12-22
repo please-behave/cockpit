@@ -150,7 +150,7 @@ function pointRow(summary: PointSummary) {
   }
 }
 
-function lifecycleRank(point: string | undefined) {
+export function lifecycleRank(point: string | undefined) {
   if (point === undefined) {
     return lifecycle.length + 1
   }

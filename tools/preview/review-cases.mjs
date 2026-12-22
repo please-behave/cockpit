@@ -486,6 +486,13 @@ const cases = [
     'The newest 100 runs of a commit with more runs',
   ],
   [
+    'Commit detail (matrix)',
+    `${reviewTargets.commitMatrix.slice(3)}&results=matrix`,
+    'pb-commit',
+    tableRows,
+    'Results as a matrix of rules by checkpoint: a rule that failed before the push and passed in CI, one the other way round, rules only CI reported, an unverified result and a checkpoint with two runs',
+  ],
+  [
     'Releases',
     '/evidence?tab=releases',
     'pb-releases',

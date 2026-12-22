@@ -17,9 +17,11 @@ import '../components/pb-data-table'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-fact-strip'
 import '../components/pb-icon'
+import '../components/pb-option-group'
 import { outcomeLabel } from '../components/pb-status-pill'
 import '../components/pb-status-pill'
 import '../components/pb-time'
+import type { FilterChange } from '../components/filter-state'
 import {
   repositoryReference,
   repositoryReferenceStyles,
@@ -28,6 +30,7 @@ import { counted } from '../line-breaks'
 import { reportedExecutionPoint, reportedSender } from '../reported-attestation'
 import { scoped } from '../scope'
 import { CockpitView } from './cockpit-view'
+import { matrixColumns, matrixRows } from './commit-matrix'
 import { commitPushes } from './commit-pushes'
 import { runPath } from './evidence-address'
 import { ciCheckpoint, repositoryCrumbs, targetNames } from './evidence-page'
@@ -50,6 +53,11 @@ interface CommitEvidence {
   /** Absent when the releases or deployments of the repository could not be read. */
   delivery: Delivery | undefined
 }
+
+const resultViews = [
+  { value: 'run', label: 'By run' },
+  { value: 'matrix', label: 'By rule and checkpoint' },
+]
 
 type RunRow = DataTableRow & { run: CommitAttestation }
 
@@ -172,6 +180,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
   static override properties = {
     repository: { attribute: false },
     commit: { attribute: false },
+    matrix: { attribute: false },
   }
 
   static override styles = [
@@ -181,6 +190,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
     css`
       @layer components {
         :host { overflow-wrap: anywhere; }
+        pb-option-group { margin-block-end: var(--space-3); }
         .push h3 { margin-block-end: 0; }
         .push :is(ol, ul) { margin-block-start: var(--space-1); }
       }
@@ -189,6 +199,32 @@ export class CommitView extends CockpitView<CommitEvidence> {
 
   declare repository: string
   declare commit: string
+  /** Shows the results as a rule by checkpoint matrix instead of per run. */
+  declare matrix: boolean
+
+  constructor() {
+    super()
+    this.matrix = false
+    this.addEventListener('option-select', (event) =>
+      this.chooseResults((event as CustomEvent<string>).detail),
+    )
+  }
+
+  private chooseResults(view: string) {
+    const search = new URLSearchParams(window.location.search)
+    if (view === 'matrix') {
+      search.set('results', view)
+    } else {
+      search.delete('results')
+    }
+    this.dispatchEvent(
+      new CustomEvent<FilterChange>('filter-change', {
+        detail: { search: `?${search}`, history: 'push' },
+        bubbles: true,
+        composed: true,
+      }),
+    )
+  }
 
   protected override async read(signal: AbortSignal) {
     const [runs, pushes, delivery] = await Promise.all([
@@ -267,6 +303,22 @@ export class CommitView extends CockpitView<CommitEvidence> {
   }
 
   private results(runs: CommitAttestation[]) {
+    const reported = runs.some(({ results }) => results.length > 0)
+    return html`
+      <section aria-labelledby="results">
+        <h2 id="results">Results</h2>
+        ${
+          reported
+            ? html`<pb-option-group label="Show" .options=${resultViews}
+                .value=${this.matrix ? 'matrix' : 'run'}></pb-option-group>
+              ${this.matrix ? this.byRule(runs) : this.byRun(runs)}`
+            : html`<p>The runs of this commit report no rule results.</p>`
+        }
+      </section>
+    `
+  }
+
+  private byRun(runs: CommitAttestation[]) {
     const groups = runs
       .filter(({ results }) => results.length > 0)
       .map((run) => ({
@@ -276,16 +328,15 @@ export class CommitView extends CockpitView<CommitEvidence> {
         }`,
         rows: run.results.map(runResultRow),
       }))
+    return html`<pb-data-table label="Results" name="commit-results" hide-caption
+      .columns=${runResultColumns} row-header-column="0" .groups=${groups}></pb-data-table>`
+  }
+
+  private byRule(runs: CommitAttestation[]) {
     return html`
-      <section aria-labelledby="results">
-        <h2 id="results">Results</h2>
-        ${
-          groups.length > 0
-            ? html`<pb-data-table label="Results" name="commit-results" hide-caption
-                .columns=${runResultColumns} row-header-column="0" .groups=${groups}></pb-data-table>`
-            : html`<p>The runs of this commit report no rule results.</p>`
-        }
-      </section>
+      <pb-data-table label="Results by rule and checkpoint" name="commit-matrix" hide-caption
+        .columns=${matrixColumns(runs)} row-header-column="0" .rows=${matrixRows(runs)}></pb-data-table>
+      <p class="muted">A cell shows the newest run at that checkpoint that reported the rule. Not reported means that no run at that checkpoint held a result of it, not that the rule was skipped.</p>
     `
   }
 

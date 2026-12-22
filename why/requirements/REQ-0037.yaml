@@ -27,6 +27,28 @@ description: >-
   passed nor passed with a warning, and Reported by. Results: every result
   of every run, grouped by run, in the columns and words of REQ-0010, so
   unverified results can be found on this page.
+  A choice "Show" in Results offers this list, "By run", which is the
+  default, and "By rule and checkpoint". The parameter results of the address
+  is matrix for the second and absent for the first; any other value counts as
+  absent. Choosing writes the address with a history entry and reads nothing
+  again. Without results, the section says so and offers no choice.
+  By rule and checkpoint: one table of REQ-0018 with a row per rule and a
+  column per checkpoint that a run of the commit reported, in the order
+  pre-commit, pre-push, CI, then the others by name, then "No checkpoint" for
+  runs without one; a run at several checkpoints counts for each. Results with
+  the same rule source, path, ID and version are one row, a result without
+  rule metadata is its own row by its result ID, and the first column names
+  the rule as the list does. A cell shows the result of the newest run at the
+  checkpoint that reports the rule, in the words and symbols of REQ-0016 and
+  linked to that run (a result that did not pass, when the run reports the
+  rule more than once), "Unverified" with its reason under REQ-0024, and "of
+  N runs" when more than one run there reports the rule; without such a run it
+  reads "Not reported". Rows with a result that neither passed nor passed with
+  a warning come first, then by rule name, and every column sorts. A sentence
+  under the table says: "A cell shows the newest run at that checkpoint that
+  reported the rule. Not reported means that no run at that checkpoint held a
+  result of it, not that the rule was skipped." The limit of 100 runs stated
+  by the verdict applies to both views.
   When results are unverified, a sentence above "Results" counts every
   unverified result of the commit's runs, as this read carries no Rule Set
   bindings: "N results are unverified. An unverified result of a required Rule

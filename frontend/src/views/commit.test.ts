@@ -9,6 +9,7 @@ import type {
 } from '../api/client'
 import type { Crumb } from '../components/pb-breadcrumb'
 import { CockpitApp } from '../components/app'
+import type { OptionGroup } from '../components/pb-option-group'
 import type { StatusPill } from '../components/pb-status-pill'
 import { verificationExplanations } from '../components/value-explanations'
 import { repositoryPath } from './router'
@@ -566,4 +567,203 @@ test('says nothing about unverified results when every result is verified', asyn
     }),
   ])
   expect(root.querySelector('.unverified, .advice')).toBeNull()
+})
+
+const matrixPath = `${reviewTargets.commitMatrix.slice(3)}&results=matrix`
+const matrixRunsRead = respond(reviewTargets.commitMatrix)!
+  .body as CommitAttestation[]
+
+async function matrixTable(root: ShadowRoot) {
+  const table = root.querySelector<
+    HTMLElement & { updateComplete: Promise<unknown> }
+  >('#results ~ pb-data-table')!
+  await table.updateComplete
+  return table.shadowRoot!
+}
+
+const headings = (table: ShadowRoot) =>
+  [...table.querySelectorAll('thead th')].map(textOf)
+
+const plain = (element: Element | null) =>
+  textOf(element)!.replaceAll('\u00a0', ' ')
+
+/** Each row with what its cells say per checkpoint column. */
+function matrix(table: ShadowRoot) {
+  const columns = headings(table).slice(1)
+  return [...table.querySelectorAll('tbody tr')].map((row) => ({
+    rule: plain(row.querySelector('th')),
+    cells: Object.fromEntries(
+      [...row.querySelectorAll('td')].map((cell, index) => {
+        const entry = {
+          text: plain(cell),
+          status: cell.querySelector<StatusPill>('a > pb-status-pill')?.status,
+          href: cell.querySelector('a')?.getAttribute('href'),
+          unverified: cell.querySelector<StatusPill>(
+            'pb-tooltip > pb-status-pill',
+          )?.status,
+        }
+        return [columns[index]!, entry] as const
+      }),
+    ),
+  }))
+}
+
+// @verifies REQ-0037.
+test('lists the results by run unless the address asks for the matrix', async () => {
+  const page = reviewTargets.commitMatrix.slice(3)
+  for (const address of [page, `${page}&results=other`]) {
+    const { root } = await open(address)
+    expect(headings(await matrixTable(root))[1]).toBe('Kind')
+    expect(root.querySelector<OptionGroup>('pb-option-group')!.value).toBe(
+      'run',
+    )
+  }
+})
+
+// @verifies REQ-0037.
+test('writes the choice to the address with a history entry and reads nothing again', async () => {
+  const { root, fetch } = await open(reviewTargets.commitMatrix.slice(3))
+  const reads = fetch.mock.calls.length
+  const entries = window.history.length
+  const group = root.querySelector<OptionGroup>('pb-option-group')!
+  await group.updateComplete
+  const [byRun, byRule] = group.shadowRoot!.querySelectorAll('button')
+  byRule!.click()
+  await vi.waitFor(async () =>
+    expect(headings(await matrixTable(root))[1]).toBe('pre-commit'),
+  )
+  expect(new URLSearchParams(window.location.search).get('results')).toBe(
+    'matrix',
+  )
+  expect(window.history.length).toBe(entries + 1)
+  byRun!.click()
+  await vi.waitFor(async () =>
+    expect(headings(await matrixTable(root))[1]).toBe('Kind'),
+  )
+  expect(new URLSearchParams(window.location.search).has('results')).toBe(false)
+  expect(fetch.mock.calls).toHaveLength(reads)
+})
+
+// @verifies REQ-0037.
+test('shows a column per reported checkpoint in the order of the repository page', async () => {
+  const first = matrixRunsRead[0]!
+  const data = ['deploy', 'check', 'build', 'pre-push', 'pre-commit'].map(
+    (point) => ({ ...first, id: point, execution_points: [point] }),
+  )
+  const { root } = await open(matrixPath, [
+    { ...first, id: 'none', execution_points: [] },
+    ...data,
+  ])
+  expect(headings(await matrixTable(root))).toEqual([
+    'Rule',
+    'pre-commit',
+    'pre-push',
+    'CI',
+    'build',
+    'deploy',
+    'No checkpoint',
+  ])
+})
+
+// @verifies REQ-0016, REQ-0024, REQ-0037.
+test('shows in each cell the newest run at the checkpoint that reports the rule', async () => {
+  const { root } = await open(matrixPath)
+  const rows = matrix(await matrixTable(root))
+  const [ci, prePush, preCommit] = matrixRunsRead
+  const row = (name: string) =>
+    rows.find(({ rule }) => rule.startsWith(name))!.cells
+  const license = row('License file present · 2.0')
+  expect(license['pre-push']).toMatchObject({
+    status: 'FAIL',
+    href: `/runs/${prePush!.id}`,
+  })
+  expect(license.CI).toMatchObject({ status: 'PASS', href: `/runs/${ci!.id}` })
+  // The newer of the two runs before the commit counts.
+  expect(license['pre-commit']).toMatchObject({
+    status: 'PASS',
+    href: `/runs/${preCommit!.id}`,
+    text: expect.stringContaining('of 2 runs'),
+  })
+  const design = row('Design review')
+  expect(design['pre-commit']!.text).toBe('Not reported')
+  expect(design['pre-push']!.text).toBe('Not reported')
+  expect(design.CI!.status).toBe('PASS')
+  expect(row('License file present (older) · 1.0').CI!.unverified).toBe(
+    'Unverified',
+  )
+  expect(license.CI!.unverified).toBeUndefined()
+})
+
+// @verifies REQ-0037.
+test('puts the rules with a result that did not pass first, then orders by name', async () => {
+  const { root } = await open(matrixPath)
+  const rows = matrix(await matrixTable(root))
+  const failing = rows.map(({ cells }) =>
+    Object.values(cells).some(({ status }) => status === 'FAIL'),
+  )
+  expect(failing).toEqual([...failing].sort((a, b) => Number(b) - Number(a)))
+  expect(failing.filter(Boolean)).toHaveLength(2)
+  for (const group of [true, false]) {
+    const names = rows
+      .filter((_, index) => failing[index] === group)
+      .map(({ rule }) => rule)
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
+  }
+})
+
+// @verifies REQ-0037.
+test('keeps a row per rule identity, and per result ID without rule metadata', async () => {
+  const first = matrixRunsRead[0]!
+  const license = first.results[0]!
+  const bare = {
+    id: 'bare',
+    kind: 'integrity' as const,
+    status: 'PASS' as const,
+    verification: { status: 'verified' as const },
+  }
+  const { root } = await open(matrixPath, [
+    { ...first, id: 'a', results: [license, bare] },
+    {
+      ...first,
+      id: 'b',
+      results: [
+        { ...license, id: 'renamed', status: 'FAIL' },
+        { ...license, rule: { ...license.rule!, version: '9.0' } },
+        bare,
+      ],
+    },
+  ])
+  const rows = matrix(await matrixTable(root))
+  expect(rows).toHaveLength(3)
+  expect(rows.map(({ rule }) => rule)).toContain('bare')
+})
+
+// @verifies REQ-0037.
+test('reads nothing again for a choice after returning from a run', async () => {
+  const { root, shell, fetch } = await open(reviewTargets.commitMatrix.slice(3))
+  const app = document.body.firstElementChild!.shadowRoot!
+  const table = await matrixTable(root)
+  table.querySelector('tbody pb-time')!.shadowRoot!.querySelector('a')!.click()
+  await vi.waitFor(() =>
+    expect(app.querySelector('pb-attestation')).not.toBeNull(),
+  )
+  window.history.back()
+  await vi.waitFor(() =>
+    expect(app.querySelector('pb-commit')?.shadowRoot).toBe(root),
+  )
+  expect(shell.isConnected).toBe(true)
+  const reads = fetch.mock.calls.length
+  const group = root.querySelector<OptionGroup>('pb-option-group')!
+  const [byRun, byRule] = group.shadowRoot!.querySelectorAll('button')
+  for (const [button, second] of [
+    [byRule!, 'pre-commit'],
+    [byRun!, 'Kind'],
+  ] as const) {
+    button.click()
+    await vi.waitFor(async () =>
+      expect(headings(await matrixTable(root))[1]).toBe(second),
+    )
+    expect(app.querySelector('pb-commit')?.shadowRoot).toBe(root)
+  }
+  expect(fetch.mock.calls).toHaveLength(reads)
 })

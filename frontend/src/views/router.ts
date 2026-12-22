@@ -79,7 +79,7 @@ export type Route =
       version: string
     }
   | { view: 'detail'; id: string }
-  | { view: 'commit'; repository: string; commit: string }
+  | { view: 'commit'; repository: string; commit: string; matrix?: true }
   | { view: 'rules'; search: string }
   | { view: 'rule'; search: string; version: string | null; query: string }
   | {
@@ -388,8 +388,13 @@ function parameterRoute(path: string, search: string): Route | undefined {
     return { view: 'glossary' }
   }
   if (path === routePatterns.commit) {
-    const values = exactParameters(search, ['repository', 'commit'])
-    return values ? { view: 'commit', ...values } : undefined
+    const params = new URLSearchParams(search)
+    const matrix = params.get('results') === 'matrix' || undefined
+    params.delete('results')
+    const values = exactParameters(params.toString(), ['repository', 'commit'])
+    return values
+      ? { view: 'commit', ...values, ...(matrix && { matrix }) }
+      : undefined
   }
   return undefined
 }

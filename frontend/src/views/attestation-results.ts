@@ -10,7 +10,7 @@ import { scoped } from '../scope'
 export type Result = CommitAttestation['results'][number]
 export type ResultRow = DataTableRow & { result: Result }
 
-function hasRegisteredVersion(result: Result) {
+export function hasRegisteredVersion(result: Result) {
   return (
     Boolean(result.rule?.version) &&
     !(

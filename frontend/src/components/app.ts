@@ -2,7 +2,7 @@ import { html, LitElement, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { addressChanged, type ScopeChange } from '../scope'
 import { type Route, Router, routeFor } from '../views/router'
-import '../views/commit'
+import { CommitView } from '../views/commit'
 import '../views/overview'
 import '../views/local-checks'
 import '../views/detail'
@@ -32,6 +32,20 @@ interface KeptView {
   path: string
   view: Element
   scroll: number
+}
+
+/** A restored commit view stays for another results view of its commit; a new one would read again. */
+function keptCommit(view: CommitView, path: string) {
+  const route = routeFor(path)
+  if (
+    route.view !== 'commit' ||
+    route.repository !== view.repository ||
+    route.commit !== view.commit
+  ) {
+    return
+  }
+  view.matrix = route.matrix ?? false
+  return view
 }
 
 export class CockpitApp extends LitElement {
@@ -82,11 +96,14 @@ export class CockpitApp extends LitElement {
 
   /** Back or Forward to an entry with a kept view shows that view again, at the scroll position it had. */
   private restore(path: string, entry: string, traversal: boolean) {
+    const shown = this.restored
     this.restored = undefined
     const kept = traversal ? this.kept.get(entry) : undefined
     if (kept?.path === path && kept.view !== this.shownView()) {
       this.restored = kept.view
       this.restoredScroll = kept.scroll
+    } else if (shown instanceof CommitView) {
+      this.restored = keptCommit(shown, path)
     }
   }
 
@@ -140,7 +157,8 @@ export class CockpitApp extends LitElement {
         return html`<pb-repository .organization=${route.organization} .name=${route.name}
             .host=${route.host} .period=${route.period ?? defaultPeriod} .on=${route.on}></pb-repository>`
       case 'commit':
-        return html`<pb-commit .repository=${route.repository} .commit=${route.commit}></pb-commit>`
+        return html`<pb-commit .repository=${route.repository} .commit=${route.commit}
+          .matrix=${route.matrix ?? false}></pb-commit>`
       case 'release':
         return html`<pb-release .organization=${route.organization} .name=${route.name}
           .host=${route.host} .version=${route.version}></pb-release>`
@@ -193,6 +211,9 @@ export class CockpitApp extends LitElement {
         route.host ?? null,
         route.on ?? null,
       ])
+    } else if (route.view === 'commit') {
+      // The choice of the results view shows the runs already read.
+      key = JSON.stringify([route.view, route.repository, route.commit])
     } else if (
       route.view === 'overview' ||
       route.view === 'local-checks' ||
