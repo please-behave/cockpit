@@ -1,6 +1,8 @@
 // A deterministic large-volume scenario. The same options always produce the same data.
 // It is generated in memory on the first request and never written to disk.
-const baseTime = Date.parse('2026-11-23T12:00:00Z')
+import { runsUpTo } from './fixtures/base.mjs'
+
+const baseTime = runsUpTo
 const minute = 60_000
 const spanSeconds = 28 * 24 * 3600
 const ruleSource = 'github.com/please-behave/rules'

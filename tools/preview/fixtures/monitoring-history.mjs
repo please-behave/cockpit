@@ -1,10 +1,9 @@
-import { code, json, markup } from './base.mjs'
+import { code, json, markup, now } from './base.mjs'
 import { releaseRepository } from './releases.mjs'
 
 export const pagedHistoryRepository = 'github.com/acme/policy-lenient'
 
 const day = 86_400_000
-const now = Date.now()
 
 const event = (id, daysAgo, mode, note, actorName = 'Ada Lovelace') => ({
   id: String(id),

@@ -1,4 +1,12 @@
-import { compare, longName, longOwner, ruleSource, sha, uuid } from './base.mjs'
+import {
+  compare,
+  longName,
+  longOwner,
+  now,
+  ruleSource,
+  sha,
+  uuid,
+} from './base.mjs'
 import {
   currentDeployments,
   latestReleases,
@@ -7,11 +15,9 @@ import {
 import { latest, total } from './attestations.mjs'
 import { completedRuleSets, unverifiedRepository } from './rule-sets.mjs'
 
-const overviewNow = Date.now()
+const syncTime = new Date(now - 5 * 60_000).toISOString()
 
-const syncTime = new Date(overviewNow - 5 * 60_000).toISOString()
-
-const oldestSync = new Date(overviewNow - 25 * 60_000).toISOString()
+const oldestSync = new Date(now - 25 * 60_000).toISOString()
 
 export const archivedRepository = 'github.com/acme/archived'
 
@@ -75,7 +81,7 @@ export const viewerPermission = (repository) =>
   repository in viewerPermissions ? viewerPermissions[repository] : 'admin'
 
 export const daysAhead = (days) =>
-  new Date(overviewNow + days * 86_400_000).toISOString().slice(0, 10)
+  new Date(now + days * 86_400_000).toISOString().slice(0, 10)
 
 export const daysAgo = (days) => daysAhead(-days)
 
@@ -281,7 +287,7 @@ export const repositoryFixtures = [
 
 function heartbeatSync(repository, managed, state) {
   if (repository.endsWith('/stale-sync')) {
-    return new Date(overviewNow - 2 * 86_400_000).toISOString()
+    return new Date(now - 2 * 86_400_000).toISOString()
   }
   if (
     repository.endsWith('/never-synced') ||
@@ -337,7 +343,7 @@ function monitoringFields(repository) {
     monitoring_set_by: setting.actor ?? '1001',
     monitoring_set_by_name: setting.actorName ?? 'Ada Lovelace',
     monitoring_set_at: new Date(
-      overviewNow - (setting.daysAgo ?? 3) * 86_400_000,
+      now - (setting.daysAgo ?? 3) * 86_400_000,
     ).toISOString(),
   }
 }
@@ -349,7 +355,7 @@ function reportedCheck(report, overall, index, minutesWaiting) {
     overall,
     received_at:
       report?.received_at ??
-      new Date(overviewNow - (minutesWaiting + 15) * 60_000).toISOString(),
+      new Date(now - (minutesWaiting + 15) * 60_000).toISOString(),
   }
 }
 
@@ -358,9 +364,7 @@ export function repositoryEntry([repository, state, overall, step], index) {
   const heartbeatCompletedAt = heartbeatSync(repository, managed, state)
   const waiting = state === 'pending' || state === 'overdue'
   const minutesWaiting = waitingMinutesFor(state, step)
-  const observedAt = new Date(
-    overviewNow - minutesWaiting * 60_000,
-  ).toISOString()
+  const observedAt = new Date(now - minutesWaiting * 60_000).toISOString()
   const report = latest.find(
     (summary) =>
       summary.repository === repository &&
@@ -431,7 +435,7 @@ export function repositoryEntry([repository, state, overall, step], index) {
 // Since when the status holds: a date for the failing repository of the main review case, none where
 // the ledger's history starts later. Other entries carry no field.
 const statusSince = {
-  [releaseRepository]: new Date(overviewNow - 3 * 86_400_000).toISOString(),
+  [releaseRepository]: new Date(now - 3 * 86_400_000).toISOString(),
   'github.com/acme/no-records': null,
 }
 
@@ -440,7 +444,7 @@ export const withoutPolicyFinding = (entry) =>
 
 export const repositoryOverview = {
   heartbeat: {
-    completed_at: new Date(overviewNow - 2 * 86_400_000).toISOString(),
+    completed_at: new Date(now - 2 * 86_400_000).toISOString(),
     stale: true,
   },
   repositories: repositoryFixtures

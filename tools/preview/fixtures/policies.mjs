@@ -1,4 +1,4 @@
-import { code, json, ruleSource, sha } from './base.mjs'
+import { code, json, now, ruleSource, sha } from './base.mjs'
 import { releaseRepository } from './releases.mjs'
 import { unverifiedMembers, unverifiedRepository } from './rule-sets.mjs'
 import {
@@ -205,8 +205,7 @@ const requiredPolicy = (ref = policySource.ref) => ({
   ...policyRegistration,
 })
 
-const isoDaysAgo = (days) =>
-  new Date(Date.now() - days * 86_400_000).toISOString()
+const isoDaysAgo = (days) => new Date(now - days * 86_400_000).toISOString()
 
 const requiredSet = (id, rest) => ({
   set: { source: ruleSource, path: `sets/${id}`, id },
@@ -724,7 +723,7 @@ function policiesAsOfResponse(events, searchParams) {
   if (
     !(owner && searchParams.get('host') && searchParams.get('platform')) ||
     !isCalendarDay(day) ||
-    day > new Date().toISOString().slice(0, 10)
+    day > new Date(now).toISOString().slice(0, 10)
   ) {
     return code(400, 'invalid_query')
   }
@@ -830,7 +829,7 @@ function policyChangeResponse(events, pathname, body) {
       policy,
       actor: '42',
       actor_name: 'Preview Administrator',
-      occurred_at: new Date().toISOString(),
+      occurred_at: new Date(now).toISOString(),
     })
   }
   return json(204, null)

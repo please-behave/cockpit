@@ -9,7 +9,7 @@ import {
   longOwner,
   markup,
   matchesFilters,
-  now,
+  runsUpTo,
   sha,
   uuid,
   uuidPattern,
@@ -320,7 +320,7 @@ for (let number = total; number >= 1; number -= 1) {
   const summary = summarize(
     entry,
     uuid(number),
-    now - entry.minutesAgo * 60_000,
+    runsUpTo - entry.minutesAgo * 60_000,
   )
   // Exercise precision beyond milliseconds in the exact timestamp tooltip.
   if (number === total) {
@@ -364,7 +364,7 @@ pointRuns.forEach(([points, overall, minutesAgo, reported], index) => {
   }
   // Below every generated identifier, in the same newest-first order.
   const id = `00000000-0000-4000-7fff-${(4095 - index).toString(16).padStart(12, '0')}`
-  const summary = summarize(entry, id, now - minutesAgo * 60_000)
+  const summary = summarize(entry, id, runsUpTo - minutesAgo * 60_000)
   history.push(summary)
   details.set(id, detailOf(summary, entry.results))
 })
@@ -383,7 +383,7 @@ export const hookOnlyRuns = [
       sender: 'MacBook',
     },
     '00000000-0000-4000-7ffe-000000000001',
-    now - 90 * 60_000,
+    runsUpTo - 90 * 60_000,
   ),
 ]
 
@@ -447,7 +447,7 @@ const directCommitEntry = {
 const directCommitAttestation = summarize(
   directCommitEntry,
   uuid(total + 1),
-  now,
+  runsUpTo,
 )
 
 details.set(
@@ -482,7 +482,7 @@ const verificationCommitEntry = {
 const verificationCommitAttestation = summarize(
   verificationCommitEntry,
   uuid(total + 2),
-  now,
+  runsUpTo,
 )
 
 details.set(
@@ -526,7 +526,7 @@ const [unverifiedRun, unverifiedLocalRun] = [
     overall: 'PASS',
     results,
   }
-  const run = summarize(entry, uuid(total + 3 + index), now)
+  const run = summarize(entry, uuid(total + 3 + index), runsUpTo)
   details.set(run.id, detailOf(run, results))
   return run
 })
@@ -549,7 +549,7 @@ const pushTipEntry = {
   results: verifiedResults,
 }
 
-const pushTipAttestation = summarize(pushTipEntry, uuid(10_001), now)
+const pushTipAttestation = summarize(pushTipEntry, uuid(10_001), runsUpTo)
 
 const prePushEntry = {
   repository: commitRepository,
@@ -563,7 +563,7 @@ const prePushEntry = {
 const prePushAttestation = summarize(
   prePushEntry,
   uuid(10_002),
-  now - 60 * 60 * 1000,
+  runsUpTo - 60 * 60 * 1000,
 )
 
 for (const [attestation, entry] of [
@@ -665,7 +665,7 @@ const commitRuns = [
   const attestation = summarize(
     entry,
     uuid(10_100 + index),
-    now - (index + 1) * 60_000,
+    runsUpTo - (index + 1) * 60_000,
   )
   details.set(attestation.id, detailOf(attestation, entry.results))
   return attestation
@@ -714,7 +714,7 @@ export function evidenceRun(release) {
 
 const pushRecords = [
   {
-    received_at: new Date(now - 60 * 60 * 1000).toISOString(),
+    received_at: new Date(runsUpTo - 60 * 60 * 1000).toISOString(),
     sender: 'MacBook',
     truncated: false,
     pre_push: {
@@ -753,7 +753,7 @@ const pushRecords = [
     ],
   },
   {
-    received_at: new Date(now - 26 * 60 * 60 * 1000).toISOString(),
+    received_at: new Date(runsUpTo - 26 * 60 * 60 * 1000).toISOString(),
     sender: 'MacBook',
     truncated: true,
     pre_push: null,
@@ -928,7 +928,7 @@ function inScopeAndPeriod(params, repositories) {
     )
   return (summary) =>
     (!prefix || summary.repository.startsWith(prefix)) &&
-    (!days || Date.parse(summary.received_at) >= now - days * dayLength) &&
+    (!days || Date.parse(summary.received_at) >= runsUpTo - days * dayLength) &&
     (!mine || mine.has(summary.repository))
 }
 

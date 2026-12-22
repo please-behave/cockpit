@@ -1,5 +1,5 @@
 import { history } from './attestations.mjs'
-import { compare } from './base.mjs'
+import { compare, now } from './base.mjs'
 import { repositoryOverview } from './repositories.mjs'
 
 export const unmetOutcomes = new Set(['failing', 'missing', 'outdated'])
@@ -71,7 +71,7 @@ const dayLength = 86_400_000
  * past day the newest run at the checkpoint check received before the day ended.
  */
 function checkInForce(repository, date) {
-  const today = new Date().toISOString().slice(0, 10)
+  const today = new Date(now).toISOString().slice(0, 10)
   if (date === today) {
     return (
       repositoryOverview.repositories.find(

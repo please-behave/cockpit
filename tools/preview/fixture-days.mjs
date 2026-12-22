@@ -1,3 +1,5 @@
+import { now } from './clock.mjs'
+
 const dayLength = 86_400_000
 
 const fullDate = new Intl.DateTimeFormat(undefined, {
@@ -7,12 +9,7 @@ const fullDate = new Intl.DateTimeFormat(undefined, {
 
 /** The calendar date of a day relative to the current UTC day, as `pb-date` shows it: in full on one line. */
 export function fullDateIn(days) {
-  const now = new Date()
-  const today = Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate(),
-  )
+  const today = new Date(now).setUTCHours(0, 0, 0, 0)
   return fullDate.format(today + days * dayLength).replaceAll(' ', ' ')
 }
 

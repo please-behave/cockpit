@@ -17,7 +17,7 @@ import {
   markup,
   matchesParameter,
   matchesSearch,
-  now,
+  runsUpTo,
   sha,
   validFilterValues,
 } from './base.mjs'
@@ -152,7 +152,7 @@ function release(
     commit,
     sender: 'ci@example.com',
     auth_method: authMethod,
-    received_at: new Date(now - minutesAgo * 60_000).toISOString(),
+    received_at: new Date(runsUpTo - minutesAgo * 60_000).toISOString(),
     evidence:
       overall === null ? null : { overall, completed_rule_sets: ruleSets },
   }
@@ -542,7 +542,7 @@ export const currentDeployments = deploymentFixtures.map(
     commit: unrecorded ? null : fact.commit,
     sender: owner,
     auth_method: owner === markup ? 'api_key' : 'github_oidc',
-    received_at: new Date(now - index * 60_000).toISOString(),
+    received_at: new Date(runsUpTo - index * 60_000).toISOString(),
     state: deploymentState(unrecorded, fact),
     evidence: unrecorded ? null : fact.evidence,
   }),

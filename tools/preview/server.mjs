@@ -5,6 +5,7 @@ import { registerHooks } from 'node:module'
 import { extname, join, normalize } from 'node:path'
 import { setTimeout } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
+import './pin-clock.mjs'
 
 /**
  * Fixtures and review cases load again after a file of the preview changes, so a new case needs no
@@ -59,6 +60,8 @@ const pages = new Map([
 ])
 const reviewFiles = new Map([
   ['/preview/review', ['review.html', 'text/html; charset=utf-8']],
+  ['/preview/clock.mjs', ['clock.mjs', 'text/javascript']],
+  ['/preview/pin-clock.mjs', ['pin-clock.mjs', 'text/javascript']],
   ['/preview/review.css', ['review.css', 'text/css']],
   ['/preview/review.mjs', ['review.mjs', 'text/javascript']],
   ['/preview/review-metrics.mjs', ['review-metrics.mjs', 'text/javascript']],
@@ -272,12 +275,15 @@ async function serve(request, response) {
   const reviewFrame =
     request.headers['sec-fetch-dest'] === 'iframe' &&
     referrer?.pathname === '/preview/review'
-  const body = reviewFrame
-    ? html.replace(
-        '<head>',
-        '<head><script type="module" src="/preview/review-diagnostics.mjs?frame"></script>',
-      )
-    : html
+  // The pages share the time base of the fixtures; module scripts run in the order of the document.
+  const scripts = ['/preview/pin-clock.mjs']
+  if (reviewFrame) {
+    scripts.unshift('/preview/review-diagnostics.mjs?frame')
+  }
+  const body = html.replace(
+    '<head>',
+    `<head>${scripts.map((script) => `<script type="module" src="${script}"></script>`).join('')}`,
+  )
   return send(response, 200, 'text/html; charset=utf-8', body)
 }
 

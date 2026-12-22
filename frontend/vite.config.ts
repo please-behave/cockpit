@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => ({
   server: { fs: { allow: ['..'] } },
   test: {
     environment: 'jsdom',
+    setupFiles: ['../tools/preview/pin-clock.mjs'],
     include: ['src/**/*.test.ts', '../tools/**/*.test.ts'],
     testTimeout: 15_000,
     coverage: {

@@ -1,9 +1,8 @@
-import { code, json } from './base.mjs'
+import { code, json, now } from './base.mjs'
 import { setCompliance } from './rule-sets.mjs'
 
 const day = 86_400_000
-const dateIn = (days) =>
-  new Date(Date.now() + days * day).toISOString().slice(0, 10)
+const dateIn = (days) => new Date(now + days * day).toISOString().slice(0, 10)
 const calendarDate = /^\d{4}-\d{2}-\d{2}$/u
 const validDate = (value) =>
   calendarDate.test(value ?? '') &&

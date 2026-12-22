@@ -25,7 +25,10 @@ export const localRuleSource = 'github.com/acme/return-navigation'
 
 export const archivedLocalRuleIds = new Set(['retired-local'])
 
-export const now = Date.parse('2026-11-23T12:00:00Z')
+export { now } from '../clock.mjs'
+
+/** The newest runs, releases and deployments: four weeks before `now`, so that history leads up to it. */
+export const runsUpTo = Date.parse('2026-11-23T12:00:00Z')
 
 export const uuid = (number) =>
   `00000000-0000-4000-8000-${number.toString(16).padStart(12, '0')}`

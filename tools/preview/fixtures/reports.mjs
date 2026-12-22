@@ -1,5 +1,5 @@
 import { history } from './attestations.mjs'
-import { code, expectedError, json, markup, sha, uuid } from './base.mjs'
+import { code, expectedError, json, markup, now, sha, uuid } from './base.mjs'
 import { classScope, policySource, requiredSetFixtures } from './policies.mjs'
 import {
   releaseDayRequirements,
@@ -27,12 +27,11 @@ import { identity } from './rules.mjs'
 const day = 86_400_000
 
 function startOfToday() {
-  const now = new Date()
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+  return new Date(now).setUTCHours(0, 0, 0, 0)
 }
 
 const dateOf = (time) => new Date(time).toISOString().slice(0, 10)
-const daysAgo = (days) => new Date(Date.now() - days * day).toISOString()
+const daysAgo = (days) => new Date(now - days * day).toISOString()
 const dateIn = (days) => dateOf(startOfToday() + days * day)
 
 /** The history of every report repository begins this many days ago, except the later one below. */
