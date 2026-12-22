@@ -5,6 +5,8 @@
 /frontend/node_modules/
 /vendor/
 /frontend/coverage/
+# The headless browser of mise run review
+/.cache/
 .please/reports/*
 !.please/reports/.gitignore
 

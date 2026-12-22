@@ -146,13 +146,15 @@ JSON only when needed.
 `mise run review` does all of this in one command and needs no tab in the
 foreground: it builds the preview, starts it on a free port in its own process
 group, runs the sheet in a headless browser, prints the JSON to stdout and
-stops what it started, also on failure or interruption. Set `CHROME` to a
-Chrome or Chromium executable. Names select views, `--case`, `--width` and
-`--theme` work like the parameters of the same name:
+stops what it started, also on failure or interruption. It needs no installed
+browser: the locked `playwright-core` version names a headless Chromium, which
+the task downloads into `.cache/ms-playwright` when it is missing. On Linux the
+system libraries of Chromium must be present. Names select views, `--case`,
+`--width` and `--theme` work like the parameters of the same name:
 
 ```sh
-CHROME=/path/to/chrome mise run review -- Repository Releases
-CHROME=/path/to/chrome mise run review -- --case Rules --width 320 --theme light
+mise run review -- Repository Releases
+mise run review -- --case Rules --width 320 --theme light
 ```
 
 With `--base REF` the task also measures that revision and prints
@@ -161,7 +163,7 @@ the metrics that changed, each with its value before and after, and the frames
 that only one of the two runs has (`added`, `removed`):
 
 ```sh
-CHROME=/path/to/chrome mise run review -- --base HEAD~1 Repository
+mise run review -- --base HEAD~1 Repository
 ```
 
 It builds the revision from a `git archive` export in a temporary directory,

@@ -3,7 +3,7 @@ import { cp, mkdtemp, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { runSheet } from './review-json.mjs'
+import { installBrowser, runSheet } from './review-json.mjs'
 
 const repository = resolve(import.meta.dirname, '../..')
 /** The base revision is measured with the sheet of this checkout, so the numbers compare. */
@@ -154,10 +154,6 @@ export function differences(before, after) {
 }
 
 async function main() {
-  const browser = process.env.CHROME
-  if (!browser) {
-    throw new Error('Set CHROME to a Chrome or Chromium executable')
-  }
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
@@ -183,9 +179,10 @@ async function main() {
   const { signal } = interrupted
   const measure = (checkout, skip) =>
     withPreview(checkout, signal, (origin) =>
-      runSheet(browser, sheetAddress(origin, selected, skip), budget, signal),
+      runSheet(sheetAddress(origin, selected, skip), budget, signal),
     )
 
+  await installBrowser(signal)
   const after = await measure(repository, false)
   if (values.base === undefined) {
     return after
@@ -205,7 +202,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   try {
     process.stdout.write(`${JSON.stringify(await main())}\n`)
   } catch (error) {
-    process.stderr.write(`${error.cause?.message ?? error.message}\n`)
+    // An aborted child names the interrupting signal as its cause.
+    const reason = error.name === 'AbortError' ? error.cause : error
+    process.stderr.write(`${reason.message}\n`)
     process.exitCode = 1
   }
 }

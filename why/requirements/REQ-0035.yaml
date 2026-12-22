@@ -39,7 +39,10 @@ description: >-
   each with its view, width and theme; the list is empty without failures. A
   query parameter limits the measurement to named views or fixture cases, and
   the measurements and the ready marker then describe that subset. The same
-  document can be read from a headless browser without a visible tab.
+  document can be read from a headless browser without a visible tab. The review
+  task uses the headless Chromium that the locked Playwright version names and
+  downloads it into the checkout when it is missing, so it needs no installed
+  browser and no variable.
   The fixture preview listens on the loopback interface and uses port 8090 by
   default. A reviewer can request an operating-system-assigned port with
   PREVIEW_PORT=0 and use the printed listening address to reach that instance.

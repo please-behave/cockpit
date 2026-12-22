@@ -1,15 +1,18 @@
 import { spawn } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { setTimeout as sleep } from 'node:timers/promises'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
 
-const listening = /DevTools listening on (?<address>ws:\/\/\S+)/u
-const sheetState = `JSON.stringify({
-  ready: document.documentElement?.dataset.reviewReady === 'true',
-  error: document.documentElement?.dataset.reviewError,
+const repository = resolve(import.meta.dirname, '../..')
+const require = createRequire(resolve(repository, 'frontend/package.json'))
+
+/** The browser lives inside the checkout, so no machine needs one of its own. */
+const browsersPath = resolve(repository, '.cache/ms-playwright')
+
+const sheetState = () => ({
+  ready: document.documentElement.dataset.reviewReady === 'true',
+  error: document.documentElement.dataset.reviewError,
   json: document.querySelector('#measurements-json')?.textContent,
-})`
+})
 
 /**
  * The measurements of a finished sheet, undefined while it runs; a stopped sheet throws its reason.
@@ -22,96 +25,59 @@ export function sheetResult({ ready, error, json }) {
   return ready && json !== undefined ? JSON.parse(json) : undefined
 }
 
-function debuggerAddress(chrome) {
-  return new Promise((resolve, reject) => {
-    let output = ''
-    chrome.stderr.on('data', (chunk) => {
-      output += chunk
-      const address = listening.exec(output)?.groups?.address
-      if (address) {
-        resolve(address)
-      }
-    })
-    chrome.once('error', reject)
-    chrome.once('exit', () =>
-      reject(new Error('The browser ended before it accepted a connection')),
+/** Playwright reads where its browsers are when it loads. */
+function playwright() {
+  process.env.PLAYWRIGHT_BROWSERS_PATH = browsersPath
+  return require('playwright-core')
+}
+
+/** Download the headless browser that the locked Playwright version names, if it is missing. */
+export function installBrowser(signal) {
+  const cli = resolve(
+    require.resolve('playwright-core/package.json'),
+    '../cli.js',
+  )
+  return new Promise((done, fail) => {
+    const child = spawn(
+      process.execPath,
+      [cli, 'install', '--only-shell', 'chromium'],
+      {
+        env: { ...process.env, PLAYWRIGHT_BROWSERS_PATH: browsersPath },
+        signal,
+        stdio: ['ignore', 2, 2],
+      },
+    )
+    child.once('error', fail)
+    child.once('exit', (code) =>
+      code === 0
+        ? done()
+        : fail(new Error('The browser could not be installed')),
     )
   })
 }
 
-async function connect(address) {
-  const socket = new WebSocket(address)
-  await new Promise((resolve, reject) => {
-    socket.addEventListener('open', resolve, { once: true })
-    socket.addEventListener('error', reject, { once: true })
-  })
-  const pending = new Map()
-  let lastId = 0
-  socket.addEventListener('close', () => {
-    for (const call of pending.values()) {
-      call.reject(new Error('The browser closed the connection'))
-    }
-  })
-  socket.addEventListener('message', ({ data }) => {
-    const { id, result, error } = JSON.parse(data)
-    const call = pending.get(id)
-    if (!call) {
-      return
-    }
-    pending.delete(id)
-    if (error) {
-      call.reject(new Error(error.message))
-    } else {
-      call.resolve(result)
-    }
-  })
-  return (method, params, sessionId) =>
-    new Promise((resolve, reject) => {
-      lastId += 1
-      pending.set(lastId, { resolve, reject })
-      socket.send(JSON.stringify({ id: lastId, method, params, sessionId }))
-    })
-}
-
-/** Settle with the call, or fail once the deadline passes while it is still pending. */
-export function beforeDeadline(call, deadline, budgetMs) {
-  let timer
-  const expired = new Promise((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`The sheet did not finish within ${budgetMs} ms`)),
-      Math.max(0, deadline - Date.now()),
-    )
-  })
-  return Promise.race([call, expired]).finally(() => clearTimeout(timer))
-}
-
-async function readSheet(send, address, budgetMs, signal) {
+async function readSheet(page, address, budgetMs) {
   const deadline = Date.now() + budgetMs
-  const bounded = (...call) => beforeDeadline(send(...call), deadline, budgetMs)
-  const { targetId } = await bounded('Target.createTarget', { url: address })
-  const { sessionId } = await bounded('Target.attachToTarget', {
-    targetId,
-    flatten: true,
-  })
-  let thrown
-  while (Date.now() < deadline) {
-    signal?.throwIfAborted()
-    const { result, exceptionDetails } = await bounded(
-      'Runtime.evaluate',
-      { expression: sheetState, returnByValue: true },
-      sessionId,
+  const remaining = () => Math.max(1, deadline - Date.now())
+  try {
+    await page.goto(address, { timeout: remaining() })
+    await page.waitForFunction(
+      () => {
+        const { reviewReady, reviewError } = document.documentElement.dataset
+        return reviewReady === 'true' || reviewError !== undefined
+      },
+      undefined,
+      { polling: 250, timeout: remaining() },
     )
-    // The page throws while it navigates; a later poll reads the sheet.
-    thrown = exceptionDetails?.exception?.description ?? exceptionDetails?.text
-    const measurements =
-      exceptionDetails === undefined && sheetResult(JSON.parse(result.value))
-    if (measurements) {
-      return measurements
+  } catch (error) {
+    if (error.name === 'TimeoutError') {
+      throw new Error(`The sheet did not finish within ${budgetMs} ms`, {
+        cause: error,
+      })
     }
-    await sleep(250, undefined, { signal })
+    throw error
   }
-  const reason = thrown ? `; the page last threw: ${thrown}` : ''
-  throw new Error(`The sheet did not finish within ${budgetMs} ms${reason}`)
+  return sheetResult(await page.evaluate(sheetState))
 }
 
 /**
@@ -119,29 +85,26 @@ async function readSheet(send, address, budgetMs, signal) {
  * real time: under a virtual time budget timers pass without rendered frames, so layouts that
  * settle in an animation frame were measured in a different state on every run.
  */
-export async function runSheet(browser, address, budgetMs, signal) {
-  const profile = await mkdtemp(join(tmpdir(), 'cockpit-review-'))
-  const chrome = spawn(
-    browser,
-    [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-first-run',
-      '--disable-background-timer-throttling',
-      '--disable-renderer-backgrounding',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${profile}`,
-      'about:blank',
-    ],
-    { stdio: ['ignore', 'ignore', 'pipe'] },
-  )
-  const exited = new Promise((resolve) => chrome.once('exit', resolve))
+export async function runSheet(address, budgetMs, signal) {
+  const browser = await playwright().chromium.launch({
+    // Scrollbars take width from a layout, as they do for a reader who sees them.
+    ignoreDefaultArgs: ['--hide-scrollbars'],
+    // The caller handles signals, so that it also stops the preview and removes its files.
+    handleSIGINT: false,
+    handleSIGTERM: false,
+    handleSIGHUP: false,
+  })
+  const close = () => browser.close()
+  signal?.addEventListener('abort', close, { once: true })
   try {
-    const send = await connect(await debuggerAddress(chrome))
-    return await readSheet(send, address, budgetMs, signal)
+    signal?.throwIfAborted()
+    const page = await browser.newPage({ viewport: null })
+    return await readSheet(page, address, budgetMs)
+  } catch (error) {
+    signal?.throwIfAborted()
+    throw error
   } finally {
-    chrome.kill()
-    await exited
-    await rm(profile, { recursive: true, force: true, maxRetries: 5 })
+    signal?.removeEventListener('abort', close)
+    await close()
   }
 }

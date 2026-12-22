@@ -7,6 +7,8 @@
     "src/**/*.test.ts",
     "src/*-preview.ts"
   ],
+  // tools/preview/review-json.mjs lies outside this npm package and drives the review with it.
+  "ignoreDependencies": ["playwright-core"],
   "ignoreIssues": {
     // tools/preview/review.test.ts lies outside this npm package and asserts that the review manifest covers every pattern.
     "src/views/router.ts": ["exports"]
