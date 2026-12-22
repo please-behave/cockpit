@@ -47,7 +47,17 @@ description: >-
   Delivery says attestation, execution point, context or sender: they say
   run, checkpoint, variant and Reported by, with the value `check` shown as
   CI, as the glossary of REQ-0064 defines them.
-  Checks has four parts in this order. By checkpoint is an overview from
+  Checks starts with one line on the local checks from the hook coverage
+  report (CON-0030) of the repository for the last 30 days, read through the
+  cache of REQ-0066 and apart from the rest of the page: "81 % of the 120
+  commits checked in the last 30 days had local runs before the push.", the
+  share as the verdict of REQ-0074 states it, then the link "Local checks of
+  this repository" to the page of REQ-0074 for the repository. Without a
+  checked commit one muted sentence says so; while it reads the line says that
+  it is loading, and a failed read says in one sentence that the local checks
+  could not be read; the link stays in each case. The line names no reporter.
+  An archived repository shows no such line.
+  Checks then has four parts in this order. By checkpoint is an overview from
   CON-0017: one table grouped by checkpoint, with a group for every checkpoint
   the repository reported and one for runs without a checkpoint when present.
   A run with several checkpoints counts for each of them. The groups follow

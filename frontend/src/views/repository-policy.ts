@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit'
 import { runPath } from './evidence-address'
 import type {
   PointInTimeReport,
+  RepositoryOverviewEntry,
   RepositoryPolicy,
   RequiredSet,
 } from '../api/client'
@@ -14,9 +15,9 @@ import { dateMarkup } from '../components/pb-date'
 import { memberVerificationText } from '../components/value-explanations'
 import { counted, keepTogether, versioned } from '../line-breaks'
 import { policyRepository, policyRepositoryLink } from './policy-source'
-import { ruleSetPath } from './router'
+import { classValue, routePatterns, ruleSetPath } from './router'
 import { sinceDayMarkup } from './since'
-import { scoped } from '../scope'
+import { organizationOf, scoped } from '../scope'
 
 type LatestCheck = NonNullable<RepositoryPolicy['latest_check']>
 
@@ -143,22 +144,49 @@ function upcomingRows(sets: readonly RequiredSet[]) {
   )
 }
 
-function classNames(classes: readonly string[]) {
-  const [last, ...rest] = [...classes].reverse()
-  return rest.length === 0
-    ? `the class ${last}`
-    : `the classes ${[...rest].reverse().join(', ')} and ${last}`
+type BoundPolicy = PointInTimeReport['policies'][number]
+
+/** The members of a class in an organization; every repository counts, not only the viewer's. */
+function classListPath(organization: string, policy: BoundPolicy, id: string) {
+  return `${routePatterns.repositories}?${new URLSearchParams({
+    org: organization,
+    mine: '0',
+    class: classValue(policy, id),
+  })}`
 }
 
-/** Through which class each bound policy applies, one sentence per policy. */
-export function classification(policies: PointInTimeReport['policies']) {
+function classSeparator(index: number, count: number) {
+  if (index === 0) {
+    return ''
+  }
+  return index === count - 1 ? ' and ' : ', '
+}
+
+function classNames(policy: BoundPolicy, organization: string | undefined) {
+  const { classes } = policy
+  return html`${classes.length === 1 ? 'the class ' : 'the classes '}${classes.map(
+    (id, index) =>
+      html`${classSeparator(index, classes.length)}${
+        organization === undefined
+          ? id
+          : html`<a data-route href=${scoped(classListPath(organization, policy, id))}>${id}</a>`
+      }`,
+  )}`
+}
+
+/**
+ * Through which class each bound policy applies, one sentence per policy. With an organization each
+ * class links its members there today.
+ */
+export function classification(
+  policies: PointInTimeReport['policies'],
+  organization?: string,
+) {
   return policies.map((policy) => {
     const name = policyRepository(policy)
     return html`<p class="classification">${
       policy.classes.length > 0
-        ? keepTogether(
-            `Applies as member of ${classNames(policy.classes)} of ${name} · version ${policy.version}.`,
-          )
+        ? html`Applies as member of ${classNames(policy, organization)}${keepTogether(` of ${name} · version ${policy.version}.`)}`
         : keepTogether(`No class of ${name} selects this repository.`)
     }</p>`
   })
@@ -230,8 +258,16 @@ function policiesLink(link?: SectionLink) {
     : nothing
 }
 
+/** Who changes the classes and where, said once for all policies. */
+function classificationSource(organization: string) {
+  return html`<p class="classification-source muted">Classes follow from the policy and from the
+    repository's properties on the code host; an administrator of ${organization} changes them there.
+    Monitoring is set on this page.</p>`
+}
+
 export interface RequirementsData {
   repository: string
+  entry: RepositoryOverviewEntry | undefined
   policy: RepositoryPolicy
   policies: PointInTimeReport['policies']
   policiesLink: SectionLink | undefined
@@ -248,7 +284,11 @@ export function requirementsSection(data: RequirementsData) {
     return html`<p class="muted">No policy applies to this repository.</p>${policiesLink(data.policiesLink)}`
   }
   const { sets } = data.policy
-  return html`${classification(data.policies)}
+  const organization = organizationOf(data)
+  // The ledger lists no archived repository as a member of a class.
+  const linked = data.entry?.archived ? undefined : organization
+  return html`${classification(data.policies, linked)}
+    ${data.policies.length > 0 ? classificationSource(organization) : nothing}
     ${decidingRun(data.repository, data.policy.latest_check ?? null)}
     ${requiredNowPart(sets)}
     ${upcomingPart(sets)}

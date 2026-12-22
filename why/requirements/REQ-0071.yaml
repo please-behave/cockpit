@@ -12,7 +12,8 @@ description: >-
   requirement without a recorded outcome counted as not recorded for this
   day; the monitoring mode and note of that day; the sentence that the
   version in use is not recorded; under Requirements the policies in force
-  with their version and the classes the repository belonged to, then, where
+  with their version and the classes the repository belonged to, as plain
+  text because the repository list holds the members of today, then, where
   today's page names the latest CI run, "The CI run in force at the end of
   that day:" with its time linked to the run page and its commit linked to
   the commit page, the check attestation in force that the report names, or

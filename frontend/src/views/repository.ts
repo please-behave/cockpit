@@ -20,6 +20,7 @@ import {
   type RegisteredRule,
   type RepositoryPolicy,
   type Deployment,
+  type HookCoverageReport,
   type ReleaseSummary,
   type RepositoryOverviewEntry,
   type Summary,
@@ -45,6 +46,7 @@ import {
   monitoringExplanations,
   upcomingChangeHint,
 } from '../repository-health'
+import { KeyedRead } from '../keyed-read'
 import { scoped } from '../scope'
 import { chosenDay, dayForm, dayFormStyles, pastDays } from './day-form'
 import { CockpitView } from './cockpit-view'
@@ -58,6 +60,11 @@ import {
 import { evidencePath } from './evidence-address'
 import { releaseHistoryTable } from './release-history-table'
 import { requirementsSection, withoutPolicy } from './repository-policy'
+import {
+  localChecksLine,
+  localCoverageKey,
+  readLocalCoverage,
+} from './repository-local-checks'
 import { repositoryVerdict } from './repository-verdict'
 import { dayRequirements, dayVerdictSection } from './repository-day'
 import {
@@ -257,6 +264,8 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   declare private historyState: HistoryState
   declare private dayProblem: string | undefined
   private historyRequest: AbortController | undefined
+  /** The local checks' own read, so that a failure leaves the rest of the page. */
+  private readonly localChecks = new KeyedRead<HookCoverageReport>(this)
   declare draft: MonitoringDraft | undefined
   declare saving: boolean
   declare problem: DialogProblem | undefined
@@ -395,10 +404,26 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       void this.loadHistory(repository)
     }
     this.repository = repository
+    this.followLocalChecks(
+      repository,
+      overview.repositories.find((entry) => entry.repository === repository),
+    )
     return {
       kind: 'repository',
       ...(await this.records(repository, overview.repositories, signal)),
     }
+  }
+
+  /** Reads the local checks where the page shows them: today, and not for an archived repository. */
+  private followLocalChecks(
+    repository: string,
+    entry: RepositoryOverviewEntry | undefined,
+  ) {
+    const shown = this.on === undefined && !entry?.archived
+    this.localChecks.follow(
+      shown ? localCoverageKey(repository) : undefined,
+      (signal) => readLocalCoverage(repository, signal),
+    )
   }
 
   private async records(
@@ -558,6 +583,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       </section>
       <section id="checks" aria-labelledby="checks-heading">
         <h2 id="checks-heading">Checks</h2>
+        ${localChecksLine(repository, this.localChecks.state)}
         ${part(
           {
             id: 'by-checkpoint',

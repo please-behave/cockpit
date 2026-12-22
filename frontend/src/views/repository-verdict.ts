@@ -82,28 +82,17 @@ function requirementCounts(inForce: readonly RequiredSet[]) {
   return `${counted(met, 'of')} ${requirements(total)} ${are(met)} met, ${rest.join(' and ')}`
 }
 
-function setBy(entry: RepositoryOverviewEntry) {
-  const name = entry.monitoring_set_by_name ?? entry.monitoring_set_by
-  if (!name) {
-    return nothing
-  }
-  return html` Set by ${name}${
-    entry.monitoring_set_at
-      ? html` <pb-time .value=${entry.monitoring_set_at}></pb-time>`
-      : nothing
-  }.`
-}
-
-function reason(entry: RepositoryOverviewEntry, state: StateVerdict) {
+function reason(state: StateVerdict) {
   const since = state.since
     ? html`, since <pb-time .value=${state.since}></pb-time>`
     : nothing
-  return html`${state.sentence}${since}.${state.state === 'exempt' ? setBy(entry) : nothing}`
+  return html`${state.sentence}${since}.`
 }
 
 /**
  * One sentence that states the state of a repository with its numbers and since when; the state is
- * the one of the repository list, the numbers are the rows of Required now.
+ * the one of the repository list, the numbers are the rows of Required now. An ignored repository adds
+ * the sentence it would have under Full monitoring.
  */
 export function repositoryVerdict(
   entry: RepositoryOverviewEntry,
@@ -115,6 +104,10 @@ export function repositoryVerdict(
     return html`Archived: the repository counts in no state, list or report.`
   }
   const label = repositoryStateLabels[state.state]
+  if (state.state === 'exempt') {
+    const underFull = { ...entry, monitoring: 'full' as const }
+    return html`${label}: this repository is ignored and the Overview does not count it. Without the exemption it would be ${repositoryVerdict(underFull, sets, withPolicy)}`
+  }
   if (state.state === 'in-order') {
     return html`${label}: ${inOrder(entry, sets, withPolicy)}`
   }
@@ -123,5 +116,5 @@ export function repositoryVerdict(
     const total = requiredNow(sets).length
     return html`${label}: ${counted(open.length, 'of')} ${requirements(total)} ${are(open.length)} not met${oldestOpen(open)}.`
   }
-  return html`${label}: ${reason(entry, state)}`
+  return html`${label}: ${reason(state)}`
 }

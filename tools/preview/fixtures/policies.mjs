@@ -48,11 +48,18 @@ function assignmentScope(searchParams, repositories) {
 
 const classParameters = ['class_source', 'class_path', 'class_ref', 'class_id']
 
+/** Members that the class of the same name holds first, so that the class links of their pages list them. */
+const namedMembers = {
+  critical: [releaseRepository, 'github.com/acme/policy-missing'],
+  services: [releaseRepository, 'github.com/acme/policy-met'],
+}
+
 // Answers the class filter with as many active repositories of the policy's owner as the summary counts.
 function classScope(searchParams, repositories) {
   const members = classMembers(
     ...classParameters.map((name) => searchParams.get(name)),
   )
+  const named = namedMembers[searchParams.get('class_id')] ?? []
   return repositories
     .filter(
       (entry) =>
@@ -61,6 +68,11 @@ function classScope(searchParams, repositories) {
         entry.repository.startsWith(
           `github.com/${policyOwners.administrator}/`,
         ),
+    )
+    .sort(
+      (a, b) =>
+        Number(named.includes(b.repository)) -
+        Number(named.includes(a.repository)),
     )
     .slice(0, members)
 }

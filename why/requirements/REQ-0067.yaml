@@ -18,10 +18,17 @@ description: >-
   not met, the oldest since 3 December.", counting the rows of Required now of
   REQ-0048, or "open since before the history starts" when a `since` is
   unknown. Every other state uses the reason sentence of the state derivation
-  with its since; Exempt, which is Ignored monitoring only, adds who set the monitoring and when. Counts keep
-  their word on the same line. A linked number keeps its target size through
+  with its since. Exempt, which is Ignored monitoring only, states what it
+  hides: "Exempt: this repository is ignored and the Overview does not count
+  it. Without the exemption it would be " and then the verdict that the same
+  entry and the same rows of Required now get under Full monitoring, as in
+  "To fix: 2 of 5 requirements are not met, the oldest since 3 December."; the
+  reason, who set the monitoring and when stand in the line of facts of
+  REQ-0042 alone. Counts keep their word on the same line. A linked number keeps its target size through
   a hit area that does not widen its text, so no gap wider than a space
   stands between the number and the next word.
 rationale: >-
   The first thing a reader sees answers the question of the page in words, so
-  a chip or a popup never carries a meaning the page does not state.
+  a chip or a popup never carries a meaning the page does not state. An
+  exemption raises the question how the repository would stand without it, and
+  its page answers it.

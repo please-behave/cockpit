@@ -33,6 +33,7 @@ const monitoringModes = {
   'github.com/acme/lenient-unchecked': 'lenient',
   'github.com/acme/lenient-failed': 'lenient',
   'github.com/acme/policy-ignored': 'ignored',
+  'github.com/acme/policy-ignored-met': 'ignored',
   [archivedRepository]: 'ignored',
   ...Object.fromEntries(
     ['pending', 'overdue', 'fail', 'error', 'never'].map((name) => [
@@ -170,6 +171,7 @@ export const policySummaries = {
     outcome: 'missing',
     reasons: [policyReason('security', 'missing')],
   },
+  'github.com/acme/policy-ignored-met': { outcome: 'met', reasons: [] },
 }
 
 export const policyNexts = {
@@ -257,6 +259,7 @@ export const repositoryFixtures = [
   ['github.com/acme/lenient-unchecked', 'overdue', 'PASS', 4],
   ['github.com/acme/lenient-failed', 'overdue', 'FAIL', 2],
   ['github.com/acme/policy-ignored', 'current', 'PASS'],
+  ['github.com/acme/policy-ignored-met', 'current', 'PASS'],
   [unpolicedRepository, 'current', 'PASS'],
   [unpolicedAdministeredRepository, 'current', 'PASS'],
 ]

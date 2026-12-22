@@ -9,6 +9,7 @@ import {
 } from '../../../tools/preview/fixtures.mjs'
 import type {
   Deployment,
+  HookCoverageReport,
   PointSummary,
   RegisteredRule,
   RepositoryRuleSets,
@@ -30,7 +31,9 @@ import type { StatusPill } from '../components/pb-status-pill'
 import type { Breadcrumb } from '../components/pb-breadcrumb'
 import type { RepositoryOverviewEntry, RequiredSet } from '../api/client'
 import { repositoryState, repositoryStateLabels } from '../repository-state'
-import { repositoryPath, ruleSetPath } from './router'
+import { parseClass, repositoryPath, ruleSetPath } from './router'
+import { requirementsSection } from './repository-policy'
+import { LocalChecksView } from './local-checks'
 import { releasePath } from './evidence-address'
 import type { RepositoryView } from './repository'
 import { repositoryVerdict } from './repository-verdict'
@@ -43,6 +46,13 @@ const repository = 'github.com/acme/return-navigation'
 
 const newestPath = (name: string) =>
   `/v1/attestations/newest-by-point?${new URLSearchParams({ repository: name })}`
+
+const coverageQuery = (name: string) =>
+  new URLSearchParams({
+    repository: name,
+    from: periodRange(30, todayUtc()).from,
+    to: todayUtc(),
+  })
 
 function overviewTable(root: ShadowRoot) {
   return root.querySelector<DataTable>(
@@ -94,11 +104,17 @@ async function open(
   write: (target: string, init: RequestInit) => Response = () =>
     new Response(null, { status: 204 }),
   overviewPreview?: string,
+  answer: (target: string) => Promise<Response | undefined> = async () =>
+    undefined,
 ) {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   const fetch = vi.fn(async (target: string, init: RequestInit = {}) => {
     if (init.method === 'POST') {
       return write(target, init)
+    }
+    const answered = await answer(target)
+    if (answered) {
+      return answered
     }
     const fixture = respond(
       overviewPreview && target.includes('/overview')
@@ -259,6 +275,7 @@ test.each([repositoryPath(repository)])(
             ...(report === 'violations' ? { outcomes: 'all' } : {}),
           })}`,
       ),
+      `/v1/reports/hook-coverage?${coverageQuery(repository)}`,
       '/v1/releases?limit=11&repository=github.com%2Facme%2Freturn-navigation',
       newestPath(repository),
       filteredHistory,
@@ -832,7 +849,7 @@ test.each([
   ['stale-sync', 'Not checked: The repository list is out of date.'],
   [
     'never-synced',
-    /^Exempt: Ignored: Not part of the release process\. Set by Ada Lovelace /u,
+    'Exempt: this repository is ignored and the Overview does not count it. Without the exemption it would be Not checked: No commit observed yet.',
   ],
   [
     'policy-met',
@@ -856,6 +873,63 @@ test.each([
     } else {
       expect(await verdictOf(root)).toMatch(verdict)
     }
+  },
+)
+
+const requiredSets = (name: string) =>
+  (
+    respond(
+      `/v1/repositories/policy?${new URLSearchParams({ repository: name })}`,
+    )!.body as { sets: RequiredSet[] }
+  ).sets
+
+// @verifies REQ-0042, REQ-0067.
+test.each([
+  ['policy-ignored', 'To fix'],
+  ['policy-ignored-met', 'In order'],
+  ['never-synced', 'Not checked'],
+])(
+  'says what the exemption of %s hides and states its reason, who and when once',
+  async (name, state) => {
+    const { root } = await open(monitoringPath(name))
+    const entry = overviewEntries().find(
+      (candidate) => candidate.repository === `github.com/acme/${name}`,
+    )!
+    const container = document.createElement('p')
+    document.body.append(container)
+    render(
+      repositoryVerdict(
+        {
+          ...entry,
+          monitoring: 'full',
+          monitoring_note: null,
+          monitoring_set_by: null,
+          monitoring_set_by_name: null,
+          monitoring_set_at: null,
+        },
+        requiredSets(entry.repository),
+        true,
+      ),
+      container,
+    )
+    const underFull = collapse(container.textContent)
+    expect(underFull).toMatch(new RegExp(`^${state}: `, 'u'))
+    expect(collapse(root.querySelector('#verdict')!.textContent)).toBe(
+      `Exempt: this repository is ignored and the Overview does not count it. Without the exemption it would be ${underFull}`,
+    )
+    const head = root.querySelector('.verdict')!.cloneNode(true) as Element
+    head.querySelector('dialog')?.remove()
+    for (const once of [
+      entry.monitoring_note!,
+      entry.monitoring_set_by_name!,
+    ]) {
+      expect(head.textContent!.split(once)).toHaveLength(2)
+    }
+    expect(head.querySelectorAll('pb-time')).toHaveLength(1)
+    expect(root.querySelector('#facts pb-time')).toHaveProperty(
+      'value',
+      entry.monitoring_set_at,
+    )
   },
 )
 
@@ -1552,6 +1626,87 @@ test.each([
 )
 
 // @verifies REQ-0048.
+test('links each class to the list of its members in the organization, which holds the repository', async () => {
+  const { root } = await open(`${repositoryPath(repository)}?mine=1`)
+  const links = [
+    ...root.querySelectorAll<HTMLAnchorElement>('.classification a'),
+  ]
+  expect(links.map((link) => link.textContent)).toEqual([
+    'critical',
+    'services',
+  ])
+  for (const link of links) {
+    const { pathname, searchParams } = new URL(link.href)
+    expect(pathname).toBe('/repositories')
+    expect(searchParams.get('org')).toBe('acme')
+    expect(searchParams.get('mine')).toBe('0')
+    const { policy, id } = parseClass(searchParams.get('class')!)!
+    expect(id).toBe(link.textContent)
+    const listed = respond(
+      `/v1/repositories/overview?${new URLSearchParams({
+        class_source: policy.source,
+        class_path: policy.path,
+        class_ref: policy.ref,
+        class_id: id,
+      })}`,
+    )!.body as { repositories: RepositoryOverviewEntry[] }
+    expect(listed.repositories.map((entry) => entry.repository)).toContain(
+      repository,
+    )
+  }
+})
+
+const boundPolicy = {
+  source: 'github.com/acme/governance',
+  path: '.',
+  ref: 'refs/heads/main',
+  version: '3',
+  classes: ['critical'],
+}
+
+function requirementsOf(
+  policies: (typeof boundPolicy)[],
+  change: Partial<RepositoryOverviewEntry> = {},
+) {
+  const entry = overviewEntries().find(
+    (candidate) => candidate.repository === repository,
+  )!
+  const container = document.createElement('div')
+  render(
+    requirementsSection({
+      repository,
+      entry: { ...entry, ...change },
+      policy: { sets: requiredSets(repository), latest_check: null },
+      policies,
+      policiesLink: undefined,
+    }),
+    container,
+  )
+  return container
+}
+
+// @verifies REQ-0048.
+test('says once who changes the classification, also for several policies, and not without a policy', () => {
+  const several = requirementsOf([boundPolicy, { ...boundPolicy, path: 'b' }])
+  expect(several.querySelectorAll('.classification')).toHaveLength(2)
+  const [source, ...more] = several.querySelectorAll('.classification-source')
+  expect(more).toEqual([])
+  expect(collapse(source!.textContent)).toBe(
+    "Classes follow from the policy and from the repository's properties on the code host; an administrator of acme changes them there. Monitoring is set on this page.",
+  )
+  expect(requirementsOf([]).querySelector('.classification-source')).toBeNull()
+})
+
+// @verifies REQ-0048.
+test('names the classes of an archived repository without a link, because no class list holds it', () => {
+  const section = requirementsOf([boundPolicy], { archived: true })
+  expect(section.querySelector('.classification')!.textContent).toContain(
+    'the class critical of',
+  )
+  expect(section.querySelector('.classification a')).toBeNull()
+})
+
+// @verifies REQ-0048.
 test('names the CI run that the outcomes rest on, with links to the run and its commit', async () => {
   const { root } = await open(repositoryPath(repository))
   const check = policyOf(repository).latest_check!
@@ -1604,7 +1759,9 @@ test('lists the upcoming requirements with their readiness and its reason', asyn
   document.body.replaceChildren()
   const none = await open(monitoringPath('policy-met'))
   expect(
-    collapse(none.root.querySelector('#requirements > p.muted')!.textContent),
+    collapse(
+      none.root.querySelector('#upcoming-heading + p.muted')!.textContent,
+    ),
   ).toBe('No requirement is announced for this repository.')
 })
 
@@ -1770,4 +1927,92 @@ test('names checks and delivery in the words of the cockpit', async () => {
     expect(text).not.toMatch(/attestation|execution point|context|sender/iu)
   }
   expect(tables.map((table) => table.label)).toContain('By checkpoint')
+})
+
+const localChecksLine = (root: ShadowRoot) =>
+  root.querySelector<HTMLElement>('#checks > #local-checks')
+
+const isCoverage = (target: string) =>
+  target.startsWith('/v1/reports/hook-coverage?')
+
+// @verifies REQ-0033, REQ-0074.
+test('starts Checks with the share of commits with local runs that the Local checks page states', async () => {
+  const { root } = await open(repositoryPath(repository))
+  await vi.waitFor(() =>
+    expect(localChecksLine(root)!.textContent).toContain('checked in the last'),
+  )
+  const line = localChecksLine(root)!
+  expect(line.previousElementSibling?.id).toBe('checks-heading')
+  const link = line.querySelector('a')!
+  expect(link.textContent).toBe('Local checks of this repository')
+  const { pathname, search, searchParams } = new URL(link.href)
+  expect(pathname).toBe('/local-checks')
+  expect(searchParams.get('repository')).toBe(repository)
+  const page = new LocalChecksView()
+  page.search = search
+  document.body.append(page)
+  await vi.waitFor(() =>
+    expect(page.shadowRoot!.querySelector('.verdict')).not.toBeNull(),
+  )
+  const share = /^.+ had local runs before the push/u
+  const [stated] = share.exec(collapse(line.textContent))!
+  expect(stated).toMatch(
+    /^\d+ % of the \d+ commits checked in the last 30 days/u,
+  )
+  expect(
+    share.exec(
+      collapse(page.shadowRoot!.querySelector('.verdict')!.textContent),
+    )![0],
+  ).toBe(stated)
+  const coverage = respond(
+    `/v1/reports/hook-coverage?${coverageQuery(repository)}`,
+  )!.body as HookCoverageReport
+  for (const { sender } of coverage.by_sender.entries) {
+    expect(line.textContent).not.toContain(sender)
+  }
+})
+
+// @verifies REQ-0033.
+test('says in one muted sentence that no commit was checked and keeps the link', async () => {
+  const { root } = await open(monitoringPath('without-commit'))
+  await vi.waitFor(() =>
+    expect(
+      collapse(localChecksLine(root)!.querySelector('.muted')!.textContent),
+    ).toBe('No commit was checked in the last 30 days.'),
+  )
+  expect(localChecksLine(root)!.querySelector('a')).not.toBeNull()
+})
+
+// @verifies REQ-0033.
+test('says that the local checks are loading, then that they could not be read, and leaves the rest of the page', async () => {
+  let fail: (reason: Error) => void = () => {}
+  const pending = new Promise<Response>((_resolve, reject) => {
+    fail = reject
+  })
+  const { root } = await open(
+    repositoryPath(repository),
+    undefined,
+    undefined,
+    async (target) => (isCoverage(target) ? await pending : undefined),
+  )
+  expect(
+    localChecksLine(root)!.querySelector('[role="status"]')!.textContent,
+  ).toBe('Loading the local checks…')
+  fail(new Error('unreachable'))
+  await vi.waitFor(() =>
+    expect(collapse(localChecksLine(root)!.textContent)).toBe(
+      'The local checks could not be read. Local checks of this repository',
+    ),
+  )
+  expect(await verdictOf(root)).toMatch(/^To fix: /u)
+  expect(policyTable(root, 'required-now')).not.toBeNull()
+  expect(overviewTable(root)).not.toBeNull()
+  expect(root.querySelector('#latest-runs pb-data-table')).not.toBeNull()
+})
+
+// @verifies REQ-0033.
+test('shows and reads no local checks for an archived repository', async () => {
+  const { root, fetch } = await open(monitoringPath('archived'))
+  expect(localChecksLine(root)).toBeNull()
+  expect(fetch.mock.calls.some(([target]) => isCoverage(target))).toBe(false)
 })

@@ -13,7 +13,8 @@ description: >-
   its reason. Under the verdict one line of facts states the monitoring:
   "Monitoring: Full.", or Lenient or Ignored with its reason and who set it
   and when, with the time in the viewer's local time and the exact time on
-  demand under DEC-0022. The line ends with the button "Change monitoring"
+  demand under DEC-0022; the page head states them nowhere else, also not in
+  the verdict of an ignored repository. The line ends with the button "Change monitoring"
   when the overview entry reports `viewer_administers`, else with the sentence
   "Only administrators of this repository can change it." The definition line of REQ-0069 follows; it
   explains "requirement" and "state" and links the glossary.

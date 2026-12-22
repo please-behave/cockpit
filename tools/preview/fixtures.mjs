@@ -449,6 +449,8 @@ export const reviewTargets = {
   repositoryLenient: `?${new URLSearchParams({ repository: 'github.com/acme/stale-sync' })}`,
   repositoryException: `?${new URLSearchParams({ repository: 'github.com/acme/lenient-overdue' })}`,
   repositoryIgnored: `?${new URLSearchParams({ repository: 'github.com/acme/never-synced' })}`,
+  repositoryIgnoredToFix: `?${new URLSearchParams({ repository: 'github.com/acme/policy-ignored' })}`,
+  repositoryIgnoredInOrder: `?${new URLSearchParams({ repository: 'github.com/acme/policy-ignored-met' })}`,
   repositoryStageSoon: `?${new URLSearchParams({ repository: 'github.com/acme/policy-stage-soon' })}`,
   repositoryWaiverSoon: `?${new URLSearchParams({ repository: 'github.com/acme/policy-waiver-soon' })}`,
   repositoryPolicyMet: `?${new URLSearchParams({ repository: 'github.com/acme/policy-met' })}`,

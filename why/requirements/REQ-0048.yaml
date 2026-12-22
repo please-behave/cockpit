@@ -11,7 +11,15 @@ description: >-
   A classification line per bound policy reads "Applies as member of the
   class critical of acme/governance · version 3.", naming every class that
   selects the repository, or "No class of acme/governance selects this
-  repository." when none does. A line names the deciding run: "Judged on the
+  repository." when none does. Each class links the repository list with the
+  class filter of REQ-0039, scoped to the organization of the repository and
+  to all of its repositories (REQ-0062), so the list holds this repository;
+  an archived repository is a member of no such list and shows its classes as
+  plain text. One muted sentence follows the classification lines, once also
+  for several policies and not without a bound policy: "Classes follow from
+  the policy and from the repository's properties on the code host; an
+  administrator of acme changes them there. Monitoring is set on this page.",
+  with the organization of the repository. A line names the deciding run: "Judged on the
   CI run of commit abc1234, reported 2 hours ago." from `latest_check`, the run
   as a link to its page and the commit as a link to the commit page, or "No CI
   run was reported." when `latest_check` is null.

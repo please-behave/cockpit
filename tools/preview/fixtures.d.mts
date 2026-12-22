@@ -104,6 +104,8 @@ export const reviewTargets: {
   repositoryPending: string
   repositoryNeverIntegrated: string
   repositoryIgnored: string
+  repositoryIgnoredToFix: string
+  repositoryIgnoredInOrder: string
   repositoryStageSoon: string
   repositoryWaiverSoon: string
   repositoryPolicyMet: string

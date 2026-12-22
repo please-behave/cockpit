@@ -58,6 +58,8 @@ const monitoringOnlyTargets = [
   reviewTargets.repositoryLenient,
   reviewTargets.repositoryException,
   reviewTargets.repositoryIgnored,
+  reviewTargets.repositoryIgnoredToFix,
+  reviewTargets.repositoryIgnoredInOrder,
   reviewTargets.repositoryWaived,
   reviewTargets.repositoryWaiverExpired,
   reviewTargets.repositoryUnverified,

@@ -23,7 +23,21 @@ export const monitoringCases = [
     repositoryPage(reviewTargets.repositoryIgnored),
     'pb-repository',
     monitoringEntries,
-    'Verdict Exempt for the ignored setting with its reason, and the monitoring line with who set it and when and the Change monitoring button',
+    'Verdict Exempt that says the repository would be Not checked without the exemption, and the monitoring line with the reason, who set it and when',
+  ],
+  [
+    'Repository (ignored, to fix)',
+    repositoryPage(reviewTargets.repositoryIgnoredToFix),
+    'pb-repository',
+    monitoringEntries,
+    'Verdict Exempt that says the repository would be To fix without the exemption, with the count of the unmet requirements',
+  ],
+  [
+    'Repository (ignored, in order)',
+    repositoryPage(reviewTargets.repositoryIgnoredInOrder),
+    'pb-repository',
+    monitoringEntries,
+    'Verdict Exempt that says the repository would be In order without the exemption',
   ],
   [
     'Repository (pending)',

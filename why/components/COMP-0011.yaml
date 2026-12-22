@@ -46,6 +46,7 @@ files:
   - frontend/src/views/repository-day.ts
   - frontend/src/views/repository-changes.ts
   - frontend/src/views/repository-history.ts
+  - frontend/src/views/repository-local-checks.ts
   - frontend/src/views/repository-monitoring-history.ts
   - frontend/src/views/repository-policy.ts
   - frontend/src/views/repository-sections.ts

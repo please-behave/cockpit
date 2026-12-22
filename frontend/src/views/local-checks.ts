@@ -39,7 +39,7 @@ import {
 import { CockpitView } from './cockpit-view'
 import { periodQuery, trendSelection } from './overview-trend'
 import { percent, percentValue, rankingLimit } from './report-format'
-import { failingRules, meanRuns } from './local-check-numbers'
+import { failingRules, localRunShare, meanRuns } from './local-check-numbers'
 import { localChecksPath, routePatterns } from './router'
 
 /** A history younger than this many recorded days is listed instead of drawn. */
@@ -280,8 +280,8 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
     if (coverage.kind !== 'loaded') {
       return nothing
     }
-    const { commits, share } = coverage.value.value
-    if (share === null) {
+    const share = localRunShare(coverage.value.value, this.period)
+    if (share === undefined) {
       return html`<p class="verdict">No commit was checked in this period.</p>`
     }
     const friction = this.friction.state
@@ -289,9 +289,7 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
       friction.kind === 'loaded'
         ? meanRuns(friction.value.value.points, 1)
         : null
-    return html`<p class="verdict">${Math.round(share * 100)}\u00a0% of the ${numbers.format(commits)}\u00a0${
-      commits === 1 ? 'commit' : 'commits'
-    } checked in the last ${this.period}\u00a0days had local runs before the push${
+    return html`<p class="verdict">${share}${
       runs === null
         ? '.'
         : html`; a commit needed ${formatValue(runs)} local ${runs === 1 ? 'run' : 'runs'} on average.`
