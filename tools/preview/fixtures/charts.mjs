@@ -204,6 +204,13 @@ export const chartFixtures = {
       })),
     },
   },
+  shareBar: {
+    typical: { value: 16, total: 22 },
+    zero: { value: 0, total: 22 },
+    full: { value: 22, total: 22 },
+    oneOfMany: { value: 1, total: 400 },
+    allButOne: { value: 399, total: 400 },
+  },
   intervalTimeline: {
     typical: {
       heading: 'Since when does a repository fail?',

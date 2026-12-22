@@ -172,7 +172,7 @@ const cases = [
     '/overview?preview=coming-up',
     'pb-overview',
     overviewEntries,
-    'Coming up with more than five dates, a requirement and a waiver end on one date and the link to all upcoming requirements',
+    'Coming up with more than five dates, a requirement and a waiver end on one date, the waivers of more than three repositories on another and the link to all upcoming requirements',
   ],
   [
     'Overview (several organizations)',

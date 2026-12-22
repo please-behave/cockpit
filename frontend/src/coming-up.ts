@@ -25,6 +25,8 @@ export interface NextChange {
   ready: boolean
   /** A waived Rule Set of the current summary expires on the date of the change. */
   waiverEnds: boolean
+  /** The waived Rule Sets that expire on the date of the change. */
+  endingWaivers: string[]
   /** The Rule Sets the repository will not meet, waived ones left out. */
   unmet: PolicyReason[]
 }
@@ -36,12 +38,16 @@ export function nextChange(
   if (!next) {
     return undefined
   }
+  const endingWaivers = (entry.policy?.reasons ?? [])
+    .filter(
+      ({ outcome, expires }) => outcome === 'waived' && expires === next.date,
+    )
+    .map(({ set }) => set.id)
   return {
     date: next.date,
     ready: next.outcome === 'met' || next.outcome === 'waived',
-    waiverEnds: (entry.policy?.reasons ?? []).some(
-      ({ outcome, expires }) => outcome === 'waived' && expires === next.date,
-    ),
+    waiverEnds: endingWaivers.length > 0,
+    endingWaivers,
     unmet: next.reasons.filter(({ outcome }) => outcome !== 'waived'),
   }
 }
@@ -97,10 +103,18 @@ interface UnmetSet {
   count: number
 }
 
+interface EndingWaiver {
+  repository: string
+  /** The waived Rule Sets that expire. */
+  sets: string[]
+}
+
 export interface ComingUpDate {
   date: string
   requirementStarts: boolean
   waiverEnds: boolean
+  /** The repositories whose next change is the end of a waiver on the date, by name. */
+  waivers: EndingWaiver[]
   ready: number
   notReady: number
   /** The unmet Rule Sets of the repositories that are not ready, most frequent first. */
@@ -123,12 +137,19 @@ export function comingUp(
       date: change.date,
       requirementStarts: false,
       waiverEnds: false,
+      waivers: [],
       ready: 0,
       notReady: 0,
       unmet: [],
     }
     day.requirementStarts ||= !change.waiverEnds
-    day.waiverEnds ||= change.waiverEnds
+    if (change.waiverEnds) {
+      day.waiverEnds = true
+      day.waivers.push({
+        repository: entry.repository,
+        sets: change.endingWaivers,
+      })
+    }
     if (change.ready) {
       day.ready += 1
     } else {
@@ -144,6 +165,9 @@ export function comingUp(
   return [...dates.values()]
     .map((day) => ({
       ...day,
+      waivers: day.waivers.sort((left, right) =>
+        compareText(left.repository, right.repository),
+      ),
       unmet: [...(unmet.get(day.date) ?? new Map<string, number>())]
         .map(([id, count]) => ({ id, count }))
         .sort(

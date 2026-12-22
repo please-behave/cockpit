@@ -112,9 +112,13 @@ description: >-
   date in the display form of calendar dates; what happens, "Requirement
   starts", "Waiver ends" when a waived Rule Set of a repository's current
   summary expires on that date, or "Requirement starts and waiver ends" when
-  both occur; "N not ready" and "M ready", each a link to the repository list
-  of REQ-0039 with due set to the date and ready set to no or yes and the
-  scope, a zero muted and without a link; and the unmet Rule Sets of the not
+  both occur; where a waiver ends, the repositories whose next change it is, as
+  in "Waiver ends for acme/vendor-sdk (licensing)", each a link to its page of
+  REQ-0033 with the waived Rule Sets that expire in brackets, by name, at most
+  three and "and N more"; "N not ready" and "M ready", each a link to the
+  repository list of REQ-0039 with due set to the date and ready set to no or
+  yes and the scope, a zero muted and without a link, with the share bar of
+  REQ-0051 for the ready part; and the unmet Rule Sets of the not
   ready repositories with their counts, as "security (3)", most frequent
   first, at most three and "and K more". A repository is not ready when the
   outcome of its next change is neither met nor waived. A definition line says

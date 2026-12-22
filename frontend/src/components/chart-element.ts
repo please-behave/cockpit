@@ -9,6 +9,7 @@ import {
 import type { ChartTone, DayTick } from '../charts'
 import type { DataTableColumn, DataTableRow } from './pb-data-table'
 import './pb-data-table'
+import { toneStyles } from '../styles/tones'
 
 const fallbackWidth = 640
 
@@ -38,6 +39,8 @@ export abstract class ChartElement extends LitElement {
   }
 
   static override styles: CSSResultGroup = css`
+    ${toneStyles}
+
     @layer components {
       :host {
         display: block;
@@ -200,16 +203,6 @@ export abstract class ChartElement extends LitElement {
           content-visibility: visible;
         }
       }
-
-      .tone-passed { --tone: var(--status-passed); }
-      .tone-failed { --tone: var(--status-failed); }
-      .tone-error { --tone: var(--status-error); }
-      .tone-warning { --tone: var(--status-warning); }
-      .tone-not-run { --tone: var(--status-not-run); }
-      .tone-allowed { --tone: var(--status-allowed); }
-      .tone-neutral { --tone: var(--accent-fill); }
-      .tone-rule-set { --tone: var(--rule-set); }
-      .tone-muted { --tone: var(--text-muted); }
     }
   `
 

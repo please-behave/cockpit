@@ -659,9 +659,9 @@ test('lists each date of a next change with what happens, the ready counts and t
         'audit',
       ]),
       changing('acme/c', '2027-01-10', []),
-      changing('acme/d', '2026-12-30', ['security'], 'security'),
+      changing('github.com/acme/d', '2026-12-30', ['security'], 'security'),
       changing('acme/e', '2026-12-30', ['baseline']),
-      changing('acme/f', '2027-02-01', [], 'baseline'),
+      changing('github.com/acme/f', '2027-02-01', [], 'baseline'),
     ),
   )
   const view = await mount()
@@ -670,9 +670,9 @@ test('lists each date of a next change with what happens, the ready counts and t
     rows.map((row) => row.querySelector<CalendarDate>('pb-date')!.value),
   ).toEqual(['2026-12-30', '2027-01-10', '2027-02-01'])
   expect(rows.map((row) => text(row.querySelectorAll('span')[1]))).toEqual([
-    'Requirement starts and waiver ends',
+    'Requirement starts and waiver ends for acme/d (security)',
     'Requirement starts',
-    'Waiver ends',
+    'Waiver ends for acme/f (baseline)',
   ])
   expect(links(rows[1]!)).toEqual([
     ['2 not ready', '/repositories?due=2027-01-10&ready=no&mine=0'],
@@ -691,6 +691,49 @@ test('lists each date of a next change with what happens, the ready counts and t
     'Each repository counts with its next change only, so later dates can grow.',
   )
   expect(section(view, 'coming-up').querySelector('p > a')).toBeNull()
+})
+
+// @verifies REQ-0019.
+test('fills the bar of a date with the ready share of its counts', async () => {
+  const data = fixture('coming-up')
+  overview.mockResolvedValue(data)
+  const view = await mount()
+  const dates = comingUp(
+    data.repositories.filter(({ monitoring }) => monitoring !== 'ignored'),
+    new Date(),
+  )
+  const rows = comingRows(view)
+  expect(rows).toHaveLength(5)
+  for (const [index, row] of rows.entries()) {
+    const { ready, notReady } = dates[index]!
+    const bar = row.querySelector('pb-share-bar')!
+    expect(text(bar)).toBe(`${notReady} not ready · ${ready} ready`)
+    const svg = bar.shadowRoot!.querySelector('svg')!
+    expect(
+      Number(svg.querySelector('.filled')!.getAttribute('width')) /
+        Number(svg.getAttribute('viewBox')!.split(' ')[2]),
+    ).toBeCloseTo(ready / (ready + notReady))
+  }
+})
+
+// @verifies REQ-0019.
+test('names three repositories whose waiver ends with their waived Rule Sets and counts the others', async () => {
+  const data = fixture('coming-up')
+  overview.mockResolvedValue(data)
+  const view = await mount()
+  const row = comingRows(view).find((item) =>
+    item.textContent!.includes('acme/waiver-a'),
+  )!
+  const kind = row.querySelectorAll('span')[1]!
+  expect(text(kind)).toBe(
+    'Waiver ends for acme/waiver-a (licensing), acme/waiver-b (licensing, security), acme/waiver-c (security) and 2\u00a0more',
+  )
+  expect(links(kind)).toEqual(
+    ['a', 'b', 'c'].map((name) => [
+      `acme/waiver-${name}`,
+      `/repositories/acme/waiver-${name}?mine=0`,
+    ]),
+  )
 })
 
 // @verifies REQ-0019.

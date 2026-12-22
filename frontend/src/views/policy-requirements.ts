@@ -8,6 +8,7 @@ import type {
 import { dateMarkup, distanceOf } from '../components/pb-date'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
+import '../components/pb-share-bar'
 import { anchorOf } from '../glossary'
 import { counted, keepTogether } from '../line-breaks'
 import { scoped } from '../scope'
@@ -206,13 +207,22 @@ function shortfallCell(requirement: Requirement) {
     : 'None'
 }
 
+/** How many of the repositories a requirement applies to meet it. */
+function metCell(requirement: Requirement) {
+  const { outcomes, repositories } = requirement.assignment
+  const met = outcomeCount(requirement, 'met', 'met')
+  return outcomes
+    ? html`<pb-share-bar tone="passed" .value=${outcomes.met} .total=${repositories}>${met} of&nbsp;${repositories}</pb-share-bar>`
+    : met
+}
+
 const requiredColumns: DataTableColumn[] = [
-  { label: 'Requirement', share: 22, overflow: 'wrap' },
-  { label: 'Policy', share: 14, overflow: 'wrap' },
-  { label: 'Applies to', share: 18, overflow: 'wrap' },
-  { label: 'Required since', share: 14, overflow: 'wrap', holds: 'date' },
-  { label: 'Met', share: 8 },
-  { label: 'Not met or waived', share: 24, overflow: 'wrap' },
+  { label: 'Requirement', share: 21, overflow: 'wrap' },
+  { label: 'Policy', share: 13, overflow: 'wrap' },
+  { label: 'Applies to', share: 17, overflow: 'wrap' },
+  { label: 'Required since', share: 13, overflow: 'wrap', holds: 'date' },
+  { label: 'Met', share: 14, overflow: 'wrap' },
+  { label: 'Not met or waived', share: 22, overflow: 'wrap' },
 ]
 
 type InForce = Requirement & {
@@ -249,7 +259,7 @@ function requiredRow(requirement: InForce) {
       policyRepositoryLink(requirement.policy),
       appliesTo(requirement),
       html`required since ${dateMarkup(stage.date)}`,
-      outcomeCount(requirement, 'met', 'met'),
+      metCell(requirement),
       shortfallCell(requirement),
     ] as const,
   }
@@ -301,7 +311,7 @@ function upcomingRow(requirement: Upcoming) {
       appliesTo(requirement),
       html`required from ${dateMarkup(next.date)},
         <span class="nowrap">${distanceOf(next.date)}</span>`,
-      html`${counted(next.ready, 'ready')} · ${counted(next.not_ready, 'not ready')}`,
+      html`<pb-share-bar tone="passed" .value=${next.ready} .total=${next.ready + next.not_ready}>${counted(next.ready, 'ready')} · ${counted(next.not_ready, 'not ready')}</pb-share-bar>`,
     ] as const,
   }
 }

@@ -45,6 +45,18 @@ description: >-
   and a message instead, without a disclosure. Colors come from design tokens,
   so both themes and the print view apply, and the drawing fits the available
   width down to 320 CSS pixels and at 200 percent zoom.
+
+  A share bar is a fourth shared component and no chart: it has no title and no
+  table. It shows one share of a total as a filled part in one tone on an
+  outlined track of a fixed length, directly after the counts of that share,
+  which the page places in it as text or links, and on one line with the last
+  count where there is room. Without counts or with a total of zero there is no
+  bar; counts of a total of zero stay as text. The bar is hidden from assistive
+  technology, takes no focus and has no popup, so that removing it loses no
+  information. A share above zero and a rest above zero each keep a minimum
+  visible width: the bar is empty only at zero and full only when the share is
+  the whole. In forced colors the filled part and the outline use system colors
+  and both stay visible.
 rationale: >-
   The charts of the pages and the statement read the same way everywhere and
   stay usable without the drawing.

@@ -378,6 +378,18 @@ function summaryOf(owner: string) {
   return (respond(summaryTarget(owner))!.body as PolicySummary).policies
 }
 
+/** The filled share of the bar of a cell, or null without a bar. */
+function filledShare(cell: HTMLTableCellElement) {
+  const svg = cell
+    .querySelector('pb-share-bar')!
+    .shadowRoot!.querySelector('svg')
+  return (
+    svg &&
+    Number(svg.querySelector('.filled')!.getAttribute('width')) /
+      Number(svg.getAttribute('viewBox')!.split(' ')[2])
+  )
+}
+
 /** The requirements in force of a summary, with their counts. */
 function inForceOf(owner: string) {
   const assignments = summaryOf(owner).flatMap((policy) =>
@@ -443,7 +455,14 @@ test('lists one row per requirement in force with its counts linked to the list 
       `${assignment.classes.join(', ')} · ${assignment.repositories} repositories`,
     )
     expect(row[3]).toMatch(/^required since \S/u)
-    expect(row[4]).toBe(`${assignment.outcomes!.met} met`)
+    const { met } = assignment.outcomes!
+    expect(row[4]).toBe(`${met} met of ${assignment.repositories}`)
+    expect(filledShare(rows[index]!.cells[4]!)).toBeCloseTo(
+      met / assignment.repositories,
+    )
+    const metLink = rows[index]!.cells[4]!.querySelector('a')!
+    expect(text(metLink)).toBe(`${met} met`)
+    expect(new URL(metLink.href).searchParams.get('outcome')).toBe('met')
     const links = [...rows[index]!.cells[5]!.querySelectorAll('a')]
     const present = Object.entries(assignment.outcomes!).filter(
       ([outcome, count]) => outcome !== 'met' && count > 0,
@@ -491,6 +510,13 @@ test('lists the upcoming requirements by date with their readiness as text and a
     )
     expect(row[3]).toMatch(/^required from \S.*, in \d+ days$/u)
     expect(row[4]).toBe(`${next.ready} ready · ${next.not_ready} not ready`)
+    const total = next.ready + next.not_ready
+    const share = filledShare(rows[index]!.cells[4]!)
+    if (total > 0) {
+      expect(share).toBeCloseTo(next.ready / total)
+    } else {
+      expect(share).toBeNull()
+    }
     expect(rows[index]!.cells[4]!.querySelector('a')).toBeNull()
     expect(rows[index]!.cells[2]!.querySelector('a') !== null).toBe(
       assignment.repositories > 0,
@@ -529,7 +555,13 @@ test('collapses the requirements met by every repository and says that none is u
   expect(text(met.querySelector('summary'))).toBe(
     `${inForce.length} requirements are met by every repository`,
   )
-  expect(met.querySelector('pb-data-table')).not.toBeNull()
+  for (const [index, row] of (
+    await tableRows(root, 'policy-required')
+  ).entries()) {
+    const { repositories } = inForce[index]!.assignment
+    expect(cells(row)[4]).toBe(`${repositories} met of ${repositories}`)
+    expect(filledShare(row.cells[4]!)).toBe(1)
+  }
   expect(text(root.querySelector('#coming-up > p'))).toBe(
     'No requirement is upcoming.',
   )

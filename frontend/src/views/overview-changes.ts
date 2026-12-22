@@ -58,7 +58,7 @@ const shownNames = 5
 const withoutHost = (repository: string) =>
   repository.split('/').slice(1).join('/')
 
-const repositoryLink = (repository: string) =>
+export const repositoryLink = (repository: string) =>
   html`<a data-route href=${scoped(repositoryPath(repository))}>${withoutHost(repository)}</a>`
 
 function changeCount(

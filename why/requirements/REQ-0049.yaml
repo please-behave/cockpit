@@ -23,7 +23,8 @@ description: >-
   Required now has one row per assignment in force of each registered policy,
   never merged across policies: the Rule Set as a link to its page with "Needs
   <version> or newer", the policy, the classes with the number of
-  repositories it applies to, "required since <date>", how many meet it, and
+  repositories it applies to, "required since <date>", how many of them meet
+  it, as in "16 met of 22" with the share bar of REQ-0051 for the met part, and
   those that do not by outcome in the display terms Version too old, Not
   passed in full, Not adopted, No CI run and Waived, leaving out an outcome
   of none. Every count above zero links to the repository list of REQ-0039
@@ -37,7 +38,8 @@ description: >-
   with the number of repositories as a link to the list filtered by that
   assignment, "required from <date>" with its distance from today, and "N
   ready · M not ready" as text, since the readiness filter of the list
-  follows a repository's next change rather than one requirement. Without an
+  follows a repository's next change rather than one requirement, with the
+  share bar of REQ-0051 for the ready part. Without an
   upcoming requirement it says so in one sentence. An organization without a
   registered bound policy shows neither block.
 

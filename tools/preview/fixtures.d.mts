@@ -226,6 +226,10 @@ export const chartFixtures: {
   timeSeries: ChartCases<TimeSeriesCase> & { line: TimeSeriesCase }
   dailyBars: ChartCases<TimeSeriesCase>
   rankedBars: ChartCases<RankedBarsCase> & { share: RankedBarsCase }
+  shareBar: Record<
+    'typical' | 'zero' | 'full' | 'oneOfMany' | 'allButOne',
+    { value: number; total: number }
+  >
   intervalTimeline: ChartCases<IntervalTimelineCase> & {
     history: IntervalTimelineCase
   }

@@ -3,6 +3,7 @@ name: Shared Presentation Components
 purpose: "Provides the reusable pb-* building blocks that views compose."
 scope:
   - "Draws time series, ranked bars and interval timelines with a table of the same data."
+  - "Draws a share as a short bar directly after its counts."
   - "Renders statuses with text and symbol, times, calendar dates, shortened names, commit links, tooltips, tables, sections and states."
   - "Detects shortened and clipped text and reveals its full value on hover, focus and touch."
   - "Edits search and named filters using a shared filter bar."
@@ -48,6 +49,7 @@ files:
   - frontend/src/components/pb-relative-time.ts
   - frontend/src/components/repository-reference.ts
   - frontend/src/components/pb-section.ts
+  - frontend/src/components/pb-share-bar.ts
   - frontend/src/components/pb-short-name.ts
   - frontend/src/components/pb-status-pill.ts
   - frontend/src/components/pb-time.ts

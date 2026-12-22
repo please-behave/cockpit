@@ -2,9 +2,11 @@ import { html, render } from 'lit'
 import { chartFixtures } from '../../tools/preview/fixtures.mjs'
 import './components/pb-interval-timeline'
 import './components/pb-ranked-bars'
+import './components/pb-share-bar'
 import './components/pb-time-series'
 
-const { timeSeries, dailyBars, rankedBars, intervalTimeline } = chartFixtures
+const { timeSeries, dailyBars, rankedBars, shareBar, intervalTimeline } =
+  chartFixtures
 
 const sections = [
   [
@@ -38,6 +40,13 @@ const sections = [
       ) => html`<pb-ranked-bars .heading=${chart.heading} .items=${chart.items}
       .labelHeading=${chart.labelHeading} .valueHeading=${chart.valueHeading}
       .unit=${chart.unit ?? ''} .limit=${chart.limit}></pb-ranked-bars>`,
+    ),
+  ],
+  [
+    'Share bar',
+    Object.values(shareBar).map(
+      ({ value, total }) =>
+        html`<p><pb-share-bar tone="passed" .value=${value} .total=${total}>${value} met of&nbsp;${total}</pb-share-bar></p>`,
     ),
   ],
   [

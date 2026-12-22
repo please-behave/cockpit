@@ -447,10 +447,15 @@ const extraRepositories = Array.from({ length: 120 }, (_, index) => {
   )
 })
 
-/** Next changes on more dates than the overview lists: today with a waiver end, in 30 and 60 days, and one after the window. */
+/** Next changes on more dates than the overview lists: today with a waiver end, in 5 days the waivers of five repositories, in 30 and 60 days, and one after the window. */
 const comingUpRepositories = [
-  ['coming-today', 0, 'missing', ['security', 'licensing'], 'security'],
+  ['coming-today', 0, 'missing', ['security', 'licensing'], ['security']],
   ['coming-today-ready', 0, 'met', []],
+  ['waiver-a', 5, 'met', [], ['licensing']],
+  ['waiver-b', 5, 'missing', ['security'], ['licensing', 'security']],
+  ['waiver-c', 5, 'met', [], ['security']],
+  ['waiver-d', 5, 'met', [], ['security']],
+  ['waiver-e', 5, 'met', [], ['baseline']],
   ['coming-month', 30, 'outdated', ['baseline']],
   ['coming-quarter', 60, 'missing', ['security']],
   ['coming-later', 91, 'missing', ['baseline']],
@@ -465,12 +470,12 @@ const comingUpRepositories = [
     policy: waived
       ? {
           outcome: 'waived',
-          reasons: [
-            policyReason(waived, 'waived', {
+          reasons: waived.map((id) =>
+            policyReason(id, 'waived', {
               reason: 'Replaced by the new scanner',
               expires: daysAhead(days),
             }),
-          ],
+          ),
         }
       : { outcome: 'met', reasons: [] },
     policy_next: {

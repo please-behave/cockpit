@@ -19,6 +19,7 @@ import '../components/pb-empty-state'
 import '../components/pb-icon'
 import '../components/pb-relative-time'
 import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
+import '../components/pb-share-bar'
 import '../components/pb-state-counts'
 import { compareText } from '../repository-health'
 import {
@@ -73,11 +74,16 @@ import { counted } from '../line-breaks'
 import { repositoryListPath, repositoryPath, routePatterns } from './router'
 import { statementPath } from './statement-scope'
 import { todayUtc } from './calendar-period'
-import { readExemptions, readStateChanges } from './overview-changes'
+import {
+  readExemptions,
+  readStateChanges,
+  repositoryLink,
+} from './overview-changes'
 
 const toFixRows = 10
 const comingUpRows = 5
 const unmetSets = 3
+const waiverRepositories = 3
 
 /** The reasons of Not checked in the order the overview lists them, each in its general form. */
 const notCheckedReasons = [
@@ -115,11 +121,25 @@ function unmetSummary({ unmet }: ComingUpDate) {
   return html`<span class="muted">${shown}${more > 0 ? ` and ${counted(more, 'more')}` : ''}</span>`
 }
 
+/** The repositories whose waiver ends on a date, each with its waived Rule Sets. */
+function endingWaivers({ waivers }: ComingUpDate) {
+  if (waivers.length === 0) {
+    return nothing
+  }
+  const more = waivers.length - waiverRepositories
+  return html` for ${waivers
+    .slice(0, waiverRepositories)
+    .map(
+      ({ repository, sets }, index) =>
+        html`${index > 0 ? ', ' : nothing}${repositoryLink(repository)} (${sets.join(', ')})`,
+    )}${more > 0 ? ` and ${counted(more, 'more')}` : nothing}`
+}
+
 function comingUpRow(day: ComingUpDate) {
   return html`<li>
     <span>${dateMarkup(day.date)}</span>
-    <span>${changeKind(day)}</span>
-    <span>${readinessCount(day.date, 'no', day.notReady)} · ${readinessCount(day.date, 'yes', day.ready)}</span>
+    <span>${changeKind(day)}${endingWaivers(day)}</span>
+    <span><pb-share-bar tone="passed" .value=${day.ready} .total=${day.ready + day.notReady}>${readinessCount(day.date, 'no', day.notReady)} · ${readinessCount(day.date, 'yes', day.ready)}</pb-share-bar></span>
     ${unmetSummary(day)}
   </li>`
 }
