@@ -534,3 +534,73 @@ test('reports loading and cancels work on disposal', async () => {
   view.remove()
   expect(signal.aborted).toBe(true)
 })
+
+const unregisteredAdvice =
+  'No registered rule matches: register this rule version; if the run used an older CLI than the registration, update the CLI and run again.'
+const mismatchAdvice =
+  'The files that ran differ from the registered rule: run the registered files without local changes, or give the changed files a new version and register it.'
+
+// @verifies REQ-0010, REQ-0024.
+test('counts the unverified results of bound Rule Sets and says what to do for each reason', async () => {
+  const unverified = (reason: 'unregistered' | 'mismatch') =>
+    ({ status: 'unverified', reason }) as const
+  const root = await mount(
+    run({
+      results: [
+        result('Format', 'PASS', member('format'), unverified('mismatch')),
+        result('Build', 'PASS', member('build'), unverified('unregistered')),
+        result(
+          'Local',
+          'PASS',
+          { ...member('local'), source: repository },
+          unverified('unregistered'),
+        ),
+        result('Loose', 'PASS', undefined, unverified('unregistered')),
+      ],
+    }),
+  )
+  const sentence = root.querySelector('.unverified')!
+  expect(text(sentence)).toBe(
+    '2 unverified results do not count for a requirement.',
+  )
+  expect([...root.querySelectorAll('.advice li')].map(text)).toEqual([
+    unregisteredAdvice,
+    mismatchAdvice,
+  ])
+  expect(
+    sentence.compareDocumentPosition(root.querySelector('#results')!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})
+
+// @verifies REQ-0010, REQ-0024.
+test('names one unverified result in the singular with only its reason', async () => {
+  const root = await mount()
+  expect(text(root.querySelector('.unverified'))).toBe(
+    '1 unverified result does not count for a requirement.',
+  )
+  expect([...root.querySelectorAll('.advice li')].map(text)).toEqual([
+    mismatchAdvice,
+  ])
+})
+
+// @verifies REQ-0010.
+test('says nothing about unverified results that are only local rules or unassigned', async () => {
+  const root = await mount(
+    run({
+      results: [
+        result(
+          'Local',
+          'PASS',
+          { ...member('local'), source: repository },
+          { status: 'unverified', reason: 'unregistered' },
+        ),
+        result('Loose', 'PASS', undefined, {
+          status: 'unverified',
+          reason: 'mismatch',
+        }),
+      ],
+    }),
+  )
+  expect(root.querySelector('.unverified, .advice')).toBeNull()
+})

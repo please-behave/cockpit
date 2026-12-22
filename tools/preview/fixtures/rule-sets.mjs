@@ -9,7 +9,13 @@ import {
   matchesIdentity,
   ruleSource,
 } from './base.mjs'
-import { details, history, latest } from './attestations.mjs'
+import {
+  details,
+  history,
+  latest,
+  unverifiedLocalRunId,
+  unverifiedRunId,
+} from './attestations.mjs'
 import { identity, rules, scan } from './rules.mjs'
 
 export const baselineSet = {
@@ -280,6 +286,12 @@ details.get(history[1].id).rule_sets = []
 details.get(history[6].id).rule_sets = fixtureBindings.filter(
   (binding) => binding.id === securitySet.id,
 )
+
+for (const id of [unverifiedRunId, unverifiedLocalRunId]) {
+  details.get(id).rule_sets = fixtureBindings.filter(
+    (binding) => binding.id === securitySet.id,
+  )
+}
 
 const ruleVersionKey = ({ source, path, id, version }) =>
   JSON.stringify([source, path, id, version])

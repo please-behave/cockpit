@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { anchorOf, glossary } from '../glossary'
+import { anchorOf, glossary, notHeld } from '../glossary'
 import { compareText } from '../repository-health'
 import './glossary'
 
@@ -110,4 +110,38 @@ test('shows the whole list without a mark for an unknown fragment', async () => 
   expect(root.querySelector('.marked')).toBeNull()
   expect(scrolled).toEqual([])
   expect(root.activeElement).toBe(root.querySelector('h1'))
+})
+
+const section = (root: ShadowRoot) =>
+  root.querySelector('#what-the-cockpit-does-not-hold')!.closest('section')!
+
+// @verifies REQ-0064.
+test('says below the entries what the cockpit does not hold, whatever the filter holds', async () => {
+  const { root, view } = await open('/glossary')
+  const input = root.querySelector<HTMLInputElement>('input[type="search"]')!
+  input.value = 'no such word'
+  input.dispatchEvent(new InputEvent('input'))
+  await (view as HTMLElement & { updateComplete: Promise<unknown> })
+    .updateComplete
+  expect(terms(root)).toEqual([])
+  const held = section(root)
+  expect(text(held.querySelector('h2')!)).toBe('What the cockpit does not hold')
+  expect(text(held.querySelector('p')!)).toBe(
+    'The cockpit shows what was reported to the ledger. It does not hold:',
+  )
+  expect([...held.querySelectorAll('li')].map(text)).toEqual(notHeld.items)
+  expect(notHeld.items).toHaveLength(6)
+  expect(root.querySelector('dl')!.nextElementSibling).toBe(held)
+})
+
+// @verifies REQ-0064.
+test('opens at the section of the fragment with the focus on its heading', async () => {
+  const { root, scrolled } = await open(
+    '/glossary#what-the-cockpit-does-not-hold',
+  )
+  await vi.waitFor(() =>
+    expect(root.activeElement?.id).toBe('what-the-cockpit-does-not-hold'),
+  )
+  expect(scrolled).toEqual([root.activeElement])
+  expect(root.querySelector('.marked')).toBeNull()
 })

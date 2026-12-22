@@ -11,7 +11,18 @@ description: >-
   reported reason, unregistered or mismatch. A result whose digest scheme
   differs from its registration's is unregistered. Both reasons use the same
   label and symbol. Verification describes the evidence separately from the
-  reported rule outcome. Both verification states use the unframed label
+  reported rule outcome.
+  Where the run, commit and release pages (REQ-0010, REQ-0037, REQ-0032) state
+  that results are unverified, one list says what to do for each reason that
+  occurs, in this order and in the same words on all three: for unregistered,
+  "No registered rule matches: register this rule version; if the run used an
+  older CLI than the registration, update the CLI and run again."; for
+  mismatch, "The files that ran differ from the registered rule: run the
+  registered files without local changes, or give the changed files a new
+  version and register it." The advice says what makes a result verifiable and
+  promises no outcome. The glossary entry "Unverified" says the same in short
+  (REQ-0064).
+  Both verification states use the unframed label
   and symbol in the corresponding status color under REQ-0016. Viewers can
   inspect the source and path for registered rules on the linked rule detail.
   A passing member of an incomplete Rule Set that the ledger reports as

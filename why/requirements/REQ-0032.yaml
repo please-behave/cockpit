@@ -63,7 +63,8 @@ description: >-
   Evidence: the runs of the commit, each linked to the run page of REQ-0010
   with its checkpoint and result; for the CI run of the release the number
   of deterministic checks and of reviews judged by a model and the
-  unverified results by name; a link to every run and result on the commit
+  unverified results by name, followed by the advice of REQ-0024 for their
+  reasons; a link to every run and result on the commit
   page. A read the page stands without (the point in time reports, history,
   deployments, runs) says so in place when it fails. An unknown release or repository
   shows "Release not found". Stored text is escaped plain text under REQ-0004.

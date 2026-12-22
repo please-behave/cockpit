@@ -1,11 +1,13 @@
 import { type CSSResult, css, html, nothing } from 'lit'
-import { anchorOf, type GlossaryEntry, glossary } from '../glossary'
+import { anchorOf, type GlossaryEntry, glossary, notHeld } from '../glossary'
 import { compareText } from '../repository-health'
 import { CockpitView } from './cockpit-view'
 
 const entries = [...glossary].sort((left, right) =>
   compareText(left.term, right.term),
 )
+
+const notHeldAnchor = anchorOf(notHeld.heading)
 
 function words(entry: GlossaryEntry) {
   return [entry.term, entry.product, entry.previously, entry.meaning]
@@ -44,6 +46,9 @@ class GlossaryView extends CockpitView {
         }
         [role='status']:empty {
           margin-block: 0;
+        }
+        h2 {
+          scroll-margin-block-start: var(--space-4);
         }
         .entries > div {
           padding: var(--space-2);
@@ -86,19 +91,36 @@ class GlossaryView extends CockpitView {
   /** The content is in a shadow tree, where the browser does not find a fragment on its own. */
   private readonly followFragment = () => {
     const anchor = decodeURIComponent(window.location.hash.slice(1))
+    if (anchor === notHeldAnchor) {
+      this.marked = undefined
+      void this.updateComplete.then(() =>
+        this.reach(anchor, (target) => target),
+      )
+      return
+    }
     if (!entries.some(({ term }) => anchorOf(term) === anchor)) {
       this.marked = undefined
       return
     }
     this.filter = ''
     this.marked = anchor
-    void this.updateComplete.then(() => {
-      const term = this.renderRoot.querySelector<HTMLElement>(
-        `[id="${anchor}"]`,
-      )
-      term?.closest('div')?.scrollIntoView({ block: 'start' })
-      term?.focus({ preventScroll: true })
-    })
+    void this.updateComplete.then(() =>
+      this.reach(anchor, (term) => term.closest('div')),
+    )
+  }
+
+  /** Scrolls the block of the fragment's element into view and moves the focus to the element. */
+  private reach(
+    anchor: string,
+    block: (target: HTMLElement) => Element | null,
+  ) {
+    const target = this.renderRoot.querySelector<HTMLElement>(
+      `[id="${anchor}"]`,
+    )
+    if (target) {
+      block(target)?.scrollIntoView({ block: 'start' })
+      target.focus({ preventScroll: true })
+    }
   }
 
   protected override readonly followsFragment = true
@@ -132,6 +154,11 @@ class GlossaryView extends CockpitView {
       </p>
       <p role="status">${shown.length === 0 ? 'No term matches the filter.' : nothing}</p>
       <dl class="entries definitions">${shown.map((entry) => this.entry(entry))}</dl>
+      <section aria-labelledby=${notHeldAnchor}>
+        <h2 id=${notHeldAnchor} tabindex="-1">${notHeld.heading}</h2>
+        <p>${notHeld.sentence}</p>
+        <ul>${notHeld.items.map((item) => html`<li>${item}</li>`)}</ul>
+      </section>
     `
   }
 }

@@ -148,6 +148,8 @@ export const reviewTargets: {
   repositoriesArchived: string
   repositoryAssignment: string
   attestation: string
+  attestationUnverified: string
+  attestationUnverifiedLocal: string
   attestationPassed: string
   attestationError: string
   attestationHook: string

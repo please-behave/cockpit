@@ -34,6 +34,7 @@ import { ciCheckpoint, repositoryCrumbs, targetNames } from './evidence-page'
 import { releasePath } from './evidence-address'
 import { runResultColumns, runResultRow } from './run-results'
 import { trustLine, trustLineStyles } from './trust-line'
+import { unverifiedAdvice } from './unverified-advice'
 
 /** The most runs the commit read returns, newest first. */
 const runLimit = 100
@@ -151,6 +152,22 @@ function verdict(runs: CommitAttestation[]) {
     ${passing}. ${ciSentence}${limit}`
 }
 
+/** The commit read carries no Rule Set bindings, so every unverified result of its runs is counted. */
+function unverifiedNotice(runs: CommitAttestation[]) {
+  const results = runs
+    .flatMap((run) => run.results)
+    .filter(({ verification }) => verification.status === 'unverified')
+  if (results.length === 0) {
+    return nothing
+  }
+  const count =
+    results.length === 1
+      ? '1 result is unverified.'
+      : `${results.length} results are unverified.`
+  return html`<p class="unverified">${count} An unverified result of a required Rule Set does not count for a requirement.</p>
+    ${unverifiedAdvice(results)}`
+}
+
 export class CommitView extends CockpitView<CommitEvidence> {
   static override properties = {
     repository: { attribute: false },
@@ -226,6 +243,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
           : nothing
       }
       ${runs.length > 0 ? this.runs(runs) : nothing}
+      ${unverifiedNotice(runs)}
       ${runs.length > 0 ? this.results(runs) : nothing}
       ${commitPushes(this.repository, this.commit, pushes)}
       ${this.delivery(delivery)}

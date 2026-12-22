@@ -470,6 +470,50 @@ details.set(
   detailOf(verificationCommitAttestation, verificationCommitEntry.results),
 )
 
+/** Unverified results of both reasons for rules of the security set, and one for a local rule. */
+const unverifiedResults = [
+  result(
+    'run-1',
+    'check',
+    'PASS',
+    identity('checks/license', 'license-file', '2.0'),
+    { status: 'unverified', reason: 'mismatch' },
+  ),
+  result(
+    'run-2',
+    'check',
+    'PASS',
+    identity('checks/security', 'no-secrets', '1.0'),
+    { status: 'unverified', reason: 'unregistered' },
+  ),
+]
+
+const unverifiedLocalResult = result(
+  'run-3',
+  'check',
+  'PASS',
+  { source: commitRepository, path: 'checks/unknown', id: 'unregistered-rule' },
+  { status: 'unverified', reason: 'unregistered' },
+)
+
+const [unverifiedRun, unverifiedLocalRun] = [
+  [...unverifiedResults, unverifiedLocalResult],
+  [verifiedResults[0], unverifiedLocalResult],
+].map((results, index) => {
+  const entry = {
+    repository: commitRepository,
+    points: ['check'],
+    overall: 'PASS',
+    results,
+  }
+  const run = summarize(entry, uuid(total + 3 + index), now)
+  details.set(run.id, detailOf(run, results))
+  return run
+})
+
+export const unverifiedRunId = unverifiedRun.id
+export const unverifiedLocalRunId = unverifiedLocalRun.id
+
 // A commit pushed twice: the newest push carries the pre-push run and failed local runs, the older one
 // has no pre-push run, was truncated and updated a second reference whose tip has no check yet.
 export const pushCommitId = `c0ffee${'0'.repeat(34)}`
@@ -602,7 +646,10 @@ export function evidenceRun(release) {
     commit,
     points: ['check'],
     overall: evidence.overall,
-    results: [{ ...verifiedResults[0], status: evidence.overall }],
+    results:
+      repository === 'github.com/acme/unverified-baseline'
+        ? unverifiedResults
+        : [{ ...verifiedResults[0], status: evidence.overall }],
   }
   const run = summarize(
     entry,

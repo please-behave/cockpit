@@ -565,3 +565,20 @@ test('finds the release of a repository the overview does not hold among the lat
     'Nothing was required of unrequired on .',
   )
 })
+
+// @verifies REQ-0024, REQ-0032.
+test('says what to do for each reason the CI run has unverified results', async () => {
+  const root = await open(
+    releasePath('github.com/acme/unverified-baseline', '1.0'),
+  )
+  await vi.waitFor(() => expect(root.querySelector('.advice')).not.toBeNull())
+  expect([...root.querySelectorAll('.advice li')].map(textOf)).toEqual([
+    expect.stringMatching(/^No registered rule matches: /u),
+    expect.stringMatching(
+      /^The files that ran differ from the registered rule: /u,
+    ),
+  ])
+  expect(
+    textOf(root.querySelector('.advice')!.previousElementSibling),
+  ).toContain('Unverified: ')
+})

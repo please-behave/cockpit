@@ -38,6 +38,7 @@ import { runPath } from './evidence-address'
 import { commitPath, ruleSetPath } from './router'
 import { runResultColumns, runResultRow } from './run-results'
 import { trustLine, trustLineStyles } from './trust-line'
+import { unverifiedAdvice } from './unverified-advice'
 
 interface Detail {
   attestation: Attestation
@@ -126,6 +127,23 @@ function resultGroups({ attestation, sets }: Detail) {
     ),
   }))
   return { setGroups, local, unassigned }
+}
+
+/** The unverified results of bound Rule Sets, each once; other results count for no requirement anyway. */
+function unverifiedNotice(setGroups: readonly SetGroup[]) {
+  const results = [
+    ...new Set(
+      setGroups.flatMap(({ rows }) => rows.map(({ result }) => result)),
+    ),
+  ].filter(({ verification }) => verification.status === 'unverified')
+  if (results.length === 0) {
+    return nothing
+  }
+  const sentence =
+    results.length === 1
+      ? '1 unverified result does not count for a requirement.'
+      : `${results.length} unverified results do not count for a requirement.`
+  return html`<p class="unverified">${sentence}</p>${unverifiedAdvice(results)}`
 }
 
 function setName({
@@ -364,7 +382,7 @@ export class DetailView extends CockpitView<Detail> {
       { key: 'local', heading: 'Local rules', rows: local },
       { key: 'unassigned', heading: 'Unassigned', rows: unassigned },
     ].filter(({ rows }) => rows.length > 0)
-    return html`<section aria-labelledby="results">
+    return html`${unverifiedNotice(setGroups)}<section aria-labelledby="results">
       <h2 id="results">Results by Rule Set</h2>
       ${
         open.length > 0

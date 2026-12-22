@@ -146,6 +146,13 @@ const cases = [
     'Entry reached by its address, focused and marked',
   ],
   [
+    'Glossary (what the cockpit does not hold)',
+    '/glossary#what-the-cockpit-does-not-hold',
+    'pb-glossary',
+    '#what-the-cockpit-does-not-hold',
+    'The section below the entries reached by its address, its heading focused',
+  ],
+  [
     'Overview',
     '/overview',
     'pb-overview',
@@ -376,6 +383,23 @@ const cases = [
     'pb-attestation',
     '#trust, #output',
     'A run stored before the ledger recorded how its sender was authenticated',
+  ],
+  [
+    'Attestation detail (unverified results)',
+    reviewTargets.attestationUnverified.replace('/v1/attestations/', '/runs/'),
+    'pb-attestation',
+    tableRows,
+    'Unverified results of both reasons in a bound Rule Set, with what to do',
+  ],
+  [
+    'Attestation detail (unverified local rule)',
+    reviewTargets.attestationUnverifiedLocal.replace(
+      '/v1/attestations/',
+      '/runs/',
+    ),
+    'pb-attestation',
+    tableRows,
+    'Only a local rule is unverified, so no advice stands',
   ],
   [
     'Attestation detail (long values)',

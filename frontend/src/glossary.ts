@@ -17,6 +17,21 @@ export function anchorOf(term: string) {
     .replace(/^-|-$/gu, '')
 }
 
+/** What the glossary says is not reported to the ledger, so no page of the cockpit shows it. */
+export const notHeld = {
+  heading: 'What the cockpit does not hold',
+  sentence:
+    'The cockpit shows what was reported to the ledger. It does not hold:',
+  items: [
+    "The output of rules. It holds the result of each rule; the output stays in the CI log or the developer's terminal.",
+    'Test reports and coverage.',
+    'Approvals and sign-offs, of a release or of a change.',
+    'Teams and who is responsible. It knows the organization of the code host and links the CODEOWNERS file, which it does not read.',
+    'Whether a release may ship. It records what was shown and blocks nothing.',
+    'The version of a Rule Set a repository used on a past day.',
+  ],
+} as const
+
 export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'State',
@@ -202,7 +217,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Unverified',
     meaning:
-      'The ledger could not match the rule that ran to a registration, so its result does not count for a requirement.',
+      'The ledger could not match the rule that ran to a registration, so its result does not count for a requirement. To make it count, register the rule version, or run the registered files unchanged; changed files need a version of their own.',
   },
   {
     term: 'Passed',

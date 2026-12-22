@@ -22,6 +22,7 @@ import '../components/pb-status-pill'
 import '../components/pb-time'
 import { repositoryReferenceStyles } from '../components/repository-reference'
 import { scoped } from '../scope'
+import { counted as unbroken } from '../line-breaks'
 import { ruleLabel } from './attestation-results'
 import { CockpitView } from './cockpit-view'
 import { runPath } from './evidence-address'
@@ -36,6 +37,7 @@ import { addressedRepository } from './repository-address'
 import { commitPath } from './router'
 import { releasePath } from './evidence-address'
 import { trustLine, trustLineStyles } from './trust-line'
+import { unverifiedAdvice } from './unverified-advice'
 
 /** A read the page stands without; absent when it failed. */
 type Optional<T> = T | undefined
@@ -71,7 +73,7 @@ function shortCommit(release: ReleaseDetail) {
 }
 
 function counted(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`
+  return unbroken(count, count === 1 ? one : many)
 }
 
 /** Whether the release was evidenced in full, in the words and numbers of the ledger's verdict. */
@@ -376,7 +378,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
         unverified.length > 0
           ? `Unverified: ${unverified.map(ruleLabel).join(', ')}.`
           : 'Every result of it is verified.'
-      }</p>`
+      }</p>${unverifiedAdvice(unverified)}`
   }
 }
 

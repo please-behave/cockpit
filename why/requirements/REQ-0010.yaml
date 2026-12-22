@@ -31,6 +31,11 @@ description: >-
   requirement of <repository> is unknown: its requirements could not be
   read." when the policy read fails.
   The trust line of REQ-0078 follows.
+  When results of bound Rule Sets are unverified, one sentence stands above
+  "Results by Rule Set": "N unverified results do not count for a
+  requirement." ("1 unverified result does not count for a requirement."),
+  followed by the advice of REQ-0024 for their reasons. Unverified results
+  under Local rules and Unassigned are not counted and alone show no sentence.
   Results by Rule Set: the bound Rule Sets that did not pass in full come
   first in one table, each group heading linking the bound version as "Name ·
   version" with "Not passed in full". A Rule Set passed in full when every

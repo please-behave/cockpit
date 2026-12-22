@@ -27,6 +27,11 @@ description: >-
   passed nor passed with a warning, and Reported by. Results: every result
   of every run, grouped by run, in the columns and words of REQ-0010, so
   unverified results can be found on this page.
+  When results are unverified, a sentence above "Results" counts every
+  unverified result of the commit's runs, as this read carries no Rule Set
+  bindings: "N results are unverified. An unverified result of a required Rule
+  Set does not count for a requirement." ("1 result is unverified."), followed
+  by the advice of REQ-0024.
   Pushes: for each push record of CON-0022, newest first, a section names the
   sender and the received time and labels its commits as the outgoing
   commits of a pre-push run, without stating that the remote accepted them.

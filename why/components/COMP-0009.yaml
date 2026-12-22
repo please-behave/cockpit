@@ -34,6 +34,7 @@ files:
   - frontend/src/views/history.ts
   - frontend/src/views/run-results.ts
   - frontend/src/views/trust-line.ts
+  - frontend/src/views/unverified-advice.ts
   - frontend/src/views/overview.ts
   - frontend/src/views/overview-verdict.ts
   - frontend/src/views/overview-trend.ts

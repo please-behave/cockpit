@@ -535,3 +535,35 @@ test('shows the push of a commit that has no runs of its own', async () => {
     'Nothing is reported for this commit.',
   )
 })
+
+// @verifies REQ-0024, REQ-0037.
+test('counts the unverified results of the commit and says what to do for each reason', async () => {
+  const { root } = await open(reviewTargets.commitVerification.slice(3))
+  const sentence = root.querySelector('.unverified')!
+  expect(textOf(sentence)).toBe(
+    '2 results are unverified. An unverified result of a required Rule Set does not count for a requirement.',
+  )
+  expect([...root.querySelectorAll('.advice li')].map(textOf)).toEqual([
+    expect.stringMatching(/^No registered rule matches: /u),
+    expect.stringMatching(
+      /^The files that ran differ from the registered rule: /u,
+    ),
+  ])
+  expect(
+    sentence.compareDocumentPosition(root.querySelector('#results')!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})
+
+// @verifies REQ-0037.
+test('says nothing about unverified results when every result is verified', async () => {
+  const { root } = await open(path, [
+    run({
+      id: attestations[0]!.id,
+      results: attestations[0]!.results.filter(
+        ({ verification }) => verification.status === 'verified',
+      ),
+    }),
+  ])
+  expect(root.querySelector('.unverified, .advice')).toBeNull()
+})

@@ -61,6 +61,8 @@ import {
   pointRepository,
   pushCommitId,
   pushedCommit,
+  unverifiedLocalRunId,
+  unverifiedRunId,
   verificationCommitId,
 } from './fixtures/attestations.mjs'
 import {
@@ -478,6 +480,8 @@ export const reviewTargets = {
   release: `/v1/releases/detail?${new URLSearchParams({ repository: releaseRepository, version: '2.0' })}`,
   releaseUnverified: `/v1/releases/detail?${new URLSearchParams({ repository: unverifiedRepository, version: '1.0' })}`,
   attestation: `/v1/attestations/${uuid(130)}`,
+  attestationUnverified: `/v1/attestations/${unverifiedRunId}`,
+  attestationUnverifiedLocal: `/v1/attestations/${unverifiedLocalRunId}`,
   attestationPassed: fixtureTargets.details[1],
   attestationError: fixtureTargets.details[3],
   attestationHook: `/v1/attestations/${history.find((summary) => summary.execution_points.includes('pre-commit'))?.id}`,

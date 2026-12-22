@@ -30,7 +30,16 @@ description: >-
   rendering and on every change of the fragment: it clears the filter,
   scrolls the named entry into view, moves focus to its term and marks the
   entry with the accent surface, outlined in forced colors. An unknown
-  fragment shows the whole list without a mark. The footer of every view
+  fragment shows the whole list without a mark.
+  Below the entries stands a section with the heading "What the cockpit does
+  not hold" and the anchor what-the-cockpit-does-not-hold: "The cockpit shows
+  what was reported to the ledger. It does not hold:" with the output of
+  rules, test reports and coverage, approvals and sign-offs of a release or a
+  change, teams and who is responsible, whether a release may ship, and the
+  version of a Rule Set a repository used on a past day. It is not an entry:
+  the filter does not hide it and it is not part of the alphabetical list. Its
+  address scrolls to it and moves the focus to its heading.
+  The footer of every view
   links the glossary. No header segment is current on it; it uses the detail
   width, reads no data and has no refresh status.
 rationale: >-
