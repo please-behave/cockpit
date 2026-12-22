@@ -233,6 +233,16 @@ export const chartFixtures: {
     line: TimeSeriesCase
     outcomes: TimeSeriesCase
   }
+  sparkline: Record<
+    'typical' | 'level' | 'partial' | 'short',
+    {
+      label: string
+      tone: 'passed' | 'failed' | 'not-run'
+      start: string
+      end: string
+      values: (number | null)[]
+    }
+  >
   dailyBars: ChartCases<TimeSeriesCase>
   rankedBars: ChartCases<RankedBarsCase> & { share: RankedBarsCase }
   shareBar: Record<

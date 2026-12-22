@@ -60,6 +60,43 @@ function dailyResults(days, runsOn) {
 
 /** Chart data in the shape of the chart components, with typical, empty and dense cases. */
 export const chartFixtures = {
+  sparkline: {
+    typical: {
+      label: 'To fix',
+      tone: 'failed',
+      start: chartDay(0),
+      end: chartDay(29),
+      values: Array.from(
+        { length: 30 },
+        (_, dayIndex) => 9 - Math.floor(dayIndex / 8) + (dayIndex % 5 === 3),
+      ),
+    },
+    level: {
+      label: 'In order',
+      tone: 'passed',
+      start: chartDay(0),
+      end: chartDay(29),
+      values: Array.from({ length: 30 }, () => 9),
+    },
+    partial: {
+      label: 'Not checked',
+      tone: 'not-run',
+      start: chartDay(0),
+      end: chartDay(29),
+      values: Array.from({ length: 30 }, (_, dayIndex) =>
+        dayIndex < 12 || dayIndex === 20 ? null : 3 + (dayIndex % 3),
+      ),
+    },
+    short: {
+      label: 'To fix',
+      tone: 'failed',
+      start: chartDay(0),
+      end: chartDay(29),
+      values: Array.from({ length: 30 }, (_, dayIndex) =>
+        dayIndex < 24 ? null : 4,
+      ),
+    },
+  },
   timeSeries: {
     typical: {
       heading: 'Is compliance improving?',

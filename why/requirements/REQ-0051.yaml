@@ -2,7 +2,7 @@ id: REQ-0051
 name: Shared Chart Components
 area: cockpit
 description: >-
-  The pages and the statement draw their charts with three shared components
+  The pages and the statement draw their charts with four shared components
   that follow the chart display forms of the interface principles. A time series
   shows a quantity per UTC day as lines, as stacked areas when the parts add up
   to a whole, or as bars for a count per day that has empty days, one per day,
@@ -58,7 +58,22 @@ description: >-
   apply, and the drawing fits the available width down to 320 CSS pixels and at
   200 percent zoom.
 
-  A share bar is a fourth shared component and no chart: it has no title and no
+  A sparkline draws one series of a number per UTC day as a line beside its
+  number, without axes, legend, title or table: the display form "Sparkline",
+  which takes no folded table because the full chart with its table is on the
+  same page or one click away. Its height is fixed at about 1.5rem and its
+  width follows its container up to a maximum of its own. The line is scaled
+  between the lowest and the highest value, so a series without change is
+  level; it stays open on a day without a value, nothing is drawn before the
+  first value, and the last value is marked with a point. With fewer than seven
+  values it renders nothing. It is an image whose name states the label, the
+  days from the first value through the last date, the first and the last value
+  and the lowest and the highest value with the first day of each, as in "To
+  fix, 30 days: 9 to 8, lowest 6 on 3 December 2026, highest 10 on 24 November
+  2026", or "To fix, 30 days: unchanged at 9" when every value is equal. It
+  takes the token of its tone, in forced colors the system text color.
+
+  A share bar is a fifth shared component and no chart: it has no title and no
   table. It shows one share of a total as a filled part in one tone on an
   outlined track of a fixed length, directly after the counts of that share,
   which the page places in it as text or links, and on one line with the last

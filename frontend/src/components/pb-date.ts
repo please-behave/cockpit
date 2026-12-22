@@ -52,6 +52,12 @@ function describeDate(day: number): string {
   return fullDate.format(day).replaceAll(' ', noBreakSpace)
 }
 
+/** A calendar date in full on one line, for text such as headings, statements and accessible names. */
+export function reportDateText(value: string): string {
+  const day = dayOf(value)
+  return day === undefined ? value : describeDate(day)
+}
+
 export class CalendarDate extends LitElement {
   static override properties = {
     value: { type: String },

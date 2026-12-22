@@ -207,6 +207,14 @@ test('reads the overview and the compliance report of the trend and shows the ve
     'not-checked': '/repositories?s=not-checked',
   })
   await numbers.updateComplete
+  expect(text(numbers.shadowRoot!.querySelector('h2'))).toBe(
+    'Repositories by state',
+  )
+  expect(
+    [...numbers.shadowRoot!.querySelectorAll('pb-widget')].map((card) =>
+      card.getAttribute('heading-level'),
+    ),
+  ).toEqual(['3', '3', '3'])
   const order = [
     ...numbers.shadowRoot!.querySelectorAll<StatusPill>('pb-status-pill'),
   ].map((pill) => pill.status)

@@ -56,6 +56,7 @@ import {
   organizationsSection,
   readClasses,
   readLocalChecks,
+  stateHistory,
   verdictChange,
 } from './overview-blocks'
 import { KeyedRead } from '../keyed-read'
@@ -180,17 +181,28 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
           gap: var(--space-2);
         }
 
-        ul.changes {
+        .change-lists {
           display: grid;
-          gap: var(--space-2);
-          margin: 0 0 var(--space-2);
-          padding: 0;
-          list-style: none;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+          gap: var(--space-4);
+          margin-block-end: var(--space-2);
         }
 
-        ul.changed-names {
-          margin: var(--space-1) 0 0;
-          padding-inline-start: var(--space-4);
+        .change-list {
+          display: grid;
+          align-content: start;
+          gap: var(--space-1);
+          min-inline-size: 0;
+          overflow-wrap: anywhere;
+        }
+
+        .change-list ul {
+          display: grid;
+          justify-items: start;
+          gap: var(--space-1);
+          margin: 0;
+          padding: 0;
+          list-style: none;
         }
 
         .trend-controls {
@@ -429,7 +441,8 @@ export class OverviewView extends CockpitView<RepositoryOverview> {
       countedStates.map((state) => [state, stateHref(state)]),
     ) as Record<CountedState, string>
     return html`<div class="numbers">
-      <pb-state-counts .counts=${counts} .hrefs=${hrefs}></pb-state-counts>
+      <pb-state-counts .counts=${counts} .hrefs=${hrefs}
+        .history=${stateHistory(this.trendRead.state)}></pb-state-counts>
       ${ignoredLine(ignored)}
       <p class="definition muted">In order: everything required is met and the latest CI run did not fail.
         To fix: a requirement is not met or the latest CI run failed. Not checked: the cockpit cannot say.

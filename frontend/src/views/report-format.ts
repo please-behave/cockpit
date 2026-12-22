@@ -1,17 +1,8 @@
-import { utcDay } from '../charts'
 import { calendarDate } from './calendar-period'
 
+export { reportDateText } from '../components/pb-date'
+
 const noBreakSpace = ' '
-
-const fullDate = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'long',
-  timeZone: 'UTC',
-})
-
-/** A report date as text, in full on one line, for headings and statements (why: interface principle "Report dates"). */
-export function reportDateText(value: string): string {
-  return fullDate.format(utcDay(value)).replaceAll(' ', noBreakSpace)
-}
 
 /** The UTC calendar date of a timestamp (why:DEC-0027). */
 export function dayOf(timestamp: string): string {

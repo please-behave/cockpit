@@ -13,6 +13,7 @@ import {
 } from '../api/client'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
+import type { StateHistory } from '../components/pb-state-counts'
 import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-error-state'
 import type { ReadState } from '../keyed-read'
@@ -27,11 +28,10 @@ import {
 } from '../repository-state'
 import { inScope, organizationOf, type Scope, scoped } from '../scope'
 import {
-  type ChangedState,
   changeDays,
-  changedNames,
-  changedNamesProblem,
-  decisionLines,
+  changesProblems,
+  decisionLists,
+  stateChangeLists,
 } from './overview-changes'
 import type { TrendRead } from './overview-trend'
 import { periodQuery } from './overview-trend'
@@ -68,59 +68,8 @@ const dayLength = 86_400_000
 const addDays = (date: string, days: number) =>
   new Date(Date.parse(date) + days * dayLength).toISOString().slice(0, 10)
 
-interface Measure {
-  one: string
-  many: string
-  /** The state the line counts, whose repositories it names when the states are known. */
-  changed?: ChangedState
-  /** The count of a day; with `states` from the states of both compared days, else undefined where it needs them. */
-  value: (day: ReportDay, states: boolean) => number | undefined
-}
-
 const notMet = (day: ReportDay) =>
   day.outcomes.outdated + day.outcomes.failing + day.outcomes.missing
-
-const notMetMeasure: Measure = {
-  one: 'requirement not met',
-  many: 'requirements not met',
-  value: notMet,
-}
-
-/** The counts of What changed in their order. */
-const measures: readonly Measure[] = [
-  {
-    one: 'repository to fix',
-    many: 'repositories to fix',
-    changed: { state: 'to_fix', phrase: 'to fix', list: 'to-fix' },
-    value: (day, states) => (states ? day.states?.to_fix : undefined),
-  },
-  {
-    one: 'repository not checked',
-    many: 'repositories not checked',
-    changed: {
-      state: 'not_checked',
-      phrase: 'not checked',
-      list: 'not-checked',
-    },
-    value: (day, states) => (states ? day.states?.not_checked : undefined),
-  },
-  notMetMeasure,
-  {
-    one: 'requirement without a CI run',
-    many: 'requirements without a CI run',
-    value: (day) => day.outcomes.no_evidence,
-  },
-  {
-    one: 'repository never set up',
-    many: 'repositories never set up',
-    value: (day) => day.statuses.never_integrated,
-  },
-  {
-    one: 'repository not checked for too long',
-    many: 'repositories not checked for too long',
-    value: (day) => day.statuses.overdue,
-  },
-]
 
 /** The difference of two counts in words, against a day or a phrase such as "a week ago". */
 function difference(
@@ -146,7 +95,7 @@ function comparedDays(data: ComplianceReport) {
     : undefined
 }
 
-/** The sentence the verdict gains from the requirements not met of What changed. */
+/** The sentence the verdict gains from the requirements not met a week ago and today. */
 export function verdictChange(state: ReadState<TrendRead>) {
   if (state.kind !== 'loaded') {
     return nothing
@@ -160,44 +109,77 @@ export function verdictChange(state: ReadState<TrendRead>) {
   if (now === 0 && before === 0) {
     return nothing
   }
-  return html` ${counted(now, now === 1 ? notMetMeasure.one : notMetMeasure.many)}, ${difference(now, before, 'a week ago')}.`
+  return html` ${counted(now, now === 1 ? 'requirement not met' : 'requirements not met')}, ${difference(now, before, 'a week ago')}.`
 }
 
-function changeLines(
-  data: ComplianceReport,
+/** A sparkline of a state card covers at most this many days, whatever the period of the trend. */
+const sparklineDays = 30
+
+const stateFields = {
+  'in-order': 'in_order',
+  'to-fix': 'to_fix',
+  'not-checked': 'not_checked',
+} as const
+
+const forStates = <T>(
+  value: (field: (typeof stateFields)[CountedState]) => T,
+) =>
+  Object.fromEntries(
+    countedStates.map((state) => [state, value(stateFields[state])]),
+  ) as Record<CountedState, T>
+
+/** The states per day of the compliance read of the trend, for the cards; nothing without one. */
+export function stateHistory(
+  state: ReadState<TrendRead>,
+): StateHistory | undefined {
+  if (state.kind !== 'loaded') {
+    return undefined
+  }
+  const data = state.value.report
+  const since = data.recorded_since ?? null
+  const days = data.days.slice(-sparklineDays)
+  const [first, last] = [days[0], days.at(-1)]
+  if (since === null || !first || !last) {
+    return undefined
+  }
+  const compared = comparedDays(data)
+  const today = compared?.today.states
+  const before = compared?.before.states
+  return {
+    start: first.date,
+    end: last.date,
+    values: forStates((field) =>
+      days.map((day) =>
+        day.date < since ? null : (day.states?.[field] ?? null),
+      ),
+    ),
+    ...(compared && today && before
+      ? {
+          changes: forStates(
+            (field) =>
+              html`${difference(today[field], before[field], reportDateMarkup(compared.before.date))}`,
+          ),
+        }
+      : {}),
+  }
+}
+
+/** The lists side by side, or the line that no repository changed once both reads answered. */
+function listsOrNone(
+  lists: readonly TemplateResult[],
   names: ReadState<StateChangesReport>,
   exemptions: ReadState<ExemptionReport>,
+  before: string,
 ) {
-  const since = data.recorded_since ?? null
-  if (since === null) {
-    return html`<p class="muted">Nothing is recorded for this scope yet.</p>`
+  if (lists.length > 0) {
+    return html`<div class="change-lists">${lists}</div>`
   }
-  const days = comparedDays(data)
-  if (!days) {
-    return html`<p>Changes appear from ${reportDateMarkup(addDays(since, changeDays))}.</p>`
-  }
-  const states = Boolean(days.today.states && days.before.states)
-  const lines = measures.flatMap((measure) => {
-    const now = measure.value(days.today, states)
-    const before = measure.value(days.before, states)
-    return now === undefined || before === undefined || now === before
-      ? []
-      : [
-          html`<li>${counted(now, now === 1 ? measure.one : measure.many)}, ${difference(
-            now,
-            before,
-            reportDateMarkup(days.before.date),
-          )}${states && measure.changed ? changedNames(names, measure.changed) : nothing}</li>`,
-        ]
-  })
-  return html`${
-    lines.length > 0
-      ? html`<ul class="changes">${lines}</ul>`
-      : html`<p class="muted">No count changed since ${reportDateMarkup(days.before.date)}.</p>`
-  }${decisionLines(names, exemptions, days.before.date)}${changedNamesProblem(names)}`
+  return names.kind === 'loaded' && exemptions.kind !== 'loading'
+    ? html`<p class="muted">No repository changed its state since ${reportDateMarkup(before)}.</p>`
+    : nothing
 }
 
-/** What changed in the last week: the counts of the compliance read of the trend, then what somebody decided. */
+/** What changed in the last week: the repositories that changed their state and what somebody decided. */
 export function changesSection(
   state: ReadState<TrendRead>,
   retry: () => void,
@@ -210,9 +192,9 @@ export function changesSection(
       message="Cockpit could not load what changed in this scope." retryable
       @retry=${retry}></pb-error-state>`
   } else if (state.kind === 'loaded') {
-    body = changeLines(state.value.report, names, exemptions)
+    body = changeBody(state.value.report, names, exemptions)
   } else if (state.kind === 'loading') {
-    body = html`<p role="status">Loading what changed…</p>`
+    body = loadingChanges
   } else {
     body = html`<p class="muted">Nothing is recorded for this scope.</p>`
   }
@@ -220,6 +202,32 @@ export function changesSection(
     <h2 id="changes">What changed</h2>
     ${body}
   </section>`
+}
+
+const loadingChanges = html`<p role="status">Loading what changed…</p>`
+
+function changeBody(
+  data: ComplianceReport,
+  names: ReadState<StateChangesReport>,
+  exemptions: ReadState<ExemptionReport>,
+) {
+  const since = data.recorded_since ?? null
+  if (since === null) {
+    return html`<p class="muted">Nothing is recorded for this scope yet.</p>`
+  }
+  const days = comparedDays(data)
+  if (!days) {
+    return html`<p>Changes appear from ${reportDateMarkup(addDays(since, changeDays))}.</p>`
+  }
+  if (names.kind === 'loading') {
+    return loadingChanges
+  }
+  const before = days.before.date
+  const lists = [
+    ...stateChangeLists(names),
+    ...decisionLists(names, exemptions, before),
+  ]
+  return html`${listsOrNone(lists, names, exemptions, before)}${changesProblems(names, exemptions)}`
 }
 
 interface OrganizationRow extends DataTableRow {

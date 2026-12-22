@@ -1,4 +1,5 @@
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, nothing, type TemplateResult } from 'lit'
+import type { ChartTone } from '../charts'
 import {
   type CountedState,
   countedStates,
@@ -6,33 +7,50 @@ import {
 } from '../repository-state'
 import { scoped } from '../scope'
 import { linkStyles } from '../styles/links'
+import { textStyles } from '../styles/text'
+import './pb-sparkline'
 import './pb-status-pill'
+import './pb-widget'
 
-/** The number of repositories in each state with its word and symbol; a number above zero links to its list. */
+const tones = {
+  'in-order': 'passed',
+  'to-fix': 'failed',
+  'not-checked': 'not-run',
+} satisfies Record<CountedState, ChartTone>
+
+/** The states of the days of a period, and how each moved against a week ago. */
+export interface StateHistory {
+  start: string
+  end: string
+  values: Record<CountedState, readonly (number | null)[]>
+  /** Absent while the history does not reach back a week. */
+  changes?: Record<CountedState, TemplateResult>
+}
+
+/**
+ * One card per state with its word and symbol, the number of repositories in it, a number above zero
+ * linking to its list, and, with a history, its sparkline and change. A card keeps its height without
+ * one, so that the page does not move when the history arrives.
+ */
 export class StateCounts extends LitElement {
   static override properties = {
     counts: { attribute: false },
     hrefs: { attribute: false },
+    history: { attribute: false },
   }
 
   static override styles = [
     linkStyles,
+    textStyles,
     css`
       @layer components {
-        ul {
-          display: flex;
-          flex-wrap: wrap;
-          gap: var(--space-3) var(--space-6);
-          margin: 0;
-          padding: 0;
-          list-style: none;
+        .cards {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+          gap: var(--space-3);
         }
 
-        li {
-          display: grid;
-          justify-items: start;
-          gap: var(--space-1);
-        }
+        h2 { margin: 0; }
 
         .count {
           font-size: var(--type-heading);
@@ -41,27 +59,49 @@ export class StateCounts extends LitElement {
           font-variant-numeric: tabular-nums;
         }
 
-        a:any-link.count { text-decoration: none; }
+        a:any-link.count {
+          justify-self: start;
+          text-decoration: none;
+        }
         a:any-link.count:hover { text-decoration: underline; }
         .zero { color: var(--text-muted); }
+
+        .figure { min-block-size: 1.5rem; }
+        .change { min-block-size: 1lh; }
       }
     `,
   ]
 
   declare counts: Record<CountedState, number>
   declare hrefs: Record<CountedState, string>
+  declare history: StateHistory | undefined
+
+  private card(state: CountedState) {
+    const count = this.counts[state]
+    const label = repositoryStateLabels[state]
+    const history = this.history
+    const number =
+      count > 0
+        ? html`<a class="count" data-route href=${scoped(this.hrefs[state])}
+            aria-label=${`${count} ${label}`}>${count}</a>`
+        : html`<span class="count zero">0</span>`
+    return html`<pb-widget heading-level="3">
+      <pb-status-pill slot="heading" .status=${label}></pb-status-pill>
+      ${number}
+      <div slot="figure" class="figure">${
+        history
+          ? html`<pb-sparkline .label=${label} .tone=${tones[state]}
+              .start=${history.start} .end=${history.end}
+              .values=${history.values[state]}></pb-sparkline>`
+          : nothing
+      }</div>
+      <div slot="note" class="change">${history?.changes?.[state] ?? nothing}</div>
+    </pb-widget>`
+  }
 
   override render() {
-    return html`<ul>${countedStates.map((state) => {
-      const count = this.counts[state]
-      const label = repositoryStateLabels[state]
-      const number =
-        count > 0
-          ? html`<a class="count" data-route href=${scoped(this.hrefs[state])}
-              aria-label=${`${count} ${label}`}>${count}</a>`
-          : html`<span class="count zero">0</span>`
-      return html`<li>${number}<pb-status-pill .status=${label}></pb-status-pill></li>`
-    })}</ul>`
+    return html`<h2 class="visually-hidden">Repositories by state</h2>
+      <div class="cards">${countedStates.map((state) => this.card(state))}</div>`
   }
 }
 

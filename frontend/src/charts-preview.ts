@@ -3,10 +3,17 @@ import { chartFixtures } from '../../tools/preview/fixtures.mjs'
 import './components/pb-interval-timeline'
 import './components/pb-ranked-bars'
 import './components/pb-share-bar'
+import './components/pb-sparkline'
 import './components/pb-time-series'
 
-const { timeSeries, dailyBars, rankedBars, shareBar, intervalTimeline } =
-  chartFixtures
+const {
+  timeSeries,
+  dailyBars,
+  rankedBars,
+  shareBar,
+  sparkline,
+  intervalTimeline,
+} = chartFixtures
 
 const sections = [
   [
@@ -48,6 +55,14 @@ const sections = [
     Object.values(shareBar).map(
       ({ value, total }) =>
         html`<p><pb-share-bar tone="passed" .value=${value} .total=${total}>${value} met of&nbsp;${total}</pb-share-bar></p>`,
+    ),
+  ],
+  [
+    'Sparkline',
+    Object.values(sparkline).map(
+      (chart) =>
+        html`<p>${chart.label}</p><pb-sparkline .label=${chart.label} .tone=${chart.tone}
+          .start=${chart.start} .end=${chart.end} .values=${chart.values}></pb-sparkline>`,
     ),
   ],
   [

@@ -52,6 +52,12 @@ export class Widget extends LitElement {
         :host([prominent]) section { border-width: 2px; }
       }
 
+      slot[name='note'] {
+        color: var(--text-muted);
+        font-size: var(--type-meta);
+        line-height: var(--line-meta);
+      }
+
       .heading:focus-visible, ::slotted(:focus-visible) {
         outline: var(--focus-ring);
         outline-offset: var(--focus-offset);
@@ -91,6 +97,8 @@ export class Widget extends LitElement {
           <slot name="metadata" slot="metadata"></slot>
         </pb-section>
         <slot></slot>
+        <slot name="figure"></slot>
+        <slot name="note"></slot>
       </section>
     `
   }

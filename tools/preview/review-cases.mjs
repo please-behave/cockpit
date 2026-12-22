@@ -10,7 +10,7 @@ import { monitoringCases } from './review-monitoring-cases.mjs'
 import { policyCases } from './review-policy-cases.mjs'
 
 const tableRows = 'tbody > tr:has(td)'
-const overviewEntries = '.verdict, li:has(> pb-status-pill), .rows > li'
+const overviewEntries = '.verdict, .cards > pb-widget, .rows > li'
 const repositoryEntries = `.rule-sets > li, ${tableRows}`
 
 // A heavy case renders thousands of entries, so the review sheet measures its frames one at a time.
@@ -178,7 +178,7 @@ const cases = [
     'Overview (several organizations)',
     '/overview?mine=0',
     'pb-overview',
-    'pb-data-table[name="overview-organizations"], #changes ~ ul > li',
+    'pb-data-table[name="overview-organizations"], .change-list',
     'What changed in the last week, one row per organization with its states and requirements not met, and the local checks sentence',
   ],
   [
@@ -235,7 +235,7 @@ const cases = [
     '/overview?preview=overview-unchanged&mine=0',
     'pb-overview',
     overviewEntries,
-    'What changed for a week in which no count changed',
+    'What changed for a week in which no repository changed its state',
   ],
   [
     'Overview (unsynced)',

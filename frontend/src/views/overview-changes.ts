@@ -5,18 +5,15 @@ import {
   type StateChangesReport,
 } from '../api/client'
 import type { DayState } from '../api/report-types'
+import '../components/pb-section'
 import type { ReadState } from '../keyed-read'
 import { counted } from '../line-breaks'
-import type { RepositoryState } from '../repository-state'
+import {
+  type RepositoryState,
+  repositoryStateLabels,
+} from '../repository-state'
 import { scoped } from '../scope'
 import { repositoryListPath, repositoryPath } from './router'
-
-/** A state that What changed counts in a line of its own, with its phrase and its repository list. */
-export interface ChangedState {
-  state: Exclude<DayState, null>
-  phrase: string
-  list: RepositoryState
-}
 
 /** What changed compares today with the day this many days before. */
 export const changeDays = 7
@@ -52,7 +49,7 @@ export function readExemptions(
   return report('exemptions', changePeriod(query, today), signal)
 }
 
-/** Names at most this many repositories per list under a line. */
+/** Names at most this many repositories per list. */
 const shownNames = 5
 
 const withoutHost = (repository: string) =>
@@ -61,81 +58,117 @@ const withoutHost = (repository: string) =>
 export const repositoryLink = (repository: string) =>
   html`<a data-route href=${scoped(repositoryPath(repository))}>${withoutHost(repository)}</a>`
 
-function changeCount(
-  changes: StateChangesReport,
-  matches: (from: DayState, to: DayState) => boolean,
+/** A list of names with its heading and count, and what stands for the names it leaves out. */
+function changeList(
+  heading: string,
+  count: number,
+  names: readonly TemplateResult[],
+  all: TemplateResult | typeof nothing = nothing,
 ) {
-  return changes.transitions
-    .filter(({ from, to }) => matches(from, to))
-    .reduce((sum, { repositories }) => sum + repositories, 0)
+  const rest = count - names.length
+  return html`<div class="change-list">
+    <pb-section .count=${count}><h3 slot="heading">${heading}</h3></pb-section>
+    <ul>${names.map((name) => html`<li>${name}</li>`)}</ul>
+    ${rest > 0 ? html`<p>and ${counted(rest, 'more')}${all}</p>` : nothing}
+  </div>`
 }
 
-function nameList(
-  label: string,
+type Matches = (from: DayState, to: DayState) => boolean
+
+interface StateList {
+  heading: string
+  matches: Matches
+  /** The repository list of the state the repositories entered, offered when not all are named. */
+  all?: RepositoryState
+}
+
+/**
+ * The lists from the state changes. A repository appears in one: a new one only under New
+ * repositories, and one no longer ignored that is to fix or not checked only under that state.
+ */
+const stateLists: readonly StateList[] = [
+  {
+    heading: 'Newly to fix',
+    matches: (from, to) =>
+      from !== null && from !== 'to_fix' && to === 'to_fix',
+    all: 'to-fix',
+  },
+  {
+    heading: 'Back in order',
+    matches: (from, to) =>
+      (from === 'to_fix' || from === 'not_checked') && to === 'in_order',
+    all: 'in-order',
+  },
+  {
+    heading: 'Newly not checked',
+    matches: (from, to) =>
+      from !== null && from !== 'not_checked' && to === 'not_checked',
+    all: 'not-checked',
+  },
+  { heading: 'New repositories', matches: (from) => from === null },
+]
+
+const decisionStateLists: readonly StateList[] = [
+  {
+    heading: 'Newly ignored',
+    matches: (from, to) =>
+      from !== null && from !== 'exempt' && to === 'exempt',
+  },
+  {
+    heading: 'No longer ignored',
+    matches: (from, to) => from === 'exempt' && to === 'in_order',
+  },
+]
+
+function namesOfStates(
   changes: StateChangesReport,
-  matches: (from: DayState, to: DayState) => boolean,
-  all: TemplateResult | typeof nothing,
+  { heading, matches, all }: StateList,
 ) {
   const names = changes.entries
     .filter(({ from, to }) => matches(from, to))
     .slice(0, shownNames)
   if (names.length === 0) {
-    return nothing
+    return []
   }
-  const rest = changeCount(changes, matches) - names.length
-  return html`<li>${label}: ${names.map(
-    ({ repository }, index) =>
-      html`${index > 0 ? ', ' : ''}${repositoryLink(repository)}`,
-  )}${rest > 0 ? html` and ${counted(rest, 'more')}${all}` : nothing}.</li>`
+  const count = changes.transitions
+    .filter(({ from, to }) => matches(from, to))
+    .reduce((sum, { repositories }) => sum + repositories, 0)
+  return [
+    changeList(
+      heading,
+      count,
+      names.map(({ repository }) => repositoryLink(repository)),
+      all
+        ? html`. <a data-route href=${scoped(repositoryListPath({ s: [all] }))}>All repositories ${repositoryStateLabels[all].toLowerCase()} today</a>; the list shows today's state, not the change`
+        : nothing,
+    ),
+  ]
 }
 
-/** The repositories that entered and left a state between the two compared days, under its line. */
-export function changedNames(
-  read: ReadState<StateChangesReport>,
-  { state, phrase, list }: ChangedState,
-) {
-  if (read.kind !== 'loaded') {
-    return nothing
-  }
-  const changes = read.value
-  const all = html`. <a data-route href=${scoped(repositoryListPath({ s: [list] }))}>All repositories ${phrase} today</a>; the list shows today's state, not the change`
-  const entered = nameList(
-    `Newly ${phrase}`,
-    changes,
-    (from, to) => to === state && from !== state,
-    all,
-  )
-  const left = nameList(
-    `No longer ${phrase}`,
-    changes,
-    (from, to) => from === state && to !== state,
-    nothing,
-  )
-  return entered === nothing && left === nothing
-    ? nothing
-    : html`<ul class="changed-names">${entered}${left}</ul>`
-}
-
-/** The one sentence that stands for the names when their read failed. */
-export function changedNamesProblem(read: ReadState<StateChangesReport>) {
-  return read.kind === 'failed'
-    ? html`<p class="muted">The repositories behind the changes could not be read.</p>`
-    : nothing
+/** The repositories that changed their state between the two compared days. */
+export function stateChangeLists(read: ReadState<StateChangesReport>) {
+  return read.kind === 'loaded'
+    ? stateLists.flatMap((list) => namesOfStates(read.value, list))
+    : []
 }
 
 type Waived = Extract<ExemptionReport['exemptions'][number], { kind: 'waived' }>
 
-function waiverList(label: string, waivers: readonly Waived[]) {
-  if (waivers.length === 0) {
-    return nothing
-  }
-  const rest = waivers.length - shownNames
-  return html`<li>${label}: ${waivers
-    .slice(0, shownNames)
-    .map(
-      ({ repository, set }, index) =>
-        html`${index > 0 ? ', ' : ''}${repositoryLink(repository)} (${set.id})`,
-    )}${rest > 0 ? ` and ${counted(rest, 'more')}` : nothing}.</li>`
+function waiverList(heading: string, waivers: readonly Waived[]) {
+  return waivers.length === 0
+    ? []
+    : [
+        changeList(
+          heading,
+          waivers.length,
+          waivers
+            .slice(0, shownNames)
+            .map(
+              ({ repository, set }) =>
+                html`${repositoryLink(repository)} (${set.id})`,
+            ),
+        ),
+      ]
 }
 
 function waiverLists(read: ReadState<ExemptionReport>, before: string) {
@@ -148,13 +181,13 @@ function waiverLists(read: ReadState<ExemptionReport>, before: string) {
   const changedSince = (time: string | null) =>
     time !== null && time.slice(0, 10) > before
   return [
-    waiverList(
+    ...waiverList(
       'Waiver added',
       waivers.filter(
         ({ start, history_start: begun }) => !begun && changedSince(start),
       ),
     ),
-    waiverList(
+    ...waiverList(
       'Waiver ended',
       waivers.filter(({ end }) => changedSince(end)),
     ),
@@ -162,32 +195,29 @@ function waiverLists(read: ReadState<ExemptionReport>, before: string) {
 }
 
 /** What somebody decided after the day `before`: repositories set to Ignored or back, and waivers added or ended. */
-export function decisionLines(
+export function decisionLists(
   changes: ReadState<StateChangesReport>,
   exemptions: ReadState<ExemptionReport>,
   before: string,
 ) {
-  const ignored =
-    changes.kind === 'loaded'
-      ? [
-          nameList(
-            'Newly ignored',
-            changes.value,
-            (from, to) => to === 'exempt' && from !== 'exempt',
-            nothing,
-          ),
-          nameList(
-            'No longer ignored',
-            changes.value,
-            (from, to) => from === 'exempt' && to !== 'exempt',
-            nothing,
-          ),
-        ]
-      : []
-  const lines = [...ignored, ...waiverLists(exemptions, before)].filter(
-    (line) => line !== nothing,
-  )
-  return html`${lines.length > 0 ? html`<ul class="changes decisions">${lines}</ul>` : nothing}${
+  return [
+    ...(changes.kind === 'loaded'
+      ? decisionStateLists.flatMap((list) => namesOfStates(changes.value, list))
+      : []),
+    ...waiverLists(exemptions, before),
+  ]
+}
+
+/** The sentences that stand for the lists whose reads failed. */
+export function changesProblems(
+  changes: ReadState<StateChangesReport>,
+  exemptions: ReadState<ExemptionReport>,
+) {
+  return html`${
+    changes.kind === 'failed'
+      ? html`<p class="muted">The repositories behind the changes could not be read.</p>`
+      : nothing
+  }${
     exemptions.kind === 'failed'
       ? html`<p class="muted">The waivers that changed could not be read.</p>`
       : nothing

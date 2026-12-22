@@ -96,7 +96,8 @@ repository health states, several execution points, verified and unverified
 results, rule versions, very long texts and markup.
 A running preview loads the fixtures and review cases again after a file in
 `tools/preview/` changes; a change to the frontend needs a new build.
-Open `/preview/charts` to see the shared chart components with typical, empty and dense data.
+Open `/preview/charts` to see the shared chart components (time series, ranked bars, share bar,
+sparkline and interval timeline) with typical, empty and dense data.
 The report fixtures count days from today: the history of their repositories begins 30 days
 ago, and their policy scope holds more violations than a report's timeline and table show.
 On the Overview and Local checks they answer for the overview variant the page shows: today
