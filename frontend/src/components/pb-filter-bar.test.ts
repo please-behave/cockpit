@@ -162,18 +162,18 @@ test('records removal of a preset and restores the URL state on a new mount and 
   try {
     await bar.updateComplete
     const input = bar.shadowRoot!.querySelector('input')!
-    expect(bar.shadowRoot!.querySelector('button')?.ariaLabel).toBe(
+    expect(bar.shadowRoot!.querySelector('.chip button')?.ariaLabel).toBe(
       'Remove evidence: PASS',
     )
     press(input, 'Backspace')
     await bar.updateComplete
     expect(location.search).toBe('?preview=empty&evidence=')
     const reloaded = await mount(location.search)
-    expect(reloaded.root.querySelector('button')).toBeNull()
+    expect(reloaded.root.querySelector('.chip button')).toBeNull()
 
     window.history.back()
     await vi.waitFor(() =>
-      expect(bar.shadowRoot!.querySelector('button')?.ariaLabel).toBe(
+      expect(bar.shadowRoot!.querySelector('.chip button')?.ariaLabel).toBe(
         'Remove evidence: PASS',
       ),
     )
@@ -182,7 +182,7 @@ test('records removal of a preset and restores the URL state on a new mount and 
     await vi.waitFor(() =>
       expect(location.search).toBe('?preview=empty&evidence='),
     )
-    expect(bar.shadowRoot!.querySelector('button')).toBeNull()
+    expect(bar.shadowRoot!.querySelector('.chip button')).toBeNull()
   } finally {
     router.disconnect()
   }
@@ -208,4 +208,111 @@ test('stops offering a fixed key once every value is selected and reopens sugges
   input.click()
   await bar.updateComplete
   expect(input.getAttribute('aria-expanded')).toBe('true')
+})
+
+function lines(root: ShadowRoot) {
+  return [...root.querySelectorAll('details li')].map((line) =>
+    line.textContent?.replace(/\s+/gu, ' ').trim(),
+  )
+}
+
+async function listing(definitions: FilterField[], search = '') {
+  const mounted = await mount(search)
+  mounted.bar.fields = definitions
+  await mounted.bar.updateComplete
+  return mounted
+}
+
+// @verifies REQ-0036.
+test('lists one line for each definition in the declared order, closed by default', async () => {
+  const { input, root } = await listing(fields)
+  const fold = root.querySelector('details')!
+  expect(fold.open).toBe(false)
+  expect(fold.querySelector('summary')?.textContent).toBe('Filter keys')
+  expect(root.getElementById('filter-help')?.textContent).toContain(
+    'Filter keys',
+  )
+  expect(input.getAttribute('aria-describedby')).toBe('filter-help')
+  expect(lines(root).map((line) => line?.split(':')[0])).toEqual(
+    fields.map(({ key }) => key),
+  )
+  expect(fold.querySelector('p')?.textContent).toBe(
+    'Type a key, a colon and a value, as in kind:check. Put a value with spaces in double quotes. Text without a key searches the list.',
+  )
+})
+
+// @verifies REQ-0036.
+test('shows fixed values as typed with differing labels, the single value and the preset', async () => {
+  const { root } = await listing([
+    {
+      key: 'result',
+      fixed: ['FAIL', 'PASS', 'No evidence'],
+      label: (value) => (value === 'FAIL' ? 'Failed' : value),
+      max: 1,
+      preset: ['PASS'],
+    },
+  ])
+  expect(lines(root)).toEqual([
+    'result: FAIL (Failed) · PASS · "No evidence" one at a time preset: PASS',
+  ])
+})
+
+// @verifies REQ-0036.
+test('shows ten loaded values, the number of further ones, and any value without a list or loaded value', async () => {
+  const values = Array.from({ length: 12 }, (_, index) => `v${index}`)
+  const { root } = await listing([
+    { key: 'repository' },
+    { key: 'sender', values: [] },
+    { key: 'target', values },
+  ])
+  expect(lines(root)).toEqual([
+    'repository: any value',
+    'sender: any value',
+    `target: ${values.slice(0, 10).join(' · ')} and 2 more from the loaded rows`,
+  ])
+  expect(root.querySelector('details code')?.textContent).toBe('target:v0')
+})
+
+// @verifies REQ-0036.
+test('adds the chip of a listed value as choosing its suggestion does, as escaped text', async () => {
+  const { bar, input, root } = await listing(fields)
+  const changes: FilterChange[] = []
+  bar.addEventListener('filter-change', (event) => {
+    changes.push((event as CustomEvent<FilterChange>).detail)
+  })
+  edit(input, 'MY search kind:che')
+  await bar.updateComplete
+  root
+    .querySelector<HTMLButtonElement>(
+      'button[aria-label="Filter by target: A \\"quoted\\" path"]',
+    )!
+    .click()
+  await bar.updateComplete
+  expect(changes.at(-1)).toEqual({ search: bar.search, history: 'push' })
+  expect(readFilters(bar.search, fields)).toEqual({
+    query: 'MY search',
+    chips: [
+      { key: 'evidence', value: 'PASS' },
+      { key: 'target', value: 'A "quoted" path' },
+    ],
+  })
+  expect(input.value).toBe('MY search')
+  expect(root.activeElement).toBe(input)
+  expect(input.getAttribute('aria-expanded')).toBe('false')
+
+  bar.fields = [{ key: 'target', values: ['<img src=x>'] }]
+  await bar.updateComplete
+  expect(root.querySelector('img')).toBeNull()
+  expect(root.querySelector('details button')?.textContent).toBe(
+    '"<img src=x>"',
+  )
+})
+
+// @verifies REQ-0036.
+test('shows no fold without a filter definition', async () => {
+  const { root } = await listing([])
+  expect(root.querySelector('details')).toBeNull()
+  expect(root.getElementById('filter-help')?.textContent).not.toContain(
+    'Filter keys',
+  )
 })

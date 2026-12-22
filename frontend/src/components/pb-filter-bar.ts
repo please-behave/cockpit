@@ -1,7 +1,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { controlStyles } from '../styles/controls'
+import { controlStyles, disclosureStyles } from '../styles/controls'
 import { textStyles } from '../styles/text'
 import {
   type FilterChange,
@@ -17,6 +17,9 @@ const keyPrefix = /(?<!\S)[a-z]*$/iu
 const quotedValue = /^"(?<value>(?:[^"\\]|\\.)*)"$/u
 const escapes = /\\(?<character>["\\])/gu
 const quoteEdges = /^"|"$/gu
+const whitespace = /\s/u
+const quotable = /["\\]/gu
+const listedValues = 10
 
 interface Candidate {
   field: FilterField
@@ -33,6 +36,22 @@ function valueText(value: string) {
   return value.replace(escapes, '$<character>')
 }
 
+/** The value as a viewer types it after the colon. */
+function typedText(value: string) {
+  return whitespace.test(value) || value.startsWith('"')
+    ? `"${value.replace(quotable, '\\$&')}"`
+    : value
+}
+
+/** The text that the fold shows for a value: a loaded value by its label, which the input accepts too. */
+function shownValue(field: FilterField, value: string) {
+  const label = field.label?.(value) ?? value
+  if (!field.fixed) {
+    return typedText(label)
+  }
+  return label === value ? typedText(value) : `${typedText(value)} (${label})`
+}
+
 export class FilterBar extends LitElement {
   static override properties = {
     fields: { attribute: false },
@@ -42,6 +61,7 @@ export class FilterBar extends LitElement {
 
   static override styles = [
     controlStyles,
+    disclosureStyles,
     textStyles,
     css`
       :host { display: block; min-inline-size: 0; }
@@ -83,7 +103,7 @@ export class FilterBar extends LitElement {
         border: 0;
       }
 
-      ul {
+      [role='listbox'] {
         position: absolute;
         z-index: 2;
         inset-inline: 0;
@@ -98,7 +118,7 @@ export class FilterBar extends LitElement {
         background: var(--surface-raised);
       }
 
-      li {
+      [role='option'] {
         display: grid;
         align-items: center;
         min-block-size: var(--target-min-size);
@@ -107,10 +127,41 @@ export class FilterBar extends LitElement {
         overflow-wrap: anywhere;
       }
 
-      li:hover, li[aria-selected="true"] { background: var(--surface-hover); }
-      li[aria-selected="true"] {
+      [role='option']:hover, [role='option'][aria-selected="true"] { background: var(--surface-hover); }
+      [role='option'][aria-selected="true"] {
         outline: var(--focus-ring);
         outline-offset: calc(-1 * var(--focus-offset));
+      }
+
+      details { overflow-wrap: anywhere; }
+      details p { margin-block: 0 var(--space-2); }
+      details ul { margin: 0; padding: 0; list-style: none; }
+
+      details li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: var(--space-2);
+      }
+
+      details li > span {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        max-inline-size: 100%;
+      }
+
+      details li button {
+        min-inline-size: var(--target-min-size);
+        padding-inline: 0;
+        border: 0;
+        background: inherit;
+        color: var(--accent-link);
+        text-align: start;
+      }
+      details li button:hover {
+        background: var(--surface-hover);
+        color: var(--accent-link-hover);
       }
 
       .assistive {
@@ -267,6 +318,64 @@ export class FilterBar extends LitElement {
     this.input?.focus()
   }
 
+  /** Adds the chip of a value listed in the fold, as choosing its suggestion does. */
+  private addListed(chip: FilterChip) {
+    this.confirm(chip, this.candidate()?.prefix ?? this.draft)
+    this.closeSuggestions()
+  }
+
+  private example() {
+    const field = this.fields.find(
+      ({ fixed, values }) => (fixed ?? values ?? []).length > 0,
+    )
+    const [value = ''] = field?.fixed ?? field?.values ?? []
+    const text = field?.fixed ? value : (field?.label?.(value) ?? value)
+    return field ? `${field.key}:${typedText(text)}` : ''
+  }
+
+  private listedValues(field: FilterField) {
+    const all = field.fixed ?? field.values ?? []
+    if (all.length === 0) {
+      return html`<span>any value</span>`
+    }
+    const shown = field.fixed ? all : all.slice(0, listedValues)
+    const more = all.length - shown.length
+    return html`${shown.map((value, index) => {
+      const name = field.fixed ? value : (field.label?.(value) ?? value)
+      return html`<span>
+        <button type="button" aria-label=${`Filter by ${field.key}: ${name}`}
+          @click=${() => this.addListed({ key: field.key, value })}>${shownValue(field, value)}</button>
+        ${index < shown.length - 1 ? html`<span class="muted" aria-hidden="true">·</span>` : nothing}
+      </span>`
+    })}
+    ${more > 0 ? html`<span>and ${more} more</span>` : nothing}
+    ${field.fixed ? nothing : html`<span class="muted">from the loaded rows</span>`}`
+  }
+
+  private keyFold() {
+    const example = this.example()
+    return html`
+      <details>
+        <summary id="filter-keys">Filter keys</summary>
+        <p>Type a key, a colon and a value${example ? html`, as in <code>${example}</code>` : nothing}. Put a value with spaces in double quotes. Text without a key searches the list.</p>
+        <ul>
+          ${this.fields.map(
+            (field) => html`
+            <li>
+              <span class="strong">${field.key}:</span>
+              ${this.listedValues(field)}
+              ${field.max === 1 ? html`<span class="muted">one at a time</span>` : nothing}
+              ${
+                field.preset?.length
+                  ? html`<span class="muted">preset: ${field.preset.map(typedText).join(' · ')}</span>`
+                  : nothing
+              }
+            </li>`,
+          )}
+        </ul>
+      </details>`
+  }
+
   private removeChip(index: number) {
     const { query, chips } = readFilters(this.search, this.fields)
     chips.splice(index, 1)
@@ -375,7 +484,7 @@ export class FilterBar extends LitElement {
     return html`
       <div class="filter">
         <label for="filter-input">${this.label}</label>
-        <span id="filter-help" class="assistive">Type to search. Use key:value to add a filter. Use double quotes around values with spaces. Use arrow keys for suggestions and Enter to select. Press Backspace in the empty input to remove the last filter.</span>
+        <span id="filter-help" class="assistive">Type to search. Use key:value to add a filter. Use double quotes around values with spaces. Use arrow keys for suggestions and Enter to select. Press Backspace in the empty input to remove the last filter.${this.fields.length > 0 ? ' Filter keys, below the input, lists the keys and their values.' : ''}</span>
         <div class="field">
           ${repeat(
             chips,
@@ -425,7 +534,8 @@ export class FilterBar extends LitElement {
           </ul>`
             : nothing
         }
-      </div>`
+      </div>
+      ${this.fields.length > 0 ? this.keyFold() : nothing}`
   }
 }
 
