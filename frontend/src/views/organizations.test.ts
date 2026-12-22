@@ -3,6 +3,7 @@ import {
   organizationOverviews,
   respond,
 } from '../../../tools/preview/fixtures.mjs'
+import type { RepositoryOverview } from '../api/client'
 import { CockpitApp } from '../components/app'
 import { compareText } from '../repository-health'
 import './organizations'
@@ -15,23 +16,26 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function open(preview: string) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (target: string) => {
-      const url = new URL(target, location.origin)
-      url.searchParams.set('preview', preview)
-      const result = respond(`${url.pathname}${url.search}`)!
-      return Response.json(result.body, { status: result.status })
-    }),
-  )
+type Result = NonNullable<ReturnType<typeof respond>>
+
+/** Changes or delays the answer to one read, as a test of a state needs. */
+type Alter = (url: URL, result: Result) => Result | Promise<Result>
+
+async function open(preview: string, alter: Alter = (_url, result) => result) {
+  const fetch = vi.fn(async (target: string, _init?: RequestInit) => {
+    const url = new URL(target, location.origin)
+    url.searchParams.set('preview', preview)
+    const result = await alter(url, respond(`${url.pathname}${url.search}`)!)
+    return Response.json(result.body, { status: result.status })
+  })
+  vi.stubGlobal('fetch', fetch)
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   window.history.replaceState(null, '', '/start')
   window.history.pushState(null, '', '/policies')
   const app = new CockpitApp()
   document.body.append(app)
   await app.updateComplete
-  return app
+  return Object.assign(app, { fetch })
 }
 
 async function rendered(app: CockpitApp, selector: string) {
@@ -84,7 +88,7 @@ test('lists the distinct owners with a platform by name, with the host where a n
       : [...counts.keys()].find((key) => key.startsWith(`${href}?`))!,
   )
   expect(new Set(full)).toEqual(new Set(counts.keys()))
-  expect(rows.map((row) => text(row.querySelector('td:last-child')!))).toEqual(
+  expect(rows.map((row) => text(row.querySelector('td')!))).toEqual(
     full.map((href) => String(counts.get(href))),
   )
   const names = links.map((link) => text(link)!)
@@ -143,4 +147,159 @@ test('says that no organization is visible', async () => {
   expect(empty.getAttribute('message')).toBe(
     'No organization is visible to you.',
   )
+})
+
+const summaryPath = '/v1/policy-bindings/summary'
+
+/** The cells of each row by organization name, after the name itself. */
+function cellsOf(root: ShadowRoot) {
+  const table = root.querySelector('pb-data-table')!.shadowRoot!
+  return Object.fromEntries(
+    [...table.querySelectorAll('tbody tr')].map((row) => [
+      text(row.querySelector('a')!)!,
+      [...row.querySelectorAll('td')].map((cell) => text(cell)),
+    ]),
+  )
+}
+
+const verdictOf = (root: ShadowRoot) => text(root.querySelector('#verdict')!)
+
+async function settled(app: CockpitApp) {
+  const root = await rendered(app, '#verdict')
+  await vi.waitFor(() => expect(verdictOf(root)).not.toContain('Reading'))
+  await vi.waitFor(() => expect(cellsOf(root)).not.toEqual({}))
+  return root
+}
+
+/** The number of requirements not met that the verdict of the organization's policies page states. */
+async function statedByPolicies(owner: string) {
+  document.body.replaceChildren()
+  const app = await open('organizations-policies')
+  window.history.pushState(
+    null,
+    '',
+    `/policies/${owner}?platform=github&host=github.com`,
+  )
+  window.dispatchEvent(new PopStateEvent('popstate'))
+  return vi.waitFor(() => {
+    const view = app.shadowRoot!.querySelector('pb-policies')
+    const sentence = view?.shadowRoot?.querySelector('#verdict')?.textContent
+    const unmet = sentence?.match(/(\d+)\s+of\s+\d+\s+requirements/u)?.[1]
+    expect(unmet).toBeDefined()
+    return unmet!
+  })
+}
+
+// @verifies REQ-0046, REQ-0069.
+test('lists the registered policies and the requirements not met of each organization with a verdict', async () => {
+  const app = await open('organizations-policies')
+  const root = await settled(app)
+  const cells = cellsOf(root)
+  const unmet = cells.acme![2]!
+  expect(Number(unmet)).toBeGreaterThan(0)
+  expect(cells.acme![1]).toBe('1')
+  expect(cells['policy-met']!.slice(1)).toEqual(['1', '0'])
+  expect(cells['policy-empty']!.slice(1)).toEqual(['None', ''])
+  expect(cells['policy-unbound']!.slice(1)).toEqual(['None', ''])
+  const total = Object.keys(cells).length
+  expect(verdictOf(root)).toBe(
+    `2 of ${total} organizations have a policy. ${unmet} requirements are not met in 1 of them.`,
+  )
+  const links = [
+    ...root
+      .querySelector('pb-data-table')!
+      .shadowRoot!.querySelectorAll('tbody td a'),
+  ].map((link) => link.getAttribute('href'))
+  expect(links).toEqual(['/policies/acme'])
+  expect(
+    [...root.querySelectorAll('p.muted')].map((line) => text(line)),
+  ).toEqual([
+    'A policy makes versions of Rule Sets mandatory for classes of repositories from a date. Glossary',
+    'A bound policy without a registered version requires nothing and is not counted.',
+  ])
+  expect(await statedByPolicies('acme')).toBe(unmet)
+})
+
+// @verifies REQ-0046.
+test('names a summary that could not be read and never counts it as no policy', async () => {
+  const app = await open('organizations-policies', (url, result) =>
+    url.pathname === summaryPath &&
+    url.searchParams.get('owner') === 'policy-met'
+      ? { ...result, status: 503, body: { code: 'ledger_unavailable' } }
+      : result,
+  )
+  const root = await settled(app)
+  expect(cellsOf(root)['policy-met']!.slice(1)).toEqual([
+    'Could not be read',
+    'Could not be read',
+  ])
+  const read = Object.keys(cellsOf(root)).length - 1
+  expect(verdictOf(root)).toMatch(
+    new RegExp(
+      `^1 of ${read} organizations has a policy\\. \\d+ requirements are not met in 1 of them\\. 1 organization could not be read\\.$`,
+      'u',
+    ),
+  )
+})
+
+// @verifies REQ-0046.
+test('shows the table before the summaries return, with at most six reads at a time', async () => {
+  const waiting: (() => void)[] = []
+  let inFlight = 0
+  let most = 0
+  const owners = Array.from({ length: 8 }, (_, index) => `owner-${index}`)
+  const app = await open('organizations-policies', async (url, result) => {
+    if (url.pathname === '/v1/repositories/overview') {
+      const [entry] = (result.body as RepositoryOverview).repositories
+      return {
+        ...result,
+        body: {
+          ...(result.body as RepositoryOverview),
+          repositories: owners.map((owner) => ({
+            ...entry!,
+            repository: `github.com/${owner}/app`,
+            platform: 'github',
+          })),
+        },
+      }
+    }
+    if (url.pathname === summaryPath) {
+      inFlight += 1
+      most = Math.max(most, inFlight)
+      await new Promise<void>((resolve) => waiting.push(resolve))
+      inFlight -= 1
+    }
+    return result
+  })
+  const root = await rendered(app, 'pb-data-table')
+  await vi.waitFor(() => expect(waiting).toHaveLength(6))
+  await vi.waitFor(() => expect(Object.keys(cellsOf(root))).toHaveLength(8))
+  expect(cellsOf(root)['owner-0']!.slice(1)).toEqual(['…', '…'])
+  expect(verdictOf(root)).toBe('Reading the policies of each organization…')
+  await vi.waitFor(() => {
+    for (const release of waiting.splice(0)) {
+      release()
+    }
+    expect(verdictOf(root)).toContain('organizations have a policy')
+  })
+  expect(most).toBe(6)
+})
+
+// @verifies REQ-0020, REQ-0046.
+test('reads the summaries again past the cache on refresh', async () => {
+  const app = await open('organizations-policies')
+  const root = await settled(app)
+  const summaries = () =>
+    app.fetch.mock.calls.filter(([target]) => target.startsWith(summaryPath))
+  const before = summaries().length
+  ;(root.host as unknown as { refresh: () => void }).refresh()
+  await vi.waitFor(() => expect(summaries()).toHaveLength(before * 2))
+  expect(
+    summaries()
+      .slice(before)
+      .every(
+        ([, init]) =>
+          new Headers(init?.headers).get('Cache-Control') === 'no-cache',
+      ),
+  ).toBe(true)
 })

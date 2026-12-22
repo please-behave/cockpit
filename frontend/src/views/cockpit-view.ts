@@ -233,6 +233,15 @@ export abstract class CockpitView<T = never> extends LitElement {
     }
   }
 
+  /** Counts the age of a read made after `read` returned towards the age of the data shown (REQ-0020). */
+  protected includeAge(age: number) {
+    const read = new Date(Date.now() - age * 1000)
+    if (this.updatedAt && read < this.updatedAt) {
+      this.updatedAt = read
+      this.requestUpdate()
+    }
+  }
+
   private startRequest(fresh: boolean) {
     const request = new AbortController()
     if (fresh) {

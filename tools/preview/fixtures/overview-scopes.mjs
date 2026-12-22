@@ -1,12 +1,18 @@
-import { dashboardOverviews, repositoryOverview } from './repositories.mjs'
+import {
+  dashboardOverviews,
+  organizationOverviews,
+  repositoryOverview,
+} from './repositories.mjs'
+
+const overviews = { ...dashboardOverviews, ...organizationOverviews }
 
 /** Whether a `preview` value names a variant of the Overview's repository overview. */
 export const isOverviewVariant = (preview) =>
-  Object.hasOwn(dashboardOverviews, preview ?? '')
+  Object.hasOwn(overviews, preview ?? '')
 
 /** The overview a `preview` variant of the Overview stands for, the base overview for any other value. */
 export const variantOverview = (preview) =>
-  isOverviewVariant(preview) ? dashboardOverviews[preview] : repositoryOverview
+  isOverviewVariant(preview) ? overviews[preview] : repositoryOverview
 
 const cache = new Map()
 function cached(key, compute) {

@@ -13,7 +13,16 @@ description: >-
   counting a repository twice; and in how many days the next requirement
   starts, as in "2 policies are bound for acme. 6 of 15 requirements are not
   met, 1 is waived. They require 3 Rule Sets of 9 repositories. The next
-  requirement starts in 16 days." It has a form for no bound policy, for bound
+  requirement starts in 16 days." Without a bound policy the verdict reads "No
+  policy is bound for acme. Its 9 repositories are judged by their latest CI
+  run only.", counting the organization's repositories of the overview of
+  CON-0014 that are not archived, with "Its 1 repository is judged by its latest
+  CI run only." for one. Below it, the part "What a policy does" says
+  "A policy makes versions of Rule Sets mandatory for classes of repositories,
+  each from a date. Until one is bound, nothing is required of these
+  repositories.", links the glossary entry Requirements and offers "Bind
+  policy" (REQ-0047) to a viewer who administers the owner, and says to any
+  other that only administrators can bind. It has a form for bound
   policies that their repository has not registered yet, which require
   nothing, for every requirement met, for no requirement in force yet and
   for no upcoming requirement. A definition line under REQ-0069 says that a

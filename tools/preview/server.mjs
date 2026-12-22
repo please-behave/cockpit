@@ -95,6 +95,11 @@ const cappedOnlyPages = new Set([
   '/repositories/acme/lenient-overdue',
   '/repositories/acme/hooks-only',
 ])
+// The policies pages of these owners take their repositories from the variant that holds them.
+const ownerPages = new Set([
+  '/policies/policy-empty',
+  '/policies/policy-unbound',
+])
 // The reports the Overview and Local checks read beside the overview answer for its variant.
 const overviewReports = new Set([
   '/v1/reports/compliance',
@@ -129,6 +134,14 @@ function selectPreviewFixture(url, referer, isOverviewVariant) {
     cappedOnlyPages.has(referrer.pathname)
   ) {
     url.searchParams.set('preview', 'dashboard-capped')
+    return
+  }
+  if (
+    ownerPages.has(referrer.pathname) &&
+    (url.pathname === '/v1/repositories/overview' ||
+      overviewReports.has(url.pathname))
+  ) {
+    url.searchParams.set('preview', 'organizations-policies')
     return
   }
   const preview = referrer.searchParams.get('preview')

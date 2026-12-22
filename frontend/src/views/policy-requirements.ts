@@ -79,10 +79,16 @@ function boundSentence(organization: string, bindings: PolicyBinding[]) {
   return `${opening} ${pending} of them ${isOrAre(pending)} not registered yet and ${pending === 1 ? 'requires' : 'require'} nothing.`
 }
 
+const unmetOf = (inForce: readonly Requirement[]) => sum(inForce, unmetOutcomes)
+
+/** The requirements in force that are not met, one per assignment and repository: the number the verdict states. */
+export const unmetRequirements = (policies: readonly PolicyCompliance[]) =>
+  unmetOf(inForceOf(requirementsOf(policies)))
+
 /** How many of the requirements in force are not met and waived. */
 function metSentence(inForce: readonly Requirement[]) {
   const total = sum(inForce, [...shortfalls, 'met'])
-  const unmet = sum(inForce, unmetOutcomes)
+  const unmet = unmetOf(inForce)
   const waived = sum(inForce, ['waived'])
   if (inForce.length === 0) {
     return 'Nothing is required yet.'
@@ -145,9 +151,6 @@ function policiesVerdict(
   bindings: PolicyBinding[],
   policies: PolicyCompliance[],
 ) {
-  if (bindings.length === 0) {
-    return `No policy is bound for ${organization}, so nothing is required of its repositories.`
-  }
   const requirements = requirementsOf(policies)
   if (policies.length === 0) {
     return boundSentence(organization, bindings)
@@ -162,7 +165,16 @@ function policiesVerdict(
     .join(' ')
 }
 
-const glossaryLink = (term: string) =>
+/** The verdict of an organization without a bound policy: what its repositories are judged by. */
+export function unboundVerdict(organization: string, repositories: number) {
+  const judged =
+    repositories === 1
+      ? 'Its 1 repository is judged by its'
+      : `Its ${repositories} repositories are judged by their`
+  return `No policy is bound for ${organization}. ${judged} latest CI run only.`
+}
+
+export const glossaryLink = (term: string) =>
   html`<a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf(term)}`)}>Glossary</a>`
 
 export function needs({ assignment }: Requirement, version: string) {
@@ -325,7 +337,7 @@ function comingUp(requirements: readonly Requirement[]) {
     : html`<p>No requirement is upcoming.</p>`
 }
 
-/** The verdict and the blocks Required now and Coming up of the policies page. */
+/** The verdict and the blocks Required now and Coming up of the policies page with a bound policy. */
 export function requirementBlocks(
   organization: string,
   bindings: PolicyBinding[],

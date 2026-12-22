@@ -34,6 +34,7 @@ const monitoringModes = {
   'github.com/acme/lenient-failed': 'lenient',
   'github.com/acme/policy-ignored': 'ignored',
   'github.com/acme/policy-ignored-met': 'ignored',
+  'github.com/policy-unbound/legacy': 'lenient',
   [archivedRepository]: 'ignored',
   ...Object.fromEntries(
     ['pending', 'overdue', 'fail', 'error', 'never'].map((name) => [
@@ -642,7 +643,28 @@ const platformlessEntry = repositoryEntry(
   ['gitlab.com/acme/elsewhere', 'unknown', 'PASS'],
   repositoryFixtures.length + 1,
 )
+/** A repository of an owner beside acme, whose owner the viewer may administer. */
+const ownedRepository = (name, index, administered = false) => ({
+  ...repositoryEntry(
+    [`github.com/${name}`, 'current', 'PASS'],
+    repositoryFixtures.length + 10 + index,
+  ),
+  viewer_administers_owner: administered,
+})
+
 export const organizationOverviews = {
+  // Policies with open requirements (acme), policies with none open, no policy, and no policy with a
+  // repository under Lenient monitoring whose owner the viewer administers.
+  'organizations-policies': {
+    ...repositoryOverview,
+    repositories: [
+      ...repositoryOverview.repositories,
+      ownedRepository('policy-met/service', 0),
+      ownedRepository('policy-empty/site', 1),
+      ownedRepository('policy-unbound/legacy', 2, true),
+      ownedRepository('policy-unbound/tool', 3, true),
+    ],
+  },
   'organizations-several': {
     ...repositoryOverview,
     repositories: [

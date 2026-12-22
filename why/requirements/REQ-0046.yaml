@@ -25,11 +25,30 @@ description: >-
   lists the distinct owners (platform, host and owner) of the entries that have
   a platform, sorted by name, each with the number of its visible repositories
   and a link to its policies page; the host follows the name where two listed
-  organizations share it. With exactly one organization the list opens that
+  organizations share it. The columns Policies and Requirements not met come
+  from the policy summary of CON-0021, read once per listed organization with
+  at most six reads in flight after the table is shown, through the cache of
+  REQ-0066; a row fills when its read returns and says "Could not be read" when
+  it fails. Policies is the number of the summary's policies, the bound policies
+  that have a registered version, or a muted "None". Requirements not met is
+  the number of requirements that the verdict of the organization's policies
+  page states (REQ-0049): a muted 0, or a number that links that page, and
+  empty without a registered policy. Both columns sort; the rows stay ordered
+  by name until the viewer sorts. A definition line below the table says that a
+  bound policy without a registered version requires nothing and is not
+  counted. Above the table, once every read has returned, the verdict says how
+  many of the organizations that could be read have a policy and, when
+  requirements are not met, how many and in how many organizations, and names
+  how many organizations could not be read, as in "2 of 4 organizations have a
+  policy. 6 requirements are not met in 1 of them."; a failed read is never
+  counted as no policy. A definition line under REQ-0069 says that a policy
+  makes versions of Rule Sets mandatory for classes of repositories from a date
+  and links the glossary entry Requirements. With exactly one organization the list opens that
   organization's policies page in place of its own history entry, so Back does
   not return to the list. With none it says that no organization is visible.
   Loading, a failed read and refresh behave as on the other views (REQ-0012,
-  REQ-0013, REQ-0020). The block Policies and classes is last on the page.
+  REQ-0013, REQ-0020), and a refresh reads the summaries again. The block
+  Policies and classes is last on the page.
   Policies is a table with one row per binding: the repository, shortened
   with its full path in a popup and linked to policy.toml on the code host at
   the bound branch, the directory, the branch, the highest registered version
@@ -45,7 +64,10 @@ description: >-
   whose properties are unknown for some repositories. Binding history is
   folded, newest first, with the number of changes shown in its summary, the
   actor and time of each bound and unbound event, and Load older changes.
-  Each part says so in one sentence when it is empty.
+  Each part says so in one sentence when it is empty. For an organization
+  without a bound policy, the block holds only the binding history when it has
+  events and, where History is left out (REQ-0075), "Show as of"; without
+  either it is left out, and "Bind policy" sits in the part of REQ-0049.
   Under History, "Export for a period" opens the statement of REQ-0079 for the
   organization, all of its repositories and the last 90 days.
 

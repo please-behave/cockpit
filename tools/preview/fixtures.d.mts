@@ -30,6 +30,7 @@ export const policyOwners: {
   large: string
   pending: string
   met: string
+  unbound: string
 }
 export const fixtureCounts: {
   readonly latestReleases: number
@@ -80,6 +81,8 @@ export const reviewTargets: {
   policies: string
   policiesViewer: string
   policiesEmpty: string
+  policiesUnbound: string
+  organizationsPolicies: string
   policiesLarge: string
   policiesPending: string
   policiesMet: string

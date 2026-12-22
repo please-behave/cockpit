@@ -56,9 +56,13 @@ import {
   unbindConsequence,
 } from './policy-bindings'
 import { type DialogProblem, formDialog } from '../form-dialog'
-import { counted } from '../line-breaks'
+import { counted, keepTogether } from '../line-breaks'
 import { endedDays, exemptionParts } from './policy-exemptions'
-import { requirementBlocks } from './policy-requirements'
+import {
+  glossaryLink,
+  requirementBlocks,
+  unboundVerdict,
+} from './policy-requirements'
 import {
   readTrend,
   requirementMark,
@@ -67,7 +71,7 @@ import {
 } from './overview-trend'
 import { todayUtc } from './calendar-period'
 import { branchPrefix, sourceLink } from './policy-source'
-import { policiesPath, routePatterns } from './router'
+import { policiesPath, repositoryOwner, routePatterns } from './router'
 import { statementPath } from './statement-scope'
 
 const failures: Partial<Record<ApiError['code'], string>> = {
@@ -419,17 +423,66 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     if (data.kind !== 'organization') {
       return this.unresolved(data)
     }
+    const unbound = data.bindings.length === 0
     return html`
-      ${requirementBlocks(this.organization, data.bindings, data.compliance)}
+      ${
+        unbound
+          ? this.unboundSection(data)
+          : requirementBlocks(this.organization, data.bindings, data.compliance)
+      }
       ${this.exemptionsSection(data)}
-      ${this.historySection(data.registrations, data.bindingsSince)}
-      ${this.bindingsSection(data)}
+      ${this.historySection(data.registrations, data.bindingsSince, unbound)}
+      ${this.bindingsSection(data, unbound)}
       ${data.viewer_administers_owner ? this.dialog(data) : nothing}
     `
   }
 
-  private exemptionsSection({ registrations, overview }: OrganizationData) {
+  /** The verdict of an organization without a bound policy, what a policy does and how to bind one. */
+  private unboundSection(data: OrganizationData) {
+    const { owner } = this
+    const repositories = data.overview.filter((entry) => {
+      const found = repositoryOwner(entry.repository, entry.platform)
+      return (
+        !entry.archived &&
+        found !== undefined &&
+        owner !== undefined &&
+        policiesPath(found, true) === policiesPath(owner, true)
+      )
+    }).length
+    return html`<section class="verdict" aria-label="Verdict">
+        <p id="verdict">${keepTogether(unboundVerdict(this.organization, repositories))}</p>
+      </section>
+      <section id="what-a-policy-does" aria-labelledby="what-a-policy-does-heading">
+        <h2 id="what-a-policy-does-heading">What a policy does</h2>
+        <p>A policy makes versions of Rule Sets mandatory for classes of
+          repositories, each from a date. Until one is bound, nothing is required
+          of these repositories. ${glossaryLink('Requirements')}</p>
+        ${this.bindControl(data.viewer_administers_owner)}
+      </section>`
+  }
+
+  private bindControl(administers: boolean) {
+    return administers
+      ? html`<button id="bind-policy" type="button" aria-haspopup="dialog"
+          ?disabled=${Boolean(this.saving || this.paging)}
+          @click=${(event: Event) => this.open({ action: 'bind' }, event)}>Bind policy</button>`
+      : html`<p>Only administrators of ${this.owner?.host}/${this.organization} can bind or unbind its policies.</p>`
+  }
+
+  private exemptionsSection({
+    bindings,
+    registrations,
+    overview,
+  }: OrganizationData) {
     const { state } = this.exemptions
+    // Without a bound policy, a block that would only say it is empty is left out.
+    if (
+      bindings.length === 0 &&
+      state.kind === 'loaded' &&
+      state.value.exemptions.length === 0
+    ) {
+      return nothing
+    }
     return html`<section id="exemptions" aria-labelledby="exemptions-heading">
       <h2 id="exemptions-heading">Exemptions</h2>
       <p class="muted">An ending exemption is a waiver that its policy declares in
@@ -448,12 +501,26 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     </section>`
   }
 
+  /** Whether the history was read and holds no recorded day. */
+  private get historyIsEmpty() {
+    const { state } = this.history
+    return (
+      state.kind === 'loaded' &&
+      (state.value.report.repositories === 0 ||
+        !state.value.report.recorded_since)
+    )
+  }
+
   /** The requirements of the organization per day, with the days on which one started marked. */
   private historySection(
     registrations: PolicyRegistration[] | undefined,
     bindingsSince: string | null | undefined,
+    unbound: boolean,
   ) {
     const { state } = this.history
+    if (unbound && this.historyIsEmpty) {
+      return nothing
+    }
     const markers = (registrations ?? []).flatMap(({ document }) =>
       document.assignments.flatMap(({ rule_set, stages }) =>
         stages.map(({ date, minimum_version }) =>
@@ -483,68 +550,91 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     </section>`
   }
 
-  /** The policies, their classes and the binding history, with the writes for an administrator. */
-  private bindingsSection(data: OrganizationData) {
+  /**
+   * The policies, their classes and the binding history, with the writes for an administrator. Without a bound
+   * policy only the binding history and, where no history block holds it, "Show as of" are left to show.
+   */
+  private bindingsSection(data: OrganizationData, unbound: boolean) {
     const administers = data.viewer_administers_owner
     const next = this.older ? this.older.next : data.next_before
     const history = [...data.history, ...(this.older?.events ?? [])]
     const busy = Boolean(this.saving || this.paging)
+    const day =
+      unbound && this.historyIsEmpty
+        ? this.dayForm(data.bindingsSince)
+        : nothing
+    if (unbound && history.length === 0 && !this.status && day === nothing) {
+      return nothing
+    }
     return html`<section id="policies-and-classes" aria-labelledby="bindings-heading">
       <h2 id="bindings-heading">Policies and classes</h2>
       ${this.status ? html`<p role="status">${this.status}</p>` : nothing}
-      <h3>Policies</h3>
       ${
-        administers
-          ? html`<button id="bind-policy" type="button" aria-haspopup="dialog"
-              ?disabled=${busy}
-              @click=${(event: Event) => this.open({ action: 'bind' }, event)}>Bind policy</button>`
-          : html`<p>Only administrators of ${this.owner?.host}/${this.organization} can bind or unbind its policies.</p>`
+        unbound
+          ? nothing
+          : html`<h3>Policies</h3>
+            ${this.bindControl(administers)}
+            ${policiesTable(
+              data.bindings,
+              administers
+                ? (policy, event) =>
+                    this.open({ action: 'unbind', policy }, event)
+                : undefined,
+              busy,
+            )}
+            <h3>Classes</h3>
+            ${
+              data.compliance.length > 0
+                ? classesSection(
+                    this.organization,
+                    data.compliance,
+                    data.registrations,
+                  )
+                : html`<p>No registered policy defines classes for this organization yet.</p>`
+            }`
       }
-      ${policiesTable(
-        data.bindings,
-        administers
-          ? (policy, event) => this.open({ action: 'unbind', policy }, event)
-          : undefined,
-        busy,
-      )}
-      <h3>Classes</h3>
       ${
-        data.compliance.length > 0
-          ? classesSection(
-              this.organization,
-              data.compliance,
-              data.registrations,
-            )
-          : html`<p>No registered policy defines classes for this organization yet.</p>`
+        history.length > 0 || !unbound
+          ? this.bindingHistory(history, next, busy)
+          : nothing
       }
-      <h3 id="history-heading">Binding history</h3>
-      ${
-        history.length > 0
-          ? html`<details class="binding-history">
-          <summary>Show ${counted(history.length, history.length === 1 ? 'change' : 'changes')}, newest first</summary>
-          <ol class="entries" role="list">
-          ${repeat(
-            history,
-            (entry) => entry.id,
-            (entry) => html`
-            <li class="panel">
-              <p>${entry.event === 'bound' ? 'Bound' : 'Unbound'} ${sourceLink(entry.policy)}</p>
-              <p>Branch ${entry.policy.ref.slice(branchPrefix.length)} · ${entry.actor_name} ·
-                <pb-relative-time .value=${entry.occurred_at}></pb-relative-time></p>
-            </li>`,
-          )}
-          </ol>
-          ${
-            next
-              ? html`<button id="load-older" type="button" ?disabled=${busy}
-            @click=${() => this.loadOlder(next)}>Load older changes</button>`
-              : nothing
-          }
-          ${this.paginationError ? html`<p role="alert">${this.paginationError}</p>` : nothing}
-        </details>`
-          : html`<p>No binding changes recorded.</p>`
-      }
+      ${day}
     </section>`
+  }
+
+  /** The binding events, folded, or the sentence that there are none. */
+  private bindingHistory(
+    history: PolicyBindingEvent[],
+    next: string | null,
+    busy: boolean,
+  ) {
+    if (history.length === 0) {
+      return html`<h3 id="history-heading">Binding history</h3>
+        <p>No binding changes recorded.</p>`
+    }
+    return html`<h3 id="history-heading">Binding history</h3>
+      <details class="binding-history">
+        <summary>Show ${counted(history.length, history.length === 1 ? 'change' : 'changes')}, newest first</summary>
+        <ol class="entries" role="list">
+        ${repeat(
+          history,
+          (entry) => entry.id,
+          (entry) => html`
+          <li class="panel">
+            <p>${entry.event === 'bound' ? 'Bound' : 'Unbound'} ${sourceLink(entry.policy)}</p>
+            <p>Branch ${entry.policy.ref.slice(branchPrefix.length)} · ${entry.actor_name} ·
+              <pb-relative-time .value=${entry.occurred_at}></pb-relative-time></p>
+          </li>`,
+        )}
+        </ol>
+        ${
+          next
+            ? html`<button id="load-older" type="button" ?disabled=${busy}
+          @click=${() => this.loadOlder(next)}>Load older changes</button>`
+            : nothing
+        }
+        ${this.paginationError ? html`<p role="alert">${this.paginationError}</p>` : nothing}
+      </details>`
   }
 
   private get bindingDialog() {

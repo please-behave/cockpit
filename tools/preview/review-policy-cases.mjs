@@ -19,8 +19,15 @@ export const policyCases = [
     'Policies (empty)',
     reviewTargets.policiesEmpty,
     'pb-policies',
-    '#verdict, #policies-and-classes > p',
-    'Verdict of an organization without a bound policy, and the empty policies, classes and binding history',
+    '#verdict, #what-a-policy-does p',
+    'Verdict of an organization without a bound policy and what a policy does, without exemptions, for a viewer who cannot bind',
+  ],
+  [
+    'Policies (unbound, lenient)',
+    reviewTargets.policiesUnbound,
+    'pb-policies',
+    `#verdict, #bind-policy, ${tableRows}`,
+    'An organization without a bound policy for an administrator, with Bind policy above its monitoring exemption and its history',
   ],
   [
     'Policies (not registered)',

@@ -59,7 +59,12 @@ async function open(
   const policyFixture = createPolicyFixture()
   const fetch = vi.fn(async (target: string, init?: RequestInit) => {
     const url = new URL(target, location.origin)
-    if (preview && url.pathname === '/v1/repositories/overview') {
+    if (
+      preview &&
+      (url.pathname === '/v1/repositories/overview' ||
+        (preview === 'organizations-policies' &&
+          url.pathname.startsWith('/v1/reports/')))
+    ) {
       url.searchParams.set('preview', preview)
     }
     if (pageSize && !init?.method && url.pathname === '/v1/policy-bindings') {
@@ -95,7 +100,9 @@ async function policies(app: CockpitApp) {
       return view.shadowRoot!
     }))
   await vi.waitFor(() =>
-    expect(root.querySelector('#history-heading')).not.toBeNull(),
+    expect(
+      root.querySelector('#history-heading, #what-a-policy-does'),
+    ).not.toBeNull(),
   )
   return root
 }
@@ -187,16 +194,143 @@ test('lists one row per binding, folds the paged binding history and offers a vi
   )
 })
 
-// @verifies REQ-0046.
-test('says so for an organization without bindings, classes or binding changes', async () => {
-  const { app } = await open(reviewTargets.policiesEmpty)
-  const root = await policies(app)
-  const shown = text(block(root))
-  expect(shown).toContain('No policy is bound for this organization.')
-  expect(shown).toContain(
-    'No registered policy defines classes for this organization yet.',
+const sections = (root: ShadowRoot) =>
+  [...root.children]
+    .filter((child) => child.tagName === 'SECTION')
+    .map((section) => section.id || section.className)
+
+/** Opens the policies page of an owner without a bound policy and waits for its blocks to settle. */
+async function openUnbound(
+  path: string,
+  alter?: Alter,
+  settled: (root: ShadowRoot) => boolean = (root) =>
+    !text(root)?.includes('Loading the'),
+) {
+  const { app, fetch } = await open(
+    path,
+    undefined,
+    'organizations-policies',
+    alter,
   )
-  expect(shown).toContain('No binding changes recorded.')
+  const root = await policies(app)
+  await vi.waitFor(() => expect(settled(root)).toBe(true))
+  return { root, fetch }
+}
+
+// @verifies REQ-0049, REQ-0075.
+test('says what a policy does for an organization without one, and leaves the empty blocks out', async () => {
+  const { root } = await openUnbound(
+    reviewTargets.policiesEmpty,
+    (url, result) =>
+      url.pathname === '/v1/reports/compliance'
+        ? {
+            status: 200,
+            body: {
+              ...(result.body as ComplianceReport),
+              repositories: 0,
+            },
+          }
+        : result,
+  )
+  expect(verdict(root)).toBe(
+    `No policy is bound for ${policyOwners.empty}. Its 1 repository is judged by its latest CI run only.`,
+  )
+  const part = root.querySelector('#what-a-policy-does')!
+  expect([...part.querySelectorAll('p')].map(text)).toEqual([
+    'A policy makes versions of Rule Sets mandatory for classes of repositories, each from a date. Until one is bound, nothing is required of these repositories. Glossary',
+    `Only administrators of github.com/${policyOwners.empty} can bind or unbind its policies.`,
+  ])
+  expect(part.querySelector('a')!.getAttribute('href')).toContain(
+    '/glossary#requirements',
+  )
+  expect(sections(root)).toEqual(['verdict', 'what-a-policy-does'])
+  expect(root.querySelector('button')).toBeNull()
+})
+
+// @verifies REQ-0047, REQ-0049, REQ-0075.
+test('offers an administrator Bind policy above the monitoring exemptions and history of an organization without a policy', async () => {
+  const { root } = await openUnbound(reviewTargets.policiesUnbound)
+  expect(verdict(root)).toBe(
+    `No policy is bound for ${policyOwners.unbound}. Its 2 repositories are judged by their latest CI run only.`,
+  )
+  expect(sections(root)).toEqual([
+    'verdict',
+    'what-a-policy-does',
+    'exemptions',
+    'history',
+  ])
+  expect(
+    root.querySelector('pb-data-table[name="policy-exemptions-standing"]'),
+  ).not.toBeNull()
+  root.querySelector<HTMLButtonElement>('#bind-policy')!.click()
+  await vi.waitFor(() => expect(dialog(root)).not.toBeNull())
+})
+
+const formerBinding = (url: URL, result: ReturnType<Alter>) => {
+  if (url.pathname === '/v1/reports/compliance') {
+    return {
+      status: 200,
+      body: { ...(result.body as ComplianceReport), repositories: 0 },
+    }
+  }
+  return url.pathname === '/v1/policy-bindings'
+    ? {
+        status: 200,
+        body: {
+          ...(result.body as PolicyBindings),
+          history: [
+            {
+              id: '1',
+              event: 'unbound',
+              policy: {
+                source: 'github.com/policy-unbound/governance',
+                ref: 'refs/heads/main',
+                path: '.',
+              },
+              actor: '1',
+              actor_name: 'Morgan Lee',
+              occurred_at: '2026-10-01T10:00:00Z',
+            },
+          ],
+        },
+      }
+    : result
+}
+
+// @verifies REQ-0046, REQ-0075.
+test('keeps the binding history and Show as of of an organization that unbound its policies', async () => {
+  const { root } = await openUnbound(
+    reviewTargets.policiesUnbound,
+    (url, result) =>
+      url.pathname === '/v1/policy-bindings/as-of'
+        ? {
+            status: 200,
+            body: { bindings_recorded_since: '2026-10-01', policies: [] },
+          }
+        : formerBinding(url, result),
+  )
+  expect(root.querySelector('#history')).toBeNull()
+  const kept = block(root)
+  expect(history(root)).toHaveLength(1)
+  expect(kept.querySelector('.as-of-form')).not.toBeNull()
+  expect(kept.querySelector('pb-data-table')).toBeNull()
+  expect(text(kept)).not.toContain('Classes')
+})
+
+// @verifies REQ-0075.
+test('keeps a failed read of an organization without a policy as an error with Retry', async () => {
+  const { root } = await openUnbound(
+    reviewTargets.policiesUnbound,
+    (url, result) =>
+      url.pathname.startsWith('/v1/reports/') ? unavailable : result,
+  )
+  await vi.waitFor(() =>
+    expect(
+      [...root.querySelectorAll('pb-error-state')].map((state) =>
+        state.getAttribute('heading'),
+      ),
+    ).toEqual(['Exemptions unavailable', 'History unavailable']),
+  )
 })
 
 // @verifies REQ-0047, REQ-0073.
@@ -569,21 +703,15 @@ test('collapses the requirements met by every repository and says that none is u
 })
 
 // @verifies REQ-0049.
-test('states a bound policy that its repository has not registered and a missing binding', async () => {
+test('states a bound policy that its repository has not registered', async () => {
   const pending = await open(reviewTargets.policiesPending)
   const pendingRoot = await policies(pending.app)
   expect(verdict(pendingRoot)).toBe(
     `1 policy is bound for ${policyOwners.pending}. Its repository has not registered it yet, so it requires nothing.`,
   )
   expect(pendingRoot.querySelector('#required-now')).toBeNull()
-  document.body.replaceChildren()
-
-  const empty = await open(reviewTargets.policiesEmpty)
-  const emptyRoot = await policies(empty.app)
-  expect(verdict(emptyRoot)).toBe(
-    `No policy is bound for ${policyOwners.empty}, so nothing is required of its repositories.`,
-  )
-  expect(emptyRoot.querySelector('#coming-up')).toBeNull()
+  expect(pendingRoot.querySelector('#coming-up')).toBeNull()
+  expect(pendingRoot.querySelector('#what-a-policy-does')).toBeNull()
 })
 
 // @verifies REQ-0046.
@@ -938,7 +1066,24 @@ test('lists the exemptions that ended in the last 90 days with who granted them,
 
 // @verifies REQ-0075.
 test('says so in each part without exemptions, and when the registered policy cannot be read', async () => {
-  const empty = await open(reviewTargets.policiesEmpty)
+  const empty = await open(
+    reviewTargets.policiesMet,
+    undefined,
+    undefined,
+    (url, result) =>
+      url.pathname === '/v1/policy-registrations/detail'
+        ? {
+            status: 200,
+            body: {
+              ...policyRegistrationFixture,
+              document: {
+                ...policyRegistrationFixture.document,
+                waivers: [],
+              },
+            },
+          }
+        : result,
+  )
   const emptyRoot = await policies(empty.app)
   await vi.waitFor(() =>
     expect(

@@ -5,7 +5,9 @@ description: >-
   The policies page of an organization (REQ-0046) shows, after Coming up of
   REQ-0049, two blocks that each load apart from the rest of the page with
   their own loading line and an error state with Retry, so that a failed read
-  leaves the page usable.
+  leaves the page usable. For an organization without a bound policy, a block
+  whose read returns nothing to show is left out: Exemptions when the report
+  holds no interval, History when the report has no recorded day.
 
   Exemptions reads the exemptions report of CON-0026 for the owner and the 90
   days that end today, through the cache of REQ-0066, and the registered

@@ -53,6 +53,13 @@ const cases = [
     'Organization rows with repository counts, one name on two hosts',
   ],
   [
+    'Organizations (policies)',
+    reviewTargets.organizationsPolicies,
+    'pb-organizations',
+    tableRows,
+    'Organizations with a policy and open requirements, with a policy and none open, and without a policy, with the verdict',
+  ],
+  [
     'Organizations (none)',
     reviewTargets.organizationsNone,
     'pb-organizations',

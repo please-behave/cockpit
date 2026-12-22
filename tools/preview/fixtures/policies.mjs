@@ -138,7 +138,11 @@ export const policyOwners = {
   large: 'policy-large',
   pending: 'policy-pending',
   met: 'policy-met',
+  unbound: 'policy-unbound',
 }
+
+/** The owners the preview viewer administers. */
+const administeredOwners = [policyOwners.administrator, policyOwners.unbound]
 
 export const policySource = {
   source: 'github.com/acme/governance',
@@ -788,8 +792,7 @@ function policyHistoryResponse(events, searchParams) {
     history: page,
     next_before: older.length > page.length ? (page.at(-1)?.id ?? null) : null,
     viewer_administers_owner:
-      owner === policyOwners.administrator &&
-      ownerHistory === events.get(owner),
+      administeredOwners.includes(owner) && ownerHistory === events.get(owner),
   })
 }
 
@@ -805,7 +808,7 @@ function validPolicySource({ source = '', ref = '', path = '' }) {
 function policyChangeResponse(events, pathname, body) {
   const { owner, policy } = body ?? {}
   if (
-    owner?.owner !== policyOwners.administrator ||
+    !administeredOwners.includes(owner?.owner) ||
     owner.host !== 'github.com' ||
     owner.platform !== 'github'
   ) {
@@ -840,6 +843,7 @@ export function createPolicyFixture() {
     [policyOwners.large, [...policyHistory]],
     [policyOwners.pending, policyHistory.slice(0, 1)],
     [policyOwners.met, policyHistory.slice(2, 3)],
+    [policyOwners.unbound, []],
   ])
   return (url, method = 'GET', body = null) => {
     if (
