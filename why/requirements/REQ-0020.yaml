@@ -11,8 +11,9 @@ description: >-
   the Rules list CON-0004, CON-0007 and CON-0008, and the repository list
   and the organizations list CON-0014. Frames in the fixture review sheet
   follow REQ-0035 and do not refresh by themselves. Detail pages have no
-  refresh control. Every view reserves the toolbar row below the header from
-  the first render. After a successful read, these views show a status line
+  refresh control. Every view but the overview
+  reserves the toolbar row below the header from the first render; the
+  overview shows the same status line in its headline row (REQ-0019). After a successful read, these views show a status line
   at the end of that row with the button, the menu and the text "Updated a
   few seconds ago", "Updated 1 minute ago", "Updated 2 minutes ago" and so
   on. The age counts from the time the server read the data from the ledger,

@@ -1,4 +1,11 @@
-import { css, html, nothing, type CSSResult, type PropertyValues } from 'lit'
+import {
+  css,
+  html,
+  nothing,
+  type CSSResult,
+  type PropertyValues,
+  type TemplateResult,
+} from 'lit'
 import {
   type ExemptionReport,
   repositoryOverview,
@@ -22,6 +29,11 @@ import '../components/pb-relative-time'
 import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import '../components/pb-share-bar'
 import '../components/pb-state-counts'
+import '../components/pb-widget'
+import {
+  repositoryReference,
+  repositoryReferenceStyles,
+} from '../components/repository-reference'
 import { compareText } from '../repository-health'
 import {
   type CountedState,
@@ -72,9 +84,8 @@ import {
   waiverClause,
 } from './overview-verdict'
 import { anchorOf } from '../glossary'
-import { reasonMarkup } from './repositories'
 import { counted } from '../line-breaks'
-import { repositoryListPath, repositoryPath, routePatterns } from './router'
+import { repositoryListPath, routePatterns } from './router'
 import { statementPath } from './statement-scope'
 import { todayUtc } from './calendar-period'
 import {
@@ -151,9 +162,8 @@ function endingWaivers({ waivers }: ComingUpDate) {
 function comingUpRow(day: ComingUpDate) {
   return html`<li>
     <span>${dateMarkup(day.date)}</span>
-    <span>${changeKind(day)}${endingWaivers(day)}</span>
-    <span><pb-share-bar tone="passed" .value=${day.ready} .total=${day.ready + day.notReady}>${readinessCount(day.date, 'no', day.notReady)} · ${readinessCount(day.date, 'yes', day.ready)}</pb-share-bar></span>
-    ${unmetSummary(day)}
+    <div class="what"><span class="event">${changeKind(day)}${endingWaivers(day)}</span>${unmetSummary(day)}</div>
+    <pb-share-bar stacked tone="passed" .value=${day.ready} .total=${day.ready + day.notReady}><span>${readinessCount(day.date, 'no', day.notReady)} · ${readinessCount(day.date, 'yes', day.ready)}</span></pb-share-bar>
   </li>`
 }
 
@@ -173,31 +183,54 @@ function compareToFix(left: Judged, right: Judged) {
 export class OverviewView extends CockpitView<OverviewData> {
   static override styles = [
     CockpitView.styles as CSSResult,
+    repositoryReferenceStyles,
     css`
       @layer components {
+        .headline { padding-block-start: var(--space-2); }
+        .headline pb-refresh-status { margin-inline-start: auto; }
+        .headline pb-scope-switch { min-inline-size: 0; max-inline-size: 100%; }
+
         .overview {
           display: grid;
           grid-template-columns: minmax(0, 1fr);
-          gap: var(--space-6);
+          gap: var(--space-3-5);
+          margin-block-start: var(--space-3);
         }
 
-        .numbers {
+        .columns,
+        .work {
           display: grid;
-          gap: var(--space-2);
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--space-3-5);
+          min-inline-size: 0;
         }
 
-        section > h2 { margin-block: 0 var(--space-2); }
+        .work { align-content: start; }
 
-        #trend {
+        @media (min-width: 60rem) {
+          .columns { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+        }
+
+        pb-overview-trend {
           display: grid;
-          gap: var(--space-2);
+          grid-template-columns: minmax(0, 1fr);
+          min-inline-size: 0;
+        }
+
+        pb-time-series.chart { flex: 1 0 auto; }
+
+        .notes {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          gap: var(--space-1) var(--space-6);
+          margin-block-start: var(--space-1);
         }
 
         .change-lists {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
           gap: var(--space-4);
-          margin-block-end: var(--space-2);
         }
 
         .change-list {
@@ -221,13 +254,16 @@ export class OverviewView extends CockpitView<OverviewData> {
           display: flex;
           flex-wrap: wrap;
           gap: var(--space-2);
+          margin-inline-start: auto;
         }
+
         p { margin-block: 0; }
 
         ul.rows {
           display: grid;
+          grid-template-columns: minmax(0, 1fr);
           gap: var(--space-2);
-          margin: 0 0 var(--space-2);
+          margin: 0;
           padding: 0;
           list-style: none;
         }
@@ -240,11 +276,46 @@ export class OverviewView extends CockpitView<OverviewData> {
           overflow-wrap: anywhere;
         }
 
+        ul.rows.to-fix { grid-template-columns: minmax(0, 11fr) minmax(0, 12fr) auto; }
+        ul.rows.not-checked { grid-template-columns: minmax(0, 1fr) auto; }
+        ul.rows.coming-up { grid-template-columns: auto minmax(0, 1fr) minmax(0, 10rem); row-gap: var(--space-1); }
+
+        ul.rows:is(.to-fix, .not-checked, .coming-up) { column-gap: var(--space-3-5); }
+
+        ul.rows:is(.to-fix, .not-checked, .coming-up) > li {
+          display: grid;
+          grid-template-columns: subgrid;
+          grid-column: 1 / -1;
+          align-items: baseline;
+        }
+
+        @media (max-width: 35rem) {
+          ul.rows.to-fix { grid-template-columns: minmax(0, 1fr); }
+          ul.rows.coming-up { grid-template-columns: minmax(0, 1fr); }
+        }
+
+        .what {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          gap: 0 var(--space-3);
+          min-inline-size: 0;
+        }
+
+        #local-checks p { max-inline-size: none; }
+
+        #local-checks pb-share-bar {
+          display: flex;
+          align-items: center;
+          gap: var(--space-2);
+        }
+
         .sync-stale {
           display: flex;
+          flex-wrap: wrap;
           align-items: baseline;
           gap: var(--space-2);
-          padding: var(--space-1) var(--space-2);
+          padding-inline-start: var(--space-2);
           border-inline-start: var(--space-1) solid var(--status-warning);
         }
       }
@@ -401,8 +472,14 @@ export class OverviewView extends CockpitView<OverviewData> {
     )
   }
 
-  protected override get headingVisible() {
-    return false
+  protected override headingExtra(data?: OverviewData) {
+    return html`${
+      data
+        ? html`<pb-scope-switch compact .scope=${effectiveScope(data.all.repositories)}
+            .organizations=${organizationsIn(data.all.repositories)}
+            .classes=${this.classes.choices}></pb-scope-switch>`
+        : nothing
+    }${this.refreshControl()}`
   }
 
   private syncNotice({ completed_at, stale }: RepositoryOverview['heartbeat']) {
@@ -414,31 +491,30 @@ export class OverviewView extends CockpitView<OverviewData> {
     }
     return html`<div class="sync-stale">
       <pb-icon name="warning"></pb-icon>
-      <div>
-        <strong>States may be outdated</strong>
-        <div class="meta">Repository list synced <pb-relative-time .value=${completed_at}></pb-relative-time> · stale</div>
-      </div>
+      <strong>States may be outdated</strong>
+      <span class="meta">Repository list synced <pb-relative-time .value=${completed_at}></pb-relative-time> · stale</span>
     </div>`
   }
 
   private toFix(toFix: readonly Judged[]) {
     const count = toFix.length
-    const rows = toFix.slice(0, toFixRows)
-    return html`<section aria-labelledby="to-fix">
-      <h2 id="to-fix">To fix</h2>
+    const link =
+      count === 0
+        ? undefined
+        : { href: stateHref('to-fix'), label: `All ${count} to fix` }
+    return html`<pb-widget id="to-fix" heading="To fix, oldest first" .link=${link}>
       ${
         count === 0
           ? html`<p class="muted">Nothing to fix.</p>`
-          : html`<ul class="rows">${rows.map(
+          : html`<ul class="rows to-fix">${toFix.slice(0, toFixRows).map(
               ({ entry, state }) => html`<li>
-                <a data-route href=${scoped(repositoryPath(entry.repository))}>${entry.repository}</a>
-                <span>${reasonMarkup(state)}</span>
-              </li>`,
-            )}</ul>
-            <p><a data-route href=${scoped(stateHref('to-fix'))}>All ${count} to fix</a></p>
-`
+                  ${repositoryReference(entry.repository)}
+                  <span class="reason">${state.sentence}</span>
+                  <span class="muted nowrap">${state.since ? html`since <pb-relative-time .value=${state.since}></pb-relative-time>` : nothing}</span>
+                </li>`,
+            )}</ul>`
       }
-    </section>`
+    </pb-widget>`
   }
 
   private notChecked(judged: readonly Judged[]) {
@@ -449,12 +525,11 @@ export class OverviewView extends CockpitView<OverviewData> {
       }
     }
     const rows = notCheckedReasons.filter(([reason]) => counts.has(reason))
-    return html`<section aria-labelledby="not-checked">
-      <h2 id="not-checked">Not checked</h2>
+    return html`<pb-widget id="not-checked" heading="Not checked">
       ${
         rows.length === 0
           ? html`<p class="muted">Every repository is checked.</p>`
-          : html`<ul class="rows">${rows.map(
+          : html`<ul class="rows not-checked">${rows.map(
               ([reason, label]) => html`<li>
                 <span>${label}</span>
                 <a data-route href=${scoped(stateHref('not-checked', reason))}
@@ -462,7 +537,22 @@ export class OverviewView extends CockpitView<OverviewData> {
               </li>`,
             )}</ul>`
       }
-    </section>`
+    </pb-widget>`
+  }
+
+  /** To fix and Not checked, as one block while both are empty, then with Coming up below it. */
+  private work(
+    judged: readonly Judged[],
+    toFix: readonly Judged[],
+    upcoming: TemplateResult,
+    clear: boolean,
+  ) {
+    if (!clear) {
+      return html`${this.toFix(toFix)}${this.notChecked(judged)}`
+    }
+    return html`<pb-widget id="to-fix" heading="To fix">
+        <p class="muted">Nothing to fix. Every repository is checked.</p>
+      </pb-widget>${upcoming}`
   }
 
   /** The next steps, only while no repository of the scope was ever set up. */
@@ -480,38 +570,39 @@ export class OverviewView extends CockpitView<OverviewData> {
     return html`<pb-next-steps .policies=${link?.href}></pb-next-steps>`
   }
 
-  /** The three numbers with what they leave out and what the states mean. */
-  private numbers(counts: Counts, ignored: number) {
+  /** The three numbers, each with what its state means. */
+  private numbers(counts: Counts) {
     const hrefs = Object.fromEntries(
       countedStates.map((state) => [state, stateHref(state)]),
     ) as Record<CountedState, string>
-    return html`<div class="numbers">
-      <pb-state-counts .counts=${counts} .hrefs=${hrefs}
-        .history=${stateHistory(this.trendRead.state)}></pb-state-counts>
-      ${ignoredLine(ignored)}
-      <p class="definition muted">In order: everything required is met and the latest CI run did not fail.
-        To fix: a requirement is not met or the latest CI run failed. Not checked: the cockpit cannot say.
-        Ignored repositories are exempt and not counted.
-        <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf('State')}`)}>Glossary</a></p>
-    </div>`
+    const definitions = {
+      'in-order':
+        'Everything required is met and the latest CI run did not fail.',
+      'to-fix': 'A requirement is not met or the latest CI run failed.',
+      'not-checked': html`The cockpit cannot say. <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf('State')}`)}>Glossary</a>`,
+    }
+    return html`<pb-state-counts class="numbers" .counts=${counts} .hrefs=${hrefs}
+      .definitions=${definitions}
+      .history=${stateHistory(this.trendRead.state)}></pb-state-counts>`
   }
 
   private comingUp(entries: readonly RepositoryOverviewEntry[], now: Date) {
     const dates = comingUp(entries, now)
-    return html`<section aria-labelledby="coming-up">
-      <h2 id="coming-up">Coming up</h2>
+    const link =
+      dates.length > comingUpRows
+        ? {
+            href: routePatterns.organizations,
+            label: 'All upcoming requirements',
+          }
+        : undefined
+    return html`<pb-widget id="coming-up" heading="Coming up" .link=${link}>
       ${
         dates.length === 0
           ? html`<p class="muted">No requirement starts and no waiver ends in the next ${counted(comingUpDays, 'days')}.</p>`
-          : html`<ul class="rows">${dates.slice(0, comingUpRows).map(comingUpRow)}</ul>
-            ${
-              dates.length > comingUpRows
-                ? html`<p><a data-route href=${scoped(routePatterns.organizations)}>All upcoming requirements</a></p>`
-                : nothing
-            }
+          : html`<ul class="rows coming-up">${dates.slice(0, comingUpRows).map(comingUpRow)}</ul>
             <p class="muted">Each repository counts with its next change only, so later dates can grow.</p>`
       }
-    </section>`
+    </pb-widget>`
   }
 
   protected override content(data?: OverviewData) {
@@ -521,8 +612,6 @@ export class OverviewView extends CockpitView<OverviewData> {
     const scope = effectiveScope(data.all.repositories)
     const organizations = organizationsIn(data.all.repositories)
     return html`<div class="overview">
-      <pb-scope-switch .scope=${scope} .organizations=${organizations}
-        .classes=${this.classes.choices}></pb-scope-switch>
       ${data.policyClass === scope.class ? this.blocks(data, scope, organizations) : nothing}
     </div>`
   }
@@ -557,30 +646,41 @@ export class OverviewView extends CockpitView<OverviewData> {
       trendSelection(repositories, scope),
       scope.class,
     )
+    const upcoming = this.comingUp(countedEntries, now)
+    const clear =
+      toFix.length === 0 &&
+      judged.every(({ state }) => state.state !== 'not-checked')
+    const waivers = unreadyWaiverEnds(countedEntries, now)
     return html`
       <div>
-        <p class="verdict">${verdict(counts, ignored, toFix[0]?.state.since)}${waiverClause(unreadyWaiverEnds(countedEntries, now))}${verdictChange(this.trendRead.state)}</p>
-        ${this.syncNotice(heartbeat)}
+        <p class="verdict lead">${verdict(counts, ignored, toFix[0]?.state.since)}</p>
+        <div class="notes">
+          ${waivers.length > 0 ? html`<span class="hint">${waiverClause(waivers)}</span>` : nothing}
+          ${verdictChange(this.trendRead.state)}
+          ${this.syncNotice(heartbeat)}
+          ${ignoredLine(ignored)}
+        </div>
       </div>
       ${this.nextSteps(judged, repositories)}
-      ${this.numbers(counts, ignored)}
+      ${this.numbers(counts)}
+      <div class="columns">
+        <div class="work">${this.work(judged, toFix, upcoming, clear)}</div>
+        <pb-overview-trend .selection=${selection}
+          .period=${this.period} .view=${this.trend}
+          .empty=${scopeEmptyState(this, scope, organizations, 'The ledger has no repositories to show.')}
+          .state=${this.trendRead.state} .retry=${this.trendRead.retry}
+          .footer=${html`<a data-route class="export" href=${scoped(statementPath())}>Export for a period</a>`}
+          @period-select=${this.choosePeriod} @trend-select=${this.chooseTrend}></pb-overview-trend>
+      </div>
       ${changesSection(this.trendRead.state, this.trendRead.retry, this.changedRead.state, this.exemptionsRead.state)}
-      ${this.toFix(toFix)}
-      ${this.notChecked(judged)}
-      ${this.comingUp(countedEntries, now)}
-      <pb-overview-trend .selection=${selection}
-        .period=${this.period} .view=${this.trend}
-        .empty=${scopeEmptyState(this, scope, organizations, 'The ledger has no repositories to show.')}
-        .state=${this.trendRead.state} .retry=${this.trendRead.retry}
-        @period-select=${this.choosePeriod} @trend-select=${this.chooseTrend}></pb-overview-trend>
-      <p><a data-route class="export" href=${scoped(statementPath())}>Export for a period</a></p>
-      ${this.unitSection(scope.org, inScopeEntries, repositories)}
+      ${clear ? nothing : upcoming}
       ${localChecksSection(
         selection && 'query' in selection ? selection.query : undefined,
         this.period,
         this.localChecks.state,
         this.localChecks.retry,
       )}
+      ${this.unitSection(scope.org, inScopeEntries, repositories)}
     `
   }
 }

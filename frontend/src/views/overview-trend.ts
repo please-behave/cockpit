@@ -218,6 +218,7 @@ export class OverviewTrend extends LitElement {
     empty: { attribute: false },
     state: { attribute: false },
     retry: { attribute: false },
+    footer: { attribute: false },
   }
 
   declare selection: TrendSelection
@@ -227,6 +228,8 @@ export class OverviewTrend extends LitElement {
   declare empty: TemplateResult | typeof nothing
   declare state: ReadState<TrendRead>
   declare retry: (() => void) | undefined
+  /** What closes the block, in the row of the table where a chart is drawn. */
+  declare footer: TemplateResult | undefined
 
   constructor() {
     super()
@@ -253,9 +256,8 @@ export class OverviewTrend extends LitElement {
   }
 
   override render() {
-    return html`<section id="trend" aria-labelledby="trend-heading">
-      <h2 id="trend-heading">Trend</h2>
-      <div class="trend-controls">
+    return html`<pb-widget id="trend" heading="Trend" fill>
+      <div slot="metadata" class="trend-controls">
         <pb-period-control .value=${this.period}></pb-period-control>
         <pb-option-group label="Show" .value=${this.view}
           .options=${[
@@ -269,10 +271,19 @@ export class OverviewTrend extends LitElement {
           : nothing
       }
       ${this.body()}
-    </section>`
+    </pb-widget>`
   }
 
   private body() {
+    const selection = this.selection
+    const state = this.state
+    if (selection && 'query' in selection && state.kind === 'loaded') {
+      return trendContent(state.value, this.view, this.empty, [], this.footer)
+    }
+    return html`${this.placeholder()}${this.footer ?? nothing}`
+  }
+
+  private placeholder() {
     const selection = this.selection
     if (selection === undefined) {
       return html`<p class="muted">Nothing is recorded for this scope.</p>`
@@ -286,10 +297,7 @@ export class OverviewTrend extends LitElement {
         message="Cockpit could not load the trend of this scope." retryable
         @retry=${this.retry}></pb-error-state>`
     }
-    if (state.kind !== 'loaded') {
-      return html`<p role="status">Loading the trend…</p>`
-    }
-    return trendContent(state.value, this.view, this.empty)
+    return html`<p role="status">Loading the trend…</p>`
   }
 }
 
@@ -376,12 +384,35 @@ function movementLine(
   )}</p>`
 }
 
-/** The trend of a report from the day its history starts, or today's numbers while it is young. */
+/**
+ * The trend of a report from the day its history starts, or today's numbers while it is young.
+ * A footer makes the chart grow with its place and shares the row of its table.
+ */
 export function trendContent(
   { report: data, from, to }: TrendRead,
   view: TrendView,
   empty: TemplateResult | typeof nothing,
   markers: readonly DayMark[] = [],
+  footer?: TemplateResult,
+) {
+  const since = data.recorded_since ?? null
+  const drawnFrom = since === null ? undefined : addDays(since, youngDays - 1)
+  if (
+    data.repositories === 0 ||
+    since === null ||
+    drawnFrom === undefined ||
+    drawnFrom > to
+  ) {
+    return html`${undrawnTrend(data, view, empty)}${footer ?? nothing}`
+  }
+  return drawnTrend(data, { since, from, to }, view, markers, footer)
+}
+
+/** What stands for the chart of a report without repositories or with a history too short to draw. */
+function undrawnTrend(
+  data: ComplianceReport,
+  view: TrendView,
+  empty: TemplateResult | typeof nothing,
 ) {
   if (data.repositories === 0) {
     return empty
@@ -390,24 +421,30 @@ export function trendContent(
   if (since === null) {
     return html`<p class="muted">Nothing is recorded for this scope yet.</p>`
   }
-  const drawnFrom = addDays(since, youngDays - 1)
-  if (drawnFrom > to) {
-    if (view === 'repositories' && !data.days.at(-1)?.states) {
-      return statesUnavailable
-    }
-    const starts = html`History starts ${reportDateMarkup(since)}. The trend appears
-      from ${reportDateMarkup(drawnFrom)}`
-    if (view === 'requirements' && requiresNothing(data)) {
-      return html`<p>${starts}.</p>
-        <p class="muted">No policy requires a Rule Set in this scope today.</p>`
-    }
-    return html`<p>${starts}; until then today's numbers:</p>
-      ${todayValues(data, view)}`
+  if (view === 'repositories' && !data.days.at(-1)?.states) {
+    return statesUnavailable
   }
+  const starts = html`History starts ${reportDateMarkup(since)}. The trend appears
+    from ${reportDateMarkup(addDays(since, youngDays - 1))}`
+  if (view === 'requirements' && requiresNothing(data)) {
+    return html`<p>${starts}.</p>
+      <p class="muted">No policy requires a Rule Set in this scope today.</p>`
+  }
+  return html`<p>${starts}; until then today's numbers:</p>
+    ${todayValues(data, view)}`
+}
+
+function drawnTrend(
+  data: ComplianceReport,
+  { since, from, to }: { since: string; from: string; to: string },
+  view: TrendView,
+  markers: readonly DayMark[],
+  footer?: TemplateResult,
+) {
   const start = since > from ? since : from
   const days = data.days.filter((day) => day.date >= start)
   if (view === 'repositories' && days.some((day) => !day.states)) {
-    return statesUnavailable
+    return html`${statesUnavailable}${footer ?? nothing}`
   }
   const series: Series[] = trendParts[view].map((part) => ({
     key: part.key,
@@ -417,12 +454,15 @@ export function trendContent(
     ...(part.tableOnly ? { tableOnly: true } : {}),
     values: days.map(part.value),
   }))
+  const history = html`History starts ${reportDateMarkup(since)}.`
   return html`${movementLine(days, view)}
     <pb-time-series class="chart" .heading=${trendHeadings[view]}
       .start=${start} .end=${to} stacked .series=${series}
-      .markers=${markers}
-      .valueLabel=${trendUnits[view]}></pb-time-series>
-    <p>History starts ${reportDateMarkup(since)}.</p>`
+      .markers=${markers} ?fill=${footer !== undefined}
+      .valueLabel=${trendUnits[view]}>${
+        footer ? html`<span>${history}</span>${footer}` : nothing
+      }</pb-time-series>
+    ${footer ? nothing : html`<p>${history}</p>`}`
 }
 
 customElements.define('pb-overview-trend', OverviewTrend)

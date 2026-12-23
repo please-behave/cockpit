@@ -207,6 +207,17 @@ export abstract class ChartElement extends LitElement {
         outline-offset: var(--focus-offset);
       }
 
+      .foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 var(--space-4);
+        min-inline-size: 0;
+      }
+
+      details { min-inline-size: 0; }
+      details[open] { flex-basis: 100%; }
+
       .sampled {
         margin-block: var(--space-1) var(--space-2);
         color: var(--text-muted);
@@ -285,10 +296,13 @@ export abstract class ChartElement extends LitElement {
     return html`<figure>
       <figcaption>${this.heading}</figcaption>
       ${this.renderChart()}
-      <details>
-        <summary>The same as a table</summary>
-        ${this.renderTable()}
-      </details>
+      <div class="foot">
+        <details>
+          <summary>The same as a table</summary>
+          ${this.renderTable()}
+        </details>
+        <slot></slot>
+      </div>
     </figure>`
   }
 }

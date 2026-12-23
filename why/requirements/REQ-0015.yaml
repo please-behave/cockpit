@@ -38,19 +38,20 @@ description: >-
   themes and forced colors. It scrolls to the top and moves focus to the
   header, without animation when reduced motion is requested.
   The header presents adjoining, full-height navigation segments on the raised
-  surface, in this order: the logo labeled "Please Behave", a link to the
-  overview that is never marked as current; "Overview", which opens the
+  surface, in this order: "Overview", which opens the
   overview at /overview; "Repositories"; "Policies", which opens the
   organizations list at /policies; "Rules"; "Evidence", which opens the
-  Evidence page of REQ-0077 at /evidence. There is no seventh entry. At desktop
+  Evidence page of REQ-0077 at /evidence. There is no sixth entry. Before the
+  segments stands the logo with the name "Please Behave"; it is not a link and
+  takes no focus, because "Overview" beside it opens the same page. At desktop
   widths and default zoom the header is at most 3rem high. The logo is at
   least 32 CSS pixels high.
   The field "Go to" of REQ-0080 sits between the navigation and the header
   actions; where the header has no room for it, below 34rem, it takes a row
   of its own beneath them at the full width.
   The segments and header actions stay on one row at 320 CSS pixels and above.
-  At narrow widths the logo segment shows only the logo symbol with its
-  full accessible name. At the narrowest widths the sign-out link uses a
+  At narrow widths only the logo symbol shows, and the name stays available
+  to assistive technology. At the narrowest widths the sign-out link uses a
   symbol with the accessible name "Sign out". Where there is room for all
   section names, the five section segments show their names. Overview has a symbol of its own like the others. At narrower widths
   they each show a distinct symbol and only the active section also shows its
@@ -58,7 +59,8 @@ description: >-
   name is available as a tooltip on hover and keyboard focus. Touch activation
   follows the link on the first tap. Navigation segments stay free of underlines
   in every state.
-  A compact toolbar directly below the header reserves a row on every view and
+  A compact toolbar directly below the header reserves a row on every view but
+  the overview, whose headline row of REQ-0019 takes its place, and
   provides space for view-specific controls and the refresh status of REQ-0020.
   At narrow widths the header uses tighter spacing and the reserved toolbar
   row fits the refresh status without adding an empty row. The theme toggle
@@ -78,8 +80,9 @@ description: >-
   Evidence page, the run page, the release page and the commit page,
   wherever the viewer came from.
   Hover slightly darkens the segment surface and adds a thin outline. Keyboard
-  focus uses a thicker inset ring. The headline "Overview" of the overview, the headlines of the repositories,
-  organizations, attestations, releases, deployments and rules views is hidden visually but remains exposed
+  focus uses a thicker inset ring. The headline "Overview" of the overview is
+  visible. The headlines of the repositories,
+  organizations, attestations, releases, deployments and rules views are hidden visually but remain exposed
   to assistive technology and receives focus after navigation; detail pages show
   their headline.
   On the Evidence page the toolbar row starts with a navigation named

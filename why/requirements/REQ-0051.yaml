@@ -77,7 +77,8 @@ description: >-
   table. It shows one share of a total as a filled part in one tone on an
   outlined track of a fixed length, directly after the counts of that share,
   which the page places in it as text or links, and on one line with the last
-  count where there is room. Without counts or with a total of zero there is no
+  count where there is room; a view may instead stack the bar above its counts over
+  the full width of their column. Without counts or with a total of zero there is no
   bar; counts of a total of zero stay as text. The bar is hidden from assistive
   technology, takes no focus and has no popup, so that removing it loses no
   information. A share above zero and a rest above zero each keep a minimum

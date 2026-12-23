@@ -37,6 +37,7 @@ export class StateCounts extends LitElement {
     counts: { attribute: false },
     hrefs: { attribute: false },
     history: { attribute: false },
+    definitions: { attribute: false },
   }
 
   static override styles = [
@@ -66,7 +67,14 @@ export class StateCounts extends LitElement {
         a:any-link.count:hover { text-decoration: underline; }
         .zero { color: var(--text-muted); }
 
-        .figure { min-block-size: 1.5rem; }
+        .row {
+          display: flex;
+          align-items: center;
+          gap: var(--space-4);
+        }
+
+        .figure { flex: 1; min-inline-size: 0; min-block-size: 1.5rem; }
+        .figure pb-sparkline { max-inline-size: none; }
         .change { min-block-size: 1lh; }
       }
     `,
@@ -75,6 +83,8 @@ export class StateCounts extends LitElement {
   declare counts: Record<CountedState, number>
   declare hrefs: Record<CountedState, string>
   declare history: StateHistory | undefined
+  /** What each state means, shown at the foot of its card. */
+  declare definitions: Record<CountedState, TemplateResult | string> | undefined
 
   private card(state: CountedState) {
     const count = this.counts[state]
@@ -85,17 +95,22 @@ export class StateCounts extends LitElement {
         ? html`<a class="count" data-route href=${scoped(this.hrefs[state])}
             aria-label=${`${count} ${label}`}>${count}</a>`
         : html`<span class="count zero">0</span>`
-    return html`<pb-widget heading-level="3">
+    return html`<pb-widget heading-level="3" fill>
       <pb-status-pill slot="heading" .status=${label}></pb-status-pill>
-      ${number}
-      <div slot="figure" class="figure">${
-        history
-          ? html`<pb-sparkline .label=${label} .tone=${tones[state]}
-              .start=${history.start} .end=${history.end}
-              .values=${history.values[state]}></pb-sparkline>`
-          : nothing
-      }</div>
-      <div slot="note" class="change">${history?.changes?.[state] ?? nothing}</div>
+      <div class="row">
+        ${number}
+        <div class="figure">${
+          history
+            ? html`<pb-sparkline .label=${label} .tone=${tones[state]}
+                .start=${history.start} .end=${history.end}
+                .values=${history.values[state]}></pb-sparkline>`
+            : nothing
+        }</div>
+      </div>
+      <div slot="note">
+        <div class="change">${history?.changes?.[state] ?? nothing}</div>
+        <div class="definition">${this.definitions?.[state] ?? nothing}</div>
+      </div>
     </pb-widget>`
   }
 

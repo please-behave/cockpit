@@ -62,7 +62,7 @@ export function waiverClause([first, ...later]: readonly string[]) {
 export function ignoredLine(ignored: number) {
   return ignored === 0
     ? nothing
-    : html`<p><a class="muted" data-route href=${scoped(repositoryListPath({ s: ['exempt'] }))}>${bound(ignored, 'ignored')} ${
+    : html`<a class="muted" data-route href=${scoped(repositoryListPath({ s: ['exempt'] }))}>${bound(ignored, 'ignored')} ${
         ignored === 1 ? 'repository is' : 'repositories are'
-      } not counted</a></p>`
+      } not counted</a>`
 }

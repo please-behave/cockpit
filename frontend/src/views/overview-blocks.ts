@@ -16,7 +16,9 @@ import '../components/pb-data-table'
 import type { StateHistory } from '../components/pb-state-counts'
 import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-error-state'
+import '../components/pb-share-bar'
 import '../components/pb-sparkline'
+import '../components/pb-widget'
 import type { ReadState } from '../keyed-read'
 import { counted } from '../line-breaks'
 import type { PeriodDays } from '../period'
@@ -193,6 +195,7 @@ export function changesSection(
   names: ReadState<StateChangesReport>,
   exemptions: ReadState<ExemptionReport>,
 ) {
+  const since = changedSince(state)
   let body: TemplateResult
   if (state.kind === 'failed') {
     body = html`<pb-error-state heading="Changes unavailable"
@@ -205,10 +208,19 @@ export function changesSection(
   } else {
     body = html`<p class="muted">Nothing is recorded for this scope.</p>`
   }
-  return html`<section aria-labelledby="changes">
-    <h2 id="changes">What changed</h2>
+  return html`<pb-widget id="changes" heading="What changed">
+    ${since}
     ${body}
-  </section>`
+  </pb-widget>`
+}
+
+/** The day the changes are counted from, in the heading row. */
+function changedSince(state: ReadState<TrendRead>) {
+  const days =
+    state.kind === 'loaded' ? comparedDays(state.value.report) : undefined
+  return days
+    ? html`<span slot="metadata" class="meta">Since ${reportDateMarkup(days.before.date)}</span>`
+    : nothing
 }
 
 const loadingChanges = html`<p role="status">Loading what changed…</p>`
@@ -371,12 +383,11 @@ export function organizationsSection(
       right.counts['not-checked'] - left.counts['not-checked'] ||
       compareText(left.name, right.name),
   )
-  return html`<section aria-labelledby="organizations">
-    <h2 id="organizations">Organizations</h2>
+  return html`<pb-widget id="organizations" heading="Organizations">
     <pb-data-table label="Organizations" hide-caption name="overview-organizations"
       .columns=${organizationColumns} .rows=${rows} row-header-column="0"></pb-data-table>
     <p class="muted">Classes belong to an organization: open one to see its classes.</p>
-  </section>`
+  </pb-widget>`
 }
 
 /** The owners of an organization's overview entries, each a host on which the ledger keeps it. */
@@ -516,10 +527,9 @@ export function classesSection(
   } else {
     body = html`<p class="muted">This organization binds no policy.</p>`
   }
-  return html`<section aria-labelledby="classes">
-    <h2 id="classes">Classes</h2>
+  return html`<pb-widget id="classes" heading="Classes">
     ${body}
-  </section>`
+  </pb-widget>`
 }
 
 /** Reads the hook coverage of the selection over the period. */
@@ -549,19 +559,17 @@ export function localChecksSection(
     body = html`<p role="status">Loading the local checks…</p>`
   } else if (state.kind === 'loaded' && state.value.share !== null) {
     const { commits, share } = state.value
-    body = html`<p>${Math.round(share * 100)}\u00a0% of the ${numbers.format(commits)}\u00a0${
+    body = html`<p><pb-share-bar .value=${share} .total=${1}>${Math.round(share * 100)}\u00a0% of the ${numbers.format(commits)}\u00a0${
       commits === 1 ? 'commit' : 'commits'
-    } checked in the last ${period}\u00a0days had local runs before the push.</p>`
+    } checked in the last ${period}\u00a0days had local runs before the push.</pb-share-bar></p>`
   } else {
     body = html`<p class="muted">No commit was checked in the last ${period}\u00a0days.</p>`
   }
-  return html`<section aria-labelledby="local-checks">
-    <h2 id="local-checks">Local checks</h2>
+  const link =
+    query === undefined
+      ? undefined
+      : { href: localChecksPath({ period }), label: 'Local checks' }
+  return html`<pb-widget id="local-checks" heading="Local checks" .link=${link}>
     ${body}
-    ${
-      query === undefined
-        ? nothing
-        : html`<p><a data-route href=${scoped(localChecksPath({ period }))}>Local checks</a></p>`
-    }
-  </section>`
+  </pb-widget>`
 }

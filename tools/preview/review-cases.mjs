@@ -244,7 +244,7 @@ const cases = [
     '/overview?preview=dashboard-clear',
     'pb-overview',
     overviewEntries,
-    'All repositories in order: nothing to fix and nothing not checked',
+    'All repositories in order: the combined block of To fix and Not checked with Coming up below it, beside the trend',
   ],
   [
     'Overview (all ignored)',

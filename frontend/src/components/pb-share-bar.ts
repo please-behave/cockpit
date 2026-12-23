@@ -30,6 +30,7 @@ export class ShareBar extends LitElement {
     value: { type: Number },
     total: { type: Number },
     tone: { type: String },
+    stacked: { type: Boolean, reflect: true },
   }
 
   static override styles = [
@@ -42,6 +43,15 @@ export class ShareBar extends LitElement {
           inline-size: 4rem;
           block-size: 0.5rem;
         }
+
+        /* The bar above what it shows, over the full width. */
+        :host([stacked]) {
+          display: flex;
+          flex-direction: column-reverse;
+        }
+
+        :host([stacked]) .gap { display: none; }
+        :host([stacked]) svg { inline-size: 100%; }
 
         .track {
           fill: none;
@@ -60,19 +70,21 @@ export class ShareBar extends LitElement {
   declare value: number
   declare total: number
   declare tone: ChartTone
+  declare stacked: boolean
 
   constructor() {
     super()
     this.value = 0
     this.total = 0
     this.tone = 'neutral'
+    this.stacked = false
   }
 
   private bar() {
     if (this.total <= 0 || !this.textContent?.trim()) {
       return nothing
     }
-    return html`<span class="gap"> </span><svg class="tone-${this.tone}" viewBox="0 0 ${length} ${thickness}" aria-hidden="true">
+    return html`<span class="gap"> </span><svg class="tone-${this.tone}" viewBox="0 0 ${length} ${thickness}" preserveAspectRatio="none" aria-hidden="true">
       <rect class="track" x="0.5" y="0.5" width=${length - 1} height=${thickness - 1}></rect>
       <rect class="filled" width=${filledLength(this.value, this.total)} height=${thickness}></rect>
     </svg>`

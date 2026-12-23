@@ -1,3 +1,4 @@
+import type { Widget } from '../components/pb-widget'
 import { html, render } from 'lit'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
@@ -110,7 +111,7 @@ const root = (view: OverviewView) => view.shadowRoot!
 const text = (element: Element | null | undefined) =>
   element?.textContent?.replace(/[ \t\n]+/gu, ' ').trim()
 const section = (view: OverviewView, id: string) =>
-  root(view).querySelector(`section[aria-labelledby="${id}"]`)!
+  root(view).querySelector(`#${id}`)!
 const links = (element: Element) =>
   [...element.querySelectorAll('a')].map((link) => [
     text(link),
@@ -223,24 +224,27 @@ test('reads the overview and the compliance report of the trend and shows the ve
   expect(scopedLink.getAttribute('href')).toMatch(/[?&]mine=0$/u)
 
   expect(
-    [...root(view).querySelectorAll('.overview > *')].map(
-      (element) =>
-        element.getAttribute('aria-labelledby') ??
-        (element.className || element.localName),
-    ),
+    [
+      ...root(view).querySelectorAll(
+        '.overview > :not(.columns), .work > *, .columns > pb-overview-trend',
+      ),
+    ].map((element) => element.id || element.className || element.localName),
   ).toEqual([
-    'pb-scope-switch',
     'div',
     'numbers',
-    'changes',
     'to-fix',
     'not-checked',
-    'coming-up',
     'pb-overview-trend',
-    'p',
-    'organizations',
+    'changes',
+    'coming-up',
     'local-checks',
+    'organizations',
   ])
+  expect(
+    [...root(view).querySelector('.headline')!.children].map(
+      (element) => element.localName,
+    ),
+  ).toEqual(['h1', 'pb-scope-switch', 'pb-refresh-status'])
 })
 
 // @verifies REQ-0019.
@@ -297,7 +301,9 @@ test('lists ten repositories to fix, those with a since first and oldest first w
   overview.mockResolvedValue(repositories(...rows, entry('acme/fine')))
   const view = await mount()
   const toFix = section(view, 'to-fix')
-  const names = [...toFix.querySelectorAll('ul.rows > li > a')].map(text)
+  const names = [...toFix.querySelectorAll('a.repository-name')].map((link) =>
+    link.getAttribute('aria-label'),
+  )
   expect(names).toEqual([
     'acme/beta',
     'acme/zeta',
@@ -310,40 +316,60 @@ test('lists ten repositories to fix, those with a since first and oldest first w
     'acme/no-since-f',
     'acme/no-since-g',
   ])
-  expect(text(toFix.querySelector('ul.rows > li'))).toMatch(
-    /^acme\/beta baseline: not passed in full · since$/u,
+  expect(text(toFix.querySelector('ul.rows > li .reason'))).toBe(
+    'baseline: not passed in full',
   )
+  expect(text(toFix.querySelector('ul.rows > li .nowrap'))).toBe('since')
   expect(toFix.querySelector('ul.rows > li pb-relative-time')).not.toBeNull()
-  expect(toFix.querySelector('ul.rows > li > a')!.getAttribute('href')).toBe(
+  expect(toFix.querySelector('a.repository-name')!.getAttribute('href')).toBe(
     '/repositories/acme/beta?mine=0',
   )
-  expect(links(toFix).at(-1)).toEqual([
-    'All 11 to fix',
-    '/repositories?s=to-fix&mine=0',
-  ])
+  expect((toFix as Widget).link).toEqual({
+    href: '/repositories?s=to-fix',
+    label: 'All 11 to fix',
+  })
   expect(toFix.textContent).not.toMatch(/repository page/u)
   expect(
     [...toFix.querySelectorAll('ul.rows > li')]
       .filter((row) => text(row.querySelector('a'))!.includes('no-since'))
-      .map((row) => text(row.querySelector('span'))),
+      .map((row) => text(row.querySelector('.nowrap'))),
   ).not.toContainEqual(expect.stringMatching(/since|–|—/u))
 })
 
 // @verifies REQ-0019.
-test('says that nothing is to fix and that every repository is checked', async () => {
+test('combines To fix and Not checked while both are empty, with Coming up beside the trend', async () => {
   const clear = fixture('dashboard-clear')
   overview.mockResolvedValue(clear)
   const view = await mount()
   expect(stateCounts(clear.repositories)['to-fix']).toBe(0)
+  expect((section(view, 'to-fix') as Widget).heading).toBe('To fix')
   expect(text(section(view, 'to-fix').querySelector('p'))).toBe(
-    'Nothing to fix.',
+    'Nothing to fix. Every repository is checked.',
   )
-  expect(text(section(view, 'not-checked').querySelector('p'))).toBe(
+  expect(root(view).querySelector('#not-checked')).toBeNull()
+  expect(
+    [...root(view).querySelector('.work')!.children].map(({ id }) => id),
+  ).toEqual(['to-fix', 'coming-up'])
+  expect(root(view).querySelectorAll('#coming-up')).toHaveLength(1)
+  expect(text(root(view).querySelector('.verdict'))).toBe(
+    text(rendered(verdict(stateCounts(clear.repositories), 0))),
+  )
+  view.remove()
+
+  overview.mockResolvedValue(
+    repositories(failing('acme/broken', '2026-11-20T00:00:00Z')),
+  )
+  const oneEmpty = await mount()
+  expect(text(section(oneEmpty, 'not-checked').querySelector('p'))).toBe(
     'Every repository is checked.',
   )
-  expect(text(root(view).querySelector('.verdict'))).toBe(
-    text(rendered(verdict(stateCounts(clear.repositories), 0))) +
-      waiverSentence(clear.repositories),
+  oneEmpty.remove()
+
+  overview.mockResolvedValue(
+    repositories(entry('acme/never', { state: 'never_integrated' })),
+  )
+  expect(text(section(await mount(), 'to-fix').querySelector('p'))).toBe(
+    'Nothing to fix.',
   )
 })
 
@@ -410,7 +436,7 @@ test('lists one row per reason not checked, in a fixed order, with a count linki
 })
 
 const ignoredLine = (view: OverviewView) =>
-  root(view).querySelector('.numbers > p:not(.definition)')
+  root(view).querySelector('.notes > a.muted')
 
 // @verifies REQ-0019.
 test('leaves the ignored repositories out of every number and names them in one muted link', async () => {
@@ -427,14 +453,12 @@ test('leaves the ignored repositories out of every number and names them in one 
   expect(text(root(view).querySelector('.verdict'))).toBe(
     'All 1\u00a0repository is in order.',
   )
-  expect(links(ignoredLine(view)!)).toEqual([
-    [
-      '2\u00a0ignored repositories are not counted',
-      '/repositories?s=exempt&mine=0',
-    ],
+  expect(links(ignoredLine(view)!.parentElement!)).toContainEqual([
+    '2\u00a0ignored repositories are not counted',
+    '/repositories?s=exempt&mine=0',
   ])
   expect(text(section(view, 'to-fix').querySelector('p'))).toBe(
-    'Nothing to fix.',
+    'Nothing to fix. Every repository is checked.',
   )
   expect(comingRows(view)).toHaveLength(0)
   view.remove()
@@ -468,12 +492,17 @@ test('counts three zeros and says so when every repository of the scope is ignor
 test('explains the states once and says exempt nowhere else', async () => {
   overview.mockResolvedValue(fixtures)
   const view = await mount()
-  const definition = root(view).querySelector('.definition')!
-  expect(text(definition)).toBe(
-    'In order: everything required is met and the latest CI run did not fail. To fix: a requirement is not met or the latest CI run failed. Not checked: the cockpit cannot say. Ignored repositories are exempt and not counted. Glossary',
-  )
-  expect(links(definition)).toEqual([['Glossary', '/glossary?mine=0#state']])
-  definition.remove()
+  const numbers = root(view).querySelector<StateCounts>('pb-state-counts')!
+  await numbers.updateComplete
+  const definitions = [...numbers.shadowRoot!.querySelectorAll('.definition')]
+  expect(definitions.map(text)).toEqual([
+    'Everything required is met and the latest CI run did not fail.',
+    'A requirement is not met or the latest CI run failed.',
+    'The cockpit cannot say. Glossary',
+  ])
+  expect(links(definitions[2]!)).toEqual([
+    ['Glossary', '/glossary?mine=0#state'],
+  ])
   expect(root(view).textContent).not.toMatch(/exempt/iu)
 })
 
@@ -546,7 +575,7 @@ test('shows the waiver sentence only in the fixtures with such a waiver', async 
         change.date <= daysAhead(30)
       )
     })
-    const sentence = root(view).querySelector('.verdict')?.textContent ?? ''
+    const sentence = root(view).querySelector('.notes .hint')?.textContent ?? ''
     expect(/waiver/u.test(sentence), preview).toBe(expected)
     shown.add(expected)
     view.remove()
@@ -584,7 +613,8 @@ test.each([
 test('shows no notice for a fresh sync', async () => {
   overview.mockResolvedValue(repositories(entry('acme/one')))
   const view = await mount()
-  expect(root(view).querySelector('.verdict')!.nextElementSibling).toBeNull()
+  expect(root(view).querySelector('.sync-stale')).toBeNull()
+  expect(text(root(view).querySelector('.notes'))).not.toMatch(/synced/u)
 })
 
 // @verifies REQ-0019.
@@ -677,7 +707,7 @@ test('lists each date of a next change with what happens, the ready counts and t
   expect(
     rows.map((row) => row.querySelector<CalendarDate>('pb-date')!.value),
   ).toEqual(['2026-12-30', '2027-01-10', '2027-02-01'])
-  expect(rows.map((row) => text(row.querySelectorAll('span')[1]))).toEqual([
+  expect(rows.map((row) => text(row.querySelector('.event')))).toEqual([
     'Requirement starts and waiver ends for acme/d (security)',
     'Requirement starts',
     'Waiver ends for acme/f (baseline)',
@@ -689,10 +719,10 @@ test('lists each date of a next change with what happens, the ready counts and t
   expect(text(rows[1]!.querySelector('span.muted:last-child'))).toBe(
     'security (2), audit (1), baseline (1) and 2\u00a0more',
   )
-  expect(text(rows[2]!.querySelector('span:nth-of-type(3)'))).toBe(
+  expect(text(rows[2]!.querySelector('pb-share-bar > span'))).toBe(
     '0 not ready · 1 ready',
   )
-  expect(rows[2]!.querySelector('span:nth-of-type(3) a')!.textContent).toBe(
+  expect(rows[2]!.querySelector('pb-share-bar > span a')!.textContent).toBe(
     '1 ready',
   )
   expect(text(section(view, 'coming-up').querySelector('p.muted'))).toBe(
@@ -732,7 +762,7 @@ test('names three repositories whose waiver ends with their waived Rule Sets and
   const row = comingRows(view).find((item) =>
     item.textContent!.includes('acme/waiver-a'),
   )!
-  const kind = row.querySelectorAll('span')[1]!
+  const kind = row.querySelector('.event')!
   expect(text(kind)).toBe(
     'Waiver ends for acme/waiver-a (licensing), acme/waiver-b (licensing, security), acme/waiver-c (security) and 2\u00a0more',
   )
@@ -772,9 +802,10 @@ test('lists five dates and links all upcoming requirements when there are more',
   )
   const view = await mount()
   expect(comingRows(view)).toHaveLength(5)
-  expect(links(section(view, 'coming-up').querySelector('p')!)).toEqual([
-    ['All upcoming requirements', '/policies?mine=0'],
-  ])
+  expect((section(view, 'coming-up') as Widget).link).toEqual({
+    href: '/policies',
+    label: 'All upcoming requirements',
+  })
 })
 
 // @verifies REQ-0019.
@@ -829,7 +860,7 @@ test('keeps focus on a refresh and the data of a failed one', async () => {
   const view = await mount()
   const rowLinks = () => [
     ...section(view, 'to-fix').querySelectorAll<HTMLAnchorElement>(
-      'ul.rows > li > a',
+      'a.repository-name',
     ),
   ]
   const [first] = rowLinks()

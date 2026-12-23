@@ -125,6 +125,12 @@ export class CockpitAppShell extends LitElement {
       pb-nav-tab { flex: 1 0 auto; }
 
       .brand {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: var(--space-2);
+        padding-inline: var(--control-padding-inline);
+        white-space: nowrap;
         font-size: var(--type-brand);
         line-height: var(--line-heading);
       }
@@ -143,6 +149,16 @@ export class CockpitAppShell extends LitElement {
       }
 
       .bar { flex-wrap: wrap; }
+
+      @media (max-width: 54rem) {
+        .brand-name {
+          position: absolute;
+          inline-size: 1px;
+          block-size: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+      }
 
       /* Shrinks before it takes a row of its own, so the navigation keeps the header low. */
       .go-to {
@@ -187,7 +203,7 @@ export class CockpitAppShell extends LitElement {
           padding-block-end: var(--space-2);
         }
 
-        .brand { flex: none; }
+        .brand { padding-inline: 0; }
 
         .sign-out {
           display: grid;
@@ -496,11 +512,12 @@ export class CockpitAppShell extends LitElement {
       <a class="skip-link" href="#main-content" @click=${this.skipToMain}>Skip to content</a>
       <header tabindex="-1">
         <div class="bar">
+          <span class="brand">
+            <img class="logo-light" src=${logo} alt="">
+            <img class="logo-dark" src=${logoDark} alt="">
+            <span class="brand-name">Please Behave</span>
+          </span>
           <nav aria-label="Main">
-            <pb-nav-tab class="brand" href="/overview" label="Please Behave">
-              <img class="logo-light" src=${logo} alt="">
-              <img class="logo-dark" src=${logoDark} alt="">
-            </pb-nav-tab>
             <div class="sections">
               ${segments.map(
                 ({ label, href, icon, views }) => html`
@@ -518,11 +535,16 @@ export class CockpitAppShell extends LitElement {
           </div>
         </div>
       </header>
-      <div class=${evidence === nothing ? 'toolbar' : 'toolbar listed'}>
-        ${evidence}
-        <slot class="view-controls" name="toolbar"></slot>
-        ${this.refreshStatus(refresh)}
-      </div>
+      ${
+        // The overview shows its refresh status in its headline row.
+        this.currentView === 'overview'
+          ? nothing
+          : html`<div class=${evidence === nothing ? 'toolbar' : 'toolbar listed'}>
+              ${evidence}
+              <slot class="view-controls" name="toolbar"></slot>
+              ${this.refreshStatus(refresh)}
+            </div>`
+      }
       <main id="main-content" class=${wide ? 'wide' : nothing} tabindex="-1"><slot></slot></main>
       <footer role="contentinfo" class=${wide ? 'wide' : nothing}>
         <a data-route href=${scoped('/glossary')}>Glossary</a>

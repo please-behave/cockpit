@@ -258,7 +258,7 @@ test('draws the trend of an organization as the reload of its address does, toda
   ).repositories.find((entry) => entry.archived)!.repository
   const view = document.body.lastElementChild as OverviewView
   await vi.waitFor(() =>
-    expect(view.shadowRoot!.textContent).toContain('What changed'),
+    expect(view.shadowRoot!.querySelector('#changes')).not.toBeNull(),
   )
   expect(
     view.shadowRoot!.querySelector(`a[aria-label="${CSS.escape(archived)}"]`),

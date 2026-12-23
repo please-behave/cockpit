@@ -38,7 +38,7 @@ export class NavTab extends LitElement {
         text-decoration: none;
       }
 
-      :host(:not(.brand)) slot {
+      slot {
         display: none;
       }
 
@@ -58,22 +58,12 @@ export class NavTab extends LitElement {
         font-weight: var(--weight-semibold);
       }
 
-      @media (max-width: 54rem) {
-        :host(.brand) .label {
-          position: absolute;
-          inline-size: 1px;
-          block-size: 1px;
-          overflow: hidden;
-          clip-path: inset(50%);
-        }
-      }
-
       @media (max-width: 45rem) {
-        :host(:not(.brand)) slot {
+        slot {
           display: contents;
         }
 
-        :host(:not(.brand, [active])) .label {
+        :host(:not([active])) .label {
           position: absolute;
           inline-size: 1px;
           block-size: 1px;

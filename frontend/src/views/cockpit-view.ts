@@ -1,3 +1,4 @@
+import '../components/pb-refresh-status'
 import {
   type CSSResultGroup,
   css,
@@ -416,6 +417,17 @@ export abstract class CockpitView<T = never> extends LitElement {
       this.shownFragment = undefined
       this.showFragment(true)
     })
+  }
+
+  /** The refresh status for a view that shows it in its own headline row instead of the shell's. */
+  protected refreshControl() {
+    if (!(this.refreshable && this.updatedAt) || this.data === undefined) {
+      return nothing
+    }
+    return html`<pb-refresh-status .updatedAt=${this.updatedAt} .busy=${this.refreshing} .interval=${this.interval}
+      @refresh=${() => this.refresh()}
+      @interval-change=${(event: CustomEvent<number>) => this.setRefreshInterval(event.detail)}>
+    </pb-refresh-status>`
   }
 
   private announceRefresh() {

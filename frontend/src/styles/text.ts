@@ -11,6 +11,7 @@ export const textStyles = css`
       clip-path: inset(50%);
       white-space: nowrap;
     }
+    .lead { font-size: 1.25rem; line-height: var(--line-heading); }
     .muted { color: var(--text-muted); }
     .hint { color: var(--status-allowed); }
     .meta { color: var(--text-muted); font-size: var(--type-meta); line-height: var(--line-meta); }

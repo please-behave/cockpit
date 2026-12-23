@@ -19,6 +19,7 @@ export class Widget extends LitElement {
     count: { type: Number },
     link: { attribute: false },
     accent: { type: Boolean, reflect: true },
+    fill: { type: Boolean, reflect: true },
   }
 
   static override styles = css`
@@ -37,6 +38,14 @@ export class Widget extends LitElement {
         border: 1px solid var(--border-subtle);
         border-radius: var(--radius-panel);
         background: var(--panel-surface);
+      }
+
+      /* Takes the height of its row, and hands what is left to a child that grows. */
+      :host([fill]) section {
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        block-size: 100%;
       }
 
       :host([accent]) section {
@@ -70,12 +79,14 @@ export class Widget extends LitElement {
   declare count?: number
   declare link?: SectionLink
   declare accent: boolean
+  declare fill: boolean
 
   constructor() {
     super()
     this.heading = ''
     this.headingLevel = 2
     this.accent = false
+    this.fill = false
   }
 
   async focusHeading() {

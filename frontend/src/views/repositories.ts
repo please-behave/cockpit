@@ -410,7 +410,7 @@ function onlyArchived(search: string) {
 }
 
 /** The reason of a state with since when it holds, where the overview carries it. */
-export function reasonMarkup(state: ReturnType<typeof repositoryState>) {
+function reasonMarkup(state: ReturnType<typeof repositoryState>) {
   if (!state?.sentence) {
     return ''
   }

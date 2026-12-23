@@ -276,7 +276,7 @@ test('says so when no repository changed, and that the names could not be read',
   document.body.replaceChildren()
 
   const loading = changes(statesMoving, { kind: 'loading' })
-  expect(text(loading)).toBe('What changed Loading what changed…')
+  expect(text(loading)).toBe('Since Loading what changed…')
 })
 
 type Waiver = Extract<ExemptionReport['exemptions'][number], { kind: 'waived' }>
@@ -386,7 +386,7 @@ test('keeps the rest of the block when the waivers cannot be read', () => {
 test('names the day changes appear from while the history has fewer than eight days', () => {
   const container = changes(loaded({ notMet: 1 }, { notMet: 2 }, daysBefore(6)))
   expect(container.querySelector('.change-lists')).toBeNull()
-  expect(text(container)).toMatch(/^What changed Changes appear from/u)
+  expect(text(container)).toMatch(/^Changes appear from/u)
 })
 
 // @verifies REQ-0019.
@@ -416,7 +416,7 @@ async function mount(address: string) {
 }
 
 const section = (view: OverviewView, id: string) =>
-  view.shadowRoot!.querySelector(`section[aria-labelledby="${id}"]`)
+  view.shadowRoot!.querySelector(`#${id}`)
 
 async function cards(view: OverviewView) {
   const counts = view.shadowRoot!.querySelector<StateCounts>('pb-state-counts')!
@@ -431,8 +431,8 @@ async function cards(view: OverviewView) {
         name: line?.shadowRoot
           ?.querySelector('svg')
           ?.getAttribute('aria-label'),
-        change: text(card.querySelector('[slot="note"]')),
-        date: card.querySelector<CalendarDate>('[slot="note"] pb-date')?.value,
+        change: text(card.querySelector('.change')),
+        date: card.querySelector<CalendarDate>('.change pb-date')?.value,
       }
     }),
   )
@@ -626,7 +626,7 @@ test.each(
       new RegExp(` ${total || ignored} repositor(y|ies) `, 'u'),
     )
     expect(
-      text(view.shadowRoot!.querySelector('.numbers a.muted')) ?? '0',
+      text(view.shadowRoot!.querySelector('.notes a.muted')) ?? '0',
     ).toMatch(new RegExp(`^${ignored}`, 'u'))
     for (const { state, number } of await cards(view)) {
       const [, field] = stateFields.find(([label]) => label === state)!
@@ -913,7 +913,7 @@ test('says that classes belong to an organization and that an organization binds
   })
   const view = await mount('/overview?mine=0')
   expect(text(section(view, 'classes'))).toBe(
-    'Classes Classes belong to an organization: choose one to see its classes.',
+    'Classes belong to an organization: choose one to see its classes.',
   )
   document.body.replaceChildren()
 
@@ -921,7 +921,7 @@ test('says that classes belong to an organization and that an organization binds
   const unbound = await mount('/overview?org=acme&mine=0')
   await vi.waitFor(() =>
     expect(text(section(unbound, 'classes'))).toBe(
-      'Classes This organization binds no policy.',
+      'This organization binds no policy.',
     ),
   )
 })
@@ -941,7 +941,9 @@ test('states the share of checked commits with local runs and links the local ch
   expect(text(section(view, 'local-checks')!.querySelector('p'))).toBe(
     `${Math.round(data.share! * 100)} % of the ${data.commits.toLocaleString('en')} commits checked in the last 30 days had local runs before the push.`,
   )
-  const link = section(view, 'local-checks')!.querySelector('a')!
+  const link = section(view, 'local-checks')!
+    .shadowRoot!.querySelector('pb-section')!
+    .shadowRoot!.querySelector('a')!
   expect(text(link)).toBe('Local checks')
   const href = new URL(link.getAttribute('href')!, location.origin)
   expect(href.pathname).toBe('/local-checks')

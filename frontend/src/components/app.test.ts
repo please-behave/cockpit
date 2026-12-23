@@ -56,7 +56,7 @@ test('pb-app renders its content in the application shell', async () => {
   )
   expect(
     dashboard.shadowRoot?.querySelector('h1')?.classList.contains('assistive'),
-  ).toBe(true)
+  ).toBe(false)
   const shell = app.shadowRoot?.querySelector('pb-app-shell') as CockpitAppShell
   expect(shell).toBeInstanceOf(CockpitAppShell)
   await shell.updateComplete
@@ -77,7 +77,6 @@ test('pb-app renders its content in the application shell', async () => {
       tab.querySelector('pb-icon')?.getAttribute('name'),
     ]),
   ).toEqual([
-    ['Please Behave', '/overview', undefined],
     ['Overview', '/overview', 'overview'],
     ['Repositories', '/repositories', 'repositories'],
     ['Policies', '/policies', 'policies'],
@@ -89,6 +88,12 @@ test('pb-app renders its content in the application shell', async () => {
       .querySelector('header .actions pb-theme-toggle + a.sign-out')
       ?.getAttribute('href'),
   ).toBe('/sign-out')
+  const brand = root.querySelector('header .brand')!
+  expect(brand.textContent?.trim()).toBe('Please Behave')
+  expect(brand.closest('a, pb-nav-tab, [tabindex]:not(header)')).toBeNull()
+  expect(
+    tabs.filter((tab) => tab.getAttribute('href') === '/overview'),
+  ).toHaveLength(1)
   expect(root.querySelector('main slot')).not.toBeNull()
   const footer = root.querySelector('main + footer[role="contentinfo"]')!
   expect(footer.querySelector('span')?.textContent).toBe(
@@ -459,12 +464,27 @@ async function mountAt(path: string) {
   return { app, shell }
 }
 
+/** The refresh status of the shell's toolbar, or of the overview's headline row. */
 const status = (shell: CockpitAppShell) =>
-  shell.shadowRoot!.querySelector('pb-refresh-status')
+  shell.shadowRoot!.querySelector('pb-refresh-status') ??
+  (shell.getRootNode() as ShadowRoot)
+    .querySelector('pb-overview')
+    ?.shadowRoot?.querySelector('pb-refresh-status') ??
+  null
+
+// @verifies REQ-0015, REQ-0020.
+test('shows the refresh status of the overview in its headline row, without a toolbar', async () => {
+  const { shell } = await mountAt('/overview')
+  await vi.waitFor(() =>
+    expect(status(shell)?.parentElement?.className).toBe('headline'),
+  )
+  await shell.updateComplete
+  expect(shell.shadowRoot!.querySelector('.toolbar')).toBeNull()
+  expect(shell.shadowRoot!.querySelector('pb-refresh-status')).toBeNull()
+})
 
 // @verifies REQ-0020.
 test.each([
-  ['/', repositoryOverview],
   ['/attestations', attestationPage],
   ['/releases', releases],
   ['/deployments', deployments],
@@ -473,24 +493,12 @@ test.each([
   'reserves a toolbar below the header on %s before data arrives',
   async (path, read) => {
     let complete!: () => void
-    if (path === '/') {
-      vi.mocked(repositoryOverview).mockReturnValueOnce(
-        new Promise((resolve) => {
-          complete = () =>
-            resolve({
-              heartbeat: { completed_at: null, stale: true },
-              repositories: [],
-            })
-        }),
-      )
-    } else {
-      const pending = new Promise<[]>((resolve) => {
-        complete = () => resolve([])
-      })
-      vi.mocked(
-        read as (...args: never[]) => Promise<unknown[]>,
-      ).mockReturnValueOnce(pending)
-    }
+    const pending = new Promise<[]>((resolve) => {
+      complete = () => resolve([])
+    })
+    vi.mocked(
+      read as (...args: never[]) => Promise<unknown[]>,
+    ).mockReturnValueOnce(pending)
     const { shell } = await mountAt(path)
     await shell.updateComplete
 

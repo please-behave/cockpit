@@ -5,7 +5,8 @@ description: >-
   A page that uses terms of the vocabulary explains them once in a visible,
   muted line below its verdict and links the glossary entry of the first term
   with the word "Glossary". The repository page explains "requirement" and
-  "state" this way, and the Overview explains the states.
+  "state" this way, and the Overview explains each
+  state in one muted line at the foot of its card (REQ-0019).
 rationale: >-
   Every term is explained once on the page where it appears, and the glossary
   holds the rest.

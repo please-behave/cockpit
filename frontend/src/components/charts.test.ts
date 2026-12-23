@@ -508,9 +508,11 @@ test('folds the table of every chart under the drawing, closed by default', asyn
   const charts = [timeSeries(false), ranked(), timeline()]
   for (const chart of charts) {
     const root = await show(chart)
-    const details = root.querySelector<HTMLDetailsElement>('figure > details')!
+    const details = root.querySelector<HTMLDetailsElement>(
+      'figure > .foot > details',
+    )!
     expect(details.open).toBe(false)
-    expect(details.previousElementSibling?.localName).toBe('svg')
+    expect(details.parentElement!.previousElementSibling?.localName).toBe('svg')
     expect(details.querySelector('summary')?.textContent).toBe(
       'The same as a table',
     )
