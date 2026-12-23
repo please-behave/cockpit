@@ -332,32 +332,32 @@ function adoptionRows(
 const adoptionColumns: DataTableColumn<AdoptionRow>[] = [
   {
     label: 'Version',
-    share: 22,
+    share: 21,
     overflow: 'wrap',
     sorted: 'descending',
     compare: (a, b) => compareVersions(a.version, b.version),
   },
   {
     label: 'Repositories',
-    share: 18,
+    share: 21,
     overflow: 'wrap',
     compare: (a, b) => a.using - b.using,
   },
   {
     label: 'Passed in full',
-    share: 13,
+    share: 18,
     overflow: 'wrap',
     compare: (a, b) => a.meeting - b.meeting,
   },
   {
-    label: 'Against the requirement',
-    share: 23,
+    label: 'Standing',
+    share: 18,
     overflow: 'wrap',
     compare: (a, b) => compareVersions(a.version, b.version),
   },
   {
     label: 'Blocked most by',
-    share: 24,
+    share: 22,
     overflow: 'wrap',
     compare: (a, b) =>
       (a.holding?.repositories ?? 0) - (b.holding?.repositories ?? 0),

@@ -77,7 +77,7 @@ type DeploymentRow = DataTableRow & { entry: Deployment }
 const facts: DataTableColumn<DeploymentRow>[] = [
   {
     label: 'Evidence',
-    share: 17,
+    share: 21,
     holds: 'status',
     compare: (a, b) => compareEvidence(a.entry, b.entry),
   },
@@ -90,19 +90,19 @@ const facts: DataTableColumn<DeploymentRow>[] = [
   },
   {
     label: 'Version or commit',
-    share: 20,
+    share: 21,
     holds: 'commit',
     compare: (a, b) => compareDeploymentReference(a.entry, b.entry),
   },
   {
     label: 'Reported',
-    share: 13,
+    share: 14,
     compare: (a, b) =>
       Date.parse(a.entry.received_at) - Date.parse(b.entry.received_at),
   },
   {
     label: 'Rule Sets',
-    share: 16,
+    share: 14,
     compare: (a, b) =>
       compareRuleSets(
         a.entry.evidence?.completed_rule_sets ?? [],
@@ -114,7 +114,7 @@ const facts: DataTableColumn<DeploymentRow>[] = [
 const repositoryColumns: DataTableColumn<DeploymentRow>[] = [
   {
     label: 'Target',
-    share: 20,
+    share: 16,
     compare: (a, b) => compareTargets(a.entry, b.entry),
   },
   ...facts,

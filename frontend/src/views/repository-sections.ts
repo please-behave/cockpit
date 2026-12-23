@@ -28,12 +28,12 @@ const staleAfterDays = 30
 const dayLength = 24 * 60 * 60_000
 
 const runColumns = [
-  { label: 'Reported', share: 14 },
+  { label: 'Reported', share: 16 },
   { label: 'Commit', share: 12, holds: 'commit' },
   { label: 'Result', share: 10, holds: 'status' },
   { label: 'Checkpoint', share: 22, overflow: 'wrap' },
   { label: 'Reported by', share: 22 },
-  { label: 'Variant', share: 20 },
+  { label: 'Variant', share: 18 },
 ] as const satisfies readonly DataTableColumn[]
 
 type RunRow = ReturnType<typeof runRow>
@@ -260,7 +260,7 @@ export function checkpoints(points: PointSummary[]) {
 /** Without the variant the checkpoint and the reporter take its share. */
 const unvariedColumns = latestColumns.slice(0, -1).map((column, index) => ({
   ...column,
-  share: [14, 12, 10, 34, 30][index] ?? 0,
+  share: [17, 13, 11, 31, 28][index] ?? 0,
 }))
 
 export function latestRuns(recent: Summary[]) {
