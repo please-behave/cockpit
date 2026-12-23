@@ -38,7 +38,7 @@ description: >-
   gives the full path of the file in its popup. The reason sentence names the
   versions: "Version too old: uses 1.2, needs 1.5 or newer"; "Not passed in
   full: " and the non-passing members with version and status, a passing
-  member that is unverified (why:DEC-0051) adding "unverified" and its reason,
+  member that is unverified (why:DEC-0055) adding "unverified" and its reason,
   unregistered or mismatch; "Not adopted: the latest CI run does not use it;
   needs 1.5 or newer"; "No CI run"; "Waived until " the expiry date, the
   reason and whether the repository is ready for that day; "Met: uses 1.6". A
@@ -68,8 +68,8 @@ decisions:
   - DEC-0001
   - DEC-0011
   - DEC-0022
-  - why:DEC-0037
+  - why:DEC-0069
   - why:DEC-0046
-  - why:DEC-0048
-  - why:DEC-0051
-  - why:DEC-0053
+  - why:DEC-0067
+  - why:DEC-0055
+  - why:DEC-0065

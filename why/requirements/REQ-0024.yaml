@@ -26,7 +26,7 @@ description: >-
   and symbol in the corresponding status color under REQ-0016. Viewers can
   inspect the source and path for registered rules on the linked rule detail.
   A passing member of an incomplete Rule Set that the ledger reports as
-  unverified (why:DEC-0051) uses the same label and explanations wherever the
+  unverified (why:DEC-0055) uses the same label and explanations wherever the
   cockpit lists non-passing members.
 rationale: >-
   Viewers can tell how far a reported result can be attributed to a known
@@ -36,7 +36,6 @@ decisions:
   - DEC-0002
   - DEC-0006
   - why:DEC-0010
-  - why:DEC-0011
   - why:DEC-0039
-  - why:DEC-0013
-  - why:DEC-0051
+  - why:DEC-0056
+  - why:DEC-0055

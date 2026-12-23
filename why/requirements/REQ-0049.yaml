@@ -65,6 +65,6 @@ rationale: >-
   (P1-W27) and what is due soon (P2-W05).
 decisions:
   - DEC-0001
-  - why:DEC-0037
-  - why:DEC-0045
+  - why:DEC-0069
+  - why:DEC-0066
   - why:DEC-0046

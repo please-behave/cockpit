@@ -31,5 +31,5 @@ rationale: >-
   Auditors answer what applied to a repository on a past date and whether it
   was met (P4-W01) on the page of the repository.
 decisions:
-  - why:DEC-0048
-  - why:DEC-0053
+  - why:DEC-0067
+  - why:DEC-0065

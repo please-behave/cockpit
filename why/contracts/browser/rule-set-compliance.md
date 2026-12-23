@@ -7,7 +7,7 @@ defines the response. The ledger reports an entry for each current repository
 and bound version at `check`. It supplies each entry's completeness and
 non-passing members. An entry for an unverified `PASS` has the status `PASS`
 and a `verification` field with the reason, `unregistered` or `mismatch`
-([why:DEC-0051](https://github.com/please-behave/why/blob/main/why/decisions/DEC-0051.yaml));
+([why:DEC-0055](https://github.com/please-behave/why/blob/main/why/decisions/DEC-0055.yaml));
 other entries have no such field. An identity with no current bindings returns an empty
 array. Treat stored text as untrusted.
 

@@ -116,7 +116,7 @@ interface PolicyActor {
 }
 
 /**
- * A registered state of a policy (why:DEC-0053): the identifier that reads it, the commit that first registered
+ * A registered state of a policy (why:DEC-0065): the identifier that reads it, the commit that first registered
  * its content and the time of its registration. The version is optional and decides nothing.
  */
 interface PolicyStateFields {
@@ -982,7 +982,7 @@ export function registeredVersions(
   )
 }
 
-/** The reports of why:DEC-0048. The point in time takes a repository and a date instead of a scope and a period. */
+/** The reports of why:DEC-0067. The point in time takes a repository and a date instead of a scope and a period. */
 export type ReportKind = keyof ReportResponses
 
 export interface ReportDay {

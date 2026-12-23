@@ -15,4 +15,4 @@ rationale: >-
   A statement can be archived and processed outside the cockpit with all its
   entries (P4-W24, P1-W46).
 decisions:
-  - why:DEC-0048
+  - why:DEC-0067

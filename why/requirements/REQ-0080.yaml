@@ -22,4 +22,4 @@ rationale: >-
   A viewer who holds a name, an identifier or a tag reaches its page without
   knowing where it lives (P5-W11, P3-W32, P4-W35).
 decisions:
-  - why:DEC-0048
+  - why:DEC-0067

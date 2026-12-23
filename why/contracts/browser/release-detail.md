@@ -8,7 +8,7 @@ commit, receipt time and the sender with its authentication method. Its
 selected attestation and every Rule Set bound at `check` with its
 completeness and non-passing members; a member with `verification` is a
 `PASS` that is unverified
-([why:DEC-0051](https://github.com/please-behave/why/blob/main/why/decisions/DEC-0051.yaml)).
+([why:DEC-0055](https://github.com/please-behave/why/blob/main/why/decisions/DEC-0055.yaml)).
 Its `verdict` states whether the release was
 evidenced in full on the day the ledger received it: `state` is `full`,
 `not_full` or `not_knowable`, and `required`, `met` and `waived` count the

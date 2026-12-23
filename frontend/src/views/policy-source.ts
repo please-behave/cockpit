@@ -71,7 +71,7 @@ export function policyRepositoryLink(policy: PolicySource) {
 }
 
 /**
- * A policy state named by its commit and registration time, never by a version (why:DEC-0053). The time is
+ * A policy state named by its commit and registration time, never by a version (why:DEC-0065). The time is
  * relative to now, except in the statement, which is read later and gives the time itself.
  */
 export function policyState(

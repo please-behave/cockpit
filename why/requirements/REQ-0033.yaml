@@ -13,7 +13,7 @@ description: >-
   knows no such repository. The address /repositories/detail?repository=…
   of earlier releases is replaced without a history entry by the address of
   the repository with its host, keeping the other parameters. repositoryPath writes the address.
-  The page answers in the order of the anatomy of the restructure: where,
+  The page answers in this order: where,
   verdict, now, then the records. Above the title the breadcrumb of REQ-0068
   reads Repositories, the organization, which opens the repository list scoped
   to it under REQ-0062, and the short name as the current page. The title is
@@ -162,5 +162,5 @@ decisions:
   - DEC-0029
   - DEC-0011
   - why:DEC-0029
-  - why:DEC-0031
+  - why:DEC-0068
   - why:DEC-0034

@@ -1,7 +1,7 @@
 # Reports
 
 Ten session-protected reads return HTTP 200 and the JSON object of the
-ledger's report read unchanged (why:DEC-0048):
+ledger's report read unchanged (why:DEC-0067):
 
 | Read | Ledger contract | Response schema |
 | --- | --- | --- |

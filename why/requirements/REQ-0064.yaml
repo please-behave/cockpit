@@ -9,7 +9,8 @@ description: >-
   where it differs from the display term, the word the cockpit used before
   where it differs from both, and an anchor derived from the display term in
   lower case with every run of other characters as one hyphen. The entries
-  cover the vocabulary of the restructure, the four states of a repository
+  cover the words of the cockpit for its
+  concepts, the four states of a repository
   (In order, To fix, Not checked, Exempt), the reason Never set up of
   REQ-0065 and the three kinds of monitoring (Full, Lenient, Ignored), of which only Ignored
   is Exempt and Lenient is a monitoring mode that never makes a state of its
@@ -44,6 +45,5 @@ description: >-
   width, reads no data and has no refresh status.
 rationale: >-
   An auditor needs a precise definition of every state and term that can be
-  cited (P4-W34). While pages move to the words of the restructure one stage
-  at a time, the glossary is the one place where the display term, the
+  cited (P4-W34). The glossary is the one place where the display term, the
   product term and the earlier word of the cockpit are found together.

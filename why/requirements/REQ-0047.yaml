@@ -27,5 +27,5 @@ rationale: >-
   their owner while the policies themselves stay in code, and see what an
   unbinding takes away before they confirm it (P1-W26, P4-W17).
 decisions:
-  - why:DEC-0037
-  - why:DEC-0044
+  - why:DEC-0069
+  - why:DEC-0065

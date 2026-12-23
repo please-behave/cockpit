@@ -14,7 +14,7 @@ description: >-
   input. A session carries the user ID, the display name and expiry in an
   authenticated and encrypted cookie with Secure, HttpOnly, SameSite=Lax and
   Path=/ attributes. Sessions expire after eight hours, which with the collector's sync of
-  why:DEC-0037 bounds how long a revoked right lasts, and require no shared
+  why:DEC-0069 bounds how long a revoked right lasts, and require no shared
   session storage. Same-origin sign-out clears the session cookie from the
   browser.
 rationale: >-
@@ -22,4 +22,4 @@ rationale: >-
   remains bounded in time and restricted to authorized viewers.
 decisions:
   - DEC-0028
-  - why:DEC-0037
+  - why:DEC-0069

@@ -13,7 +13,7 @@ interface MovedPage {
   href: string
 }
 
-/** The address map of the restructure, for viewers. */
+/** Where each page of the previous cockpit is now, for viewers. */
 const movedPages: MovedPage[] = [
   { page: 'Overview', before: '/', now: '/overview', href: '/overview' },
   {

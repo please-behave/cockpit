@@ -120,7 +120,7 @@ rationale: Viewers can find a repository and its latest activity directly from t
 decisions:
   - DEC-0008
   - DEC-0029
-  - DEC-0017
+  - DEC-0033
   - DEC-0024
   - why:DEC-0046
   - DEC-0034

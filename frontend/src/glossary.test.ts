@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { anchorOf, glossary } from './glossary'
 
-/** The display terms of the vocabulary of the restructure, the four states and the kinds of monitoring. */
+/** The display terms of the vocabulary, the four states and the kinds of monitoring. */
 const vocabulary = [
   'State',
   'In order',

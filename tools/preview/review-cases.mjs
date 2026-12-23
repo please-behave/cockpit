@@ -138,7 +138,7 @@ const cases = [
     '/moved',
     'pb-moved',
     `#verdict, ${tableRows}, dl dt`,
-    'The address map of the restructure, the seven former reports and the two that nothing answers any more',
+    'The address map, the seven former reports and the two that nothing answers any more',
   ],
   [
     'Glossary',

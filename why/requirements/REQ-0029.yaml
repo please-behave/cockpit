@@ -96,7 +96,7 @@ description: >-
   link labeled "Name · version" to the registered rule version, and the latest
   CI run of the repository from CON-0014 as a link to its attestation with
   its age, or "Not in your repository list". A passing member that is
-  unverified (why:DEC-0051) also carries the Unverified label of REQ-0024 with
+  unverified (why:DEC-0055) also carries the Unverified label of REQ-0024 with
   its reason, unregistered or mismatch. The list holds its complete data set:
   it sorts on every column with the order in the address (sort and dir,
   REQ-0018), by default the repositories that did not pass in full first, and
@@ -157,7 +157,6 @@ decisions:
   - DEC-0001
   - DEC-0005
   - DEC-0006
-  - why:DEC-0016
-  - why:DEC-0017
-  - why:DEC-0019
-  - why:DEC-0051
+  - why:DEC-0058
+  - why:DEC-0041
+  - why:DEC-0055

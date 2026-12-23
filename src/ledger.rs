@@ -229,7 +229,7 @@ pub enum BindingAction {
     Unbind,
 }
 
-/// A report read of the ledger (why:DEC-0048).
+/// A report read of the ledger (why:DEC-0067).
 #[derive(Clone, Copy)]
 pub enum Report {
     Compliance,

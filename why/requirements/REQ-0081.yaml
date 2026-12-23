@@ -5,9 +5,19 @@ description: >-
   The page "Where things moved" at /moved states in its verdict that every
   address of the previous cockpit still works and leads to the page that
   answers it now. A table names each page of the previous cockpit, its
-  address until now and its address now as a link to a working successor,
-  as the address map of the restructure lists them; a page whose address
-  did not change says "Unchanged". Below it the seven former reports
+  address until now and its address now as a link to a working successor; a page whose address
+  did not change says "Unchanged". / moved to /overview; the parameters health,
+  monitoring and organization of the repository list to s, mon and org;
+  /repositories/detail to /repositories/<organization>/<name>;
+  /organizations/policies and /reports/exemptions to the policies page;
+  /reports/hook-coverage and /reports/hook-friction to /local-checks;
+  /reports/point-in-time to the repository as of a day; /reports/rule-effectiveness
+  to /rules; /reports/compliance to the Overview, the policies page, the
+  repository and the Rule Set; /reports/violations to /statement; /attestations
+  to /evidence and /attestations/<id> to /runs/<id>; /releases,
+  /releases/repository and /deployments to the Evidence tabs; and
+  /releases/detail to /releases/<organization>/<name>/<tag>. The Rule, Rule Set
+  and Commit pages are unchanged. Below it the seven former reports
   (compliance over time, violations, exemptions, rule effectiveness, hook
   friction, hook coverage and point in time) each name the page or the
   section of the statement of REQ-0079 that answers them, with a link, and
@@ -20,4 +30,4 @@ rationale: >-
   answers it now, and links keep their meaning (P1-W17, P2-W52, P4-W26,
   P4-W35).
 decisions:
-  - why:DEC-0048
+  - why:DEC-0067

@@ -109,5 +109,5 @@ rationale: >-
   (P1-W02, P1-W32, P4-W06, P4-W14, P4-W15, P4-W16, P4-W18, P4-W24); names
   of people stay out unless they are asked for.
 decisions:
-  - why:DEC-0048
-  - why:DEC-0053
+  - why:DEC-0067
+  - why:DEC-0065

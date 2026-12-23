@@ -156,4 +156,4 @@ rationale: >-
   cockpit across devices and display preferences.
 decisions:
   - DEC-0006
-  - why:DEC-0009
+  - why:DEC-0028

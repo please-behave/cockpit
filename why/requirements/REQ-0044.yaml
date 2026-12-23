@@ -20,4 +20,4 @@ rationale: >-
   maintenance only where the ledger will accept it.
 decisions:
   - DEC-0027
-  - why:DEC-0037
+  - why:DEC-0069

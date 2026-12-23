@@ -59,4 +59,4 @@ rationale: >-
   intent, and reporters are named only to those who can push to the
   repository.
 decisions:
-  - why:DEC-0048
+  - why:DEC-0067
