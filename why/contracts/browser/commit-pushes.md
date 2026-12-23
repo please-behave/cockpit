@@ -7,7 +7,7 @@ newest first. Each record lists the outgoing commits of a pre-push run in push
 order with their run counts per execution point, the pre-push run, and each
 reference update with the check at its new tip. `truncated` is `null` when the
 truncation of an older record is unknown. A record states which commits a
-pre-push run sent out, not that the remote accepted them (why:DEC-0068). An
+pre-push run sent out, not that the remote accepted them (ledger:CON-0039). An
 unknown repository or commit returns an empty array. See the
 [response schema](commit-pushes.schema.json).
 

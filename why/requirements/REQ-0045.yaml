@@ -18,3 +18,4 @@ rationale: >-
   or failing routes without any user data in the logs.
 decisions:
   - why:DEC-0038
+  - why:DEC-0070

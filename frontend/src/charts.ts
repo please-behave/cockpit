@@ -182,7 +182,7 @@ export interface Interval {
   end?: string
   state: string
   tone: ChartTone
-  /** A change expected from a date alone and not yet recorded (why:DEC-0067). */
+  /** A change expected from a date alone and not yet recorded (why:DEC-0072). */
   forecast?: boolean
   /** Said after the first day in the table, such as that the state may have begun earlier. */
   startNote?: string
