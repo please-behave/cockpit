@@ -46,8 +46,9 @@ description: >-
   first: the Rule Set with "Needs <version> or newer", the policy, the classes
   with the number of repositories as a link to the list filtered by that
   assignment, "required from <date>" with its distance from today, and "N
-  ready · M not ready" as text, since the readiness filter of the list
-  follows a repository's next change rather than one requirement, with the
+  ready · M not ready", with a count of not ready ones linked to Who is not
+  ready on the Rule Set page (REQ-0029), since the readiness filter of the list
+  follows a repository's next change rather than one requirement, and with the
   share bar of REQ-0051 for the ready part. Without an
   upcoming requirement it says so in one sentence. An organization without a
   registered bound policy shows neither block.

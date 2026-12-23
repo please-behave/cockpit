@@ -59,6 +59,26 @@ description: >-
   list filtered to that assignment and outcome.
 
 
+  Who is not ready follows Who lags while a requirement has an announced
+  stage and is absent otherwise. It has one part per announced stage, the
+  earliest first, headed "Version X from <date> · N ready · M not ready" with
+  the numbers of the policy summary, and with the policy when stages of several
+  policies are announced. It reads the repositories of the assignment from
+  CON-0014, without archived ones, and the bindings of CON-0008. A repository
+  is ready when it holds a registered, complete entry with the minimum version
+  or a newer one, as the policy summary counts it. Every other one is listed by
+  what holds it back: "Not adopted", "Version too old", "Version not
+  registered", or one group per blocking rule, "Held by <rule · version>",
+  linked to that registered rule version. Each row names the repository by its
+  repository reference and states the reason, such as "Uses 1.2, needs 2.0 or
+  newer". A repository held by several rules is listed under each, which the
+  block says. The groups are ordered by size, then name; each shows at most
+  ten repositories and "Show all N". When the list does not add up to the
+  numbers of the summary, because one read is older, the numbers of the
+  summary stay and the part says that the list may be out of date. The address
+  fragment who-is-not-ready opens the block.
+
+
   Required by lists one row per requirement: a stage in force with "required
   since" and an upcoming stage with "required from" and its date, each with
   the Rule Set and its minimum version, the policy as its shortened
@@ -152,8 +172,9 @@ rationale: >-
   A Rule Set author sees how widely the set is adopted, in which version, and
   who lags behind (P3-W01, P3-W02, P3-W03); a governance owner sees which
   policies make it binding and how many repositories are ready for an
-  upcoming version (P1-W19, P1-W27); a developer sees whether they are ready
-  and what is missing (P2-W22). A Rule Set author sees which member holds
+  upcoming version (P1-W19, P1-W27) and which are not and why (P1-W30,
+  P3-W23); a developer sees whether they are ready and what is missing
+  (P2-W22). A Rule Set author sees which member holds
   back the most repositories and how often each failed (P3-W04, P3-W05), and
   how the requirement was met over time (P1-W41, P2-W38). Then they understand
   why the set exists and what it contains.

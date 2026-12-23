@@ -340,7 +340,11 @@ function upcomingRow(requirement: Upcoming) {
       appliesTo(requirement),
       html`required from ${dateMarkup(next.date)},
         <span class="nowrap">${distanceOf(next.date)}</span>`,
-      html`<pb-share-bar tone="passed" .value=${next.ready} .total=${next.ready + next.not_ready}>${counted(next.ready, 'ready')} · ${counted(next.not_ready, 'not ready')}</pb-share-bar>`,
+      html`<pb-share-bar tone="passed" .value=${next.ready} .total=${next.ready + next.not_ready}>${counted(next.ready, 'ready')} · ${
+        next.not_ready > 0
+          ? html`<a data-route href=${scoped(`${ruleSetPath(requirement.assignment.set)}#who-is-not-ready`)}>${counted(next.not_ready, 'not ready')}</a>`
+          : counted(next.not_ready, 'not ready')
+      }</pb-share-bar>`,
     ] as const,
   }
 }

@@ -68,6 +68,14 @@ import {
   shownRepositories,
 } from './rule-set-history'
 import { versionsInUseBlock } from './rule-set-versions'
+import {
+  notReadyBlock,
+  notReadyFragment,
+  readStages,
+  type Stage,
+} from './rule-set-readiness'
+import { repositoryReferenceStyles } from '../components/repository-reference'
+import { disclosureStyles } from '../styles/controls'
 import { kindLabel } from './rule-numbers'
 import {
   periodQuery,
@@ -408,6 +416,8 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     CockpitView.styles as CSSResult,
     versionSelectorStyles,
     knowledgeStyles,
+    repositoryReferenceStyles,
+    disclosureStyles,
     css`
     @layer components {
       .plain-text { white-space: pre-wrap; }
@@ -418,6 +428,17 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
       .lists { margin-block: var(--space-2) 0; padding-inline-start: var(--space-4); }
       h3 { margin-block: 0; }
       pb-data-table, pb-filter-bar { margin-block-start: var(--space-3); }
+      .stage + .stage { margin-block-start: var(--space-4); }
+      .stage > p { margin-block: var(--space-1) 0; }
+      .holds {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+        align-items: start;
+        gap: var(--space-4);
+        margin-block-start: var(--space-3);
+      }
+      h4 { margin-block: 0 var(--space-1); }
+      .hold ul { margin: 0; padding: 0; list-style: none; }
     }
   `,
   ]
@@ -430,6 +451,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
   private readonly overview = new KeyedRead<RepositoryOverviewEntry[]>(this)
   private readonly requirements = new KeyedRead<SetRequirement[]>(this)
   private readonly lagging = new KeyedRead<Lagging[]>(this)
+  private readonly stages = new KeyedRead<Stage[]>(this)
   private readonly effect = new KeyedRead<RuleEffectivenessReport>(this)
   private readonly history = new KeyedRead<TrendRead>(this)
   private readonly versionsInUse = new KeyedRead<RuleSetVersionsReport>(this)
@@ -536,6 +558,13 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
       (signal) => report('rule-set-versions', params, signal),
     )
     const { state } = this.requirements
+    this.stages.follow(
+      detail && state.kind === 'loaded'
+        ? JSON.stringify([this.search, state.value])
+        : undefined,
+      (signal) =>
+        readStages(state.kind === 'loaded' ? state.value : [], signal),
+    )
     this.lagging.follow(
       detail && state.kind === 'loaded'
         ? JSON.stringify([this.search, state.value])
@@ -547,6 +576,11 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
           signal,
         ),
     )
+  }
+
+  /** The block on who is not ready opens once its repositories are read. */
+  protected override fragmentReady(fragment: string) {
+    return fragment !== notReadyFragment || this.stages.state.kind === 'loaded'
   }
 
   protected override breadcrumb(data?: RuleSetDetail) {
@@ -671,6 +705,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
           ${adoptionSection(data, selected, this.requirementState)}
           ${lagBlock(this.requirementState, this.lagging.state)}
         </div>
+        ${notReadyBlock(this.requirementState, this.stages.state, data.bindings)}
         ${requiredByBlock(this.requirementState)}
         ${rulesBlock(
           memberRows(selected, data, this.effect.state),

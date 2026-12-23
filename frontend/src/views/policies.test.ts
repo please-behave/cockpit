@@ -632,7 +632,7 @@ test('lists one row per requirement in force with its counts linked to the list 
 })
 
 // @verifies REQ-0049.
-test('lists the upcoming requirements by date with their readiness as text and a link to their repositories', async () => {
+test('lists the upcoming requirements by date with their readiness, those not ready linked to the Rule Set page', async () => {
   const { app } = await open(reviewTargets.policies)
   const root = await policies(app)
   const upcoming = inForceOf(policyOwners.administrator)
@@ -657,7 +657,12 @@ test('lists the upcoming requirements by date with their readiness as text and a
     } else {
       expect(share).toBeNull()
     }
-    expect(rows[index]!.cells[4]!.querySelector('a')).toBeNull()
+    const notReady = rows[index]!.cells[4]!.querySelector('a')
+    if (next.not_ready > 0) {
+      expect(notReady?.getAttribute('href')).toContain('#who-is-not-ready')
+    } else {
+      expect(notReady).toBeNull()
+    }
     expect(rows[index]!.cells[2]!.querySelector('a') !== null).toBe(
       assignment.repositories > 0,
     )

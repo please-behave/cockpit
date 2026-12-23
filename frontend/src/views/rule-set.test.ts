@@ -589,7 +589,7 @@ test('names who lags behind a requirement in force with its reason and links the
   ).toEqual(['outdated', 'missing'])
   const outcomes = fetch.mock.calls
     .map(([url]) => new URL(url, 'https://cockpit.test').searchParams)
-    .filter((params) => params.has('assignment'))
+    .filter((params) => params.has('assignment') && params.has('outcome'))
     .map((params) => params.get('outcome'))
   expect(outcomes.sort()).toEqual(['missing', 'outdated'])
 })
@@ -996,5 +996,84 @@ test('states the one version in use without a chart, and says so when none was u
     expect(versionsSection(none.view).textContent).toContain(
       'No repository you can see used this Rule Set in the period.',
     ),
+  )
+})
+
+const stageRepositories = [
+  'github.com/team/passing',
+  failing,
+  'github.com/team/also-failing',
+  'github.com/team/unknown',
+  absent,
+]
+
+/** Two policies, each announcing a later stage; the second summary counts an older state. */
+function announcing(url: string) {
+  const { pathname } = new URL(url, 'https://cockpit.test')
+  if (pathname === '/v1/policy-bindings/summary') {
+    return {
+      policies: [
+        ['policies/build', '2.0', '2027-05-01'],
+        ['policies/early', '1.2', '2027-02-01'],
+      ].map(([path, minimum, date]) => ({
+        ...policy,
+        path,
+        classes: [{ id: 'all', type: 'all', members: 5 }],
+        assignments: [
+          {
+            ...requirement,
+            next: { ...requirement.next, date, minimum_version: minimum },
+          },
+        ],
+      })),
+    }
+  }
+  return pathname === '/v1/repositories/overview'
+    ? {
+        heartbeat: { completed_at: null, stale: false },
+        repositories: stageRepositories.map((repository) => ({
+          repository,
+          platform: 'github',
+        })),
+      }
+    : undefined
+}
+
+// @verifies REQ-0029.
+test('lists per announced stage each repository that is not ready under what holds it back', async () => {
+  const { view } = await openSet(announcing)
+  await vi.waitFor(() =>
+    expect(view.querySelectorAll('#who-is-not-ready .stage')).toHaveLength(2),
+  )
+  const flat = (element: Element) =>
+    element.textContent!.replace(/\s+/gu, ' ').trim()
+  const stages = [...view.querySelectorAll('#who-is-not-ready .stage')]
+  const groups = stages.map((stage) =>
+    [...stage.querySelectorAll('.hold')].map((group) => [
+      flat(group.querySelector('h4')!),
+      group.querySelectorAll('li').length,
+    ]),
+  )
+  expect(groups).toEqual([
+    [
+      ['Held by syntax · 1.1 2', 2],
+      ['Held by unpinned · 1.4 1', 1],
+      ['Not adopted 1', 1],
+      ['Version not registered 1', 1],
+    ],
+    [
+      ['Version too old 3', 3],
+      ['Not adopted 1', 1],
+      ['Version not registered 1', 1],
+    ],
+  ])
+  expect(flat(stages[0]!)).not.toContain('team/ passing')
+  expect(flat(stages[0]!)).not.toContain('out of date')
+  expect(flat(stages[1]!)).toContain(
+    'Uses 1.10, needs 2.0\u00a0or newer'.replace('\u00a0', ' '),
+  )
+  expect(flat(stages[1]!)).toContain('out of date')
+  expect(flat(view.querySelector('#who-is-not-ready')!)).toContain(
+    'A repository held by several rules is listed under each of them.',
   )
 })
