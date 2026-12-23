@@ -29,7 +29,12 @@ description: >-
   no further request meanwhile. It uses the page background with visible
   hover and keyboard focus states and remains legible in both themes and
   forced colors. During a read its circular arrow shows the busy state,
-  which is stationary with reduced motion. The menu stands next to the
+  which is stationary with reduced motion.
+  While an automatic read is due, the arrow is muted and a blue arc fills
+  along it until that read, in steps with reduced motion and legible in forced
+  colors. It starts anew after every read, also one by the button, and after a
+  change of the interval, matches the next read when a hidden tab becomes
+  visible again, and is absent with Off. The menu stands next to the
   button and shows its value as text: 10 seconds, 30 seconds, 1 minute, 2
   minutes, 5 minutes, which is the default, or Off. The choice applies to
   all these views and is kept in the browser's local storage under the key

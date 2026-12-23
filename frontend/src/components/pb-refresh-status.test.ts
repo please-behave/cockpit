@@ -108,3 +108,67 @@ test('offers the interval as a named menu that shows its value', async () => {
   select.dispatchEvent(new Event('change'))
   expect(change).toHaveBeenCalledWith(0)
 })
+
+const arc = (status: RefreshStatus) =>
+  status.shadowRoot!.querySelector<SVGPathElement>('.arc-progress')
+
+async function filling(interval: number, cycleStart: number | undefined) {
+  const status = new RefreshStatus()
+  status.updatedAt = now
+  status.interval = interval
+  status.cycleStart = cycleStart
+  document.body.append(status)
+  await status.updateComplete
+  return status
+}
+
+// @verifies REQ-0020.
+test.each([
+  ['at the start', 0, 0],
+  ['in the middle', 15_000, -15_000],
+  ['past the end', 45_000, -30_000],
+])(
+  'fills the arc for the time until the next read %s',
+  async (_, elapsed, delay) => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now })
+    const status = await filling(30_000, now.getTime() - elapsed)
+    const sheet = status.shadowRoot!.adoptedStyleSheets.at(-1)!
+    const timing = (sheet.cssRules[0] as CSSStyleRule).style
+    expect(timing.getPropertyValue('--arc-duration')).toBe('30000ms')
+    expect(Number.parseFloat(timing.getPropertyValue('--arc-delay')) || 0).toBe(
+      delay,
+    )
+    expect(arc(status)!.hasAttribute('style')).toBe(false)
+  },
+)
+
+// @verifies REQ-0020.
+test('starts the arc anew with a new cycle and a new interval', async () => {
+  const status = await filling(30_000, Date.now())
+  const first = arc(status)
+  status.cycleStart = Date.now() + 1000
+  await status.updateComplete
+  const second = arc(status)
+  expect(second).not.toBe(first)
+  status.interval = 10_000
+  await status.updateComplete
+  expect(arc(status)).not.toBe(second)
+})
+
+// @verifies REQ-0020.
+test.each([
+  ['with Off', 0, 1],
+  ['without a running interval', 30_000, undefined],
+])('draws no arc %s', async (_, interval, cycleStart) => {
+  const status = await filling(interval, cycleStart)
+  expect(arc(status)).toBeNull()
+  expect(status.shadowRoot!.querySelector('.arc-track')).toBeNull()
+})
+
+// @verifies REQ-0020.
+test('fills in steps with reduced motion', () => {
+  const css = RefreshStatus.styles.toString()
+  expect(css.slice(css.indexOf('prefers-reduced-motion'))).toMatch(
+    /\.arc-progress\s*\{\s*animation-timing-function: steps\(\d+\)/u,
+  )
+})

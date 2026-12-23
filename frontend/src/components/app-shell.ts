@@ -369,7 +369,7 @@ export class CockpitAppShell extends LitElement {
       return nothing
     }
     return html`
-      <pb-refresh-status .updatedAt=${state.updatedAt} .busy=${state.busy} .interval=${state.interval}
+      <pb-refresh-status .updatedAt=${state.updatedAt} .busy=${state.busy} .interval=${state.interval} .cycleStart=${state.cycleStart}
         @refresh=${() => state.view.refresh()}
         @interval-change=${(event: CustomEvent<number>) => state.view.setRefreshInterval(event.detail)}>
       </pb-refresh-status>

@@ -46,6 +46,8 @@ export interface RefreshState {
   busy: boolean
   /** Milliseconds between two automatic refreshes; 0 when they are off. */
   interval: number
+  /** When the running interval started; absent when no automatic refresh is due. */
+  cycleStart: number | undefined
 }
 
 const viewerInput = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
@@ -183,6 +185,7 @@ export abstract class CockpitView<T = never> extends LitElement {
   private announced: Omit<RefreshState, 'view'> | undefined
   private interval: number = defaultRefreshInterval
   private timer: number | undefined
+  private cycleStart: number | undefined
   private hiddenSince: number | undefined
   private shownFragment: string | undefined
 
@@ -262,12 +265,16 @@ export abstract class CockpitView<T = never> extends LitElement {
 
   private startTimer() {
     window.clearInterval(this.timer)
+    this.cycleStart = undefined
     if (this.interval > 0 && !this.reviewPreview) {
-      this.timer = window.setInterval(
-        () => this.refreshAutomatically(),
-        this.interval,
-      )
+      this.cycleStart = Date.now()
+      this.timer = window.setInterval(() => {
+        this.cycleStart = Date.now()
+        this.requestUpdate()
+        this.refreshAutomatically()
+      }, this.interval)
     }
+    this.requestUpdate()
   }
 
   /** Reads through the server's cache, and only while the viewer can see the view and no read runs. */
@@ -457,25 +464,27 @@ export abstract class CockpitView<T = never> extends LitElement {
     if (!(this.refreshable && this.updatedAt) || this.data === undefined) {
       return nothing
     }
-    return html`<pb-refresh-status .updatedAt=${this.updatedAt} .busy=${this.refreshing} .interval=${this.interval}
+    return html`<pb-refresh-status .updatedAt=${this.updatedAt} .busy=${this.refreshing} .interval=${this.interval} .cycleStart=${this.cycleStart}
       @refresh=${() => this.refresh()}
       @interval-change=${(event: CustomEvent<number>) => this.setRefreshInterval(event.detail)}>
     </pb-refresh-status>`
   }
 
   private announceRefresh() {
-    const { data, updatedAt, refreshing, interval, announced } = this
+    const { data, updatedAt, refreshing, interval, cycleStart, announced } =
+      this
     if (!(this.refreshable && updatedAt) || data === undefined) {
       return
     }
     if (
       announced?.updatedAt === updatedAt &&
       announced.busy === refreshing &&
-      announced.interval === interval
+      announced.interval === interval &&
+      announced.cycleStart === cycleStart
     ) {
       return
     }
-    this.announced = { updatedAt, busy: refreshing, interval }
+    this.announced = { updatedAt, busy: refreshing, interval, cycleStart }
     this.dispatchEvent(
       new CustomEvent<RefreshState>('refresh-state', {
         bubbles: true,
@@ -485,6 +494,7 @@ export abstract class CockpitView<T = never> extends LitElement {
           updatedAt,
           busy: refreshing,
           interval,
+          cycleStart,
         },
       }),
     )

@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { repositoryOverview } from '../api/client'
-import { CockpitView } from './cockpit-view'
+import { CockpitView, type RefreshState } from './cockpit-view'
 
 class ProbeView extends CockpitView<number> {
   protected override readonly refreshable = true
@@ -195,4 +195,23 @@ test('bypasses the server cache for the button only, which restarts the interval
   expect(bypasses()).toEqual([false, false, true])
   await vi.advanceTimersByTimeAsync(1000)
   expect(bypasses()).toEqual([false, false, true, false])
+})
+
+// @verifies REQ-0020.
+test('announces when the running interval started, anew after every read', async () => {
+  const starts: (number | undefined)[] = []
+  const record = (event: Event) =>
+    starts.push((event as CustomEvent<RefreshState>).detail.cycleStart)
+  document.addEventListener('refresh-state', record)
+  const view = await mount()
+  const first = starts.at(-1)!
+  await vi.advanceTimersByTimeAsync(minutes(5))
+  await vi.waitFor(() => expect(starts.at(-1)).toBeGreaterThan(first))
+  const second = starts.at(-1)!
+  await vi.advanceTimersByTimeAsync(2000)
+  view.refresh()
+  await vi.waitFor(() => expect(starts.at(-1)).toBeGreaterThan(second))
+  view.setRefreshInterval(0)
+  await vi.waitFor(() => expect(starts.at(-1)).toBeUndefined())
+  document.removeEventListener('refresh-state', record)
 })
