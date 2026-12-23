@@ -302,6 +302,16 @@ export const glossary: readonly GlossaryEntry[] = [
       'The member rule that keeps the most repositories from passing a Rule Set in full.',
   },
   {
+    term: 'Holds back now',
+    meaning:
+      'The repositories whose latest CI run has no verified pass of a member rule, so that they do not pass its Rule Set in full.',
+  },
+  {
+    term: 'Lagging',
+    meaning:
+      'Repositories behind a requirement in force: their version of the Rule Set is too old, or they have not adopted it.',
+  },
+  {
     term: 'Rate',
     meaning:
       'How often a rule failed per run: its failed results of a period divided by its runs, over all its versions and checkpoints.',

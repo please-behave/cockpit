@@ -176,6 +176,7 @@ export const reviewTargets: {
   ruleArchived: string
   ruleMissing: string
   ruleSet: string
+  ruleSetLagging: string
   ruleSetUnrequired: string
 }
 

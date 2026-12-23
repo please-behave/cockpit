@@ -52,6 +52,8 @@ const vocabulary = [
   'Used by',
   'Met by',
   'Blocked most by',
+  'Holds back now',
+  'Lagging',
   'Rate',
   'Last problem',
   'Not registered',

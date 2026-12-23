@@ -944,7 +944,14 @@ const cases = [
     reviewTargets.ruleSet.slice(3),
     'pb-rule-set',
     `#verdict, ${tableRows}`,
-    'Verdict, adoption, who lags, requirements, members with their numbers, repositories and the history',
+    'Verdict, adoption, requirements, members with their numbers, repositories and the history',
+  ],
+  [
+    'Rule Set detail (lagging repositories)',
+    reviewTargets.ruleSetLagging.slice(3),
+    'pb-rule-set',
+    `#verdict, ${tableRows}`,
+    'The repositories behind a requirement in force, with a version too old or none',
   ],
   [
     'Rule Set detail (never required)',

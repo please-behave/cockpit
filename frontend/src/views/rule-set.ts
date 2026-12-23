@@ -36,7 +36,9 @@ import '../components/pb-period-control'
 import '../components/pb-time'
 import '../components/pb-widget'
 import { formatValue } from '../charts'
+import { countingNotes, glossaryLink } from '../components/counting-notes'
 import { KeyedRead, type ReadState } from '../keyed-read'
+import { OpenLists } from '../open-lists'
 import { defaultPeriod, type PeriodDays, periodOf } from '../period'
 import { compareVersions, newestVersion } from '../version-order'
 import { CockpitView } from './cockpit-view'
@@ -44,7 +46,7 @@ import { knowledgeDocument, knowledgeStyles } from './knowledge'
 import { changesBlock } from './rule-set-changes'
 import { ownersInScope, readClasses } from './overview-blocks'
 import {
-  lagBlock,
+  isRequired,
   type Lagging,
   notAdopted,
   readLagging,
@@ -59,13 +61,14 @@ import {
 import {
   failedCell,
   holdingBackNow,
+  lagPresets,
   type MemberRow,
   metOverTimeBlock,
   orderedAddress,
   repositoryColumns,
   repositoryFilters,
   repositoryOrder,
-  repositoryRow,
+  repositoryRows,
   rulesBlock,
   shownRepositories,
 } from './rule-set-history'
@@ -91,7 +94,7 @@ import {
   versionSelectorStyles,
 } from './registry-version'
 import { rulePath, ruleSetPath } from './router'
-import { wrappingVersionedMarkup } from '../line-breaks'
+import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { scoped } from '../scope'
 
 interface RuleSetDetail {
@@ -412,14 +415,23 @@ function adoptionSection(
       ${
         rows.length > 0
           ? html`<pb-data-table label="Adoption by version" hide-caption name="rule-set-adoption"
-            .columns=${adoptionColumns} .rows=${rows} row-header-column="0"></pb-data-table>
-            <p class="muted">The share is of the repositories that use the Rule Set or
-              of which it is required. Blocked most by names the member rule that
-              keeps the most repositories of a version from passing in full.</p>`
+            .columns=${adoptionColumns} .rows=${rows} row-header-column="0"></pb-data-table>`
           : html`<p>No repository uses this Rule Set in its latest CI run.</p>`
       }
     </pb-widget>`
 }
+
+const ruleSetNotes = (period: PeriodDays) => [
+  html`Adoption by version: the share is of the repositories that use the Rule Set or of which it is required.
+    ${glossaryLink('Blocked most by')} compares the repositories of one version.`,
+  html`Who is not ready: a repository held by several rules is listed under each of them.`,
+  html`Rules in this version: Failed counts ${glossaryLink('Failed')} and ${glossaryLink('Could not run')} together,
+    for every version of the rule in the repositories that use this Rule Set, in the last ${counted(period, 'days')}.
+    ${glossaryLink('Holds back now')} counts repositories by their latest CI run.`,
+  html`Versions in use: a repository counts for a version on every day from the first to the last CI run that
+    bound it, so one that stopped and later resumed a version counts throughout, and one that moved counts for
+    both versions on that day.`,
+]
 
 export class RuleSetView extends CockpitView<RuleSetDetail> {
   static override properties = {
@@ -438,25 +450,25 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     @layer components {
       .plain-text { white-space: pre-wrap; }
       :host { overflow-wrap: anywhere; }
-      section, pb-widget { margin-block-start: var(--space-4); }
+      section, pb-widget, #counting { margin-block-start: var(--space-4); }
       .verdict { margin-block: var(--space-3); }
       h2 { margin-block: 0 var(--space-2); }
-      .lists { margin-block: var(--space-2) 0; padding-inline-start: var(--space-4); }
       h3 { margin-block: 0; }
       pb-data-table, pb-filter-bar { margin-block-start: var(--space-3); }
       .stage + .stage { margin-block-start: var(--space-4); }
       .stage > p { margin-block: var(--space-1) 0; }
-      .holds {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
-        align-items: start;
-        gap: var(--space-4);
-        margin-block-start: var(--space-3);
-      }
+      .holds { display: grid; gap: var(--space-3); margin-block-start: var(--space-3); }
       h4 { margin-block: 0 var(--space-1); }
       #changes-since p { margin-block: var(--space-3) 0; }
       .registrations { margin-block: var(--space-3) 0; padding: 0; list-style: none; }
-      .hold ul { margin: 0; padding: 0; list-style: none; }
+      .hold ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 var(--space-4);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
     }
   `,
   ]
@@ -468,6 +480,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
   private detail: RuleSetDetail | undefined
   private readonly overview = new KeyedRead<RepositoryOverviewEntry[]>(this)
   private readonly requirements = new KeyedRead<SetRequirement[]>(this)
+  private readonly lists = new OpenLists(this)
   private readonly lagging = new KeyedRead<Lagging[]>(this)
   private readonly stages = new KeyedRead<Stage[]>(this)
   private readonly effect = new KeyedRead<RuleEffectivenessReport>(this)
@@ -643,7 +656,10 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     )
   }
 
-  private repositories(data: RuleSetDetail) {
+  private repositories(
+    data: RuleSetDetail,
+    selected: RegisteredRuleSetVersion,
+  ) {
     const bound = [
       ...new Set(data.bindings.map(({ version }) => version)),
     ].sort((a, b) => compareVersions(b, a))
@@ -660,19 +676,27 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
             ),
           }
         : overview
-    const rows = shownRepositories(
-      data.bindings.map((binding) => repositoryRow(binding, checks)),
-      this.query,
+    const lagging = this.lagging.state
+    const all = repositoryRows(
+      selected,
+      data.bindings,
+      lagging.kind === 'loaded' ? lagging.value : [],
+      registeredOf(data),
+      checks,
     )
-    const [bindingFilter, passedFilter] = repositoryFilters
+    const rows = shownRepositories(all, this.query)
+    const required = isRequired(this.requirementState)
+    const [bindingFilter, passedFilter, lagsFilter] = repositoryFilters
     return html`
       <pb-widget id="repositories" heading="Repositories">
         ${
-          data.bindings.length === 0
+          all.length === 0
             ? html`<p>No repository uses this Rule Set in its latest CI run.</p>`
             : html`<pb-filter-bar label="Search and filter repositories"
-                .fields=${[{ ...bindingFilter, values: bound }, passedFilter]}
+                .fields=${[{ ...bindingFilter, values: bound }, passedFilter, ...(required ? [lagsFilter] : [])]}
                 .search=${this.query}></pb-filter-bar>
+              ${required && lagging.kind === 'loaded' ? lagPresets(all, this.query) : nothing}
+              ${required && lagging.kind === 'failed' ? html`<p>Which repositories lag behind could not be read.</p>` : nothing}
               ${
                 rows.length > 0
                   ? html`<pb-data-table label="Repositories" hide-caption name="rule-set-repositories"
@@ -728,15 +752,11 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
             : nothing
         }
         ${this.verdict(data, selected)}
-        <div class="pair">
-          ${adoptionSection(data, selected, this.requirementState)}
-          ${lagBlock(this.requirementState, this.lagging.state, registeredOf(data))}
-        </div>
-        ${notReadyBlock(this.requirementState, this.stages.state, data.bindings)}
+        ${adoptionSection(data, selected, this.requirementState)}
+        ${notReadyBlock(this.requirementState, this.stages.state, data.bindings, this.lists)}
         ${requiredByBlock(this.requirementState, registeredOf(data))}
         ${rulesBlock(
           memberRows(selected, data, this.effect.state),
-          this.period,
           this.effect.state,
           html`<pb-period-control slot="metadata" .value=${this.period}
             @period-select=${this.choosePeriod}></pb-period-control>`,
@@ -748,13 +768,14 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
           new URLSearchParams(this.query ?? '').get('compare'),
           data.rules,
         )}
-        ${this.repositories(data)}
+        ${this.repositories(data, selected)}
         ${metOverTimeBlock(this.history.state, this.markers(), this.history.retry)}
         ${versionsInUseBlock(this.versionsInUse.state, new Set(data.bindings.map(({ repository }) => repository)).size, this.versionsInUse.retry)}
         <section aria-labelledby="published">
           <h2 id="published">Why it exists and published versions</h2>
           ${this.version(data, selected)}
         </section>
+        ${countingNotes(ruleSetNotes(this.period))}
       `
           : nothing
       }

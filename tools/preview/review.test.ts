@@ -145,8 +145,13 @@ test('the manifest covers every router pattern with a working fixture address', 
     // The rule page answers an identifier the ledger does not know with a verdict.
     const unregistered = `/v1${path}` === reviewTargets.ruleMissing
     // The run page at /runs/<id> reads the attestation of that identifier.
+    const route = routeFor(path)
+    // The filters of the Rule Set page are not part of what it reads.
     const read =
-      releaseRead(path) ?? `/v1${path.replace(/^\/runs\//u, '/attestations/')}`
+      route.view === 'rule-set'
+        ? `/v1/rule-sets/detail?${route.search}`
+        : (releaseRead(path) ??
+          `/v1${path.replace(/^\/runs\//u, '/attestations/')}`)
     expect(respond(read)?.status, path).toBe(
       unregistered ? 404 : answerFor(selector, 404),
     )

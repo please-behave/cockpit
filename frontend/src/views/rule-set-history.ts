@@ -11,6 +11,7 @@ import { type DayMark, formatValue } from '../charts'
 import {
   filterValues,
   type FilterField,
+  dispatchAddressChange,
   matchesFilter,
   readFilters,
   searchTerms,
@@ -26,17 +27,25 @@ import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-error-state'
 import '../components/pb-filter-bar'
+import '../components/pb-presets'
 import '../components/pb-relative-time'
 import '../components/pb-status-pill'
+import { isPlainClick } from '../components/plain-click'
 import { repositoryReference } from '../components/repository-reference'
 import { memberVerification } from '../components/value-explanations'
 import type { ReadState } from '../keyed-read'
-import { counted, wrappingVersionedMarkup } from '../line-breaks'
-import type { PeriodDays } from '../period'
+import { wrappingVersionedMarkup } from '../line-breaks'
 import { scoped } from '../scope'
 import { compareVersions } from '../version-order'
 import { type TrendRead, trendContent } from './overview-trend'
 import { rulePath } from './router'
+import { changesPath } from './rule-set-changes'
+import {
+  type Lagging,
+  type LagOutcome,
+  lagLabels,
+  type Registered,
+} from './rule-set-requirement'
 
 const sameRule = (a: RuleIdentity, b: RuleIdentity) =>
   a.source === b.source && a.path === b.path && a.id === b.id
@@ -61,7 +70,7 @@ export function failedCell(
   rule: RuleIdentity,
 ): { text: string; value: number } {
   if (effect.kind === 'failed') {
-    return { text: 'Unknown', value: -1 }
+    return { text: 'Not known', value: -1 }
   }
   if (effect.kind !== 'loaded') {
     return { text: 'Loading…', value: -1 }
@@ -71,7 +80,7 @@ export function failedCell(
     return { text: formatValue(failures), value: failures }
   }
   const cut = effect.value.failed.total > effect.value.failed.entries.length
-  return { text: cut ? 'Not among the reported' : 'No run', value: -1 }
+  return { text: cut ? 'Not known' : 'No run', value: -1 }
 }
 
 /** The repositories whose latest CI run has no verified pass of the member. */
@@ -128,7 +137,6 @@ const memberColumns: DataTableColumn<MemberRow>[] = [
 /** Rules in this version: the members with how often each failed and how many repositories each holds back now. */
 export function rulesBlock(
   rows: readonly MemberRow[],
-  period: PeriodDays,
   effect: ReadState<RuleEffectivenessReport>,
   control: TemplateResult,
 ) {
@@ -137,16 +145,11 @@ export function rulesBlock(
     ${
       rows.length > 0
         ? html`<pb-data-table label="Rules in this version" hide-caption name="rule-set-members"
-            .columns=${memberColumns} .rows=${rows} row-header-column="0"></pb-data-table>
-          <p class="muted">Failed counts the results of FAIL or ERROR of every
-            version of the rule in the repositories that use this Rule Set, in
-            the last ${counted(period, 'days')}. Holds back now counts the
-            repositories whose latest CI run has no verified pass of the
-            rule.${
+            .columns=${memberColumns} .rows=${rows} row-header-column="0"></pb-data-table>${
               effect.kind === 'failed'
-                ? ' How often each rule failed could not be read.'
-                : ''
-            }</p>`
+                ? html`<p>How often each rule failed could not be read.</p>`
+                : nothing
+            }`
         : html`<p>No member rules are registered for this version.</p>`
     }
   </pb-widget>`
@@ -162,14 +165,26 @@ const passedFilter: FilterField = {
   fixed: ['yes', 'no'],
   label: (value) => passedLabels[value] ?? value,
 }
-export const repositoryFilters = [boundFilter, passedFilter]
+const lagsFilter: FilterField = {
+  key: 'lags',
+  fixed: Object.keys(lagLabels),
+  label: (value) => lagLabels[value as LagOutcome] ?? value,
+}
+export const repositoryFilters = [boundFilter, passedFilter, lagsFilter]
 
 type LatestCheck = RepositoryOverviewEntry['latest_check']
+
+/** The value of the filter passed per outcome; a repository without the Rule Set answers neither. */
+const passedValues = { failing: 'no', missing: '', met: 'yes' } as const
+
+type RowOutcome = 'failing' | 'missing' | 'met'
+const outcomeOrder: readonly RowOutcome[] = ['failing', 'missing', 'met']
 
 export interface RepositoryRow extends DataTableRow {
   repository: string
   version: string
-  complete: boolean
+  outcome: RowOutcome
+  lags: LagOutcome | undefined
   receivedAt: string
 }
 
@@ -188,7 +203,7 @@ function runCell(
   checks: ReadState<ReadonlyMap<string, LatestCheck>>,
 ): TemplateResult | string {
   if (checks.kind === 'failed') {
-    return 'Unknown'
+    return 'Not known'
   }
   if (checks.kind !== 'loaded') {
     return 'Loading…'
@@ -200,29 +215,122 @@ function runCell(
     : 'Not in your repository list'
 }
 
-export function repositoryRow(
-  binding: RuleSetCompliance,
-  checks: ReadState<ReadonlyMap<string, LatestCheck>>,
-): RepositoryRow {
-  const { repository, version, complete, registered } = binding
-  return {
-    key: JSON.stringify([repository, version]),
-    repository,
-    version,
-    complete,
-    receivedAt:
-      checks.kind === 'loaded'
-        ? (checks.value.get(repository)?.received_at ?? '')
-        : '',
-    cells: [
-      repositoryReference(repository),
-      html`Uses ${version}${registered ? nothing : html` <pb-badge>Unregistered</pb-badge>`}`,
-      complete
-        ? 'Passed in full'
-        : html`Not passed in full${notPassed(binding.non_passing_members)}`,
-      runCell(repository, checks),
-    ],
+type Checks = ReadState<ReadonlyMap<string, LatestCheck>>
+
+const receivedAt = (repository: string, checks: Checks) =>
+  checks.kind === 'loaded'
+    ? (checks.value.get(repository)?.received_at ?? '')
+    : ''
+
+/** The words beside a version that is too old, linked to the changes since it where they are known. */
+function lagNote(
+  { uses, needs }: Lagging,
+  set: RuleIdentity,
+  registered: Registered,
+  severalNeeds: boolean,
+) {
+  const note = severalNeeds ? `needs ${needs}\u00a0or newer` : 'too old'
+  const changes = changesPath(set, registered.versions, uses, needs)
+  return html`, ${changes ? html`<a data-route href=${scoped(changes)}>${note}</a>` : note}`
+}
+
+/** Every binding, and every repository that is behind without one. */
+export function repositoryRows(
+  set: RuleIdentity,
+  bindings: readonly RuleSetCompliance[],
+  lagging: readonly Lagging[],
+  registered: Registered,
+  checks: Checks,
+): RepositoryRow[] {
+  const severalNeeds = new Set(lagging.map(({ needs }) => needs)).size > 1
+  const outdated = new Map(
+    lagging
+      .filter(({ outcome }) => outcome === 'outdated')
+      .map((entry) => [entry.repository, entry]),
+  )
+  const using = new Set(bindings.map(({ repository }) => repository))
+  const bound = bindings.map((binding): RepositoryRow => {
+    const { repository, version, complete } = binding
+    const behind = outdated.get(repository)
+    return {
+      key: JSON.stringify([repository, version]),
+      repository,
+      version,
+      outcome: complete ? 'met' : 'failing',
+      lags: behind?.outcome,
+      receivedAt: receivedAt(repository, checks),
+      cells: [
+        repositoryReference(repository),
+        html`${version}${behind ? lagNote({ ...behind, uses: version }, set, registered, severalNeeds) : nothing}${
+          binding.registered
+            ? nothing
+            : html` <pb-badge>Unregistered</pb-badge>`
+        }`,
+        complete
+          ? 'Passed in full'
+          : html`Not passed in full${notPassed(binding.non_passing_members)}`,
+        runCell(repository, checks),
+      ],
+    }
+  })
+  const unbound = lagging
+    .filter(({ repository }) => !using.has(repository))
+    .map(
+      ({ repository, outcome }): RepositoryRow => ({
+        key: JSON.stringify([repository]),
+        repository,
+        version: '',
+        outcome: 'missing',
+        lags: outcome,
+        receivedAt: receivedAt(repository, checks),
+        cells: [
+          repositoryReference(repository),
+          outcome === 'missing' ? 'None' : 'Not known',
+          lagLabels[outcome],
+          runCell(repository, checks),
+        ],
+      }),
+    )
+  return [...bound, ...unbound]
+}
+
+/** All repositories or only those behind a requirement in force, each with its number. */
+export function lagPresets(rows: readonly RepositoryRow[], query: string) {
+  const { chips } = readFilters(query, repositoryFilters)
+  const chosen = new Set(filterValues(chips, 'lags'))
+  const outcomes = Object.keys(lagLabels)
+  const address = (values: readonly string[]) => {
+    const params = new URLSearchParams(query)
+    params.delete('lags')
+    for (const value of values) {
+      params.append('lags', value)
+    }
+    return `/rule-sets/detail?${params}`
   }
+  // The list stands far down the page, so choosing keeps the scroll position like the filter bar.
+  const choose = (event: MouseEvent) => {
+    const link = event
+      .composedPath()
+      .find((node) => node instanceof HTMLAnchorElement)
+    if (link && isPlainClick(event)) {
+      event.preventDefault()
+      dispatchAddressChange(link, new URL(link.href).search)
+    }
+  }
+  return html`<pb-presets label="Repositories shown" @click=${choose} .items=${[
+    {
+      label: 'All',
+      count: rows.length,
+      href: address([]),
+      current: chosen.size === 0,
+    },
+    {
+      label: 'Lagging',
+      count: rows.filter(({ lags }) => lags).length,
+      href: address(outcomes),
+      current: outcomes.every((outcome) => chosen.has(outcome)),
+    },
+  ]}></pb-presets>`
 }
 
 export const repositoryColumns: DataTableColumn<RepositoryRow>[] = [
@@ -246,7 +354,8 @@ export const repositoryColumns: DataTableColumn<RepositoryRow>[] = [
     label: 'Outcome',
     share: 34,
     overflow: 'wrap',
-    compare: (a, b) => Number(a.complete) - Number(b.complete),
+    compare: (a, b) =>
+      outcomeOrder.indexOf(a.outcome) - outcomeOrder.indexOf(b.outcome),
   },
   {
     key: 'run',
@@ -276,6 +385,7 @@ export function shownRepositories(rows: RepositoryRow[], search: string) {
   const { query, chips } = readFilters(search, repositoryFilters)
   const bound = filterValues(chips, 'bound')
   const passed = filterValues(chips, 'passed')
+  const lags = filterValues(chips, 'lags')
   const terms = searchTerms(query)
   const order = repositoryOrder(search)
   const compare = repositoryColumns.find(
@@ -286,7 +396,8 @@ export function shownRepositories(rows: RepositoryRow[], search: string) {
     .filter(
       (row) =>
         matchesFilter(bound, row.version) &&
-        matchesFilter(passed, row.complete ? 'yes' : 'no') &&
+        matchesFilter(passed, passedValues[row.outcome]) &&
+        matchesFilter(lags, row.lags ?? '') &&
         terms.every((term) => row.repository.toLowerCase().includes(term)),
     )
     .sort(

@@ -301,10 +301,10 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
     'Passed in full',
   ])
   expect(repositories.map(({ cells }) => cells[1])).toEqual([
-    'Uses 1.2',
-    'Uses 1.2',
-    'Uses 2.0 Unregistered',
-    'Uses 1.10',
+    '1.2',
+    '1.2',
+    '2.0 Unregistered',
+    '1.10',
   ])
   const unverified = [
     ...repositories[0]!.row.querySelectorAll<HTMLElement>(
@@ -569,25 +569,45 @@ test('shows each version in use against the requirement and a row for the reposi
 })
 
 // @verifies REQ-0029.
-test('names who lags behind a requirement in force with its reason and links the lists of each outcome', async () => {
+test('filters the repositories to those behind a requirement in force and links the lists of each outcome', async () => {
   const { view, fetch } = await openSet(required())
+  const presets = () => [
+    ...view
+      .querySelector('#repositories pb-presets')!
+      .shadowRoot!.querySelectorAll('a'),
+  ]
   await vi.waitFor(() =>
     expect(
-      view.querySelector('pb-data-table[name="rule-set-lagging"]'),
-    ).not.toBeNull(),
+      presets().map((link) => link.textContent?.replace(/\s+/gu, ' ').trim()),
+    ).toEqual([`${compliance.length + 1} All`, '3 Lagging']),
   )
-  expect(rows(view, 'rule-set-lagging').map(({ cells }) => cells)).toEqual([
-    ['team/ also-failing', 'Uses 1.2, needs 1.10 or newer'],
-    [`team/ ${failing.split('/').at(-1)}`, 'Uses 1.2, needs 1.10 or newer'],
-    ['team/ absent', 'Not adopted'],
+  expect(rows(view, 'rule-set-repositories')).toHaveLength(
+    compliance.length + 1,
+  )
+  presets()[1]!.click()
+  await vi.waitFor(() =>
+    expect(rows(view, 'rule-set-repositories')).toHaveLength(3),
+  )
+  expect(
+    rows(view, 'rule-set-repositories').map(({ cells }) => cells.slice(0, 2)),
+  ).toEqual([
+    ['team/ also-failing', '1.2, too old'],
+    [`team/ ${failing.split('/').at(-1)}`, '1.2, too old'],
+    ['team/ absent', 'None'],
   ])
-  const section = view.querySelector('pb-widget#lagging')!
-  expect(section.textContent?.replace(/\s+/gu, ' ')).toContain(
-    'Since when each one lags is not shown: no read serves that date for a Rule Set.',
-  )
-  const links = [...section.querySelectorAll<HTMLAnchorElement>('.lists a')]
+  expect(rows(view, 'rule-set-repositories')[2]!.cells[2]).toBe('Not adopted')
+  expect(new URLSearchParams(window.location.search).getAll('lags')).toEqual([
+    'outdated',
+    'missing',
+  ])
+  const links = [
+    ...rows(
+      view,
+      'rule-set-required-by',
+    )[0]!.row.querySelectorAll<HTMLAnchorElement>('td:last-child a'),
+  ]
   expect(links.map((link) => link.textContent?.replace(/\s+/gu, ' '))).toEqual([
-    '2 with a version too old',
+    '2 version too old',
     '2 not adopted',
   ])
   expect(
@@ -616,7 +636,11 @@ test('lists every requirement with its date, the policy that makes it, its class
       cells[4],
     ]),
   ).toEqual([
-    [`${identity.id} Needs 1.10 or newer`, 'required', 'In force'],
+    [
+      `${identity.id} Needs 1.10 or newer`,
+      'required',
+      'In force, 2 version too old, 2 not adopted',
+    ],
     [`${identity.id} Needs 2.0 or newer`, 'required', '1 ready · 4 not ready'],
   ])
   expect(requiredBy[0]!.cells[1]).toContain('required since')
@@ -696,7 +720,7 @@ test.each([
     try {
       const { view } = await openSet(answer, version)
       expect(verdictOf(view)).toBe(verdict)
-      expect(view.querySelector('pb-widget#lagging')).toBeNull()
+      expect(view.querySelector('#repositories pb-presets')).toBeNull()
     } finally {
       if (scrolled) {
         Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', scrolled)
@@ -831,7 +855,7 @@ test.each([
     },
     '0',
   ],
-  ['a report that could not be read', undefined, 'Unknown'],
+  ['a report that could not be read', undefined, 'Not known'],
 ])('states the failures of %s', async (_, effect, failed) => {
   const { view } = await openSet(withReports({ effect }))
   await vi.waitFor(() =>
@@ -980,7 +1004,9 @@ test('draws the repositories per version with the two newest apart and the older
   expect(text).toContain(
     `Version 1.10, the newest in use, is used by 2 of the ${using} repositories that use this Rule Set today`,
   )
-  expect(text).toContain(
+  const counting = view.querySelector<HTMLDetailsElement>('#counting')!
+  expect(counting.open).toBe(false)
+  expect(counting.textContent?.replace(/\s+/gu, ' ')).toContain(
     'one that stopped and later resumed a version counts throughout',
   )
 })
@@ -1062,7 +1088,7 @@ test('lists per announced stage each repository that is not ready under what hol
   )
   expect(groups).toEqual([
     [
-      ['Held by syntax · 1.1 2', 2],
+      ['Held by syntax · 1.1 2 · all use 1.2', 2],
       ['Held by unpinned · 1.4 1', 1],
       ['Not adopted 1', 1],
       ['Version not registered 1', 1],
@@ -1075,12 +1101,10 @@ test('lists per announced stage each repository that is not ready under what hol
   ])
   expect(flat(stages[0]!)).not.toContain('team/ passing')
   expect(flat(stages[0]!)).not.toContain('out of date')
-  expect(flat(stages[1]!)).toContain(
-    'Uses 1.10, needs 2.0\u00a0or newer'.replace('\u00a0', ' '),
-  )
+  expect(flat(stages[1]!)).toContain('team/ passing uses 1.10')
   expect(flat(stages[1]!)).toContain('out of date')
-  expect(flat(view.querySelector('#who-is-not-ready')!)).toContain(
-    'A repository held by several rules is listed under each of them.',
+  expect(flat(view.querySelector('#counting')!)).toContain(
+    'a repository held by several rules is listed under each of them.',
   )
 })
 

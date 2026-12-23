@@ -524,6 +524,7 @@ export const ruleSetFilterKeys = [
   'q',
   'bound',
   'passed',
+  'lags',
   'sort',
   'dir',
   'period',

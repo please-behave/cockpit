@@ -46,20 +46,7 @@ description: >-
   describes the current bindings only.
 
 
-  Who lags follows while a requirement is in force and is absent otherwise. It
-  reads, for each requirement in force, the repositories of CON-0014 with the
-  assignment filter and the outcomes outdated and missing, and lists at most
-  ten of them: those with a version too old first, the oldest bound version
-  first, then those that have not adopted it, each with its repository
-  reference and the reason "Uses 1.2, needs 2.0 or newer" or "Not adopted".
-  No read serves the date since when a repository lags for a Rule Set scope
-  (the violation report counts failing intervals only outside the repository
-  scope), so the block lists without that date and says so. For each
-  requirement in force it links the counts of both outcomes to the repository
-  list filtered to that assignment and outcome.
-
-
-  Who is not ready follows Who lags while a requirement has an announced
+  Who is not ready follows while a requirement has an announced
   stage and is absent otherwise. It has one part per announced stage, the
   earliest first, headed "Version X from <date> · N ready · M not ready" with
   the numbers of the policy summary, and with the policy when stages of several
@@ -70,10 +57,11 @@ description: >-
   what holds it back: "Not adopted", "Version too old", "Version not
   registered", or one group per blocking rule, "Held by <rule · version>",
   linked to that registered rule version. Each row names the repository by its
-  repository reference and states the reason, such as "Uses 1.2, needs 2.0 or
-  newer". A repository held by several rules is listed under each, which the
-  block says. The groups are ordered by size, then name; each shows at most
-  ten repositories and "Show all N". When the list does not add up to the
+  repository reference and the version it uses, as "uses 1.2"; a version all
+  repositories of a group use stands once in its heading. A repository held by
+  several rules is listed under each. The groups stand below each other,
+  ordered by size, then name; each shows five repositories in a row and the
+  button "All N repositories". When the list does not add up to the
   numbers of the summary, because one read is older, the numbers of the
   summary stay and the part says that the list may be out of date. The address
   fragment who-is-not-ready opens the block.
@@ -84,15 +72,15 @@ description: >-
   the Rule Set and its minimum version, the policy as its shortened
   repository with the full path in a popup, linked to the policies page of
   its organization, the classes it applies to with the count of their
-  repositories linked to the list of exactly them, and for an upcoming stage
-  its readiness "N ready · M not ready". Without a requirement the block says
+  repositories linked to the list of exactly them, for an upcoming stage its
+  readiness "N ready · M not ready" and for one in force "In force" with the
+  numbers whose version is too old and that have not adopted it, each linked to
+  the repository list filtered to that assignment and outcome. Without a requirement the block says
   that no policy of the visible organizations requires it.
 
 
-  Every block of the page is a framed region with its heading. On a wide
-  screen Adoption by version and Who lags stand side by side; the other blocks
-  take the full width, and on a narrow screen all form one column in reading
-  order. A period control of REQ-0072 with 30, 90 and 400 days stands in the
+  Every block of the page is a framed region with its heading and takes the
+  full width (REQ-0083). A period control of REQ-0072 with 30, 90 and 400 days stands in the
   heading row of Rules in this version; its value is the period parameter of
   the address and applies to Rules in this version, Met over time and Versions
   in use.
@@ -106,8 +94,8 @@ description: >-
   failures (FAIL or ERROR) of every version of the rule in the rule
   effectiveness report of CON-0028 with the Rule Set scope over the period;
   it reads 0 for a rule that ran and never failed, "No run" for one that did
-  not run, "Not among the reported" when the report names fewer rules than it
-  counts, and "Unknown" when the report could not be read. Holds back now
+  not run, and "Not known" when the report names fewer rules than it counts or could
+  not be read; the block then says that the read failed. Holds back now
   counts the repositories of CON-0008 whose entry names the rule among its
   non-passing members, which includes an unverified pass. The table is sorted
   by Holds back now, most first, and can be sorted under REQ-0018.
@@ -127,7 +115,7 @@ description: >-
   version". Digests under different schemes are not compared, and a field one
   registration lacks is not reported as a change. The block states when both
   versions were registered and from which commit, linked under DEC-0011. The
-  address fragment changes-since opens it. Required by, Who lags and the
+  address fragment changes-since opens it. Required by, Repositories and the
   repository page (REQ-0048) link a version that is too old and an upcoming
   minimum to it, with the version in use and the version needed, where both
   are registered; Required by takes the most used version older than the
@@ -135,19 +123,28 @@ description: >-
 
 
   Repositories lists every current binding of CON-0008, whichever version is
-  selected: the repository reference of REQ-0017, the version in use as "Uses
-  2.1" (with Unregistered for a version that is not registered), "Passed in
+  selected, and every repository that has not adopted the Rule Set although a
+  requirement in force asks for it: the repository reference of REQ-0017, the
+  version in use (with Unregistered for a version that is not registered) or
+  None, "Passed in
   full" or "Not passed in full" with each non-passing rule, its status and a
   link labeled "Name · version" to the registered rule version, and the latest
   CI run of the repository from CON-0014 as a link to its attestation with
   its age, or "Not in your repository list". A passing member that is
   unverified (why:DEC-0055) also carries the Unverified label of REQ-0024 with
-  its reason, unregistered or mismatch. The list holds its complete data set:
+  its reason, unregistered or mismatch. A repository without the Rule Set reads
+  "Not adopted". The list holds its complete data set:
   it sorts on every column with the order in the address (sort and dir,
   REQ-0018), by default the repositories that did not pass in full first, and
   offers the shared filter bar of REQ-0036 with a repository search and the
   version in use (bound) and Passed in full or Not passed in full (passed) as
-  filter keys. Filters narrow this list only.
+  filter keys. While a requirement is in force, who lags behind it is a filter
+  of this list (lags): two links show all repositories or the lagging ones,
+  each with its number. Lagging are the repositories of CON-0014 with the
+  assignment filter of each requirement in force and the outcomes outdated and
+  missing. A version that is too old says "too old", or "needs 2.0 or newer"
+  when the requirements in force need different versions. Filters narrow this
+  list only.
 
 
   Met over time reads the compliance report of CON-0024 with the Rule Set scope
@@ -172,11 +169,7 @@ description: >-
   versions apart and the rest summed as Older versions. No version is drawn in
   a status token: the newest in the neutral tone and solid, the second newest
   in the Rule Set token and hatched, Older versions in the muted text token
-  and dotted, so that the pattern tells them apart where the tokens do not. A
-  muted sentence states the limit of the report: a repository counts for a
-  version on every day from the first to the last CI run that bound it, so one
-  that stopped and later resumed a version counts throughout, and one that
-  moved counts for both versions on that day. Without a version in the period
+  and dotted, so that the pattern tells them apart where the tokens do not. Without a version in the period
   one sentence says that no visible repository used the Rule Set then. A
   failed read offers a retry.
 
@@ -189,6 +182,15 @@ description: >-
   its execution points, uses the presentation of the knowledge on the rule
   detail. Missing or unfamiliar knowledge fields do not prevent the page from
   rendering.
+
+
+  One closed disclosure "How is this counted?" ends the page and links the
+  glossary. It says what the shares, Blocked most by, Failed and Holds back now
+  count, that a repository held by several rules is listed under each, and the
+  limit of CON-0036: a repository counts for a version on every day from the
+  first to the last CI run that bound it, so one that stopped and later resumed
+  a version counts throughout, and one that moved counts for both versions on
+  that day.
 rationale: >-
   A Rule Set author sees how widely the set is adopted, in which version, and
   who lags behind (P3-W01, P3-W02, P3-W03); a governance owner sees which

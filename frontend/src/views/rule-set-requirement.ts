@@ -14,7 +14,6 @@ import { dateMarkup, distanceOf } from '../components/pb-date'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-widget'
 import '../components/pb-data-table'
-import { repositoryReference } from '../components/repository-reference'
 import type { ReadState } from '../keyed-read'
 import { counted } from '../line-breaks'
 import { scoped } from '../scope'
@@ -196,7 +195,7 @@ export function versionStance(
   requirements: ReadState<SetRequirement[]>,
 ) {
   if (requirements.kind !== 'loaded') {
-    return requirements.kind === 'failed' ? 'Unknown' : 'Loading…'
+    return requirements.kind === 'failed' ? 'Not known' : 'Loading…'
   }
   const minimum = minimumOf(inForceOf(requirements.value))
   if (minimum === undefined) {
@@ -218,16 +217,26 @@ export function notAdopted(requirements: ReadState<SetRequirement[]>) {
 export const shareOf = (count: number, total: number) =>
   total > 0 ? percent(count / total) : 'No repository'
 
+export type LagOutcome = 'outdated' | 'missing'
+
+/** The two ways to lag behind a requirement in force, in the terms of the target vocabulary. */
+export const lagLabels: Record<LagOutcome, string> = {
+  outdated: 'Version too old',
+  missing: 'Not adopted',
+}
+
+/** Whether a requirement in force can be lagged behind. */
+export const isRequired = (requirements: ReadState<SetRequirement[]>) =>
+  requirements.kind === 'loaded' && inForceOf(requirements.value).length > 0
+
 /** A repository that is behind: its version is too old or it has not adopted the Rule Set. */
 export interface Lagging {
   repository: string
-  outcome: 'outdated' | 'missing'
+  outcome: LagOutcome
   /** The version its latest CI run uses, for a version that is too old. */
   uses: string | undefined
   needs: string
 }
-
-const lagLimit = 10
 
 function lagOrder(a: Lagging, b: Lagging) {
   if (a.outcome !== b.outcome) {
@@ -278,96 +287,6 @@ export async function readLagging(
   return [...lagging.values()].sort(lagOrder)
 }
 
-function reasonOf({ outcome, uses, needs: version }: Lagging) {
-  if (outcome === 'missing') {
-    return 'Not adopted'
-  }
-  return uses
-    ? `Uses ${uses}, needs ${version}\u00a0or newer`
-    : `Uses a version that is too old, needs ${version}\u00a0or newer`
-}
-
-const lagColumns: DataTableColumn[] = [
-  {
-    key: 'repository',
-    label: 'Repository',
-    share: 50,
-    overflow: 'wrap',
-    holds: 'repository',
-  },
-  { key: 'reason', label: 'Reason', share: 50, overflow: 'wrap' },
-]
-
-const needsText = ({ stage }: InForce) =>
-  `needs ${stage.minimum_version}\u00a0or newer`
-
-function lagLinks(inForce: readonly InForce[]) {
-  return inForce.map(
-    (requirement) =>
-      html`<li>${policyRepository(requirement.policy)}, ${needsText(requirement)}:
-        ${outcomeCount(requirement, 'outdated', 'with a version too old')} ·
-        ${outcomeCount(requirement, 'missing', 'not adopted')}</li>`,
-  )
-}
-
-function lagReason(
-  entry: Lagging,
-  set: RuleIdentity | undefined,
-  registered: Registered,
-) {
-  const changes = set
-    ? changesPath(set, registered.versions, entry.uses, entry.needs)
-    : undefined
-  return changes
-    ? html`<a data-route href=${scoped(changes)}>${reasonOf(entry)}</a>`
-    : reasonOf(entry)
-}
-
-/** Who lags: the repositories behind a requirement in force, absent for a Rule Set that is not required. */
-export function lagBlock(
-  requirements: ReadState<SetRequirement[]>,
-  lagging: ReadState<Lagging[]>,
-  registered: Registered,
-) {
-  if (requirements.kind !== 'loaded') {
-    return nothing
-  }
-  const inForce = inForceOf(requirements.value)
-  if (inForce.length === 0) {
-    return nothing
-  }
-  let body: TemplateResult
-  if (lagging.kind === 'loaded') {
-    const rows: DataTableRow[] = lagging.value
-      .slice(0, lagLimit)
-      .map((entry) => ({
-        key: entry.repository,
-        cells: [
-          repositoryReference(entry.repository),
-          lagReason(entry, inForce[0]?.assignment.set, registered),
-        ],
-      }))
-    body =
-      rows.length > 0
-        ? html`<pb-data-table label="Who lags" hide-caption name="rule-set-lagging"
-            .columns=${lagColumns} .rows=${rows} row-header-column="0"></pb-data-table>
-          <p class="muted">The repositories whose version is too old come first, the
-            oldest version first, then those that have not adopted it. Since when
-            each one lags is not shown: no read serves that date for a Rule Set.</p>`
-        : html`<p>No repository of which it is required is behind.</p>`
-  } else {
-    body = html`<p class="muted">${
-      lagging.kind === 'failed'
-        ? 'The repositories that are behind could not be read.'
-        : 'Loading…'
-    }</p>`
-  }
-  return html`<pb-widget id="lagging" heading="Who lags">
-    ${body}
-    <ul class="lists">${lagLinks(inForce)}</ul>
-  </pb-widget>`
-}
-
 const requiredByColumns: DataTableColumn[] = [
   { key: 'requirement', label: 'Requirement', share: 20, overflow: 'wrap' },
   {
@@ -377,9 +296,9 @@ const requiredByColumns: DataTableColumn[] = [
     overflow: 'wrap',
     holds: 'date',
   },
-  { key: 'policy', label: 'Policy', share: 20, overflow: 'wrap' },
-  { key: 'applies-to', label: 'Applies to', share: 20, overflow: 'wrap' },
-  { key: 'readiness', label: 'Readiness', share: 18, overflow: 'wrap' },
+  { key: 'policy', label: 'Policy', share: 14, overflow: 'wrap' },
+  { key: 'applies-to', label: 'Applies to', share: 14, overflow: 'wrap' },
+  { key: 'readiness', label: 'Readiness', share: 30, overflow: 'wrap' },
 ]
 
 /** The policy as its shortened repository, leading to the policies page of its organization, with the full path in a popup. */
@@ -420,7 +339,12 @@ function requiredByRows(
         html`required since ${dateMarkup(assignment.stage.date)}`,
         policyCell(requirement),
         appliesTo(requirement),
-        'In force',
+        html`In force${(['outdated', 'missing'] as const)
+          .filter((outcome) => (assignment.outcomes?.[outcome] ?? 0) > 0)
+          .map(
+            (outcome) =>
+              html`, ${outcomeCount(requirement, outcome, lagLabels[outcome].toLowerCase())}`,
+          )}`,
       ],
     })
   }

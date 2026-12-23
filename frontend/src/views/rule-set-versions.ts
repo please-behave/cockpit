@@ -86,11 +86,7 @@ function versionsContent(report: RuleSetVersionsReport, usingToday: number) {
             .series=${versionSeries(newestFirst)}
             .valueLabel=${'Repositories'}></pb-time-series>`
         : nothing
-    }
-    <p class="muted">A repository counts for a version on every day from the
-      first to the last CI run that bound it, so one that stopped and later
-      resumed a version counts throughout, and one that moved counts for both
-      versions on that day.</p>`
+    }`
 }
 
 /** Versions in use: the repositories per version and day of the page's period. */

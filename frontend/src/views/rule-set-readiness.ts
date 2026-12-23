@@ -7,9 +7,9 @@ import {
 import { dateMarkup } from '../components/pb-date'
 import '../components/pb-widget'
 import { repositoryReference } from '../components/repository-reference'
-import { showAll } from '../components/show-all'
 import type { ReadState } from '../keyed-read'
 import { wrappingVersionedMarkup } from '../line-breaks'
+import type { OpenLists } from '../open-lists'
 import { compareText } from '../repository-health'
 import { scoped } from '../scope'
 import { compareVersions } from '../version-order'
@@ -19,9 +19,6 @@ import { rulePath } from './router'
 
 /** The fragment under which the block is linked. */
 export const notReadyFragment = 'who-is-not-ready'
-
-/** Each group shows at most this many repositories before "Show all N". */
-const shownRepositories = 10
 
 type Announced = SetRequirement & {
   next: NonNullable<SetRequirement['assignment']['next']>
@@ -69,7 +66,8 @@ export function readStages(
 
 interface Holder {
   repository: string
-  sentence: string
+  /** The version its latest CI run uses; absent where it uses none. */
+  uses: string | undefined
 }
 
 interface Group {
@@ -83,35 +81,22 @@ interface Group {
 function reasonsOf(
   bindings: readonly RuleSetCompliance[],
   minimum: string,
-): { key: string; name: string; rule?: NonPassingMember; sentence: string }[] {
+): { key: string; name: string; rule?: NonPassingMember; uses?: string }[] {
   const enough = bindings.filter(
     ({ version }) => compareVersions(version, minimum) >= 0,
   )
   if (enough.some(({ registered, complete }) => registered && complete)) {
     return []
   }
-  const needs = `needs ${minimum}\u00a0or newer`
   const newest = bindings
     .map(({ version }) => version)
     .sort(compareVersions)
     .at(-1)
   if (newest === undefined) {
-    return [
-      {
-        key: 'missing',
-        name: 'Not adopted',
-        sentence: `Not adopted, ${needs}`,
-      },
-    ]
+    return [{ key: 'missing', name: 'Not adopted' }]
   }
   if (enough.length === 0) {
-    return [
-      {
-        key: 'outdated',
-        name: 'Version too old',
-        sentence: `Uses ${newest}, ${needs}`,
-      },
-    ]
+    return [{ key: 'outdated', name: 'Version too old', uses: newest }]
   }
   const known = enough
     .filter((binding) => binding.registered)
@@ -121,7 +106,7 @@ function reasonsOf(
       {
         key: 'unregistered',
         name: 'Version not registered',
-        sentence: `Uses ${newest}, which is not registered`,
+        uses: newest,
       },
     ]
   }
@@ -129,7 +114,7 @@ function reasonsOf(
     key: JSON.stringify([rule.source, rule.path, rule.id, rule.version]),
     name: `Held by ${rule.id} · ${rule.version}`,
     rule,
-    sentence: `Uses ${known.version}, held by ${rule.id} · ${rule.version}`,
+    uses: known.version,
   }))
 }
 
@@ -146,12 +131,12 @@ function groupsOf(
       (binding) =>
         binding.repository.toLowerCase() === repository.toLowerCase(),
     )
-    for (const { sentence, ...reason } of reasonsOf(own, minimum)) {
+    for (const { uses, ...reason } of reasonsOf(own, minimum)) {
       held.add(repository)
       const group = groups.get(reason.key) ?? { ...reason, holders: [] }
       // A rule can block with several results; the repository is listed under it once.
       if (!group.holders.some((holder) => holder.repository === repository)) {
-        group.holders.push({ repository, sentence })
+        group.holders.push({ repository, uses })
       }
       groups.set(reason.key, group)
     }
@@ -165,21 +150,28 @@ function groupsOf(
   }
 }
 
-function groupMarkup({ name, rule, holders }: Group) {
+/** A reason with its repositories in rows beside it; a version all of them use is stated once. */
+function groupMarkup(
+  { name, rule, holders }: Group,
+  list: string,
+  open: OpenLists,
+) {
+  const [first] = holders
+  const shared =
+    holders.length > 1 && holders.every(({ uses }) => uses === first?.uses)
   const heading = rule
     ? html`Held by <a data-route href=${scoped(rulePath(rule, rule.version))}>${wrappingVersionedMarkup(rule.id, rule.version)}</a>`
     : name
   return html`<div class="hold">
-    <h4>${heading} <span class="muted">${holders.length}</span></h4>
-    ${showAll(
-      holders
-        .toSorted((a, b) => compareText(a.repository, b.repository))
-        .map(
-          ({ repository, sentence }) =>
-            html`${repositoryReference(repository)} <span class="muted">${sentence}</span>`,
-        ),
-      shownRepositories,
-    )}
+    <h4>${heading} <span class="muted">${holders.length}${shared && first?.uses ? ` · all use ${first.uses}` : nothing}</span></h4>
+    <ul>${holders
+      .toSorted((a, b) => compareText(a.repository, b.repository))
+      .slice(0, open.rowsOf(list))
+      .map(
+        ({ repository, uses }) =>
+          html`<li>${repositoryReference(repository)}${uses && !shared ? html` <span class="muted">uses ${uses}</span>` : nothing}</li>`,
+      )}</ul>
+    ${open.button(list, holders.length, 'repositories')}
   </div>`
 }
 
@@ -187,6 +179,7 @@ function stageMarkup(
   { requirement, repositories }: Stage,
   bindings: readonly RuleSetCompliance[],
   several: boolean,
+  open: OpenLists,
 ) {
   const { next, policy } = requirement
   const { notReady, groups } = groupsOf(
@@ -204,7 +197,7 @@ function stageMarkup(
         ? html`<p class="muted out-of-date">The list may be out of date: it does not add up to these numbers.</p>`
         : nothing
     }
-    ${groups.length > 0 ? html`<div class="holds">${groups.map(groupMarkup)}</div>` : nothing}
+    ${groups.length > 0 ? html`<div class="holds">${groups.map((group, index) => groupMarkup(group, `not-ready-${next.date}-${index}`, open))}</div>` : nothing}
   </section>`
 }
 
@@ -213,6 +206,7 @@ export function notReadyBlock(
   requirements: ReadState<SetRequirement[]>,
   stages: ReadState<Stage[]>,
   bindings: readonly RuleSetCompliance[],
+  open: OpenLists,
 ) {
   if (
     requirements.kind !== 'loaded' ||
@@ -230,8 +224,9 @@ export function notReadyBlock(
   return html`<pb-widget id=${notReadyFragment} heading="Who is not ready">
     ${
       stages.kind === 'loaded'
-        ? html`${stages.value.map((stage) => stageMarkup(stage, bindings, several))}
-          <p class="muted">A repository held by several rules is listed under each of them.</p>`
+        ? stages.value.map((stage) =>
+            stageMarkup(stage, bindings, several, open),
+          )
         : html`<p class="muted">${
             stages.kind === 'failed'
               ? 'The repositories of the announced stages could not be read.'
