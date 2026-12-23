@@ -974,7 +974,7 @@ test.each([
     '/overview?org=acme&mine=0',
     'pb-overview',
     '/statement?org=acme&mine=0',
-    'Export for a period',
+    'Statement for a period',
   ],
   [
     '/repositories/acme/return-navigation',

@@ -14,7 +14,6 @@ import {
   youngHistoryRepository,
   youngOwner,
 } from '../../../tools/preview/fixtures.mjs'
-import type { DataTable } from '../components/pb-data-table'
 import type { RankedBars } from '../components/pb-ranked-bars'
 import { meanRuns } from './local-check-numbers'
 import { LocalChecksView } from './local-checks'
@@ -114,7 +113,7 @@ test('says so when no commit was checked in the period', async () => {
 })
 
 // @verifies REQ-0074.
-test('starts both charts on the first recorded day and says how many repositories and rules are shown', async () => {
+test('starts both charts on the first recorded day ', async () => {
   const view = await mount('/local-checks?mine=0')
   const coverage = readOf<HookCoverageReport>('hook-coverage')
   const friction = readOf<HookFrictionReport>('hook-friction')
@@ -134,49 +133,31 @@ test('starts both charts on the first recorded day and says how many repositorie
     ).toBe(true)
     expect(data.recorded_since).not.toBeNull()
   }
-  expect(
-    text(section(view, 'unrun-repositories')!.querySelector('p.muted')),
-  ).toBe(`Shows 25 of ${coverage.by_repository.total} repositories.`)
-  expect(text(section(view, 'failing-rules')!.querySelector('p.muted'))).toBe(
-    `Shows 25 of ${friction.rules.total} rules.`,
-  )
   expect(section(view, 'reporters')).toBeNull()
 })
 
 // @verifies REQ-0074.
-test('draws the ten repositories with the highest share without local runs, each with its unit, and tables all', async () => {
+test('ranks the repositories by their share without local runs and the rules, saying how many there are', async () => {
   const view = await mount('/local-checks?mine=0')
   const coverage = readOf<HookCoverageReport>('hook-coverage')
-  const block = section(view, 'unrun-repositories')!
-  const ranking = block.querySelector<RankedBars>('pb-ranked-bars')!
-  await ranking.updateComplete
-  expect(ranking.heading).toBe(
-    'Which repositories had the highest share of commits without local runs?',
-  )
-  expect(ranking.valueHeading).toBe('Commits without local runs (%)')
-  const shown = Math.min(coverage.by_repository.entries.length, 25)
-  expect(ranking.items).toHaveLength(shown)
-  const numbers = [
-    ...ranking.shadowRoot!.querySelectorAll('svg text.label'),
-  ].filter((label) => label.hasAttribute('x'))
-  expect(numbers).toHaveLength(10)
-  for (const number of numbers) {
-    expect(number.textContent).toMatch(/^\d+(\.\d)?\u00a0%$/u)
+  const friction = readOf<HookFrictionReport>('hook-friction')
+  const ranking = async (id: string) => {
+    const bars = section(view, id)!.querySelector<RankedBars>('pb-ranked-bars')!
+    await bars.updateComplete
+    return bars
   }
-  expect(text(block.querySelector('.drawn'))).toBe(
-    `The 10 highest of ${shown} are drawn; all ${shown} are in the table.`,
+  const repositories = await ranking('unrun-repositories')
+  expect(repositories.unit).toBe('%')
+  expect(repositories.items).toHaveLength(
+    Math.min(coverage.by_repository.entries.length, 25),
   )
-  expect(
-    ranking.shadowRoot!.querySelector<DataTable>('pb-data-table')!.rows,
-  ).toHaveLength(shown)
-  const rules = section(view, 'failing-rules')!.querySelector<RankedBars>(
-    'pb-ranked-bars',
-  )!
-  await rules.updateComplete
-  expect(rules.limit).toBe(10)
-  expect(
-    rules.shadowRoot!.querySelector<DataTable>('pb-data-table')!.rows,
-  ).toHaveLength(rules.items.length)
+  expect(text(repositories.shadowRoot!.querySelector('button'))).toBe(
+    `25 of ${coverage.by_repository.total} repositories`,
+  )
+  const rules = await ranking('failing-rules')
+  expect(text(rules.shadowRoot!.querySelector('button'))).toBe(
+    `25 of ${friction.rules.total} rules`,
+  )
 })
 
 // @verifies REQ-0074.

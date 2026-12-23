@@ -72,37 +72,12 @@ export class TimeSeries extends ChartElement {
     forecastFrom: { type: String, attribute: 'forecast-from' },
     valueLabel: { type: String, attribute: 'value-label' },
     markers: { attribute: false },
-    fill: { type: Boolean, reflect: true },
-    plotBlock: { state: true },
   }
 
   static override styles = [
     ChartElement.styles,
     css`
       @layer components {
-        /* The drawing takes the height its column leaves, between a least and a most. */
-        :host([fill]),
-        :host([fill]) figure {
-          display: flex;
-          flex-direction: column;
-        }
-
-        :host([fill]) figure { flex: 1; }
-
-        .plot {
-          position: relative;
-          flex: 1 1 0;
-          min-block-size: 16rem;
-          max-block-size: 28rem;
-        }
-
-        .plot > svg {
-          position: absolute;
-          display: block;
-          overflow: visible;
-          font-size: var(--type-meta);
-        }
-
         .line {
           fill: none;
           stroke: var(--tone);
@@ -151,12 +126,6 @@ export class TimeSeries extends ChartElement {
   declare valueLabel: string
   /** Days that changed what is counted, drawn as numbered vertical marks and listed under the drawing. */
   declare markers: readonly DayMark[]
-  /** Grows the drawing with the height of its place instead of its fixed height. */
-  declare fill: boolean
-  /** The measured height of the growing drawing. */
-  declare plotBlock: number
-  private plotObserver?: ResizeObserver
-  private observedPlot: Element | null = null
 
   constructor() {
     super()
@@ -167,32 +136,6 @@ export class TimeSeries extends ChartElement {
     this.bars = false
     this.valueLabel = ''
     this.markers = []
-    this.fill = false
-    this.plotBlock = 0
-  }
-
-  override updated() {
-    const plot = this.renderRoot.querySelector('.plot')
-    if (plot === this.observedPlot || typeof ResizeObserver === 'undefined') {
-      return
-    }
-    this.observedPlot = plot
-    this.plotObserver?.disconnect()
-    this.plotObserver ??= new ResizeObserver(([entry]) => {
-      const height = Math.floor(entry?.contentRect.height ?? 0)
-      requestAnimationFrame(() => {
-        this.plotBlock = height
-      })
-    })
-    if (plot) {
-      this.plotObserver.observe(plot)
-    }
-  }
-
-  override disconnectedCallback() {
-    this.plotObserver?.disconnect()
-    this.observedPlot = null
-    super.disconnectedCallback()
   }
 
   private get days() {
@@ -253,11 +196,7 @@ export class TimeSeries extends ChartElement {
     const recorded = (index: number, day: number) =>
       series[index]?.values[day] != null
     const maximum = Math.max(0, ...layers.flat().map(([, upper]) => upper))
-    const measured = this.fill ? this.plotBlock : 0
-    // The value label and the day axis take their rows of the measured height.
-    let plotHeight = measured
-      ? Math.max(measured - rem * 4.5, rem * 8)
-      : rem * 12
+    const plotHeight = rem * 12
     const marked = this.marked
     const valueTicks = valueScale(maximum, [1, 0]).ticks(4)
     const labelWidth =
@@ -280,9 +219,6 @@ export class TimeSeries extends ChartElement {
     const numberRows = Math.max(0, ...numbers.map(({ row }) => row + 1))
     // The numbers of the marked days take rows of their own between the value label and the plot.
     const top = rem * 1.5 + numberRows * rem * 1.25
-    if (measured) {
-      plotHeight -= numberRows * rem * 1.25
-    }
     const bottom = top + plotHeight
     const y = valueScale(maximum, [bottom, top])
     const ticks = dayTicks(this.start, this.end, tickCount(right - left, rem))
@@ -351,9 +287,7 @@ export class TimeSeries extends ChartElement {
       <line class="axis" x1=${left} x2=${right} y1=${bottom} y2=${bottom}></line>
       <text x=${right} y=${bottom + rem * 2.4} text-anchor="end">Day (UTC)</text>
     </svg>`
-    return html`${legend(this.legendEntries())}${
-      this.fill ? html`<div class="plot">${drawing}</div>` : drawing
-    }${
+    return html`${legend(this.legendEntries())}${drawing}${
       marked.length > 0
         ? html`<ol class="marks">${marked.map(
             ({ date, labels }, index) =>

@@ -505,13 +505,6 @@ test('reads the overview and its reports for the members of the class', async ()
       expect(url.searchParams.get('owner')).toBe(reportOwner.owner)
     }
   })
-  await vi.waitFor(() =>
-    expect(
-      view(app, 'pb-overview')
-        .querySelector('pb-data-table[name="overview-classes"]')
-        ?.shadowRoot?.querySelector('strong')?.textContent,
-    ).toBe(chosenClass.id),
-  )
   expect(
     view(app, 'pb-overview').querySelector('a.export')!.getAttribute('href'),
   ).toContain(new URLSearchParams({ class: chosen }).toString())

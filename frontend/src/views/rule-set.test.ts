@@ -892,7 +892,6 @@ test('draws how the requirement was met from the first recorded day with the day
   const chart = section().querySelector<TimeSeries>('pb-time-series')!
   expect(chart.start).toBe(daysAgo(29))
   expect(section().textContent).not.toContain('not recorded as a history')
-  expect(section().textContent).toContain('History starts')
   await vi.waitFor(() =>
     expect(chart.markers).toEqual([
       {

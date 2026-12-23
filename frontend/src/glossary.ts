@@ -36,7 +36,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'State',
     meaning:
-      'The one state of a repository, used in every count, list and history: In order, To fix, Not checked or Exempt. It follows from the requirements and the latest CI run.',
+      'The one state of a repository, used in every count, list and history: In order, To fix, Not checked or Exempt. It follows from the requirements and the latest CI run. A day in a history shows the state at its end in UTC; repositories without history on that day and ignored repositories are not drawn.',
   },
   {
     term: 'In order',
@@ -107,7 +107,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Class',
     meaning:
-      "The group of repositories a requirement of a policy applies to. It follows from the policy and from the repository's properties on the code host, where an administrator of the organization changes them.",
+      "The group of repositories a requirement of a policy applies to. It belongs to the organization that binds the policy and is listed on its Policies page. It follows from the policy and from the repository's properties on the code host, where an administrator of the organization changes them.",
   },
   {
     term: 'Policy state',
@@ -125,7 +125,7 @@ export const glossary: readonly GlossaryEntry[] = [
     term: 'Upcoming requirement',
     product: 'announced stage',
     meaning:
-      'A version of a Rule Set that becomes mandatory on a date, shown as "required from" that date.',
+      'A version of a Rule Set that becomes mandatory on a date, shown as "required from" that date. Coming up on the Overview counts each repository with its next change only, so later dates can grow.',
   },
   {
     term: 'Ready',

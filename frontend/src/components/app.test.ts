@@ -97,7 +97,7 @@ test('pb-app renders its content in the application shell', async () => {
   expect(footer.querySelector('span')?.textContent).toBe(
     '© 2026 Christian Pflugradt',
   )
-  const [glossaryLink, movedLink, guide, project] = footer.querySelectorAll('a')
+  const [glossaryLink, guide, project] = footer.querySelectorAll('a')
   expect(guide!.textContent).toBe('Setup guide')
   expect(guide!.getAttribute('href')).toBe(setupGuideUrl)
   expect(guide!.getAttribute('target')).toBe('_blank')
@@ -108,8 +108,6 @@ test('pb-app renders its content in the application shell', async () => {
     new URL(glossaryLink!.getAttribute('href')!, location.origin).pathname,
   ).toBe('/glossary')
   expect(glossaryLink!.hasAttribute('data-route')).toBe(true)
-  expect(movedLink!.textContent).toBe('Where things moved')
-  expect(new URL(movedLink!.href).pathname).toBe('/moved')
   expect(project!.textContent).toBe('Please Behave')
   expect(project!.getAttribute('href')).toBe('https://github.com/please-behave')
   expect(project!.getAttribute('target')).toBe('_blank')

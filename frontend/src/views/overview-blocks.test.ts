@@ -25,8 +25,9 @@ import type { StatusPill } from '../components/pb-status-pill'
 import type { TimeSeries } from '../components/pb-time-series'
 import type { DayState, StateChangesReport } from '../api/report-types'
 import type { ReadState } from '../keyed-read'
+import { OpenLists } from '../open-lists'
 import { repositoryState, stateCounts } from '../repository-state'
-import { classValue, organizationOf } from '../scope'
+import { organizationOf } from '../scope'
 import {
   changesSection,
   organizationsSection,
@@ -161,6 +162,7 @@ function changes(
     changesSection(state, () => {}, names, exemptions, {
       days: 7,
       choose: () => {},
+      open: new OpenLists({ requestUpdate: () => {} }),
     }),
     container,
   )
@@ -198,7 +200,7 @@ const lists = (container: Element) =>
     heading: text(list.querySelector('h3')),
     count: (list.querySelector('pb-section') as Section).count,
     names: [...list.querySelectorAll('li')].map(text),
-    rest: text(list.querySelector('p')),
+    rest: text(list.querySelector('p:not(.see-all)')),
   }))
 
 // @verifies REQ-0019.
@@ -238,7 +240,7 @@ test('names the repositories that changed their state in one list each, at most 
       heading: 'New repositories',
       count: 2,
       names: ['acme/to_fix-from-none-0', 'acme/not_checked-from-none-0'],
-      rest: '1 To fix, 1 Not checked',
+      rest: undefined,
     },
     {
       heading: 'No longer ignored',
@@ -252,17 +254,17 @@ test('names the repositories that changed their state in one list each, at most 
   const links = container.querySelectorAll<HTMLAnchorElement>(
     '.change-list:first-child a',
   )
-  expect(links).toHaveLength(7)
+  expect(links).toHaveLength(5)
   expect(links[0]?.getAttribute('href')).toBe(
     '/repositories/acme/to_fix-from-in_order-0',
   )
-  expect(text(container)).not.toMatch(/\d requirements?|\d repositor/u)
+  expect(text(container)).not.toMatch(/\d requirements?/u)
 })
 
 // @verifies REQ-0019.
 test('says so when no repository changed, and that the names could not be read', () => {
   const unchanged = changes(statesMoving)
-  expect(unchanged.querySelector('.change-lists')).toBeNull()
+  expect(unchanged.querySelector('.changes')).toBeNull()
   expect(text(unchanged)).toMatch(/No repository changed its state since \.$/u)
   expect(unchanged.querySelector<CalendarDate>('pb-date')).toMatchObject({
     value: daysBefore(7),
@@ -271,7 +273,7 @@ test('says so when no repository changed, and that the names could not be read',
   document.body.replaceChildren()
 
   const failed = changes(statesMoving, { kind: 'failed' })
-  expect(failed.querySelector('.change-lists')).toBeNull()
+  expect(failed.querySelector('.changes')).toBeNull()
   expect(text(failed)).not.toContain('No repository changed')
   expect(text(failed)).toContain(
     'The repositories behind the changes could not be read.',
@@ -358,19 +360,43 @@ test('names what was decided: repositories ignored or not any more, waivers adde
 })
 
 // @verifies REQ-0019.
-test('names five waivers and opens the others in place', () => {
-  const exemptions = Array.from({ length: 6 }, (_, index) =>
-    waived(`w-${index}`, 1, null),
+test('names five waivers and opens the others in place', async () => {
+  vi.mocked(report).mockImplementation(async (kind, query) =>
+    kind === 'exemptions'
+      ? {
+          repositories: 20,
+          exemptions: Array.from({ length: 6 }, (_, index) =>
+            waived(`w-${index}`, 1, null),
+          ),
+        }
+      : (fixtureReport(kind, query) as never),
   )
-  const container = changes(statesMoving, undefined, {
+  const view = await mount('/overview?mine=0')
+  const added = () => {
+    const [button] = [
+      ...section(view, 'changes')!.querySelectorAll('#all-waiver-added'),
+    ] as HTMLButtonElement[]
+    return button && { button, row: button.closest('.change-list')! }
+  }
+  await vi.waitFor(() => expect(added()).toBeDefined())
+  expect(added()!.row.querySelectorAll('li')).toHaveLength(5)
+  expect(text(added()!.button)).toBe('All 6 repositories')
+  added()!.button.click()
+  await view.updateComplete
+  expect(added()!.row.querySelectorAll('li')).toHaveLength(6)
+})
+
+// @verifies REQ-0019.
+test('counts the states of new repositories only where not all of them are named', () => {
+  const container = changes(statesMoving, {
     kind: 'loaded',
-    value: { repositories: 20, exemptions },
+    value: moved([null, 'to_fix', 2], [null, 'in_order', 5]),
   })
-  expect(container.querySelectorAll('.change-list > ul a')).toHaveLength(5)
-  expect(text(container.querySelector('.change-list summary'))).toBe(
-    'Show all 6',
-  )
-  expect(container.querySelectorAll('.change-list details a')).toHaveLength(1)
+  expect(lists(container)[0]).toMatchObject({
+    heading: 'New repositories',
+    count: 7,
+    rest: '5 In order, 2 To fix',
+  })
 })
 
 // @verifies REQ-0019.
@@ -400,7 +426,7 @@ test('compares with the first recorded day while the history is younger than the
 // @verifies REQ-0019.
 test('names the day changes appear from while only today is recorded', () => {
   const container = changes(loaded({ notMet: 1 }, { notMet: 2 }, today()))
-  expect(container.querySelector('.change-lists')).toBeNull()
+  expect(container.querySelector('.changes')).toBeNull()
   expect(text(container)).toMatch(/^Changes appear from/u)
 })
 
@@ -484,7 +510,6 @@ async function cards(view: OverviewView) {
           ?.querySelector('svg')
           ?.getAttribute('aria-label'),
         change: text(card.querySelector('.change')),
-        date: card.querySelector<CalendarDate>('.change pb-date')?.value,
       }
     }),
   )
@@ -520,7 +545,7 @@ test.each([
       stateFields.map(([label]) => label),
     )
     for (const [index, [label, field]] of stateFields.entries()) {
-      const { number, name, change, date } = shown[index]!
+      const { number, name, change } = shown[index]!
       expect(number).toBe(now[field])
       const values = data.days.slice(-30).map((entry) => entry.states![field])
       const unchanged = new Set(values).size === 1
@@ -535,10 +560,9 @@ test.each([
       const difference = now[field] - before[field]
       expect(change).toBe(
         difference === 0
-          ? 'unchanged since'
-          : `${Math.abs(difference)} ${difference > 0 ? 'more' : 'fewer'} than on`,
+          ? 'unchanged since a week ago'
+          : `${Math.abs(difference)} ${difference > 0 ? 'more' : 'fewer'} than a week ago`,
       )
-      expect(date).toBe(daysBefore(7))
     }
   },
 )
@@ -718,10 +742,9 @@ async function rowsOf(table: DataTable) {
 }
 
 // @verifies REQ-0019.
-test('lists every organization of the scope with its states linked to its list, and no classes', async () => {
+test('lists every organization of the scope with its states linked to its list', async () => {
   const view = await mount('/overview?mine=0')
   const organizations = section(view, 'organizations')!
-  expect(section(view, 'classes')).toBeNull()
   const table = organizations.querySelector<DataTable>('pb-data-table')!
   const judged = overview.repositories.filter((entry) => repositoryState(entry))
   const names = [...new Set(judged.map((entry) => organizationOf(entry)))]
@@ -918,79 +941,43 @@ test('links each organization to its Policies page, once per host', async () => 
 })
 
 // @verifies REQ-0019.
-test('lists the classes of one organization with their members, empty classes and unknown properties, and no organizations', async () => {
-  const view = await mount('/overview?org=acme&mine=0')
-  expect(section(view, 'organizations')).toBeNull()
-  await vi.waitFor(() =>
-    expect(
-      section(view, 'classes')!.querySelector('pb-data-table'),
-    ).not.toBeNull(),
-  )
-  const [policy] = summaryOf(reportOwner).policies
-  const rows = await rowsOf(
-    section(view, 'classes')!.querySelector<DataTable>('pb-data-table')!,
-  )
-  expect(rows).toHaveLength(policy!.classes.length)
-  for (const entry of policy!.classes) {
-    const row = rows.find(
-      (candidate) => text(candidate.querySelector('th')) === entry.id,
-    )!
-    const members = row.querySelectorAll('td')[2]!
-    const link = members.querySelector('a')
-    if (entry.members === 0) {
-      expect(link).toBeNull()
-      expect(text(members)).toBe('0')
-    } else {
-      const href = new URL(link!.getAttribute('href')!, location.origin)
-      expect(href.pathname).toBe('/repositories')
-      expect(href.searchParams.get('class')).toBe(classValue(policy!, entry.id))
-      expect(href.searchParams.get('org')).toBe('acme')
-    }
-    expect(text(row.querySelectorAll('td')[3])).toBe(
-      entry.unknown === undefined
-        ? ''
-        : `${entry.unknown} ${entry.unknown === 1 ? 'repository' : 'repositories'}`,
-    )
-  }
-})
-
-// @verifies REQ-0019.
-test('says that classes belong to an organization and that an organization binds no policy', async () => {
-  const one = overview.repositories.filter(
-    (entry) => organizationOf(entry) === reportOwner.owner,
-  )
-  vi.mocked(repositoryOverview).mockResolvedValue({
-    ...overview,
-    repositories: one,
-  })
-  const view = await mount('/overview?mine=0')
-  expect(text(section(view, 'classes'))).toBe(
-    'Classes belong to an organization: choose one to see its classes.',
-  )
-  document.body.replaceChildren()
-
-  vi.mocked(policySummary).mockResolvedValue({ policies: [] })
-  const unbound = await mount('/overview?org=acme&mine=0')
-  await vi.waitFor(() =>
-    expect(text(section(unbound, 'classes'))).toBe(
-      'This organization binds no policy.',
+test.each([
+  [
+    'an organization is chosen',
+    '/overview?org=acme&mine=0',
+    overview.repositories,
+  ],
+  [
+    'only one is visible',
+    '/overview?mine=0',
+    overview.repositories.filter(
+      (entry) => organizationOf(entry) === reportOwner.owner,
     ),
-  )
-})
+  ],
+])(
+  'shows no table of organizations when %s',
+  async (_case, address, repositories) => {
+    vi.mocked(repositoryOverview).mockResolvedValue({
+      ...overview,
+      repositories,
+    })
+    expect(section(await mount(address), 'organizations')).toBeNull()
+  },
+)
 
 // @verifies REQ-0019.
 test('states the share of checked commits with local runs and links the local checks', async () => {
   const view = await mount('/overview?org=acme&mine=0')
   await vi.waitFor(() =>
     expect(
-      section(view, 'local-checks')!.querySelector('p:not([role])'),
+      section(view, 'local-checks')!.querySelector('pb-share-bar'),
     ).not.toBeNull(),
   )
   const query = new URLSearchParams(
     vi.mocked(report).mock.calls.find(([kind]) => kind === 'hook-coverage')![1],
   )
   const data = fixtureReport('hook-coverage', query) as HookCoverageReport
-  expect(text(section(view, 'local-checks')!.querySelector('p'))).toBe(
+  expect(text(section(view, 'local-checks'))).toBe(
     `${Math.round(data.share! * 100)} % of the ${data.commits.toLocaleString('en')} commits checked in the last 30 days had local runs before the push.`,
   )
   const link = section(view, 'local-checks')!
@@ -1014,7 +1001,7 @@ test('states the share of checked commits with local runs and links the local ch
   )
   const empty = await mount('/overview?mine=0')
   await vi.waitFor(() =>
-    expect(text(section(empty, 'local-checks')!.querySelector('p'))).toBe(
+    expect(text(section(empty, 'local-checks'))).toBe(
       'No commit was checked in the last 30 days.',
     ),
   )
@@ -1022,7 +1009,6 @@ test('states the share of checked commits with local runs and links the local ch
 
 // @verifies REQ-0019.
 test('fails each block on its own', async () => {
-  vi.mocked(policySummary).mockRejectedValue(new Error('unavailable'))
   vi.mocked(report).mockImplementation(async (kind, query) => {
     if (kind === 'hook-coverage') {
       throw new Error('unavailable')
@@ -1030,11 +1016,6 @@ test('fails each block on its own', async () => {
     return fixtureReport(kind, query) as never
   })
   const view = await mount('/overview?org=acme&mine=0')
-  await vi.waitFor(() =>
-    expect(
-      section(view, 'classes')!.querySelector('pb-error-state'),
-    ).not.toBeNull(),
-  )
   await vi.waitFor(() =>
     expect(
       section(view, 'local-checks')!.querySelector('pb-error-state'),
@@ -1064,7 +1045,7 @@ test('ranks the unmet Rule Sets and links each number to exactly those repositor
     expect(
       read.filter((entry) => unmetSetKeys(entry).includes(unmet)),
     ).toHaveLength(item.value)
-    expect(item.note).toMatch(/^\d+ /u)
+    expect(item.note).toMatch(/^\d+\s/u)
     expect(item.href).toContain('/rule-sets/detail?')
   }
 })

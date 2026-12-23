@@ -222,7 +222,7 @@ export interface RankedItem {
   value: number
   /** The page behind the number, such as the list of what it counts. */
   valueHref?: string
-  /** A muted line below the bar. */
+  /** What the number is made of, in a column of its own. */
   note?: string
   /** Only for a bar that carries an outcome; the other bars share the neutral token. */
   tone?: ChartTone

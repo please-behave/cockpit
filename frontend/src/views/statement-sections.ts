@@ -145,7 +145,7 @@ export function developmentContent(
     { report, ...period },
     'requirements',
     html`<p>No repository you can see belongs to this scope.</p>`,
-    markers,
+    { markers, inDocument: true },
   )
 }
 

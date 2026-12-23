@@ -62,6 +62,17 @@ export function columnWidths<Row extends DataTableRow>(
   )
 }
 
+/** The widths at which every text stays on one line, so that tiles with equally many rows are equally high. */
+export function lineWidths<Row extends DataTableRow>(
+  columns: readonly DataTableColumn<Row>[],
+  rows: readonly (readonly string[])[],
+): number[] {
+  return columnWidths(
+    columns.map((column) => ({ ...column, overflow: 'truncate' as const })),
+    rows,
+  )
+}
+
 /** The columns with shares that follow their widths, so that none is cut off while another has room. */
 export function fittedColumns<Row extends DataTableRow>(
   columns: readonly DataTableColumn<Row>[],
@@ -83,7 +94,8 @@ function fits(left: Tile, right: Tile) {
 
 /**
  * Whether two tiles of a section share a row, decided once from the data the page opened with: a
- * refresh must not move the tiles under the reader. A tile without records is `undefined`.
+ * refresh must not move the tiles under the reader. Only a tile that gained something to open leaves its
+ * neighbour. A tile without records is `undefined`.
  */
 export class TileArrangement {
   private readonly decided = new Map<string, boolean>()
@@ -92,7 +104,7 @@ export class TileArrangement {
     const both = left !== undefined && right !== undefined
     const shared = this.decided.get(key) ?? (both && fits(left, right))
     this.decided.set(key, shared)
-    return shared && both
+    return shared && both && !left.opens && !right.opens
   }
 }
 

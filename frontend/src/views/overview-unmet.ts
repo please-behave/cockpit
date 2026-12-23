@@ -1,19 +1,22 @@
-import { html, nothing } from 'lit'
+import { html } from 'lit'
 import type { PolicyOutcome, RepositoryOverviewEntry } from '../api/client'
 import type { RankedItem } from '../charts'
+import type { RankingHeadings } from '../components/pb-ranked-bars'
 import '../components/pb-ranked-bars'
 import '../components/pb-widget'
+import { counted } from '../line-breaks'
 import { setKey, unmetReasons } from '../unmet-sets'
 import { outcomeLabels } from './repository-history'
 import { repositoryListPath, ruleSetPath } from './router'
 
-/** The block draws at most this many Rule Sets; its table holds all of them. */
-const drawn = 5
-
 /** Every repository that is not ignored is in one of these states, so the list holds what was counted. */
 const listedStates = ['to-fix', 'not-checked', 'in-order'] as const
 
-const title = 'Which requirement do the most repositories not meet?'
+export const unmetHeadings: RankingHeadings = {
+  label: 'Rule Set',
+  value: 'Repositories',
+  note: 'Reason',
+}
 
 /** One item per required Rule Set that at least one repository does not meet today. */
 export function unmetItems(
@@ -44,17 +47,14 @@ export function unmetItems(
     valueHref: repositoryListPath({ s: listedStates, unmet: key }),
     note: [...outcomes]
       .sort(([, a], [, b]) => b - a)
-      .map(([outcome, total]) => `${total} ${outcomeLabels[outcome][0]}`)
-      .join(' · '),
+      .map(([outcome, total]) => counted(total, outcomeLabels[outcome][0]))
+      .join(', '),
   }))
 }
 
 export function mostNotMet(items: readonly RankedItem[]) {
-  if (items.length === 0) {
-    return nothing
-  }
-  return html`<pb-widget id="most-not-met" heading="Most often not met">
-    <pb-ranked-bars hide-heading .heading=${title} .items=${items}
-      label-heading="Rule Set" value-heading="Repositories" .limit=${drawn}></pb-ranked-bars>
+  return html`<pb-widget id="most-not-met" heading="Most often not met" fill>
+    <pb-ranked-bars heading="Which requirement do the most repositories not meet?" .items=${items}
+      .headings=${unmetHeadings} noun="Rule Sets"></pb-ranked-bars>
   </pb-widget>`
 }

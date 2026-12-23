@@ -64,6 +64,7 @@ import {
   tileRow,
   tileStyles,
 } from '../tile-layout'
+import { OpenLists } from '../open-lists'
 import { chosenDay, dayForm, dayFormStyles, pastDays } from './day-form'
 import { CockpitView } from './cockpit-view'
 import { addressedRepository } from './repository-address'
@@ -212,7 +213,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     older: { state: true },
     paging: { state: true },
     pagingError: { state: true },
-    opened: { state: true },
   }
 
   static override styles = [
@@ -301,8 +301,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   /** The log address of the latest CI run, read only where a rule in it did not pass. */
   private readonly ciLog = new KeyedRead<string | null>(this)
   private readonly arrangement = new TileArrangement()
-  /** The lists that show all of their rows. */
-  declare private opened: ReadonlySet<string>
+  private readonly lists = new OpenLists(this)
   /** The registered versions of the sets used in a version too old, for the links to their changes. */
   private readonly setVersions = new KeyedRead<SetVersions>(this)
   declare draft: MonitoringDraft | undefined
@@ -320,7 +319,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     this.saving = false
     this.paging = false
     this.pagingError = false
-    this.opened = new Set()
     this.period = defaultPeriod
     this.historyState = { kind: 'loading' }
   }
@@ -718,26 +716,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     return html`<pb-fact-strip id="basis" .items=${items}></pb-fact-strip>`
   }
 
-  /** The button that shows all rows of a list in place, or its first ones again. */
-  private allInPlace(list: string, count: number, label: string) {
-    if (count <= shownRows) {
-      return nothing
-    }
-    const open = this.opened.has(list)
-    return html`<p class="see-all"><button type="button" id=${`all-${list}`}
-      @click=${() => {
-        const opened = new Set(this.opened)
-        if (!opened.delete(list)) {
-          opened.add(list)
-        }
-        this.opened = opened
-      }}>${open ? `First ${shownRows} ${label}` : `All ${count} ${label}`}</button></p>`
-  }
-
-  private rowsOf(list: string) {
-    return this.opened.has(list) ? Number.POSITIVE_INFINITY : shownRows
-  }
-
   private requirements(data: RepositoryRecords) {
     const { policiesLink: link } = data
     if (nothingRequired(data.policy)) {
@@ -758,8 +736,8 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         versions: versions.kind === 'loaded' ? versions.value : undefined,
         ciLog: log.kind === 'loaded' ? log.value : undefined,
       },
-      this.rowsOf('upcoming'),
-      this.allInPlace(
+      this.lists.rowsOf('upcoming'),
+      this.lists.button(
         'upcoming',
         upcomingCount(data.policy),
         'upcoming requirements',
@@ -772,7 +750,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     return part(
       'by-checkpoint',
       'Latest run per checkpoint',
-      html`${checkpoints(points, this.rowsOf('checkpoints'), widths)}${this.allInPlace(
+      html`${checkpoints(points, this.lists.rowsOf('checkpoints'), widths)}${this.lists.button(
         'checkpoints',
         points.length,
         'checkpoints and variants',
@@ -799,7 +777,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     return part(
       'rules-of-its-own',
       'Rules of its own',
-      html`${localRuleTable(rules.slice(0, this.rowsOf('own-rules')), widths)}${this.allInPlace(
+      html`${localRuleTable(rules.slice(0, this.lists.rowsOf('own-rules')), widths)}${this.lists.button(
         'own-rules',
         rules.length,
         'rules',

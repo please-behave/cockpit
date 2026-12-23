@@ -173,7 +173,7 @@ const cases = [
     '/overview?preview=dashboard-large',
     'pb-overview',
     overviewEntries,
-    'Verdict, numbers and the first ten repositories to fix of a large inventory',
+    'Verdict, numbers and the first five repositories to fix of a large inventory',
   ],
   [
     'Overview (volume)',
@@ -188,7 +188,14 @@ const cases = [
     '/overview?preview=coming-up',
     'pb-overview',
     overviewEntries,
-    'Coming up with more than five dates, a requirement and a waiver end on one date, the waivers of more than three repositories on another and the link to all upcoming requirements',
+    'Coming up with more than five dates, a requirement and a waiver end on one date, the waivers of more than three repositories on another and the button that opens all dates in place',
+  ],
+  [
+    'Overview (two tiles in a row)',
+    '/overview?preview=overview-short-tiles&mine=0',
+    'pb-overview',
+    '.tile-row > pb-widget',
+    'Coming up and Most often not met with a few rows each, almost equally many and each on one line, in one row of equal height',
   ],
   [
     'Overview (several organizations)',
@@ -201,15 +208,15 @@ const cases = [
     'Overview (one organization)',
     '/overview?org=acme&mine=0',
     'pb-overview',
-    'pb-data-table[name="overview-classes"]',
-    'The classes of the bound policy of one organization with members, an empty class and unknown properties',
+    overviewEntries,
+    'One organization with the choice of its classes and without the table of organizations',
   ],
   [
     'Overview (trend, repositories)',
     '/overview?org=acme&period=90&trend=repositories',
     'pb-overview',
     '#trend pb-time-series',
-    'The trend of one organization over 90 days in the view of the repositories, with the definition line and the day its history starts',
+    'The trend of one organization over 90 days in the view of the repositories',
   ],
   [
     'Overview (young history)',
@@ -237,7 +244,7 @@ const cases = [
     '/overview?mine=0&preview=overview-stale',
     'pb-overview',
     '.verdict, .sync-stale, pb-ranked-bars',
-    'One organization with a stale synchronization and one never synchronized named in the notice, beside Most often not met',
+    'One organization with a stale synchronization and one never synchronized named in the notice, with Most often not met',
   ],
   [
     'Overview (never set up)',
@@ -251,7 +258,7 @@ const cases = [
     '/overview?preview=dashboard-clear',
     'pb-overview',
     overviewEntries,
-    'All repositories in order: the combined block of To fix and Not checked with Coming up below it, beside the trend',
+    'All repositories in order: no block To fix and none for Not checked',
   ],
   [
     'Overview (all ignored)',

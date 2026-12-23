@@ -560,7 +560,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
             value,
             'requirements',
             html`<p>No repository of this organization has a history.</p>`,
-            markers,
+            { markers },
           ),
       )}
       ${this.dayForm(bindingsSince)}

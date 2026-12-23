@@ -7,14 +7,16 @@ import {
 import type { DayState } from '../api/report-types'
 import '../components/pb-section'
 import '../components/pb-status-pill'
-import { showAll } from '../components/show-all'
+import { anchorOf } from '../glossary'
 import type { ReadState } from '../keyed-read'
+import type { OpenLists } from '../open-lists'
 import { counted } from '../line-breaks'
 import {
   type RepositoryState,
   repositoryStateLabels,
 } from '../repository-state'
 import { scoped } from '../scope'
+import { shownRows } from '../tile-layout'
 import { repositoryListPath, repositoryPath } from './router'
 
 /** How many days What changed may go back, the first choice being yesterday. */
@@ -68,28 +70,30 @@ export function readExemptions(
   return report('exemptions', changePeriod(query, from, today), signal)
 }
 
-/** Names at most this many repositories per list. */
-const shownNames = 5
-
-const withoutHost = (repository: string) =>
+export const withoutHost = (repository: string) =>
   repository.split('/').slice(1).join('/')
 
 export const repositoryLink = (repository: string) =>
   html`<a data-route href=${scoped(repositoryPath(repository))}>${withoutHost(repository)}</a>`
 
-/** A list of names with its heading and count, and what stands for the names no read carries. */
+/** A row of names after its heading and count, and what stands for the names no read carries. */
 function changeList(
+  open: OpenLists,
   heading: string,
   count: number,
   names: readonly TemplateResult[],
   { note = nothing, all = nothing }: { note?: unknown; all?: unknown } = {},
 ) {
+  const list = anchorOf(heading)
   const unlisted = count - names.length
   return html`<div class="change-list">
     <pb-section .count=${count}><h3 slot="heading">${heading}</h3></pb-section>
-    ${note}
-    ${showAll(names, shownNames)}
-    ${unlisted > 0 ? html`<p>and ${counted(unlisted, 'more')} not listed${all}</p>` : nothing}
+    <div class="names">
+      ${note}
+      <ul>${names.slice(0, open.rowsOf(list)).map((name) => html`<li>${name}</li>`)}</ul>
+      ${open.button(list, names.length, 'repositories')}
+      ${unlisted > 0 ? html`<p>and ${counted(unlisted, 'more')} not listed${all}</p>` : nothing}
+    </div>
   </div>`
 }
 
@@ -170,6 +174,7 @@ function newStates(changes: StateChangesReport) {
 }
 
 function namesOfStates(
+  open: OpenLists,
   changes: StateChangesReport,
   { heading, matches, all, outcomes }: StateList,
 ) {
@@ -182,6 +187,7 @@ function namesOfStates(
     .reduce((sum, { repositories }) => sum + repositories, 0)
   return [
     changeList(
+      open,
       heading,
       count,
       names.map(({ repository, to }) =>
@@ -190,7 +196,7 @@ function namesOfStates(
           : repositoryLink(repository),
       ),
       {
-        ...(outcomes ? { note: newStates(changes) } : {}),
+        ...(outcomes && count > shownRows ? { note: newStates(changes) } : {}),
         ...(all
           ? {
               all: html`. <a data-route href=${scoped(repositoryListPath({ s: [all] }))}>All repositories ${repositoryStateLabels[all].toLowerCase()} today</a>; the list shows today's state, not the change`,
@@ -202,19 +208,27 @@ function namesOfStates(
 }
 
 /** The repositories that changed their state between the two compared days. */
-export function stateChangeLists(read: ReadState<StateChangesReport>) {
+export function stateChangeLists(
+  read: ReadState<StateChangesReport>,
+  open: OpenLists,
+) {
   return read.kind === 'loaded'
-    ? stateLists.flatMap((list) => namesOfStates(read.value, list))
+    ? stateLists.flatMap((list) => namesOfStates(open, read.value, list))
     : []
 }
 
 type Waived = Extract<ExemptionReport['exemptions'][number], { kind: 'waived' }>
 
-function waiverList(heading: string, waivers: readonly Waived[]) {
+function waiverList(
+  open: OpenLists,
+  heading: string,
+  waivers: readonly Waived[],
+) {
   return waivers.length === 0
     ? []
     : [
         changeList(
+          open,
           heading,
           waivers.length,
           waivers.map(
@@ -225,7 +239,11 @@ function waiverList(heading: string, waivers: readonly Waived[]) {
       ]
 }
 
-function waiverLists(read: ReadState<ExemptionReport>, before: string) {
+function waiverLists(
+  read: ReadState<ExemptionReport>,
+  before: string,
+  open: OpenLists,
+) {
   if (read.kind !== 'loaded') {
     return []
   }
@@ -236,12 +254,14 @@ function waiverLists(read: ReadState<ExemptionReport>, before: string) {
     time !== null && time.slice(0, 10) > before
   return [
     ...waiverList(
+      open,
       'Waiver added',
       waivers.filter(
         ({ start, history_start: begun }) => !begun && changedSince(start),
       ),
     ),
     ...waiverList(
+      open,
       'Waiver ended',
       waivers.filter(({ end }) => changedSince(end)),
     ),
@@ -253,12 +273,15 @@ export function decisionLists(
   changes: ReadState<StateChangesReport>,
   exemptions: ReadState<ExemptionReport>,
   before: string,
+  open: OpenLists,
 ) {
   return [
     ...(changes.kind === 'loaded'
-      ? decisionStateLists.flatMap((list) => namesOfStates(changes.value, list))
+      ? decisionStateLists.flatMap((list) =>
+          namesOfStates(open, changes.value, list),
+        )
       : []),
-    ...waiverLists(exemptions, before),
+    ...waiverLists(exemptions, before, open),
   ]
 }
 

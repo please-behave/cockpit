@@ -8,8 +8,7 @@ description: >-
   report, for What changed the state changes of CON-0034 between today and the
   chosen earlier day and, for its waivers, the exemptions report of CON-0026 for
   the same days, and for Local checks the
-  hook coverage report of CON-0024, and for Classes the policy summary of
-  CON-0021, each through the cache of REQ-0066 and each loading, failing and
+  hook coverage report of CON-0024, each through the cache of REQ-0066 and each loading, failing and
   empty on its own; and it counts only the repositories of the scope of REQ-0062 that are not
   archived, each in the state of REQ-0065. Its report reads leave out the
   repositories archived today too, so the verdict, the tiles, the trend and
@@ -17,14 +16,15 @@ description: >-
   monitoring is Ignored is exempt (DEC-0034) and counts nowhere on the page but
   in the line that names how many there are: the verdict, the numbers, To fix,
   Not checked, Coming up and the Organizations table leave it out, and the
-  compliance report leaves its requirements out of the outcomes. Classes and
-  Local checks cover the whole scope as the ledger reports it. Without mine in the address it
+  compliance report leaves its requirements out of the outcomes. Local checks
+  covers the whole scope as the ledger reports it. Without mine in the address it
   derives the default scope from viewer_administers_owner and viewer_permission
   of the overview (REQ-0062). The blocks follow in the order
   given here, which is also the reading and focus order. At wide widths the
-  state cards sit side by side, To fix and Not checked share the left of two
-  columns with Trend on the right, and every other block takes the full width;
-  at narrow widths all blocks form one column. Every block below the cards is a
+  state cards sit side by side and every other block takes the full width, but
+  for Coming up and Most often not met, which share a row under REQ-0083.
+  To fix, Not checked and Most often not met are left out when they have no
+  entry, because the verdict and the cards already say so. Every block below the cards is a
   framed region with its heading, built from the shared widget of REQ-0015,
   and keeps its frame while it loads or has failed.
 
@@ -78,16 +78,13 @@ description: >-
   link. Under the number a sparkline of REQ-0051 beside it draws the state per day over
   the last 30 days of the compliance read of the trend, also when the period of
   the trend is longer, and one muted line compares the last day with the day
-  seven days before, as in "1 more than on 13 December 2026", "2 fewer than
-  on" or "unchanged since". The line is shown once the history reaches back to
+  seven days before, as in "1 more than a week ago" or "unchanged since a week
+  ago". The line is shown once the history reaches back to
   that day and both days carry states. While the read is loading, has failed or
   does not exist, a card shows its number only and keeps its height. The cards
   sit side by side where there is room and take the full width at 320 CSS
-  pixels. Each card ends with the definition of its state under REQ-0069,
-  "Everything required is met and the latest CI run did not fail.", "A
-  requirement is not met or the latest CI run failed." and "The cockpit cannot
-  say.", and the last card links the glossary entry State. The line "2 ignored
-  repositories are not counted" of the row under the verdict is a link to the
+  pixels. The word of each card links its glossary entry (REQ-0069). "2
+  ignored" in the row under the verdict is a link to the
   repository list with s=exempt and the scope; without an ignored repository it
   is left out. The verdict and the three numbers come from the same counts.
   Once the history reaches back a week, that row holds the requirements not met
@@ -103,22 +100,22 @@ description: >-
   of the block, also the waivers, counts from the chosen day. When that day
   lies before the history starts, the block compares with the first recorded
   day and says since when the history exists. From the
-  state changes between today and the earlier day it shows lists side
-  by side, each with a heading and its count: "Newly to fix", to to-fix from
+  state changes between today and the earlier day it shows one row per list,
+  each with a heading, its count and the names behind it: "Newly to fix", to to-fix from
   another state; "Back in order", to in order from to fix or not checked;
   "Newly not checked", to not checked from another state; and "New
   repositories", those without a state on the earlier day, which appear in this
   list only, whatever their state today, each with its state today as an
-  outcome beside its name and the count per state under the heading, as in "3
-  In order, 1 To fix". After them follows what somebody
+  outcome beside its name and, when it holds more than five, the count per
+  state, as in "3 In order, 1 To fix". After them follows what somebody
   decided: "Newly ignored" and "No longer ignored" from the state changes, the
   repositories that entered the state Exempt or left it for In order, and
   "Waiver added" and "Waiver ended" from the exemptions report, the waived
   intervals whose start or whose end lies after the earlier day, each name with
   its Rule Set in parentheses. An interval that began with the history is not
   added. A repository appears in only one list of the state changes. A list
-  names at most five repositories, each a link to its repository page; "Show
-  all N" opens the others in place, up to the 500 entries of the read; the
+  names at most five repositories, each a link to its repository page; "All
+  N repositories" opens the others in place, up to the 500 entries of the read; the
   counts come from the transitions. When the read no longer names all, the
   list says how many are not listed, and a link to the repository list filtered by the state
   says that the list shows today's state, not the change. A list without a
@@ -130,59 +127,50 @@ description: >-
   today is recorded, one line says from which day changes appear.
 
   To fix, headed "To fix, oldest first", follows the three numbers and lists up
-  to ten repositories in that state in aligned columns: the repository as a link
+  to five repositories in that state in aligned columns: the repository as a link
   to its page of REQ-0033, on one line, shortened where it does not fit, with
   the full name on hover and keyboard focus; the reason sentence of REQ-0065 and, where the
   derivation knows it, "since" with the relative time, whatever the reason.
   Rows with a since come first, oldest first; the others follow by name.
-  "All N to fix" in the heading row links to the list with s=to-fix. With none,
-  one muted line says "Nothing to fix."
+  "All N to fix" in the heading row links to the list with s=to-fix.
 
-  Not checked lists one row per reason that occurs, in the order "Never set
+  Not checked is one line that names each reason that occurs, in the order "Never set
   up", "Latest commit not checked for too long", "Repository list out of date"
-  and "No commit observed yet", each with its count as a link to the list with
-  s=not-checked and that reason. With none, one muted line says that every
-  repository is checked. When nothing is to fix and every repository is checked,
-  To fix and Not checked are one block headed "To fix" that says "Nothing to
-  fix. Every repository is checked.", and Coming up stands below it beside the
-  trend, before What changed.
+  and "No commit observed yet", with its count before it, as in "2 Never
+  set up", as a link to the list with s=not-checked and that reason. "All N not
+  checked" links to the list with s=not-checked.
 
-  Beside Coming up at wide widths and after it at narrow ones, the block
-  "Most often not met" counts, over the repositories of the scope that are
+  After Coming up the block "Most often not met" counts, over the repositories of the scope that are
   neither archived nor ignored, how many do not meet each required Rule Set
-  today, waived ones left out. Ranked bars of REQ-0051 show at most five,
+  today, waived ones left out. Ranked bars of REQ-0051 list them,
   most repositories first, then by name, each Rule Set linked to its page and
   its number to the repository list of exactly these repositories
-  (REQ-0039), with the outcomes and their counts below the bar, such as "4
-  Version too old · 2 Not adopted"; the folded table holds all Rule Sets.
-  When everything is met, the block is left out.
+  (REQ-0039), with the outcomes and their counts in the last column, such as "4
+  Version too old, 2 Not adopted".
 
-  Coming up follows What changed. Date, event and readiness are aligned
-  columns, the share bar above its two numbers. It lists the dates from today through the 90th day after
+  Coming up follows What changed as a table with the columns Date, Change, Not
+  ready and Ready. It lists the dates from today through the 90th day after
   it (UTC days) on which the next policy change (policy_next of CON-0014) of at
-  least one repository falls, earliest first, at most five. A row shows the
+  least one repository falls, earliest first; with more than five, "All N
+  dates" opens the others in place. A row shows the
   date in the display form of calendar dates; what happens, "Requirement
   starts", "Waiver ends" when a waived Rule Set of a repository's current
   summary expires on that date, or "Requirement starts and waiver ends" when
   both occur; where a waiver ends, the repositories whose next change it is, as
   in "Waiver ends for acme/vendor-sdk (licensing)", each a link to its page of
   REQ-0033 with the waived Rule Sets that expire in brackets, by name, at most
-  three and "and N more"; "N not ready" and "M ready", each a link to the
+  three and "and N more"; the numbers not ready and ready, each a link to the
   repository list of REQ-0039 with due set to the date and ready set to no or
   yes and the scope, a zero muted and without a link, with the share bar of
   REQ-0051 for the ready part; and the unmet Rule Sets of the not
   ready repositories with their counts, as "security (3)", most frequent
-  first, at most three and "and K more". A repository is not ready when the
-  outcome of its next change is neither met nor waived. A definition line says
-  that each repository counts with its next change only, so later dates can
-  grow. With more than five dates "All upcoming requirements" in the heading
-  row links to the
-  organizations list at /policies. Without a date, one muted line says that
+  first, at most three and "and K more", without counts for a single
+  repository and left out when the row already names them as waived. A repository is not ready when the
+  outcome of its next change is neither met nor waived. Without a date, one muted line says that
   no requirement starts and no waiver ends in the next 90 days.
 
-  The block Trend stands beside To fix and Not checked, its view and period
-  controls in the heading row and its chart as high as that place allows,
-  within a least and a most. It reads the compliance report for the scope as
+  The block Trend follows Not checked, with its view and period controls in the
+  heading row. It reads the compliance report for the scope as
   REQ-0062 maps it and for the period of REQ-0072, and offers two views by a
   control kept as trend in the address: requirements, the default and not
   written, and repositories. Requirements draws a stacked time series of the
@@ -197,21 +185,19 @@ description: >-
   series of the repositories per day by their state of REQ-0065 at the end of
   the day, from the states of the report: In order, To fix and Not checked, in
   the words and tones of the three numbers, titled "How did the state of the
-  repositories develop?", with a definition line that a day shows the state of
-  each repository at its end in UTC and that repositories without history on a
-  day and ignored repositories are not drawn. When a day of the drawn period
+  repositories develop?". Repositories without history on a day and ignored
+  repositories are not drawn, as the glossary entry State says. When a day of the drawn period
   carries no states, the view says in one sentence that the states of the
   repositories are not available for this period and draws nothing. Above each
   chart one line states how the numbers moved from the first drawn day to the
-  last, both days as report dates in full, as in "21 November 2026 to 20
-  December 2026: Not met 23 → 22 · No CI run 4 → 4 · Waived 2 → 2 · Met 20 →
-  19". Not met is Version too old, Not passed in full and Not adopted together.
+  last, as in "Not met 23 → 22 · No CI run 4 → 4 · Waived 2 → 2 · Met 20 →
+  19"; in the statement of REQ-0079 it names both days as report dates. Not met is Version too old, Not passed in full and Not adopted together.
   The view repositories states To fix, Not checked and In order in that order. A
   part that is zero on both days is left out, and assistive technology reads
   each pair in words, as in "Not met from 23 to 22". Each chart is a time series
   of REQ-0051 with its table. The table, "History starts", which names
-  recorded_since, and "Export for a period" share one row under the chart,
-  and nothing is drawn before that day; with recorded_since null one sentence
+  recorded_since when it lies in the drawn period, and "Statement for a period"
+  share one row under the chart, and nothing is drawn before that day; with recorded_since null one sentence
   says that nothing is recorded for the scope. When fewer than seven days lie
   between recorded_since and today, a list of today's numbers of the chosen view
   replaces the movement line and the chart and names the day from which the
@@ -223,7 +209,7 @@ description: >-
   owners on several hosts reads nothing and says in one sentence that a history
   is kept per host, naming the hosts.
 
-  Local checks follows Coming up with a share bar beside one sentence from the hook coverage
+  Local checks follows in one line with a share bar beside one sentence from the hook coverage
   report for the scope and period of the trend, as in "62 % of the 1,240
   commits checked in the last 30 days had local runs before the push.", or one
   muted line when no commit was checked, and in the heading row a link "Local checks" to the
@@ -247,18 +233,7 @@ description: >-
   labeled with the host, as the Policies list links it. The column sorts by
   organization name. Rows
   are ordered by To fix, then Not checked, both descending, then by name, and
-  every column sorts. A sentence says that classes belong to an organization.
-  When the address names one organization, Classes follows instead: a table
-  with one row per class of each policy the organization binds, from the
-  policy summary of CON-0021, with the class identifier, the policy, its kind
-  in words (Every repository, By properties, Listed repositories), its member
-  count linking to the repository list with the class filter of REQ-0039 and
-  that organization, an empty class as the plain digit 0, and for a class by
-  properties how many repositories have unknown properties. The class of the
-  scope is marked "(chosen)". Without a bound
-  policy one muted line says so; with a single organization in scope and no
-  organization in the address, one sentence says that classes belong to an
-  organization.
+  every column sorts.
 
   Without a repository to show, the page shows the scope control and the empty
   states of REQ-0062. A failed read shows the shared error state with a retry,
@@ -266,7 +241,7 @@ description: >-
   link has visible keyboard focus. The refresh control of REQ-0020 stands in the
   headline row. The overview follows REQ-0015 in both themes and forced colors,
   with every state conveyed in text.
-  "Export for a period" opens the statement of REQ-0079 for
+  "Statement for a period" opens the statement of REQ-0079 for
   the scope of the page and the last 90 days.
 rationale: >-
   A governance owner sees at a glance whether anything needs them (P1-W01) and

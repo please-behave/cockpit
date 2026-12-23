@@ -22,6 +22,7 @@ import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-empty-state'
 import '../components/pb-error-state'
 import '../components/pb-period-control'
+import type { RankingHeadings } from '../components/pb-ranked-bars'
 import '../components/pb-ranked-bars'
 import '../components/pb-widget'
 import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
@@ -50,8 +51,6 @@ const dayLength = 86_400_000
 
 const addDays = (date: string, days: number) =>
   new Date(Date.parse(date) + days * dayLength).toISOString().slice(0, 10)
-
-const numbers = new Intl.NumberFormat('en')
 
 interface Reads<T> {
   value: T
@@ -134,21 +133,12 @@ const senderColumns: DataTableColumn[] = [
   },
 ]
 
-/** States how many entries a ranking shows of how many there are. */
-function shownOf(shown: number, total: number, noun: string) {
-  return total > shown
-    ? html`<p class="muted">Shows ${shown} of ${numbers.format(total)} ${noun}.</p>`
-    : nothing
-}
-
 function failed(heading: string, message: string, retry: () => void) {
   return html`<pb-error-state heading=${heading} message=${message} retryable
     @retry=${retry}></pb-error-state>`
 }
 
 /** The local checks of a scope: how many checked commits had local runs and how often they ran. */
-/** Each ranking draws at most this many bars; its table holds every entry. */
-const drawnBars = 10
 /** Daily runs per commit closer together than this are said in one sentence instead of drawn. */
 const flatSpread = 0.5
 const oneDecimal = new Intl.NumberFormat('en', {
@@ -339,26 +329,20 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
     </pb-widget>`
   }
 
-  /** A ranking as a block of its own, at most ten bars over the table of all. */
+  /** A ranking as a block of its own, whose table opens in place beyond its first rows. */
   private rankingBlock(ranking: {
     id: string
     question: string
     items: readonly RankedItem[]
     total: number
     noun: string
-    headings: { label: string; value: string; unit?: string }
+    headings: RankingHeadings
+    unit?: string
   }) {
-    const { id, question, items, total, noun, headings } = ranking
+    const { id, question, items, total, noun, headings, unit } = ranking
     return html`<pb-widget id=${id} heading=${question}>
-      <pb-ranked-bars class="chart" hide-heading .heading=${question} .items=${items}
-        .labelHeading=${headings.label} .valueHeading=${headings.value}
-        unit=${headings.unit ?? ''} .limit=${drawnBars}></pb-ranked-bars>
-      ${
-        items.length > drawnBars
-          ? html`<p class="drawn">The ${drawnBars} highest of ${items.length} are drawn; all ${items.length} are in the table.</p>`
-          : nothing
-      }
-      ${shownOf(items.length, total, noun)}
+      <pb-ranked-bars .heading=${question} .items=${items} .headings=${headings}
+        .unit=${unit ?? ''} .noun=${noun} .total=${total}></pb-ranked-bars>
     </pb-widget>`
   }
 
@@ -397,9 +381,9 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
               noun: 'repositories',
               headings: {
                 label: 'Repository',
-                value: 'Commits without local runs (%)',
-                unit: '%',
+                value: 'Commits without local runs',
               },
+              unit: '%',
             })
           : nothing
       }

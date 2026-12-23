@@ -17,8 +17,8 @@ export const classCases = [
     'Overview (class)',
     scoped('/overview'),
     'pb-overview',
-    'pb-data-table[name="overview-classes"]',
-    'One organization scoped to a class of its policy: the choice of the class, the verdict, numbers, lists and trend of its members and the class marked in Classes',
+    '.verdict, .cards > pb-widget, .rows > li',
+    'One organization scoped to a class of its policy: the choice of the class, the verdict, numbers, lists and trend of its members',
   ],
   [
     'Repositories (class)',

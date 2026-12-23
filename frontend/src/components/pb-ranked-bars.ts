@@ -1,114 +1,138 @@
-import { css, html, nothing, svg } from 'lit'
-import { formatValue, rankItems, valueScale, type RankedItem } from '../charts'
-import type { DataTableColumn, DataTableRow } from './pb-data-table'
-import { ChartElement, characterWidth, rootFontSize } from './chart-element'
+import { css, html, LitElement } from 'lit'
+import { formatValue, rankItems, type RankedItem } from '../charts'
+import { OpenLists } from '../open-lists'
 import { scoped } from '../scope'
+import { controlStyles } from '../styles/controls'
+import { fittedColumns, lineWidths, shownRows, type Tile } from '../tile-layout'
+import type { DataTableColumn } from './pb-data-table'
+import './pb-data-table'
+import './pb-ranked-bar'
 
-/** A ranking as horizontal bars in descending order, the label at the start and the number at the end. */
-export class RankedBars extends ChartElement {
+/** What the columns of a ranking are called; without `note` the ranking has no third column. */
+export interface RankingHeadings {
+  label: string
+  value: string
+  note?: string
+}
+
+function rankingColumns(headings: RankingHeadings): DataTableColumn[] {
+  return [
+    { label: headings.label, share: 30, overflow: 'wrap' },
+    { label: headings.value, share: 40, holds: 'bar', sorted: 'descending' },
+    ...(headings.note === undefined
+      ? []
+      : [{ label: headings.note, share: 30, overflow: 'wrap' as const }]),
+  ]
+}
+
+function rankingWidths(
+  items: readonly RankedItem[],
+  headings: RankingHeadings,
+) {
+  return lineWidths(
+    rankingColumns(headings),
+    items.map((item) => [item.label, '', item.note ?? '']),
+  )
+}
+
+/** What the arrangement of tiles needs to know about a ranking. */
+export function rankingTile(
+  items: readonly RankedItem[],
+  headings: RankingHeadings,
+): Tile | undefined {
+  return items.length === 0
+    ? undefined
+    : {
+        rows: Math.min(items.length, shownRows),
+        width: rankingWidths(items, headings).reduce(
+          (sum, width) => sum + width,
+        ),
+        opens: items.length > shownRows,
+      }
+}
+
+/**
+ * A ranking as one table in descending order: the label at the start of each row, its bar with the number
+ * at the end. It shows the first rows and opens the others in place.
+ */
+export class RankedBars extends LitElement {
   static override properties = {
-    ...ChartElement.properties,
+    heading: { type: String },
     items: { attribute: false },
-    labelHeading: { type: String, attribute: 'label-heading' },
-    valueHeading: { type: String, attribute: 'value-heading' },
+    headings: { attribute: false },
     unit: { type: String },
-    limit: { type: Number },
+    noun: { type: String },
+    total: { type: Number },
   }
 
   static override styles = [
-    ChartElement.styles,
+    controlStyles,
     css`
       @layer components {
-        .bar { fill: var(--tone); }
+        :host {
+          display: block;
+          min-inline-size: 0;
+        }
+
+        .see-all { margin-block: var(--space-2) 0; }
+
+        button:focus-visible {
+          outline: var(--focus-ring);
+          outline-offset: var(--focus-offset);
+        }
       }
     `,
   ]
 
+  /** The question the ranking answers, the name of its table. */
+  declare heading: string
   declare items: readonly RankedItem[]
-  /** Names what the items are, such as "Rule". */
-  declare labelHeading: string
-  /** Names the ranked quantity, such as "Failures". */
-  declare valueHeading: string
-  /** Shown after the number at each bar, such as "%"; the table names it in its heading. */
+  declare headings: RankingHeadings
+  /** Shown after each number, such as "%". */
   declare unit: string
-  /** The most bars drawn; the table holds every item. */
-  declare limit: number | undefined
+  /** What the items are, in the plural, such as "rules". */
+  declare noun: string
+  /** How many there are where `items` holds only the highest of them. */
+  declare total: number | undefined
+
+  private readonly lists = new OpenLists(this)
 
   constructor() {
     super()
+    this.heading = ''
     this.items = []
-    this.labelHeading = 'Name'
-    this.valueHeading = 'Value'
+    this.headings = { label: 'Name', value: 'Value' }
     this.unit = ''
+    this.noun = 'entries'
   }
 
-  /** The number at a bar, with its unit on the same line. */
-  private barValue(value: number) {
-    return this.unit
-      ? `${formatValue(value)}\u00a0${this.unit}`
-      : formatValue(value)
-  }
-
-  protected override get empty() {
-    return this.items.length === 0
-  }
-
-  protected override renderChart() {
-    const { width } = this
-    const rem = rootFontSize()
-    const items = rankItems(this.items).slice(0, this.limit)
-    const maximum = Math.max(0, ...items.map((item) => item.value))
-    const valueWidth =
-      Math.max(...items.map((item) => this.barValue(item.value).length)) *
-      characterWidth *
-      rem *
-      0.875
-    const x = valueScale(maximum, [
-      0,
-      Math.max(width - valueWidth - rem * 0.5, rem),
-    ])
-    const labelHeight = rem * 1.25
-    const barHeight = rem * 0.75
-    const noteHeight = items.some((item) => item.note) ? rem * 1.25 : 0
-    const rowHeight = labelHeight + barHeight + noteHeight + rem * 0.5
-    const height = rowHeight * items.length
-    return html`<svg aria-hidden="true" width=${width} height=${height} viewBox="0 0 ${width} ${height}">
-      ${items.map((item, index) => {
-        const top = index * rowHeight
-        const label = svg`<svg width=${width} height=${labelHeight} y=${top}><text class="label" y=${labelHeight * 0.75}>${item.label}</text></svg>`
-        const number = svg`<text class="label" x=${x(item.value) + rem * 0.25} y=${top + labelHeight + barHeight / 2} dy="0.35em">${this.barValue(item.value)}</text>`
-        const note = item.note
-          ? svg`<text y=${top + labelHeight + barHeight + noteHeight * 0.75}>${item.note}</text>`
-          : ''
-        return svg`<g class="tone-${item.tone ?? 'neutral'}">
-          ${item.href ? svg`<a href=${scoped(item.href)} tabindex="-1">${label}</a>` : label}
-          <rect class="bar" x="0" y=${top + labelHeight} width=${x(item.value)} height=${barHeight}></rect>
-          ${item.valueHref ? svg`<a href=${scoped(item.valueHref)} tabindex="-1">${number}</a>` : number}
-          ${note}
-        </g>`
-      })}
-    </svg>`
-  }
-
-  protected override renderTable() {
-    const columns: DataTableColumn[] = [
-      { label: this.labelHeading, share: 70 },
-      { label: this.valueHeading, share: 30, sorted: 'descending' },
-    ]
-    const rows: DataTableRow[] = rankItems(this.items).map((item) => ({
-      key: item.key,
-      cells: [
-        html`${
-          item.href
-            ? html`<a data-route href=${scoped(item.href)}>${item.label}</a>`
-            : item.label
-        }${item.note ? html` <span class="muted">${item.note}</span>` : nothing}`,
+  private cells(item: RankedItem, highest: number) {
+    const number = `${formatValue(item.value)}${this.unit ? `\u00a0${this.unit}` : ''}`
+    return [
+      item.href
+        ? html`<a data-route href=${scoped(item.href)}>${item.label}</a>`
+        : item.label,
+      html`<pb-ranked-bar .value=${item.value} .highest=${highest} .tone=${item.tone ?? 'neutral'}>${
         item.valueHref
-          ? html`<a data-route href=${scoped(item.valueHref)}>${formatValue(item.value)}</a>`
-          : formatValue(item.value),
-      ],
-    }))
-    return this.dataTable(columns, rows)
+          ? html`<a data-route href=${scoped(item.valueHref)}>${number}</a>`
+          : number
+      }</pb-ranked-bar>`,
+      ...(this.headings.note === undefined ? [] : [item.note ?? '']),
+    ]
+  }
+
+  override render() {
+    const items = rankItems(this.items)
+    const highest = items[0]?.value ?? 0
+    const { headings } = this
+    return html`<pb-data-table .label=${this.heading} hide-caption row-header-column="0"
+      .name=${`ranking:${Object.values(headings).join('|')}`}
+      .columns=${fittedColumns(rankingColumns(headings), rankingWidths(items, headings))}
+      .rows=${items.slice(0, this.lists.rowsOf('ranked')).map((item) => ({
+        key: item.key,
+        cells: this.cells(item, highest),
+      }))}></pb-data-table>
+      ${this.lists.button('ranked', items.length, this.noun, this.total)}`
   }
 }
 

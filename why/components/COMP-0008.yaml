@@ -2,7 +2,7 @@ id: COMP-0008
 name: Shared Presentation Components
 purpose: "Provides the reusable pb-* building blocks that views compose."
 scope:
-  - "Draws time series, ranked bars and interval timelines with a table of the same data."
+  - "Draws time series and interval timelines with a table of the same data, and ranked bars inside a table."
   - "Draws a share as a short bar directly after its counts."
   - "Draws one series per day as a sparkline beside its number."
   - "Renders statuses with text and symbol, times, calendar dates, shortened names, commit links, tooltips, tables, sections and states."
@@ -31,6 +31,7 @@ files:
   - frontend/src/relative-time.ts
   - frontend/src/required.ts
   - frontend/src/tile-layout.ts
+  - frontend/src/open-lists.ts
   - frontend/src/components/chart-element.ts
   - frontend/src/components/filter-state.ts
   - frontend/src/components/pb-badge.ts
@@ -53,6 +54,7 @@ files:
   - frontend/src/components/pb-section-nav.ts
   - frontend/src/components/plain-click.ts
   - frontend/src/components/pb-ranked-bars.ts
+  - frontend/src/components/pb-ranked-bar.ts
   - frontend/src/components/pb-date.ts
   - frontend/src/components/pb-relative-time.ts
   - frontend/src/components/repository-reference.ts

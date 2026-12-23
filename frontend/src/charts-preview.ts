@@ -46,8 +46,7 @@ const sections = [
       (
         chart,
       ) => html`<pb-ranked-bars .heading=${chart.heading} .items=${chart.items}
-      .labelHeading=${chart.labelHeading} .valueHeading=${chart.valueHeading}
-      .unit=${chart.unit ?? ''} .limit=${chart.limit}></pb-ranked-bars>`,
+      .headings=${chart.headings} .unit=${chart.unit ?? ''} .noun=${chart.noun}></pb-ranked-bars>`,
     ),
   ],
   [

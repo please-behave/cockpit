@@ -1,4 +1,5 @@
 import type { Widget } from '../components/pb-widget'
+import type { DataTable } from '../components/pb-data-table'
 import { html, render } from 'lit'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
@@ -224,11 +225,9 @@ test('reads the overview and the compliance report of the trend and shows the ve
   expect(scopedLink.getAttribute('href')).toMatch(/[?&]mine=0$/u)
 
   expect(
-    [
-      ...root(view).querySelectorAll(
-        '.overview > :not(.columns), .work > *, .columns > pb-overview-trend',
-      ),
-    ].map((element) => element.id || element.className || element.localName),
+    [...root(view).querySelectorAll('.overview > *')].map(
+      (element) => element.id || element.className || element.localName,
+    ),
   ).toEqual([
     'div',
     'numbers',
@@ -236,7 +235,8 @@ test('reads the overview and the compliance report of the trend and shows the ve
     'not-checked',
     'pb-overview-trend',
     'changes',
-    'pair',
+    'coming-up',
+    'most-not-met',
     'local-checks',
     'organizations',
   ])
@@ -266,7 +266,7 @@ test('shows a zero as a muted number without a link', async () => {
 })
 
 // @verifies REQ-0019.
-test('lists ten repositories to fix, those with a since first and oldest first whatever the reason, then by name', async () => {
+test('lists five repositories to fix, those with a since first and oldest first whatever the reason, then by name', async () => {
   const unmet = (repository: string, unmetSince?: string | null) =>
     entry(repository, {
       policy: {
@@ -310,11 +310,6 @@ test('lists ten repositories to fix, those with a since first and oldest first w
     'acme/alpha',
     'acme/no-since-a',
     'acme/no-since-b',
-    'acme/no-since-c',
-    'acme/no-since-d',
-    'acme/no-since-e',
-    'acme/no-since-f',
-    'acme/no-since-g',
   ])
   expect(text(toFix.querySelector('ul.rows > li .reason'))).toBe(
     'baseline: not passed in full',
@@ -336,45 +331,25 @@ test('lists ten repositories to fix, those with a since first and oldest first w
   ).not.toContainEqual(expect.stringMatching(/since|–|—/u))
 })
 
-// @verifies REQ-0019.
-test('combines To fix and Not checked while both are empty, with Coming up beside the trend', async () => {
+// @verifies REQ-0019, REQ-0083.
+test('gives To fix and Not checked no tile while they are empty', async () => {
   const clear = fixture('dashboard-clear')
   overview.mockResolvedValue(clear)
   const view = await mount()
-  expect(stateCounts(clear.repositories)['to-fix']).toBe(0)
-  expect((section(view, 'to-fix') as Widget).heading).toBe('To fix')
-  expect(text(section(view, 'to-fix').querySelector('p'))).toBe(
-    'Nothing to fix. Every repository is checked.',
-  )
-  expect(root(view).querySelector('#not-checked')).toBeNull()
-  expect(
-    [...root(view).querySelector('.work')!.children].map(({ id }) => id),
-  ).toEqual(['to-fix', 'coming-up'])
-  expect(root(view).querySelectorAll('#coming-up')).toHaveLength(1)
+  expect(root(view).querySelector('#to-fix, #not-checked')).toBeNull()
   expect(text(root(view).querySelector('.verdict'))).toBe(
     text(rendered(verdict(stateCounts(clear.repositories), 0))),
   )
   view.remove()
 
-  overview.mockResolvedValue(
-    repositories(failing('acme/broken', '2026-11-20T00:00:00Z')),
-  )
-  const oneEmpty = await mount()
-  expect(text(section(oneEmpty, 'not-checked').querySelector('p'))).toBe(
-    'Every repository is checked.',
-  )
-  oneEmpty.remove()
-
-  overview.mockResolvedValue(
-    repositories(entry('acme/never', { state: 'never_integrated' })),
-  )
-  expect(text(section(await mount(), 'to-fix').querySelector('p'))).toBe(
-    'Nothing to fix.',
-  )
+  overview.mockResolvedValue(repositories(failing('acme/broken')))
+  const failingOnly = await mount()
+  expect(root(failingOnly).querySelector('#to-fix')).not.toBeNull()
+  expect(root(failingOnly).querySelector('#not-checked')).toBeNull()
 })
 
 // @verifies REQ-0019.
-test('lists one row per reason not checked, in a fixed order, with a count linking to the list', async () => {
+test('names the reasons not checked in one line, in a fixed order, each with its number linking to the list', async () => {
   overview.mockResolvedValue(
     repositories(
       entry('acme/unsynced', {
@@ -394,45 +369,25 @@ test('lists one row per reason not checked, in a fixed order, with a count linki
     ),
   )
   const view = await mount()
-  const rows = [
-    ...section(view, 'not-checked').querySelectorAll('ul.rows > li'),
-  ]
-  expect(
-    rows.map((row) => {
-      const link = row.querySelector('a')!
-      return [
-        text(row.querySelector('span')),
-        text(link),
-        link.getAttribute('aria-label'),
-        link.getAttribute('href'),
-      ]
-    }),
-  ).toEqual([
+  expect(links(section(view, 'not-checked'))).toEqual([
+    ['2 Never set up', '/repositories?s=not-checked&reason=never&mine=0'],
     [
-      'Never set up',
-      '2',
-      '2 Never set up',
-      '/repositories?s=not-checked&reason=never&mine=0',
-    ],
-    [
-      'Latest commit not checked for too long',
-      '1',
       '1 Latest commit not checked for too long',
       '/repositories?s=not-checked&reason=unchecked&mine=0',
     ],
     [
-      'Repository list out of date',
-      '1',
       '1 Repository list out of date',
       '/repositories?s=not-checked&reason=not-synced&mine=0',
     ],
     [
-      'No commit observed yet',
-      '1',
       '1 No commit observed yet',
       '/repositories?s=not-checked&reason=no-commit&mine=0',
     ],
   ])
+  expect((section(view, 'not-checked') as Widget).link).toEqual({
+    href: '/repositories?s=not-checked',
+    label: 'All 5 not checked',
+  })
 })
 
 const ignoredLine = (view: OverviewView) =>
@@ -454,22 +409,18 @@ test('leaves the ignored repositories out of every number and names them in one 
     'All 1\u00a0repository is in order.',
   )
   expect(links(ignoredLine(view)!.parentElement!)).toContainEqual([
-    '2\u00a0ignored repositories are not counted',
+    '2\u00a0ignored',
     '/repositories?s=exempt&mine=0',
   ])
-  expect(text(section(view, 'to-fix').querySelector('p'))).toBe(
-    'Nothing to fix. Every repository is checked.',
-  )
-  expect(comingRows(view)).toHaveLength(0)
+  expect(section(view, 'to-fix')).toBeNull()
+  expect(root(view).querySelector('#coming-up pb-data-table')).toBeNull()
   view.remove()
 
   overview.mockResolvedValue(
     repositories(ignored('acme/one'), entry('acme/fine')),
   )
   const single = await mount()
-  expect(text(ignoredLine(single))).toBe(
-    '1\u00a0ignored repository is not counted',
-  )
+  expect(text(ignoredLine(single))).toBe('1\u00a0ignored')
   single.remove()
 
   overview.mockResolvedValue(repositories(entry('acme/fine')))
@@ -489,19 +440,19 @@ test('counts three zeros and says so when every repository of the scope is ignor
 })
 
 // @verifies REQ-0019, REQ-0069.
-test('explains the states once and says exempt nowhere else', async () => {
+test('links each state to its glossary entry and says exempt nowhere', async () => {
   overview.mockResolvedValue(fixtures)
   const view = await mount()
   const numbers = root(view).querySelector<StateCounts>('pb-state-counts')!
   await numbers.updateComplete
-  const definitions = [...numbers.shadowRoot!.querySelectorAll('.definition')]
-  expect(definitions.map(text)).toEqual([
-    'Everything required is met and the latest CI run did not fail.',
-    'A requirement is not met or the latest CI run failed.',
-    'The cockpit cannot say. Glossary',
-  ])
-  expect(links(definitions[2]!)).toEqual([
-    ['Glossary', '/glossary?mine=0#state'],
+  expect(
+    [...numbers.shadowRoot!.querySelectorAll('a.term')].map((link) =>
+      link.getAttribute('href'),
+    ),
+  ).toEqual([
+    '/glossary?mine=0#in-order',
+    '/glossary?mine=0#to-fix',
+    '/glossary?mine=0#not-checked',
   ])
   expect(root(view).textContent).not.toMatch(/exempt/iu)
 })
@@ -679,9 +630,15 @@ function changing(
   })
 }
 
-const comingRows = (view: OverviewView) => [
-  ...section(view, 'coming-up').querySelectorAll('ul.rows > li'),
-]
+async function comingRows(view: OverviewView) {
+  const table = section(view, 'coming-up').querySelector<DataTable>(
+    'pb-data-table',
+  )!
+  await table.updateComplete
+  return [...table.shadowRoot!.querySelectorAll('tbody tr')].map((row) => [
+    ...row.children,
+  ])
+}
 
 // @verifies REQ-0019.
 test('lists each date of a next change with what happens, the ready counts and the unmet Rule Sets', async () => {
@@ -703,32 +660,40 @@ test('lists each date of a next change with what happens, the ready counts and t
     ),
   )
   const view = await mount()
-  const rows = comingRows(view)
+  const rows = await comingRows(view)
   expect(
-    rows.map((row) => row.querySelector<CalendarDate>('pb-date')!.value),
+    rows.map(([date]) => date!.querySelector<CalendarDate>('pb-date')!.value),
   ).toEqual(['2026-12-30', '2027-01-10', '2027-02-01'])
-  expect(rows.map((row) => text(row.querySelector('.event')))).toEqual([
+  expect(rows.map(([, change]) => text(change))).toEqual([
     'Requirement starts and waiver ends for acme/d (security)',
     'Requirement starts',
     'Waiver ends for acme/f (baseline)',
   ])
-  expect(links(rows[1]!)).toEqual([
-    ['2 not ready', '/repositories?due=2027-01-10&ready=no&mine=0'],
-    ['1 ready', '/repositories?due=2027-01-10&ready=yes&mine=0'],
+  expect(rows.map(([, , notReady]) => text(notReady))).toEqual([
+    '2 baseline (1), security (1)',
+    '2 security (2), audit (1), baseline (1) and 2\u00a0more',
+    '0',
   ])
-  expect(text(rows[1]!.querySelector('span.muted:last-child'))).toBe(
-    'security (2), audit (1), baseline (1) and 2\u00a0more',
+  expect(rows.map(([, , , ready]) => text(ready))).toEqual(['0', '1', '1'])
+  expect(rows[1]!.slice(2).flatMap(links)).toEqual([
+    ['2', '/repositories?due=2027-01-10&ready=no&mine=0'],
+    ['1', '/repositories?due=2027-01-10&ready=yes&mine=0'],
+  ])
+})
+
+// @verifies REQ-0019.
+test('names a Rule Set once where the row already names it as waived', async () => {
+  overview.mockResolvedValue(
+    repositories(
+      changing('acme/a', daysAhead(5), ['security'], 'security'),
+      changing('acme/b', daysAhead(6), ['baseline']),
+    ),
   )
-  expect(text(rows[2]!.querySelector('pb-share-bar > span'))).toBe(
-    '0 not ready · 1 ready',
-  )
-  expect(rows[2]!.querySelector('pb-share-bar > span a')!.textContent).toBe(
-    '1 ready',
-  )
-  expect(text(section(view, 'coming-up').querySelector('p.muted'))).toBe(
-    'Each repository counts with its next change only, so later dates can grow.',
-  )
-  expect(section(view, 'coming-up').querySelector('p > a')).toBeNull()
+  const rows = await comingRows(await mount())
+  expect(rows.map(([, , notReady]) => text(notReady))).toEqual([
+    '1',
+    '1 baseline',
+  ])
 })
 
 // @verifies REQ-0019.
@@ -740,12 +705,12 @@ test('fills the bar of a date with the ready share of its counts', async () => {
     data.repositories.filter(({ monitoring }) => monitoring !== 'ignored'),
     new Date(),
   )
-  const rows = comingRows(view)
+  const rows = await comingRows(view)
   expect(rows).toHaveLength(5)
   for (const [index, row] of rows.entries()) {
     const { ready, notReady } = dates[index]!
-    const bar = row.querySelector('pb-share-bar')!
-    expect(text(bar)).toBe(`${notReady} not ready · ${ready} ready`)
+    const bar = row[3]!.querySelector('pb-share-bar')!
+    expect(text(bar)).toBe(`${ready}`)
     const svg = bar.shadowRoot!.querySelector('svg')!
     expect(
       Number(svg.querySelector('.filled')!.getAttribute('width')) /
@@ -759,10 +724,9 @@ test('names three repositories whose waiver ends with their waived Rule Sets and
   const data = fixture('coming-up')
   overview.mockResolvedValue(data)
   const view = await mount()
-  const row = comingRows(view).find((item) =>
-    item.textContent!.includes('acme/waiver-a'),
-  )!
-  const kind = row.querySelector('.event')!
+  const kind = (await comingRows(view))
+    .map(([, change]) => change!)
+    .find((change) => change.textContent!.includes('acme/waiver-a'))!
   expect(text(kind)).toBe(
     'Waiver ends for acme/waiver-a (licensing), acme/waiver-b (licensing, security), acme/waiver-c (security) and 2\u00a0more',
   )
@@ -789,33 +753,47 @@ test('shows a date today and 90 days ahead, as UTC days, and none after', () => 
   expect(dates.map(({ date }) => date)).toEqual(['2026-12-18', '2027-03-18'])
 })
 
-// @verifies REQ-0019.
-test('lists five dates and links all upcoming requirements when there are more', async () => {
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date('2026-12-18T12:00:00Z'))
+// @verifies REQ-0019, REQ-0083.
+test('shows five dates and opens all of them in place', async () => {
   overview.mockResolvedValue(
     repositories(
       ...[1, 2, 3, 4, 5, 6].map((day) =>
-        changing(`acme/r${day}`, `2027-01-0${day}`, ['security']),
+        changing(`acme/r${day}`, daysAhead(day), ['security']),
       ),
     ),
   )
   const view = await mount()
-  expect(comingRows(view)).toHaveLength(5)
-  expect((section(view, 'coming-up') as Widget).link).toEqual({
-    href: '/policies',
-    label: 'All upcoming requirements',
-  })
+  const button = () => section(view, 'coming-up').querySelector('button')!
+  expect(await comingRows(view)).toHaveLength(5)
+  expect(text(button())).toBe('All 6 dates')
+  button().click()
+  await view.updateComplete
+  expect(await comingRows(view)).toHaveLength(6)
+  expect(text(button())).toBe('First 5 dates')
+})
+
+// @verifies REQ-0019, REQ-0083.
+test('puts Coming up and Most often not met in one row only while neither can open', async () => {
+  overview.mockResolvedValue(fixture('overview-short-tiles'))
+  const view = await mount()
+  expect(
+    [...root(view).querySelector('.tile-row')!.children].map(({ id }) => id),
+  ).toEqual(['coming-up', 'most-not-met'])
+  view.remove()
+
+  overview.mockResolvedValue(fixtures)
+  const apart = await mount()
+  expect(section(apart, 'coming-up').querySelector('button')).not.toBeNull()
+  expect(root(apart).querySelector('.tile-row')).toBeNull()
 })
 
 // @verifies REQ-0019.
 test('says so when nothing starts or ends in the next 90 days', async () => {
   overview.mockResolvedValue(repositories(entry('acme/one')))
   const view = await mount()
-  expect(text(section(view, 'coming-up').querySelector('p'))).toBe(
+  expect(text(section(view, 'coming-up'))).toBe(
     'No requirement starts and no waiver ends in the next 90\u00a0days.',
   )
-  expect(comingRows(view)).toHaveLength(0)
 })
 
 // @verifies REQ-0019, REQ-0062.

@@ -2,6 +2,7 @@ import { render } from 'lit'
 import { afterEach, expect, test } from 'vitest'
 import type { DataTable } from './pb-data-table'
 import { IntervalTimeline } from './pb-interval-timeline'
+import type { RankedBar } from './pb-ranked-bar'
 import { RankedBars } from './pb-ranked-bars'
 import { TimeSeries } from './pb-time-series'
 
@@ -239,8 +240,7 @@ test('shows the title and a message without data', async () => {
 function ranked() {
   const chart = new RankedBars()
   chart.heading = 'Which rules fail most often?'
-  chart.labelHeading = 'Rule'
-  chart.valueHeading = 'Failures'
+  chart.headings = { label: 'Rule', value: 'Failures' }
   chart.items = [
     { key: 'tests', label: 'tests', value: 15 },
     {
@@ -253,21 +253,36 @@ function ranked() {
   return chart
 }
 
-// @verifies REQ-0051. Bars in descending order, labels linked, numbers at the end.
-test('ranks bars and links their labels', async () => {
+/** The rendered rows of a ranking: label, length of the bar in percent and number. */
+async function rankingRows(root: ShadowRoot) {
+  const data = table(root)
+  await data.updateComplete
+  return Promise.all(
+    [...data.shadowRoot!.querySelectorAll('tbody tr')].map(async (row) => {
+      const bar = row.querySelector<RankedBar>('pb-ranked-bar')!
+      await bar.updateComplete
+      return {
+        label: row.children[0]!,
+        width: Number.parseFloat(
+          bar.shadowRoot!.querySelector('svg')?.getAttribute('width') ?? '0',
+        ),
+        number: bar.textContent!.trim(),
+      }
+    }),
+  )
+}
+
+// @verifies REQ-0051. One table in descending order, labels linked, bars comparable, numbers at their end.
+test('ranks the items in one table with a bar in each row', async () => {
   const root = await show(ranked())
-  const labels = [...root.querySelectorAll('svg text.label')].map(
-    (text) => text.textContent,
+  const [lint, tests] = await rankingRows(root)
+  expect(lint!.label.querySelector('a')?.getAttribute('href')).toBe(
+    '/rules/detail?rule=lint',
   )
-  expect(labels).toEqual(['lint', '1,200', 'tests', '15'])
-  const link = root.querySelector('svg a')
-  expect(link?.getAttribute('href')).toBe('/rules/detail?rule=lint')
-  expect(link?.getAttribute('tabindex')).toBe('-1')
-  const bars = [...root.querySelectorAll('rect.bar')]
-  expect(bars.every((bar) => bar.closest('.tone-neutral'))).toBe(true)
-  expect(Number(bars[0]?.getAttribute('width'))).toBeGreaterThan(
-    Number(bars[1]?.getAttribute('width')),
-  )
+  expect([lint!.number, tests!.number]).toEqual(['1,200', '15'])
+  expect(lint!.width).toBeGreaterThan(tests!.width)
+  expect(tests!.width).toBeGreaterThan(0)
+  expect(root.querySelector('details, figure')).toBeNull()
   const data = table(root)
   expect(data.columns.map((column) => column.label)).toEqual([
     'Rule',
@@ -443,30 +458,36 @@ test('draws a taller row, groups the legend under labels and marks days across t
   ])
 })
 
-// @verifies REQ-0051. Ranked bars with a unit after each number and a limit of drawn bars; the table holds all.
-test('draws at most the limit of bars with the unit after each number and tables every item', async () => {
+// @verifies REQ-0051, REQ-0083. Five rows with the unit after each number, the others in place.
+test('shows five items of a ranking and opens the others in place', async () => {
   const chart = new RankedBars()
   chart.heading = 'Which repositories had the highest share?'
-  chart.valueHeading = 'Share (%)'
+  chart.headings = { label: 'Repository', value: 'Share' }
   chart.unit = '%'
-  chart.limit = 2
-  chart.items = [12.5, 50, 33.3].map((value, index) => ({
+  chart.noun = 'repositories'
+  chart.total = 9
+  chart.items = [12.5, 50, 33.3, 0, 7, 8].map((value, index) => ({
     key: `r${index}`,
     label: `r${index}`,
     value,
   }))
   const root = await show(chart)
-  expect(root.querySelectorAll('rect.bar')).toHaveLength(2)
-  expect(
-    [...root.querySelectorAll('text.label')]
-      .filter((label) => label.hasAttribute('x'))
-      .map((label) => label.textContent),
-  ).toEqual(['50\u00a0%', '33.3\u00a0%'])
-  expect(table(root).rows.map((row) => row.cells[1])).toEqual([
-    '50',
-    '33.3',
-    '12.5',
+  const numbers = async () =>
+    (await rankingRows(root)).map(({ number }) => number)
+  expect(await numbers()).toEqual([
+    '50\u00a0%',
+    '33.3\u00a0%',
+    '12.5\u00a0%',
+    '8\u00a0%',
+    '7\u00a0%',
   ])
+  const button = root.querySelector('button')!
+  expect(button.textContent).toBe('6 of 9 repositories')
+  button.click()
+  await chart.updateComplete
+  expect(await numbers()).toHaveLength(6)
+  expect((await rankingRows(root)).at(-1)!.width).toBe(0)
+  expect(button.textContent).toBe('First 5 repositories')
 })
 
 // @verifies REQ-0051. Chart tables show dates in full, without a distance from today.
@@ -510,7 +531,7 @@ function longSeries(length: number) {
 
 // @verifies REQ-0051. Every chart folds its table directly under the drawing, closed by default.
 test('folds the table of every chart under the drawing, closed by default', async () => {
-  const charts = [timeSeries(false), ranked(), timeline()]
+  const charts = [timeSeries(false), timeline()]
   for (const chart of charts) {
     const root = await show(chart)
     const details = root.querySelector<HTMLDetailsElement>(
@@ -518,9 +539,7 @@ test('folds the table of every chart under the drawing, closed by default', asyn
     )!
     expect(details.open).toBe(false)
     expect(details.parentElement!.previousElementSibling?.localName).toBe('svg')
-    expect(details.querySelector('summary')?.textContent).toBe(
-      'The same as a table',
-    )
+    expect(details.querySelector('summary')?.textContent).toBe('Show as table')
     expect(details.querySelector('pb-data-table')).not.toBeNull()
   }
   const [first, second] = charts.map(

@@ -1141,12 +1141,10 @@ test('draws the requirements per day with the days a requirement started marked 
   )
   expect(series.markers.length).toBeGreaterThan(0)
   expect(series.markers.every(({ date }) => started.includes(date))).toBe(true)
-  const historyText = text(root.querySelector('#history'))!
   expect(series.markers.map(({ label }) => label)).toContain(
     'baseline\u00a0·\u00a02.0\u00a0required',
   )
   expect(root.querySelector('#history .movement')).not.toBeNull()
-  expect(historyText).toMatch(/History starts \S/u)
   expect(root.querySelector('#history pb-period-control')).not.toBeNull()
 })
 

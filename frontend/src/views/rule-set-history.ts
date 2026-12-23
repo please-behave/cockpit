@@ -322,7 +322,7 @@ export function metOverTimeBlock(
       'requirements',
       html`<p>It was never required of a repository you can see, so there is
         nothing to show of how it was met.</p>`,
-      markers,
+      { markers },
     )
   } else {
     body = html`<p role="status">Loading the history…</p>`

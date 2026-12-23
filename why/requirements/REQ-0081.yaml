@@ -23,8 +23,7 @@ description: >-
   section of the statement of REQ-0079 that answers them, with a link, and
   the two that nothing answers any more (rule numbers for one repository;
   local checks by policy or Rule Set) each say so in one sentence without a
-  link. Every entry has an anchor of its own, report-<name>. The footer
-  links the page on every view (REQ-0015).
+  link. Every entry has an anchor of its own, report-<name>.
 rationale: >-
   A viewer who holds an old link or an old habit finds the page that
   answers it now, and links keep their meaning (P1-W17, P2-W52, P4-W26,

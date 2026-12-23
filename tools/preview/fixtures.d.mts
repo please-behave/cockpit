@@ -216,10 +216,9 @@ interface TimeSeriesCase {
 
 interface RankedBarsCase {
   heading: string
-  labelHeading: string
-  valueHeading: string
+  headings: { label: string; value: string; note?: string }
+  noun: string
   unit?: string
-  limit?: number
   items: RankedItem[]
 }
 

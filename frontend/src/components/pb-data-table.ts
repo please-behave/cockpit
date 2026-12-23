@@ -44,7 +44,8 @@ export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
  * the cell padding: a date in full such as "30 September 2026" on one line, a number of up to six
  * digits, a status pill with its icon such as "Not recorded", a short identifier such as a commit
  * of seven characters or a version, or a repository reference with the start of its organization,
- * the end of its name and a filter button.
+ * the end of its name and a filter button, a bar whose length can be compared, with its number, or a
+ * count with its share bar.
  */
 export type ColumnContent =
   | 'date'
@@ -53,6 +54,8 @@ export type ColumnContent =
   | 'identifier'
   | 'commit'
   | 'repository'
+  | 'bar'
+  | 'share'
 
 const contentMinimumWidths: Record<ColumnContent, number> = {
   date: 160,
@@ -61,6 +64,8 @@ const contentMinimumWidths: Record<ColumnContent, number> = {
   identifier: 88,
   commit: 112,
   repository: 176,
+  bar: 160,
+  share: 120,
 }
 
 /** About nine characters of text plus the cell padding, so a cut header or value still reads as a word. */
@@ -182,6 +187,13 @@ export class DataTable<
       }
 
       .trended > pb-sparkline { flex: 1 1 6rem; }
+
+      /* A zero without a link is as wide as the linked numbers around it. */
+      .zero {
+        display: inline-block;
+        min-inline-size: var(--target-min-size);
+        color: var(--text-muted);
+      }
 
       thead th { overflow: visible; }
 

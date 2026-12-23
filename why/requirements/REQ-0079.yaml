@@ -98,8 +98,8 @@ description: >-
   for include_archived=true and the sentence says "Repositories archived today
   are included." A repository that is no longer archived counts again with its
   whole recorded history. Print and
-  export follow REQ-0058 and REQ-0057. "Export for a period" on the Overview
-  and the policies page and "Statement for a period" on the repository page
+  export follow REQ-0058 and REQ-0057. "Export for a period" on the policies
+  page and "Statement for a period" on the Overview and the repository page
   open the statement
   for the scope of that page and the last 90 days. Stored text is escaped
   plain text under REQ-0004.

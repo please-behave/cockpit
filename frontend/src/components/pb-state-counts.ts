@@ -37,7 +37,7 @@ export class StateCounts extends LitElement {
     counts: { attribute: false },
     hrefs: { attribute: false },
     history: { attribute: false },
-    definitions: { attribute: false },
+    terms: { attribute: false },
   }
 
   static override styles = [
@@ -52,6 +52,14 @@ export class StateCounts extends LitElement {
         }
 
         h2 { margin: 0; }
+
+        /* The pill draws its own text, so the link underlines it with a border. */
+        a:any-link.term {
+          line-height: var(--line-heading);
+          border-block-end: 1px solid var(--text-muted);
+          text-decoration: none;
+        }
+        a:any-link.term:hover { border-block-end-color: var(--text); }
 
         .count {
           font-size: var(--type-heading);
@@ -83,8 +91,8 @@ export class StateCounts extends LitElement {
   declare counts: Record<CountedState, number>
   declare hrefs: Record<CountedState, string>
   declare history: StateHistory | undefined
-  /** What each state means, shown at the foot of its card. */
-  declare definitions: Record<CountedState, TemplateResult | string> | undefined
+  /** Where the glossary explains each state. */
+  declare terms: Record<CountedState, string>
 
   private card(state: CountedState) {
     const count = this.counts[state]
@@ -96,7 +104,7 @@ export class StateCounts extends LitElement {
             aria-label=${`${count} ${label}`}>${count}</a>`
         : html`<span class="count zero">0</span>`
     return html`<pb-widget heading-level="3" fill>
-      <pb-status-pill slot="heading" .status=${label}></pb-status-pill>
+      <a slot="heading" class="term" data-route href=${scoped(this.terms[state])}><pb-status-pill .status=${label}></pb-status-pill></a>
       <div class="row">
         ${number}
         <div class="figure">${
@@ -107,10 +115,7 @@ export class StateCounts extends LitElement {
             : nothing
         }</div>
       </div>
-      <div slot="note">
-        <div class="change">${history?.changes?.[state] ?? nothing}</div>
-        <div class="definition">${this.definitions?.[state] ?? nothing}</div>
-      </div>
+      <div slot="note" class="change">${history?.changes?.[state] ?? nothing}</div>
     </pb-widget>`
   }
 

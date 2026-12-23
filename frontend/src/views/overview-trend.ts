@@ -256,7 +256,7 @@ export class OverviewTrend extends LitElement {
   }
 
   override render() {
-    return html`<pb-widget id="trend" heading="Trend" fill>
+    return html`<pb-widget id="trend" heading="Trend">
       <div slot="metadata" class="trend-controls">
         <pb-period-control .value=${this.period}></pb-period-control>
         <pb-option-group label="Show" .value=${this.view}
@@ -265,11 +265,6 @@ export class OverviewTrend extends LitElement {
             { value: 'repositories', label: 'Repositories' },
           ]}></pb-option-group>
       </div>
-      ${
-        this.view === 'repositories'
-          ? html`<p class="muted">A day shows the state of each repository at its end in UTC; repositories without history on a day and ignored repositories are not drawn.</p>`
-          : nothing
-      }
       ${this.body()}
     </pb-widget>`
   }
@@ -278,7 +273,9 @@ export class OverviewTrend extends LitElement {
     const selection = this.selection
     const state = this.state
     if (selection && 'query' in selection && state.kind === 'loaded') {
-      return trendContent(state.value, this.view, this.empty, [], this.footer)
+      return trendContent(state.value, this.view, this.empty, {
+        footer: this.footer,
+      })
     }
     return html`${this.placeholder()}${this.footer ?? nothing}`
   }
@@ -359,10 +356,14 @@ const movements: Record<TrendView, readonly Movement[]> = {
   ),
 }
 
-/** How the numbers moved from the first drawn day to the last; a part that is zero on both is left out. */
+/**
+ * How the numbers moved from the first drawn day to the last; a part that is zero on both is left out.
+ * A document names the two days, a page has them in its period control and on the axis.
+ */
 function movementLine(
   days: ComplianceReport['days'],
   view: TrendView,
+  inDocument: boolean,
 ): TemplateResult | typeof nothing {
   const [first, last] = [days[0], days.at(-1)]
   if (!first || !last) {
@@ -378,22 +379,30 @@ function movementLine(
   if (parts.length === 0) {
     return nothing
   }
-  return html`<p class="movement">${reportDateMarkup(first.date)} to ${reportDateMarkup(last.date)}: ${parts.map(
+  return html`<p class="movement">${
+    inDocument
+      ? html`${reportDateMarkup(first.date)} to ${reportDateMarkup(last.date)}: `
+      : nothing
+  }${parts.map(
     ({ label, from, to }, index) =>
       html`${index > 0 ? ' · ' : nothing}<span class="nowrap">${label} <span aria-hidden="true">${formatValue(from)} → ${formatValue(to)}</span><span class="visually-hidden">from ${formatValue(from)} to ${formatValue(to)}</span></span>`,
   )}</p>`
 }
 
-/**
- * The trend of a report from the day its history starts, or today's numbers while it is young.
- * A footer makes the chart grow with its place and shares the row of its table.
- */
+interface TrendForm {
+  markers?: readonly DayMark[]
+  /** Shares the row of the table under the chart. */
+  footer?: TemplateResult | undefined
+  /** In a document read outside the cockpit, which states its days and its history in any case. */
+  inDocument?: boolean
+}
+
+/** The trend of a report from the day its history starts, or today's numbers while it is young. */
 export function trendContent(
   { report: data, from, to }: TrendRead,
   view: TrendView,
   empty: TemplateResult | typeof nothing,
-  markers: readonly DayMark[] = [],
-  footer?: TemplateResult,
+  form: TrendForm = {},
 ) {
   const since = data.recorded_since ?? null
   const drawnFrom = since === null ? undefined : addDays(since, youngDays - 1)
@@ -403,9 +412,9 @@ export function trendContent(
     drawnFrom === undefined ||
     drawnFrom > to
   ) {
-    return html`${undrawnTrend(data, view, empty)}${footer ?? nothing}`
+    return html`${undrawnTrend(data, view, empty)}${form.footer ?? nothing}`
   }
-  return drawnTrend(data, { since, from, to }, view, markers, footer)
+  return drawnTrend(data, { since, from, to }, view, form)
 }
 
 /** What stands for the chart of a report without repositories or with a history too short to draw. */
@@ -438,8 +447,7 @@ function drawnTrend(
   data: ComplianceReport,
   { since, from, to }: { since: string; from: string; to: string },
   view: TrendView,
-  markers: readonly DayMark[],
-  footer?: TemplateResult,
+  { markers = [], footer, inDocument = false }: TrendForm,
 ) {
   const start = since > from ? since : from
   const days = data.days.filter((day) => day.date >= start)
@@ -454,15 +462,14 @@ function drawnTrend(
     ...(part.tableOnly ? { tableOnly: true } : {}),
     values: days.map(part.value),
   }))
-  const history = html`History starts ${reportDateMarkup(since)}.`
-  return html`${movementLine(days, view)}
+  const history =
+    inDocument || since >= from
+      ? html`<span>History starts ${reportDateMarkup(since)}.</span>`
+      : nothing
+  return html`${movementLine(days, view, inDocument)}
     <pb-time-series class="chart" .heading=${trendHeadings[view]}
       .start=${start} .end=${to} stacked .series=${series}
-      .markers=${markers} ?fill=${footer !== undefined}
-      .valueLabel=${trendUnits[view]}>${
-        footer ? html`<span>${history}</span>${footer}` : nothing
-      }</pb-time-series>
-    ${footer ? nothing : html`<p>${history}</p>`}`
+      .markers=${markers} .valueLabel=${trendUnits[view]}>${history}${footer ?? nothing}</pb-time-series>`
 }
 
 customElements.define('pb-overview-trend', OverviewTrend)

@@ -58,11 +58,9 @@ export function waiverClause([first, ...later]: readonly string[]) {
   return html` ${repositories(later.length + 1)} are not ready for a waiver that ends within ${counted(hintWindowDays, 'days')}, <a data-route href=${href}>the first ${distance}</a>.`
 }
 
-/** The muted line on the repositories that the numbers leave out. */
+/** The muted link to the repositories that the numbers leave out. */
 export function ignoredLine(ignored: number) {
   return ignored === 0
     ? nothing
-    : html`<a class="muted" data-route href=${scoped(repositoryListPath({ s: ['exempt'] }))}>${bound(ignored, 'ignored')} ${
-        ignored === 1 ? 'repository is' : 'repositories are'
-      } not counted</a>`
+    : html`<a class="muted" data-route href=${scoped(repositoryListPath({ s: ['exempt'] }))}>${bound(ignored, 'ignored')}</a>`
 }

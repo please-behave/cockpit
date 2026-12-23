@@ -232,8 +232,8 @@ export const chartFixtures = {
   rankedBars: {
     typical: {
       heading: 'Which rules fail most often?',
-      labelHeading: 'Rule',
-      valueHeading: 'Failures',
+      headings: { label: 'Rule', value: 'Failures' },
+      noun: 'rules',
       items: [
         ['format', 'format · 2.1', 42],
         ['lint', 'lint · 3.0', 87],
@@ -250,10 +250,9 @@ export const chartFixtures = {
     share: {
       heading:
         'Which repositories had the highest share of commits without local runs?',
-      labelHeading: 'Repository',
-      valueHeading: 'Commits without local runs (%)',
+      headings: { label: 'Repository', value: 'Commits without local runs' },
+      noun: 'repositories',
       unit: '%',
-      limit: 5,
       items: [33.3, 27.8, 100, 12.5, 0, 50, 8.3, 66.7].map((value, index) => ({
         key: `share-${index}`,
         label: `github.com/acme/service-${index + 1}`,
@@ -262,14 +261,14 @@ export const chartFixtures = {
     },
     empty: {
       heading: 'Which rules fail most often?',
-      labelHeading: 'Rule',
-      valueHeading: 'Failures',
+      headings: { label: 'Rule', value: 'Failures' },
+      noun: 'rules',
       items: [],
     },
     dense: {
       heading: 'Which repositories have the most hook runs that did not pass?',
-      labelHeading: 'Repository',
-      valueHeading: 'Runs not passed',
+      headings: { label: 'Repository', value: 'Runs not passed' },
+      noun: 'repositories',
       items: denseRepositories.map((repository, index) => ({
         key: repository,
         label: repository,

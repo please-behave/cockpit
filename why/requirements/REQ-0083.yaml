@@ -12,7 +12,8 @@ description: >-
 
   The arrangement follows from the loaded data and not from measuring the
   rendered page, and it stays as it is while the page is open, also when the
-  page reads its data again. On a narrow screen all tiles stand below each
+  page reads its data again; only a tile that loses its neighbour or gains
+  something to open takes the full width from then on. On a narrow screen all tiles stand below each
   other in the same order. Number tiles of identical build stay side by side.
 
   A list in a tile shows five rows and then a link or button "All N". The main
@@ -20,8 +21,8 @@ description: >-
   that are not met are always all visible. Parts without entries get no tile:
   one line names all empty parts of a section.
 
-  The rule holds for the repository page (REQ-0033); the other pages take it
-  over as they are revised. The shared module of the arrangement is the only
+  The rule holds for the repository page (REQ-0033) and the Overview
+  (REQ-0019); the other pages take it over as they are revised. The shared module of the arrangement is the only
   place that decides it.
 rationale: >-
   Tiles of unequal height beside each other leave gaps that look like missing

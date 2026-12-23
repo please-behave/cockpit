@@ -146,9 +146,6 @@ test('draws the required Rule Sets by default and the three counted states of th
     [repositoryStateLabels['not-checked'], 'not-run'],
   ])
   expect(repositories.stacked).toBe(true)
-  expect(text(trendOf(view))).toContain(
-    'A day shows the state of each repository at its end in UTC; repositories without history on a day and ignored repositories are not drawn.',
-  )
   expect(text(trendOf(view))).not.toMatch(
     /not recorded per day|latest commit was checked/u,
   )
@@ -301,18 +298,19 @@ function stubReport(since: string | null) {
 }
 
 // @verifies REQ-0019.
-test('starts the chart at the start of the period or of the history and states the day', async () => {
+test('starts the chart at the start of the period or of the history and states the day only for the history', async () => {
   stubReport(daysBefore(200))
   const before = await mount('/overview?mine=0')
   const fromPeriod = await chartOf(before)
   expect(fromPeriod.start).toBe(periodRange(30, today()).from)
-  expect(text(trendOf(before))).toContain('History starts')
+  expect(text(trendOf(before))).not.toContain('History starts')
   document.body.replaceChildren()
 
   stubReport(daysBefore(20))
   const inside = await mount('/overview?mine=0')
   const fromHistory = await chartOf(inside)
   expect(fromHistory.start).toBe(daysBefore(20))
+  expect(text(trendOf(inside))).toContain('History starts')
   expect(fromHistory.series[0]!.values).toHaveLength(21)
 })
 
@@ -487,7 +485,7 @@ test.each([
     expect([...line.querySelectorAll('.visually-hidden')].map(text)).toEqual(
       spoken,
     )
-    expect([...line.querySelectorAll('pb-date')]).toHaveLength(2)
+    expect(line.querySelector('pb-date')).toBeNull()
     expect(line.compareDocumentPosition(chart)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     )

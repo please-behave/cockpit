@@ -21,6 +21,7 @@ import '../components/pb-share-bar'
 import '../components/pb-sparkline'
 import '../components/pb-widget'
 import type { ReadState } from '../keyed-read'
+import type { OpenLists } from '../open-lists'
 import { counted } from '../line-breaks'
 import type { PeriodDays } from '../period'
 import { compareText } from '../repository-health'
@@ -30,13 +31,7 @@ import {
   repositoryStateLabels,
   stateCounts,
 } from '../repository-state'
-import {
-  inScope,
-  organizationOf,
-  type Scope,
-  scoped,
-  classValue,
-} from '../scope'
+import { inScope, organizationOf, type Scope, scoped } from '../scope'
 import {
   changeChoices,
   type ChangeDays,
@@ -48,7 +43,6 @@ import {
 } from './overview-changes'
 import type { TrendRead } from './overview-trend'
 import { periodQuery } from './overview-trend'
-import { policyLabel } from './policy-source'
 import {
   repositoryListPath,
   repositoryOwner,
@@ -88,18 +82,12 @@ const addDays = (date: string, days: number) =>
 const notMet = (day: ReportDay) =>
   day.outcomes.outdated + day.outcomes.failing + day.outcomes.missing
 
-/** The difference of two counts in words, against a day or a phrase such as "a week ago". */
-function difference(
-  now: number,
-  before: number,
-  than: TemplateResult | string,
-) {
+/** The difference of two counts in words, against a time such as "a week ago". */
+function difference(now: number, before: number, than: string) {
   if (now === before) {
     return html`unchanged since ${than}`
   }
-  return html`${counted(Math.abs(now - before), now > before ? 'more' : 'fewer')} than ${
-    typeof than === 'string' ? than : html`on ${than}`
-  }`
+  return html`${counted(Math.abs(now - before), now > before ? 'more' : 'fewer')} than ${than}`
 }
 
 /** Today and the day a week before it, when the history reaches back that far. */
@@ -174,14 +162,14 @@ export function stateHistory(
       ? {
           changes: forStates(
             (field) =>
-              html`${difference(today[field], before[field], reportDateMarkup(compared.before.date))}`,
+              html`${difference(today[field], before[field], 'a week ago')}`,
           ),
         }
       : {}),
   }
 }
 
-/** The lists side by side, or the line that no repository changed once both reads answered. */
+/** One row per list, or the line that no repository changed once both reads answered. */
 function listsOrNone(
   lists: readonly TemplateResult[],
   names: ReadState<StateChangesReport>,
@@ -189,7 +177,7 @@ function listsOrNone(
   before: string,
 ) {
   if (lists.length > 0) {
-    return html`<div class="change-lists">${lists}</div>`
+    return html`<div class="changes">${lists}</div>`
   }
   return names.kind === 'loaded' && exemptions.kind !== 'loading'
     ? html`<p class="muted">No repository changed its state since ${reportDateMarkup(before)}.</p>`
@@ -202,7 +190,15 @@ export function changesSection(
   retry: () => void,
   names: ReadState<StateChangesReport>,
   exemptions: ReadState<ExemptionReport>,
-  { days, choose }: { days: ChangeDays; choose: (days: ChangeDays) => void },
+  {
+    days,
+    choose,
+    open,
+  }: {
+    days: ChangeDays
+    choose: (days: ChangeDays) => void
+    open: OpenLists
+  },
 ) {
   const recorded =
     state.kind === 'loaded' ? state.value.report.recorded_since : undefined
@@ -214,7 +210,13 @@ export function changesSection(
       message="Cockpit could not load what changed in this scope." retryable
       @retry=${retry}></pb-error-state>`
   } else if (state.kind === 'loaded') {
-    body = changeBody(recorded, { today, days, before }, names, exemptions)
+    body = changeBody(
+      recorded,
+      { today, days, before },
+      names,
+      exemptions,
+      open,
+    )
   } else if (state.kind === 'loading') {
     body = loadingChanges
   } else {
@@ -245,6 +247,7 @@ function changeBody(
   { today, days, before }: { today: string; days: ChangeDays; before: string },
   names: ReadState<StateChangesReport>,
   exemptions: ReadState<ExemptionReport>,
+  open: OpenLists,
 ) {
   if (!recorded) {
     return html`<p class="muted">Nothing is recorded for this scope yet.</p>`
@@ -256,8 +259,8 @@ function changeBody(
     return loadingChanges
   }
   const lists = [
-    ...stateChangeLists(names),
-    ...decisionLists(names, exemptions, before),
+    ...stateChangeLists(names, open),
+    ...decisionLists(names, exemptions, before, open),
   ]
   return html`${
     before > changedFrom(today, days, undefined)
@@ -403,7 +406,6 @@ export function organizationsSection(
   return html`<pb-widget id="organizations" heading="Organizations">
     <pb-data-table label="Organizations" hide-caption name="overview-organizations"
       .columns=${organizationColumns} .rows=${rows} row-header-column="0"></pb-data-table>
-    <p class="muted">Classes belong to an organization: open one to see its classes.</p>
   </pb-widget>`
 }
 
@@ -443,112 +445,6 @@ export function readClasses(
   )
 }
 
-const classKinds = {
-  all: 'Every repository',
-  attribute: 'By properties',
-  repositories: 'Listed repositories',
-} as const
-
-interface ClassRow extends DataTableRow {
-  id: string
-  policy: string
-  members: number
-}
-
-const classColumns: DataTableColumn<ClassRow>[] = [
-  {
-    label: 'Class',
-    share: 22,
-    overflow: 'wrap',
-    compare: (left, right) => compareText(left.id, right.id),
-    sorted: 'ascending',
-  },
-  {
-    label: 'Policy',
-    share: 30,
-    compare: (left, right) => compareText(left.policy, right.policy),
-  },
-  { label: 'Kind', share: 18, overflow: 'wrap' },
-  {
-    label: 'Members',
-    share: 12,
-    holds: 'number',
-    compare: (left, right) => left.members - right.members,
-  },
-  { label: 'Unknown properties', share: 18, overflow: 'wrap' },
-]
-
-function classRows(
-  organization: string,
-  read: readonly OwnerPolicies[],
-  chosen: string | undefined,
-) {
-  return read.flatMap(({ policies }) =>
-    policies.flatMap((policy) =>
-      policy.classes.map((entry): ClassRow => {
-        const label = policyLabel(policy)
-        const href = `${routePatterns.repositories}?${new URLSearchParams({
-          org: organization,
-          class: classValue(policy, entry.id),
-        })}`
-        return {
-          key: `${label} ${entry.id}`,
-          id: entry.id,
-          policy: label,
-          members: entry.members,
-          cells: [
-            classValue(policy, entry.id) === chosen
-              ? html`<strong>${entry.id}</strong> <span class="muted">(chosen)</span>`
-              : entry.id,
-            label,
-            classKinds[entry.type],
-            entry.members === 0
-              ? '0'
-              : html`<a data-route href=${scoped(href)}>${entry.members}</a>`,
-            entry.unknown === undefined
-              ? ''
-              : counted(
-                  entry.unknown,
-                  entry.unknown === 1 ? 'repository' : 'repositories',
-                ),
-          ],
-        }
-      }),
-    ),
-  )
-}
-
-/** The classes of the bound policies of one organization. */
-export function classesSection(
-  organization: string | undefined,
-  state: ReadState<OwnerPolicies[]>,
-  retry: () => void,
-  chosen?: string,
-) {
-  let body: TemplateResult
-  if (organization === undefined) {
-    body = html`<p class="muted">Classes belong to an organization: choose one to see its classes.</p>`
-  } else if (state.kind === 'failed') {
-    body = html`<pb-error-state heading="Classes unavailable"
-      message="Cockpit could not load the classes of this organization." retryable
-      @retry=${retry}></pb-error-state>`
-  } else if (state.kind === 'loaded') {
-    const rows = classRows(organization, state.value, chosen)
-    body =
-      rows.length === 0
-        ? html`<p class="muted">This organization binds no policy.</p>`
-        : html`<pb-data-table label="Classes" hide-caption name="overview-classes"
-            .columns=${classColumns} .rows=${rows} row-header-column="0"></pb-data-table>`
-  } else if (state.kind === 'loading') {
-    body = html`<p role="status">Loading the classes…</p>`
-  } else {
-    body = html`<p class="muted">This organization binds no policy.</p>`
-  }
-  return html`<pb-widget id="classes" heading="Classes">
-    ${body}
-  </pb-widget>`
-}
-
 /** Reads the hook coverage of the selection over the period. */
 export function readLocalChecks(
   query: string,
@@ -560,33 +456,34 @@ export function readLocalChecks(
 
 const numbers = new Intl.NumberFormat('en')
 
-/** One sentence on the share of checked commits that had local runs before the push. */
+/** One line on the share of checked commits that had local runs before the push. */
 export function localChecksSection(
   query: string | undefined,
   period: PeriodDays,
   state: ReadState<HookCoverageReport>,
   retry: () => void,
 ) {
-  let body: TemplateResult | typeof nothing = nothing
+  let line: TemplateResult | typeof nothing = nothing
+  let problem: TemplateResult | typeof nothing = nothing
   if (state.kind === 'failed') {
-    body = html`<pb-error-state heading="Local checks unavailable"
+    problem = html`<pb-error-state heading="Local checks unavailable"
       message="Cockpit could not load the local checks of this scope." retryable
       @retry=${retry}></pb-error-state>`
   } else if (state.kind === 'loading') {
-    body = html`<p role="status">Loading the local checks…</p>`
+    line = html`<span role="status">Loading the local checks…</span>`
   } else if (state.kind === 'loaded' && state.value.share !== null) {
     const { commits, share } = state.value
-    body = html`<p><pb-share-bar .value=${share} .total=${1}>${Math.round(share * 100)}\u00a0% of the ${numbers.format(commits)}\u00a0${
+    line = html`<pb-share-bar .value=${share} .total=${1}>${Math.round(share * 100)}\u00a0% of the ${numbers.format(commits)}\u00a0${
       commits === 1 ? 'commit' : 'commits'
-    } checked in the last ${period}\u00a0days had local runs before the push.</pb-share-bar></p>`
+    } checked in the last ${period}\u00a0days had local runs before the push.</pb-share-bar>`
   } else {
-    body = html`<p class="muted">No commit was checked in the last ${period}\u00a0days.</p>`
+    line = html`<span class="muted">No commit was checked in the last ${period}\u00a0days.</span>`
   }
   const link =
     query === undefined
       ? undefined
       : { href: localChecksPath({ period }), label: 'Local checks' }
   return html`<pb-widget id="local-checks" heading="Local checks" .link=${link}>
-    ${body}
+    <div slot="metadata">${line}</div>${problem}
   </pb-widget>`
 }
