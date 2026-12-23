@@ -36,6 +36,7 @@ files:
   - frontend/src/components/pb-column-divider.ts
   - frontend/src/components/pb-filter-bar.ts
   - frontend/src/components/pb-option-group.ts
+  - frontend/src/components/show-all.ts
   - frontend/src/components/pb-period-control.ts
   - frontend/src/components/pb-as-of.ts
   - frontend/src/components/pb-presets.ts

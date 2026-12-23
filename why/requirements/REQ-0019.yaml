@@ -6,7 +6,7 @@ description: >-
   if not, what needs doing. It reads the repository overview of CON-0014; for
   the cards, the trend and since when What changed appears the compliance
   report, for What changed the state changes of CON-0034 between today and the
-  day seven days before and, for its waivers, the exemptions report of CON-0026 for
+  chosen earlier day and, for its waivers, the exemptions report of CON-0026 for
   the same days, and for Local checks the
   hook coverage report of CON-0024, and for Classes the policy summary of
   CON-0021, each through the cache of REQ-0066 and each loading, failing and
@@ -96,30 +96,38 @@ description: >-
 
   What changed follows To fix, Not checked and Trend, because open work ranks
   before news, and names repositories only. Its heading row states "Since" with
-  the earlier day. From the
-  state changes between today and the day seven days before it shows lists side
+  the earlier day and holds the control "Since" with Yesterday, 7 days, the
+  default, and 30 days, kept in the address as since with the values 1, 7 and
+  30, not written for 7; any other value counts as absent. Choosing writes the
+  address with a history entry and reads only this block again, and every list
+  of the block, also the waivers, counts from the chosen day. When that day
+  lies before the history starts, the block compares with the first recorded
+  day and says since when the history exists. From the
+  state changes between today and the earlier day it shows lists side
   by side, each with a heading and its count: "Newly to fix", to to-fix from
   another state; "Back in order", to in order from to fix or not checked;
   "Newly not checked", to not checked from another state; and "New
   repositories", those without a state on the earlier day, which appear in this
-  list only, whatever their state today. After them follows what somebody
+  list only, whatever their state today, each with its state today as an
+  outcome beside its name and the count per state under the heading, as in "3
+  In order, 1 To fix". After them follows what somebody
   decided: "Newly ignored" and "No longer ignored" from the state changes, the
   repositories that entered the state Exempt or left it for In order, and
   "Waiver added" and "Waiver ended" from the exemptions report, the waived
   intervals whose start or whose end lies after the earlier day, each name with
   its Rule Set in parentheses. An interval that began with the history is not
   added. A repository appears in only one list of the state changes. A list
-  names at most five repositories, each a link to its repository page, followed
-  by "and N more"; the counts come from the transitions. When more entered a
-  state than are named, a link to the repository list filtered by the state
+  names at most five repositories, each a link to its repository page; "Show
+  all N" opens the others in place, up to the 500 entries of the read; the
+  counts come from the transitions. When the read no longer names all, the
+  list says how many are not listed, and a link to the repository list filtered by the state
   says that the list shows today's state, not the change. A list without a
   repository is left out, and when none remains one muted line says "No
   repository changed its state since" the earlier day. When the state changes
   cannot be read, one sentence says that the repositories behind the changes
   could not be read. The exemptions read loads apart; when it fails, one
-  sentence says that the waivers that changed could not be read. While the
-  history has fewer than eight recorded days, one line says from which day
-  changes appear.
+  sentence says that the waivers that changed could not be read. While only
+  today is recorded, one line says from which day changes appear.
 
   To fix, headed "To fix, oldest first", follows the three numbers and lists up
   to ten repositories in that state in aligned columns: the repository as a link
@@ -258,7 +266,9 @@ rationale: >-
   Coming up shows what is due soon and who is not ready for it (P2-W05); the
   trend, What changed and the organizations show whether it gets better or
   worse, overall and per unit (P1-W06), for several organizations at once
-  (P1-W56).
+  (P1-W56). Choosing the earlier day answers what is new since yesterday or
+  since last month (P1-W03, P2-W03), and the states of new repositories
+  whether they started in order (P1-W08).
 decisions:
   - DEC-0001
   - DEC-0002

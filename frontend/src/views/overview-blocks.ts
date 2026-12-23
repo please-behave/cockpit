@@ -16,6 +16,7 @@ import '../components/pb-data-table'
 import type { StateHistory } from '../components/pb-state-counts'
 import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-error-state'
+import '../components/pb-option-group'
 import '../components/pb-share-bar'
 import '../components/pb-sparkline'
 import '../components/pb-widget'
@@ -37,7 +38,10 @@ import {
   classValue,
 } from '../scope'
 import {
-  changeDays,
+  changeChoices,
+  type ChangeDays,
+  changeDaysOf,
+  changedFrom,
   changesProblems,
   decisionLists,
   stateChangeLists,
@@ -52,6 +56,10 @@ import {
   policiesPath,
   routePatterns,
 } from './router'
+import { todayUtc } from './calendar-period'
+
+/** The verdict and the organizations compare with the day a week before. */
+const changeDays = 7
 
 /** The owners of the organizations the scope covers, in the order of their names. */
 export function ownersInScope(
@@ -194,59 +202,68 @@ export function changesSection(
   retry: () => void,
   names: ReadState<StateChangesReport>,
   exemptions: ReadState<ExemptionReport>,
+  { days, choose }: { days: ChangeDays; choose: (days: ChangeDays) => void },
 ) {
-  const since = changedSince(state)
+  const recorded =
+    state.kind === 'loaded' ? state.value.report.recorded_since : undefined
+  const today = todayUtc()
+  const before = changedFrom(today, days, recorded)
   let body: TemplateResult
   if (state.kind === 'failed') {
     body = html`<pb-error-state heading="Changes unavailable"
       message="Cockpit could not load what changed in this scope." retryable
       @retry=${retry}></pb-error-state>`
   } else if (state.kind === 'loaded') {
-    body = changeBody(state.value.report, names, exemptions)
+    body = changeBody(recorded, { today, days, before }, names, exemptions)
   } else if (state.kind === 'loading') {
     body = loadingChanges
   } else {
     body = html`<p class="muted">Nothing is recorded for this scope.</p>`
   }
   return html`<pb-widget id="changes" heading="What changed">
-    ${since}
+    <div slot="metadata" class="since">
+      ${
+        recorded && recorded < today
+          ? html`<span class="meta">Since ${reportDateMarkup(before)}</span>`
+          : nothing
+      }
+      <pb-option-group label="Since" .value=${String(days)}
+        .options=${changeChoices.map((choice) => ({
+          value: String(choice),
+          label: choice === 1 ? 'Yesterday' : `${choice} days`,
+        }))}
+        @option-select=${(event: CustomEvent<string>) => choose(changeDaysOf(event.detail))}></pb-option-group>
+    </div>
     ${body}
   </pb-widget>`
-}
-
-/** The day the changes are counted from, in the heading row. */
-function changedSince(state: ReadState<TrendRead>) {
-  const days =
-    state.kind === 'loaded' ? comparedDays(state.value.report) : undefined
-  return days
-    ? html`<span slot="metadata" class="meta">Since ${reportDateMarkup(days.before.date)}</span>`
-    : nothing
 }
 
 const loadingChanges = html`<p role="status">Loading what changed…</p>`
 
 function changeBody(
-  data: ComplianceReport,
+  recorded: string | null | undefined,
+  { today, days, before }: { today: string; days: ChangeDays; before: string },
   names: ReadState<StateChangesReport>,
   exemptions: ReadState<ExemptionReport>,
 ) {
-  const since = data.recorded_since ?? null
-  if (since === null) {
+  if (!recorded) {
     return html`<p class="muted">Nothing is recorded for this scope yet.</p>`
   }
-  const days = comparedDays(data)
-  if (!days) {
-    return html`<p>Changes appear from ${reportDateMarkup(addDays(since, changeDays))}.</p>`
+  if (recorded >= today) {
+    return html`<p>Changes appear from ${reportDateMarkup(addDays(recorded, 1))}.</p>`
   }
   if (names.kind === 'loading') {
     return loadingChanges
   }
-  const before = days.before.date
   const lists = [
     ...stateChangeLists(names),
     ...decisionLists(names, exemptions, before),
   ]
-  return html`${listsOrNone(lists, names, exemptions, before)}${changesProblems(names, exemptions)}`
+  return html`${
+    before > changedFrom(today, days, undefined)
+      ? html`<p class="muted">History exists since ${reportDateMarkup(recorded)}, so the changes count from that day.</p>`
+      : nothing
+  }${listsOrNone(lists, names, exemptions, before)}${changesProblems(names, exemptions)}`
 }
 
 interface OrganizationRow extends DataTableRow {

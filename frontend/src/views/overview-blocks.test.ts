@@ -155,7 +155,10 @@ function changes(
   const container = document.createElement('div')
   document.body.append(container)
   render(
-    changesSection(state, () => {}, names, exemptions),
+    changesSection(state, () => {}, names, exemptions, {
+      days: 7,
+      choose: () => {},
+    }),
     container,
   )
   return container
@@ -214,7 +217,7 @@ test('names the repositories that changed their state in one list each, at most 
       heading: 'Newly to fix',
       count: 7,
       names: expect.arrayContaining(['acme/to_fix-from-in_order-0']),
-      rest: "and 2 more. All repositories to fix today; the list shows today's state, not the change",
+      rest: undefined,
     },
     {
       heading: 'Back in order',
@@ -232,7 +235,7 @@ test('names the repositories that changed their state in one list each, at most 
       heading: 'New repositories',
       count: 2,
       names: ['acme/to_fix-from-none-0', 'acme/not_checked-from-none-0'],
-      rest: undefined,
+      rest: '1 To fix, 1 Not checked',
     },
     {
       heading: 'No longer ignored',
@@ -246,12 +249,9 @@ test('names the repositories that changed their state in one list each, at most 
   const links = container.querySelectorAll<HTMLAnchorElement>(
     '.change-list:first-child a',
   )
-  expect(links).toHaveLength(6)
+  expect(links).toHaveLength(7)
   expect(links[0]?.getAttribute('href')).toBe(
     '/repositories/acme/to_fix-from-in_order-0',
-  )
-  expect(links[5]?.getAttribute('href')).toBe(
-    repositoryListPath({ s: ['to-fix'] }),
   )
   expect(text(container)).not.toMatch(/\d requirements?|\d repositor/u)
 })
@@ -326,7 +326,7 @@ test('names what was decided: repositories ignored or not any more, waivers adde
       heading: 'Newly ignored',
       count: 7,
       names: expect.any(Array),
-      rest: 'and 2 more',
+      rest: undefined,
     },
     {
       heading: 'No longer ignored',
@@ -355,7 +355,7 @@ test('names what was decided: repositories ignored or not any more, waivers adde
 })
 
 // @verifies REQ-0019.
-test('names at most five waivers and says how many more there are', () => {
+test('names five waivers and opens the others in place', () => {
   const exemptions = Array.from({ length: 6 }, (_, index) =>
     waived(`w-${index}`, 1, null),
   )
@@ -363,8 +363,11 @@ test('names at most five waivers and says how many more there are', () => {
     kind: 'loaded',
     value: { repositories: 20, exemptions },
   })
-  expect(container.querySelectorAll('.change-list a')).toHaveLength(5)
-  expect(lists(container)[0]?.rest).toBe('and 1 more')
+  expect(container.querySelectorAll('.change-list > ul a')).toHaveLength(5)
+  expect(text(container.querySelector('.change-list summary'))).toBe(
+    'Show all 6',
+  )
+  expect(container.querySelectorAll('.change-list details a')).toHaveLength(1)
 })
 
 // @verifies REQ-0019.
@@ -383,11 +386,57 @@ test('keeps the rest of the block when the waivers cannot be read', () => {
 })
 
 // @verifies REQ-0019.
-test('names the day changes appear from while the history has fewer than eight days', () => {
+test('compares with the first recorded day while the history is younger than the chosen days', () => {
   const container = changes(loaded({ notMet: 1 }, { notMet: 2 }, daysBefore(6)))
+  expect(text(container)).toContain('History exists since')
+  expect(container.querySelector<CalendarDate>('pb-date')).toMatchObject({
+    value: daysBefore(6),
+  })
+})
+
+// @verifies REQ-0019.
+test('names the day changes appear from while only today is recorded', () => {
+  const container = changes(loaded({ notMet: 1 }, { notMet: 2 }, today()))
   expect(container.querySelector('.change-lists')).toBeNull()
   expect(text(container)).toMatch(/^Changes appear from/u)
 })
+
+// @verifies REQ-0019.
+test('says how many repositories the read no longer names and links their list', () => {
+  const read = moved(['in_order', 'to_fix', 2])
+  read.transitions[0]!.repositories = 9
+  const container = changes(statesMoving, { kind: 'loaded', value: read })
+  expect(lists(container)[0]?.count).toBe(9)
+  expect(lists(container)[0]?.rest).toBe(
+    "and 7 more not listed. All repositories to fix today; the list shows today's state, not the change",
+  )
+  expect(
+    container.querySelector('.change-list a:last-child[href*="s=to-fix"]'),
+  ).not.toBeNull()
+})
+
+// @verifies REQ-0019.
+test.each([
+  ['', 7],
+  ['&since=1', 1],
+  ['&since=30', 30],
+  ['&since=12', 7],
+])(
+  'counts What changed from the days the address %j names',
+  async (query, days) => {
+    await mount(`/overview?mine=0${query}`)
+    await vi.waitFor(() =>
+      expect(vi.mocked(report).mock.calls.map(([kind]) => kind)).toContain(
+        'exemptions',
+      ),
+    )
+    for (const [kind, params] of vi.mocked(report).mock.calls) {
+      if (kind === 'state-changes' || kind === 'exemptions') {
+        expect(new URLSearchParams(params).get('from')).toBe(daysBefore(days))
+      }
+    }
+  },
+)
 
 // @verifies REQ-0019.
 test('adds the change of the requirements not met to the verdict', () => {

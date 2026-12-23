@@ -6,6 +6,8 @@ import {
 } from '../api/client'
 import type { DayState } from '../api/report-types'
 import '../components/pb-section'
+import '../components/pb-status-pill'
+import { showAll } from '../components/show-all'
 import type { ReadState } from '../keyed-read'
 import { counted } from '../line-breaks'
 import {
@@ -15,38 +17,55 @@ import {
 import { scoped } from '../scope'
 import { repositoryListPath, repositoryPath } from './router'
 
-/** What changed compares today with the day this many days before. */
-export const changeDays = 7
+/** How many days What changed may go back, the first choice being yesterday. */
+export const changeChoices = [1, 7, 30] as const
+export type ChangeDays = (typeof changeChoices)[number]
+export const defaultChange: ChangeDays = 7
 
-/** The query for the scope from the day a week before `today` through `today`. */
-function changePeriod(query: string, today: string) {
-  const params = new URLSearchParams(query)
-  params.set(
-    'from',
-    new Date(Date.parse(today) - changeDays * 86_400_000)
-      .toISOString()
-      .slice(0, 10),
+/** The days an address names; any value that is no choice counts as absent. */
+export function changeDaysOf(value: string | null): ChangeDays {
+  return (
+    changeChoices.find((choice) => String(choice) === value) ?? defaultChange
   )
+}
+
+/** The day `days` before `today`, or the first recorded day where the history starts later. */
+export function changedFrom(
+  today: string,
+  days: ChangeDays,
+  recorded: string | null | undefined,
+) {
+  const wanted = new Date(Date.parse(today) - days * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+  return recorded && recorded > wanted ? recorded : wanted
+}
+
+function changePeriod(query: string, from: string, today: string) {
+  const params = new URLSearchParams(query)
+  params.set('from', from)
   params.set('to', today)
   return params
 }
 
-/** Reads the repositories whose state differs between `today` and the day a week before it. */
+/** Reads the repositories whose state differs between `from` and `today`. */
 export function readStateChanges(
   query: string,
+  from: string,
   today: string,
   signal: AbortSignal,
 ) {
-  return report('state-changes', changePeriod(query, today), signal)
+  return report('state-changes', changePeriod(query, from, today), signal)
 }
 
-/** Reads the exemptions in effect on a day of the last week. */
+/** Reads the exemptions in effect on a day of the compared period. */
 export function readExemptions(
   query: string,
+  from: string,
   today: string,
   signal: AbortSignal,
 ) {
-  return report('exemptions', changePeriod(query, today), signal)
+  return report('exemptions', changePeriod(query, from, today), signal)
 }
 
 /** Names at most this many repositories per list. */
@@ -58,18 +77,19 @@ const withoutHost = (repository: string) =>
 export const repositoryLink = (repository: string) =>
   html`<a data-route href=${scoped(repositoryPath(repository))}>${withoutHost(repository)}</a>`
 
-/** A list of names with its heading and count, and what stands for the names it leaves out. */
+/** A list of names with its heading and count, and what stands for the names no read carries. */
 function changeList(
   heading: string,
   count: number,
   names: readonly TemplateResult[],
-  all: TemplateResult | typeof nothing = nothing,
+  { note = nothing, all = nothing }: { note?: unknown; all?: unknown } = {},
 ) {
-  const rest = count - names.length
+  const unlisted = count - names.length
   return html`<div class="change-list">
     <pb-section .count=${count}><h3 slot="heading">${heading}</h3></pb-section>
-    <ul>${names.map((name) => html`<li>${name}</li>`)}</ul>
-    ${rest > 0 ? html`<p>and ${counted(rest, 'more')}${all}</p>` : nothing}
+    ${note}
+    ${showAll(names, shownNames)}
+    ${unlisted > 0 ? html`<p>and ${counted(unlisted, 'more')} not listed${all}</p>` : nothing}
   </div>`
 }
 
@@ -80,6 +100,8 @@ interface StateList {
   matches: Matches
   /** The repository list of the state the repositories entered, offered when not all are named. */
   all?: RepositoryState
+  /** Shows the state of each repository today and the count per state. */
+  outcomes?: boolean
 }
 
 /**
@@ -105,7 +127,11 @@ const stateLists: readonly StateList[] = [
       from !== null && from !== 'not_checked' && to === 'not_checked',
     all: 'not-checked',
   },
-  { heading: 'New repositories', matches: (from) => from === null },
+  {
+    heading: 'New repositories',
+    matches: (from) => from === null,
+    outcomes: true,
+  },
 ]
 
 const decisionStateLists: readonly StateList[] = [
@@ -120,13 +146,34 @@ const decisionStateLists: readonly StateList[] = [
   },
 ]
 
+const todayStates = {
+  in_order: 'in-order',
+  to_fix: 'to-fix',
+  not_checked: 'not-checked',
+  exempt: 'exempt',
+} as const satisfies Record<NonNullable<DayState>, RepositoryState>
+
+const stateLabel = (state: DayState) =>
+  state === null ? '' : repositoryStateLabels[todayStates[state]]
+
+/** How many of the new repositories are in each state today. */
+function newStates(changes: StateChangesReport) {
+  const parts = (Object.keys(todayStates) as NonNullable<DayState>[]).flatMap(
+    (state) => {
+      const count = changes.transitions
+        .filter(({ from, to }) => from === null && to === state)
+        .reduce((sum, { repositories }) => sum + repositories, 0)
+      return count > 0 ? [`${count} ${stateLabel(state)}`] : []
+    },
+  )
+  return html`<p class="muted">${parts.join(', ')}</p>`
+}
+
 function namesOfStates(
   changes: StateChangesReport,
-  { heading, matches, all }: StateList,
+  { heading, matches, all, outcomes }: StateList,
 ) {
-  const names = changes.entries
-    .filter(({ from, to }) => matches(from, to))
-    .slice(0, shownNames)
+  const names = changes.entries.filter(({ from, to }) => matches(from, to))
   if (names.length === 0) {
     return []
   }
@@ -137,10 +184,19 @@ function namesOfStates(
     changeList(
       heading,
       count,
-      names.map(({ repository }) => repositoryLink(repository)),
-      all
-        ? html`. <a data-route href=${scoped(repositoryListPath({ s: [all] }))}>All repositories ${repositoryStateLabels[all].toLowerCase()} today</a>; the list shows today's state, not the change`
-        : nothing,
+      names.map(({ repository, to }) =>
+        outcomes
+          ? html`${repositoryLink(repository)} <pb-status-pill .status=${stateLabel(to)}></pb-status-pill>`
+          : repositoryLink(repository),
+      ),
+      {
+        ...(outcomes ? { note: newStates(changes) } : {}),
+        ...(all
+          ? {
+              all: html`. <a data-route href=${scoped(repositoryListPath({ s: [all] }))}>All repositories ${repositoryStateLabels[all].toLowerCase()} today</a>; the list shows today's state, not the change`,
+            }
+          : {}),
+      },
     ),
   ]
 }
@@ -161,12 +217,10 @@ function waiverList(heading: string, waivers: readonly Waived[]) {
         changeList(
           heading,
           waivers.length,
-          waivers
-            .slice(0, shownNames)
-            .map(
-              ({ repository, set }) =>
-                html`${repositoryLink(repository)} (${set.id})`,
-            ),
+          waivers.map(
+            ({ repository, set }) =>
+              html`${repositoryLink(repository)} (${set.id})`,
+          ),
         ),
       ]
 }

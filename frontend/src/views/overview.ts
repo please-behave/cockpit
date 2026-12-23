@@ -72,6 +72,7 @@ import {
   stateHistory,
   verdictChange,
 } from './overview-blocks'
+import { disclosureStyles } from '../styles/controls'
 import { KeyedRead } from '../keyed-read'
 import './overview-trend'
 import { ScopeClasses } from './scope-classes'
@@ -89,6 +90,10 @@ import { repositoryListPath, routePatterns } from './router'
 import { statementPath } from './statement-scope'
 import { todayUtc } from './calendar-period'
 import {
+  type ChangeDays,
+  changeDaysOf,
+  changedFrom,
+  defaultChange,
   readExemptions,
   readStateChanges,
   repositoryLink,
@@ -183,6 +188,7 @@ function compareToFix(left: Judged, right: Judged) {
 export class OverviewView extends CockpitView<OverviewData> {
   static override styles = [
     CockpitView.styles as CSSResult,
+    disclosureStyles,
     repositoryReferenceStyles,
     css`
       @layer components {
@@ -237,6 +243,16 @@ export class OverviewView extends CockpitView<OverviewData> {
           min-inline-size: 0;
           overflow-wrap: anywhere;
         }
+
+        .since {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: var(--space-2);
+          margin-inline-start: auto;
+        }
+
+        .change-list details ul { margin-block-start: var(--space-1); }
 
         .change-list ul {
           display: grid;
@@ -347,6 +363,19 @@ export class OverviewView extends CockpitView<OverviewData> {
     return periodOf(new URLSearchParams(this.search).get('period'))
   }
 
+  private get changeDays(): ChangeDays {
+    return changeDaysOf(new URLSearchParams(this.search).get('since'))
+  }
+
+  private readonly chooseSince = (days: ChangeDays) => {
+    const query = new URLSearchParams(this.search)
+    query.delete('since')
+    if (days !== defaultChange) {
+      query.set('since', String(days))
+    }
+    this.changeAddress(query.size > 0 ? `?${query}` : '')
+  }
+
   private get trend(): TrendView {
     return trendViewOf(new URLSearchParams(this.search).get('trend'))
   }
@@ -435,13 +464,21 @@ export class OverviewView extends CockpitView<OverviewData> {
     const period = this.period
     this.trendRead.follow(key, (signal) => readTrend(query, period, signal))
     const today = todayUtc()
-    const week =
-      selection && 'query' in selection ? `${query} ${today}` : undefined
-    this.changedRead.follow(week, (signal) =>
-      readStateChanges(query, today, signal),
+    const history = this.trendRead.state
+    const from = changedFrom(
+      today,
+      this.changeDays,
+      history.kind === 'loaded' ? history.value.report.recorded_since : null,
     )
-    this.exemptionsRead.follow(week, (signal) =>
-      readExemptions(query, today, signal),
+    const compared =
+      selection && 'query' in selection
+        ? `${query} ${from} ${today}`
+        : undefined
+    this.changedRead.follow(compared, (signal) =>
+      readStateChanges(query, from, today, signal),
+    )
+    this.exemptionsRead.follow(compared, (signal) =>
+      readExemptions(query, from, today, signal),
     )
     this.localChecks.follow(key, (signal) =>
       readLocalChecks(query, period, signal),
@@ -669,7 +706,7 @@ export class OverviewView extends CockpitView<OverviewData> {
           .footer=${html`<a data-route class="export" href=${scoped(statementPath())}>Export for a period</a>`}
           @period-select=${this.choosePeriod} @trend-select=${this.chooseTrend}></pb-overview-trend>
       </div>
-      ${changesSection(this.trendRead.state, this.trendRead.retry, this.changedRead.state, this.exemptionsRead.state)}
+      ${changesSection(this.trendRead.state, this.trendRead.retry, this.changedRead.state, this.exemptionsRead.state, { days: this.changeDays, choose: this.chooseSince })}
       ${clear ? nothing : upcoming}
       ${localChecksSection(
         selection && 'query' in selection ? selection.query : undefined,
