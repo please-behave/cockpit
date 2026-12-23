@@ -10,6 +10,7 @@ import {
 import { createHookReports } from './report-hooks.mjs'
 import {
   archivedRepository,
+  shortRankingsOverview,
   unchangedOverview,
   unrecordedWaiverRepository,
 } from './repositories.mjs'
@@ -249,6 +250,7 @@ function scopeOf(params, periodKeys, preview) {
       repositories: selectedRepositories(values, archived, preview),
       entries,
       unchanged: preview === unchangedOverview,
+      shortRankings: preview === shortRankingsOverview,
       wide: values.all !== undefined,
     }
   }

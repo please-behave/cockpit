@@ -270,7 +270,7 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(rows).toHaveLength(2)
   expect(
     rows.map((row) => row.querySelector('[part="rule-owner"]')?.textContent),
-  ).toEqual([ownerMarkup, 'No owner registered'])
+  ).toEqual([ownerMarkup, 'None'])
   expect(rows[1]!.querySelector('a')?.textContent).toBe(
     'unnamed\u00a0·\u00a01.10',
   )

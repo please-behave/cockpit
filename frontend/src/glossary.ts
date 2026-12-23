@@ -263,7 +263,7 @@ export const glossary: readonly GlossaryEntry[] = [
     term: 'Local checks before push',
     product: 'hook coverage',
     meaning:
-      'The share of checked commits that have a local run linked to them. A commit without one is a gap in the record, not evidence of a skipped hook. Known causes: a command line older than push records, hooks not installed in the clone, a push record or runs that did not reach the ledger, a commit the platform created (such as a squash or merge commit), or a truncated push record.',
+      'The share of checked commits that have a local run linked to them. Local runs are reported by the hooks themselves and count for no requirement. A commit without one is a gap in the record, not evidence of a skipped hook. Known causes: a command line older than push records, hooks not installed in the clone, a push record or runs that did not reach the ledger, a commit the platform created (such as a squash or merge commit), or a truncated push record.',
   },
   {
     term: 'Local reruns',

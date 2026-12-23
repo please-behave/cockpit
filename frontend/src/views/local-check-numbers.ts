@@ -5,7 +5,6 @@ import type {
 } from '../api/client'
 import type { RankedItem } from '../charts'
 import { versionedName } from '../components/pb-rule-set-chip'
-import type { PeriodDays } from '../period'
 import { countLabel, rankingLimit } from './report-format'
 import { rulePath } from './router'
 
@@ -14,13 +13,13 @@ export const wholePercent = (share: number) =>
   `${Math.round(share * 100)}\u00a0%`
 
 /** The share of the checked commits with local runs as a clause, or `undefined` without a checked commit. */
-export function localRunShare(
-  { commits, share }: Pick<HookCoverageReport, 'commits' | 'share'>,
-  period: PeriodDays,
-): string | undefined {
+export function localRunShare({
+  commits,
+  share,
+}: Pick<HookCoverageReport, 'commits' | 'share'>): string | undefined {
   return share === null
     ? undefined
-    : `${wholePercent(share)} of the ${countLabel(commits, 'commit', 'commits')} checked in the last ${period}\u00a0days had local runs before the push`
+    : `${wholePercent(share)} of ${countLabel(commits, 'commit', 'commits')} had local runs before the push`
 }
 
 /** Runs per commit that had runs, over the execution points of a day, or `null` on a day without runs. */

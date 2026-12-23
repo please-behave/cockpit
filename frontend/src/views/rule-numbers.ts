@@ -442,7 +442,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
     key: 'rule',
     label: 'Rule',
     part: 'rule-name',
-    share: 16,
+    share: 15,
     overflow: 'wrap',
     compare: (a, b) => a.name.localeCompare(b.name),
   },
@@ -457,7 +457,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
     key: 'owner',
     label: 'Owner',
     part: 'rule-owner',
-    share: 12,
+    share: 11,
     overflow: 'wrap',
     compare: (a, b) => (a.owner ?? '').localeCompare(b.owner ?? ''),
   },
@@ -496,7 +496,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
   {
     key: 'rate',
     label: 'Rate',
-    share: 5,
+    share: 6,
     holds: 'number',
     compare: byNumber((row) =>
       row.numbers ? row.numbers.failed / row.numbers.runs : undefined,
@@ -516,7 +516,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
   {
     key: 'reruns',
     label: 'Local reruns',
-    share: 8,
+    share: 9,
     holds: 'number',
     overflow: 'wrap',
     compare: byNumber((row) => row.reruns),

@@ -2108,7 +2108,7 @@ test('states the share of commits with local runs that the Local checks page sta
     page.shadowRoot!.querySelector('.verdict')!.textContent,
   )
   expect(verdict).toContain(
-    `${stated[1]} of the ${stated[2]} checked in the last 30 days had local runs before the push`,
+    `${stated[1]} of ${stated[2]} had local runs before the push`,
   )
   const coverage = respond(
     `/v1/reports/hook-coverage?${coverageQuery(repository)}`,

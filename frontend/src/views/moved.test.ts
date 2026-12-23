@@ -59,16 +59,16 @@ test('lists every former address with a working link, the seven former reports a
   }
 })
 
-test('is linked from the footer', async () => {
+test('is reachable by its address and not linked from the footer', async () => {
   const app = await open('/glossary')
   const shell = app.shadowRoot!.querySelector('pb-app-shell')!
-  await vi.waitFor(() =>
-    expect(
-      [...shell.shadowRoot!.querySelectorAll('footer a')].map(
-        (link) => new URL((link as HTMLAnchorElement).href).pathname,
-      ),
-    ).toContain('/moved'),
-  )
+  const footer = () =>
+    [...shell.shadowRoot!.querySelectorAll('footer a')].map(
+      (link) => new URL((link as HTMLAnchorElement).href).pathname,
+    )
+  await vi.waitFor(() => expect(footer()).toContain('/glossary'))
+  expect(footer()).not.toContain('/moved')
+  expect(routeFor('/moved').view).toBe('moved')
 })
 
 function recordScrolls() {

@@ -289,6 +289,13 @@ const cases = [
     'The local checks of every visible repository: coverage with the five repositories with the highest share without local runs, reruns per checkpoint, the runs per commit in one sentence and the rules that most often did not pass',
   ],
   [
+    'Local checks (two rankings in a row)',
+    '/local-checks?preview=local-checks-short&mine=0',
+    'pb-local-checks',
+    '.tile-row pb-ranked-bars',
+    'Few repositories and rules, almost equally many and each on one line: both rankings share a row',
+  ],
+  [
     'Local checks (one repository)',
     `/local-checks?${new URLSearchParams({ repository: historyRepository })}`,
     'pb-local-checks',

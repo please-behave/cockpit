@@ -101,6 +101,16 @@ const fleetRules = [
   })),
 ]
 
+const registeredRules = catalog.filter((rule) => rule.source === ruleSource)
+
+/** The rules whose local runs a scope reports. */
+function rulesOf({ wide, shortRankings }) {
+  if (shortRankings) {
+    return registeredRules
+  }
+  return wide ? fleetRules : catalog
+}
+
 function createCommits({ historyStart, periodDates, hash }) {
   const weekend = (date) => [0, 6].includes(new Date(date).getUTCDay())
 
@@ -246,7 +256,7 @@ function createFriction(allCommits, { periodDates, recordedSince }) {
 
   function friction(scope, period) {
     const commits = allCommits(scope, period)
-    const rules = (scope.wide ? fleetRules : catalog)
+    const rules = rulesOf(scope)
       .filter((rule) => rule.failure > 0)
       .map((rule, index) => ({
         rule: ruleOf(rule),

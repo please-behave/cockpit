@@ -525,6 +525,10 @@ const cappedRepositories = [
 
 /** The overview variant whose reports record on every day what they record today. */
 export const unchangedOverview = 'overview-unchanged'
+/** The variant whose two rankings of Local checks are short enough to share a row. */
+export const shortRankingsOverview = 'local-checks-short'
+const shortRankingRepository =
+  /\/(?:widget|pending|stale-sync|policy-outdated)$/u
 
 const unchangedRepositories = new Set(
   [
@@ -547,6 +551,12 @@ export const dashboardOverviews = {
     ...repositoryOverview,
     repositories: repositoryOverview.repositories.filter((entry) =>
       unchangedRepositories.has(entry.repository),
+    ),
+  },
+  [shortRankingsOverview]: {
+    ...repositoryOverview,
+    repositories: repositoryOverview.repositories.filter(({ repository }) =>
+      shortRankingRepository.test(repository),
     ),
   },
   // A few dates and Rule Sets, almost equally many and each on one line: Coming up and Most often not met share a row.

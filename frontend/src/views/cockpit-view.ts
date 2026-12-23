@@ -140,21 +140,6 @@ export abstract class CockpitView<T = never> extends LitElement {
         display: block;
       }
 
-      .pair {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        align-items: start;
-        gap: var(--space-4);
-        margin-block-start: var(--space-4);
-      }
-
-      .pair > pb-widget { margin-block: 0; }
-
-      @media (min-width: 64rem) {
-        .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .pair > :only-child { grid-column: 1 / -1; }
-      }
-
       .headline, .choices {
         display: flex;
         flex-wrap: wrap;

@@ -80,7 +80,7 @@ test('states the share of checked commits with local runs and the runs a commit 
   )
   const runs = friction.points.reduce((sum, point) => sum + point.runs, 0)
   expect(text(view.shadowRoot!.querySelector('.verdict'))).toBe(
-    `${Math.round(coverage.share! * 100)} % of the ${coverage.commits.toLocaleString('en')} commits checked in the last 30 days had local runs before the push; a commit needed ${Math.round((runs / commits) * 10) / 10} local runs on average.`,
+    `${Math.round(coverage.share! * 100)} % of ${coverage.commits.toLocaleString('en')} commits had local runs before the push, ${Math.round((runs / commits) * 10) / 10} runs each on average.`,
   )
   expect(view.shadowRoot!.textContent).not.toMatch(/bypass/iu)
   expect(
@@ -113,27 +113,23 @@ test('says so when no commit was checked in the period', async () => {
 })
 
 // @verifies REQ-0074.
-test('starts both charts on the first recorded day ', async () => {
-  const view = await mount('/local-checks?mine=0')
+test('says where the history starts once and only when that lies in the period', async () => {
+  const started = await mount('/local-checks?mine=0')
+  expect(started.shadowRoot!.textContent).not.toContain('History starts')
+  expect(section(started, 'reporters')).toBeNull()
+  document.body.replaceChildren()
+  vi.mocked(report).mockClear()
+
+  const view = await mount('/local-checks?mine=0&period=400')
   const coverage = readOf<HookCoverageReport>('hook-coverage')
   const friction = readOf<HookFrictionReport>('hook-friction')
   expect(
     section(view, 'coverage')!.querySelector('pb-time-series'),
   ).not.toBeNull()
-  for (const [id, data] of [
-    ['coverage', coverage],
-    ['reruns', friction],
-  ] as const) {
-    const block = section(view, id)!
-    expect(
-      [...block.querySelectorAll('p')].some((line) =>
-        text(line)?.startsWith('History starts'),
-      ),
-      id,
-    ).toBe(true)
-    expect(data.recorded_since).not.toBeNull()
-  }
-  expect(section(view, 'reporters')).toBeNull()
+  expect(coverage.recorded_since).not.toBeNull()
+  expect(friction.recorded_since).toBe(coverage.recorded_since)
+  expect(text(section(view, 'coverage'))).toContain('History starts')
+  expect(text(section(view, 'reruns'))).not.toContain('History starts')
 })
 
 // @verifies REQ-0074.
@@ -160,6 +156,31 @@ test('ranks the repositories by their share without local runs and the rules, sa
   )
 })
 
+// @verifies REQ-0074, REQ-0083.
+test('puts both rankings in one row only when they are short and nearly equally long', async () => {
+  const long = await mount('/local-checks?mine=0')
+  expect(section(long, 'unrun-repositories')).not.toBeNull()
+  expect(long.shadowRoot!.querySelector('.tile-row')).toBeNull()
+  document.body.replaceChildren()
+
+  const preview = 'local-checks-short'
+  vi.mocked(repositoryOverview).mockResolvedValue(
+    respond(`${fixtureTargets.repositoryOverview}?preview=${preview}`)!
+      .body as RepositoryOverview,
+  )
+  vi.mocked(report).mockImplementation(async (kind, query) => {
+    const params = new URLSearchParams(query)
+    params.set('preview', preview)
+    return fixtureReport(kind, params) as never
+  })
+  const short = await mount('/local-checks?mine=0')
+  expect(
+    [...short.shadowRoot!.querySelectorAll('.tile-row > pb-widget')].map(
+      ({ id }) => id,
+    ),
+  ).toEqual(['unrun-repositories', 'failing-rules'])
+})
+
 // @verifies REQ-0074.
 test('says the runs per commit in one sentence while the daily values move by less than half a run', async () => {
   const view = await mount('/local-checks?mine=0')
@@ -171,7 +192,7 @@ test('says the runs per commit in one sentence while the daily values move by le
   expect(block.querySelector('pb-time-series')).toBeNull()
   const one = (value: number) => value.toFixed(1)
   expect(text(block.querySelector('#runs-per-commit'))).toBe(
-    `A pushed commit had ${one(meanRuns(friction.points, 1)!)} local runs on average, between ${one(Math.min(...daily))} and ${one(Math.max(...daily))} per day.`,
+    `Every day between ${one(Math.min(...daily))} and ${one(Math.max(...daily))} runs per commit.`,
   )
 })
 
@@ -189,15 +210,13 @@ test('draws the runs per commit when the daily values move by half a run or more
 test('names the day from which the charts appear for a young history', async () => {
   const view = await mount(`/local-checks?org=${youngOwner.owner}`)
   for (const id of ['coverage', 'reruns']) {
-    const block = section(view, id)!
-    expect(block.querySelector('pb-time-series'), id).toBeNull()
-    expect(
-      [...block.querySelectorAll('p')].some((line) =>
-        /^History starts .*\. The chart appears from .*\.$/u.test(text(line)!),
-      ),
-      id,
-    ).toBe(true)
+    expect(section(view, id)!.querySelector('pb-time-series'), id).toBeNull()
   }
+  expect(
+    [...section(view, 'coverage')!.querySelectorAll('p')].some((line) =>
+      /^History starts .*\. The chart appears from .*\.$/u.test(text(line)!),
+    ),
+  ).toBe(true)
 })
 
 // @verifies REQ-0074.
