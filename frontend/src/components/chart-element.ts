@@ -37,6 +37,8 @@ export interface LegendEntry {
 export abstract class ChartElement extends LitElement {
   static override properties = {
     heading: { type: String },
+    /** For a chart in a block whose heading already asks its question. */
+    hideHeading: { type: Boolean, attribute: 'hide-heading' },
     width: { state: true },
   }
 
@@ -60,6 +62,15 @@ export abstract class ChartElement extends LitElement {
         font-size: var(--type-subsection);
         font-weight: var(--weight-semibold);
         line-height: var(--line-heading);
+      }
+
+      .assistive {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
 
       .empty {
@@ -247,12 +258,14 @@ export abstract class ChartElement extends LitElement {
 
   declare heading: string
   declare width: number
+  declare hideHeading: boolean
   private resizeObserver?: ResizeObserver
 
   constructor() {
     super()
     this.heading = ''
     this.width = fallbackWidth
+    this.hideHeading = false
   }
 
   override connectedCallback() {
@@ -291,10 +304,10 @@ export abstract class ChartElement extends LitElement {
 
   override render() {
     if (this.empty) {
-      return html`<figure><figcaption>${this.heading}</figcaption><p class="empty">No data in this period.</p></figure>`
+      return html`<figure><figcaption class=${this.hideHeading ? 'assistive' : ''}>${this.heading}</figcaption><p class="empty">No data in this period.</p></figure>`
     }
     return html`<figure>
-      <figcaption>${this.heading}</figcaption>
+      <figcaption class=${this.hideHeading ? 'assistive' : ''}>${this.heading}</figcaption>
       ${this.renderChart()}
       <div class="foot">
         <details>

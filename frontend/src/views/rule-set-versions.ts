@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit'
 import type { RuleSetVersionsReport } from '../api/client'
 import type { Series } from '../charts'
 import { reportDateMarkup } from '../components/pb-date'
+import '../components/pb-widget'
 import '../components/pb-error-state'
 import '../components/pb-time-series'
 import type { ReadState } from '../keyed-read'
@@ -108,8 +109,7 @@ export function versionsInUseBlock(
   } else {
     body = html`<p role="status">Loading the versions in use…</p>`
   }
-  return html`<section aria-labelledby="versions-in-use">
-    <h2 id="versions-in-use">Versions in use</h2>
+  return html`<pb-widget id="versions-in-use" heading="Versions in use">
     ${body}
-  </section>`
+  </pb-widget>`
 }

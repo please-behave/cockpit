@@ -12,6 +12,7 @@ import {
 import { formatValue } from '../charts'
 import { dateMarkup, distanceOf } from '../components/pb-date'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
+import '../components/pb-widget'
 import '../components/pb-data-table'
 import { repositoryReference } from '../components/repository-reference'
 import type { ReadState } from '../keyed-read'
@@ -275,8 +276,8 @@ function reasonOf({ outcome, uses, needs: version }: Lagging) {
     return 'Not adopted'
   }
   return uses
-    ? `Uses ${uses}, needs ${version} or newer`
-    : `Uses a version that is too old, needs ${version} or newer`
+    ? `Uses ${uses}, needs ${version}\u00a0or newer`
+    : `Uses a version that is too old, needs ${version}\u00a0or newer`
 }
 
 const lagColumns: DataTableColumn[] = [
@@ -291,7 +292,7 @@ const lagColumns: DataTableColumn[] = [
 ]
 
 const needsText = ({ stage }: InForce) =>
-  `needs ${stage.minimum_version} or newer`
+  `needs ${stage.minimum_version}\u00a0or newer`
 
 function lagLinks(inForce: readonly InForce[]) {
   return inForce.map(
@@ -337,11 +338,10 @@ export function lagBlock(
         : 'Loading…'
     }</p>`
   }
-  return html`<section aria-labelledby="lagging">
-    <h2 id="lagging">Who lags</h2>
+  return html`<pb-widget id="lagging" heading="Who lags">
     ${body}
     <ul class="lists">${lagLinks(inForce)}</ul>
-  </section>`
+  </pb-widget>`
 }
 
 const requiredByColumns: DataTableColumn[] = [
@@ -420,8 +420,7 @@ export function requiredByBlock(requirements: ReadState<SetRequirement[]>) {
         : 'Loading…'
     }</p>`
   }
-  return html`<section aria-labelledby="required-by">
-    <h2 id="required-by">Required by</h2>
+  return html`<pb-widget id="required-by" heading="Required by">
     ${body}
-  </section>`
+  </pb-widget>`
 }

@@ -69,7 +69,13 @@ export function repositoryReference(
   {
     preview,
     showOwner = true,
-  }: { preview?: TemplateResult; showOwner?: boolean } = {},
+    withHost = false,
+  }: {
+    preview?: TemplateResult
+    showOwner?: boolean
+    /** For a repository the overview may not hold, so the address has to name it in full. */
+    withHost?: boolean
+  } = {},
 ) {
   const name = shortName(repository)
   const [head, tail] = splitName(name)
@@ -82,7 +88,7 @@ export function repositoryReference(
   }<pb-tooltip
     external-trigger clipping-selector=".repository-owner" ?text-value=${!preview} ?interactive=${Boolean(preview)} .description=${repository}
     .visibleText=${prefix + name}>
-    <a class="repository-name" data-route href=${scoped(repositoryPath(repository))} aria-label=${repository}><span class="repository-name-head">${head}</span><span class="repository-name-tail">${tail}</span></a>
+    <a class="repository-name" data-route href=${scoped(repositoryPath(repository, withHost))} aria-label=${repository}><span class="repository-name-head">${head}</span><span class="repository-name-tail">${tail}</span></a>
     ${preview ?? nothing}
   </pb-tooltip></span>`
 }

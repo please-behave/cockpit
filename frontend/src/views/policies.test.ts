@@ -1,3 +1,4 @@
+import { shortName } from '../components/pb-short-name'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { TimeSeries } from '../components/pb-time-series'
 import {
@@ -19,6 +20,7 @@ import type {
   RepositoryOverview,
 } from '../api/client'
 import { nextChange } from '../coming-up'
+import type { Tooltip } from '../components/pb-tooltip'
 import { CockpitApp } from '../components/app'
 import { outcomeLabels } from './repository-history'
 
@@ -198,7 +200,7 @@ test('lists one row per binding, folds the paged binding history and offers a vi
 
 const sections = (root: ShadowRoot) =>
   [...root.children]
-    .filter((child) => child.tagName === 'SECTION')
+    .filter((child) => ['SECTION', 'PB-WIDGET'].includes(child.tagName))
     .map((section) => section.id || section.className)
 
 /** Opens the policies page of an owner without a bound policy and waits for its blocks to settle. */
@@ -862,7 +864,7 @@ test('splits the exemptions in effect into ending waivers and standing monitorin
   expect(ending.map((row) => cells(row).slice(0, 4)).toSorted()).toEqual(
     waivers
       .map(({ repository, set, waiver }) => [
-        repository,
+        shortName(repository),
         set.id,
         waiver?.reason ?? 'Not recorded',
         waiver?.sender ?? 'Not recorded',
@@ -891,7 +893,7 @@ test('splits the exemptions in effect into ending waivers and standing monitorin
   expect(standing.map((row) => cells(row).slice(0, 4)).toSorted()).toEqual(
     modes
       .map((entry) => [
-        entry.repository,
+        shortName(entry.repository),
         entry.kind === 'lenient' ? 'Lenient' : 'Ignored',
         entry.note,
         entry.actor_name,
@@ -916,7 +918,7 @@ test('says per waiver whether its repository is ready for the end and hints only
       continue
     }
     const change = nextChange(
-      repositories.find(({ repository }) => repository === name)!,
+      repositories.find(({ repository }) => shortName(repository) === name)!,
     )!
     const hinted = row.querySelector('.hint') !== null
     expect(hinted, name).toBe(
@@ -925,7 +927,7 @@ test('says per waiver whether its repository is ready for the end and hints only
     if (change.date < end) {
       expect(readiness).toBe('An earlier change comes first')
       expect(new URL(row.cells[5]!.querySelector('a')!.href).pathname).toBe(
-        `/repositories/${name!.split('/').slice(1).join('/')}`,
+        `/repositories/acme/${name}`,
       )
       seen.add('earlier')
     } else if (change.ready) {
@@ -1032,7 +1034,7 @@ test('lists the exemptions that ended in the last 90 days with who granted them,
     ]),
   ).toEqual(
     ended.map((entry) => [
-      entry.repository,
+      shortName(entry.repository),
       isWaived(entry)
         ? (entry.waiver?.sender ?? 'Not recorded')
         : entry.actor_name,
@@ -1054,7 +1056,7 @@ test('lists the exemptions that ended in the last 90 days with who granted them,
   expect(declared.length).toBeLessThan(policyWaivers.length - 1)
   const declaredRows = await blockRows(root, 'policy-exemptions-declared')
   expect(declaredRows.map((row) => [row[0], row[2]])).toEqual(
-    declared.map((waiver) => [waiver.repository, waiver.reason]),
+    declared.map((waiver) => [shortName(waiver.repository), waiver.reason]),
   )
   const link = (
     await tableRows(root, 'policy-exemptions-declared')
@@ -1090,7 +1092,9 @@ test('says so in each part without exemptions, and when the registered policy ca
   const emptyRoot = await policies(empty.app)
   await vi.waitFor(() =>
     expect(
-      [...emptyRoot.querySelectorAll('#exemptions > p:not(.muted)')].map(text),
+      [...emptyRoot.querySelectorAll('#exemptions .exemption-parts p')].map(
+        text,
+      ),
     ).toEqual([
       'No waiver is in effect.',
       'No repository is monitored leniently or ignored.',
@@ -1134,7 +1138,7 @@ test('draws the requirements per day with the days a requirement started marked 
   expect(series.markers.every(({ date }) => started.includes(date))).toBe(true)
   const historyText = text(root.querySelector('#history'))!
   expect(series.markers.map(({ label }) => label)).toContain(
-    'baseline\u00a0·\u00a02.0 required',
+    'baseline\u00a0·\u00a02.0\u00a0required',
   )
   expect(root.querySelector('#history .movement')).not.toBeNull()
   expect(historyText).toMatch(/History starts \S/u)
@@ -1320,4 +1324,19 @@ test('offers the day from the first binding to yesterday under History, today an
   )
   const past = await pastPolicies(app)
   await vi.waitFor(() => expect(dayField(past).value).toBe(policyDays.replaced))
+})
+
+// @verifies REQ-0046.
+test('names repositories without host and organization, with the full name in the popup', async () => {
+  const { app } = await open(reviewTargets.policies)
+  const root = await policies(app)
+  const rows = await vi.waitFor(() =>
+    tableRows(root, 'policy-exemptions-ending'),
+  )
+  for (const row of rows) {
+    const reference = row.cells[0]!.querySelector<Tooltip>('pb-tooltip')!
+    expect(shortName(reference.description)).toBe(cells(row)[0])
+    expect(reference.description).toContain('github.com/')
+    expect(cells(row)[0]).not.toContain('/')
+  }
 })

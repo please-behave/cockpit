@@ -9,6 +9,7 @@ import { dateMarkup, distanceOf } from '../components/pb-date'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-share-bar'
+import '../components/pb-widget'
 import { anchorOf } from '../glossary'
 import { counted, keepTogether } from '../line-breaks'
 import { scoped } from '../scope'
@@ -230,7 +231,7 @@ function metCell(requirement: Requirement) {
 
 const requiredColumns: DataTableColumn[] = [
   { label: 'Requirement', share: 21, overflow: 'wrap' },
-  { label: 'Policy', share: 13, overflow: 'wrap' },
+  { label: 'Policy', share: 13 },
   { label: 'Applies to', share: 17, overflow: 'wrap' },
   { label: 'Required since', share: 13, overflow: 'wrap', holds: 'date' },
   { label: 'Met', share: 14, overflow: 'wrap' },
@@ -306,7 +307,7 @@ function requiredNow(requirements: readonly Requirement[]) {
 
 const upcomingColumns: DataTableColumn[] = [
   { label: 'Requirement', share: 24, overflow: 'wrap' },
-  { label: 'Policy', share: 16, overflow: 'wrap' },
+  { label: 'Policy', share: 16 },
   { label: 'Applies to', share: 20, overflow: 'wrap' },
   { label: 'Required from', share: 20, overflow: 'wrap', holds: 'date' },
   { label: 'Readiness', share: 20, overflow: 'wrap' },
@@ -353,14 +354,12 @@ export function requirementBlocks(
     </section>
     ${
       policies.length > 0
-        ? html`<section id="required-now" aria-labelledby="required-now-heading">
-        <h2 id="required-now-heading">Required now</h2>
+        ? html`<pb-widget id="required-now" heading="Required now">
         ${requiredNow(requirements)}
-      </section>
-      <section id="coming-up" aria-labelledby="coming-up-heading">
-        <h2 id="coming-up-heading">Coming up</h2>
+      </pb-widget>
+      <pb-widget id="coming-up" heading="Coming up">
         ${comingUp(requirements)}
-      </section>`
+      </pb-widget>`
         : nothing
     }`
 }

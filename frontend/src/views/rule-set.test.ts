@@ -1,3 +1,4 @@
+import type { Widget } from '../components/pb-widget'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { TimeSeries } from '../components/pb-time-series'
 import type {
@@ -241,7 +242,9 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
   expect(view.querySelector('img')).toBeNull()
   expect(view.textContent).toContain(`Description ${markup}`)
   expect(
-    [...view.querySelectorAll('h2')].map((heading) => heading.textContent),
+    [...view.querySelectorAll<Widget>('pb-widget[id]')].map(
+      (block) => block.heading,
+    ),
   ).toEqual([
     'Adoption by version',
     'Required by',
@@ -249,7 +252,6 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
     'Repositories',
     'Met over time',
     'Versions in use',
-    'Why it exists and published versions',
   ])
   expect(view.querySelector('pb-key-value')).toBeNull()
   expect(view.querySelector('pb-widget .binding, .repositories')).toBeNull()
@@ -573,7 +575,7 @@ test('names who lags behind a requirement in force with its reason and links the
     [`team/ ${failing.split('/').at(-1)}`, 'Uses 1.2, needs 1.10 or newer'],
     ['team/ absent', 'Not adopted'],
   ])
-  const section = view.querySelector('section[aria-labelledby="lagging"]')!
+  const section = view.querySelector('pb-widget#lagging')!
   expect(section.textContent?.replace(/\s+/gu, ' ')).toContain(
     'Since when each one lags is not shown: no read serves that date for a Rule Set.',
   )
@@ -687,9 +689,7 @@ test.each([
     try {
       const { view } = await openSet(answer, version)
       expect(verdictOf(view)).toBe(verdict)
-      expect(
-        view.querySelector('section[aria-labelledby="lagging"]'),
-      ).toBeNull()
+      expect(view.querySelector('pb-widget#lagging')).toBeNull()
     } finally {
       if (scrolled) {
         Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', scrolled)
@@ -878,8 +878,7 @@ test('draws how the requirement was met from the first recorded day with the day
       }),
     ),
   )
-  const section = () =>
-    view.querySelector('section[aria-labelledby="met-over-time"]')!
+  const section = () => view.querySelector('pb-widget#met-over-time')!
   await vi.waitFor(() =>
     expect(section().querySelector('pb-time-series')).not.toBeNull(),
   )
@@ -891,7 +890,7 @@ test('draws how the requirement was met from the first recorded day with the day
     expect(chart.markers).toEqual([
       {
         date: daysAgo(10),
-        label: `${identity.id}\u00a0·\u00a01.10 required`,
+        label: `${identity.id}\u00a0·\u00a01.10\u00a0required`,
       },
     ]),
   )
@@ -910,8 +909,7 @@ test.each([
   'states the history of a Rule Set that is %s',
   async (_, recorded, sentence) => {
     const { view } = await openSet(withReports({ compliance: recorded() }))
-    const section = () =>
-      view.querySelector('section[aria-labelledby="met-over-time"]')!
+    const section = () => view.querySelector('pb-widget#met-over-time')!
     await vi.waitFor(() =>
       expect(section().textContent?.replace(/\s+/gu, ' ')).toContain(sentence),
     )
@@ -930,7 +928,7 @@ const usedVersion = (version: string, counts: number[]) => ({
 })
 
 const versionsSection = (view: ShadowRoot) =>
-  view.querySelector('section[aria-labelledby="versions-in-use"]')!
+  view.querySelector('pb-widget#versions-in-use')!
 
 // @verifies REQ-0029.
 test('draws the repositories per version with the two newest apart and the older summed, and states the share of the newest', async () => {

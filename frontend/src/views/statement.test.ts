@@ -965,7 +965,9 @@ test('prints the page and exports every section with its daily values, without n
 /** The export link of a view: its own, or the one in the heading row of a block. */
 const exportHref = (view: Element) =>
   view.shadowRoot!.querySelector('a.export')?.getAttribute('href') ??
-  view.shadowRoot!.querySelector<Widget>('#history pb-widget')?.link?.href
+  view.shadowRoot!.querySelector<Widget>(
+    '#history pb-widget, pb-widget#history',
+  )?.link?.href
 
 test.each([
   ['/overview?org=acme&mine=0', 'pb-overview', '/statement?org=acme&mine=0'],
@@ -998,7 +1000,9 @@ test.each([
   }
   expect(
     view.shadowRoot!.querySelector('a.export')?.textContent ??
-      view.shadowRoot!.querySelector<Widget>('#history pb-widget')?.link?.label,
+      view.shadowRoot!.querySelector<Widget>(
+        '#history pb-widget, pb-widget#history',
+      )?.link?.label,
   ).toBe('Export for a period')
 })
 

@@ -332,7 +332,7 @@ export function requirementMark(
   name: string,
   version: string,
 ): DayMark {
-  return { date, label: `${versioned(name, version)} required` }
+  return { date, label: `${versioned(name, version)}\u00a0required` }
 }
 
 interface Movement {

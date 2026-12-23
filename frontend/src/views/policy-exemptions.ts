@@ -11,11 +11,13 @@ import { changeShortfall, isComingUp, nextChange } from '../coming-up'
 import { dateMarkup } from '../components/pb-date'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
+import { repositoryReference } from '../components/repository-reference'
 import {
   compareText,
   hintWindowDays,
   monitoringLabels,
 } from '../repository-health'
+import { keepTogether } from '../line-breaks'
 import { scoped } from '../scope'
 import { repositoryPath, ruleSetPath } from './router'
 
@@ -59,7 +61,7 @@ function declaredWaivers(
 }
 
 const endingColumns: DataTableColumn[] = [
-  { label: 'Repository', share: 18, overflow: 'wrap' },
+  { label: 'Repository', share: 18, holds: 'repository' },
   { label: 'Rule Set', share: 13, overflow: 'wrap' },
   { label: 'Reason', share: 21, overflow: 'wrap' },
   { label: 'Declared by', share: 15, overflow: 'wrap' },
@@ -67,35 +69,32 @@ const endingColumns: DataTableColumn[] = [
   { label: 'Ready for the end', share: 18, overflow: 'wrap' },
 ]
 
+/* Standing and ended share a row of the page: their columns do without the wider minimum widths. */
 const standingColumns: DataTableColumn[] = [
-  { label: 'Repository', share: 22, overflow: 'wrap' },
-  { label: 'Monitoring', share: 13, overflow: 'wrap' },
-  { label: 'Reason', share: 33, overflow: 'wrap' },
-  { label: 'Set by', share: 16, overflow: 'wrap' },
-  { label: 'Since', share: 16, overflow: 'wrap', holds: 'date' },
+  { label: 'Repository', share: 24 },
+  { label: 'Monitoring', share: 15 },
+  { label: 'Reason', share: 26, overflow: 'wrap' },
+  { label: 'Set by', share: 14 },
+  { label: 'Since', share: 21, holds: 'date' },
 ]
 
 const endedColumns: DataTableColumn[] = [
-  { label: 'Repository', share: 20, overflow: 'wrap' },
-  { label: 'Exemption', share: 17, overflow: 'wrap' },
-  { label: 'Reason', share: 27, overflow: 'wrap' },
-  { label: 'By', share: 16, overflow: 'wrap' },
-  { label: 'When', share: 20, overflow: 'wrap', holds: 'date' },
+  { label: 'Repository', share: 22 },
+  { label: 'Exemption', share: 19, overflow: 'wrap' },
+  { label: 'Reason', share: 23, overflow: 'wrap' },
+  { label: 'By', share: 15 },
+  { label: 'When', share: 21, overflow: 'wrap', holds: 'date' },
 ]
 
 const declaredColumns: DataTableColumn[] = [
-  { label: 'Repository', share: 24, overflow: 'wrap' },
+  { label: 'Repository', share: 24, holds: 'repository' },
   { label: 'Exemption', share: 20, overflow: 'wrap' },
   { label: 'Reason', share: 34, overflow: 'wrap' },
   { label: 'When', share: 22, overflow: 'wrap', holds: 'date' },
 ]
 
-const repositoryLink = (
-  repository: string,
-  withHost = false,
-  label = repository,
-) =>
-  html`<a data-route href=${scoped(repositoryPath(repository, withHost))}>${label}</a>`
+const repositoryName = (repository: string, withHost = false) =>
+  repositoryReference(repository, { showOwner: false, withHost })
 
 const dayOf = (timestamp: string) => timestamp.slice(0, 10)
 
@@ -143,7 +142,7 @@ function waiverEnd(
   if (change.date < waiver.expires) {
     return [
       end,
-      repositoryLink(repository, false, 'An earlier change comes first'),
+      html`<a data-route href=${scoped(repositoryPath(repository))}>An earlier change comes first</a>`,
     ]
   }
   const shortfall = changeShortfall(change)
@@ -178,7 +177,7 @@ function endingRows(
     .map((entry) => ({
       key: keyOf(entry),
       cells: [
-        repositoryLink(entry.repository),
+        repositoryName(entry.repository),
         html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${entry.set.id}</a>`,
         reasonOf(entry),
         grantedBy(entry),
@@ -198,7 +197,7 @@ function standingRows(monitored: readonly Monitored[]): DataTableRow[] {
     .map((entry) => ({
       key: keyOf(entry),
       cells: [
-        repositoryLink(entry.repository),
+        repositoryName(entry.repository),
         monitoringLabels[entry.kind],
         reasonOf(entry),
         grantedBy(entry),
@@ -211,7 +210,7 @@ function endedRow(entry: Exemption & { end: string }): DataTableRow {
   return {
     key: keyOf(entry),
     cells: [
-      repositoryLink(entry.repository),
+      repositoryName(entry.repository),
       exemptionName(entry),
       reasonOf(entry),
       grantedBy(entry),
@@ -221,18 +220,17 @@ function endedRow(entry: Exemption & { end: string }): DataTableRow {
 }
 
 function table(
-  name: string,
-  label: string,
+  { name, label, half }: { name: string; label: string; half?: boolean },
   columns: readonly DataTableColumn[],
   rows: readonly DataTableRow[],
   empty: string,
 ) {
-  return html`<h3>${label}</h3>${
+  return html`<div class=${half ? 'half' : 'whole'}><h3>${keepTogether(label)}</h3>${
     rows.length > 0
       ? html`<pb-data-table label=${label} hide-caption name=${name} .columns=${columns}
         .rows=${rows} row-header-column="0"></pb-data-table>`
-      : html`<p>${empty}</p>`
-  }`
+      : html`<p>${keepTogether(empty)}</p>`
+  }</div>`
 }
 
 /** The exemptions of an organization: ending and standing now, ended in the last 90 days and declared for later. */
@@ -251,8 +249,7 @@ export function exemptionParts(
       ? undefined
       : declaredWaivers(registrations, report.exemptions, today)
   return html`${table(
-    'policy-exemptions-ending',
-    'Ending',
+    { name: 'policy-exemptions-ending', label: 'Ending' },
     endingColumns,
     endingRows(
       current.filter((entry) => entry.kind === 'waived'),
@@ -261,26 +258,30 @@ export function exemptionParts(
     'No waiver is in effect.',
   )}
     ${table(
-      'policy-exemptions-standing',
-      'Standing',
+      { name: 'policy-exemptions-standing', label: 'Standing', half: true },
       standingColumns,
       standingRows(current.filter((entry) => entry.kind !== 'waived')),
       'No repository is monitored leniently or ignored.',
     )}
     ${table(
-      'policy-exemptions-ended',
-      `Ended in the last ${endedDays} days`,
+      {
+        name: 'policy-exemptions-ended',
+        label: `Ended in the last ${endedDays} days`,
+        half: true,
+      },
       endedColumns,
       ended.map(endedRow),
       `No exemption ended in the last ${endedDays} days.`,
     )}
     ${
       declared === undefined
-        ? html`<h3>Declared, not in effect yet</h3>
-          <p>The registered policies could not be read, so the waivers they declare are not shown.</p>`
+        ? html`<div class="whole"><h3>Declared, not in effect yet</h3>
+          <p>The registered policies could not be read, so the waivers they declare are not shown.</p></div>`
         : table(
-            'policy-exemptions-declared',
-            'Declared, not in effect yet',
+            {
+              name: 'policy-exemptions-declared',
+              label: 'Declared, not in effect yet',
+            },
             declaredColumns,
             declared.map((waiver) => ({
               key: JSON.stringify([
@@ -291,7 +292,7 @@ export function exemptionParts(
                 waiver.rule_set,
               ]),
               cells: [
-                repositoryLink(waiver.repository, true),
+                repositoryName(waiver.repository, true),
                 `Waiver for ${waiver.rule_set.id}`,
                 waiver.reason,
                 html`until ${dateMarkup(waiver.expires)}`,

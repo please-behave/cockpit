@@ -384,8 +384,7 @@ function adoptionSection(
 ) {
   const rows = adoptionRows(data, selected, requirements)
   return html`
-    <section aria-labelledby="adoption">
-      <pb-section><h2 slot="heading" id="adoption">Adoption by version</h2></pb-section>
+    <pb-widget id="adoption" heading="Adoption by version">
       ${
         rows.length > 0
           ? html`<pb-data-table label="Adoption by version" hide-caption name="rule-set-adoption"
@@ -395,7 +394,7 @@ function adoptionSection(
               keeps the most repositories of a version from passing in full.</p>`
           : html`<p>No repository uses this Rule Set in its latest CI run.</p>`
       }
-    </section>`
+    </pb-widget>`
 }
 
 export class RuleSetView extends CockpitView<RuleSetDetail> {
@@ -606,8 +605,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     )
     const [bindingFilter, passedFilter] = repositoryFilters
     return html`
-      <section aria-labelledby="repositories">
-        <h2 id="repositories">Repositories</h2>
+      <pb-widget id="repositories" heading="Repositories">
         ${
           data.bindings.length === 0
             ? html`<p>No repository uses this Rule Set in its latest CI run.</p>`
@@ -623,7 +621,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
                     message="Try changing the filters."></pb-empty-state>`
               }`
         }
-      </section>`
+      </pb-widget>`
   }
 
   /** The stage dates of the requirements that started, as markers of the history. */
@@ -669,11 +667,18 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
             : nothing
         }
         ${this.verdict(data, selected)}
-        ${adoptionSection(data, selected, this.requirementState)}
-        ${lagBlock(this.requirementState, this.lagging.state)}
+        <div class="pair">
+          ${adoptionSection(data, selected, this.requirementState)}
+          ${lagBlock(this.requirementState, this.lagging.state)}
+        </div>
         ${requiredByBlock(this.requirementState)}
-        <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
-        ${rulesBlock(memberRows(selected, data, this.effect.state), this.period, this.effect.state)}
+        ${rulesBlock(
+          memberRows(selected, data, this.effect.state),
+          this.period,
+          this.effect.state,
+          html`<pb-period-control slot="metadata" .value=${this.period}
+            @period-select=${this.choosePeriod}></pb-period-control>`,
+        )}
         ${this.repositories(data)}
         ${metOverTimeBlock(this.history.state, this.markers(), this.history.retry)}
         ${versionsInUseBlock(this.versionsInUse.state, new Set(data.bindings.map(({ repository }) => repository)).size, this.versionsInUse.retry)}

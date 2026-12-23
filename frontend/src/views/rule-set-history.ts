@@ -15,6 +15,7 @@ import {
   readFilters,
   searchTerms,
 } from '../components/filter-state'
+import '../components/pb-widget'
 import '../components/pb-badge'
 import type {
   DataTableColumn,
@@ -129,9 +130,10 @@ export function rulesBlock(
   rows: readonly MemberRow[],
   period: PeriodDays,
   effect: ReadState<RuleEffectivenessReport>,
+  control: TemplateResult,
 ) {
-  return html`<section aria-labelledby="rules-in-version">
-    <h2 id="rules-in-version">Rules in this version</h2>
+  return html`<pb-widget id="rules-in-version" heading="Rules in this version">
+    ${control}
     ${
       rows.length > 0
         ? html`<pb-data-table label="Rules in this version" hide-caption name="rule-set-members"
@@ -147,7 +149,7 @@ export function rulesBlock(
             }</p>`
         : html`<p>No member rules are registered for this version.</p>`
     }
-  </section>`
+  </pb-widget>`
 }
 
 const boundFilter: FilterField = { key: 'bound' }
@@ -325,8 +327,7 @@ export function metOverTimeBlock(
   } else {
     body = html`<p role="status">Loading the history…</p>`
   }
-  return html`<section aria-labelledby="met-over-time">
-    <h2 id="met-over-time">Met over time</h2>
+  return html`<pb-widget id="met-over-time" heading="Met over time">
     ${body}
-  </section>`
+  </pb-widget>`
 }

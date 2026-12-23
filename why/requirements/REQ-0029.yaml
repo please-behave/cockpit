@@ -69,9 +69,13 @@ description: >-
   that no policy of the visible organizations requires it.
 
 
-  A period control of REQ-0072 with 30, 90 and 400 days follows; its value is
-  the period parameter of the address and applies to Rules in this version,
-  Met over time and Versions in use.
+  Every block of the page is a framed region with its heading. On a wide
+  screen Adoption by version and Who lags stand side by side; the other blocks
+  take the full width, and on a narrow screen all form one column in reading
+  order. A period control of REQ-0072 with 30, 90 and 400 days stands in the
+  heading row of Rules in this version; its value is the period parameter of
+  the address and applies to Rules in this version, Met over time and Versions
+  in use.
 
 
   Rules in this version lists the members of the selected version: the rule

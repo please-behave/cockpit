@@ -23,6 +23,7 @@ import '../components/pb-empty-state'
 import '../components/pb-error-state'
 import '../components/pb-period-control'
 import '../components/pb-ranked-bars'
+import '../components/pb-widget'
 import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import '../components/pb-scope-switch'
 import '../components/pb-time-series'
@@ -146,8 +147,8 @@ function failed(heading: string, message: string, retry: () => void) {
 }
 
 /** The local checks of a scope: how many checked commits had local runs and how often they ran. */
-/** The repository ranking draws this many bars; its table holds every repository. */
-const drawnRepositories = 5
+/** Each ranking draws at most this many bars; its table holds every entry. */
+const drawnBars = 10
 /** Daily runs per commit closer together than this are said in one sentence instead of drawn. */
 const flatSpread = 0.5
 const oneDecimal = new Intl.NumberFormat('en', {
@@ -184,16 +185,12 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
         .local-checks {
           display: grid;
           grid-template-columns: minmax(0, 1fr);
-          gap: var(--space-6);
+          gap: var(--space-4);
         }
 
-        section {
-          display: grid;
-          gap: var(--space-2);
-        }
-
-        section > h2 { margin-block: 0; }
-        p { margin-block: 0; }
+        .pair { margin-block-start: 0; }
+        p { margin-block: 0 var(--space-2); }
+        .local-checks > p { margin-block: 0; }
       }
     `,
   ]
@@ -303,8 +300,7 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
 
   private coverageSection(empty: ReturnType<typeof scopeEmptyState>) {
     const state = this.coverage.state
-    return html`<section aria-labelledby="coverage">
-      <h2 id="coverage">Local checks before push</h2>
+    return html`<pb-widget id="coverage" heading="Local checks before push">
       ${this.blockBody(
         state,
         this.coverage.retry,
@@ -330,17 +326,6 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
                 ),
             },
           ]
-          const repositories: RankedItem[] = data.by_repository.entries
-            .slice(0, rankingLimit)
-            .map((entry) => ({
-              key: entry.repository,
-              label: entry.repository,
-              href: localChecksPath({
-                repository: entry.repository,
-                period: this.period,
-              }),
-              value: percentValue(1 - entry.share),
-            }))
           return html`${
             start === undefined
               ? nothing
@@ -348,29 +333,97 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
                 .start=${start} .end=${reads.to} .series=${series}
                 .valueLabel=${'Percent of commits'}></pb-time-series>`
           }
-          ${history.note}
-          ${
-            repositories.length === 0 || this.repository !== undefined
-              ? nothing
-              : html`<pb-ranked-bars class="chart" .heading=${'Which repositories had the highest share of commits without local runs?'}
-                  .items=${repositories} .labelHeading=${'Repository'}
-                  .valueHeading=${'Commits without local runs (%)'} unit="%" .limit=${drawnRepositories}></pb-ranked-bars>
-                ${
-                  repositories.length > drawnRepositories
-                    ? html`<p id="drawn-repositories">The ${drawnRepositories} highest of ${repositories.length} are drawn; all ${repositories.length} are in the table.</p>`
-                    : nothing
-                }
-                ${shownOf(repositories.length, data.by_repository.total, 'repositories')}`
-          }`
+          ${history.note}`
         },
       )}
-    </section>`
+    </pb-widget>`
+  }
+
+  /** A ranking as a block of its own, at most ten bars over the table of all. */
+  private rankingBlock(ranking: {
+    id: string
+    question: string
+    items: readonly RankedItem[]
+    total: number
+    noun: string
+    headings: { label: string; value: string; unit?: string }
+  }) {
+    const { id, question, items, total, noun, headings } = ranking
+    return html`<pb-widget id=${id} heading=${question}>
+      <pb-ranked-bars class="chart" hide-heading .heading=${question} .items=${items}
+        .labelHeading=${headings.label} .valueHeading=${headings.value}
+        unit=${headings.unit ?? ''} .limit=${drawnBars}></pb-ranked-bars>
+      ${
+        items.length > drawnBars
+          ? html`<p class="drawn">The ${drawnBars} highest of ${items.length} are drawn; all ${items.length} are in the table.</p>`
+          : nothing
+      }
+      ${shownOf(items.length, total, noun)}
+    </pb-widget>`
+  }
+
+  private rankings() {
+    const coverage = this.coverage.state
+    const friction = this.friction.state
+    const data =
+      coverage.kind === 'loaded' && this.repository === undefined
+        ? coverage.value.value.by_repository
+        : undefined
+    const repositories: RankedItem[] = (data?.entries ?? [])
+      .slice(0, rankingLimit)
+      .map((entry) => ({
+        key: entry.repository,
+        label: entry.repository,
+        href: localChecksPath({
+          repository: entry.repository,
+          period: this.period,
+        }),
+        value: percentValue(1 - entry.share),
+      }))
+    const rules =
+      friction.kind === 'loaded' ? failingRules(friction.value.value.rules) : []
+    if (repositories.length === 0 && rules.length === 0) {
+      return nothing
+    }
+    return html`<div class="pair">
+      ${
+        data && repositories.length > 0
+          ? this.rankingBlock({
+              id: 'unrun-repositories',
+              question:
+                'Which repositories had the highest share of commits without local runs?',
+              items: repositories,
+              total: data.total,
+              noun: 'repositories',
+              headings: {
+                label: 'Repository',
+                value: 'Commits without local runs (%)',
+                unit: '%',
+              },
+            })
+          : nothing
+      }
+      ${
+        friction.kind === 'loaded' && rules.length > 0
+          ? this.rankingBlock({
+              id: 'failing-rules',
+              question: 'Which rules most often did not pass before a push?',
+              items: rules,
+              total: friction.value.value.rules.total,
+              noun: 'rules',
+              headings: {
+                label: 'Rule (checkpoint)',
+                value: 'Runs not passed',
+              },
+            })
+          : nothing
+      }
+    </div>`
   }
 
   private frictionSection(empty: ReturnType<typeof scopeEmptyState>) {
     const state = this.friction.state
-    return html`<section aria-labelledby="reruns">
-      <h2 id="reruns">Local reruns</h2>
+    return html`<pb-widget id="reruns" heading="Local reruns">
       ${this.blockBody(
         state,
         this.friction.retry,
@@ -394,7 +447,6 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
                 .map((day) => meanRuns(day.points, 1)),
             },
           ]
-          const rules = failingRules(data.rules)
           return html`<pb-data-table label="Local reruns per checkpoint" name="local-check-points" hide-caption
             .columns=${pointColumns} .rows=${pointRows(data.points)} row-header-column="0"></pb-data-table>
           ${
@@ -408,18 +460,10 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
                     .valueLabel=${'Runs per commit'}></pb-time-series>`,
                 )
           }
-          ${history.note}
-          ${
-            rules.length === 0
-              ? nothing
-              : html`<pb-ranked-bars class="chart" .heading=${'Which rules most often did not pass before a push?'}
-                  .items=${rules} .labelHeading=${'Rule (checkpoint)'}
-                  .valueHeading=${'Runs not passed'}></pb-ranked-bars>
-                ${shownOf(rules.length, data.rules.total, 'rules')}`
-          }`
+          ${history.note}`
         },
       )}
-    </section>`
+    </pb-widget>`
   }
 
   private blockBody<T extends { repositories: number }>(
@@ -484,10 +528,9 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
     } else {
       body = html`${nothing}`
     }
-    return html`<section aria-labelledby="reporters">
-      <h2 id="reporters">By reporter</h2>
+    return html`<pb-widget id="reporters" heading="By reporter">
       ${body}
-    </section>`
+    </pb-widget>`
   }
 
   private scopeControl({ repositories }: RepositoryOverview) {
@@ -525,6 +568,7 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
         A commit without a linked run is a gap in the record, not evidence of a skipped hook;
         the <a data-route href=${scoped(`${routePatterns.glossary}#local-checks-before-push`)}>glossary</a> names the known causes.</p>
       ${this.coverageSection(empty)}
+      ${this.rankings()}
       ${this.frictionSection(empty)}
       ${this.reporterSection(overview)}
     </div>`

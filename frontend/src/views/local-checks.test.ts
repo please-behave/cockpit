@@ -54,9 +54,7 @@ async function mount(address: string) {
   view.search = 'search' in route ? route.search : ''
   document.body.append(view)
   await vi.waitFor(() =>
-    expect(
-      view.shadowRoot!.querySelector('section[aria-labelledby="reruns"] > h2'),
-    ).not.toBeNull(),
+    expect(view.shadowRoot!.querySelector('pb-widget#reruns')).not.toBeNull(),
   )
   await vi.waitFor(() =>
     expect(view.shadowRoot!.querySelector('[role="status"]')).toBeNull(),
@@ -65,7 +63,7 @@ async function mount(address: string) {
 }
 
 const section = (view: LocalChecksView, id: string) =>
-  view.shadowRoot!.querySelector(`section[aria-labelledby="${id}"]`)
+  view.shadowRoot!.querySelector(`pb-widget#${id}`)
 
 function readOf<T>(kind: string) {
   const call = vi.mocked(report).mock.calls.find(([name]) => name === kind)!
@@ -136,20 +134,20 @@ test('starts both charts on the first recorded day and says how many repositorie
     ).toBe(true)
     expect(data.recorded_since).not.toBeNull()
   }
-  expect(text(section(view, 'coverage')!.querySelector('p.muted'))).toBe(
-    `Shows 25 of ${coverage.by_repository.total} repositories.`,
-  )
-  expect(text(section(view, 'reruns')!.querySelector('p.muted'))).toBe(
+  expect(
+    text(section(view, 'unrun-repositories')!.querySelector('p.muted')),
+  ).toBe(`Shows 25 of ${coverage.by_repository.total} repositories.`)
+  expect(text(section(view, 'failing-rules')!.querySelector('p.muted'))).toBe(
     `Shows 25 of ${friction.rules.total} rules.`,
   )
   expect(section(view, 'reporters')).toBeNull()
 })
 
 // @verifies REQ-0074.
-test('draws the five repositories with the highest share without local runs, each with its unit, and tables all', async () => {
+test('draws the ten repositories with the highest share without local runs, each with its unit, and tables all', async () => {
   const view = await mount('/local-checks?mine=0')
   const coverage = readOf<HookCoverageReport>('hook-coverage')
-  const block = section(view, 'coverage')!
+  const block = section(view, 'unrun-repositories')!
   const ranking = block.querySelector<RankedBars>('pb-ranked-bars')!
   await ranking.updateComplete
   expect(ranking.heading).toBe(
@@ -161,16 +159,24 @@ test('draws the five repositories with the highest share without local runs, eac
   const numbers = [
     ...ranking.shadowRoot!.querySelectorAll('svg text.label'),
   ].filter((label) => label.hasAttribute('x'))
-  expect(numbers).toHaveLength(5)
+  expect(numbers).toHaveLength(10)
   for (const number of numbers) {
     expect(number.textContent).toMatch(/^\d+(\.\d)?\u00a0%$/u)
   }
-  expect(text(block.querySelector('#drawn-repositories'))).toBe(
-    `The 5 highest of ${shown} are drawn; all ${shown} are in the table.`,
+  expect(text(block.querySelector('.drawn'))).toBe(
+    `The 10 highest of ${shown} are drawn; all ${shown} are in the table.`,
   )
   expect(
     ranking.shadowRoot!.querySelector<DataTable>('pb-data-table')!.rows,
   ).toHaveLength(shown)
+  const rules = section(view, 'failing-rules')!.querySelector<RankedBars>(
+    'pb-ranked-bars',
+  )!
+  await rules.updateComplete
+  expect(rules.limit).toBe(10)
+  expect(
+    rules.shadowRoot!.querySelector<DataTable>('pb-data-table')!.rows,
+  ).toHaveLength(rules.items.length)
 })
 
 // @verifies REQ-0074.
@@ -243,7 +249,7 @@ test('names the reporters of one repository only to a viewer who can push to it'
     `/local-checks?${new URLSearchParams({ repository: youngHistoryRepository })}`,
   )
   expect(text(section(pulled, 'reporters'))).toBe(
-    'By reporter This breakdown is shown to people who can push to the repository.',
+    'This breakdown is shown to people who can push to the repository.',
   )
   expect(
     section(pulled, 'reporters')!.querySelector('pb-data-table'),

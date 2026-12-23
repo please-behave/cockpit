@@ -31,6 +31,8 @@ import '../components/pb-breadcrumb'
 import '../components/pb-error-state'
 import '../components/pb-period-control'
 import '../components/pb-relative-time'
+import '../components/pb-widget'
+import { repositoryReferenceStyles } from '../components/repository-reference'
 import { dispatchAddressChange } from '../components/filter-state'
 import { KeyedRead, type ReadState } from '../keyed-read'
 import { defaultPeriod, type PeriodDays, periodRange } from '../period'
@@ -138,9 +140,17 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     dialogStyles,
     disclosureStyles,
     dayFormStyles,
+    repositoryReferenceStyles,
     css`
       @layer components {
-        section { margin-block-start: var(--space-4); }
+        section, pb-widget { margin-block-start: var(--space-4); }
+        .exemption-parts > :not(.half) { grid-column: 1 / -1; }
+        /* Two five-column tables need more than the usual width for two blocks. */
+        @media (min-width: 64rem) and (max-width: 79.99rem) {
+          .exemption-parts > * { grid-column: 1 / -1; }
+        }
+        #bind-policy { justify-self: start; }
+        .exemption-parts h3 { margin-block-start: 0; }
 
         .entries {
           display: grid;
@@ -180,8 +190,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
         .verdict p { margin-block: 0; }
         .verdict { display: grid; gap: var(--space-1); }
         details.met { margin-block-start: var(--space-2); }
-        #exemptions h3, #history pb-period-control { margin-block-start: var(--space-3); }
-        ul.rows {
+                ul.rows {
           display: grid;
           gap: var(--space-2);
           padding: 0;
@@ -415,10 +424,9 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     }
     if (data.kind === 'past') {
       return html`${policiesOnDay(this.organization, data, this.on ?? '')}
-        <section id="history" aria-labelledby="history-block-heading">
-          <h2 id="history-block-heading">History</h2>
+        <pb-widget id="history" heading="History">
           ${this.dayForm(data.bindings_recorded_since)}
-        </section>`
+        </pb-widget>`
     }
     if (data.kind !== 'organization') {
       return this.unresolved(data)
@@ -452,13 +460,12 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     return html`<section class="verdict" aria-label="Verdict">
         <p id="verdict">${keepTogether(unboundVerdict(this.organization, repositories))}</p>
       </section>
-      <section id="what-a-policy-does" aria-labelledby="what-a-policy-does-heading">
-        <h2 id="what-a-policy-does-heading">What a policy does</h2>
+      <pb-widget id="what-a-policy-does" heading="What a policy does">
         <p>A policy makes versions of Rule Sets mandatory for classes of
           repositories, each from a date. Until one is bound, nothing is required
           of these repositories. ${glossaryLink('Requirements')}</p>
         ${this.bindControl(data.viewer_administers_owner)}
-      </section>`
+      </pb-widget>`
   }
 
   private bindControl(administers: boolean) {
@@ -483,8 +490,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     ) {
       return nothing
     }
-    return html`<section id="exemptions" aria-labelledby="exemptions-heading">
-      <h2 id="exemptions-heading">Exemptions</h2>
+    return html`<pb-widget id="exemptions" heading="Exemptions">
       <p class="muted">An ending exemption is a waiver that its policy declares in
         the policy document, with the date on which it ends. A standing
         exemption is the monitoring mode Lenient or Ignored, which an
@@ -496,9 +502,10 @@ export class PoliciesView extends CockpitView<PoliciesData> {
           message="Cockpit could not load the exemptions of this organization." retryable
           @retry=${this.exemptions.retry}></pb-error-state>`,
         'Loading the exemptions…',
-        (value) => exemptionParts(value, registrations, overview, todayUtc()),
+        (value) =>
+          html`<div class="pair exemption-parts">${exemptionParts(value, registrations, overview, todayUtc())}</div>`,
       )}
-    </section>`
+    </pb-widget>`
   }
 
   /** Whether the history was read and holds no recorded day. */
@@ -528,10 +535,11 @@ export class PoliciesView extends CockpitView<PoliciesData> {
         ),
       ),
     )
-    return html`<section id="history" aria-labelledby="history-block-heading">
-      <h2 id="history-block-heading">History</h2>
-      <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
-      <p><a data-route class="export" href=${scoped(statementPath({ org: this.organization, mine: '0' }))}>Export for a period</a></p>
+    return html`<pb-widget id="history" heading="History" .link=${{
+      label: 'Export for a period',
+      href: statementPath({ org: this.organization, mine: '0' }),
+    }}>
+      <pb-period-control slot="metadata" .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
       ${blockBody(
         state,
         html`<pb-error-state heading="History unavailable"
@@ -547,7 +555,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
           ),
       )}
       ${this.dayForm(bindingsSince)}
-    </section>`
+    </pb-widget>`
   }
 
   /**
@@ -566,8 +574,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     if (unbound && history.length === 0 && !this.status && day === nothing) {
       return nothing
     }
-    return html`<section id="policies-and-classes" aria-labelledby="bindings-heading">
-      <h2 id="bindings-heading">Policies and classes</h2>
+    return html`<pb-widget id="policies-and-classes" heading="Policies and classes">
       ${this.status ? html`<p role="status">${this.status}</p>` : nothing}
       ${
         unbound
@@ -599,7 +606,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
           : nothing
       }
       ${day}
-    </section>`
+    </pb-widget>`
   }
 
   /** The binding events, folded, or the sentence that there are none. */

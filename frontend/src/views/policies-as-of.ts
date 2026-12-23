@@ -4,10 +4,12 @@ import { dateMarkup } from '../components/pb-date'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import { counted, keepTogether } from '../line-breaks'
+import { repositoryReference } from '../components/repository-reference'
+import '../components/pb-widget'
 import { scoped } from '../scope'
 import { classTypes, definitionText } from './policy-compliance'
 import { policyRepositoryLink, policyState, sourceLink } from './policy-source'
-import { repositoryPath, ruleSetPath } from './router'
+import { ruleSetPath } from './router'
 import { statementPath } from './statement-scope'
 
 type Assignment = PolicyAsOf['assignments'][number]
@@ -111,24 +113,22 @@ function requiredSection(policies: readonly PolicyAsOf[]) {
       key: rowKey(row),
       cells: [...stageCells(row), dateMarkup(row.stage.date)],
     }))
-  return html`<section id="required-on-day" aria-labelledby="required-on-day-heading">
-      <h2 id="required-on-day-heading">Required on that day</h2>
+  return html`<pb-widget id="required-on-day" heading="Required on that day">
       ${
         rows.length > 0
           ? html`<pb-data-table label="Required on that day" hide-caption name="policy-required-on-day"
             .columns=${requiredColumns} .rows=${rows} row-header-column="0"></pb-data-table>`
           : html`<p>No requirement was in force yet.</p>`
       }
-    </section>
-    <section id="ahead-on-day" aria-labelledby="ahead-on-day-heading">
-      <h2 id="ahead-on-day-heading">Not started by that day</h2>
+    </pb-widget>
+    <pb-widget id="ahead-on-day" heading="Not started by that day">
       ${
         ahead.length > 0
           ? html`<pb-data-table label="Not started by that day" hide-caption name="policy-ahead-on-day"
             .columns=${aheadColumns} .rows=${ahead} row-header-column="0"></pb-data-table>`
           : html`<p>Every stage of these policies had started.</p>`
       }
-    </section>`
+    </pb-widget>`
 }
 
 const classColumns: DataTableColumn[] = [
@@ -138,7 +138,7 @@ const classColumns: DataTableColumn[] = [
 ]
 
 const waiverColumns: DataTableColumn[] = [
-  { label: 'Repository', share: 24, overflow: 'wrap' },
+  { label: 'Repository', share: 24, holds: 'repository' },
   { label: 'Rule Set', share: 16, overflow: 'wrap' },
   { label: 'Reason', share: 30, overflow: 'wrap' },
   { label: 'Expires', share: 16, overflow: 'wrap', holds: 'date' },
@@ -153,7 +153,10 @@ function policyPart(policy: PolicyAsOf, index: number) {
   const waivers = policy.waivers.map((waiver) => ({
     key: JSON.stringify([waiver.repository, waiver.set.id]),
     cells: [
-      html`<a data-route href=${scoped(repositoryPath(waiver.repository, true))}>${waiver.repository}</a>`,
+      repositoryReference(waiver.repository, {
+        showOwner: false,
+        withHost: true,
+      }),
       html`<a data-route href=${scoped(ruleSetPath(waiver.set))}>${waiver.set.id}</a>`,
       waiver.reason,
       dateMarkup(waiver.expires),
@@ -196,10 +199,9 @@ export function policiesOnDay(
     ${
       policies.length > 0
         ? html`${requiredSection(policies)}
-          <section id="policies-on-day" aria-labelledby="policies-on-day-heading">
-            <h2 id="policies-on-day-heading">Policies, classes and waivers</h2>
+          <pb-widget id="policies-on-day" heading="Policies, classes and waivers">
             ${policies.map(policyPart)}
-          </section>`
+          </pb-widget>`
         : nothing
     }`
 }

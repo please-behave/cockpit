@@ -110,9 +110,11 @@ description: >-
   hierarchy. An optional header link and any interactive content in the
   widget are keyboard accessible and retain visible focus. Under its content a
   widget may take a figure, such as a sparkline, and then one note in muted
-  metadata text; a widget without them looks the same. Tables and
-  widget views use a wider measure than detail views, and prose has a bounded
-  line length. Shared section headings retain their native heading levels and
+  metadata text; a widget without them looks the same. Tables and widget views
+  use a wider measure than detail views, and prose has a bounded line length.
+  The wider measure holds for the Overview, the repository, organization,
+  evidence and rule lists, the repository page, Local checks, the policies
+  page of an organization and the Rule Set page. Shared section headings retain their native heading levels and
   support an optional count and keyboard-accessible link. The shared component
   pb-section-nav is the navigation within a page: a nav landmark named
   "Sections of this page" with one link per item to the fragment of its
