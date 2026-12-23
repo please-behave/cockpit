@@ -1,4 +1,4 @@
-/** The periods of a history in days, ending today (UTC); the first is the default. */
+/** The periods of a history in days, ending today; the first is the default. */
 export const periods = [30, 90, 400] as const
 export type PeriodDays = (typeof periods)[number]
 export const defaultPeriod: PeriodDays = 30

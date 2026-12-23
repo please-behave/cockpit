@@ -14,6 +14,7 @@ import { scoped } from '../scope'
 import { requiredNow, unmet } from './repository-policy'
 import { routePatterns } from './router'
 import { compareText } from '../repository-health'
+import { dayOf } from '../time-zone'
 
 const are = (count: number) => (count === 1 ? 'is' : 'are')
 
@@ -33,7 +34,7 @@ function all(count: number) {
 /** The oldest day since which a requirement is open; "at least", where the ledger does not know every day. */
 function oldestOpen(open: readonly RequiredSet[]): TemplateResult {
   const which = open.length === 1 ? '' : ' the oldest'
-  const days = open.flatMap(({ since }) => since?.slice(0, 10) ?? [])
+  const days = open.flatMap(({ since }) => (since ? dayOf(since) : []))
   const [oldest] = days.sort(compareText)
   if (oldest === undefined) {
     return html``

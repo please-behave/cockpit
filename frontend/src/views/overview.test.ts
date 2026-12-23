@@ -739,7 +739,7 @@ test('names three repositories whose waiver ends with their waived Rule Sets and
 })
 
 // @verifies REQ-0019.
-test('shows a date today and 90 days ahead, as UTC days, and none after', () => {
+test('shows a date today and 90 days ahead and none after', () => {
   const now = new Date('2026-12-18T23:30:00Z')
   const dates = comingUp(
     [

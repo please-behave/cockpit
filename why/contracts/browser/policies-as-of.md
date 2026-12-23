@@ -2,7 +2,7 @@
 
 `GET /v1/policy-bindings/as-of?platform=…&host=…&owner=…&date=…` returns
 [what the policies of an owner required](policies-as-of.schema.json) at the end
-of the UTC day `date` from `ledger:CON-0053`, with the owner addressed as on
+of the day `date` from `ledger:CON-0053`, with the owner addressed as on
 the [compliance summary](policy-summary.md).
 
 `bindings_recorded_since` is the day of the owner's first recorded binding

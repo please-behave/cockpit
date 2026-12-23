@@ -9,7 +9,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const text = (element: Element) =>
+const text = (element: Element | ShadowRoot) =>
   element.textContent?.trim().replace(/\s+/gu, ' ')
 
 async function open(address: string) {
@@ -144,4 +144,10 @@ test('opens at the section of the fragment with the focus on its heading', async
   )
   expect(scrolled).toEqual([root.activeElement])
   expect(root.querySelector('.marked')).toBeNull()
+})
+
+// @verifies REQ-0084.
+test('names the time zone of the calendar days', async () => {
+  const { root } = await open('/glossary')
+  expect(text(root)).toContain('Calendar days are days in the time zone UTC')
 })

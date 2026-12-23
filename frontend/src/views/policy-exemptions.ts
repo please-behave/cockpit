@@ -20,6 +20,7 @@ import {
 import { keepTogether } from '../line-breaks'
 import { scoped } from '../scope'
 import { repositoryPath, ruleSetPath } from './router'
+import { dayOf } from '../time-zone'
 
 /** How far back the ended exemptions reach, in days including today. */
 export const endedDays = 90
@@ -95,8 +96,6 @@ const declaredColumns: DataTableColumn[] = [
 
 const repositoryName = (repository: string, withHost = false) =>
   repositoryReference(repository, { showOwner: false, withHost })
-
-const dayOf = (timestamp: string) => timestamp.slice(0, 10)
 
 function exemptionName(entry: Exemption) {
   return entry.kind === 'waived'

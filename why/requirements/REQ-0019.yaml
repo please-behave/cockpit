@@ -48,7 +48,7 @@ description: >-
   not met, the notice about the repository list and the line about ignored
   repositories. When
   the next change of at least one counted repository is the end of a waiver,
-  dated from today through the 30th day after it (UTC days), and the repository
+  dated from today through the 30th day after it, and the repository
   is not ready for it, the row holds one sentence as a hint in the allowed
   color: "1 waiver ends in 20 days
   and its repository is not ready.", or for several "3 repositories are not
@@ -150,7 +150,7 @@ description: >-
 
   Coming up follows What changed as a table with the columns Date, Change, Not
   ready and Ready. It lists the dates from today through the 90th day after
-  it (UTC days) on which the next policy change (policy_next of CON-0014) of at
+  it on which the next policy change (policy_next of CON-0014) of at
   least one repository falls, earliest first; with more than five, "All N
   dates" opens the others in place. A row shows the
   date in the display form of calendar dates; what happens, "Requirement

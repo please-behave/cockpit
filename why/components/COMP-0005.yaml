@@ -4,6 +4,7 @@ purpose: "Gives the frontend typed access to the browser read API."
 scope:
   - "Requests the browser API and returns typed results."
   - "Turns failures into errors that carry the API's stable code and sends the viewer to sign-in on an unauthorized response."
+  - "Reads the time zone of the ledger and gives the calendar day of an instant in it."
   - "Reports the age of the responses of a read and asks the server for a fresh read on demand."
 out_of_scope:
   - description: "Deciding how a failure is shown."
@@ -18,6 +19,7 @@ files:
   - frontend/src/api/release-types.ts
   - frontend/src/api/commit-verdict.ts
   - frontend/src/api/rule-usage.ts
+  - frontend/src/time-zone.ts
 depends_on: []
 requirements:
   - REQ-0003
@@ -30,3 +32,4 @@ requirements:
   - REQ-0047
   - REQ-0050
   - REQ-0066
+  - REQ-0084

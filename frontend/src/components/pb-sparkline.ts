@@ -16,7 +16,7 @@ interface Point {
 }
 
 /**
- * One series of a number per UTC day as a small line beside its number. Without axes and table, so its
+ * One series of a number per day as a small line beside its number. Without axes and table, so its
  * accessible name states the period, the first and last value and the extremes. With fewer than
  * seven values it renders nothing.
  */

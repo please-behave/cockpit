@@ -12,8 +12,8 @@ import {
   valueScale,
 } from './charts'
 
-// @verifies REQ-0051. The day axis maps UTC days independent of the viewer's time zone.
-test('maps UTC days onto the range', () => {
+// @verifies REQ-0051. The day axis maps calendar days independent of the viewer's time zone.
+test('maps days onto the range', () => {
   const scale = dayScale('2026-11-01', '2026-11-11', [0, 100])
   expect(scale(utcDay('2026-11-01'))).toBe(0)
   expect(scale(utcDay('2026-11-06'))).toBe(50)
@@ -34,7 +34,7 @@ test('rejects values that are no calendar date', () => {
   expect(() => utcDay('2026-12-01T10:00:00Z')).toThrow(RangeError)
 })
 
-// @verifies REQ-0051. Ticks fall on whole UTC days and name the month at the first tick and at each change.
+// @verifies REQ-0051. Ticks fall on whole days and name the month at the first tick and at each change.
 test('names the month at the first tick and where it changes', () => {
   const ticks = dayTicks('2026-11-20', '2026-12-20', 5)
   expect(ticks.map((tick) => tick.day)).toEqual([

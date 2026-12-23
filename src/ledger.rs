@@ -683,6 +683,10 @@ impl LedgerClient {
     }
 
     /// Whether the ledger reports derived access for a viewer who may sign in.
+    pub async fn viewer_access_response(&self, viewer: &str) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::ViewerAccess, None, viewer).await
+    }
+
     pub async fn viewer_may_sign_in(&self, viewer: u64) -> Result<bool, ReadError> {
         #[derive(Deserialize)]
         struct Access {

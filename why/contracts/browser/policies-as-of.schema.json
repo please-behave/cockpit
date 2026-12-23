@@ -6,7 +6,7 @@
   "required": ["bindings_recorded_since", "policies"],
   "properties": {
     "bindings_recorded_since": {
-      "description": "The UTC day of the first recorded binding event of the owner; null without one.",
+      "description": "The day of the first recorded binding event of the owner; null without one.",
       "anyOf": [{ "$ref": "policy-summary.schema.json#/$defs/date" }, { "type": "null" }]
     },
     "policies": {

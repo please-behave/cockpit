@@ -22,7 +22,7 @@ description: >-
   the date in the display form of calendar dates; with several waivers it
   names the one that ends first and "and N more". When the policy_next of the
   repository is the end of that waiver, dated from today through the 30th day
-  after it (UTC days), and the repository is not ready for it, the reason is
+  after it, and the repository is not ready for it, the reason is
   the hint "Waiver expires 9 January 2027: security not adopted", then "and N
   more", in the color status-allowed, its text carrying the meaning; the
   outcome uses the words of the state reasons (not adopted, version too old,

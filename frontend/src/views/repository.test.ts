@@ -46,7 +46,7 @@ import type { RepositoryView } from './repository'
 import { repositoryVerdict } from './repository-verdict'
 import { relativeTime } from '../relative-time'
 import { render } from 'lit'
-import { todayUtc } from './calendar-period'
+import { currentDay } from '../time-zone'
 import { periodRange } from '../period'
 import { collapsedDateIn } from '../../../tools/preview/fixture-days.mjs'
 
@@ -58,8 +58,8 @@ const newestPath = (name: string) =>
 const coverageQuery = (name: string) =>
   new URLSearchParams({
     repository: name,
-    from: periodRange(30, todayUtc()).from,
-    to: todayUtc(),
+    from: periodRange(30, currentDay()).from,
+    to: currentDay(),
   })
 
 function overviewTable(root: ShadowRoot) {
@@ -300,8 +300,8 @@ test.each([repositoryPath(repository)])(
         (report) =>
           `/v1/reports/${report}?${new URLSearchParams({
             repository,
-            from: periodRange(30, todayUtc()).from,
-            to: todayUtc(),
+            from: periodRange(30, currentDay()).from,
+            to: currentDay(),
             ...(report === 'violations' ? { outcomes: 'all' } : {}),
           })}`,
       ),
@@ -313,7 +313,7 @@ test.each([repositoryPath(repository)])(
       filteredDeployments,
       '/v1/repositories/completed-rule-sets',
       `/v1/repositories/policy?${new URLSearchParams({ repository })}`,
-      `/v1/reports/point-in-time?${new URLSearchParams({ repository, date: todayUtc() })}`,
+      `/v1/reports/point-in-time?${new URLSearchParams({ repository, date: currentDay() })}`,
       `/v1/repositories/monitoring-history?${new URLSearchParams({ repository, limit: '11' })}`,
       `${filteredDeployments}&before=${firstPage.at(-1)!.id}`,
       // The versions of the sets whose version in use is older than one needed.
@@ -322,7 +322,7 @@ test.each([repositoryPath(repository)])(
           `/v1/rule-sets/detail?${new URLSearchParams({ source: 'github.com/please-behave/rules', path: `sets/${id}`, id })}`,
       ),
       '/v1/releases?limit=5&repository=github.com%2Facme%2Freturn-navigation&verdict=true',
-      `/v1/attestations/count?${new URLSearchParams({ repository, ...periodRange(400, todayUtc()) })}`,
+      `/v1/attestations/count?${new URLSearchParams({ repository, ...periodRange(400, currentDay()) })}`,
       `/v1/attestations/${policyOf(repository).latest_check!.id}`,
     ])
   },
@@ -1757,7 +1757,7 @@ test.each([
     expect(collapse(shownText(fact))).toBe(line)
     expect(fact.querySelector('img')).toBeNull()
     expect(fetch).toHaveBeenCalledWith(
-      `/v1/reports/point-in-time?${new URLSearchParams({ repository: `github.com/acme/${name}`, date: todayUtc() })}`,
+      `/v1/reports/point-in-time?${new URLSearchParams({ repository: `github.com/acme/${name}`, date: currentDay() })}`,
       expect.anything(),
     )
   },
@@ -2299,7 +2299,7 @@ test('leaves out the details of Checks and Delivery without records', async () =
 
 test('lists only the sections of a past day, without details', async () => {
   const { root } = await open(
-    `${repositoryPath(repository)}?on=${periodRange(30, todayUtc()).from}`,
+    `${repositoryPath(repository)}?on=${periodRange(30, currentDay()).from}`,
   )
   expect(await linkTexts(root)).toEqual(['Requirements', 'History'])
 })

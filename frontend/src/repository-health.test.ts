@@ -78,7 +78,7 @@ test.each([
   expect(hint).toBe(start && `${start}${end}`)
 })
 
-// @verifies REQ-0042. The window covers 30\u00a0days after today, UTC.
+// @verifies REQ-0042. The window covers 30\u00a0days after today.
 test.each([
   [-1, false],
   [0, true],

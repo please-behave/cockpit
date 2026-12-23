@@ -58,7 +58,7 @@ function barLayers(series: readonly Series[], days: number): Layer[] {
 }
 
 /**
- * A quantity per UTC day as lines, as stacked areas when the parts add up to a whole, or as bars for a
+ * A quantity per day as lines, as stacked areas when the parts add up to a whole, or as bars for a
  * count per day that has empty days: the first series drawn faint behind the others, which stack in front.
  */
 export class TimeSeries extends ChartElement {
@@ -285,7 +285,7 @@ export class TimeSeries extends ChartElement {
           : ''
       }
       <line class="axis" x1=${left} x2=${right} y1=${bottom} y2=${bottom}></line>
-      <text x=${right} y=${bottom + rem * 2.4} text-anchor="end">Day (UTC)</text>
+      <text x=${right} y=${bottom + rem * 2.4} text-anchor="end">Day</text>
     </svg>`
     return html`${legend(this.legendEntries())}${drawing}${
       marked.length > 0

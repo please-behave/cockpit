@@ -3408,3 +3408,39 @@ async fn browser_rule_usage_passes_the_viewer_on_and_validates_released_schema()
         .unwrap();
     assert_api_error(response, StatusCode::BAD_REQUEST, "invalid_query").await;
 }
+
+// @verifies REQ-0012, REQ-0013, REQ-0084.
+#[tokio::test]
+async fn browser_viewer_access_passes_the_time_zone_on() {
+    for body in [
+        json!({"eligible": true, "time_zone": "Europe/Berlin"}),
+        json!({"eligible": true}),
+    ] {
+        let body = body.to_string();
+        let upstream = body.clone();
+        let site = TestSite::start_with_raw_ledger(Router::new().route(
+            "/v1/viewer/access",
+            get(move |headers: HeaderMap| async move {
+                assert!(headers.contains_key("x-viewer-id"));
+                upstream
+            }),
+        ))
+        .await;
+        assert_api_error(
+            site.get("/v1/viewer/access").send().await.unwrap(),
+            StatusCode::UNAUTHORIZED,
+            "unauthorized",
+        )
+        .await;
+        let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+        let response = site
+            .get("/v1/viewer/access")
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_api_headers(&response);
+        assert_eq!(response.text().await.unwrap(), body);
+    }
+}

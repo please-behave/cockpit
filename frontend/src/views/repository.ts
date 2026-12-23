@@ -111,7 +111,7 @@ import '../components/pb-error-state'
 import '../components/pb-period-control'
 import { defaultPeriod, type PeriodDays, periodRange } from '../period'
 import { dispatchAddressChange } from '../components/filter-state'
-import { todayUtc } from './calendar-period'
+import { currentDay } from '../time-zone'
 import { repositoryPath, routePatterns } from './router'
 import { statementPath } from './statement-scope'
 import {
@@ -340,7 +340,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       const reads = await readHistory(
         repository,
         this.period,
-        todayUtc(),
+        currentDay(),
         request.signal,
       )
       this.historyState = { kind: 'loaded', reads }
@@ -466,7 +466,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
             repository,
             head,
             entry?.last_evidence_at,
-            todayUtc(),
+            currentDay(),
           ])
         : undefined,
       (signal) => latestCommitVerdict(repository, head ?? '', signal),
@@ -509,10 +509,10 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     )
     this.runCount.follow(
       recent.length > shownRows
-        ? JSON.stringify([repository, recent[0]?.id, todayUtc()])
+        ? JSON.stringify([repository, recent[0]?.id, currentDay()])
         : undefined,
       async (signal) => {
-        const range = periodRange(runListPeriod, todayUtc())
+        const range = periodRange(runListPeriod, currentDay())
         const { total } = await attestationCount(
           { repository, ...range },
           signal,
@@ -561,7 +561,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         sets: [],
         latest_check: null,
       }),
-      today(() => pointInTimeReport(repository, todayUtc(), signal), {
+      today(() => pointInTimeReport(repository, currentDay(), signal), {
         repositories: 0,
         history: false,
         status: null,
@@ -915,7 +915,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         <div class="history-controls">
           <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
           ${dayForm(
-            pastDays(reads?.compliance.recorded_since, todayUtc()),
+            pastDays(reads?.compliance.recorded_since, currentDay()),
             this.on,
             this.dayProblem,
             this.showDay,

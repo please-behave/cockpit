@@ -15,6 +15,7 @@ import { compareText } from '../repository-health'
 import { scoped } from '../scope'
 import { compareVersions } from '../version-order'
 import { rulePath, ruleSetPath } from './router'
+import { dayOf } from '../time-zone'
 
 /** The fragment under which the block is linked. */
 const changesFragment = 'changes-since'
@@ -177,7 +178,7 @@ function rows(
 
 function registration(version: RegisteredRuleSetVersion) {
   return html`<li>Version ${version.version}: registered on
-    ${dateMarkup(version.registered_at.slice(0, 10))} from commit
+    ${dateMarkup(dayOf(version.registered_at))} from commit
     <pb-commit-link github-only .repository=${version.source}
       .commit=${version.commit}></pb-commit-link></li>`
 }

@@ -2,8 +2,9 @@ import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
 import { counted } from './line-breaks'
 import { compareText, hintWindowDays } from './repository-health'
 import { findingOutcomes } from './repository-state'
+import { currentDay } from './time-zone'
 
-/** How far ahead the overview looks for a requirement that starts or a waiver that ends, in UTC days. */
+/** How far ahead the overview looks for a requirement that starts or a waiver that ends, in days. */
 export const comingUpDays = 90
 
 const dayLength = 86_400_000
@@ -52,18 +53,13 @@ export function nextChange(
   }
 }
 
-/** Whether a calendar date lies from today through the last day of the window, compared as UTC days. */
+/** Whether a calendar date lies from today through the last day of the window, in the time zone of the ledger. */
 export function isComingUp(
   date: string,
   now: Date,
   window = comingUpDays,
 ): boolean {
-  const today = Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate(),
-  )
-  const days = (Date.parse(date) - today) / dayLength
+  const days = (Date.parse(date) - Date.parse(currentDay(now))) / dayLength
   return days >= 0 && days <= window
 }
 

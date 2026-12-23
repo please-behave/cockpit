@@ -17,8 +17,8 @@ description: >-
   after today; without them the last 90 days. A period the ledger would
   reject states why and shows no section. The head names the scope, the
   period, the time the statement was produced (its date in the long form of
-  the period's dates, with the time) and the number of
-  repositories it covers, and offers the two dates.
+  the period's dates, with the time), the time zone of its days (REQ-0084)
+  and the number of repositories it covers, and offers the two dates.
   Frame: numbered sections in a fixed order, each with its definition line of
   REQ-0069 and "History starts" where its history begins inside the period.
   Each section is built from the reads of the pages through the cache of

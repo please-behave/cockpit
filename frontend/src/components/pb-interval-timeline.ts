@@ -43,7 +43,7 @@ interface VisibleInterval extends Interval {
   clipped: ClippedInterval
 }
 
-/** When a state held: one row per object and one segment per interval on a shared UTC day axis. */
+/** When a state held: one row per object and one segment per interval on a shared day axis. */
 /** The end of an interval in its table: open, or its last day with what followed. */
 function ended({ end, endNote }: Interval) {
   if (end === undefined) {

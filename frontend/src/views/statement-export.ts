@@ -7,6 +7,7 @@ import type {
 import type { Period } from './calendar-period'
 import type { Required } from './statement-sections'
 import type { StatementReleases } from './statement-later'
+import { timeZone } from '../time-zone'
 
 /** The data of the sections, each absent while it loads or when its read failed. */
 export interface StatementParts {
@@ -75,6 +76,7 @@ export function statementExport(
     scope: context.scope,
     scope_words: context.words,
     period: context.period,
+    time_zone: timeZone(),
     generated_at: context.produced,
     contains_names: names,
     repositories: parts.compliance?.repositories ?? null,

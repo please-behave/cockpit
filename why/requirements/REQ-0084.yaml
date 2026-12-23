@@ -1,0 +1,27 @@
+id: REQ-0084
+name: Time Zone of Calendar Days
+area: cockpit
+description: >-
+  Every calendar day of the cockpit is a day in the time zone the ledger
+  states (CON-0040): today, the days of periods, date fields, charts and their
+  tables, the day of a page as of a past day, the start of a stage, the end of
+  a waiver, the day of a release and the days of the statement and its export.
+  Such a day starts at local midnight of that zone and has 23 or 25 hours when
+  daylight saving time changes. The time zone of the browser never changes a
+  calendar day. Timestamps with a time of day stay in the viewer's local time
+  (DEC-0022).
+
+  A page reads the zone once, before its first view, and keeps it until it
+  loads again. When the ledger states no zone, days are counted in UTC. When
+  the read fails or names a zone the browser does not know, a view that reads
+  data shows its error state with a retry that reads the zone again, and never
+  shows days of an assumed zone.
+
+  Pages do not name the zone beside each day. The glossary states it, and the
+  statement and its export name it once, because they leave the cockpit.
+rationale: >-
+  Counts per day come from the ledger. A viewer in another zone would
+  otherwise read a day whose numbers belong to different hours.
+decisions:
+  - DEC-0022
+  - why:DEC-0027

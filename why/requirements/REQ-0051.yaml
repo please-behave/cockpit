@@ -4,7 +4,7 @@ area: cockpit
 description: >-
   The pages and the statement draw their charts with four shared components
   that follow the chart display forms of the interface principles. A time series
-  shows a quantity per UTC day as lines, as stacked areas when the parts add up
+  shows a quantity per day as lines, as stacked areas when the parts add up
   to a whole, or as bars for a count per day that has empty days, one per day,
   the first series faint behind the others stacked in front of it and no bar on
   a day without a count; a line stays open on a day without a value and a day
@@ -25,7 +25,7 @@ description: >-
   is neither drawn nor listed. A legend swatch is drawn like its series, with
   its fill, faintness or stroke pattern, so that the legend still tells the
   series apart in forced colors. The time series has a labeled value axis, a day
-  axis whose ticks fall on whole UTC days and name the month at the first tick
+  axis whose ticks fall on whole days and name the month at the first tick
   and at each month change, and a forecast part drawn distinctly from the
   recorded part. Ranked bars are one table with a bar in each row: they sort the items by value
   in descending order, with the label at the start of each row, linked where the
@@ -60,7 +60,7 @@ description: >-
   apply, and the drawing fits the available width down to 320 CSS pixels and at
   200 percent zoom.
 
-  A sparkline draws one series of a number per UTC day as a line beside its
+  A sparkline draws one series of a number per day as a line beside its
   number, without axes, legend, title or table: the display form "Sparkline",
   which takes no folded table because the full chart with its table is on the
   same page or one click away. Its height is fixed at about 1.5rem and its

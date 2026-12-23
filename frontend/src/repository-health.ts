@@ -3,6 +3,7 @@ import { counted, keepTogether } from './line-breaks'
 import { dateMarkup } from './components/pb-date'
 import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
 import { findingOutcomes } from './repository-state'
+import { currentDay } from './time-zone'
 
 /** The words of an outcome that leaves a repository not ready for its next change, as the state reasons say them. */
 const policyOutcomeLabels = {
@@ -28,7 +29,7 @@ function hasPolicyFinding(entry: RepositoryOverviewEntry): boolean {
   return policyReasons(entry).length > 0
 }
 
-/** How far ahead a change that finds the repository unready is worth a hint, in UTC days. */
+/** How far ahead a change that finds the repository unready is worth a hint, in days. */
 export const hintWindowDays = 30
 
 interface PolicyHint {
@@ -40,7 +41,7 @@ interface PolicyHint {
 
 /**
  * A hint, no finding, at a stage or waiver expiry within 30 days that the repository is not ready for (why:DEC-0046).
- * Dates are UTC days; the ledger reports only changes after the day of its read.
+ * The ledger reports only changes after the day of its read.
  */
 function policyHint(
   entry: RepositoryOverviewEntry,
@@ -50,12 +51,8 @@ function policyHint(
   if (!next || next.outcome === 'met' || next.outcome === 'waived') {
     return undefined
   }
-  const today = Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate(),
-  )
-  const days = (Date.parse(next.date) - today) / 86_400_000
+  const days =
+    (Date.parse(next.date) - Date.parse(currentDay(now))) / 86_400_000
   const [first, ...more] = unwaived(next.reasons)
   if (first === undefined || days < 0 || days > hintWindowDays) {
     return undefined

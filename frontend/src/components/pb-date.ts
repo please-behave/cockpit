@@ -1,4 +1,5 @@
 import { html, LitElement, type TemplateResult } from 'lit'
+import { currentDay } from '../time-zone'
 import './pb-tooltip'
 
 const tick = 30_000
@@ -13,7 +14,7 @@ const fullDate = new Intl.DateTimeFormat(undefined, {
 const calendarDate = /^\d{4}-\d{2}-\d{2}$/u
 
 /** The day of a calendar date as a UTC timestamp, or undefined when the value is no valid date. */
-function dayOf(value: string): number | undefined {
+function dateValue(value: string): number | undefined {
   if (!calendarDate.test(value)) {
     return undefined
   }
@@ -35,16 +36,13 @@ function describeDays(days: number): string {
 }
 
 /**
- * The distance of a calendar date from today in whole days, such as "in 16 days". The day is compared in UTC,
- * the zone in which policy stages and waivers are defined (why:DEC-0046).
+ * The distance of a calendar date from today in whole days, such as "in 16 days". Today is the day in the
+ * time zone of the ledger, in which policy stages and waivers are defined (why:DEC-0027).
  */
 function distanceFromToday(day: number, now: Date): string {
-  const today = Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate(),
+  return describeDays(
+    Math.round((day - Date.parse(currentDay(now))) / dayLength),
   )
-  return describeDays(Math.round((day - today) / dayLength))
 }
 
 /** The full date in the viewer's locale. Every space is a non-breaking one, so the value stays on one line. */
@@ -54,7 +52,7 @@ function describeDate(day: number): string {
 
 /** A calendar date in full on one line, for text such as headings, statements and accessible names. */
 export function reportDateText(value: string): string {
-  const day = dayOf(value)
+  const day = dateValue(value)
   return day === undefined ? value : describeDate(day)
 }
 
@@ -86,7 +84,7 @@ export class CalendarDate extends LitElement {
   }
 
   override render() {
-    const day = dayOf(this.value)
+    const day = dateValue(this.value)
     if (day === undefined) {
       return html`<span>${this.value}</span>`
     }
@@ -112,6 +110,6 @@ export function reportDateMarkup(value: string): TemplateResult {
 
 /** The distance of a calendar date from today, such as "in 16 days", for text that states it. */
 export function distanceOf(value: string): string {
-  const day = dayOf(value)
+  const day = dateValue(value)
   return day === undefined ? '' : distanceFromToday(day, new Date())
 }

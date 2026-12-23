@@ -7,11 +7,13 @@ import {
   Router,
   routeFor,
 } from './router'
-import { todayUtc } from './calendar-period'
+import { currentDay } from '../time-zone'
 
 const dayLength = 86_400_000
 const daysBefore = (days: number) =>
-  new Date(Date.parse(todayUtc()) - days * dayLength).toISOString().slice(0, 10)
+  new Date(Date.parse(currentDay()) - days * dayLength)
+    .toISOString()
+    .slice(0, 10)
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -189,7 +191,7 @@ test('recognizes the policies page of an organization, with host and platform on
     on: '2026-10-04',
   })
   // Today and invalid days show today's page.
-  for (const on of [todayUtc(), '2026-13-40', '']) {
+  for (const on of [currentDay(), '2026-13-40', '']) {
     expect(routeFor(`/policies/acme?${new URLSearchParams({ on })}`)).toEqual({
       view: 'policies',
       organization: 'acme',
@@ -453,7 +455,7 @@ test('reads the period and the past day of a repository page and drops invalid v
   expect(
     routeFor(`/repositories/acme/api?on=${daysBefore(45)}&period=30`),
   ).toEqual({ ...page, on: daysBefore(45) })
-  for (const on of [todayUtc(), '2026-02-30', 'yesterday', '']) {
+  for (const on of [currentDay(), '2026-02-30', 'yesterday', '']) {
     expect(routeFor(`/repositories/acme/api?on=${on}`), on).toEqual(page)
   }
   expect(routeFor('/repositories/acme/api?period=90&period=400').view).toBe(
@@ -474,12 +476,12 @@ test.each([
     `/repositories/acme/api?host=github.com&on=${daysBefore(3)}&org=acme`,
   ],
   [
-    `/reports/point-in-time?repository=github.com%2Facme%2Fapi&date=${todayUtc()}`,
+    `/reports/point-in-time?repository=github.com%2Facme%2Fapi&date=${currentDay()}`,
     '/repositories/acme/api?host=github.com',
   ],
   ['/reports/point-in-time?date=2026-01-01', '/moved#report-point-in-time'],
   [
-    `/reports/compliance?repository=github.com%2Facme%2Fapi&from=${daysBefore(60)}&to=${todayUtc()}`,
+    `/reports/compliance?repository=github.com%2Facme%2Fapi&from=${daysBefore(60)}&to=${currentDay()}`,
     '/repositories/acme/api?host=github.com&period=90',
   ],
   [
@@ -491,11 +493,11 @@ test.each([
     '/repositories/acme/api?host=github.com',
   ],
   [
-    `/reports/compliance?platform=github&host=github.com&owner=acme&from=${daysBefore(60)}&to=${todayUtc()}`,
+    `/reports/compliance?platform=github&host=github.com&owner=acme&from=${daysBefore(60)}&to=${currentDay()}`,
     '/overview?org=acme&period=90',
   ],
   [
-    `/reports/compliance?platform=github&host=github.com&owner=acme&from=${daysBefore(29)}&to=${todayUtc()}`,
+    `/reports/compliance?platform=github&host=github.com&owner=acme&from=${daysBefore(29)}&to=${currentDay()}`,
     '/overview?org=acme',
   ],
   [
@@ -507,20 +509,20 @@ test.each([
     '/overview?org=acme',
   ],
   [
-    `/reports/compliance?all=true&from=${daysBefore(60)}&to=${todayUtc()}`,
+    `/reports/compliance?all=true&from=${daysBefore(60)}&to=${currentDay()}`,
     '/overview?mine=0&period=90',
   ],
   ['/reports/compliance?mine=true', '/overview?mine=1'],
   [
-    `/reports/compliance?class_source=s&class_path=p&class_ref=r&class_id=c&from=${daysBefore(10)}&to=${todayUtc()}`,
-    `/statement?${new URLSearchParams({ class: JSON.stringify(['s', 'p', 'r', 'c']), mine: '0', from: daysBefore(10), to: todayUtc() })}#development`,
+    `/reports/compliance?class_source=s&class_path=p&class_ref=r&class_id=c&from=${daysBefore(10)}&to=${currentDay()}`,
+    `/statement?${new URLSearchParams({ class: JSON.stringify(['s', 'p', 'r', 'c']), mine: '0', from: daysBefore(10), to: currentDay() })}#development`,
   ],
   [
-    `/reports/hook-coverage?platform=github&host=github.com&owner=acme&from=${daysBefore(60)}&to=${todayUtc()}`,
+    `/reports/hook-coverage?platform=github&host=github.com&owner=acme&from=${daysBefore(60)}&to=${currentDay()}`,
     '/local-checks?org=acme&period=90',
   ],
   [
-    `/reports/hook-friction?platform=github&host=github.com&owner=acme&from=${daysBefore(20)}&to=${todayUtc()}`,
+    `/reports/hook-friction?platform=github&host=github.com&owner=acme&from=${daysBefore(20)}&to=${currentDay()}`,
     '/local-checks?org=acme',
   ],
   [
@@ -530,11 +532,11 @@ test.each([
   ['/reports/hook-friction', '/local-checks'],
   ['/reports/hook-friction?mine=true', '/local-checks?mine=1'],
   [
-    `/reports/hook-friction?property=team&value=core&from=${daysBefore(10)}&to=${todayUtc()}`,
-    `/statement?${new URLSearchParams({ prop: 'team:core', mine: '0', from: daysBefore(10), to: todayUtc() })}#rules`,
+    `/reports/hook-friction?property=team&value=core&from=${daysBefore(10)}&to=${currentDay()}`,
+    `/statement?${new URLSearchParams({ prop: 'team:core', mine: '0', from: daysBefore(10), to: currentDay() })}#rules`,
   ],
   [
-    `/reports/hook-coverage?policy_source=github.com%2Facme%2Fpolicies&policy_path=policy.toml&policy_ref=main&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/reports/hook-coverage?policy_source=github.com%2Facme%2Fpolicies&policy_path=policy.toml&policy_ref=main&from=${daysBefore(10)}&to=${currentDay()}`,
     '/moved#report-local-checks-by-policy',
   ],
   [
@@ -547,11 +549,11 @@ test.each([
   ],
   ['/reports/rule-effectiveness', '/rules'],
   [
-    `/reports/rule-effectiveness?platform=github&host=github.com&owner=acme&from=${daysBefore(60)}&to=${todayUtc()}`,
+    `/reports/rule-effectiveness?platform=github&host=github.com&owner=acme&from=${daysBefore(60)}&to=${currentDay()}`,
     '/rules?org=acme&period=90',
   ],
   [
-    `/reports/rule-effectiveness?all=true&from=${daysBefore(20)}&to=${todayUtc()}`,
+    `/reports/rule-effectiveness?all=true&from=${daysBefore(20)}&to=${currentDay()}`,
     '/rules?mine=0',
   ],
   [
@@ -559,27 +561,27 @@ test.each([
     '/rules?mine=1&period=400',
   ],
   [
-    `/reports/rule-effectiveness?class_source=s&class_path=p&class_ref=r&class_id=c&from=${daysBefore(10)}&to=${todayUtc()}`,
-    `/statement?${new URLSearchParams({ class: JSON.stringify(['s', 'p', 'r', 'c']), mine: '0', from: daysBefore(10), to: todayUtc() })}#rules`,
+    `/reports/rule-effectiveness?class_source=s&class_path=p&class_ref=r&class_id=c&from=${daysBefore(10)}&to=${currentDay()}`,
+    `/statement?${new URLSearchParams({ class: JSON.stringify(['s', 'p', 'r', 'c']), mine: '0', from: daysBefore(10), to: currentDay() })}#rules`,
   ],
   [
-    `/reports/rule-effectiveness?property=team&value=core&from=${daysBefore(10)}&to=${todayUtc()}`,
-    `/statement?${new URLSearchParams({ prop: 'team:core', mine: '0', from: daysBefore(10), to: todayUtc() })}#rules`,
+    `/reports/rule-effectiveness?property=team&value=core&from=${daysBefore(10)}&to=${currentDay()}`,
+    `/statement?${new URLSearchParams({ prop: 'team:core', mine: '0', from: daysBefore(10), to: currentDay() })}#rules`,
   ],
   [
-    `/reports/rule-effectiveness?repository=github.com%2Facme%2Fapi&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/reports/rule-effectiveness?repository=github.com%2Facme%2Fapi&from=${daysBefore(10)}&to=${currentDay()}`,
     '/moved#report-rule-numbers-of-a-repository',
   ],
   [
-    `/reports/rule-effectiveness?all=true&from=${daysBefore(10)}&to=${todayUtc()}&rule_source=s&rule_path=p&rule_id=i&rule_version=1.0&execution_point=ci`,
+    `/reports/rule-effectiveness?all=true&from=${daysBefore(10)}&to=${currentDay()}&rule_source=s&rule_path=p&rule_id=i&rule_version=1.0&execution_point=ci`,
     '/rules/detail?source=s&path=p&id=i&version=1.0',
   ],
   [
-    `/reports/compliance?rule_set_source=s&rule_set_path=p&rule_set_id=i&from=${daysBefore(60)}&to=${todayUtc()}`,
+    `/reports/compliance?rule_set_source=s&rule_set_path=p&rule_set_id=i&from=${daysBefore(60)}&to=${currentDay()}`,
     '/rule-sets/detail?source=s&path=p&id=i&period=90#met-over-time',
   ],
   [
-    `/reports/rule-effectiveness?rule_set_source=s&rule_set_path=p&rule_set_id=i&from=${daysBefore(20)}&to=${todayUtc()}`,
+    `/reports/rule-effectiveness?rule_set_source=s&rule_set_path=p&rule_set_id=i&from=${daysBefore(20)}&to=${currentDay()}`,
     '/rule-sets/detail?source=s&path=p&id=i#rules-in-version',
   ],
   [
@@ -587,12 +589,12 @@ test.each([
     '/rule-sets/detail?source=s&path=p&id=i#met-over-time',
   ],
   [
-    `/reports/compliance?policy_source=s&policy_path=p&policy_ref=r&from=${daysBefore(10)}&to=${todayUtc()}`,
+    `/reports/compliance?policy_source=s&policy_path=p&policy_ref=r&from=${daysBefore(10)}&to=${currentDay()}`,
     '/moved#report-compliance',
   ],
   [
-    `/reports/violations?platform=github&host=github.com&owner=acme&from=${daysBefore(10)}&to=${todayUtc()}`,
-    `/statement?${new URLSearchParams({ org: 'acme', mine: '0', from: daysBefore(10), to: todayUtc() })}#not-met`,
+    `/reports/violations?platform=github&host=github.com&owner=acme&from=${daysBefore(10)}&to=${currentDay()}`,
+    `/statement?${new URLSearchParams({ org: 'acme', mine: '0', from: daysBefore(10), to: currentDay() })}#not-met`,
   ],
   ['/reports/violations?all=true', '/statement?mine=0#not-met'],
   [

@@ -37,6 +37,7 @@ import {
   type ScopeChange,
   withoutScope,
 } from '../scope'
+import { currentDay } from '../time-zone'
 
 export type Route =
   | { view: 'overview'; search: string }
@@ -120,8 +121,6 @@ export function repositoryPath(
 
 const calendarDate = /^\d{4}-\d{2}-\d{2}$/u
 
-const todayUtc = () => new Date().toISOString().slice(0, 10)
-
 /** A valid calendar date in the form YYYY-MM-DD. */
 function isCalendarDate(value: string | null): value is string {
   return (
@@ -132,9 +131,9 @@ function isCalendarDate(value: string | null): value is string {
   )
 }
 
-/** A past day the repository and policies pages can show: a valid calendar date before today (UTC). */
+/** A past day the repository and policies pages can show: a valid calendar date before today. */
 function pastDay(value: string | null): string | undefined {
-  return isCalendarDate(value) && value < todayUtc() ? value : undefined
+  return isCalendarDate(value) && value < currentDay() ? value : undefined
 }
 
 /** The policies page of an organization; `full` also names its host and platform. */
@@ -464,7 +463,7 @@ function repositoryRoute(path: string, search: string): Route | undefined {
   const on = pastDay(params.get('on'))
   // Without a chosen period the history of a past day reaches back to that day, so the timeline marks it.
   const shown =
-    period ?? (on === undefined ? undefined : coveringPeriod(on, todayUtc()))
+    period ?? (on === undefined ? undefined : coveringPeriod(on, currentDay()))
   return {
     view: 'repository',
     organization,
@@ -755,7 +754,7 @@ function normalizeAddress() {
     replacedReleaseAddress(url) ||
     replacedEvidenceList(url) ||
     replacedPoliciesAddress(url) ||
-    replacedReportAddress(url, todayUtc(), {
+    replacedReportAddress(url, currentDay(), {
       patterns: routePatterns,
       repositoryPath,
       policiesPath,

@@ -28,7 +28,7 @@ today, also for past days. Every scoped read but the point in time leaves out
 the repositories archived today unless `include_archived=true`; `false` is the
 default, and any other value is refused with the invalid query error. A class
 never selects an archived repository. Every read names a period `from` to
-`to` of calendar dates in UTC, both included, at most 400 days and not after
+`to` of calendar dates in the time zone of the ledger, both included, at most 400 days and not after
 today. The rule effectiveness read also takes the parameters `rule_source`,
 `rule_path`, `rule_id`, `rule_version` and `execution_point`, all five or none,
 to select the series of one rule version, and `rank`: `failures`, the

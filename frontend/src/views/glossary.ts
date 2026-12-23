@@ -1,6 +1,7 @@
 import { type CSSResult, css, html, nothing } from 'lit'
 import { anchorOf, type GlossaryEntry, glossary, notHeld } from '../glossary'
 import { compareText } from '../repository-health'
+import { timeZone } from '../time-zone'
 import { CockpitView } from './cockpit-view'
 
 const entries = [...glossary].sort((left, right) =>
@@ -143,9 +144,11 @@ class GlossaryView extends CockpitView {
   }
 
   protected override content() {
+    const zone = timeZone()
     const shown = entries.filter((entry) => matches(entry, this.filter.trim()))
     return html`
       <p>The cockpit uses these words. Where the command line, the ledger or the documentation use another word, it is named as the product term.</p>
+      ${zone ? html`<p>Calendar days are days in the time zone ${zone}, for every viewer. Times of day are in the time zone of your browser.</p>` : nothing}
       <p class="filter">
         <label for="glossary-filter">Filter</label>
         <input id="glossary-filter" type="search" autocomplete="off" .value=${this.filter}

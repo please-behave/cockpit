@@ -32,7 +32,8 @@ import { counted } from '../line-breaks'
 import { inScope, withoutScope } from '../scope'
 import { CockpitView } from './cockpit-view'
 import type { TrendSelection } from './overview-trend'
-import { type Period, periodProblem, todayUtc } from './calendar-period'
+import { type Period, periodProblem } from './calendar-period'
+import { currentDay, timeZone } from '../time-zone'
 import {
   developmentContent,
   notMetContent,
@@ -133,7 +134,7 @@ const sections = {
     number: 1,
     title: 'Summary',
     definition:
-      'The repositories with history by their state at the end of the first and the last day of the period, in UTC.',
+      'The repositories with history by their state at the end of the first and the last day of the period.',
   },
   required: {
     id: 'required',
@@ -261,7 +262,7 @@ export class StatementView extends CockpitView<StatementData> {
     const data = {
       entries: overview.repositories,
       scope: statementScope(search),
-      period: statementPeriod(search, todayUtc()),
+      period: statementPeriod(search, currentDay()),
       produced: new Date().toISOString(),
     }
     this.known = data
@@ -323,7 +324,7 @@ export class StatementView extends CockpitView<StatementData> {
     const known = this.known
     if (
       known?.scope === undefined ||
-      periodProblem(known.period, todayUtc()) !== undefined
+      periodProblem(known.period, currentDay()) !== undefined
     ) {
       return
     }
@@ -377,12 +378,13 @@ export class StatementView extends CockpitView<StatementData> {
     if (scope === undefined) {
       return this.chooseScope(data)
     }
-    const problem = periodProblem(period, todayUtc())
+    const problem = periodProblem(period, currentDay())
     return html`
       <section class="head" aria-label="Scope and period">
         <p id="verdict">This statement covers ${scopeWords(scope, data.entries)}
           from ${reportDateMarkup(period.from)} to ${reportDateMarkup(period.to)}${this.coverage()}.
-          Produced <pb-time long value=${data.produced}></pb-time>.${
+          Produced <pb-time long value=${data.produced}></pb-time>
+          with days counted in the time zone ${timeZone()}.${
             this.flag('names')
               ? ' This statement contains names of people.'
               : nothing
@@ -470,7 +472,7 @@ export class StatementView extends CockpitView<StatementData> {
               value,
               this.loaded(this.compliance),
               period,
-              todayUtc(),
+              currentDay(),
               scope.kind === 'set' ? scope.property : undefined,
             ),
         ),

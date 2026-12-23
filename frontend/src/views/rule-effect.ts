@@ -21,6 +21,7 @@ import { percent } from './report-format'
 import { ruleRunsPath, runPath } from './evidence-address'
 import { identityKey, type RuleReads, ruleNumbers } from './rule-numbers'
 import { checkpointName } from '../reported-attestation'
+import { dayOf } from '../time-zone'
 
 /** The checkpoints whose failures are caught before a push reaches the platform. */
 const localCheckpoints = new Set(['pre-commit', 'commit-msg', 'pre-push'])
@@ -504,7 +505,7 @@ function repositoryRow(
       repositoryReference(entry.repository),
       formatValue(entry.failures - entry.errors),
       formatValue(entry.errors),
-      reportDateMarkup(entry.last_failure_at.slice(0, 10)),
+      reportDateMarkup(dayOf(entry.last_failure_at)),
       failingRuns(entry, version, period),
     ],
   }

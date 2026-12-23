@@ -1,13 +1,6 @@
-import { calendarDate } from './calendar-period'
-
 export { reportDateText } from '../components/pb-date'
 
 const noBreakSpace = ' '
-
-/** The UTC calendar date of a timestamp (why:DEC-0027). */
-export function dayOf(timestamp: string): string {
-  return calendarDate(new Date(timestamp))
-}
 
 /** The length of an interval up to its end, or up to now while it is open. */
 export function durationOf(

@@ -74,7 +74,7 @@ import { anchorOf } from '../glossary'
 import { counted } from '../line-breaks'
 import { repositoryListPath, routePatterns } from './router'
 import { statementPath } from './statement-scope'
-import { todayUtc } from './calendar-period'
+import { currentDay } from '../time-zone'
 import {
   type ChangeDays,
   changeDaysOf,
@@ -381,7 +381,7 @@ export class OverviewView extends CockpitView<OverviewData> {
     const query = selection && 'query' in selection ? selection.query : ''
     const period = this.period
     this.trendRead.follow(key, (signal) => readTrend(query, period, signal))
-    const today = todayUtc()
+    const today = currentDay()
     const history = this.trendRead.state
     const from = changedFrom(
       today,

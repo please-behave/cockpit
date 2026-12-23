@@ -34,7 +34,7 @@ description: >-
   date. When it falls on an earlier day, the cell says "An earlier change comes
   first" and links the repository page. Without an entry, or when the entry
   carries no change up to the end, it says "Not known". The end of a waiver
-  that falls from today through the 30th day after it (UTC days) for a
+  that falls from today through the 30th day after it for a
   repository that is not ready is a hint in the color status-allowed; every
   other row stays plain.
 

@@ -19,6 +19,7 @@ import {
 import { controlStyles } from '../styles/controls'
 import { linkStyles } from '../styles/links'
 import { textStyles } from '../styles/text'
+import { readTimeZone, timeZone } from '../time-zone'
 
 let keyboardNavigation = false
 document.addEventListener(
@@ -323,7 +324,7 @@ export abstract class CockpitView<T = never> extends LitElement {
     }
     this.requestUpdate()
     try {
-      const data = await this.read(request.signal, this.refreshing)
+      const data = await this.readInZone(request.signal)
       if (!request.signal.aborted) {
         if (this.refreshing) {
           this.keepRefreshFocus()
@@ -350,6 +351,12 @@ export abstract class CockpitView<T = never> extends LitElement {
         this.requestUpdate()
       }
     }
+  }
+
+  /** Reads the time zone first when its earlier read failed, so that no view counts days in an assumed one. */
+  private readInZone(signal: AbortSignal) {
+    const read = () => this.read?.(signal, this.refreshing)
+    return timeZone() === undefined ? readTimeZone(signal).then(read) : read()
   }
 
   /** Counts the age of a read made after `read` returned towards the age of the data shown (REQ-0020). */

@@ -40,7 +40,7 @@ export class AsOf extends LitElement {
   }
 
   override render() {
-    return html`<p role="note">As of the end of ${reportDateMarkup(this.day)}, UTC.
+    return html`<p role="note">As of the end of ${reportDateMarkup(this.day)}.
       <a data-route href=${scoped(this.today)}>Back to today</a></p>`
   }
 }

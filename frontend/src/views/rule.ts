@@ -60,6 +60,7 @@ import {
   versionSelector,
   versionSelectorStyles,
 } from './registry-version'
+import { dayOf } from '../time-zone'
 
 const knowledgeFields = {
   purpose: 'Purpose',
@@ -267,7 +268,7 @@ function registeredRecently(versions: readonly RegisteredVersion[]) {
     .at(0)
   return first !== undefined &&
     Date.now() - Date.parse(first) < recentDays * dayLength
-    ? first.slice(0, 10)
+    ? dayOf(first)
     : undefined
 }
 

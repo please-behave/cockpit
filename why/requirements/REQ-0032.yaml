@@ -8,7 +8,7 @@ description: >-
   enough; the address resolves to a repository like the repository page of
   REQ-0033 and lists the candidates when several hosts hold the name. It
   reads the release through CON-0012, the point in time report of its
-  repository for the release day, the calendar day of its receipt in UTC,
+  repository for the release day, the calendar day of its receipt,
   through CON-0027 for what was required when the verdict is not knowable and
   for the comparison with the previous release, its overview entry through
   CON-0014, the release history through CON-0011, the deployments

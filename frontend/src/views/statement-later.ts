@@ -23,7 +23,7 @@ import {
 import { scoped } from '../scope'
 import { releasePath } from './evidence-address'
 import { verdictCell, verdictCounts } from './release-verdict'
-import { dayOf } from './report-format'
+import { dayOf } from '../time-zone'
 import type { Period } from './calendar-period'
 import { repositoryPath, ruleSetPath } from './router'
 

@@ -192,3 +192,8 @@ contracts:
     document: rule-usage.md
     schema: rule-usage.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0025, REQ-0076]
+  - id: CON-0040
+    name: Viewer Access
+    document: viewer-access.md
+    schema: viewer-access.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0084]

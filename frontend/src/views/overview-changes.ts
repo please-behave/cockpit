@@ -18,6 +18,7 @@ import {
 import { scoped } from '../scope'
 import { shownRows } from '../tile-layout'
 import { repositoryListPath, repositoryPath } from './router'
+import { dayOf } from '../time-zone'
 
 /** How many days What changed may go back, the first choice being yesterday. */
 export const changeChoices = [1, 7, 30] as const
@@ -251,7 +252,7 @@ function waiverLists(
     (entry): entry is Waived => entry.kind === 'waived',
   )
   const changedSince = (time: string | null) =>
-    time !== null && time.slice(0, 10) > before
+    time !== null && dayOf(time) > before
   return [
     ...waiverList(
       open,

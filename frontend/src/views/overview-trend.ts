@@ -24,6 +24,7 @@ import { type PeriodDays, periodRange } from '../period'
 import { organizationOf, parseClass, type Scope, setClass } from '../scope'
 import { outcomeLabels } from './repository-history'
 import { repositoryStateLabels } from '../repository-state'
+import { currentDay } from '../time-zone'
 
 /** The views of the trend; the first is the default and stays out of the address. */
 const trendViews = ['requirements', 'repositories'] as const
@@ -104,8 +105,6 @@ const addDays = (date: string, days: number) =>
 
 const hostList = new Intl.ListFormat('en', { type: 'conjunction' })
 
-const todayUtc = () => new Date().toISOString().slice(0, 10)
-
 interface TrendPart {
   key: string
   label: string
@@ -182,7 +181,7 @@ export interface TrendRead {
 
 /** The query of a report read for the selection over the period ending today. */
 export function periodQuery(query: string, period: PeriodDays) {
-  const { from, to } = periodRange(period, todayUtc())
+  const { from, to } = periodRange(period, currentDay())
   const params = new URLSearchParams(query)
   params.set('from', from)
   params.set('to', to)
@@ -202,7 +201,7 @@ export async function readTrend(
 /** The key of a read for a selection and period, undefined when the selection reads nothing. */
 export function trendKey(selection: TrendSelection, period: PeriodDays) {
   return selection && 'query' in selection
-    ? `${selection.query} ${period} ${todayUtc()}`
+    ? `${selection.query} ${period} ${currentDay()}`
     : undefined
 }
 

@@ -36,7 +36,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'State',
     meaning:
-      'The one state of a repository, used in every count, list and history: In order, To fix, Not checked or Exempt. It follows from the requirements and the latest CI run. A day in a history shows the state at its end in UTC; repositories without history on that day and ignored repositories are not drawn.',
+      'The one state of a repository, used in every count, list and history: In order, To fix, Not checked or Exempt. It follows from the requirements and the latest CI run. A day in a history shows the state at its end; repositories without history on that day and ignored repositories are not drawn.',
   },
   {
     term: 'In order',

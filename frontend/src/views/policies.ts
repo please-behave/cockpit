@@ -74,7 +74,7 @@ import {
   type TrendRead,
   trendContent,
 } from './overview-trend'
-import { todayUtc } from './calendar-period'
+import { currentDay } from '../time-zone'
 import { branchPrefix, sourceLink } from './policy-source'
 import { policiesPath, repositoryOwner, routePatterns } from './router'
 import { statementPath } from './statement-scope'
@@ -231,7 +231,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       owner && this.on === undefined
         ? `${new URLSearchParams({ ...owner })}`
         : undefined
-    const today = todayUtc()
+    const today = currentDay()
     this.exemptions.follow(query && `${query} ${today}`, (signal) => {
       const { from, to } = periodRange(endedDays, today)
       const params = new URLSearchParams(query)
@@ -273,7 +273,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   /** "Show as of" from the owner's first binding to yesterday. */
   private dayForm(since: string | null | undefined) {
     return dayForm(
-      pastDays(since, todayUtc()),
+      pastDays(since, currentDay()),
       this.on,
       this.dayProblem,
       this.showDay,
@@ -370,7 +370,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       policyBindings(owner, signal),
       policySummary(owner, signal),
       // The day of the first binding does not depend on the day asked for.
-      policiesAsOf(owner, dayBefore(todayUtc()), signal).then(
+      policiesAsOf(owner, dayBefore(currentDay()), signal).then(
         ({ bindings_recorded_since }) => bindings_recorded_since,
         () => undefined,
       ),
@@ -522,7 +522,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
           @retry=${this.exemptions.retry}></pb-error-state>`,
         'Loading the exemptions…',
         (value) =>
-          html`<div class="exemption-parts">${exemptionParts(value, registrations, overview, todayUtc())}</div>`,
+          html`<div class="exemption-parts">${exemptionParts(value, registrations, overview, currentDay())}</div>`,
       )}
     </pb-widget>`
   }

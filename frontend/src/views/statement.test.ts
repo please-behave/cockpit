@@ -130,7 +130,7 @@ test('names scope, period, the time it was produced and the repositories it cove
   await settled(root)
   const covered = fixtureCompliance(ownerQuery()).repositories
   expect(textOf(root.querySelector('#verdict'))).toBe(
-    `This statement covers every repository you can see in acme from to , ${covered} repositories. Produced .`,
+    `This statement covers every repository you can see in acme from to , ${covered} repositories. Produced with days counted in the time zone UTC.`,
   )
   expect(root.querySelector('#verdict pb-time')?.getAttribute('value')).toMatch(
     /^\d{4}-\d{2}-\d{2}T/u,
@@ -931,12 +931,14 @@ test('prints the page and exports every section with its daily values, without n
   const document = JSON.parse(await blobs[0]!.text()) as {
     scope: Record<string, string>
     period: { from: string; to: string }
+    time_zone: string
     generated_at: string
     contains_names: boolean
     sections: Record<string, unknown>
   }
   expect(document.scope).toEqual({ ...reportOwner })
   expect(document.period).toEqual({ from: daysBefore(89), to: today() })
+  expect(document.time_zone).toBe('UTC')
   expect(document.contains_names).toBe(false)
   expect(Object.keys(document.sections)).toEqual([
     'summary',

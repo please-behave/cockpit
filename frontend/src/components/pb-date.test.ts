@@ -32,7 +32,7 @@ const fullDate = (year: number, month: number, day: number) =>
     .format(Date.UTC(year, month - 1, day))
     .replaceAll(' ', '\u00a0')
 
-// @verifies REQ-0015. A date is compared by its UTC day: today, in the past and in the future.
+// @verifies REQ-0015. A date is compared by its day: today, in the past and in the future.
 test.each([
   ['2026-12-16', 'today'],
   ['2026-12-17', 'tomorrow'],
@@ -56,7 +56,7 @@ test('shows the full date in the viewer’s locale without a distance from today
 })
 
 // @verifies REQ-0015.
-test('compares the UTC day whatever the time of day', async () => {
+test('compares the day whatever the time of day', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-16T00:00:00Z'))
   expect(await distance('2026-12-17')).toBe('tomorrow')

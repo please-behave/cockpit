@@ -109,6 +109,7 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
             cached,
         ));
     Router::new()
+        .route("/v1/viewer/access", get(viewer_access))
         .route("/v1/repositories/monitoring", post(set_monitoring))
         .route("/v1/repositories/monitoring/clear", post(clear_monitoring))
         .route(
@@ -478,6 +479,14 @@ async fn rule_usage(
     let body = ledger
         .rule_usage_response(&viewer.id, query.as_deref())
         .await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn viewer_access(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+) -> Result<Response, ApiError> {
+    let body = ledger.viewer_access_response(&viewer.id).await?;
     Ok(json_response(StatusCode::OK, body))
 }
 

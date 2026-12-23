@@ -17,7 +17,7 @@ const dayLength = 86_400_000
 
 const calendarDate = /^\d{4}-\d{2}-\d{2}$/u
 
-/** The start of a calendar date in UTC (why:DEC-0027), or an error for anything but a valid date. */
+/** The place of a calendar date on an axis of equally long days, or an error for anything but a valid date. */
 export function utcDay(value: string): Date {
   const day = new Date(`${value}T00:00:00Z`)
   if (!(calendarDate.test(value) && day.toISOString().startsWith(value))) {
@@ -47,7 +47,7 @@ export function periodDays(start: string, end: string): string[] {
   return days
 }
 
-/** A time scale over UTC days from start to end. */
+/** A time scale over calendar days from start to end. */
 export function dayScale(start: string, end: string, range: [number, number]) {
   return scaleUtc()
     .domain([utcDay(start), utcDay(end)])
@@ -66,7 +66,7 @@ const monthDay = new Intl.DateTimeFormat('en', {
 })
 
 /**
- * Up to about `count` ticks on whole UTC days. A tick names its month when it is the first tick or
+ * Up to about `count` ticks on whole days. A tick names its month when it is the first tick or
  * the month differs from the previous tick's, so a period over a month boundary reads "Nov 29, Dec 6, 13".
  */
 export function dayTicks(start: string, end: string, count: number): DayTick[] {

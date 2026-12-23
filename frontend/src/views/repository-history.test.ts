@@ -20,7 +20,7 @@ import type { DataTable } from '../components/pb-data-table'
 import type { IntervalTimeline } from '../components/pb-interval-timeline'
 import type { PeriodControl } from '../components/pb-period-control'
 import { periods } from '../period'
-import { todayUtc } from './calendar-period'
+import { currentDay } from '../time-zone'
 import { runPath } from './evidence-address'
 import type { RepositoryView } from './repository'
 import { repositoryPath } from './router'
@@ -99,8 +99,8 @@ test('draws the state, each requirement and monitoring of the period from three 
   const compliance = readOf<ComplianceReport>(fetch, 'compliance')
   expect(violations.query.get('outcomes')).toBe('all')
   expect(violations.query.get('repository')).toBe(historyRepository)
-  expect(compliance.query.get('to')).toBe(todayUtc())
-  expect(chart.end).toBe(todayUtc())
+  expect(compliance.query.get('to')).toBe(currentDay())
+  expect(chart.end).toBe(currentDay())
 
   const labels = chart.rows.map((row) => row.label)
   const sets = [
@@ -294,7 +294,7 @@ test.each(periods)(
       expect(
         readOf<ComplianceReport>(fetch, 'compliance').query.get('from'),
       ).toBe(
-        new Date(Date.parse(todayUtc()) - (period - 1) * 86_400_000)
+        new Date(Date.parse(currentDay()) - (period - 1) * 86_400_000)
           .toISOString()
           .slice(0, 10),
       ),
@@ -428,7 +428,7 @@ test('names the CI run in force at the end of a past day, linked to its run and 
 })
 
 test('says when a past day recorded no outcome for a Rule Set', async () => {
-  const day = new Date(Date.parse(todayUtc()) - 115 * 86_400_000)
+  const day = new Date(Date.parse(currentDay()) - 115 * 86_400_000)
     .toISOString()
     .slice(0, 10)
   const { view } = await open(`${page}?on=${day}`)

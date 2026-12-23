@@ -13,7 +13,7 @@ description: >-
   is chosen from the owners of the repositories the viewer can see, a
   repository is entered with suggestions from those repositories, a policy by
   its source, path and branch ref and a Rule Set by its source, path and ID.
-  The period runs from From to To, calendar dates in UTC that are both
+  The period runs from From to To, calendar dates that are both
   included, by default the 90 days that end today. Before contacting the
   cockpit the form reports a missing scope value, a missing or invalid date, a
   day after today, a period that starts after its end and a period of more

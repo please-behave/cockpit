@@ -18,7 +18,7 @@ import { setKey } from '../unmet-sets'
 import { compareText } from '../repository-health'
 import { repositoryStateLabels } from '../repository-state'
 import { latestChanges, type HistoryChange } from './repository-changes'
-import { dayOf } from './report-format'
+import { dayOf } from '../time-zone'
 import { ruleSetPath } from './router'
 
 /** Whether the latest commit of a repository was checked on a day, in the words of the overview trend. */

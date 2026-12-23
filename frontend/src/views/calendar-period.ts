@@ -1,6 +1,6 @@
 import { utcDay } from '../charts'
 
-/** Calendar dates in UTC, both included. */
+/** Calendar dates, both included. */
 export interface Period {
   from: string
   to: string
@@ -8,14 +8,6 @@ export interface Period {
 
 const maxPeriodDays = 400
 const dayLength = 86_400_000
-
-export function calendarDate(day: Date): string {
-  return day.toISOString().slice(0, 10)
-}
-
-export function todayUtc(now = new Date()): string {
-  return calendarDate(now)
-}
 
 function isDate(value: string) {
   try {

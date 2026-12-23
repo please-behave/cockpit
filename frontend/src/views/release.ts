@@ -49,6 +49,7 @@ import { commitPath } from './router'
 import { releasePath } from './evidence-address'
 import { trustLine, trustLineStyles } from './trust-line'
 import { unverifiedAdvice } from './unverified-advice'
+import { dayOf } from '../time-zone'
 
 /** A read the page stands without; absent when it failed. */
 type Optional<T> = T | undefined
@@ -58,7 +59,7 @@ interface Release {
   release: ReleaseDetail
   /** The overview entry of the repository; absent when the overview does not hold it. */
   entry: RepositoryOverviewEntry | undefined
-  /** The calendar day of the release in UTC, the day whose requirements apply. */
+  /** The calendar day of the release, the day whose requirements apply. */
   day: string
   report: Optional<PointInTimeReport>
   previous: ReleaseSummary | undefined
@@ -68,8 +69,6 @@ interface Release {
 }
 
 type ReleaseData = Release | { kind: 'ambiguous'; candidates: string[] }
-
-const dayOf = (timestamp: string) => timestamp.slice(0, 10)
 
 function shortCommit(release: ReleaseDetail) {
   return html`<a data-route href=${scoped(commitPath(release.repository, release.commit))}>${release.commit.slice(0, 7)}</a>`

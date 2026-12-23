@@ -5,6 +5,7 @@ scope:
   - "Renders the header, navigation, sign-out link and footer around the active view."
   - "Maps the address to a view and builds the links between views."
   - "Keeps history navigation consistent and leads former addresses to the pages that answer them now."
+  - "Starts the page once the time zone of the ledger is read."
   - "Shows the glossary of the words the cockpit uses."
 out_of_scope:
   - description: "Presenting the content of a view."
@@ -20,6 +21,7 @@ files:
   - frontend/src/components/app.ts
   - frontend/src/components/pb-nav-tab.ts
   - frontend/src/glossary.ts
+  - frontend/src/main.ts
   - frontend/src/views/glossary.ts
   - frontend/src/views/moved.ts
   - frontend/src/views/not-found.ts
@@ -46,3 +48,4 @@ requirements:
   - REQ-0064
   - REQ-0080
   - REQ-0081
+  - REQ-0084

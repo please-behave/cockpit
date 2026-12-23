@@ -150,9 +150,9 @@ description: >-
   effect or a waiver expires, shows in full in the viewer's locale on one
   line, and its distance from today in whole days in a popup as "today",
   "tomorrow", "yesterday", "in 16 days" or "16 days ago". The day is
-  compared in UTC, the zone in which policy stages and waivers are defined
-  (why:DEC-0046). In the statement, charts and chart tables a date shows in full
-  without a popup and without a distance from today, because they compare
+  compared in the time zone of the ledger (REQ-0084), in which policy stages
+  and waivers are defined (why:DEC-0046). In the statement, charts and chart
+  tables a date shows in full without a popup and without a distance from today, because they compare
   days with each other; a chart axis may shorten it. One shared component
   renders every calendar date of the cockpit, next to the relative time of
   timestamps, which stays relative to now.

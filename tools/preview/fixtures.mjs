@@ -335,6 +335,10 @@ const routes = new Map([
     ({ searchParams }) => monitoringHistoryResponse(searchParams),
   ],
   ['/v1/rules/detail', ({ searchParams }) => ruleDetail(searchParams)],
+  [
+    '/v1/viewer/access',
+    () => json(200, { eligible: true, time_zone: 'Europe/Berlin' }),
+  ],
   ['/v1/rules/usage', ({ searchParams }) => ruleUsage(searchParams)],
   [
     '/v1/reports/rule-set-versions',

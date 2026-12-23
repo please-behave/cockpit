@@ -50,7 +50,7 @@ import {
   policiesPath,
   routePatterns,
 } from './router'
-import { todayUtc } from './calendar-period'
+import { currentDay } from '../time-zone'
 
 /** The verdict and the organizations compare with the day a week before. */
 const changeDays = 7
@@ -202,7 +202,7 @@ export function changesSection(
 ) {
   const recorded =
     state.kind === 'loaded' ? state.value.report.recorded_since : undefined
-  const today = todayUtc()
+  const today = currentDay()
   const before = changedFrom(today, days, recorded)
   let body: TemplateResult
   if (state.kind === 'failed') {

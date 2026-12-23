@@ -15,7 +15,7 @@ are untrusted text.
 | --- | --- |
 | `platform`, `host`, `owner` | One owner by its platform, host and name, all three together. Only attestations of its repositories match. |
 | `mine` | `true`: only attestations of repositories where the viewer has at least push access. |
-| `from`, `to` | Days as `YYYY-MM-DD` in UTC, both or neither, at most 400 and `to` not after today. Only attestations received on these days match. |
+| `from`, `to` | Days as `YYYY-MM-DD` in the time zone of the ledger, both or neither, at most 400 and `to` not after today. Only attestations received on these days match. |
 | `limit` | The greatest number of summaries to return, an integer from 1 to 200. The ledger defaults it to 100. |
 | `before` | A UUID. Only attestations with a smaller identifier are returned. Without it the page starts at the newest attestation. |
 | `repository` | A URL-encoded normalized repository identity. Only attestations with the exact stored identity match. Omit it to include all repositories. |
