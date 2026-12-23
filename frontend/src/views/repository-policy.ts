@@ -7,6 +7,7 @@ import type {
   RepositoryPolicy,
   RequiredSet,
 } from '../api/client'
+import { registeredRuleSetVersions } from '../api/client'
 import type { DataTableColumn } from '../components/pb-data-table'
 import type { SectionLink } from '../components/pb-section'
 import '../components/pb-commit-link'
@@ -22,8 +23,10 @@ import {
 } from './policy-source'
 import { describeTime } from '../components/pb-time'
 import { routePatterns, ruleSetPath } from './router'
+import { changesPath } from './rule-set-changes'
 import { sinceDayMarkup } from './since'
 import { organizationOf, scoped, classValue } from '../scope'
+import { compareVersions } from '../version-order'
 
 type LatestCheck = NonNullable<RepositoryPolicy['latest_check']>
 
@@ -49,11 +52,22 @@ const upcomingColumns: DataTableColumn[] = [
   { label: 'Ready', share: 40, overflow: 'wrap' },
 ]
 
-const setKey = ({ source, path, id }: RequiredSet['set']) =>
+export const setKey = ({ source, path, id }: RequiredSet['set']) =>
   JSON.stringify([source, path, id])
 
 function setLink(set: RequiredSet['set'], version?: string) {
   return html`<a data-route href=${scoped(ruleSetPath(set))}>${wrappingVersionedMarkup(set.id, version)}</a>`
+}
+
+function upcomingLink(
+  entry: RequiredSet,
+  needed: string,
+  versions?: SetVersions,
+) {
+  const changes = changesTo(entry, needed, versions)
+  return changes
+    ? html`<a data-route href=${scoped(changes)}>${wrappingVersionedMarkup(entry.set.id, needed)}</a>`
+    : setLink(entry.set, needed)
 }
 
 /** The Rule Sets with a minimum in force: the requirements that the verdict counts. */
@@ -79,7 +93,62 @@ function needs(entry: RequiredSet) {
 }
 
 /** Why a requirement in force has its outcome, as one sentence with the versions. */
-function reasonSentence(entry: RequiredSet): TemplateResult {
+/** The registered versions per Rule Set, by its key. */
+export type SetVersions = ReadonlyMap<string, readonly string[]>
+
+/** The changes between the version in use and the one needed, where both are registered. */
+function changesTo(
+  entry: RequiredSet,
+  needed: string | undefined,
+  versions: SetVersions | undefined,
+) {
+  return needed === undefined
+    ? undefined
+    : changesPath(
+        entry.set,
+        versions?.get(setKey(entry.set)),
+        entry.bound_version,
+        needed,
+      )
+}
+
+/** The sets whose version in use is older than one they need or will need. */
+export function outdatedSets(sets: readonly RequiredSet[]) {
+  return sets.filter(
+    ({ bound_version: used, minimum, announced }) =>
+      used !== null &&
+      [
+        minimum?.version,
+        ...announced.map((stage) => stage.minimum_version),
+      ].some((needed) => needed && compareVersions(used, needed) < 0),
+  )
+}
+
+export async function readSetVersions(
+  sets: readonly RequiredSet[],
+  signal: AbortSignal,
+): Promise<SetVersions> {
+  return new Map(
+    await Promise.all(
+      sets.map(async ({ set }) => {
+        const versions = await registeredRuleSetVersions(
+          new URLSearchParams({
+            source: set.source,
+            path: set.path,
+            id: set.id,
+          }),
+          signal,
+        )
+        return [setKey(set), versions.map(({ version }) => version)] as const
+      }),
+    ),
+  )
+}
+
+function reasonSentence(
+  entry: RequiredSet,
+  versions?: SetVersions,
+): TemplateResult {
   const { waiver } = entry
   if (waiver !== null) {
     const reason = /[.!?]$/u.test(waiver.reason)
@@ -88,10 +157,15 @@ function reasonSentence(entry: RequiredSet): TemplateResult {
     return html`${keepTogether('Waived until')} <span class="nowrap">${dateMarkup(waiver.expires)}:</span>${keepTogether(` ${reason} ${waiver.ready ? 'Ready' : 'Not ready'} for that day.`)}`
   }
   switch (entry.outcome) {
-    case 'outdated':
-      return keepTogether(
+    case 'outdated': {
+      const stated = keepTogether(
         `Version too old: uses ${entry.bound_version ?? ''}, ${needs(entry)}`,
       )
+      const changes = changesTo(entry, entry.minimum?.version, versions)
+      return changes
+        ? html`<a data-route href=${scoped(changes)}>${stated}</a>`
+        : stated
+    }
     case 'failing':
       return keepTogether(
         `Not passed in full: ${entry.non_passing_members
@@ -146,13 +220,17 @@ function oneSource(
   )
 }
 
-function requiredRow(entry: RequiredSet, sourced: boolean) {
+function requiredRow(
+  entry: RequiredSet,
+  sourced: boolean,
+  versions?: SetVersions,
+) {
   const { minimum } = entry
   return {
     key: setKey(entry.set),
     cells: [
       setLink(entry.set),
-      reasonSentence(entry),
+      reasonSentence(entry, versions),
       sinceDayMarkup(entry.since),
       minimum ? dateMarkup(minimum.date) : '',
       ...(sourced ? [minimum ? sourceCell(minimum.policy) : ''] : []),
@@ -169,12 +247,12 @@ function readiness(entry: RequiredSet, ready: boolean) {
     : 'Not ready: not adopted yet'
 }
 
-function upcomingRows(sets: readonly RequiredSet[]) {
+function upcomingRows(sets: readonly RequiredSet[], versions?: SetVersions) {
   return sets.flatMap((entry) =>
     entry.announced.map((stage) => ({
       key: JSON.stringify([setKey(entry.set), stage.date]),
       cells: [
-        setLink(entry.set, stage.minimum_version),
+        upcomingLink(entry, stage.minimum_version, versions),
         dateMarkup(stage.date),
         readiness(entry, stage.ready),
       ] as const,
@@ -240,21 +318,31 @@ function decidingRun(repository: string, check: LatestCheck | null) {
     <pb-commit-link .repository=${repository} .commit=${check.commit}></pb-commit-link>, reported <pb-relative-time .value=${check.received_at}></pb-relative-time>.</p>`
 }
 
+/** Whether the rows name their source, and the versions their links rest on. */
+interface Shown {
+  sourced: boolean
+  versions: SetVersions | undefined
+}
+
 function requiredTable(
   label: string,
   name: string,
   rows: readonly RequiredSet[],
   columns: DataTableColumn[],
-  sourced: boolean,
+  { sourced, versions }: Shown,
 ) {
   return html`<pb-data-table label=${label} name=${name} hide-caption
     .columns=${sourced ? withSource(columns) : columns}
-    .rows=${rows.map((entry) => requiredRow(entry, sourced))}
+    .rows=${rows.map((entry) => requiredRow(entry, sourced, versions))}
     row-header-column="0"></pb-data-table>`
 }
 
 /** The requirements in force: the unmet and the waived ones, and the met ones folded away. */
-export function requiredNowPart({ policy, policies }: RequirementsData) {
+export function requiredNowPart({
+  policy,
+  policies,
+  versions,
+}: RequirementsData) {
   const inForce = requiredNow(policy.sets)
   const open = unmet(policy.sets)
   const waived = inForce.filter(isWaived)
@@ -273,7 +361,7 @@ export function requiredNowPart({ policy, policies }: RequirementsData) {
             'required-now',
             listed,
             requiredColumns,
-            sourced,
+            { sourced, versions },
           )
         : nothing
     }
@@ -281,14 +369,14 @@ export function requiredNowPart({ policy, policies }: RequirementsData) {
       met.length > 0
         ? html`<details class="met">
             <summary>${counted(met.length, met.length === 1 ? 'requirement met' : 'requirements met')}</summary>
-            ${requiredTable('Met requirements', 'met-requirements', met, metColumns, sourced)}
+            ${requiredTable('Met requirements', 'met-requirements', met, metColumns, { sourced, versions })}
           </details>`
         : nothing
     }`
 }
 
-export function upcomingPart({ policy }: RequirementsData) {
-  const rows = upcomingRows(policy.sets)
+export function upcomingPart({ policy, versions }: RequirementsData) {
+  const rows = upcomingRows(policy.sets, versions)
   return rows.length > 0
     ? html`<pb-data-table label="Upcoming requirements" name="upcoming-requirements"
         hide-caption .columns=${upcomingColumns} .rows=${rows}
@@ -309,6 +397,8 @@ export interface RequirementsData {
   policy: RepositoryPolicy
   policies: PointInTimeReport['policies']
   policiesLink: SectionLink | undefined
+  /** Absent until read, and when they could not be read. */
+  versions?: SetVersions | undefined
 }
 
 /** Whether no policy applies to the repository: none is bound and none requires a Rule Set. */

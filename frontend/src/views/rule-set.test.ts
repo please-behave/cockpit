@@ -10,6 +10,7 @@ import { CockpitApp } from '../components/app'
 import type { StatusPill } from '../components/pb-status-pill'
 import { verificationExplanations } from '../components/value-explanations'
 import { rulePath, ruleSetPath } from './router'
+import { changesPath } from './rule-set-changes'
 
 const identity = {
   source: 'github.com/team/catalog+more',
@@ -249,6 +250,7 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
     'Adoption by version',
     'Required by',
     'Rules in this version',
+    'Changes since an earlier version',
     'Repositories',
     'Met over time',
     'Versions in use',
@@ -366,7 +368,7 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
     expect(knowledge.textContent).toContain(content)
   }
 
-  const select = view.querySelector('select')!
+  const select = view.querySelector<HTMLSelectElement>('.version-field select')!
   expect([...select.options].map((option) => option.value)).toEqual([
     '1.10',
     '1.2',
@@ -421,7 +423,9 @@ test('filters the repositories by bound version without narrowing the adoption t
 test('supports historical deep links and falls back from an unavailable version', async () => {
   const { app } = open(ruleSetPath(identity, '1.2'))
   const historical = await detail(app)
-  expect(historical.querySelector('select')!.value).toBe('1.2')
+  expect(
+    historical.querySelector<HTMLSelectElement>('.version-field select')!.value,
+  ).toBe('1.2')
   expect(historical.querySelector('dl.knowledge')!.textContent).toContain(
     'Original purpose',
   )
@@ -429,7 +433,9 @@ test('supports historical deep links and falls back from an unavailable version'
   app.remove()
   const { app: fallback } = open(ruleSetPath(identity, '9.0'))
   const latest = await detail(fallback)
-  expect(latest.querySelector('select')!.value).toBe('1.10')
+  expect(
+    latest.querySelector<HTMLSelectElement>('.version-field select')!.value,
+  ).toBe('1.10')
   expect(latest.textContent).toContain('Version 9.0 is unavailable.')
 })
 
@@ -616,8 +622,9 @@ test('lists every requirement with its date, the policy that makes it, its class
   expect(requiredBy[0]!.cells[1]).toContain('required since')
   expect(requiredBy[1]!.cells[1]).toContain('required from')
   expect(requiredBy[0]!.cells[3]).toContain('all ·')
-  const policyLink =
-    requiredBy[0]!.row.querySelectorAll<HTMLAnchorElement>('a')[1]!
+  const policyLink = requiredBy[0]!.row.querySelector<HTMLAnchorElement>(
+    'a[href^="/policies/"]',
+  )!
   expect(policyLink.getAttribute('href')?.split('?')[0]).toBe('/policies/team')
   expect(policyLink.textContent).toBe('team/policies')
   expect(
@@ -1076,4 +1083,135 @@ test('lists per announced stage each repository that is not ready under what hol
   expect(flat(view.querySelector('#who-is-not-ready')!)).toContain(
     'A repository held by several rules is listed under each of them.',
   )
+})
+
+const published = (version: string, members: ReturnType<typeof listed>[]) => ({
+  ...identity,
+  version,
+  digest: 'v1:set',
+  commit: 'e'.repeat(40),
+  registered_at: '2026-11-20T09:00:00Z',
+  members,
+})
+const listed = (id: string, fields: object = {}) => ({
+  ...member,
+  id,
+  path: `checks/${id}`,
+  version: '1.0',
+  digest: 'v1:one',
+  ...fields,
+})
+const local = { execution_points: ['pre-push', 'check'] }
+const compared = [
+  published('1.0', []),
+  published('1.1', [
+    listed('dropped'),
+    listed('renewed', { version: '1.1' }),
+    listed('enabled', { enabled: false }),
+    listed('disabled'),
+    listed('moved', local),
+    listed('edited'),
+    listed('rehashed'),
+    listed('silent'),
+    listed('same', local),
+  ]),
+  published('2.0', [
+    listed('introduced'),
+    listed('renewed', { version: '2.0', digest: 'v1:two' }),
+    listed('enabled'),
+    listed('disabled', { enabled: false }),
+    listed('moved', { execution_points: ['pre-commit', 'pre-push'] }),
+    listed('edited', { digest: 'v1:two' }),
+    listed('rehashed', { digest: 'v2:two' }),
+    listed('silent', local),
+    listed('same', local),
+  ]),
+]
+
+function comparing(url: string) {
+  const { pathname, searchParams } = new URL(url, 'https://cockpit.test')
+  if (pathname === '/v1/rule-sets/detail') {
+    return compared
+  }
+  const id = searchParams.get('id')!
+  const listedVersions = new Set(
+    compared
+      .flatMap(({ members }) => members)
+      .filter((found) => found.id === id)
+      .map(({ version }) => version),
+  )
+  return pathname === '/v1/rules/detail'
+    ? [...listedVersions].map((version) => ({
+        ...memberRule,
+        ...listed(id, { version }),
+        name: id,
+      }))
+    : undefined
+}
+
+const changeRows = (view: ShadowRoot) =>
+  rows(view, 'rule-set-changes').map(({ cells }) => cells)
+
+// @verifies REQ-0029.
+test('lists every difference to an earlier version exactly once and keeps the compared version in the address', async () => {
+  const { view } = await openSet(comparing)
+  await vi.waitFor(() =>
+    expect(
+      view.querySelector('pb-data-table[name="rule-set-changes"]'),
+    ).not.toBeNull(),
+  )
+  const block = view.querySelector('#changes-since')!
+  const select = block.querySelector('select')!
+  expect([...select.options].map((option) => option.value)).toEqual([
+    '1.1',
+    '1.0',
+  ])
+  expect(block.querySelector('p')!.textContent?.replace(/\s+/gu, ' ')).toBe(
+    '1 rule added, 1 removed, 1 in a new version, 4 changed.',
+  )
+  expect(changeRows(view)).toEqual([
+    ['introduced · 1.0', 'Added', ''],
+    ['dropped · 1.0', 'Removed', ''],
+    ['renewed · 2.0', 'New version', '1.1 → 2.0'],
+    ['disabled · 1.0', 'Changed', 'now disabled'],
+    ['edited · 1.0', 'Changed', 'content differs with the same version'],
+    ['enabled · 1.0', 'Changed', 'now enabled'],
+    ['moved · 1.0', 'Changed', 'now also at pre-commit, no longer at CI'],
+  ])
+
+  select.value = '1.0'
+  select.dispatchEvent(new Event('change'))
+  await vi.waitFor(() =>
+    expect(window.location.search).toContain('compare=1.0'),
+  )
+  await vi.waitFor(() => expect(changeRows(view)).toHaveLength(9))
+})
+
+// @verifies REQ-0029.
+test.each([
+  ['an unknown version', '&compare=9.9'],
+  ['a newer version', '&compare=2.0'],
+])('compares with the next older version for %s', async (_, rest) => {
+  const { view } = await openSet(comparing, '', rest)
+  await vi.waitFor(() =>
+    expect(
+      view.querySelector<HTMLSelectElement>('#changes-since select')?.value,
+    ).toBe('1.1'),
+  )
+})
+
+// @verifies REQ-0029, REQ-0048.
+test('links the changes only from a version in use to a newer one needed, where both are registered', () => {
+  const registered = ['1.2', '1.10']
+  expect(changesPath(identity, registered, '1.2', '1.10')).toBe(
+    `${ruleSetPath(identity, '1.10')}&compare=1.2#changes-since`,
+  )
+  expect(
+    [
+      ['1.1', '1.10'],
+      ['1.2', '2.0'],
+      ['1.10', '1.10'],
+      [null, '1.10'],
+    ].map(([used, needed]) => changesPath(identity, registered, used, needed!)),
+  ).toEqual([undefined, undefined, undefined, undefined])
 })

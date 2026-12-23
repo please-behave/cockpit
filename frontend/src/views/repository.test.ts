@@ -310,6 +310,11 @@ test.each([repositoryPath(repository)])(
       `/v1/reports/point-in-time?${new URLSearchParams({ repository, date: todayUtc() })}`,
       `/v1/repositories/monitoring-history?${new URLSearchParams({ repository, limit: '11' })}`,
       `${filteredDeployments}&before=${firstPage.at(-1)!.id}`,
+      // The versions of the sets whose version in use is older than one needed.
+      ...['baseline', 'security'].map(
+        (id) =>
+          `/v1/rule-sets/detail?${new URLSearchParams({ source: 'github.com/please-behave/rules', path: `sets/${id}`, id })}`,
+      ),
     ])
   },
 )
@@ -2343,4 +2348,36 @@ test('lists the variants of Latest runs only while a listed run has one', async 
     expect((await columns(name)).includes('Variant')).toBe(variant(name))
     document.body.replaceChildren()
   }
+})
+
+// @verifies REQ-0048.
+test('links a version too old to its changes where both versions are registered', async () => {
+  const { root } = await open(
+    repositoryPath(repository),
+    undefined,
+    undefined,
+    async (target) =>
+      target.startsWith('/v1/rule-sets/detail?') &&
+      target.includes('id=security')
+        ? Response.json([{ version: '1.2' }, { version: '1.5' }])
+        : undefined,
+  )
+  await vi.waitFor(() =>
+    expect(
+      [...root.querySelectorAll<HTMLElement>('pb-data-table')].flatMap(
+        (table) => [
+          ...table.shadowRoot!.querySelectorAll('a[href*="#changes-since"]'),
+        ],
+      ),
+    ).not.toHaveLength(0),
+  )
+  const link = [...root.querySelectorAll<HTMLElement>('pb-data-table')]
+    .map((table) =>
+      table.shadowRoot!.querySelector('a[href*="#changes-since"]'),
+    )
+    .find((found) => found !== null)!
+  expect(link.textContent?.replace(/\s+/gu, ' ')).toBe(
+    'Version too old: uses 1.2, needs 1.5 or newer',
+  )
+  expect(link.getAttribute('href')).toContain('version=1.5&compare=1.2')
 })

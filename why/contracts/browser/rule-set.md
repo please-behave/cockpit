@@ -8,6 +8,8 @@ HTTP 200 returns the JSON array reported by the ledger under
 `ledger:CON-0012`, with every registered version of that identity in
 ascending numeric version order. [rule-set.schema.json](rule-set.schema.json)
 defines the response. Cockpit preserves the ledger's fields, values and order.
+A member carries `execution_points` and `file_change_triggers` only when its
+registration reported them; absent fields are unknown.
 Registered text is untrusted. The view reads repository bindings separately
 through CON-0008.
 

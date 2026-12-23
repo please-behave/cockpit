@@ -25,6 +25,13 @@ import { policyLabel, policyRepository } from './policy-source'
 import '../components/pb-tooltip'
 import { percent } from './report-format'
 import { policiesPath } from './router'
+import { changesPath } from './rule-set-changes'
+
+/** The registered versions of the Rule Set and those in use, the most used first. */
+export interface Registered {
+  versions: string[]
+  inUse: string[]
+}
 
 /** One assignment of one policy of an organization that names the Rule Set. */
 export interface SetRequirement {
@@ -303,10 +310,24 @@ function lagLinks(inForce: readonly InForce[]) {
   )
 }
 
+function lagReason(
+  entry: Lagging,
+  set: RuleIdentity | undefined,
+  registered: Registered,
+) {
+  const changes = set
+    ? changesPath(set, registered.versions, entry.uses, entry.needs)
+    : undefined
+  return changes
+    ? html`<a data-route href=${scoped(changes)}>${reasonOf(entry)}</a>`
+    : reasonOf(entry)
+}
+
 /** Who lags: the repositories behind a requirement in force, absent for a Rule Set that is not required. */
 export function lagBlock(
   requirements: ReadState<SetRequirement[]>,
   lagging: ReadState<Lagging[]>,
+  registered: Registered,
 ) {
   if (requirements.kind !== 'loaded') {
     return nothing
@@ -321,7 +342,10 @@ export function lagBlock(
       .slice(0, lagLimit)
       .map((entry) => ({
         key: entry.repository,
-        cells: [repositoryReference(entry.repository), reasonOf(entry)],
+        cells: [
+          repositoryReference(entry.repository),
+          lagReason(entry, inForce[0]?.assignment.set, registered),
+        ],
       }))
     body =
       rows.length > 0
@@ -365,8 +389,18 @@ function policyCell({ owner, policy }: SetRequirement) {
     .visibleText=${label}><a data-route href=${scoped(policiesPath(owner, true))}>${label}</a></pb-tooltip>`
 }
 
-function requiredByRows(requirement: SetRequirement): DataTableRow[] {
+function requiredByRows(
+  requirement: SetRequirement,
+  { versions, inUse }: Registered,
+): DataTableRow[] {
   const { assignment, policy } = requirement
+  const changesTo = (needed: string) =>
+    changesPath(
+      assignment.set,
+      versions,
+      inUse.find((version) => compareVersions(version, needed) < 0),
+      needed,
+    )
   const key = JSON.stringify([
     policy.source,
     policy.path,
@@ -378,7 +412,11 @@ function requiredByRows(requirement: SetRequirement): DataTableRow[] {
     rows.push({
       key: `${key} now`,
       cells: [
-        needs(requirement, assignment.stage.minimum_version),
+        needs(
+          requirement,
+          assignment.stage.minimum_version,
+          changesTo(assignment.stage.minimum_version),
+        ),
         html`required since ${dateMarkup(assignment.stage.date)}`,
         policyCell(requirement),
         appliesTo(requirement),
@@ -391,7 +429,11 @@ function requiredByRows(requirement: SetRequirement): DataTableRow[] {
     rows.push({
       key: `${key} next`,
       cells: [
-        needs(requirement, next.minimum_version),
+        needs(
+          requirement,
+          next.minimum_version,
+          changesTo(next.minimum_version),
+        ),
         html`required from ${dateMarkup(next.date)},
           <span class="nowrap">${distanceOf(next.date)}</span>`,
         policyCell(requirement),
@@ -404,10 +446,15 @@ function requiredByRows(requirement: SetRequirement): DataTableRow[] {
 }
 
 /** Required by: one row per requirement in force and per upcoming one, each leading to its policy. */
-export function requiredByBlock(requirements: ReadState<SetRequirement[]>) {
+export function requiredByBlock(
+  requirements: ReadState<SetRequirement[]>,
+  registered: Registered,
+) {
   let body: TemplateResult
   if (requirements.kind === 'loaded') {
-    const rows = requirements.value.flatMap(requiredByRows)
+    const rows = requirements.value.flatMap((requirement) =>
+      requiredByRows(requirement, registered),
+    )
     body =
       rows.length > 0
         ? html`<pb-data-table label="Required by" hide-caption name="rule-set-required-by"

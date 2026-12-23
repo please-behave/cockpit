@@ -194,9 +194,14 @@ export function unreachedSentence(organization: string, count: number) {
 export const glossaryLink = (term: string) =>
   html`<a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf(term)}`)}>Glossary</a>`
 
-export function needs({ assignment }: Requirement, version: string) {
+export function needs(
+  { assignment }: Requirement,
+  version: string,
+  changes?: string,
+) {
+  const stated = keepTogether(`Needs ${version} or newer`)
   return html`<a data-route href=${scoped(ruleSetPath(assignment.set))}>${assignment.set.id}</a>
-    ${keepTogether(`Needs ${version} or newer`)}`
+    ${changes ? html`<a data-route href=${scoped(changes)}>${stated}</a>` : stated}`
 }
 
 /** The repositories a requirement applies to, as a link to the list of exactly them. */

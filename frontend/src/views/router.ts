@@ -525,6 +525,7 @@ export const ruleSetFilterKeys = [
   'sort',
   'dir',
   'period',
+  'compare',
 ]
 
 export function rulePath(identity: RuleIdentity, version?: string): string {

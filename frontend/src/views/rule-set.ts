@@ -41,12 +41,14 @@ import { defaultPeriod, type PeriodDays, periodOf } from '../period'
 import { compareVersions, newestVersion } from '../version-order'
 import { CockpitView } from './cockpit-view'
 import { knowledgeDocument, knowledgeStyles } from './knowledge'
+import { changesBlock } from './rule-set-changes'
 import { ownersInScope, readClasses } from './overview-blocks'
 import {
   lagBlock,
   type Lagging,
   notAdopted,
   readLagging,
+  type Registered,
   requiredByBlock,
   type SetRequirement,
   setRequirements,
@@ -219,6 +221,20 @@ function memberRows(
       },
     ]
   })
+}
+
+/** What the links to the changes between a version in use and one needed rest on. */
+function registeredOf({ versions, bindings }: RuleSetDetail): Registered {
+  const uses = new Map<string, number>()
+  for (const { version } of bindings) {
+    uses.set(version, (uses.get(version) ?? 0) + 1)
+  }
+  return {
+    versions: versions.map(({ version }) => version),
+    inUse: [...uses]
+      .sort((a, b) => b[1] - a[1] || compareVersions(b[0], a[0]))
+      .map(([version]) => version),
+  }
 }
 
 function holdingBack(bindings: RuleSetCompliance[]): Holding | undefined {
@@ -438,6 +454,8 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
         margin-block-start: var(--space-3);
       }
       h4 { margin-block: 0 var(--space-1); }
+      #changes-since p { margin-block: var(--space-3) 0; }
+      .registrations { margin-block: var(--space-3) 0; padding: 0; list-style: none; }
       .hold ul { margin: 0; padding: 0; list-style: none; }
     }
   `,
@@ -464,6 +482,15 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     this.addEventListener('order-change', (event) => {
       const order = (event as CustomEvent<DataTableOrder>).detail
       dispatchAddressChange(this, orderedAddress(this.query, order))
+    })
+    this.addEventListener('compare-change', (event) => {
+      const params = new URLSearchParams(this.query ?? '')
+      const version = (event as CustomEvent<string | null>).detail
+      params.delete('compare')
+      if (version !== null) {
+        params.set('compare', version)
+      }
+      dispatchAddressChange(this, `?${params}`)
     })
   }
 
@@ -703,16 +730,23 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
         ${this.verdict(data, selected)}
         <div class="pair">
           ${adoptionSection(data, selected, this.requirementState)}
-          ${lagBlock(this.requirementState, this.lagging.state)}
+          ${lagBlock(this.requirementState, this.lagging.state, registeredOf(data))}
         </div>
         ${notReadyBlock(this.requirementState, this.stages.state, data.bindings)}
-        ${requiredByBlock(this.requirementState)}
+        ${requiredByBlock(this.requirementState, registeredOf(data))}
         ${rulesBlock(
           memberRows(selected, data, this.effect.state),
           this.period,
           this.effect.state,
           html`<pb-period-control slot="metadata" .value=${this.period}
             @period-select=${this.choosePeriod}></pb-period-control>`,
+        )}
+        ${changesBlock(
+          this,
+          data.versions,
+          selected,
+          new URLSearchParams(this.query ?? '').get('compare'),
+          data.rules,
         )}
         ${this.repositories(data)}
         ${metOverTimeBlock(this.history.state, this.markers(), this.history.retry)}

@@ -113,6 +113,27 @@ description: >-
   by Holds back now, most first, and can be sorted under REQ-0018.
 
 
+  Changes since an earlier version follows Rules in this version when at
+  least two versions are registered. A control "Compare with" lists the
+  versions older than the selected one, newest first, and defaults to the next
+  older one; the compare parameter of the address keeps it, and an unknown or
+  newer version counts as absent. One sentence sums the differences up, such
+  as "3 rules added, 1 removed, 2 in a new version, 1 changed.", or says that
+  the members are the same. A table lists only the differences, ordered Added,
+  Removed, New version, Changed: the rule linked to its registered version,
+  what happened and the details: "1.1 → 2.0", "now enabled", "now disabled",
+  "now also at pre-commit", "no longer at CI" or, for a digest that differs
+  under the same scheme with the same version, "content differs with the same
+  version". Digests under different schemes are not compared, and a field one
+  registration lacks is not reported as a change. The block states when both
+  versions were registered and from which commit, linked under DEC-0011. The
+  address fragment changes-since opens it. Required by, Who lags and the
+  repository page (REQ-0048) link a version that is too old and an upcoming
+  minimum to it, with the version in use and the version needed, where both
+  are registered; Required by takes the most used version older than the
+  minimum.
+
+
   Repositories lists every current binding of CON-0008, whichever version is
   selected: the repository reference of REQ-0017, the version in use as "Uses
   2.1" (with Unregistered for a version that is not registered), "Passed in
@@ -174,7 +195,8 @@ rationale: >-
   policies make it binding and how many repositories are ready for an
   upcoming version (P1-W19, P1-W27) and which are not and why (P1-W30,
   P3-W23); a developer sees whether they are ready and what is missing
-  (P2-W22). A Rule Set author sees which member holds
+  (P2-W22). Who has to move to a newer version sees what changed, and the
+  author checks what was published (P2-W23, P3-W11, P3-W15). A Rule Set author sees which member holds
   back the most repositories and how often each failed (P3-W04, P3-W05), and
   how the requirement was met over time (P1-W41, P2-W38). Then they understand
   why the set exists and what it contains.

@@ -23,6 +23,7 @@ import {
   type HookCoverageReport,
   type ReleaseSummary,
   type RepositoryOverviewEntry,
+  type RequiredSet,
   type Summary,
 } from '../api/client'
 import { githubRepositoryUrl, ownershipFileUrl } from '../commit-link'
@@ -63,10 +64,14 @@ import {
 import { evidencePath } from './evidence-address'
 import { releaseHistoryTable } from './release-history-table'
 import {
+  outdatedSets,
+  readSetVersions,
   requiredNowPart,
+  setKey,
   requirementsBasis,
   upcomingPart,
   withoutPolicy,
+  type SetVersions,
 } from './repository-policy'
 import {
   localChecksLine,
@@ -309,6 +314,8 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   private historyRequest: AbortController | undefined
   /** The local checks' own read, so that a failure leaves the rest of the page. */
   private readonly localChecks = new KeyedRead<HookCoverageReport>(this)
+  /** The registered versions of the sets used in a version too old, for the links to their changes. */
+  private readonly setVersions = new KeyedRead<SetVersions>(this)
   declare draft: MonitoringDraft | undefined
   declare saving: boolean
   declare problem: DialogProblem | undefined
@@ -451,10 +458,13 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       repository,
       overview.repositories.find((entry) => entry.repository === repository),
     )
-    return {
-      kind: 'repository',
-      ...(await this.records(repository, overview.repositories, signal)),
-    }
+    const records = await this.records(
+      repository,
+      overview.repositories,
+      signal,
+    )
+    this.followSetVersions(records.policy.sets)
+    return { kind: 'repository', ...records }
   }
 
   /** Reads the local checks where the page shows them: today, and not for an archived repository. */
@@ -466,6 +476,16 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     this.localChecks.follow(
       shown ? localCoverageKey(repository) : undefined,
       (signal) => readLocalCoverage(repository, signal),
+    )
+  }
+
+  private followSetVersions(sets: readonly RequiredSet[]) {
+    const outdated = outdatedSets(sets)
+    this.setVersions.follow(
+      outdated.length > 0
+        ? JSON.stringify(outdated.map(({ set }) => setKey(set)))
+        : undefined,
+      (signal) => readSetVersions(outdated, signal),
     )
   }
 
@@ -632,9 +652,14 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       return html`<pb-widget id="required-now-heading" heading="Required now" heading-level="3"
         .link=${data.policiesLink}><p class="muted">No policy applies to this repository.</p></pb-widget>`
     }
+    const { state } = this.setVersions
+    const linked = {
+      ...data,
+      versions: state.kind === 'loaded' ? state.value : undefined,
+    }
     return html`<pb-widget id="required-now-heading" heading="Required now" heading-level="3"
-        .link=${data.policiesLink}>${requirementsBasis(data)}${requiredNowPart(data)}</pb-widget>
-      <pb-widget id="upcoming-heading" heading="Upcoming requirements" heading-level="3">${upcomingPart(data)}</pb-widget>`
+        .link=${data.policiesLink}>${requirementsBasis(data)}${requiredNowPart(linked)}</pb-widget>
+      <pb-widget id="upcoming-heading" heading="Upcoming requirements" heading-level="3">${upcomingPart(linked)}</pb-widget>`
   }
 
   /** Whether a section of a repository that was never set up holds nothing and says so once. */

@@ -26,12 +26,17 @@
             "path": { "$ref": "rules.schema.json#/$defs/summary/properties/path" },
             "id": { "$ref": "rules.schema.json#/$defs/summary/properties/id" },
             "version": { "$ref": "rules.schema.json#/$defs/summary/properties/version" },
-            "digest": { "$ref": "rule.schema.json#/items/properties/digest" },
-            "enabled": { "type": "boolean" }
+            "digest": { "type": "string", "pattern": "^v[12]:sha256:[0-9a-f]{64}(?![\\s\\S])" },
+            "enabled": { "type": "boolean" },
+            "execution_points": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "file_change_triggers": {}
           }
         }
       },
-      "digest": { "$ref": "rule.schema.json#/items/properties/digest" },
+      "digest": { "type": "string", "pattern": "^v[12]:sha256:[0-9a-f]{64}(?![\\s\\S])" },
       "commit": { "$ref": "rule.schema.json#/items/properties/commit" },
       "registered_at": { "$ref": "rule.schema.json#/items/properties/registered_at" }
     }

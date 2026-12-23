@@ -178,14 +178,19 @@ function setVersion(registration, memberRules, description, knowledge) {
     digest: `v1:sha256:${'d'.repeat(64)}`,
     commit: 'e'.repeat(40),
     registered_at: '2026-11-24T12:00:00Z',
-    members: memberRules.map(({ source, path, id, version, digest }) => ({
-      source,
-      path,
-      id,
-      version,
-      digest,
-      enabled: !id.startsWith('rule-with-a-very-long-identifier'),
-    })),
+    members: memberRules.map((rule) => {
+      const { source, path, id, version, digest } = rule
+      return {
+        source,
+        path,
+        id,
+        version,
+        digest,
+        enabled:
+          rule.enabled ?? !id.startsWith('rule-with-a-very-long-identifier'),
+        execution_points: rule.execution_points ?? ['pre-commit', 'check'],
+      }
+    }),
   }
 }
 
@@ -198,7 +203,15 @@ export const setHistories = sets.map(
       return [
         setVersion(
           originalBaseline,
-          [nonPassingRule, removedFromBaseline],
+          // Disabled and at pre-commit only, which the newer version changes.
+          [
+            {
+              ...nonPassingRule,
+              enabled: false,
+              execution_points: ['pre-commit'],
+            },
+            removedFromBaseline,
+          ],
           'Early baseline for shared reviews.',
           {
             purpose: 'Establish the first review checks.',

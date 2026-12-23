@@ -62,6 +62,13 @@ description: >-
   add up to 100 under REQ-0018, and dynamic text is escaped under REQ-0004.
   The browser reads keep the ledger's fields, values and order and follow
   REQ-0012 and REQ-0013.
+
+
+  A version too old and an upcoming minimum link to the changes between the
+  version in use and the version needed on the Rule Set page (REQ-0029), where
+  both versions are registered. The page reads the registered versions of
+  those Rule Sets (CON-0009) apart from the rest; without them the rows stay
+  unlinked.
 rationale: >-
   A reader learns why a policy applies to the repository, which run decides,
   and for every unmet requirement the reason in words with the versions and

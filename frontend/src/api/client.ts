@@ -288,6 +288,9 @@ export interface RegisteredRuleSetVersion extends RuleIdentity {
     version: string
     digest: string
     enabled: boolean
+    /** Absent for a registration that did not report it. */
+    execution_points?: string[]
+    file_change_triggers?: unknown
   })[]
   digest: string
   commit: string
