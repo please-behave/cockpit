@@ -3361,3 +3361,50 @@ async fn browser_commit_verdict_passes_the_viewer_on_and_validates_released_sche
         assert_api_error(response, status, code).await;
     }
 }
+
+// @verifies REQ-0012, REQ-0013, REQ-0025, REQ-0076.
+#[tokio::test]
+async fn browser_rule_usage_passes_the_viewer_on_and_validates_released_schema() {
+    let query = "rule_source=&rule_path=&rule_id=example";
+    let body = json!({"total": 0, "versions": [], "entries": []}).to_string();
+    let upstream = body.clone();
+    let path = format!("/v1/rules/usage?{query}");
+    let site = TestSite::start_with_ledger(Router::new().route(
+        "/v1/rules/usage",
+        get(
+            move |headers: HeaderMap, RawQuery(actual): RawQuery| async move {
+                assert!(headers.contains_key("x-viewer-id"));
+                match actual.as_deref() {
+                    Some(actual) if actual == query => (StatusCode::OK, upstream),
+                    _ => (StatusCode::BAD_REQUEST, String::new()),
+                }
+            },
+        ),
+    ))
+    .await;
+    assert_api_error(
+        site.get(&path).send().await.unwrap(),
+        StatusCode::UNAUTHORIZED,
+        "unauthorized",
+    )
+    .await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+
+    let response = site
+        .get(&path)
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_api_headers(&response);
+    assert_eq!(response.text().await.unwrap(), body);
+
+    let response = site
+        .get("/v1/rules/usage")
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    assert_api_error(response, StatusCode::BAD_REQUEST, "invalid_query").await;
+}

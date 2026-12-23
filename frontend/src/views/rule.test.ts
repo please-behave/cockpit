@@ -348,7 +348,7 @@ test('opens a registered rule and shows the newest version and switches to an ol
     `1.10 · ${optionTime.format(new Date(history[1]!.registered_at))} · Latest`,
     `1.2 · ${optionTime.format(new Date(history[0]!.registered_at))}`,
   ])
-  const widget = root.querySelector('pb-widget')!
+  const widget = root.querySelector('pb-widget.version')!
   expect(widget.shadowRoot?.querySelector('h2')?.textContent).toBe(
     'Version 1.10',
   )
@@ -443,7 +443,8 @@ test('opens a registered rule and shows the newest version and switches to an ol
       .filter(
         (path) =>
           path.startsWith('/v1/rule') &&
-          !path.startsWith('/v1/rules/failures?'),
+          !path.startsWith('/v1/rules/failures?') &&
+          !path.startsWith('/v1/rules/usage?'),
       ),
   ).toEqual([
     '/v1/rule-sets?limit=100&include_archived=true',
@@ -656,8 +657,12 @@ test('marks the highest version as Latest even when it was registered earlier, a
   ])
   expect(options.filter((option) => option.endsWith('Latest'))).toHaveLength(1)
   expect(options[0]).toContain('Latest')
-  expect(root.querySelector('pb-widget')?.getAttribute('heading')).toBeNull()
-  expect(root.querySelector('pb-widget pb-badge')?.textContent).toBe('Latest')
+  expect(
+    root.querySelector('pb-widget.version')?.getAttribute('heading'),
+  ).toBeNull()
+  expect(root.querySelector('pb-widget.version pb-badge')?.textContent).toBe(
+    'Latest',
+  )
 })
 
 // @verifies REQ-0076.

@@ -187,3 +187,8 @@ contracts:
     document: commit-verdict.md
     schema: commit-verdict.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0033, REQ-0037]
+  - id: CON-0039
+    name: Where a Rule Runs
+    document: rule-usage.md
+    schema: rule-usage.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0025, REQ-0076]

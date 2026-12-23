@@ -57,7 +57,9 @@ export const runResultColumns: DataTableColumn<ResultRow>[] = [
   },
 ]
 
-function verificationCell({ verification }: Result) {
+export function verificationCell({
+  verification,
+}: Pick<Result, 'verification'>) {
   if (verification.status === 'verified') {
     return explainValue(
       html`<pb-status-pill .status=${'Verified'}></pb-status-pill>`,

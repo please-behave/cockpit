@@ -29,6 +29,7 @@ files:
   - frontend/src/views/rule-set-versions.ts
   - frontend/src/views/rule-numbers.ts
   - frontend/src/views/rule-effect.ts
+  - frontend/src/views/rule-usage.ts
 depends_on:
   - COMP-0005
   - COMP-0006

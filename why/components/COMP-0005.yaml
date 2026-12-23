@@ -17,6 +17,7 @@ files:
   - frontend/src/api/policy-types.ts
   - frontend/src/api/release-types.ts
   - frontend/src/api/commit-verdict.ts
+  - frontend/src/api/rule-usage.ts
 depends_on: []
 requirements:
   - REQ-0003

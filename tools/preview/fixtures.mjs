@@ -83,6 +83,7 @@ import {
   unreleasedSets,
 } from './fixtures/releases.mjs'
 import { identity, rules, scan } from './fixtures/rules.mjs'
+import { ruleUsage } from './fixtures/rule-usage.mjs'
 import {
   propertyHolders,
   reportRoutes,
@@ -332,6 +333,7 @@ const routes = new Map([
     ({ searchParams }) => monitoringHistoryResponse(searchParams),
   ],
   ['/v1/rules/detail', ({ searchParams }) => ruleDetail(searchParams)],
+  ['/v1/rules/usage', ({ searchParams }) => ruleUsage(searchParams)],
   [
     '/v1/reports/rule-set-versions',
     ({ searchParams }) => ruleSetVersionsResponse(searchParams),

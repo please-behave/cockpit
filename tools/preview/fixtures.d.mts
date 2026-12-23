@@ -164,6 +164,7 @@ export const reviewTargets: {
   advisoryReview: string
   rule: string
   ruleLong: string
+  ruleEncoded: string
   ruleVersions: string
   ruleFiles: string
   ruleFailing: string

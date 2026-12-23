@@ -178,7 +178,7 @@ export interface Attestation extends CommitAttestation {
   ci_run_url?: string | null
 }
 
-type Verification =
+export type Verification =
   | { status: 'verified' }
   | { status: 'unverified'; reason: 'unregistered' | 'mismatch' }
 

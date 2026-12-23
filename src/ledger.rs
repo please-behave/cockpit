@@ -282,6 +282,7 @@ enum Endpoint<'a> {
     StateChangesReport,
     RuleSetVersionsReport,
     RuleFailures,
+    RuleUsage,
 }
 
 impl Endpoint<'_> {
@@ -324,6 +325,7 @@ impl Endpoint<'_> {
             Self::StateChangesReport => "CON-0052",
             Self::RuleSetVersionsReport => "CON-0054",
             Self::RuleFailures => "CON-0050",
+            Self::RuleUsage => "CON-0056",
         }
     }
 }
@@ -448,6 +450,14 @@ impl LedgerClient {
         query: Option<&str>,
     ) -> Result<Bytes, ReadError> {
         self.read(Endpoint::RuleFailures, query, viewer).await
+    }
+
+    pub async fn rule_usage_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::RuleUsage, query, viewer).await
     }
 
     pub async fn completed_rule_sets_response(&self, viewer: &str) -> Result<Bytes, ReadError> {
@@ -729,6 +739,7 @@ impl LedgerClient {
             Endpoint::StateChangesReport => "/v1/reports/state-changes",
             Endpoint::RuleSetVersionsReport => "/v1/reports/rule-set-versions",
             Endpoint::RuleFailures => "/v1/rules/failures",
+            Endpoint::RuleUsage => "/v1/rules/usage",
         });
         if let Endpoint::Attestation(id) = endpoint {
             url.path_segments_mut()
@@ -797,7 +808,8 @@ impl LedgerClient {
                 | Endpoint::ReleasesReport
                 | Endpoint::StateChangesReport
                 | Endpoint::RuleSetVersionsReport
-                | Endpoint::RuleFailures,
+                | Endpoint::RuleFailures
+                | Endpoint::RuleUsage,
             ) => Err(ReadError::InvalidQuery),
             (StatusCode::NOT_FOUND, Endpoint::ReleaseDetail) => Err(ReadError::ReleaseNotFound),
             (StatusCode::NOT_FOUND, Endpoint::Attestation(_)) => Err(ReadError::NotFound),

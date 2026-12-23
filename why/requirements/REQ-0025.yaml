@@ -9,7 +9,8 @@ description: >-
   queries to ledger:CON-0007, ledger:CON-0008, ledger:CON-0011, ledger:CON-0012
   and ledger:CON-0013, validates successful responses and preserves the
   ledger's JSON fields, values and order. The endpoints follow REQ-0012
-  and REQ-0013.
+  and REQ-0013. A further endpoint reads where a rule runs, forwarding the
+  query to ledger:CON-0056 in the same way (CON-0039).
 rationale: >-
   Viewers can read registered rule evidence through the Cockpit origin.
 decisions:

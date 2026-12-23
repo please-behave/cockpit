@@ -16,6 +16,7 @@ import {
   type RuleFailures,
   ruleFailures,
 } from '../api/client'
+import { getRuleUsage, type RuleUsage } from '../api/rule-usage'
 import { ruleSourceLinks } from '../commit-link'
 import { dispatchAddressChange } from '../components/filter-state'
 import '../components/pb-badge'
@@ -49,6 +50,7 @@ import {
   unregisteredVerdict,
   whereItFailsBlock,
 } from './rule-effect'
+import { whoRunsItBlock } from './rule-usage'
 import { kindLabel, type RuleReads, readRuleReports } from './rule-numbers'
 import { rulePath, ruleSetPath } from './router'
 import {
@@ -312,6 +314,17 @@ export class RuleView extends CockpitView<RuleDetail> {
         article > dl:first-child {
           margin-block-start: 0;
         }
+        .shares {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+          gap: var(--space-3);
+          margin-block: var(--space-3);
+          padding: 0;
+          list-style: none;
+        }
+        .shares li > span {
+          display: block;
+        }
         dl {
           margin-block: var(--space-4);
         }
@@ -360,6 +373,7 @@ export class RuleView extends CockpitView<RuleDetail> {
   private detail: RuleDetail | undefined
   private readonly effect = new KeyedRead<RuleEffect>(this)
   private readonly places = new KeyedRead<RuleFailures>(this)
+  private readonly usage = new KeyedRead<RuleUsage>(this)
   private readonly unregistered = new KeyedRead<RuleReads>(this)
 
   protected override async read(signal: AbortSignal) {
@@ -385,6 +399,9 @@ export class RuleView extends CockpitView<RuleDetail> {
     }
     const { params, from, to } = periodQuery('all=true', period)
     const selected = selectedVersion(detail.versions, this.requestedVersion)
+    this.usage.follow(selected && this.search, (signal) =>
+      getRuleUsage(selected ?? { source: '', path: '', id: '' }, signal),
+    )
     this.followVersion(selected, period, { params, from, to })
     this.unregistered.follow(
       selected ? undefined : `${this.search} ${period} ${to}`,
@@ -457,7 +474,7 @@ export class RuleView extends CockpitView<RuleDetail> {
     if (this.positioned) {
       return
     }
-    const target = this.renderRoot.querySelector<Widget>('pb-widget')
+    const target = this.renderRoot.querySelector<Widget>('pb-widget.version')
     if (!target) {
       return
     }
@@ -512,6 +529,7 @@ export class RuleView extends CockpitView<RuleDetail> {
         <h2 id="effectiveness">Effectiveness of version ${selected.version}</h2>
         ${effectivenessBlock(this.effect.state, { from, to })}
       </section>
+      ${whoRunsItBlock(this.usage.state, selected.version, this.query, this.usage.retry)}
       <section aria-labelledby="where">
         <h2 id="where">Where it fails</h2>
         ${whereItFailsBlock(this.places.state, this.period, selected)}
@@ -597,6 +615,7 @@ export class RuleView extends CockpitView<RuleDetail> {
   ) {
     return html`
       <pb-widget
+        class="version"
         .heading=${`Version ${version.version}`}
         ?accent=${latest}
         ?data-requested-version=${version.version === requested}

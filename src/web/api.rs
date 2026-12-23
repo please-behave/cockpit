@@ -132,6 +132,7 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
         .route("/v1/attestations/{id}", get(attestation))
         .route("/v1/rules", get(rules))
         .route("/v1/rules/detail", get(rule_versions))
+        .route("/v1/rules/usage", get(rule_usage))
         .route("/v1/rule-sets", get(rule_sets))
         .route("/v1/rule-sets/detail", get(rule_set_versions))
         .route("/v1/releases/latest", get(latest_releases))
@@ -465,6 +466,17 @@ async fn rule_failures(
 ) -> Result<Response, ApiError> {
     let body = ledger
         .rule_failures_response(&viewer.id, query.as_deref())
+        .await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn rule_usage(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger
+        .rule_usage_response(&viewer.id, query.as_deref())
         .await?;
     Ok(json_response(StatusCode::OK, body))
 }
