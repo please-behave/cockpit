@@ -9,10 +9,12 @@ import {
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
+import { countingNotes, glossaryLink } from '../components/counting-notes'
+import { disclosureStyles } from '../styles/controls'
 import { counted, keepTogether } from '../line-breaks'
 import { compareText } from '../repository-health'
 import { CockpitView } from './cockpit-view'
-import { glossaryLink, unmetRequirements } from './policy-requirements'
+import { unmetRequirements } from './policy-requirements'
 import { policiesPath, repositoryOwner } from './router'
 import { scoped } from '../scope'
 
@@ -200,6 +202,7 @@ function listVerdict({ organizations, summaries }: Listing) {
 export class OrganizationsView extends CockpitView<Listing> {
   static override styles = [
     CockpitView.styles as CSSResult,
+    disclosureStyles,
     css`
       @layer components {
         .verdict { display: grid; gap: var(--space-1); }
@@ -288,13 +291,13 @@ export class OrganizationsView extends CockpitView<Listing> {
     }
     return html`<section class="verdict" aria-label="Verdict">
         <p id="verdict">${keepTogether(listVerdict(listing))}</p>
-        <p class="definition muted">A policy makes versions of Rule Sets mandatory
-          for classes of repositories from a date. ${glossaryLink('Requirements')}</p>
       </section>
       <pb-data-table label="Organizations" hide-caption name="organizations"
         .columns=${columns} .rows=${organizationRows(listing)} row-header-column="0"></pb-data-table>
-      <p class="muted">A bound policy without a registered state requires
-        nothing and is not counted.</p>`
+      ${countingNotes([
+        html`Policies leaves out a bound policy that is not registered yet, which requires nothing.`,
+        html`Requirements not met counts each ${glossaryLink('Requirements', 'requirement')} once per repository.`,
+      ])}`
   }
 }
 

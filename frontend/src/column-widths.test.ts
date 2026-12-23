@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import {
   effectiveProportions,
+  headerWidth,
   storedColumnProportions,
   storeColumnProportions,
 } from './column-widths'
@@ -71,4 +72,14 @@ test('raises a wrapping column to its larger minimum and scrolls when the mixed 
   expect(result[2]).toBeCloseTo(0.12)
   expect(result.reduce((sum, part) => sum + part, 0)).toBeCloseTo(1)
   expect(effectiveProportions([0.4, 0.3, 0.3], 200, [48, 120, 48])).toBeNull()
+})
+
+// @verifies REQ-0018.
+test('asks for the longest word of a header and the sort control beside it', () => {
+  expect(headerWidth('Required of repositories', false)).toBe(
+    headerWidth('repositories', false),
+  )
+  expect(headerWidth('Required of repositories', true)).toBeGreaterThan(
+    headerWidth('repositories', false),
+  )
 })

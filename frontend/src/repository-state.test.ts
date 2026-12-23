@@ -104,7 +104,7 @@ const rows: [string, Partial<RepositoryOverviewEntry>, StateVerdict][] = [
     {
       state: 'not-checked',
       reason: 'never',
-      sentence: 'Never set up: no CI run was reported',
+      sentence: 'Never set up',
       since,
     },
   ],

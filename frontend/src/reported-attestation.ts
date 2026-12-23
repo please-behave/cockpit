@@ -8,6 +8,13 @@ export function reportedSender({ sender, agent }: Summary): string {
   return agent ? `${sender}/${agent}` : sender
 }
 
-export function reportedExecutionPoint({ execution_points }: Summary): string {
-  return execution_points.join(', ') || 'No execution point'
+/** The name of a checkpoint; the ledger calls the one of the CI run check. */
+export function checkpointName(point: string) {
+  return point === 'check' ? 'CI' : point
+}
+
+export function reportedCheckpoints({
+  execution_points,
+}: Pick<Summary, 'execution_points'>): string {
+  return execution_points.map(checkpointName).join(', ') || 'No checkpoint'
 }

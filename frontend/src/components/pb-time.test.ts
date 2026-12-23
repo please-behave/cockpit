@@ -17,12 +17,15 @@ test.each(['2026-07-22', '2026-11-22'])(
     const element = time.shadowRoot!.querySelector('time')!
     expect(element.dateTime).toBe(value)
     expect(element.hasAttribute('title')).toBe(false)
-    expect(element.textContent).toBe(
+    expect(element.textContent!.replace(/\s/gu, ' ')).toBe(
       new Intl.DateTimeFormat(undefined, {
         dateStyle: 'medium',
         timeStyle: 'medium',
-      }).format(new Date(value)),
+      })
+        .format(new Date(value))
+        .replace(/\s/gu, ' '),
     )
+    expect(element.textContent).toMatch(/\S\u00a0[AP]M$/u)
     const exactLocal = new Intl.DateTimeFormat(undefined, {
       dateStyle: 'medium',
       timeStyle: 'long',
@@ -47,11 +50,15 @@ test('shows the long date with the time for a sentence that names dates in the l
   time.setAttribute('long', '')
   document.body.append(time)
   await time.updateComplete
-  expect(time.shadowRoot!.querySelector('time')!.textContent).toBe(
+  expect(
+    time.shadowRoot!.querySelector('time')!.textContent!.replace(/\s/gu, ' '),
+  ).toBe(
     new Intl.DateTimeFormat(undefined, {
       dateStyle: 'long',
       timeStyle: 'medium',
-    }).format(new Date(value)),
+    })
+      .format(new Date(value))
+      .replace(/\s/gu, ' '),
   )
 })
 

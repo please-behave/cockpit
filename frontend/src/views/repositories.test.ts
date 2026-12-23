@@ -113,7 +113,7 @@ test('shows the state view by state, then name, with reason, latest CI run and m
     'Repository',
     'State',
     'Reason',
-    'Latest CI run reported',
+    'Latest CI run',
     'Monitoring',
   ])
   expect(

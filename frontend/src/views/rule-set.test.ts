@@ -821,7 +821,7 @@ test('shows how often each member failed in the period and how many repositories
     non_passing_members.some(({ id }) => id === member.id),
   ).length
   const [row] = rows(view, 'rule-set-members')
-  expect(row!.cells[0]).toContain('check · deterministic')
+  expect(row!.cells[0]).toContain('check')
   expect(row!.cells[3]).toBe(String(holding))
   const header = view
     .querySelector('pb-data-table[name="rule-set-members"]')!

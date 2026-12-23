@@ -1,4 +1,5 @@
 import { css, html, type TemplateResult } from 'lit'
+import { sortControl, textWidth } from './column-widths'
 import {
   type DataTableColumn,
   type DataTableRow,
@@ -10,9 +11,6 @@ export const shownRows = 5
 
 /** Width in CSS pixels that a table has in a tile of half the content width, where two tiles may share a row. */
 const halfWidth = 640
-const characterWidth = 7.5
-const cellPadding = 20
-const sortControl = 28
 
 /** What a tile shows, as far as it decides whether another tile fits beside it. */
 export interface Tile {
@@ -25,8 +23,6 @@ export interface Tile {
   /** The tile with its list opened, for a list that one control opens together with its neighbour. */
   opened?: Pick<Tile, 'rows' | 'width'>
 }
-
-const textWidth = (text: string) => text.length * characterWidth + cellPadding
 
 /**
  * The widths at which every text of a table stays on one line. A row that wraps in one of two tiles would

@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from 'lit'
+import { html, nothing, type TemplateResult } from 'lit'
 import type {
   Exemption,
   ExemptionReport,
@@ -82,14 +82,15 @@ const endedColumns: DataTableColumn[] = [
   { label: 'Exemption', share: 18, overflow: 'wrap' },
   { label: 'Reason', share: 25, overflow: 'wrap' },
   { label: 'By', share: 13, overflow: 'wrap' },
-  { label: 'When', share: 26, overflow: 'wrap', holds: 'date' },
+  { label: 'From', share: 13, holds: 'date' },
+  { label: 'To', share: 13, holds: 'date' },
 ]
 
 const declaredColumns: DataTableColumn[] = [
   { label: 'Repository', share: 24, holds: 'repository' },
   { label: 'Exemption', share: 20, overflow: 'wrap' },
   { label: 'Reason', share: 34, overflow: 'wrap' },
-  { label: 'When', share: 22, overflow: 'wrap', holds: 'date' },
+  { label: 'Until', share: 22, overflow: 'wrap', holds: 'date' },
 ]
 
 const repositoryName = (repository: string, withHost = false) =>
@@ -213,26 +214,72 @@ function endedRow(entry: Exemption & { end: string }): DataTableRow {
       exemptionName(entry),
       reasonOf(entry),
       grantedBy(entry),
-      html`from ${dateMarkup(dayOf(entry.start))} to ${dateMarkup(dayOf(entry.end))}`,
+      dateMarkup(dayOf(entry.start)),
+      dateMarkup(dayOf(entry.end)),
     ],
   }
 }
 
-function table(
-  { name, label }: { name: string; label: string },
-  columns: readonly DataTableColumn[],
-  rows: readonly DataTableRow[],
-  empty: string,
-) {
-  return html`<div><h3>${keepTogether(label)}</h3>${
-    rows.length > 0
-      ? html`<pb-data-table label=${label} hide-caption name=${name} .columns=${columns}
-        .rows=${rows} row-header-column="0"></pb-data-table>`
-      : html`<p>${keepTogether(empty)}</p>`
-  }</div>`
+/** One part of the exemptions: its table, open under a heading or folded behind its number, and the words for none. */
+interface Part {
+  name: string
+  label: string
+  columns: readonly DataTableColumn[]
+  rows: readonly DataTableRow[]
+  /** What stands in the line of the empty parts. */
+  empty: string
+  folded?: string
 }
 
-/** The exemptions of an organization: ending and standing now, ended in the last 90 days and declared for later. */
+function part({ name, label, columns, rows, folded }: Part) {
+  const table = html`<pb-data-table label=${label} hide-caption name=${name} .columns=${columns}
+    .rows=${rows} row-header-column="0"></pb-data-table>`
+  return folded === undefined
+    ? html`<div><h3>${keepTogether(label)}</h3>${table}</div>`
+    : html`<details><summary>${keepTogether(folded)}</summary>${table}</details>`
+}
+
+function endedPart(report: ExemptionReport): Part {
+  const rows = report.exemptions
+    .filter((entry): entry is Exemption & { end: string } => entry.end !== null)
+    .map(endedRow)
+  const label = `Ended in the last ${endedDays} days`
+  return {
+    name: 'policy-exemptions-ended',
+    label,
+    columns: endedColumns,
+    rows,
+    empty: `none ended in the last ${endedDays} days`,
+    folded: `${rows.length} ended in the last ${endedDays} days`,
+  }
+}
+
+function declaredPart(waivers: ReturnType<typeof declaredWaivers>): Part {
+  return {
+    name: 'policy-exemptions-declared',
+    label: 'Declared, not in effect yet',
+    columns: declaredColumns,
+    rows: waivers.map((waiver) => ({
+      key: JSON.stringify([
+        waiver.policy.source,
+        waiver.policy.path,
+        waiver.policy.ref,
+        waiver.repository,
+        waiver.rule_set,
+      ]),
+      cells: [
+        repositoryName(waiver.repository, true),
+        `Waiver for ${waiver.rule_set.id}`,
+        waiver.reason,
+        dateMarkup(waiver.expires),
+      ],
+    })),
+    empty: 'none declared for later',
+    folded: `${waivers.length} declared, not in effect yet`,
+  }
+}
+
+/** The exemptions of an organization: in effect now, and folded those that ended and those declared for later. */
 export function exemptionParts(
   report: ExemptionReport,
   registrations: readonly PolicyRegistration[] | undefined,
@@ -240,63 +287,40 @@ export function exemptionParts(
   today: string,
 ) {
   const current = report.exemptions.filter((entry) => entry.end === null)
-  const ended = report.exemptions.filter(
-    (entry): entry is Exemption & { end: string } => entry.end !== null,
-  )
-  const declared =
-    registrations === undefined
-      ? undefined
-      : declaredWaivers(registrations, report.exemptions, today)
-  return html`${table(
-    { name: 'policy-exemptions-ending', label: 'Ending' },
-    endingColumns,
-    endingRows(
-      current.filter((entry) => entry.kind === 'waived'),
-      overview,
-    ),
-    'No waiver is in effect.',
-  )}
-    ${table(
-      { name: 'policy-exemptions-standing', label: 'Standing' },
-      standingColumns,
-      standingRows(current.filter((entry) => entry.kind !== 'waived')),
-      'No repository is monitored leniently or ignored.',
-    )}
-    ${table(
-      {
-        name: 'policy-exemptions-ended',
-        label: `Ended in the last ${endedDays} days`,
-      },
-      endedColumns,
-      ended.map(endedRow),
-      `No exemption ended in the last ${endedDays} days.`,
-    )}
+  const parts: Part[] = [
+    {
+      name: 'policy-exemptions-ending',
+      label: 'Ending',
+      columns: endingColumns,
+      rows: endingRows(
+        current.filter((entry) => entry.kind === 'waived'),
+        overview,
+      ),
+      empty: 'no waiver in effect',
+    },
+    {
+      name: 'policy-exemptions-standing',
+      label: 'Standing',
+      columns: standingColumns,
+      rows: standingRows(current.filter((entry) => entry.kind !== 'waived')),
+      empty: 'no standing exemption',
+    },
+    endedPart(report),
+    ...(registrations
+      ? [declaredPart(declaredWaivers(registrations, report.exemptions, today))]
+      : []),
+  ]
+  const empty = parts.filter(({ rows }) => rows.length === 0)
+  const line = empty.map((entry) => entry.empty).join(', ')
+  return html`${parts.filter(({ rows }) => rows.length > 0).map(part)}
     ${
-      declared === undefined
-        ? html`<div><h3>Declared, not in effect yet</h3>
-          <p>The registered policies could not be read, so the waivers they declare are not shown.</p></div>`
-        : table(
-            {
-              name: 'policy-exemptions-declared',
-              label: 'Declared, not in effect yet',
-            },
-            declaredColumns,
-            declared.map((waiver) => ({
-              key: JSON.stringify([
-                waiver.policy.source,
-                waiver.policy.path,
-                waiver.policy.ref,
-                waiver.repository,
-                waiver.rule_set,
-              ]),
-              cells: [
-                repositoryName(waiver.repository, true),
-                `Waiver for ${waiver.rule_set.id}`,
-                waiver.reason,
-                html`until ${dateMarkup(waiver.expires)}`,
-              ],
-            })),
-            'No declared waiver waits to take effect.',
-          )
+      empty.length > 0
+        ? html`<p>${keepTogether(`${line.charAt(0).toUpperCase()}${line.slice(1)}.`)}</p>`
+        : nothing
+    }
+    ${
+      registrations
+        ? nothing
+        : html`<p>The registered policies could not be read, so the waivers they declare are not shown.</p>`
     }`
 }

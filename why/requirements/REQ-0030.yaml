@@ -11,18 +11,11 @@ description: >-
   release, as the ledger states it, is read apart with verdict=true, which
   costs the ledger more: the list shows first, and the tab shows it without
   the verdict while that read loads or when it fails.
-  The verdict opens the tab: "N repositories have a release." followed, once
-  the verdicts are read, by "F evidenced in full, M not in full and K not
-  knowable.", else by "The CI run of F release commits failed, E could not
-  run and M have none recorded." It counts what is loaded in the scope,
-  before the preset; in the second form the part on runs that could not run
-  appears only when there are some, the part on commits without a CI run
-  only when there are some, and when every CI run passed it reads "The CI
-  run of every release commit passed." Each number links to its list under
-  REQ-0067.
+  The presets open the tab and carry its numbers, so no sentence repeats them.
   Presets offer All, Evidenced in full, Not in full and Not knowable through
   the parameter verdict (full, not_full or not_knowable, which may repeat)
-  once the verdicts are read, else All, Failed and No CI run recorded through
+  once the verdicts are read, else All, Failed, Could not run and No CI run
+  recorded through
   the parameter check (FAIL, ERROR, PASS or none, which may repeat); each
   shows its count in the scope. The presets apply to the rows already read,
   as do the order and its direction; neither reads the ledger again. The shared filter bar
@@ -38,12 +31,14 @@ description: >-
   first seven characters with the full value in an accessible tooltip,
   Evidenced, the verdict of the ledger in the words of the presets, with Not
   knowable muted, shown once the verdicts are read,
-  Reported by, the sender as plain text with its authentication method as
-  in REQ-0034, and Where it runs, the targets of CON-0013 that run this version
-  in the shortened form of REQ-0017, or the phrase "Not deployed". Releases
+  Reported by, the sender as plain text with its authentication as in
+  REQ-0034, and Where it runs, the targets of CON-0013 that run this version
+  in the shortened form of REQ-0017, two of them by name and "and N more" when
+  more than three do, or the phrase "Not deployed". Releases
   not evidenced in full come first, then those not knowable, once the
-  verdicts are read; before, releases whose commit failed or has no CI run
-  recorded come first; then by repository. Viewers sort by every column under REQ-0018; the order is in
+  verdicts are read; before, releases whose CI run did not pass or is not
+  recorded come first; then by repository. Viewers sort by every column under
+  REQ-0018; the order is in
   the address as sort and dir. A version that does not fit shows its full
   value in a popup.
   With exactly one repository filter the tab lists every release of that
@@ -62,7 +57,8 @@ description: >-
   period, newest first." with the link "Latest release of each repository", and, when the ledger returns fewer than the
   report's total, a note that names both numbers; the table drops Check,
   which this read does not carry.
-  Below the table a definition line states that Check is the CI run of the
+  One closed disclosure "How is this counted?" ends the tab and states that
+  Check is the CI run of the
   release commit and that Evidenced states whether every Rule Set required on
   the day of the release was met for exactly its commit, as the ledger judges
   it, with the two limits of REQ-0032. An empty filtered result invites

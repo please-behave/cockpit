@@ -7,8 +7,10 @@ description: >-
   labels results Verified or Unverified. A tooltip and the label's accessible
   description explain what Verified means: the registered rule files ran
   under a registration of the same digest scheme, not that the outcome is
-  reproducible. For Unverified, they explain the
-  reported reason, unregistered or mismatch. A result whose digest scheme
+  reproducible. Where a table shows the verification, the reason follows the
+  label in short, "Unverified: not registered" or "Unverified: files differ".
+  For Unverified, they explain the reported reason, unregistered or mismatch.
+  A result whose digest scheme
   differs from its registration's is unregistered. Both reasons use the same
   label and symbol. Verification describes the evidence separately from the
   reported rule outcome.

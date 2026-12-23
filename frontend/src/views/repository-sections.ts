@@ -31,7 +31,12 @@ import { versioned } from '../line-breaks'
 import { localRuleColumns, localRuleRow } from './rule-columns'
 import { countLabel } from './report-format'
 import { requiredNow, unmet } from './repository-policy'
-import { attestationCommit, reportedSender } from '../reported-attestation'
+import {
+  attestationCommit,
+  checkpointName,
+  reportedCheckpoints,
+  reportedSender,
+} from '../reported-attestation'
 
 /** A checkpoint that has reported nothing for longer than this says so in its group heading. */
 const staleAfterDays = 30
@@ -79,14 +84,6 @@ const latestColumns: DataTableColumn<RunRow>[] = [
 const lifecycle = ['pre-commit', 'pre-push', 'check']
 
 /** The word the cockpit shows for an execution point: the value check is the CI run. */
-export function checkpointName(point: string) {
-  return point === 'check' ? 'CI' : point
-}
-
-function reportedCheckpoints({ execution_points }: Summary) {
-  return execution_points.map(checkpointName).join(', ') || 'No checkpoint'
-}
-
 type PointRow = ReturnType<typeof pointRow>
 const byText = (index: 0 | 1 | 5) => (a: PointRow, b: PointRow) =>
   a.cells[index].localeCompare(b.cells[index])

@@ -88,8 +88,8 @@ description: >-
 
   Rules in this version lists the members of the selected version: the rule
   as "Name · version" linked to that registered rule version (marked Disabled
-  when disabled), its kind with its weight ("check · deterministic" or
-  "review · judged by a model"), its role from the knowledge or "Not stated",
+  when disabled), its kind ("check" or "AI review"), its role from the
+  knowledge or "Not stated",
   Failed, Holds back now and its owner or "Not stated". Failed sums the
   failures (FAIL or ERROR) of every version of the rule in the rule
   effectiveness report of CON-0028 with the Rule Set scope over the period;

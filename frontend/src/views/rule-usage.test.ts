@@ -37,7 +37,7 @@ async function open(
     )
     return root().querySelector('#who-runs')!
   }
-  return { block, fetch }
+  return { block, fetch, root }
 }
 
 const rule = reviewTargets.rule.slice(3)
@@ -105,9 +105,11 @@ test('says how many entries are not listed', async () => {
 })
 
 test('says that no visible repository runs a rule', async () => {
-  const { block } = await open(reviewTargets.ruleNeverFailed.slice(3))
-  expect(textOf(await block('p:not([role])'))).toContain(
-    'No visible repository ran this rule in its latest CI run.',
+  const { root } = await open(reviewTargets.ruleNeverFailed.slice(3))
+  await vi.waitFor(() =>
+    expect(textOf(root().querySelector('p#who-runs'))).toBe(
+      'No repository you can see ran this rule in its latest CI run.',
+    ),
   )
 })
 

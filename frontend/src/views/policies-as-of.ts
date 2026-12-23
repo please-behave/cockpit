@@ -7,7 +7,7 @@ import { counted, keepTogether } from '../line-breaks'
 import { repositoryReference } from '../components/repository-reference'
 import '../components/pb-widget'
 import { scoped } from '../scope'
-import { classTypes, definitionText } from './policy-compliance'
+import { definitionText } from './policy-compliance'
 import { policyRepositoryLink, policyState, sourceLink } from './policy-source'
 import { ruleSetPath } from './router'
 import { statementPath } from './statement-scope'
@@ -113,28 +113,27 @@ function requiredSection(policies: readonly PolicyAsOf[]) {
       key: rowKey(row),
       cells: [...stageCells(row), dateMarkup(row.stage.date)],
     }))
-  return html`<pb-widget id="required-on-day" heading="Required on that day">
-      ${
-        rows.length > 0
-          ? html`<pb-data-table label="Required on that day" hide-caption name="policy-required-on-day"
-            .columns=${requiredColumns} .rows=${rows} row-header-column="0"></pb-data-table>`
-          : html`<p>No requirement was in force yet.</p>`
-      }
-    </pb-widget>
-    <pb-widget id="ahead-on-day" heading="Not started by that day">
-      ${
-        ahead.length > 0
-          ? html`<pb-data-table label="Not started by that day" hide-caption name="policy-ahead-on-day"
-            .columns=${aheadColumns} .rows=${ahead} row-header-column="0"></pb-data-table>`
-          : html`<p>Every stage of these policies had started.</p>`
-      }
-    </pb-widget>`
+  return html`${
+    rows.length > 0
+      ? html`<pb-widget id="required-on-day" heading="Required on that day">
+          <pb-data-table label="Required on that day" hide-caption name="policy-required-on-day"
+            .columns=${requiredColumns} .rows=${rows} row-header-column="0"></pb-data-table>
+        </pb-widget>`
+      : nothing
+  }
+    ${
+      ahead.length > 0
+        ? html`<pb-widget id="ahead-on-day" heading="Not started by that day">
+            <pb-data-table label="Not started by that day" hide-caption name="policy-ahead-on-day"
+              .columns=${aheadColumns} .rows=${ahead} row-header-column="0"></pb-data-table>
+          </pb-widget>`
+        : html`<p>Every requirement of these policies had started.</p>`
+    }`
 }
 
 const classColumns: DataTableColumn[] = [
-  { label: 'Class', share: 24, overflow: 'wrap' },
-  { label: 'Type', share: 24, overflow: 'wrap' },
-  { label: 'Definition', share: 52, overflow: 'wrap' },
+  { label: 'Class', share: 30, overflow: 'wrap' },
+  { label: 'Definition', share: 70, overflow: 'wrap' },
 ]
 
 const waiverColumns: DataTableColumn[] = [
@@ -148,7 +147,7 @@ const waiverColumns: DataTableColumn[] = [
 function policyPart(policy: PolicyAsOf, index: number) {
   const classes = policy.classes.map((entry) => ({
     key: entry.id,
-    cells: [entry.id, classTypes[entry.type], definitionText(entry)] as const,
+    cells: [entry.id, definitionText(entry)] as const,
   }))
   const waivers = policy.waivers.map((waiver) => ({
     key: JSON.stringify([waiver.repository, waiver.set.id]),
@@ -172,10 +171,10 @@ function policyPart(policy: PolicyAsOf, index: number) {
           .columns=${classColumns} .rows=${classes} row-header-column="0"></pb-data-table>`
         : html`<p>This policy defines no class.</p>`
     }
-    <h4>Waivers</h4>
     ${
       waivers.length > 0
-        ? html`<pb-data-table label="Waivers" hide-caption name="policy-waivers-on-day"
+        ? html`<h4>Waivers</h4>
+          <pb-data-table label="Waivers" hide-caption name="policy-waivers-on-day"
           .columns=${waiverColumns} .rows=${waivers} row-header-column="0"></pb-data-table>`
         : html`<p>This policy declares no waiver.</p>`
     }
@@ -191,8 +190,8 @@ export function policiesOnDay(
   const { policies } = data
   return html`<section class="verdict" aria-label="Verdict">
       <p id="verdict">${keepTogether(verdict(organization, data, day))}</p>
-      <p id="today-only" class="muted">Who meets and who lags each requirement is
-        counted for today only. The
+      <p id="today-only" class="muted">Who meets each requirement is counted for
+        today only; the
         <a data-route href=${scoped(statementUpTo(organization, day))}>statement up to that day</a>
         shows how the repositories stood.</p>
     </section>

@@ -73,7 +73,7 @@ export const glossary: readonly GlossaryEntry[] = [
     term: 'Checkpoint',
     product: 'execution point',
     meaning:
-      'Where a run happens: pre-commit, commit-msg, pre-push, CI, release or deploy. The value "check" is shown as CI.',
+      'Where a run happens: pre-commit, commit-msg, pre-push, CI, release or deploy. The ledger calls CI "check".',
   },
   {
     term: 'Variant',
@@ -102,7 +102,7 @@ export const glossary: readonly GlossaryEntry[] = [
     term: 'Requirements',
     previously: 'Policy',
     meaning:
-      'What a policy requires of a repository, each a version of a Rule Set. "Policy" stays the name of the document.',
+      'What a policy requires of a repository: versions of Rule Sets that it makes mandatory for classes of repositories, each from a date. A requirement is met or not for each repository on its own. "Policy" stays the name of the document; one that is not registered yet requires nothing.',
   },
   {
     term: 'Class',
@@ -191,7 +191,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Exemptions',
     meaning:
-      'Every way a repository is excused: a waiver, which ends on a date, or a monitoring mode of Lenient or Ignored, which lasts.',
+      'Every way a repository is excused. An ending exemption is a waiver, declared in the policy document with a reason and the date on which it ends. A standing exemption is the monitoring mode Lenient or Ignored, which an administrator of the repository sets on its page, with a reason, and which lasts until it is changed.',
   },
   {
     term: 'Full',
@@ -209,16 +209,15 @@ export const glossary: readonly GlossaryEntry[] = [
       'Monitoring in which the repository appears in no finding of the overview. An administrator of the repository sets it on the page of the repository, with a reason.',
   },
   {
-    term: 'Deterministic',
-    product: 'check',
+    term: 'Check',
     meaning:
-      'A result of a check, which runs a command and determines the outcome from its exit status.',
+      'A rule that runs a command and determines its outcome from the exit status, not from a judgment.',
   },
   {
-    term: 'Judged by a model',
+    term: 'AI review',
     product: 'review',
     meaning:
-      'A result of a review, in which an AI reviewer evaluates the supplied evidence against a prompt. Its verdict is probabilistic.',
+      'A rule in which an AI reviewer evaluates the supplied evidence against a prompt. Its verdict is probabilistic: the same files can give another result.',
   },
   {
     term: 'Verified',
@@ -233,14 +232,13 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Passed',
     product: 'PASS',
-    meaning:
-      'A rule reached its verdict and the code satisfied it. Presets, sentences and result pills use this one word.',
+    meaning: 'A rule reached its verdict and the code satisfied it.',
   },
   {
     term: 'Failed',
     product: 'FAIL',
     meaning:
-      'A rule reached its verdict and the code did not satisfy it; a run failed when one of its results did. Presets, sentences and result pills use this one word.',
+      'A rule reached its verdict and the code did not satisfy it; a run failed when one of its results did.',
   },
   {
     term: 'Error',
@@ -353,7 +351,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Statement for a period',
     meaning:
-      'One printable and exportable document for a scope and a period, built from the same blocks as the pages.',
+      'One printable and exportable document for a scope and a period, built from the same blocks as the pages. Evidence, the Overview, a repository and the Policies page of an organization link it.',
   },
   {
     term: 'Archived',

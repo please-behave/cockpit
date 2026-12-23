@@ -15,7 +15,8 @@ import {
   ruleLabel,
 } from './attestation-results'
 import { runPath } from './evidence-address'
-import { checkpointName, lifecycleRank } from './repository-sections'
+import { checkpointName } from '../reported-attestation'
+import { lifecycleRank } from './repository-sections'
 
 /** What one checkpoint says about one rule: the newest run that reports it, out of all that do. */
 interface Cell {

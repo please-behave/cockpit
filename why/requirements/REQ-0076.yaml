@@ -16,7 +16,7 @@ description: >-
   version in the same form, followed by its description as an introduction
   when present and a fact strip with Kind, Blocking for reviews, Registered,
   Repository, Path, Definition, Rule ID, Commit and Digest, in that order.
-  Kind reads "check · deterministic" or "review · judged by a model".
+  Kind reads "check" or "AI review".
   Repository is the shared repository reference of REQ-0017; Path and Rule ID
   are plain text. Commit and Digest belong to the selected version: the
   commit is shortened to seven characters with the full value per the display
@@ -53,21 +53,23 @@ description: >-
   the version at that checkpoint gives exact daily counts; FAIL results are
   its failures minus its errors. A table lists per checkpoint with at least
   one run in the period Runs, Failed, Rate (Failed per run), Could not run and
-  Last failed or could not run (the newest day with a failure or an error,
+  Last problem (the newest day with a failure or an error,
   "Not in this period" without either), with CI for the checkpoint check; one
   sentence under it names the other checkpoints in the order pre-commit,
-  commit-msg, pre-push, CI, as in "No runs at pre-commit or CI in this
-  period.", and a version without any run says so instead of the table. A
+  commit-msg, pre-push, CI, as in "No runs at pre-commit or CI.", and a
+  version without any run says so instead of the table. A
   chart of the days of the period shows Runs, Failed and Could not run summed
   over the checkpoints as bars of REQ-0051, Runs faint behind Failed and Could
   not run, with no bar on a day without runs and with its folded table of
   REQ-0051. A sentence states "History starts" with the recorded_since of
-  CON-0028, or that nothing is recorded, and the local reruns of the version
+  CON-0028 when that lies in the period, or that nothing is recorded, and the
+  local reruns of the version
   from the hook friction ranking of CON-0029: its runs not passed and commits
-  when the ranking names it, otherwise that it caused none when the ranking is
-  complete or that it is not among the rules with the most reruns. A
-  definition line explains Failed, Could not run, Rate, Last failed or could
-  not run and local reruns.
+  when the ranking names it, as in "5 local reruns did not pass, on 2
+  commits.", otherwise that it caused none when the ranking is
+  complete or that it is not among the rules with the most reruns. One closed
+  disclosure "How is this counted?" at the end of the page explains Failed,
+  Could not run, Rate, Last problem, local reruns and Verified.
 
   Who runs it: a framed block with one read of CON-0039 for the rule in every
   version, independent of the period: "N repositories ran this rule in their
@@ -78,15 +80,16 @@ description: >-
   run, older versions first, and sorts on every column, under the shared
   filter bar with the keys version and verified, which the address holds as
   ran and verified. Above 500 entries the block says how many are not listed.
-  Without an entry it says that no visible repository ran the rule in its
-  latest CI run; a failed read offers a retry and leaves the rest of the page.
+  Without an entry one line without a frame says that no repository the viewer
+  can see ran the rule in its latest CI run; a failed read offers a retry and
+  leaves the rest of the page.
 
   Where it fails: one read of CON-0032 for the selected version and period
   over every visible repository gives one row per repository in which the
   version failed or could not run, in the ledger's order: Repository (the
   shared repository reference of REQ-0017), Failed (FAIL results: failures
-  minus errors), Could not run, Last failed or could not run (the ledger's
-  last failure, which covers both) and Failing runs: "Newest", a link to
+  minus errors), Could not run, Last problem (the ledger's last failure, which
+  covers both) and Failing runs: "Newest", a link to
   the newest run with a FAIL result or, when there is none, to the newest run
   that could not run the rule, and "All failed" (or "All that could not run"
   when it never failed there), a link to the Runs tab of REQ-0021 filtered by
@@ -127,12 +130,10 @@ description: >-
   it appears. Versions compare numerically by three parts with a missing part
   as zero, so 1.2 and 1.2.0 are equal; the dropdown, the Latest badge and
   every other comparison use that order, and the newest version is the highest
-  one, whatever its registration time. A Registered files block states that a
-  result is verified when the files that ran match the registered rule and
-  shows the registered definition and the file manifest as escaped plain text:
+  one, whatever its registration time. A Registered files block shows the
+  registered definition and the file manifest as escaped plain text:
   each file's path and hash, with shared files marked as such. A version
-  registered without them, under the v1 digest, instead says that its
-  registration predates file coverage.
+  registered without them, under the v1 digest, shows no such block.
 rationale: >-
   An author who retires or corrects a version learns which repositories run it
   (P3-W16, P3-W17, P3-W21, P3-W26).

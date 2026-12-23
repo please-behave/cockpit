@@ -156,7 +156,7 @@ const views = {
       },
       {
         key: 'check',
-        label: 'Latest CI run reported',
+        label: 'Latest CI run',
         share: 16,
         compare: (a, b) => a.evidenceAt - b.evidenceAt,
       },
@@ -831,7 +831,7 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
       }
       ${this.nothingRequiredLine(search, scope, inScopeRows)}
       ${table}
-      <p><a data-route href=${scoped(localChecksPath())}>Local checks</a> of these repositories before the push.</p>
+      <p><a data-route href=${scoped(localChecksPath())}>Local checks</a> of these repositories</p>
     `
   }
 }

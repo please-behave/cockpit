@@ -1,6 +1,6 @@
 import { html } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
-import { kindTone } from '../components/pb-badge'
+import { kindName, kindTone } from '../components/pb-badge'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-status-pill'
 import {
@@ -16,29 +16,22 @@ import {
   ruleLabel,
 } from './attestation-results'
 
-/** The evidential weight of a result by its kind. */
-const kindWeights: Record<Result['kind'], string> = {
-  check: 'deterministic',
-  review: 'judged by a model',
-  integrity: 'deterministic',
-}
-
 const unverifiedReasons = {
-  unregistered: 'no registered rule matches',
-  mismatch: 'the files that ran differ from the registered rule',
+  unregistered: 'not registered',
+  mismatch: 'files differ',
 } as const
 
 export const runResultColumns: DataTableColumn<ResultRow>[] = [
   {
     label: 'Rule',
-    share: 34,
+    share: 42,
     overflow: 'wrap',
     part: 'rule-name',
     compare: (a, b) => ruleLabel(a.result).localeCompare(ruleLabel(b.result)),
   },
   {
     label: 'Kind',
-    share: 26,
+    share: 14,
     compare: (a, b) => a.result.kind.localeCompare(b.result.kind),
   },
   {
@@ -49,7 +42,7 @@ export const runResultColumns: DataTableColumn<ResultRow>[] = [
   },
   {
     label: 'Verification',
-    share: 26,
+    share: 30,
     holds: 'status',
     overflow: 'wrap',
     compare: (a, b) =>
@@ -71,21 +64,21 @@ export function verificationCell({
     html`<pb-status-pill .status=${'Unverified'}></pb-status-pill>`,
     verificationExplanations,
     verification.reason,
-  )} <span class="muted">${unverifiedReasons[verification.reason]}</span>`
+  )}<span class="muted">: ${unverifiedReasons[verification.reason]}</span>`
 }
 
-/** A result of a run: the rule, its kind with its weight, the result and whether it is verified, with the reason. */
+/** A result of a run: the rule, its kind, the result and whether it is verified, with the reason. */
 export function runResultRow(result: Result, index: number): ResultRow {
   return {
     result,
     key: String(index),
     cells: [
       ruleCell(result),
-      html`${explainValue(
-        html`<pb-badge tone=${ifDefined(kindTone(result.kind))}>${result.kind}</pb-badge>`,
+      explainValue(
+        html`<pb-badge tone=${ifDefined(kindTone(result.kind))}>${kindName(result.kind)}</pb-badge>`,
         kindExplanations,
         result.kind,
-      )} <span class="muted">${kindWeights[result.kind]}</span>`,
+      ),
       explainValue(
         html`<pb-status-pill .status=${result.status}></pb-status-pill>`,
         statusExplanations,

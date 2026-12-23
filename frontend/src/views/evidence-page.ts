@@ -1,7 +1,10 @@
+import { html } from 'lit'
 import type { Deployment } from '../api/client'
 import { ownerName, shortName } from '../components/pb-short-name'
 import { counted } from '../line-breaks'
+import { scoped } from '../scope'
 import { repositoryPath, routePatterns } from './router'
+import { statementPath } from './statement-scope'
 
 /** The crumbs above every evidence page of a repository: the repository list, its organization and itself. */
 export function repositoryCrumbs(repository: string) {
@@ -15,6 +18,10 @@ export function repositoryCrumbs(repository: string) {
     { label: shortName(repository), href: repositoryPath(repository) },
   ]
 }
+
+/** The statement for the scope of a tab, or its choice of repositories when the address names none. */
+export const statementLink = () =>
+  html`<a data-route class="export" href=${scoped(statementPath())}>Statement for a period</a>`
 
 /** The checkpoints of Git hooks on the developer's machine. */
 export const localCheckpoints = new Set([

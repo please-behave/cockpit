@@ -313,9 +313,7 @@ test('shows adoption first and each Rule Set member once, without local rules', 
   const rows = await displayedRows(table)
   expect(ids(root)).toEqual(setMembers.map((rule) => rule.id))
   expect(rows).toHaveLength(setMembers.length)
-  expect(rows[1]!.querySelector('pb-badge')?.textContent).toBe(
-    'review · judged by a model',
-  )
+  expect(rows[1]!.querySelector('pb-badge')?.textContent).toBe('AI review')
   expect(
     [...rows[1]!.querySelectorAll<RuleSetChip>('pb-rule-set-chip')].map(
       (chip) => chip.label,
@@ -1028,7 +1026,7 @@ test('shows the numbers of each rule with failures apart from results that could
     failed,
     couldNotRun,
   ])
-  expect(cellText(licenseRow.cells[1]!)).toBe('check · deterministic')
+  expect(cellText(licenseRow.cells[1]!)).toBe('check')
   expect(cellText(licenseRow.cells[9]!)).toBe(
     String(
       reads.friction.rules.entries
@@ -1038,7 +1036,7 @@ test('shows the numbers of each rule with failures apart from results that could
   )
 
   const designReview = rowOf(rows, 'Design review')
-  expect(cellText(designReview.cells[1]!)).toBe('review · judged by a model')
+  expect(cellText(designReview.cells[1]!)).toBe('AI review')
   expect(cellText(designReview.cells[5]!)).toBe('0')
   expect(Number(cellText(designReview.cells[6]!))).toBeGreaterThan(0)
   // The ledger's last failure covers results that could not run, so a rule that only could not run shows it.

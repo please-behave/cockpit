@@ -2,13 +2,13 @@ id: REQ-0069
 name: Definition Line
 area: operations
 description: >-
-  A page that uses terms of the vocabulary explains them once in a visible,
-  muted line below its verdict and links the glossary entry of the first term
-  with the word "Glossary". The repository page and the Overview
-  have no such line, and neither do the Rules view and the pages that say how
-  they count in one closed disclosure: they link a term to its glossary entry where the term first
-  appears, as "requirements" in the verdict of the repository page and each
-  state on its card of the Overview (REQ-0019).
+  A page explains no term of the vocabulary itself: the glossary (REQ-0064)
+  holds the definition, and the page links a term to its entry where the term
+  first appears or where it says how it counts, as "requirements" in the
+  verdict of the repository page and each state on its card of the Overview
+  (REQ-0019). How a page counts stands in one closed disclosure "How is this
+  counted?" at its end. Only the statement of REQ-0079, which is printed,
+  carries its definitions in a visible line per section.
 rationale: >-
   Every term is explained once on the page where it appears, and the glossary
   holds the rest.

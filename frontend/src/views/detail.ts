@@ -1,4 +1,4 @@
-import { type CSSResult, css, html, nothing } from 'lit'
+import { type CSSResult, css, html, nothing, type TemplateResult } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import {
   ApiError,
@@ -17,7 +17,6 @@ import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-fact-strip'
 import '../components/pb-relative-time'
-import { shortName } from '../components/pb-short-name'
 import { outcomeLabel } from '../components/pb-status-pill'
 import '../components/pb-tooltip'
 import {
@@ -25,6 +24,7 @@ import {
   repositoryReferenceStyles,
 } from '../components/repository-reference'
 import { versionedMarkup } from '../line-breaks'
+import { reportedCheckpoints } from '../reported-attestation'
 import { scoped } from '../scope'
 import { disclosureStyles } from '../styles/controls'
 import { type Result, type ResultRow, teaser } from './attestation-results'
@@ -153,8 +153,8 @@ function unverifiedNotice(setGroups: readonly SetGroup[]) {
   }
   const sentence =
     results.length === 1
-      ? '1 unverified result does not count for a requirement.'
-      : `${results.length} unverified results do not count for a requirement.`
+      ? '1 result is unverified and does not count for a requirement.'
+      : `${results.length} results are unverified and do not count for a requirement.`
   return html`<p class="unverified">${sentence}</p>${unverifiedAdvice(results)}`
 }
 
@@ -181,7 +181,7 @@ const resultCounts = [
   ['NOT_RUN', 'did not run'],
 ] as const
 
-/** The result of a run with its numbers: "Failed: 1 of 9 rules failed and 1 could not run." */
+/** The result of a run with its numbers: "Failed: 1 of 9 rules failed, 1 could not run." */
 function resultSentence({ overall, results }: Attestation) {
   const label = outcomeLabel(overall)
   const total = results.length
@@ -207,12 +207,10 @@ function resultSentence({ overall, results }: Attestation) {
     (typeof parts)[number],
     ...(typeof parts)[number][],
   ]
-  const others = rest.map(([count, verb]) => `${count} ${verb}`)
-  const tail =
-    others.length > 0
-      ? ` and ${others.length > 1 ? `${others.slice(0, -1).join(', ')} and ${others.at(-1)}` : others[0]}`
-      : ''
-  return `${label}: ${first} of ${total} ${rules} ${firstVerb}${tail}.`
+  return `${label}: ${[
+    `${first} of ${total} ${rules} ${firstVerb}`,
+    ...rest.map(([count, verb]) => `${count} ${verb}`),
+  ].join(', ')}.`
 }
 
 /** Whether the run decides a requirement of its repository, by the policy read (CON-0020). */
@@ -224,21 +222,20 @@ function decisionSentence({ attestation, sets, policy }: Detail) {
   ) {
     return html`A local run; it decides no requirement.`
   }
-  const repository = shortName(attestation.repository)
   if (!policy) {
-    return html`Whether this run decides a requirement of ${repository} is unknown: its requirements could not be read.`
+    return html`Whether it decides a requirement is unknown: the requirements could not be read.`
   }
   const deciding = policy.latest_check
   if (deciding?.id !== attestation.id) {
     if (!deciding || !points.includes(ciCheckpoint)) {
-      return html`This run decides no requirement of ${repository}.`
+      return html`It decides no requirement.`
     }
-    return html`This run decides no requirement of ${repository}; the requirements rest on
+    return html`It decides no requirement; the requirements rest on
       <a data-route href=${scoped(runPath(deciding.id))}>the latest CI run</a>.`
   }
   const required = policy.sets.filter((entry) => entry.minimum !== null)
   if (required.length === 0) {
-    return html`This run is the latest CI run of ${repository}, and no policy requires a Rule Set of it.`
+    return html`It is the latest CI run, and no policy requires a Rule Set.`
   }
   const names = required.map(({ set }) => {
     const bound = sets.find(
@@ -253,7 +250,7 @@ function decisionSentence({ attestation, sets, policy }: Detail) {
     names.length > 1
       ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
       : names[0]
-  return html`This run decides ${listed} for ${repository}.`
+  return html`It decides ${listed}.`
 }
 
 export class DetailView extends CockpitView<Detail> {
@@ -344,8 +341,7 @@ export class DetailView extends CockpitView<Detail> {
       return 'Run'
     }
     const { attestation } = detail
-    const checkpoint =
-      attestation.execution_points.join(', ') || 'no checkpoint'
+    const checkpoint = reportedCheckpoints(attestation)
     const variant = attestation.context ? ` · ${attestation.context}` : ''
     return `Run of ${runMoment(new Date(attestation.received_at))} · ${checkpoint}${variant}`
   }
@@ -380,8 +376,8 @@ export class DetailView extends CockpitView<Detail> {
         ).length,
         results: attestation.results.length,
       })}
-      ${this.results(detail)}
       ${this.output(attestation)}
+      ${this.results(detail)}
       ${this.record(attestation)}
     `
   }
@@ -398,7 +394,7 @@ export class DetailView extends CockpitView<Detail> {
       <h2 id="results">Results by Rule Set</h2>
       ${
         open.length > 0
-          ? html`<pb-data-table label="Rule Sets not passed in full" name="run-results" row-header-column="0"
+          ? html`<pb-data-table label="Rule Sets not passed in full" name="run-results" hide-caption row-header-column="0"
               .columns=${runResultColumns} .groups=${open.map((group) => ({
                 key: group.key,
                 heading: html`${setLink(group)} · Not passed in full`,
@@ -421,8 +417,7 @@ export class DetailView extends CockpitView<Detail> {
       }
       ${
         outside.length > 0
-          ? html`<p>Local rules are defined in the repository itself and unassigned results name
-              no Rule Set; neither counts for a requirement.</p>
+          ? html`<p>These results do not count for a requirement.</p>
             <pb-data-table label="Results outside a Rule Set" name="run-results" row-header-column="0"
               .columns=${runResultColumns} .groups=${outside}></pb-data-table>`
           : nothing
@@ -430,20 +425,20 @@ export class DetailView extends CockpitView<Detail> {
     </section>`
   }
 
+  /** Where to read what the rules wrote, which the ledger does not receive. */
   private output({ repository, commit, ci_run_url }: Attestation) {
     const checks = commit && commitUrl(repository, commit)
-    let where = html`Read the output where the run took place: its CI job or the developer's terminal.`
+    const external = (href: string, label: string) =>
+      html`<a href=${href} target="_blank" rel="noopener noreferrer">${label}<span
+        class="assistive"> (opens in a new tab)</span></a>`
+    let where: TemplateResult | string =
+      "in the CI job or the developer's terminal, not in the cockpit"
     if (ci_run_url) {
-      where = html`Read the output in its <a href=${ci_run_url} target="_blank" rel="noopener noreferrer">CI
-        log<span class="assistive"> (opens in a new tab)</span></a>.`
+      where = external(ci_run_url, 'CI log')
     } else if (checks) {
-      where = html`Read the output in <a href=${`${checks}/checks`} target="_blank" rel="noopener noreferrer">the checks
-        of the commit on GitHub<span class="assistive"> (opens in a new tab)</span></a>.`
+      where = external(`${checks}/checks`, 'checks of the commit on GitHub')
     }
-    return html`<section aria-labelledby="output">
-      <h2 id="output">Output</h2>
-      <p>The cockpit holds the result of each rule, not its output. ${where}</p>
-    </section>`
+    return html`<p id="output">Output: ${where}</p>`
   }
 
   private record(attestation: Attestation) {

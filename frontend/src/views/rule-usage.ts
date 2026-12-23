@@ -236,7 +236,7 @@ export function whoRunsItBlock(
   } else if (state.kind !== 'loaded') {
     content = html`<p role="status">Loading…</p>`
   } else if (state.value.entries.length === 0) {
-    content = html`<p>No visible repository ran this rule in its latest CI run.</p>`
+    return html`<p id="who-runs">No repository you can see ran this rule in its latest CI run.</p>`
   } else {
     content = html`<p class="runs-it">${sentence(state.value, shown)}</p>${list(state.value, query)}`
   }

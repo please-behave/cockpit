@@ -961,7 +961,18 @@ test('prints the page and exports every section with its daily values, without n
   }
 })
 
-// @verifies REQ-0019, REQ-0033, REQ-0046.
+// @verifies REQ-0079.
+test('leads from a statement to the page that chooses its repositories, keeping the period', async () => {
+  const { root } = await open(
+    '/statement?org=acme&mine=0&from=2026-10-01&to=2026-10-31',
+  )
+  const link = root.querySelector<HTMLAnchorElement>('#other-scope')!
+  expect(link.getAttribute('href')).toBe(
+    '/statement?from=2026-10-01&to=2026-10-31',
+  )
+})
+
+// @verifies REQ-0019, REQ-0033, REQ-0046, REQ-0077.
 /** The export link of a view: its own, or the one in the heading row of a block. */
 const exportHref = (view: Element) =>
   view.shadowRoot!.querySelector('a.export')?.getAttribute('href') ??
@@ -977,6 +988,25 @@ test.each([
     'Statement for a period',
   ],
   [
+    '/evidence?org=acme&mine=0',
+    'pb-history',
+    '/statement?org=acme&mine=0',
+    'Statement for a period',
+  ],
+  [
+    '/evidence?tab=releases&org=acme&mine=0',
+    'pb-releases',
+    '/statement?org=acme&mine=0',
+    'Statement for a period',
+  ],
+  [
+    '/evidence?tab=deployments&org=acme&mine=0',
+    'pb-deployments',
+    '/statement?org=acme&mine=0',
+    'Statement for a period',
+  ],
+  ['/evidence', 'pb-history', '/statement', 'Statement for a period'],
+  [
     '/repositories/acme/return-navigation',
     'pb-repository',
     `/statement?${new URLSearchParams({ repository })}`,
@@ -986,7 +1016,7 @@ test.each([
     '/policies/acme',
     'pb-policies',
     '/statement?org=acme&mine=0',
-    'Export for a period',
+    'Statement for a period',
   ],
 ])(
   'offers the statement for the scope of %s',
@@ -1008,6 +1038,7 @@ test.each([
     const link = new URL(exportHref(view)!, location.origin)
     const expected = new URL(target, location.origin)
     expect(link.pathname).toBe(expected.pathname)
+    expect(link.searchParams.size).toBe(expected.searchParams.size)
     for (const [key, value] of expected.searchParams) {
       expect(link.searchParams.get(key)).toBe(value)
     }

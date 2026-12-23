@@ -210,23 +210,49 @@ test('shows the deployments without the column Evidenced when the verdicts canno
 })
 
 // @verifies REQ-0034, REQ-0067.
-test('answers how many deployments run something unchecked, each number linking to its list', async () => {
+test('answers how many deployments run something unchecked, linking to their list', async () => {
   mockPreview()
   const { root } = await open('/evidence?tab=deployments')
   const entries = current()
   const unchecked = entries.filter((entry) => checkOf(entry) !== 'PASS')
   const verdict = root.querySelector('#verdict')!
   expect(text(verdict)).toBe(
-    `${entries.length} deployments are running. ${unchecked.length} run something whose CI run did not pass or is not recorded.`,
+    `${unchecked.length} deployments run something whose CI run did not pass or is not recorded.`,
   )
-  const [all, open_] = verdict.querySelectorAll('a')
-  expect(all!.getAttribute('href')).toBe('/evidence?tab=deployments&mine=0')
+  const open_ = verdict.querySelector('a')
   expect(open_!.getAttribute('href')).toBe(
     '/evidence?tab=deployments&check=FAIL&check=ERROR&check=none&mine=0',
   )
   open_!.click()
   await vi.waitFor(async () =>
     expect(await rowsOf(root)).toHaveLength(unchecked.length),
+  )
+})
+
+// @verifies REQ-0034.
+test('folds how the list is counted into one closed disclosure at the end', async () => {
+  mockPreview()
+  const { root } = await open('/evidence?tab=deployments')
+  const notes = root.querySelector<HTMLDetailsElement>('#counting')!
+  expect(notes.open).toBe(false)
+  expect(text(notes.querySelector('summary'))).toBe('How is this counted?')
+  expect(text(notes)).toContain('Check is the CI run of the deployed commit')
+  expect(notes.querySelector('a')?.getAttribute('href')).toMatch(
+    /^\/glossary.*#evidenced-in-full$/u,
+  )
+})
+
+// @verifies REQ-0034.
+test('names the authentication only where it is not GitHub OIDC', async () => {
+  mockPreview()
+  const { root } = await open('/evidence?tab=deployments')
+  const table = root.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
+  expect(table.shadowRoot!.textContent).not.toContain('GitHub OIDC')
+  expect(
+    table.shadowRoot!.querySelectorAll('pb-status-pill[status="API key"]'),
+  ).toHaveLength(
+    current().filter(({ auth_method }) => auth_method === 'api_key').length,
   )
 })
 
@@ -238,7 +264,7 @@ test('says in one sentence that every deployment runs a passed commit', async ()
   )
   const { root } = await open('/evidence?tab=deployments')
   expect(text(root.querySelector('#verdict'))).toBe(
-    '1 deployment is running, each with a passed CI run.',
+    'Every deployment runs something whose CI run passed.',
   )
 })
 

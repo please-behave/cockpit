@@ -291,7 +291,7 @@ test('shows linked and unlinked hook runs separately and prefers a reported comm
   )
   expect(cells(unlinked)[2]).toBe('')
   expect(unlinked!.querySelector('pb-commit-link')).toBeNull()
-  expect(pointAndSender(check)).toEqual(['check', 'sender · GitHub OIDC'])
+  expect(pointAndSender(check)).toEqual(['CI', 'sender'])
   expect(check!.querySelector('pb-commit-link')).toHaveProperty(
     'commit',
     commit,
@@ -834,43 +834,57 @@ test.each([
     '',
     range(1, 100),
     3213,
-    '3,213 runs were reported in the last 30 days. Of the newest 100: 50 failed, none could not run.',
+    '3,213 runs in the last 30 days. Newest 100: 50 failed.',
   ],
   [
-    'every run of a filtered repository once all are loaded',
+    'every run that matches other filters than the result once all are loaded',
     '?repository=github.com%2Facme%2Fwidget&reported-by=sender&period=90',
     [summary(1), { ...summary(2), overall: 'ERROR' }, summary(4)],
     3,
-    '3 runs of github.com/acme/widget that match were reported in the last 90 days: 1 failed, 1 could not run.',
+    '3 runs in the last 90 days: 1 failed, 1 could not run.',
   ],
   [
     'the only run, which passed',
-    '?result=PASS',
+    '',
     [summary(2)],
     1,
-    '1 run that matches was reported in the last 30 days: it passed.',
+    '1 run in the last 30 days: passed.',
+  ],
+  [
+    'one selected result, which the filter names already',
+    '?result=FAIL',
+    range(1, 100),
+    3213,
+    '3,213 runs in the last 30 days.',
+  ],
+  [
+    'two selected results',
+    '?result=FAIL&result=ERROR',
+    [summary(1), { ...summary(2), overall: 'ERROR' }],
+    2,
+    '2 runs in the last 30 days: 1 failed, 1 could not run.',
   ],
   [
     'runs that all passed',
     '',
     [summary(2), summary(4)],
     2,
-    '2 runs were reported in the last 30 days: every one passed.',
+    '2 runs in the last 30 days: all passed.',
   ],
   [
     'no run for a filter',
     `?${new URLSearchParams({ rule_source: '', rule_path: '', rule_id: 'local' })}`,
     [],
     0,
-    'No run of the last 30 days matches these filters.',
+    'No run in the last 30 days matches these filters.',
   ],
-  ['no run at all', '', [], 0, 'No run was reported in the last 30 days.'],
+  ['no run at all', '', [], 0, 'No run in the last 30 days.'],
   [
     'the runs of one repository',
     '?repository=github.com%2Facme%2Fwidget',
     [summary(1), summary(2)],
     2,
-    '2 runs of github.com/acme/widget were reported in the last 30 days: 1 failed, none could not run.',
+    '2 runs in the last 30 days: 1 failed.',
   ],
 ] as const)(
   'words the verdict for %s with the number of the ledger',

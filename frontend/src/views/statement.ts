@@ -29,7 +29,7 @@ import '../components/pb-time'
 import { repositoryReferenceStyles } from '../components/repository-reference'
 import { KeyedRead, type ReadState } from '../keyed-read'
 import { counted } from '../line-breaks'
-import { inScope } from '../scope'
+import { inScope, withoutScope } from '../scope'
 import { CockpitView } from './cockpit-view'
 import type { TrendSelection } from './overview-trend'
 import { type Period, periodProblem, todayUtc } from './calendar-period'
@@ -45,6 +45,7 @@ import {
   type StatementScope,
   scopeWords,
   setScope,
+  statementPath,
   statementPeriod,
   statementScope,
   statementSelection,
@@ -399,6 +400,7 @@ export class StatementView extends CockpitView<StatementData> {
             @change=${() => this.toggle('archived')}> Include archived repositories</label>
           <button type="button" @click=${() => window.print()}>Print</button>
           <button type="button" @click=${() => this.export(data, scope)}>Export JSON</button>
+          <a id="other-scope" data-route href=${this.otherScope()}>Choose other repositories</a>
         </div>
         ${problem ? html`<p role="alert">${problem.message}</p>` : nothing}
       </section>
@@ -602,6 +604,14 @@ export class StatementView extends CockpitView<StatementData> {
       params.set('repository', repository)
       dispatchAddressChange(this, `?${params}`)
     }
+  }
+
+  /** The address of this statement without its scope, where the page asks for one. */
+  private otherScope() {
+    const params = new URLSearchParams(withoutScope(window.location.search))
+    params.delete('repository')
+    params.delete('prop')
+    return statementPath(Object.fromEntries(params))
   }
 
   /** Without a scope the page asks for one: a set through the scope control, or one repository. */

@@ -8,12 +8,12 @@ description: >-
   pages of the current deployments (CON-0013), one per target owner, target
   name and canonical subject repository, and the repository overview
   (CON-0014), and applies the scope of REQ-0062 with the scope switch.
-  The verdict opens the tab: "N deployments are running. M run something
-  whose CI run did not pass or is not recorded." When every CI run passed it
-  is one sentence: "N deployments are running, each with a passed CI run."
+  The verdict opens the tab: "M deployments run something whose CI run did not
+  pass or is not recorded." When every CI run passed it says "Every deployment
+  runs something whose CI run passed."
   It counts the deployments of the scope that match the filter bar, before
-  the check preset, and each number links to its list under REQ-0067: N to
-  all of them, M to those whose check is FAIL, ERROR or none.
+  the check preset, and the number links to its list under REQ-0067, those
+  whose check is FAIL, ERROR or none.
   Presets offer All, CI run failed and No CI run recorded with their counts,
   through the parameter check (FAIL, ERROR, PASS or none, which may repeat).
   The shared filter bar of REQ-0036 offers the filters target (owner and
@@ -35,9 +35,10 @@ description: >-
   for a commit-only deployment or an unrecorded release, shown once that
   read, made apart from the deployments, has loaded and left out when it
   fails, Deployed, the relative ledger receipt time with the exact local
-  time in a popup, Reported by, the sender as plain text with its
-  authentication method using the labels and the API key presentation of
-  REQ-0032, and State: "Release recorded", "Commit only" or "Release not
+  time in a popup, Reported by, the sender as plain text, followed by its
+  authentication only when that is not GitHub OIDC, as the API key
+  presentation of REQ-0032 or "authentication not recorded", and State:
+  "Release recorded", "Commit only" or "Release not
   recorded". Deployments whose CI run did not pass or is not recorded come
   first, then by repository and target. Viewers sort by every column under
   REQ-0018 with the order in the address as sort and dir, and group the
@@ -48,7 +49,8 @@ description: >-
   deployments" before the target or repository on one line; on narrow
   screens the count shows "N of M" visually and keeps the unit for assistive
   technology.
-  Below the table a definition line states that Check is the CI run of the
+  One closed disclosure "How is this counted?" ends the tab and states that
+  Check is the CI run of the
   deployed commit, that Evidenced is the verdict of the release a target
   runs where it is the latest release of its repository, and that the list
   holds what runs on each target now. An

@@ -14,7 +14,7 @@ import { reportDateMarkup } from '../components/pb-date'
 import { versionedName } from '../components/pb-rule-set-chip'
 import { shortName } from '../components/pb-short-name'
 import { memberVerificationText } from '../components/value-explanations'
-import { changeKind, nextChange } from '../coming-up'
+import { nextChange } from '../coming-up'
 import { anchorOf, notHeld } from '../glossary'
 import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { unmetText } from '../repository-health'
@@ -76,73 +76,82 @@ function failingRules({ non_passing_members }: CommitRequiredRuleSet) {
   )}.`
 }
 
+/** What the outcome rests on, after its word. */
 function reason(entry: CommitRequiredRuleSet, outcome: CommitOutcome) {
   const { bound, waiver, minimum_version } = entry
   switch (outcome) {
     case 'waived':
-      return waiver ? waiverText(waiver) : nothing
+      return waiver ? html`: ${waiverText(waiver)}` : nothing
     case 'missing':
-      return 'The CI run did not bind it.'
+      return nothing
     case 'outdated':
-      return `The CI run bound version ${bound?.version}; ${counted(minimum_version, 'or later')} was required.`
+      return `: used ${bound?.version}, needed ${counted(minimum_version, 'or newer')}`
     case 'met':
-      return `The CI run bound version ${bound?.version}, and it passed in full.`
+      return `: used ${bound?.version}`
     default:
-      return html`The CI run bound version ${bound?.version}, and it did not pass in full.${failingRules(entry)}`
+      return html`: used ${bound?.version}.${failingRules(entry)}`
   }
 }
 
+const policyColumn: DataTableColumn<DataTableRow> = {
+  label: 'Policy',
+  share: 30,
+  overflow: 'wrap',
+}
 const columns: DataTableColumn<DataTableRow>[] = [
-  { label: 'Rule Set', share: 26, overflow: 'wrap' },
+  { label: 'Rule Set', share: 37, overflow: 'wrap' },
   {
     label: 'Outcome for this commit',
-    share: 44,
+    share: 63,
     overflow: 'wrap',
     holds: 'date',
   },
-  { label: 'Policy', share: 30, overflow: 'wrap' },
 ]
 
-/** A row of the required Rule Sets: the Rule Set, what is said for the commit and the policy. */
-function row(
-  entry: Pick<RequiredRuleSet, 'set' | 'minimum_version' | 'policy'>,
-  outcome: TemplateResult,
-  index: number,
-): DataTableRow {
-  return {
+type Required = Pick<RequiredRuleSet, 'set' | 'minimum_version' | 'policy'>
+
+const policyText = ({ policy }: Required) =>
+  html`${policyRepository(policy)} · ${policyState(policy)}`
+
+const policyKey = ({ policy }: Required) =>
+  JSON.stringify([policy.source, policy.path, policy.ref, policy.commit])
+
+/** The required Rule Sets with what is said of each for the commit; one policy state behind all of them stands once above. */
+function table<Entry extends Required>(
+  sets: readonly Entry[],
+  outcome: (entry: Entry) => TemplateResult,
+) {
+  const [first] = sets
+  const onePolicy =
+    first !== undefined &&
+    sets.every((entry) => policyKey(entry) === policyKey(first))
+  const rows: DataTableRow[] = sets.map((entry, index) => ({
     key: String(index),
     cells: [
       html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${wrappingVersionedMarkup(entry.set.id, entry.minimum_version)}</a>`,
-      outcome,
-      html`${policyRepository(entry.policy)} · ${policyState(entry.policy)}`,
+      outcome(entry),
+      ...(onePolicy ? [] : [policyText(entry)]),
     ],
-  }
+  }))
+  return html`${onePolicy ? html`<p class="policy">Policy: ${policyText(first)}</p>` : nothing}
+    <pb-data-table label="Required on the day" name=${onePolicy ? 'release-requirements' : 'release-requirements-policy'} hide-caption
+      .columns=${onePolicy ? columns : [...columns.map((column) => ({ ...column, share: column.share * 0.7 })), policyColumn]}
+      row-header-column="0" .rows=${rows}></pb-data-table>`
 }
 
-const table = (rows: DataTableRow[]) =>
-  html`<pb-data-table label="Required on the day" name="release-requirements" hide-caption
-    .columns=${columns} row-header-column="0" .rows=${rows}></pb-data-table>`
-
 /** The limit of every verdict: the cockpit states evidence and decides nothing. */
-export const blocksNothing = () =>
-  html`<p class="records muted">The cockpit records what was shown. It blocks nothing: whether the release
-    may ship stays your decision.
+export const evidenceOnly = () =>
+  html`<p class="records muted">Evidence, not an approval.
     <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf(notHeld.heading)}`)}>${notHeld.heading}</a></p>`
 
 /** The table of the Rule Sets required on the release day, as the ledger's verdict lists them. */
 export function requirementTable(
   sets: readonly CommitRequiredRuleSet[],
 ): TemplateResult {
-  return table(
-    sets.map((entry, index) => {
-      const outcome = outcomeOf(entry)
-      return row(
-        entry,
-        html`${outcomeLabels[outcome][0]} <span class="muted">${reason(entry, outcome)}</span>`,
-        index,
-      )
-    }),
-  )
+  return table(sets, (entry) => {
+    const outcome = outcomeOf(entry)
+    return html`${outcomeLabels[outcome][0]}<span class="muted">${reason(entry, outcome)}</span>`
+  })
 }
 
 /**
@@ -150,16 +159,10 @@ export function requirementTable(
  * belongs to the CI run of the repository on that day, so only a waiver is stated.
  */
 function unjudgedTable(sets: readonly DaySet[]) {
-  return table(
-    sets.map((entry, index) =>
-      row(
-        entry,
-        entry.waiver
-          ? html`${outcomeLabels.waived[0]} <span class="muted">${waiverText(entry.waiver)}</span>`
-          : html`Not knowable: no CI run is recorded for this commit`,
-        index,
-      ),
-    ),
+  return table(sets, ({ waiver }) =>
+    waiver
+      ? html`${outcomeLabels.waived[0]}<span class="muted">: ${waiverText(waiver)}</span>`
+      : html`Not knowable`,
   )
 }
 
@@ -195,19 +198,13 @@ export function upcoming(entry: RepositoryOverviewEntry | undefined) {
   if (!(entry && change)) {
     return nothing
   }
-  const kind = changeKind({
-    requirementStarts: !change.waiverEnds,
-    waiverEnds: change.waiverEnds,
-  }).toLowerCase()
   const [first, ...more] = change.unmet
-  const name = shortName(entry.repository)
-  return html`<p class="next">Next: ${kind} ${reportDateMarkup(change.date)}.
+  return html`<p class="next">${change.waiverEnds ? 'Waiver ends' : 'Next requirement'} ${reportDateMarkup(change.date)}:
     ${
       change.ready || !first
-        ? html`${name} is ready for it.`
-        : html`${name} is not ready: ${unmetText(first, more.length)}.`
-    }
-    Readiness is judged on the latest CI run of the repository, not on this release.</p>`
+        ? 'repository ready.'
+        : `repository not ready (${unmetText(first, more.length)}).`
+    }</p>`
 }
 
 /** The Rule Sets the CI run bound that the verdict does not list as required. */
@@ -223,15 +220,15 @@ export function unrequired(
 const setName = (set: BoundSet) =>
   versionedName(set.name || set.id, set.version)
 
-/** The Rule Sets the CI run bound without a requirement, each with whether it passed in full. */
+/** The Rule Sets the CI run used without a requirement, each with whether it passed in full, or that there is none. */
 export function unrequiredList(sets: BoundSet[]): TemplateResult {
   return sets.length > 0
-    ? html`<ul class="unrequired">${sets.map(
+    ? html`<h3>Used without being required</h3><ul class="unrequired">${sets.map(
         (set) =>
           html`<li><a data-route href=${scoped(ruleSetPath(set, set.version))}>${setName(set)}</a> ·
             ${set.complete ? 'Passed in full' : 'Not passed in full'}</li>`,
       )}</ul>`
-    : html`<p>The CI run bound no Rule Set beyond the required ones.</p>`
+    : html`<p>No Rule Set was used without being required.</p>`
 }
 
 const setKey = ({ set, minimum_version }: DaySet) =>
@@ -242,12 +239,12 @@ const listed = (sets: DaySet[]) =>
     .map((entry) => versionedName(entry.set.id, entry.minimum_version))
     .join(', ')
 
-/** What was required for one release and not for the other, by Rule Set and the version needed. */
+/** What was required for one release and not for the other, by Rule Set and the version needed; undefined when both had the same. */
 export function comparison(
   current: PointInTimeReport,
   previous: PointInTimeReport,
   names: { release: string; previous: string },
-): TemplateResult {
+): TemplateResult | undefined {
   const now = requiredOn(current)
   const then = requiredOn(previous)
   const added = now.filter(
@@ -257,7 +254,7 @@ export function comparison(
     (entry) => !now.some((other) => setKey(other) === setKey(entry)),
   )
   if (added.length === 0 && removed.length === 0) {
-    return html`<p>The same Rule Sets were required for ${names.previous}.</p>`
+    return undefined
   }
   return html`${
     added.length > 0

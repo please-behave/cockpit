@@ -31,13 +31,13 @@ import '../components/pb-scope-switch'
 import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import type { Preset } from '../components/pb-presets'
 import { repositoryReference } from '../components/repository-reference'
-import { anchorOf } from '../glossary'
 import { formatValue } from '../charts'
 import { counted } from '../line-breaks'
 import { type PeriodDays, defaultPeriod, periodOf } from '../period'
 import {
   attestationCommit,
-  reportedExecutionPoint,
+  checkpointName,
+  reportedCheckpoints,
   reportedSender,
 } from '../reported-attestation'
 import {
@@ -50,9 +50,9 @@ import {
 } from '../scope'
 import '../components/pb-status-pill'
 import { CockpitView } from './cockpit-view'
+import { statementLink } from './evidence-page'
 import { evidencePath, runPath } from './evidence-address'
 import { periodQuery, trendSelection } from './overview-trend'
-import { routePatterns } from './router'
 import { senderCell } from './sender'
 
 const pageSize = 100
@@ -66,10 +66,10 @@ const columns: DataTableColumn[] = [
     holds: 'repository',
   },
   { label: 'Commit', share: 10, holds: 'identifier' },
-  { label: 'Checkpoint', share: 15, filterKey: 'checkpoint' },
-  { label: 'Variant', share: 15, filterKey: 'variant' },
+  { label: 'Checkpoint', share: 13, filterKey: 'checkpoint' },
+  { label: 'Variant', share: 9, filterKey: 'variant' },
   { label: 'Result', share: 10, holds: 'status', filterKey: 'result' },
-  { label: 'Reported by', share: 15, filterKey: 'reported-by' },
+  { label: 'Reported by', share: 23, filterKey: 'reported-by' },
 ]
 
 /** The words of a run's result and of a rule's result in counts and filters. */
@@ -116,47 +116,52 @@ function ruleFilter(search: string): RuleRunFilter | undefined {
   return filter
 }
 
-/** What the newest loaded rows say: how many failed and could not run. */
+/** How the loaded runs ended, naming only what occurred. */
 function outcomes(runs: readonly Pick<Summary, 'overall'>[]) {
   const failed = runs.filter(({ overall }) => overall === 'FAIL').length
   const errors = runs.filter(({ overall }) => overall === 'ERROR').length
-  if (failed + errors === 0) {
-    return runs.length === 1 ? 'it passed' : 'every one passed'
+  const parts = [
+    ...(failed > 0 ? [`${failed}\u00a0failed`] : []),
+    ...(errors > 0 ? [`${errors}\u00a0could not run`] : []),
+  ]
+  if (parts.length > 0) {
+    return parts.join(', ')
   }
-  return `${failed || 'none'}\u00a0failed, ${errors || 'none'}\u00a0could not run`
+  return runs.length === 1 ? 'passed' : 'all passed'
 }
 
-/** The sentence that answers the list: the ledger's number of the period and what the loaded rows add. */
+/**
+ * The ledger's number of runs of the period and how the loaded ones ended, unless the filter on one
+ * result says so already.
+ */
 function runsVerdict({
   runs,
   total,
   days,
   ended,
   filtered,
-  repository,
+  oneResult,
 }: {
   runs: readonly Pick<Summary, 'overall'>[]
   total: number
   days: PeriodDays
   ended: boolean
   filtered: boolean
-  repository: string | undefined
+  oneResult: boolean
 }) {
   const period = `in the last ${counted(days, 'days')}`
-  const of = repository ? ` of ${repository}` : ''
   if (total === 0 && runs.length === 0) {
     return filtered
-      ? `No run${of} of the last ${counted(days, 'days')} matches these filters.`
-      : `No run${of} was reported ${period}.`
+      ? `No run ${period} matches these filters.`
+      : `No run ${period}.`
   }
-  const matching = total === 1 ? ' that matches' : ' that match'
-  const match = filtered ? matching : ''
-  const count = counted(formatValue(total), total === 1 ? 'run' : 'runs')
-  const reported = `${count}${of}${match} ${total === 1 ? 'was' : 'were'} reported ${period}`
-  if (!ended) {
-    return `${reported}. Of the newest ${runs.length}: ${outcomes(runs)}.`
+  const count = `${counted(formatValue(total), total === 1 ? 'run' : 'runs')} ${period}`
+  if (oneResult) {
+    return `${count}.`
   }
-  return `${reported}: ${outcomes(runs)}.`
+  return ended
+    ? `${count}: ${outcomes(runs)}.`
+    : `${count}. Newest ${runs.length}: ${outcomes(runs)}.`
 }
 // The ledger accepts at most 10 values per repeatable filter and 256 characters per value.
 const repeatLimit = 10
@@ -179,6 +184,7 @@ function historyFilters(loaded: readonly Summary[]): FilterField[] {
       values: sorted(
         loaded.flatMap(({ execution_points }) => execution_points),
       ),
+      label: checkpointName,
       max: repeatLimit,
     },
     {
@@ -268,12 +274,6 @@ interface RunsRead {
   total: number | undefined
   /** The hosts of an organization whose runs are kept per host. */
   hosts?: readonly string[] | undefined
-}
-
-function withoutRepository(search: string) {
-  const params = new URLSearchParams(search)
-  params.delete('repository')
-  return `?${params}`
 }
 
 /** The presets of the list: one result each, every other filter kept; the ledger gives no number per result, so they show none. */
@@ -526,10 +526,6 @@ export class HistoryView extends CockpitView<RunsRead> {
   protected override content(read?: RunsRead) {
     this.fields = historyFilters(this.loaded)
     const search = this.search ?? ''
-    const [repository] = filterValues(
-      readFilters(search, requestFields).chips,
-      'repository',
-    )
     const current = read?.key === this.listKey() ? read : undefined
     return html`
       ${current ? this.hostLinks(current) : nothing}
@@ -541,23 +537,18 @@ export class HistoryView extends CockpitView<RunsRead> {
               total: current.total,
               days: current.days,
               ended: this.ended,
-              filtered: isFiltered(withoutRepository(search)),
-              repository,
+              filtered: isFiltered(search),
+              oneResult: new Set(requestFilters(search).overall).size === 1,
             })}</p>`
       }
       <div class="choices">
         <pb-presets label="Runs by result" .items=${presetItems(search)}></pb-presets>
+        ${statementLink()}
       </div>
       ${ruleChip(search, this)}
       <pb-filter-bar label="Search and filter runs" .fields=${this.fields}
         .search=${search}></pb-filter-bar>
       ${read === undefined ? nothing : this.history(read)}
-      <p class="muted">A <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf('Run')}`)}>run</a>
-        is one reported execution of the rules for one commit at one checkpoint.
-        Could not run counts the runs that ended in an error, which are not
-        violations. The list stays newest first and loads older runs as you
-        scroll; the first number counts every run of the period and the others
-        the runs loaded.</p>
     `
   }
 
@@ -738,7 +729,10 @@ export class HistoryView extends CockpitView<RunsRead> {
             value: summary.overall,
             label: resultLabel(summary.overall),
           },
-          checkpoint: summary.execution_points.map((value) => ({ value })),
+          checkpoint: summary.execution_points.map((value) => ({
+            value,
+            label: checkpointName(value),
+          })),
           'reported-by': { value: summary.sender },
           variant: summary.context ? { value: summary.context } : [],
         },
@@ -749,7 +743,7 @@ export class HistoryView extends CockpitView<RunsRead> {
           commit
             ? html`<pb-commit-link .repository=${summary.repository} .commit=${commit}></pb-commit-link>`
             : '',
-          reportedExecutionPoint(summary),
+          reportedCheckpoints(summary),
           summary.context ?? '',
           html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
           senderCell(reportedSender(summary), summary.auth_method),

@@ -5,8 +5,7 @@ description: >-
   The tab Runs of the Evidence page (REQ-0077) lists every run, the record the
   ledger calls an attestation, one row per run, loaded through CON-0003 and
   shown newest first as the ledger returns them. The list is filtered, never
-  sorted. It answers in the order Where, Verdict, presets, filters, list and
-  definition line.
+  sorted. It answers in the order Where, Verdict, presets, filters and list.
 
   Scope and period: the tab shows the control of REQ-0062 and, beside it, the
   period control of REQ-0072 above the verdict. The period narrows the rows and
@@ -24,13 +23,15 @@ description: >-
   Verdict: the ledger pages the list and reports the number of runs that match
   the scope, the period and the filters (ledger:CON-0055), so the sentence of
   REQ-0067 leads with that number and says what the loaded runs add:
-  "3,213 runs were reported in the last 30 days. Of the newest 100: 7 failed,
-  2 could not run." while older runs remain, "12 runs were reported in the last
-  30 days: 1 failed, none could not run." or "...: every one passed." (for one
-  run "it passed") once the last page has loaded, "No run was reported in the
-  last 30 days." without runs and "No run of the last 30 days matches these
-  filters." for filters without matches. "of <repository>" names the repository
-  filter and "that match" any other filter. The sentence never states a number
+  "3,213 runs in the last 30 days. Newest 100: 7 failed, 2 could not run."
+  while older runs remain, "12 runs in the last 30 days: 1 failed." or "...:
+  all passed." (for one run "passed") once the last page has loaded, naming
+  only what occurred, "No run in the last 30 days." without runs and "No run
+  of the last 30 days matches these
+  filters." for filters without matches. With a filter on exactly one result
+  the sentence is the number alone, as "31 runs in the last 30 days.", because
+  the filter names the result; other filters stand in the filter bar and are
+  not repeated. The sentence never states a number
   the ledger did not return and the page computes no total; its numbers are
   plain text.
 
@@ -63,12 +64,13 @@ description: >-
   REQ-0033. The commit cell shows the first seven characters of the reported
   commit, or else of the ledger's linked commit from CON-0003, following the
   commit link form of DEC-0011, and is empty when neither is available.
-  Checkpoint shows the one reported execution point. Variant shows the
+  Checkpoint shows the one reported checkpoint, with CI for the ledger's
+  "check" and "No checkpoint" without one. Variant shows the
   reported context as one escaped plain-text value and stays empty when none
   was reported. Result is the status of REQ-0016. "Reported by" shows one
   escaped plain-text value, "<sender>/<agent>" when an agent was reported and
-  the sender alone otherwise, with the authentication of the run as the
-  release and deployment lists show it (REQ-0034), or "authentication not
+  the sender alone otherwise, followed by "API key" for a run that was not
+  authenticated by GitHub OIDC (REQ-0034), or "authentication not
   recorded" in muted text for a run stored before the ledger recorded it. The repository, checkpoint, variant, result and
   reported by cells offer the filter button; a cell without a variant offers
   none. The list includes runs of every checkpoint, such as the Git-hook
@@ -83,11 +85,7 @@ description: >-
   the table and its scroll region for assistive technology. More runs load
   by REQ-0022.
 
-  The definition line of REQ-0069 says what a run is, with a link to the
-  glossary, that Could not run counts runs that ended in an error and are not
-  violations, that the list loads older runs as the viewer scrolls and that the
-  first number of the verdict counts every run of the period and the others the
-  runs loaded.
+
 
   Links into the tab state the period they mean: the rule page of REQ-0076
   passes its own period and "All runs" of REQ-0033 passes

@@ -14,10 +14,7 @@ import { routePatterns } from './router'
 
 type ClassDefinition = PolicyRegistration['document']['classes'][string]
 
-export function definitionText(definition: ClassDefinition | undefined) {
-  if (!definition) {
-    return 'Not available: the registered policy could not be read'
-  }
+export function definitionText(definition: ClassDefinition) {
   switch (definition.type) {
     case 'all':
       return 'Every repository of the organization except forks'
@@ -30,43 +27,44 @@ export function definitionText(definition: ClassDefinition | undefined) {
   }
 }
 
-export const classTypes: Record<PolicyClass['type'], string> = {
+/** What the summary says of a class whose policy could not be read. */
+const classTypes: Record<PolicyClass['type'], string> = {
   all: 'All repositories',
   attribute: 'Property',
   repositories: 'Repository list',
 }
 
-const classColumns: DataTableColumn[] = [
+const classColumns = (noted: boolean): DataTableColumn[] => [
   { label: 'Class', share: 16, overflow: 'wrap' },
-  { label: 'Type', share: 16, overflow: 'wrap' },
   { label: 'Definition', share: 30, overflow: 'wrap' },
   { label: 'Repositories', share: 14, holds: 'number' },
-  { label: 'Note', share: 24, overflow: 'wrap' },
+  ...(noted ? [{ label: 'Note', share: 24, overflow: 'wrap' as const }] : []),
 ]
 
-function classNote({ type, members, unknown = 0 }: PolicyClass) {
-  const notes = [
-    ...(members === 0 ? ['Empty: no repository belongs to it'] : []),
-    ...(type === 'attribute' && unknown > 0
-      ? [
-          `Properties unknown for ${counted(unknown, unknown === 1 ? 'repository' : 'repositories')}`,
-        ]
-      : []),
-  ]
-  return notes.join('. ')
+/** Why the number of repositories of a class can be too low. */
+function classNote({ type, unknown = 0 }: PolicyClass) {
+  return type === 'attribute' && unknown > 0
+    ? `Properties unknown for ${counted(unknown, unknown === 1 ? 'repository' : 'repositories')}`
+    : ''
 }
 
 function classRow(
   organization: string,
   policy: PolicyCompliance,
   definitions: PolicyRegistration['document']['classes'] | undefined,
+  noted: boolean,
 ) {
+  const definitionOf = (entry: PolicyClass) => {
+    const definition = definitions?.[entry.id]
+    return definition
+      ? definitionText(definition)
+      : `${classTypes[entry.type]}; the registered policy could not be read`
+  }
   return (entry: PolicyClass) => ({
     key: entry.id,
     cells: [
       entry.id,
-      classTypes[entry.type],
-      definitionText(definitions?.[entry.id]),
+      definitionOf(entry),
       entry.members > 0
         ? html`<a data-route href=${scoped(
             `${routePatterns.repositories}?${new URLSearchParams({
@@ -75,8 +73,8 @@ function classRow(
             })}`,
           )}>${entry.members}</a>`
         : '0',
-      classNote(entry),
-    ] as const,
+      ...(noted ? [classNote(entry)] : []),
+    ],
   })
 }
 
@@ -86,25 +84,24 @@ export function classesSection(
   policies: readonly PolicyCompliance[],
   registrations: readonly PolicyRegistration[] | undefined,
 ) {
-  return policies.map(
-    (
-      policy,
-      index,
-    ) => html`<section class="policy" aria-labelledby=${`policy-${index}`}>
+  return policies.map((policy, index) => {
+    const noted = policy.classes.some((entry) => classNote(entry) !== '')
+    return html`<section class="policy" aria-labelledby=${`policy-${index}`}>
       <h4 id=${`policy-${index}`}>${sourceLink(policy)} · ${policyState(policy)}</h4>
       ${
         policy.classes.length > 0
           ? html`<pb-data-table label="Classes" hide-caption name="policy-classes"
-            .columns=${classColumns} .rows=${policy.classes.map(
-              classRow(
-                organization,
-                policy,
-                registrationOf(policy, registrations)?.document.classes,
-              ),
-            )}
+              .columns=${classColumns(noted)} .rows=${policy.classes.map(
+                classRow(
+                  organization,
+                  policy,
+                  registrationOf(policy, registrations)?.document.classes,
+                  noted,
+                ),
+              )}
             row-header-column="0"></pb-data-table>`
           : html`<p>This policy defines no class.</p>`
       }
-    </section>`,
-  )
+    </section>`
+  })
 }

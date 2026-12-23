@@ -21,11 +21,14 @@ import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-external-link'
 import '../components/pb-fact-strip'
 import '../components/pb-next-steps'
+import { countingNotes, glossaryLink } from '../components/counting-notes'
 import { shortName } from '../components/pb-short-name'
 import '../components/pb-status-pill'
 import '../components/pb-time'
 import { repositoryReferenceStyles } from '../components/repository-reference'
+import { reportedCheckpoints } from '../reported-attestation'
 import { scoped } from '../scope'
+import { disclosureStyles } from '../styles/controls'
 import { counted as unbroken } from '../line-breaks'
 import { ruleLabel } from './attestation-results'
 import { CockpitView } from './cockpit-view'
@@ -33,8 +36,8 @@ import { runPath } from './evidence-address'
 import { repositoryCrumbs, targetNames } from './evidence-page'
 import { optional } from './optional-read'
 import {
-  blocksNothing,
   comparison,
+  evidenceOnly,
   requirementTable,
   unjudged,
   unrequired,
@@ -144,10 +147,12 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     repositoryReferenceStyles,
     CockpitView.styles as CSSResult,
     trustLineStyles,
+    disclosureStyles,
     css`
       @layer components {
         :host { overflow-wrap: anywhere; }
-        .definition, .records { margin-block: var(--space-2) 0; }
+        .records { margin-block: var(--space-2) 0; }
+        pb-fact-strip { margin-block-start: var(--space-3); }
         pb-next-steps { margin-block: var(--space-3); }
       }
     `,
@@ -247,9 +252,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     const { release } = data
     return html`
       <p id="verdict" class="verdict">${verdict(data)}</p>
-      <p class="definition muted">A requirement that started later on ${reportDateMarkup(data.day)}
-        counts as required, and “verified” is judged against the rules as they are registered today.</p>
-      ${blocksNothing()}
+      ${evidenceOnly()}
       ${trustLine({
         sender: release.sender,
         authMethod: release.auth_method,
@@ -259,6 +262,11 @@ export class ReleaseView extends CockpitView<ReleaseData> {
       ${this.required(data)}
       ${this.against(data)}
       ${this.evidence(data)}
+      ${countingNotes([
+        html`A requirement that started later on the day of the release counts as required, and
+          ${glossaryLink('Verified', '“verified”')} is judged against the rules as they are registered today.`,
+        html`The next requirement or waiver end is judged on the latest CI run of the repository, not on this release.`,
+      ])}
     `
   }
 
@@ -296,7 +304,8 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     return html`<br><pb-external-link .href=${href} .text=${label} .description=${label}></pb-external-link>`
   }
 
-  private facts({ release, running, previous }: Release) {
+  private facts(data: Release) {
+    const { release, running, previous } = data
     const targets = running?.filter(
       ({ commit, version }) =>
         commit === release.commit && version === release.version,
@@ -320,7 +329,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
       {
         term: 'Previous release',
         description: previous
-          ? html`<a data-route href=${scoped(releasePath(release.repository, previous.version))}>${previous.version}</a>${this.compareLink(release, previous)}`
+          ? html`<a data-route href=${scoped(releasePath(release.repository, previous.version))}>${previous.version}</a>${this.sameRequirements(data)}${this.compareLink(release, previous)}`
           : html`<span class="muted">None recorded</span>`,
       },
     ]}></pb-fact-strip>`
@@ -341,29 +350,43 @@ export class ReleaseView extends CockpitView<ReleaseData> {
       ${body}
       ${
         sets && release.evidence
-          ? html`<h3>Used without being required</h3>${unrequiredList(unrequired(sets, release.evidence))}`
+          ? unrequiredList(unrequired(sets, release.evidence))
           : nothing
       }
       ${upcoming(entry)}
     </section>`
   }
 
-  private against({ release, report, previous, previousReport }: Release) {
-    let body: TemplateResult
-    if (!previous) {
-      body = html`<p>No earlier release of ${shortName(release.repository)} is recorded.</p>`
-    } else if (report?.history && previousReport?.history) {
-      body = comparison(report, previousReport, {
-        release: release.version,
-        previous: previous.version,
-      })
-    } else {
-      body = html`<p>What was required for ${previous.version} is not recorded.</p>`
+  /** What was required for this release and not for the previous one, or the other way round. */
+  private requirementChanges({
+    release,
+    report,
+    previous,
+    previousReport,
+  }: Release) {
+    return previous && report?.history && previousReport?.history
+      ? comparison(report, previousReport, {
+          release: release.version,
+          previous: previous.version,
+        })
+      : undefined
+  }
+
+  private sameRequirements(data: Release) {
+    if (!(data.report?.history && data.previousReport?.history)) {
+      return ', its requirements are not recorded'
     }
-    return html`<section aria-labelledby="previous">
-      <h2 id="previous">Against the previous release</h2>
-      ${body}
-    </section>`
+    return this.requirementChanges(data) ? nothing : ', same requirements'
+  }
+
+  private against(data: Release) {
+    const changes = this.requirementChanges(data)
+    return changes === undefined
+      ? nothing
+      : html`<section aria-labelledby="previous">
+          <h2 id="previous">Against the previous release</h2>
+          ${changes}
+        </section>`
   }
 
   private evidence(data: Release) {
@@ -374,35 +397,37 @@ export class ReleaseView extends CockpitView<ReleaseData> {
       body = html`<p>The runs of this commit could not be read.</p>`
     } else if (runs.length > 0) {
       body = html`<ul class="runs">${runs.map(
-        (
-          run,
-        ) => html`<li>${run.execution_points.join(', ') || 'no checkpoint'} ·
+        (run) => html`<li>${reportedCheckpoints(run)} ·
           <pb-time .href=${runPath(run.id)} .value=${run.received_at}></pb-time>
-          <pb-status-pill .status=${run.overall}></pb-status-pill></li>`,
+          <pb-status-pill .status=${run.overall}></pb-status-pill>${run === ci ? ` · ${this.kinds(run)}` : nothing}</li>`,
       )}</ul>`
     }
     return html`<section aria-labelledby="evidence">
       <h2 id="evidence">Evidence</h2>
       ${release.evidence ? nothing : withoutCiRun()}
       ${body}
-      ${ci ? this.ciRun(ci) : unreadEvidence(release, runs)}
+      ${ci ? this.unverified(ci) : unreadEvidence(release, runs)}
       <p><a data-route href=${scoped(commitPath(release.repository, release.commit))}>Every run and result of commit ${release.commit.slice(0, 7)}</a></p>
     </section>`
   }
 
-  private ciRun(run: CommitAttestation) {
+  /** How many results of the CI run come from checks and how many from AI reviews. */
+  private kinds(run: CommitAttestation) {
     const reviews = run.results.filter(({ kind }) => kind === 'review').length
     const checks = run.results.length - reviews
-    const unverified = run.results.filter(
+    return [
+      counted(checks, 'check', 'checks'),
+      counted(reviews, 'AI review', 'AI reviews'),
+    ].join(', ')
+  }
+
+  private unverified(run: CommitAttestation) {
+    const results = run.results.filter(
       ({ verification }) => verification.status === 'unverified',
     )
-    return html`<p>The CI run that evidences the release holds ${counted(checks, 'deterministic check', 'deterministic checks')}
-      and ${counted(reviews, 'review', 'reviews')} judged by a model.
-      ${
-        unverified.length > 0
-          ? `Unverified: ${unverified.map(ruleLabel).join(', ')}.`
-          : 'Every result of it is verified.'
-      }</p>${unverifiedAdvice(unverified)}`
+    return results.length > 0
+      ? html`<p>Unverified: ${results.map(ruleLabel).join(', ')}.</p>${unverifiedAdvice(results)}`
+      : nothing
   }
 }
 

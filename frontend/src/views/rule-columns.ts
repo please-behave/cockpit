@@ -1,5 +1,6 @@
 import { html } from 'lit'
 import type { RegisteredRule } from '../api/client'
+import { kindName } from '../components/pb-badge'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import { wrappingVersionedMarkup } from '../line-breaks'
 import { compareVersions } from '../version-order'
@@ -54,7 +55,7 @@ export function localRuleRow(rule: RegisteredRule): LocalRuleRow {
     shown: rule,
     cells: [
       ruleLink(rule, href),
-      html`<pb-badge tone=${rule.kind}>${rule.kind}</pb-badge>`,
+      html`<pb-badge tone=${rule.kind}>${kindName(rule.kind)}</pb-badge>`,
       rule.description ?? '',
     ],
   }

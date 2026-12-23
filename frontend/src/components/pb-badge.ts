@@ -7,6 +7,11 @@ export function kindTone(kind: string): BadgeTone | undefined {
   return kind === 'check' || kind === 'review' ? kind : undefined
 }
 
+/** The name of a rule kind: whether its results come from a command or from an AI reviewer. */
+export function kindName(kind: string) {
+  return kind === 'review' ? 'AI review' : kind
+}
+
 /** Color only reinforces the label, which always names what the badge says. */
 export class Badge extends LitElement {
   static override properties = { tone: { reflect: true } }

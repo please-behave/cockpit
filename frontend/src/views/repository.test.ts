@@ -902,7 +902,7 @@ test.each([
     `To fix: 4 of 5 requirements are not met, the oldest at least since ${collapsedDateIn(-106)}.`,
   ],
   ['gadget', 'To fix: The latest CI run ended with an error.'],
-  ['no-records', 'Not checked: Never set up: no CI run was reported.'],
+  ['no-records', 'Not checked: Never set up.'],
   ['stale-sync', 'Not checked: The repository list is out of date.'],
   [
     'never-synced',

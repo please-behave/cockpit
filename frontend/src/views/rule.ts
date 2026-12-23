@@ -19,6 +19,7 @@ import {
 import { getRuleUsage, type RuleUsage } from '../api/rule-usage'
 import { ruleSourceLinks } from '../commit-link'
 import { dispatchAddressChange } from '../components/filter-state'
+import { countingNotes, glossaryLink } from '../components/counting-notes'
 import '../components/pb-badge'
 import '../components/pb-breadcrumb'
 import '../components/pb-commit-link'
@@ -38,6 +39,7 @@ import {
 } from '../components/value-explanations'
 import { KeyedRead } from '../keyed-read'
 import { defaultPeriod, type PeriodDays, periodOf } from '../period'
+import { disclosureStyles } from '../styles/controls'
 import { newestVersion } from '../version-order'
 import { CockpitView } from './cockpit-view'
 import { knowledgeDocument, knowledgeStyles } from './knowledge'
@@ -145,23 +147,19 @@ function manifestEntries(manifest: FileManifest | undefined) {
 function registeredFiles(version: RegisteredVersion) {
   const { definition, files, shared_files } = version
   if (!(definition || files || shared_files)) {
-    return html`<p>This version's registration predates file coverage.</p>`
+    return nothing
   }
-  return html`<p class="muted">A result of this version is verified when the
-      files that ran match the registered rule.</p>
-    ${knowledgeDocument(
-      [
-        {
-          label: 'Definition',
-          paragraph: definition
-            ? JSON.stringify(definition, null, 2)
-            : undefined,
-        },
-        { label: 'Files', items: manifestEntries(files) },
-        { label: 'Shared files', items: manifestEntries(shared_files) },
-      ],
-      'Registered files',
-    )}`
+  return html`${knowledgeDocument(
+    [
+      {
+        label: 'Definition',
+        paragraph: definition ? JSON.stringify(definition, null, 2) : undefined,
+      },
+      { label: 'Files', items: manifestEntries(files) },
+      { label: 'Shared files', items: manifestEntries(shared_files) },
+    ],
+    'Registered files',
+  )}`
 }
 
 function provenance(version: RegisteredVersion): Fact[] {
@@ -281,6 +279,7 @@ export class RuleView extends CockpitView<RuleDetail> {
   }
   static override styles = [
     CockpitView.styles as CSSResult,
+    disclosureStyles,
     versionSelectorStyles,
     knowledgeStyles,
     css`
@@ -545,6 +544,13 @@ export class RuleView extends CockpitView<RuleDetail> {
         ${versionSelector(this, versions, selected)}
         ${this.version(selected, requested, selected === latest)}
       </section>
+      ${countingNotes([
+        html`${glossaryLink('Failed')} and ${glossaryLink('Could not run')} are counted apart, ${glossaryLink('Rate')} is
+          Failed per run, and ${glossaryLink('Last problem')} is the newest day with either.`,
+        html`${glossaryLink('Local reruns')} count further local runs of a commit after one that did not pass.`,
+        html`A result is ${glossaryLink('Verified', 'verified')} when the files that ran match the registered files of its
+          version.`,
+      ])}
     `
   }
 

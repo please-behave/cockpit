@@ -12,7 +12,7 @@ import { shortName } from '../components/pb-short-name'
 import '../components/pb-rule-set-summary'
 import '../components/pb-tooltip'
 import { releasePath } from './evidence-address'
-import { compareAuthMethods, unusualSenderCell } from './sender'
+import { compareAuthMethods, senderCell } from './sender'
 import { scoped } from '../scope'
 
 const statuses = [
@@ -158,7 +158,7 @@ function deploymentRow(entry: Deployment): DeploymentRow {
     cells: [
       targetCell(entry.target),
       html`<pb-status-pill .status=${evidenceStatus(entry)}></pb-status-pill>`,
-      unusualSenderCell(entry.sender, entry.auth_method),
+      senderCell(entry.sender, entry.auth_method),
       deploymentReference(entry),
       html`<pb-relative-time .value=${entry.received_at}></pb-relative-time>`,
       html`<pb-rule-set-summary .sets=${entry.evidence?.completed_rule_sets ?? []}></pb-rule-set-summary>`,

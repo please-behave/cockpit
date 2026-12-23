@@ -319,7 +319,7 @@ test('opens a registered rule and shows the newest version and switches to an ol
       badge.getAttribute('tone'),
     ]),
   ).toEqual([
-    ['review · judged by a model', 'review'],
+    ['AI review', 'review'],
     ['Non-blocking', 'neutral'],
   ])
   expect(
@@ -695,16 +695,15 @@ test('shows the registered definition and both file manifests as escaped plain t
 })
 
 // @verifies REQ-0076.
-test('says that a version registered under v1 predates file coverage', async () => {
+test('shows no registered files for a version registered before they were recorded', async () => {
   vi.stubGlobal('fetch', ruleLedger([history[0]]))
   const app = open(`/rules/detail?${new URLSearchParams(identity)}`)
   await app.updateComplete
   const root = app.shadowRoot!.querySelector<RuleView>('pb-rule')!.shadowRoot!
   await vi.waitFor(() =>
-    expect(root.querySelector('article')?.textContent).toContain(
-      "This version's registration predates file coverage.",
-    ),
+    expect(root.querySelector('article')?.textContent).toContain('Used in'),
   )
+  expect(root.querySelector('article h3')).toBeNull()
 })
 
 type Day = { runs: number; failures: number; errors?: number }
@@ -883,7 +882,7 @@ test('states the verdict and the effectiveness per checkpoint of the shown versi
     root
       .querySelector('#checkpoints-without-runs')
       ?.textContent?.replace(/\s+/gu, ' '),
-  ).toBe(`No runs at ${markup} in this period.`)
+  ).toBe(`No runs at ${markup}.`)
   expect(root.querySelector('b, img, [onerror]')).toBeNull()
   const chart = root.querySelector<
     HTMLElement & { series: { key: string; values: number[] }[] }
@@ -898,10 +897,8 @@ test('states the verdict and the effectiveness per checkpoint of the shown versi
   const effectiveness = root
     .querySelector('section[aria-labelledby="effectiveness"]')!
     .textContent!.replace(/\s+/gu, ' ')
-  expect(effectiveness).toContain('History starts')
-  expect(effectiveness).toContain(
-    'After a local run that did not pass, it did not pass 5 times more on 2 commits in local reruns.',
-  )
+  expect(effectiveness).not.toContain('History starts')
+  expect(effectiveness).toContain('5 local reruns did not pass, on 2 commits.')
   const reads = fetch.mock.calls
     .map(([path]) => path)
     .filter((path) => path.startsWith('/v1/reports/'))
@@ -1181,6 +1178,19 @@ test('shows where the version fails per repository with its latest failing run',
 })
 
 // @verifies REQ-0076.
+test('says where the history starts when that is inside the period', async () => {
+  const start = new Date(Date.now() - 5 * 86_400_000).toISOString()
+  const { root } = await openRule(history, {
+    ...failing,
+    ranked: { ...failing.ranked, recorded_since: start.slice(0, 10) },
+  })
+  await rowsOf(root, 'rule-checkpoints')
+  expect(
+    root.querySelector('section[aria-labelledby="effectiveness"]')!.textContent,
+  ).toContain('History starts')
+})
+
+// @verifies REQ-0076.
 test('dates the newest result that failed or could not run, as the ledger does, and names the column so', async () => {
   const { root } = await openRule(history, {
     points: { 'pre-push': [{ runs: 2, failures: 1, errors: 1 }] },
@@ -1196,7 +1206,7 @@ test('dates the newest result that failed or could not run, as the ledger does, 
       `pb-data-table[name="${name}"]`,
     )!
     const column = table.columns.findIndex(({ key }) => key === 'last-failed')
-    expect(table.columns[column]?.label).toBe('Last failed or could not run')
+    expect(table.columns[column]?.label).toBe('Last problem')
     const row = [...table.shadowRoot!.querySelectorAll('tbody tr')].find(
       (candidate) =>
         candidate.querySelector('pb-date') !== null ||
@@ -1214,7 +1224,9 @@ test('says how many repositories are shown when the ledger names fewer than fail
     failures: { ...failingPlaces, total: 120 },
   })
   await rowsOf(root, 'rule-repositories')
-  expect(whereOf(root)).toContain('Shown are 2 of 120 repositories.')
+  expect(whereOf(root)).toContain(
+    'Shown are 2 of 120 repositories, those with the most failures first.',
+  )
 })
 
 // @verifies REQ-0076.

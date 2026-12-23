@@ -28,7 +28,7 @@ import {
   repositoryReferenceStyles,
 } from '../components/repository-reference'
 import { counted } from '../line-breaks'
-import { reportedExecutionPoint, reportedSender } from '../reported-attestation'
+import { reportedCheckpoints, reportedSender } from '../reported-attestation'
 import { scoped } from '../scope'
 import { CockpitView } from './cockpit-view'
 import { matrixColumns, matrixRows } from './commit-matrix'
@@ -38,6 +38,7 @@ import { releasedToday } from './commit-verdict'
 import { runPath } from './evidence-address'
 import { ciCheckpoint, repositoryCrumbs, targetNames } from './evidence-page'
 import { releasePath } from './evidence-address'
+import { remainingColumns } from './rule-numbers'
 import { runResultColumns, runResultRow } from './run-results'
 import { trustLine, trustLineStyles } from './trust-line'
 import { unverifiedAdvice } from './unverified-advice'
@@ -104,20 +105,26 @@ const runColumns: DataTableColumn<RunRow>[] = [
   },
 ]
 
+/** The columns for runs of which none names a variant. */
+const withoutVariant = remainingColumns(
+  runColumns.map((column) => ({ ...column, key: column.label })),
+  new Set(['Variant']),
+)
+
 function runLink({ id, received_at }: CommitAttestation) {
   return html`<pb-time .href=${runPath(id)} .value=${received_at}></pb-time>`
 }
 
-function runRow(run: CommitAttestation): RunRow {
+function runRow(run: CommitAttestation, varied: boolean): RunRow {
   const count = notPassed(run)
   return {
     run,
     key: run.id,
     cells: [
       runLink(run),
-      run.context ?? html`<span class="muted">None</span>`,
+      ...(varied ? [run.context ?? ''] : []),
       html`<pb-status-pill .status=${run.overall}></pb-status-pill>`,
-      count === 0 ? html`<span class="muted">None</span>` : String(count),
+      count === 0 ? html`<span class="zero">0</span>` : String(count),
       reportedSender(run),
     ],
   }
@@ -126,7 +133,7 @@ function runRow(run: CommitAttestation): RunRow {
 function byCheckpoint(runs: CommitAttestation[]) {
   const groups = new Map<string, CommitAttestation[]>()
   for (const run of runs) {
-    const label = reportedExecutionPoint(run)
+    const label = reportedCheckpoints(run)
     groups.set(label, [...(groups.get(label) ?? []), run])
   }
   return groups
@@ -173,11 +180,11 @@ function unverifiedNotice(runs: CommitAttestation[]) {
   if (results.length === 0) {
     return nothing
   }
-  const count =
+  return html`<p class="unverified">${
     results.length === 1
-      ? '1 result is unverified.'
-      : `${results.length} results are unverified.`
-  return html`<p class="unverified">${count} An unverified result of a required Rule Set does not count for a requirement.</p>
+      ? '1 result is unverified and does'
+      : `${results.length} results are unverified and do`
+  } not count for a requirement.</p>
     ${unverifiedAdvice(results)}`
 }
 
@@ -298,16 +305,17 @@ export class CommitView extends CockpitView<CommitEvidence> {
   }
 
   private runs(runs: CommitAttestation[]) {
+    const varied = runs.some(({ context }) => context)
     const groups = [...byCheckpoint(runs)].map(([label, entries]) => ({
       key: label,
       heading: label,
-      rows: entries.map(runRow),
+      rows: entries.map((run) => runRow(run, varied)),
     }))
     return html`
       <section aria-labelledby="runs">
         <h2 id="runs">Runs by checkpoint</h2>
-        <pb-data-table label="Runs by checkpoint" name="commit-runs" hide-caption
-          .columns=${runColumns} row-header-column="0" .groups=${groups}></pb-data-table>
+        <pb-data-table label="Runs by checkpoint" name=${varied ? 'commit-runs-variant' : 'commit-runs'} hide-caption
+          .columns=${varied ? runColumns : withoutVariant} row-header-column="0" .groups=${groups}></pb-data-table>
       </section>
     `
   }
@@ -333,7 +341,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
       .filter(({ results }) => results.length > 0)
       .map((run) => ({
         key: run.id,
-        heading: html`${reportedExecutionPoint(run)} · ${runLink(run)}${
+        heading: html`${reportedCheckpoints(run)} · ${runLink(run)}${
           run.context ? html` · ${run.context}` : nothing
         }`,
         rows: run.results.map(runResultRow),
@@ -346,7 +354,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
     return html`
       <pb-data-table label="Results by rule and checkpoint" name="commit-matrix" hide-caption
         .columns=${matrixColumns(runs)} row-header-column="0" .rows=${matrixRows(runs)}></pb-data-table>
-      <p class="muted">A cell shows the newest run at that checkpoint that reported the rule. Not reported means that no run at that checkpoint held a result of it, not that the rule was skipped.</p>
+      <p class="muted">Not reported does not mean skipped.</p>
     `
   }
 

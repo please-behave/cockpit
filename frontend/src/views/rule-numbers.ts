@@ -6,6 +6,7 @@ import {
   type RuleEffectivenessReport,
   type RuleSetCompliance,
 } from '../api/client'
+import { kindName } from '../components/pb-badge'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import type { Preset } from '../components/pb-presets'
 import { reportDateMarkup } from '../components/pb-date'
@@ -425,11 +426,8 @@ export function remainingColumns<Row extends DataTableRow>(
   }))
 }
 
-/** The kind with the weight of its results. */
 export function kindLabel(kind: RegisteredRule['kind']) {
-  return html`<pb-badge tone=${kind}>${
-    kind === 'check' ? 'check · deterministic' : 'review · judged by a model'
-  }</pb-badge>`
+  return html`<pb-badge tone=${kind}>${kindName(kind)}</pb-badge>`
 }
 
 const byNumber =

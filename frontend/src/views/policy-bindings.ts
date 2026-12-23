@@ -89,9 +89,8 @@ export function policiesTable(
       row-header-column="0"></pb-data-table>
     ${
       pending
-        ? html`<p>A policy that is not registered yet requires nothing. It
-          applies once a CI run of its repository registers it from the bound
-          branch.</p>`
+        ? html`<p>A policy not registered yet applies once a CI run of its
+          repository registers it from the bound branch.</p>`
         : nothing
     }`
 }

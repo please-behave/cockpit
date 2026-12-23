@@ -35,8 +35,8 @@ description: >-
   entry for it and meets it if any of its entries is complete. Each distinct
   repository counts once per measure regardless of bound version. Blocked
   most by links the member rule version that keeps the most of those
-  repositories from passing the set in full, with their number. A line
-  under the table defines Used by and Met by. Sets are ordered by Used by,
+  repositories from passing the set in full, with their number. Sets are
+  ordered by Used by,
   descending, then by name; a chosen order is kept in the address as sort
   and dir. An archived set shows an Archived badge that explains that no
   repository binds it any more. The table shows no member count or
@@ -44,10 +44,10 @@ description: >-
 
   The Rules table shows each matching rule that belongs to at least one Rule
   Set once in ledger order, with the columns Rule (its linked name or ID and
-  version in the same form), Kind ("check · deterministic" or "review · judged
-  by a model"), Owner, In Rule Sets (links to the Rule Sets in its
-  latest-version memberships), Runs, Failed, Could not run, Rate, Last failed
-  or could not run and Local reruns. Local rules, which belong to no Rule Set,
+  version in the same form), Kind ("check" or "AI review"), Owner, In Rule
+  Sets (links to the Rule Sets in its
+  latest-version memberships), Runs, Failed, Could not run, Rate, Last
+  problem and Local reruns. Local rules, which belong to no Rule Set,
   appear on the page of their repository under REQ-0033 and not in this view.
   An archived rule's badge explains that no Rule Set bound by a repository
   contains it any more. An absent owner says that no owner is registered. The
@@ -58,23 +58,24 @@ description: >-
   added up in the browser. They count every version of a rule at every
   checkpoint the reports name: Failed counts the FAIL results, which are the
   failures less the errors, and Could not run counts the ERROR results apart
-  from them; Rate is Failed per run; Last failed or could not run is the
+  from them; Rate is Failed per run; Last problem is the
   newest last failure the reports name, a day with a FAIL or an ERROR result,
   because the ledger's last failure covers both; Local reruns adds up the runs
   not passed of the hook friction report. A rule the reports name nowhere
   shows "No run in this period" when they returned every entry, and otherwise
   "Not among the rules the report names"; it shows no other number, and Local
   reruns shows 0 when the hook friction report returned every entry. A rule
-  without such a result says "Not in this period" for Last failed or could not
-  run. While the reads run the rule says Loading…, and when they fail it says
+  without such a result says "Not in this period" for Last
+  problem. While the reads run the rule says Loading…, and when they fail it says
   that the reports could not be read. An identifier that ran in the period but
   that no registration names is a row of its own, without a link, kind, owner
   or Rule Set, only under the preset Not registered, while no kind or set
-  filter is chosen and its identifier matches every search term. A definition
-  line under the table explains the numbers, and under that preset one more
-  line explains that these identifiers have no registration. When the table
+  filter is chosen and its identifier matches every search term. One closed
+  disclosure "How is this counted?" at the end of the page explains the
+  numbers of both tables; under that preset a line says that these identifiers
+  have no registration. When the table
   shows two rows or more and every shown row has the same value in Could not
-  run, Last failed or could not run or Local reruns, that column is left out
+  run, Last problem or Local reruns, that column is left out
   and one sentence above the table states the value, as in "Could not run: 0
   for every rule shown."; a column the table is ordered by, through the preset
   or rule-sort, always stays, and the shares of the remaining columns add up

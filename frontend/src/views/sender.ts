@@ -15,24 +15,17 @@ export function compareAuthMethods(a: AuthMethod, b: AuthMethod) {
   return authMethodLabels[a].localeCompare(authMethodLabels[b])
 }
 
-/** The sender with its authentication where it is not GitHub OIDC, the usual one. */
-export function unusualSenderCell(identity: string, authMethod: AuthMethod) {
-  return authMethod === 'github_oidc'
-    ? identity
-    : senderCell(identity, authMethod)
-}
-
-/** The sender with its authentication; a run stored before it was recorded names none. */
+/** The sender, with its authentication only where it is not GitHub OIDC, the usual one. */
 export function senderCell(
   identity: string,
   authMethod: AuthMethod | null | undefined,
 ) {
-  if (!authMethod) {
-    return html`${identity} · <span class="muted">authentication not recorded</span>`
+  if (authMethod === 'github_oidc') {
+    return identity
   }
   return authMethod === 'api_key'
     ? html`${identity} <pb-tooltip hint .description=${selfAsserted}>
         <pb-status-pill status="API key"></pb-status-pill>
       </pb-tooltip>`
-    : html`${identity} · ${authMethodLabels[authMethod]}`
+    : html`${identity} · <span class="muted">authentication not recorded</span>`
 }

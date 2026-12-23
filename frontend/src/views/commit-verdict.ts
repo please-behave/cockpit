@@ -4,7 +4,7 @@ import type { CommitVerdict } from '../api/commit-verdict'
 import { counted as unbroken } from '../line-breaks'
 import { scoped } from '../scope'
 import { releasePath } from './evidence-address'
-import { blocksNothing, requirementTable } from './release-requirements'
+import { requirementTable } from './release-requirements'
 import { commitPath } from './router'
 
 /** The place of the block on the commit page. */
@@ -39,8 +39,7 @@ function sentence(verdict: CommitVerdict): TemplateResult {
 const body = (
   verdict: CommitVerdict,
 ) => html`<p class="released">${sentence(verdict)}</p>
-  ${verdict.sets?.length ? requirementTable(verdict.sets) : nothing}
-  ${blocksNothing()}`
+  ${verdict.sets?.length ? requirementTable(verdict.sets) : nothing}`
 
 /**
  * Whether a release of the commit would be evidenced in full today. A recorded release has its

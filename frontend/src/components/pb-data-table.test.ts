@@ -583,3 +583,22 @@ test('derives each minimum from what the column holds and scrolls inside its reg
   vi.unstubAllGlobals()
   window.localStorage.clear()
 })
+
+// @verifies REQ-0018.
+test('widens a column to the longest word of its header, which wraps instead of being cut off', async () => {
+  const table = named()
+  const minimum = async (label: string) => {
+    table.columns = [{ label, share: 100, holds: 'number' }]
+    await table.updateComplete
+    return Number(
+      table.shadowRoot!.querySelector<HTMLElement>('th')!.dataset.minimum,
+    )
+  }
+  document.body.append(table)
+  expect(await minimum('Runs')).toBe(64)
+  const word = await minimum('repositories')
+  expect(word).toBeGreaterThan(64)
+  expect(await minimum('Required of repositories')).toBe(word)
+  const css = DataTable.styles.cssText
+  expect(css).not.toMatch(/\.header-label\s*\{[^}]*(?:nowrap|ellipsis)/u)
+})

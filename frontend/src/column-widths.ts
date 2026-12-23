@@ -1,5 +1,22 @@
 const storagePrefix = 'cockpit-columns-'
 const sumTolerance = 0.01
+const characterWidth = 7.5
+/** Headers are semibold and short, so wide letters count more. */
+const headerCharacterWidth = 8.5
+const cellPadding = 20
+/** The sort icon of a header with its gaps. */
+export const sortControl = 28
+
+/** The width in CSS pixels at which a text stays on one line of a cell. */
+export const textWidth = (text: string) =>
+  text.length * characterWidth + cellPadding
+
+/** The width at which a header, which wraps between its words, shows each of them in full. */
+export const headerWidth = (label: string, sortable: boolean) =>
+  Math.max(...label.split(/\s+/u).map(({ length }) => length)) *
+    headerCharacterWidth +
+  cellPadding +
+  (sortable ? sortControl : 0)
 
 /** Proportions of the table width the viewer chose, or undefined when they are missing, inconsistent or storage fails. */
 export function storedColumnProportions(

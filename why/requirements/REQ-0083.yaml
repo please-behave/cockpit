@@ -26,9 +26,7 @@ description: >-
   that are not met are always all visible. Parts without entries get no tile:
   one line names all empty parts of a section.
 
-  The rule holds for the repository page (REQ-0033), the Overview (REQ-0019),
-  the Rules view (REQ-0026), the Rule Set page (REQ-0029) and Local checks
-  (REQ-0074); the other pages take it over as they are revised. The shared module of the arrangement is the
+  The rule holds for every page. The shared module of the arrangement is the
   only place that decides it.
 rationale: >-
   Tiles of unequal height beside each other leave gaps that look like missing

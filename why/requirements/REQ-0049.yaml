@@ -5,15 +5,12 @@ description: >-
   The policies page of an organization (REQ-0046) answers what is required of
   whom, from when, and how much of it is met. It reads CON-0021 for the owner
   and opens with a verdict sentence computed from that summary and the
-  bindings of CON-0018: how many policies are bound for the organization; how
-  many of the requirements in force are not met and how many are waived, a
-  requirement being one assignment in force for one repository; how many
-  distinct Rule Sets the policies require, and of how many repositories where
-  an assignment of a class of every repository gives that number without
-  counting a repository twice; and in how many days the next requirement
-  starts, as in "2 policies are bound for acme. 6 of 15 requirements are not
-  met, 1 is waived. They require 3 Rule Sets of 9 repositories. The next
-  requirement starts in 16 days." Without a bound policy the verdict reads "No
+  bindings of CON-0018: how many of the requirements in force are not met and
+  how many are waived, a requirement being one assignment in force for one
+  repository; in how many days the next requirement starts; and how many bound
+  policies are not registered yet, as in "6 of 15 requirements not met, 1
+  waived. Next requirement in 16 days. 1 of 2 policies is not registered yet."
+  Without a bound policy the verdict reads "No
   policy is bound for acme. Its 9 repositories are judged by their latest CI
   run only.", counting the organization's repositories of the overview of
   CON-0014 that are not archived, with "Its 1 repository is judged by its latest
@@ -25,33 +22,36 @@ description: >-
   other that only administrators can bind. It has a form for bound
   policies that their repository has not registered yet, which require
   nothing, for every requirement met, for no requirement in force yet and
-  for no upcoming requirement. A definition line under REQ-0069 says that a
-  requirement is a version of a Rule Set that a policy makes mandatory from a
-  date and that each row is judged by its own requirement alone.
+  for no upcoming requirement. What a requirement is stands in the glossary;
+  one closed disclosure "How is this counted?" ends the page of an
+  organization with a bound policy and says that each row is judged by its own
+  requirement alone.
 
   Required now has one row per assignment in force of each registered policy,
   never merged across policies: the Rule Set as a link to its page with "Needs
   <version> or newer", the policy, the classes with the number of
-  repositories it applies to, "required since <date>", how many of them meet
-  it, as in "16 met of 22" with the share bar of REQ-0051 for the met part, and
+  repositories it applies to, the date in Required since, how many of them
+  meet it, as in "16 of 22" with the share bar of REQ-0051 for the met part,
+  and
   those that do not by outcome in the display terms Version too old, Not
   passed in full, Not adopted, No CI run and Waived, leaving out an outcome
   of none. Every count above zero links to the repository list of REQ-0039
   filtered by that assignment, and by that outcome where it counts one, with
   the same count; a zero is the digit as text. Rows with something not met or
   waived come first; the rows that every repository meets collapse into one
-  disclosure that names their number.
+  disclosure that names their number and leaves out the column of the outcomes
+  not met.
 
   Coming up has one row per assignment with a stage not yet in force, earliest
   first: the Rule Set with "Needs <version> or newer", the policy, the classes
   with the number of repositories as a link to the list filtered by that
-  assignment, "required from <date>" with its distance from today, and "N
+  assignment, the date in Required from with its distance from today, as in
+  "January 6, 2027 (in 16 days)", and "N
   ready · M not ready", with a count of not ready ones linked to Who is not
   ready on the Rule Set page (REQ-0029), since the readiness filter of the list
   follows a repository's next change rather than one requirement, and with the
-  share bar of REQ-0051 for the ready part. Without an
-  upcoming requirement it says so in one sentence. An organization without a
-  registered bound policy shows neither block.
+  share bar of REQ-0051 for the ready part. A block without a row is left out,
+  and the verdict says so.
 
   The classes of the registered policies are part of the block Policies and
   classes of REQ-0046. Dynamic text is escaped

@@ -22,7 +22,7 @@ import {
 } from '../components/filter-state'
 import type { DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
-import '../components/pb-badge'
+import { kindName } from '../components/pb-badge'
 import { countingNotes, glossaryLink } from '../components/counting-notes'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
@@ -94,7 +94,7 @@ import {
 
 const complianceConcurrency = 6
 const ruleFilters: readonly FilterField[] = [
-  { key: 'kind', fixed: ['check', 'review'] },
+  { key: 'kind', fixed: ['check', 'review'], label: kindName },
   { key: 'set' },
   { key: 'archived', fixed: ['true', 'false'], preset: ['false'], max: 1 },
 ]

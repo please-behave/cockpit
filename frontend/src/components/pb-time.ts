@@ -1,5 +1,6 @@
 import { css, html, LitElement } from 'lit'
 import { linkStyles } from '../styles/links'
+import { keepTogether } from '../line-breaks'
 import './pb-tooltip'
 import { scoped } from '../scope'
 
@@ -67,7 +68,7 @@ export class CockpitTime extends LitElement {
         : html`<span>${this.value}</span>`
     }
 
-    const time = html`<time datetime=${this.value}>${(this.long ? longLocalTime : localTime).format(date)}</time>`
+    const time = html`<time datetime=${this.value}>${keepTogether((this.long ? longLocalTime : localTime).format(date))}</time>`
     const description = describeTime(date, this.value)
     if (this.href) {
       return html`<pb-tooltip external-trigger .description=${description}>

@@ -140,12 +140,7 @@ export function repositoryState(
     )
   }
   if (entry.state === 'never_integrated') {
-    return verdict(
-      'not-checked',
-      'never',
-      'Never set up: no CI run was reported',
-      since,
-    )
+    return verdict('not-checked', 'never', 'Never set up', since)
   }
   if (entry.state === 'unknown') {
     return entry.head === null

@@ -13,7 +13,7 @@ description: >-
   reason ci-failed, "The latest CI run failed", when the overall verdict of
   the latest check is FAIL; To fix with the reason ci-error, "The latest CI run
   ended with an error", when it is ERROR; Not checked with the reason never,
-  "Never set up: no CI run was reported", when the state is never_integrated;
+  "Never set up", when the state is never_integrated;
   Not checked with the reason no-commit, "No commit observed yet", when the
   state is unknown and no head was observed; Not checked with the reason
   not-synced, "The repository list is out of date", when the state is

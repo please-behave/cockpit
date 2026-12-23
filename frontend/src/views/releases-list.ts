@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from 'lit'
+import { html, nothing } from 'lit'
 import type {
   DeploymentTarget,
   ReleaseSummary,
@@ -18,7 +18,6 @@ import { targetCell } from './deployment-table'
 import { evidencePath, releasePath } from './evidence-address'
 import {
   selectedVerdicts,
-  type VerdictState,
   verdictCell,
   verdictCounts,
   verdictLabels,
@@ -165,16 +164,13 @@ export function selected(search: string, shown: Shown) {
       (entry.verdict !== undefined && verdicts.includes(entry.verdict.state)))
 }
 
-/** Releases not evidenced in full first, or without the verdict those whose commit did not pass, then by repository. */
+/** By verdict, those not evidenced in full first, or without it those whose commit did not pass; then by repository. */
 function attentionFirst(a: ReleaseRow, b: ReleaseRow) {
-  const attention = ({ entry }: ReleaseRow) =>
-    Number(
-      entry.verdict
-        ? entry.verdict.state !== 'full'
-        : checkOf(entry) !== 'PASS',
-    )
+  const unchecked = ({ entry }: ReleaseRow) =>
+    Number(!entry.verdict && checkOf(entry) !== 'PASS')
   return (
-    attention(b) - attention(a) ||
+    verdictRank(a.entry) - verdictRank(b.entry) ||
+    unchecked(b) - unchecked(a) ||
     a.entry.repository.localeCompare(b.entry.repository)
   )
 }
@@ -198,11 +194,7 @@ export function ordered(
 }
 
 /** The address of the tab with one value of a preset parameter, or none; all else is kept. */
-export function presetPath(
-  search: string,
-  key: 'check' | 'verdict',
-  value?: string,
-) {
+function presetPath(search: string, key: 'check' | 'verdict', value?: string) {
   const params = new URLSearchParams(search)
   params.delete('check')
   params.delete('verdict')
@@ -243,7 +235,7 @@ export function presetItems(
   const single = more.length === 0 ? selectedCheck : undefined
   return [
     all,
-    ...(['FAIL', 'none'] as const).map((check) => ({
+    ...(['FAIL', 'ERROR', 'none'] as const).map((check) => ({
       label: checkLabels[check],
       href: presetPath(search, 'check', check),
       count: rows.filter((row) => checkOf(row.entry) === check).length,
@@ -255,57 +247,16 @@ export function presetItems(
 const verdictsOf = (rows: readonly ReleaseRow[]) =>
   rows.flatMap(({ entry }) => (entry.verdict ? [entry.verdict] : []))
 
-/** A count that links to the list it counts, with its word when one follows. */
-export function countLink(count: number, href: string, label?: string) {
-  return html`<a data-route href=${scoped(href)}>${label ? counted(count, label) : count}</a>`
-}
-
-function joined(parts: TemplateResult[]) {
-  if (parts.length < 2) {
-    return parts
+/** The targets that run a release, the first two by name and the rest as a number once more than three run it. */
+function placesCell(places: readonly DeploymentTarget[]) {
+  if (places.length === 0) {
+    return html`<span class="muted">Not deployed</span>`
   }
-  return [
-    ...parts
-      .slice(0, -1)
-      .flatMap((part, index) => (index ? [', ', part] : [part])),
-    ' and ',
-    parts.at(-1),
-  ]
-}
-
-/** How the CI runs of the release commits shown ended, each number linking to its list. */
-export function checkSentence(search: string, rows: readonly ReleaseRow[]) {
-  const count = (check: Check) =>
-    rows.filter((row) => checkOf(row.entry) === check).length
-  const failed = count('FAIL')
-  const errors = count('ERROR')
-  const none = count('none')
-  if (failed + errors + none === 0) {
-    return html`The CI run of every release commit passed.`
-  }
-  const parts = [
-    html`The CI run of ${countLink(failed, presetPath(search, 'check', 'FAIL'), failed === 1 ? 'release commit' : 'release commits')} failed`,
-    ...(errors > 0
-      ? [
-          html`${countLink(errors, presetPath(search, 'check', 'ERROR'))} could not run`,
-        ]
-      : []),
-    ...(none > 0
-      ? [
-          html`${countLink(none, presetPath(search, 'check', 'none'))} ${none === 1 ? 'has' : 'have'} none recorded`,
-        ]
-      : []),
-  ]
-  return html`${joined(parts)}.`
-}
-
-/** How many releases shown were evidenced in full, not in full and not knowable, each linking to its list. */
-export function verdictSentence(search: string, rows: readonly ReleaseRow[]) {
-  const counts = verdictCounts(verdictsOf(rows))
-  const link = (state: VerdictState) =>
-    countLink(counts[state], presetPath(search, 'verdict', state))
-  return html`${link('full')} evidenced in full, ${link('not_full')} not in full
-    and ${link('not_knowable')} not knowable.`
+  const named = places.length > 3 ? places.slice(0, 2) : places
+  const rest = places.length - named.length
+  return html`${named.map(
+    (target, index) => html`${index ? ', ' : ''}${targetCell(target)}`,
+  )}${rest > 0 ? ` and ${counted(rest, 'more')}` : nothing}`
 }
 
 export function releaseRow(
@@ -336,11 +287,7 @@ export function releaseRow(
       ...(shown.verdict && entry.verdict ? [verdictCell(entry.verdict)] : []),
       html`<pb-commit-link .repository=${entry.repository} .commit=${entry.commit}></pb-commit-link>`,
       senderCell(entry.sender, entry.auth_method),
-      places.length > 0
-        ? html`${places.map(
-            (target, index) => html`${index ? ', ' : ''}${targetCell(target)}`,
-          )}`
-        : html`<span class="muted">Not deployed</span>`,
+      placesCell(places),
     ],
   }
 }

@@ -11,6 +11,7 @@ import type { Crumb } from '../components/pb-breadcrumb'
 import { CockpitApp } from '../components/app'
 import type { OptionGroup } from '../components/pb-option-group'
 import type { StatusPill } from '../components/pb-status-pill'
+import { reportedCheckpoints } from '../reported-attestation'
 import { verificationExplanations } from '../components/value-explanations'
 import { repositoryPath } from './router'
 import { releasePath } from './evidence-address'
@@ -209,7 +210,7 @@ test('lists the runs by checkpoint with their variant, result, rules not passed 
       cell.textContent?.trim(),
     ),
   ).toEqual(['Run', 'Variant', 'Result', 'Rules not passed', 'Reported by'])
-  const points = new Set(data.map((entry) => entry.execution_points.join(', ')))
+  const points = new Set(data.map(reportedCheckpoints))
   expect(
     [...shadow.querySelectorAll('th[scope="rowgroup"]')].map(textOf),
   ).toEqual([...points])
@@ -223,10 +224,23 @@ test('lists the runs by checkpoint with their variant, result, rules not passed 
   const notPassed = first!.results.filter(
     ({ status }) => status !== 'PASS' && status !== 'WARN',
   ).length
-  expect(textOf(rows[0]!.querySelectorAll('td')[2])).toBe(
-    notPassed === 0 ? 'None' : String(notPassed),
-  )
+  expect(textOf(rows[0]!.querySelectorAll('td')[2])).toBe(String(notPassed))
   expect(shadow.querySelector('img')).toBeNull()
+})
+
+test('leaves the variant out when no run of the commit names one', async () => {
+  const { root } = await open(
+    path,
+    attestations.map(({ context: _, ...entry }) => entry),
+  )
+  const table = root.querySelector('#runs ~ pb-data-table')!
+  await (table as HTMLElement & { updateComplete: Promise<unknown> })
+    .updateComplete
+  expect(
+    [...table.shadowRoot!.querySelectorAll('thead th')].map((cell) =>
+      cell.textContent?.trim(),
+    ),
+  ).toEqual(['Run', 'Result', 'Rules not passed', 'Reported by'])
 })
 
 test('shows every result of every run in the words of the run page', async () => {
@@ -243,8 +257,8 @@ test('shows every result of every run in the words of the run page', async () =>
       0,
     ),
   )
-  expect(table.textContent).toContain('judged by a model')
-  expect(table.textContent).toContain('deterministic')
+  expect(table.textContent).toContain('AI review')
+  expect(table.textContent).toContain('check')
 })
 
 test('shows the verification of every result with its explanation', async () => {
@@ -542,7 +556,7 @@ test('counts the unverified results of the commit and says what to do for each r
   const { root } = await open(reviewTargets.commitVerification.slice(3))
   const sentence = root.querySelector('.unverified')!
   expect(textOf(sentence)).toBe(
-    '2 results are unverified. An unverified result of a required Rule Set does not count for a requirement.',
+    '2 results are unverified and do not count for a requirement.',
   )
   expect([...root.querySelectorAll('.advice li')].map(textOf)).toEqual([
     expect.stringMatching(/^No registered rule matches: /u),

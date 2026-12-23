@@ -118,8 +118,10 @@ test('places the release under its repository, offers no return link and states 
     { label: '2.0' },
   ])
   expect(root.textContent).not.toContain('Back to')
-  expect(textOf(root.querySelector('#verdict + .definition'))).toBe(
-    'A requirement that started later on counts as required, and “verified” is judged against the rules as they are registered today.',
+  const notes = root.querySelector<HTMLDetailsElement>('#counting')!
+  expect(notes.open).toBe(false)
+  expect(textOf(notes)).toContain(
+    'A requirement that started later on the day of the release counts as required, and “verified” is judged against the rules as they are registered today.',
   )
   expect(root.textContent).not.toMatch(/approved|allowed/iu)
 })
@@ -129,12 +131,12 @@ test.each([
   ['2.0', releasePath(repository, '2.0')],
   ['1.8', releasePath(repository, '1.8')],
 ])(
-  'says under the verdict of release %s that the cockpit blocks nothing',
+  'says under the verdict of release %s that it is no approval',
   async (_, path) => {
     const root = await open(path)
     const sentence = root.querySelector('#verdict ~ .records')!
     expect(textOf(sentence)).toBe(
-      'The cockpit records what was shown. It blocks nothing: whether the release may ship stays your decision. What the cockpit does not hold',
+      'Evidence, not an approval. What the cockpit does not hold',
     )
     expect(sentence.querySelector('a')?.getAttribute('href')).toBe(
       '/glossary#what-the-cockpit-does-not-hold',
@@ -387,11 +389,8 @@ test('explains the verdict with the Rule Sets it lists, naming each outcome from
   const root = await open(releasePath(repository, '2.0'))
   const table = root.querySelector<DataTable>('#required ~ pb-data-table')!
   await table.updateComplete
-  expect(columnsOf(table)).toEqual([
-    'Rule Set',
-    'Outcome for this commit',
-    'Policy',
-  ])
+  expect(columnsOf(table)).toEqual(['Rule Set', 'Outcome for this commit'])
+  expect(textOf(table.previousElementSibling)).toMatch(/^Policy: acme\//u)
   expect(
     [...table.shadowRoot!.querySelectorAll('tbody th')].map((cell) =>
       textOf(cell)?.replaceAll('\u00a0', ' '),
@@ -404,13 +403,49 @@ test('explains the verdict with the Rule Sets it lists, naming each outcome from
   expect(
     outcomeCells(table).map((cell) => cell?.replaceAll('\u00a0', ' ')),
   ).toEqual([
-    'Waived The move to the new baseline waits for the next build image. Until .',
-    'Met The CI run bound version 2.0, and it passed in full.',
-    'Version too old The CI run bound version 1.0; 2.0 or later was required.',
-    'Not adopted The CI run did not bind it.',
-    'Not passed in full The CI run bound version 1.0, and it did not pass in full.',
+    'Waived: The move to the new baseline waits for the next build image. Until .',
+    'Met: used 2.0',
+    'Version too old: used 1.0, needed 2.0 or newer',
+    'Not adopted',
+    'Not passed in full: used 1.0.',
   ])
   expect(root.textContent).not.toContain('could not be matched')
+})
+
+// @verifies REQ-0032.
+test('names the policy of each Rule Set once they come from different policy states', async () => {
+  const other = listed('security', '1.0')
+  const root = await open(releasePath(repository, '2.0'), {
+    [detailPath]: withSets([
+      listed('baseline', '1.0'),
+      { ...other, policy: { ...other.policy, commit: 'f'.repeat(40) } },
+    ]),
+  })
+  const table = root.querySelector<DataTable>('#required ~ pb-data-table')!
+  await table.updateComplete
+  expect(columnsOf(table)).toEqual([
+    'Rule Set',
+    'Outcome for this commit',
+    'Policy',
+  ])
+  expect(root.querySelector('.policy')).toBeNull()
+})
+
+// @verifies REQ-0032.
+test('says that nothing was used without being required', async () => {
+  const root = await open(releasePath(repository, '2.0'), {
+    [detailPath]: withSets(
+      released.evidence!.rule_sets.map(({ source, path, id, version }) => ({
+        ...listed(id, version, { met: true, bound: passed }),
+        set: { source, path, id },
+      })),
+    ),
+  })
+  const section = requiredSection(root)
+  expect(section.textContent).toContain(
+    'No Rule Set was used without being required.',
+  )
+  expect(section.querySelector('h3')).toBeNull()
 })
 
 // @verifies REQ-0032.
@@ -445,16 +480,12 @@ test('lists what was required on the day of a release without a CI run, never wi
   )
   const table = section.querySelector<DataTable>('pb-data-table')!
   await table.updateComplete
-  expect(columnsOf(table)).toEqual([
-    'Rule Set',
-    'Outcome for this commit',
-    'Policy',
-  ])
+  expect(columnsOf(table)).toEqual(['Rule Set', 'Outcome for this commit'])
   expect(
     outcomeCells(table).map((cell) => cell?.replaceAll('\u00a0', ' ')),
   ).toEqual([
-    'Not knowable: no CI run is recorded for this commit',
-    'Waived The scanner is replaced next month Until .',
+    'Not knowable',
+    'Waived: The scanner is replaced next month Until .',
   ])
   expect(root.querySelector('.unrequired')).toBeNull()
 })
@@ -504,20 +535,17 @@ test('lists nothing for a release with a CI run but no recorded state on its day
 const nextLine = (root: ShadowRoot) =>
   textOf(requiredSection(root).querySelector('.next'))
 
-const judged =
-  'Readiness is judged on the latest CI run of the repository, not on this release.'
-
 // @verifies REQ-0032.
 test.each([
   [
     'gadget',
     releasePath('github.com/acme/gadget', '1.0'),
-    `Next: requirement starts . gadget is ready for it. ${judged}`,
+    'Next requirement : repository ready.',
   ],
   [
     'return-navigation',
     releasePath(repository, '2.0'),
-    `Next: requirement starts . return-navigation is not ready: privacy not adopted and 1 more. ${judged}`,
+    'Next requirement : repository not ready (privacy not adopted and 1 more).',
   ],
 ])(
   'names the next change of the requirements of %s',
@@ -556,9 +584,7 @@ test('names the end of a waiver as the next change', async () => {
       ),
     },
   })
-  expect(nextLine(root)).toBe(
-    `Next: waiver ends . return-navigation is ready for it. ${judged}`,
-  )
+  expect(nextLine(root)).toBe('Waiver ends : repository ready.')
 })
 
 // @verifies REQ-0032.
@@ -622,11 +648,26 @@ test.each([
   expect(await compareLink(root)).toBeNull()
 })
 
+async function previousFact(root: ShadowRoot) {
+  const strip = root.querySelector<FactStrip>('pb-fact-strip')!
+  await strip.updateComplete
+  return textOf([...strip.shadowRoot!.querySelectorAll('dd')].at(-1))
+}
+
+test('says that the requirements of the previous release are not recorded', async () => {
+  const root = await open(releasePath(repository, '2.0'), {
+    [reportPath]: report([], false),
+  })
+  expect(await previousFact(root)).toMatch(
+    /^1\.11, its requirements are not recorded/u,
+  )
+  expect(root.querySelector('#previous')).toBeNull()
+})
+
 test('says that the previous release had the same requirements', async () => {
   const root = await open(releasePath(repository, '2.0'))
-  expect([...root.querySelectorAll('#previous ~ p')].map(textOf)).toEqual([
-    'The same Rule Sets were required for 1.11.',
-  ])
+  expect(await previousFact(root)).toMatch(/^1\.11, same requirements/u)
+  expect(root.querySelector('#previous')).toBeNull()
 })
 
 test('names what was required for one release and not the other', async () => {
@@ -667,9 +708,8 @@ test('says when no earlier release is recorded', async () => {
     )!.body as { version: string }[]
   ).at(-1)!.version
   const root = await open(releasePath(repository, oldest))
-  expect(textOf(root.querySelector('#previous ~ p'))).toBe(
-    'No earlier release of return-navigation is recorded.',
-  )
+  expect(await previousFact(root)).toBe('None recorded')
+  expect(root.querySelector('#previous')).toBeNull()
 })
 
 test('lists the runs of the commit and tells checks from reviews in its CI run', async () => {
@@ -678,7 +718,7 @@ test('lists the runs of the commit and tells checks from reviews in its CI run',
   expect(runs.length).toBeGreaterThan(0)
   const evidence = textOf(root.querySelector('#evidence')!.parentElement)!
   expect(evidence).toMatch(
-    /The CI run that evidences the release holds \d+ deterministic checks? and \d+ reviews? judged by a model\./u,
+    /^Evidence CI · (?:.* )?· \d+ checks?, \d+ AI reviews?/u,
   )
   expect(
     root.querySelector('#evidence ~ p:last-child a')?.getAttribute('href'),

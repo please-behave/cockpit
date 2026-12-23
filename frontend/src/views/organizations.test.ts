@@ -211,12 +211,11 @@ test('lists the registered policies and the requirements not met of each organiz
       .shadowRoot!.querySelectorAll('tbody td a'),
   ].map((link) => link.getAttribute('href'))
   expect(links).toEqual(['/policies/acme'])
-  expect(
-    [...root.querySelectorAll('p.muted')].map((line) => text(line)),
-  ).toEqual([
-    'A policy makes versions of Rule Sets mandatory for classes of repositories from a date. Glossary',
-    'A bound policy without a registered state requires nothing and is not counted.',
-  ])
+  const notes = root.querySelector<HTMLDetailsElement>('#counting')!
+  expect(notes.open).toBe(false)
+  expect(text(notes)).toContain(
+    'a bound policy that is not registered yet, which requires nothing',
+  )
   expect(await statedByPolicies('acme')).toBe(unmet)
 })
 

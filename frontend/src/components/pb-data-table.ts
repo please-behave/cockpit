@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import {
   effectiveProportions,
+  headerWidth,
   storedColumnProportions,
   storeColumnProportions,
 } from '../column-widths'
@@ -68,14 +69,24 @@ const contentMinimumWidths: Record<ColumnContent, number> = {
   share: 120,
 }
 
-/** About nine characters of text plus the cell padding, so a cut header or value still reads as a word. */
+/** About nine characters of text plus the cell padding, so a cut value still reads as a word. */
 const truncatingMinimumWidth = 96
 
 /** About twelve characters plus the cell padding, so a wrapping value breaks at word or path boundaries. */
 const wrappingMinimumWidth = 120
 
-/** The width in CSS pixels below which a column no longer shows what it holds. */
+/** The width in CSS pixels below which a column no longer shows what it holds, or a word of its header. */
 export function minimumWidthOf(column: DataTableColumn<never>) {
+  return Math.max(
+    contentMinimumWidthOf(column),
+    headerWidth(
+      column.label,
+      column.compare !== undefined || column.sorted !== undefined,
+    ),
+  )
+}
+
+function contentMinimumWidthOf(column: DataTableColumn<never>) {
   if (column.overflow === 'wrap') {
     return Math.max(
       wrappingMinimumWidth,
@@ -197,11 +208,7 @@ export class DataTable<
 
       thead th { overflow: visible; }
 
-      .header-label {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
+      .header-label { overflow-wrap: break-word; }
 
       .stamp {
         display: flex;

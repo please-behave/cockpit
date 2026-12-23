@@ -25,6 +25,7 @@ import '../components/pb-scope-switch'
 import type { Preset } from '../components/pb-presets'
 import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import { outcomeLabel } from '../components/pb-status-pill'
+import { countingNotes, glossaryLink } from '../components/counting-notes'
 import { KeyedRead } from '../keyed-read'
 import { counted } from '../line-breaks'
 import {
@@ -34,7 +35,9 @@ import {
   scoped,
   watchScope,
 } from '../scope'
+import { disclosureStyles } from '../styles/controls'
 import { CockpitView } from './cockpit-view'
+import { statementLink } from './evidence-page'
 import {
   compareEvidence,
   evidenceStatus,
@@ -67,6 +70,13 @@ function selectedChecks(search: string): Check[] {
     .getAll('check')
     .filter((value): value is Check => checks.includes(value as Check))
 }
+
+const deploymentNotes = [
+  html`The list holds what runs on each target now.`,
+  html`Check is the CI run of the deployed commit, the run the ledger selects at the CI checkpoint for that commit.`,
+  html`${glossaryLink('Evidenced in full', 'Evidenced')} is the verdict of the release a target runs, where it is the
+    latest release of its repository.`,
+]
 
 const groupings: Record<Grouping, string> = {
   target: 'Target',
@@ -177,6 +187,7 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
 
   static override styles = [
     CockpitView.styles as CSSResult,
+    disclosureStyles,
     css`
     @layer components {
       :host { overflow-wrap: anywhere; overflow-anchor: none; }
@@ -307,13 +318,12 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
     const count = rows.filter((entry) =>
       unchecked.includes(checkOf(entry)),
     ).length
-    const running = html`<a data-route href=${scoped(checkPath(search, []))}>${counted(rows.length, rows.length === 1 ? 'deployment' : 'deployments')}</a>`
     if (count === 0) {
-      return html`<p id="verdict" class="verdict">${running} ${rows.length === 1 ? 'is' : 'are'} running, each with a passed CI run.</p>`
+      return html`<p id="verdict" class="verdict">Every deployment runs something whose CI run passed.</p>`
     }
-    return html`<p id="verdict" class="verdict">${running} ${rows.length === 1 ? 'is' : 'are'} running.
-      <a data-route href=${scoped(checkPath(search, unchecked))}>${count}</a> ${count === 1 ? 'runs' : 'run'} something
-      whose CI run did not pass or is not recorded.</p>`
+    return html`<p id="verdict" class="verdict"><a data-route
+        href=${scoped(checkPath(search, unchecked))}>${counted(count, count === 1 ? 'deployment' : 'deployments')}</a>
+      ${count === 1 ? 'runs' : 'run'} something whose CI run did not pass or is not recorded.</p>`
   }
 
   private presets(rows: readonly Deployment[]): Preset[] {
@@ -399,6 +409,7 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
       <div class="choices">
         <pb-presets label="Deployments by the CI run of their commit" .items=${this.presets(rows)}></pb-presets>
         ${this.groupingControl(search)}
+        ${statementLink()}
       </div>
       <pb-filter-bar label="Search and filter deployments" .fields=${this.fields} .search=${search}></pb-filter-bar>
       <p class="assistive" role="status">${shown.length} matching ${shown.length === 1 ? 'deployment' : 'deployments'}</p>
@@ -414,10 +425,7 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
             )
           : this.empty(results, filtered)
       }
-      <p class="muted">Check is the CI run of the deployed commit, the run the
-        ledger selects at the CI checkpoint for that commit. Evidenced is the
-        verdict of the release a target runs, where it is the latest release of
-        its repository. The list holds what runs on each target now.</p>
+      ${countingNotes(deploymentNotes)}
     `
   }
 }

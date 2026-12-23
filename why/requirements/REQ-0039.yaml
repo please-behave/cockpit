@@ -9,7 +9,7 @@ description: >-
   default, which the address omits, and delivery. Presets, filters, search
   and scope apply to both and survive a switch, which writes the address with
   a history entry and drops the order. The State view shows the columns
-  Repository, State, Reason, Latest CI run reported and Monitoring; the
+  Repository, State, Reason, Latest CI run and Monitoring; the
   Delivery view shows Repository, Latest release, Latest deployment and
   State. Each view is a table of its own name, so it keeps its own column
   widths under REQ-0018. Repository links the shortened name under REQ-0017
@@ -26,7 +26,8 @@ description: >-
   the hint "Waiver expires 9 January 2027: security not adopted", then "and N
   more", in the color status-allowed, its text carrying the meaning; the
   outcome uses the words of the state reasons (not adopted, version too old,
-  not passed in full). A hint is no finding and changes no state (DEC-0034). Latest CI run reported shows the relative time at
+  not passed in full). A hint is no finding and changes no state (DEC-0034).
+  Latest CI run shows the relative time at
   which the ledger received the repository's newest attestation at check
   across all commits, with the exact local time in an accessible popup.
   Monitoring names the mode where it is not Full and stays empty for Full.

@@ -13,7 +13,10 @@ description: >-
   every minimum from what the column declares, and views set no widths. A text
   column that truncates keeps about nine characters, so a cut header or value
   still reads as a word; a text column that wraps keeps about twelve, so that
-  wrapped values break at word or path boundaries instead of per character. A
+  wrapped values break at word or path boundaries instead of per character. No
+  column gets narrower than the longest word of its header with its sort
+  control, and a header wraps between its words, so that no header is cut off.
+  A
   column declares when it holds one of a few kinds instead: a date in full keeps
   the longest date in full, such as 30 September 2026, about eighteen characters,
   on one line; a number keeps about six digits; a status pill keeps its icon and

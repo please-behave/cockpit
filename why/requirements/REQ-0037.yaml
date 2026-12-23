@@ -32,14 +32,16 @@ description: >-
   "Nothing is required of this repository."; or "Not knowable: no CI run of
   this commit is recorded.". Below it stands the table Required on the day of
   REQ-0032 from the same component, where a Rule Set that did not pass in full
-  also links each rule that did not pass, with its result, and the sentence of
-  that page that the cockpit blocks nothing. When a release of this commit is
+  also links each rule that did not pass, with its result, without the
+  sentence of that page on approval, because the block states a hypothesis.
+  When a release of this commit is
   recorded, the block names it with a link to its page and states no verdict,
   so that one commit has one verdict. A read that fails says in the block what
   could not be read.
   Runs by checkpoint: one table grouped by the reported checkpoints, a row
   per run with its time linked to the run page of REQ-0010, the variant as
-  escaped plain text, the result, the number of its results that neither
+  escaped plain text, in a column that is left out when no run names one, the
+  result, the number of its results that neither
   passed nor passed with a warning, and Reported by. Results: every result
   of every run, grouped by run, in the columns and words of REQ-0010, so
   unverified results can be found on this page.
@@ -61,14 +63,13 @@ description: >-
   N runs" when more than one run there reports the rule; without such a run it
   reads "Not reported". Rows with a result that neither passed nor passed with
   a warning come first, then by rule name, and every column sorts. A sentence
-  under the table says: "A cell shows the newest run at that checkpoint that
-  reported the rule. Not reported means that no run at that checkpoint held a
-  result of it, not that the rule was skipped." The limit of 100 runs stated
+  under the table says: "Not reported does not mean skipped." The limit of 100
+  runs stated
   by the verdict applies to both views.
   When results are unverified, a sentence above "Results" counts every
   unverified result of the commit's runs, as this read carries no Rule Set
-  bindings: "N results are unverified. An unverified result of a required Rule
-  Set does not count for a requirement." ("1 result is unverified."), followed
+  bindings: "N results are unverified and do not count for a requirement." ("1
+  result is unverified and does not count for a requirement."), followed
   by the advice of REQ-0024.
   Pushes: for each push record of CON-0022, newest first, a section names the
   sender and the received time and labels its commits as the outgoing

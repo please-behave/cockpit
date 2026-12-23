@@ -85,7 +85,6 @@ test.each([
 ])('states the verdict of an unreleased commit: %#', async (body, stated) => {
   const { block } = await open(verdictAnswer(body))
   expect(textOf(block.querySelector('.released'))).toBe(stated)
-  expect(textOf(block)).toContain('whether the release may ship stays your')
 })
 
 test('lists the required Rule Sets and links the rules that did not pass', async () => {

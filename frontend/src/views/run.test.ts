@@ -206,7 +206,7 @@ const text = (element: Element | null | undefined) =>
 test('titles the run by its time and checkpoint and places it under its repository and commit', async () => {
   const root = await mount(run({ context: 'linux <b>x64</b>' }))
   const title = root.querySelector('h1')!.textContent!
-  expect(title).toMatch(/^Run of .+ · check · linux <b>x64<\/b>$/u)
+  expect(title).toMatch(/^Run of .+ · CI · linux <b>x64<\/b>$/u)
   expect(root.querySelector('b')).toBeNull()
   expect(title).not.toMatch(/\d[ \u202f][AP]M/u)
   const crumbs = root.querySelector<HTMLElement & { crumbs: Crumb[] }>(
@@ -230,7 +230,7 @@ test.each([
   [
     'failures and errors',
     run(),
-    'Failed: 1 of 7 rules failed and 1 could not run.',
+    'Failed: 1 of 7 rules failed, 1 could not run.',
   ],
   [
     'only passes',
@@ -255,7 +255,7 @@ test.each([
         result('c', 'PASS'),
       ],
     }),
-    'Passed: 1 of 3 rules passed with a warning and 1 did not run.',
+    'Passed: 1 of 3 rules passed with a warning, 1 did not run.',
   ],
   [
     'no results',
@@ -274,18 +274,12 @@ test.each([
 
 // @verifies REQ-0010.
 test.each([
-  [
-    'the deciding run',
-    run(),
-    deciding(),
-    'This run decides Baseline for widget.',
-    undefined,
-  ],
+  ['the deciding run', run(), deciding(), 'It decides Baseline.', undefined],
   [
     'an earlier CI run',
     run(),
     deciding('later'),
-    'This run decides no requirement of widget; the requirements rest on the latest CI run.',
+    'It decides no requirement; the requirements rest on the latest CI run.',
     '/runs/later',
   ],
   [
@@ -299,14 +293,14 @@ test.each([
     'a run whose requirements cannot be read',
     run(),
     new ApiError('ledger_unavailable'),
-    'Whether this run decides a requirement of widget is unknown: its requirements could not be read.',
+    'Whether it decides a requirement is unknown: the requirements could not be read.',
     undefined,
   ],
   [
     'the latest CI run without a required Rule Set',
     run(),
     { ...deciding(), sets: [] } as RepositoryPolicy,
-    'This run is the latest CI run of widget, and no policy requires a Rule Set of it.',
+    'It is the latest CI run, and no policy requires a Rule Set.',
     undefined,
   ],
 ] as const)(
@@ -394,15 +388,11 @@ test('lists the Rule Sets not passed in full first and folds those passed in ful
         .filter(Boolean)
         .join(' '),
     )
-  expect(cells('Review')).toEqual([
-    'review judged by a model',
-    'PASS',
-    'Verified',
-  ])
+  expect(cells('Review')).toEqual(['AI review', 'PASS', 'Verified'])
   expect(cells('Format')).toEqual([
-    'check deterministic',
+    'check',
     'PASS',
-    'Unverified the files that ran differ from the registered rule',
+    'Unverified : files differ',
   ])
 
   const passed = [...root.querySelectorAll('.passed > li summary')].map(text)
@@ -415,7 +405,7 @@ test('lists the Rule Sets not passed in full first and folds those passed in ful
     ),
   ).toEqual(['Local rules', 'Unassigned'])
   expect(text(outside!.previousElementSibling)).toBe(
-    'Local rules are defined in the repository itself and unassigned results name no Rule Set; neither counts for a requirement.',
+    'These results do not count for a requirement.',
   )
 })
 
@@ -441,37 +431,43 @@ test('explains the kind and the verification of a result in a popup', async () =
 test('links the CI log of a run that names it, in a new tab', async () => {
   const log = 'https://github.com/acme/widget/actions/runs/42'
   const root = await mount(run({ auth_method: 'github_oidc', ci_run_url: log }))
-  const links = root.querySelectorAll<HTMLAnchorElement>('#output ~ p a')
+  const links = root.querySelectorAll<HTMLAnchorElement>('#output a')
   expect(links).toHaveLength(1)
   expect(links[0]!.href).toBe(log)
   expect(links[0]!.target).toBe('_blank')
   expect(links[0]!.rel).toBe('noopener noreferrer')
-  expect(text(root.querySelector('#output ~ p'))).toBe(
-    'The cockpit holds the result of each rule, not its output. Read the output in its CI log (opens in a new tab).',
+  expect(text(root.querySelector('#output'))).toBe(
+    'Output: CI log (opens in a new tab)',
   )
 })
 
 // @verifies REQ-0010.
 test('points to the checks of the commit on GitHub for the output, or says where the run took place', async () => {
   const root = await mount()
-  const link = root.querySelector<HTMLAnchorElement>('#output ~ p a')!
+  const link = root.querySelector<HTMLAnchorElement>('#output a')!
   expect(link.href).toBe(`https://${repository}/commit/${commit}/checks`)
   expect(link.target).toBe('_blank')
-  expect(text(root.querySelector('#output ~ p'))).toMatch(
-    /^The cockpit holds the result of each rule, not its output\./u,
+  expect(text(root.querySelector('#output'))).toBe(
+    'Output: checks of the commit on GitHub (opens in a new tab)',
   )
+  expect(
+    root
+      .querySelector('#output')!
+      .compareDocumentPosition(root.querySelector('#results')!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
 
   document.body.replaceChildren()
   const unstored = await mount(run({ ci_run_url: null }))
-  expect(unstored.querySelector<HTMLAnchorElement>('#output ~ p a')!.href).toBe(
+  expect(unstored.querySelector<HTMLAnchorElement>('#output a')!.href).toBe(
     `https://${repository}/commit/${commit}/checks`,
   )
 
   document.body.replaceChildren()
   const other = await mount(run({ repository: 'gitlab.com/acme/widget' }))
-  expect(other.querySelector('#output ~ p a')).toBeNull()
-  expect(text(other.querySelector('#output ~ p'))).toContain(
-    'its CI job or the developer',
+  expect(other.querySelector('#output a')).toBeNull()
+  expect(text(other.querySelector('#output'))).toContain(
+    'in the CI job or the developer',
   )
 })
 
@@ -562,7 +558,7 @@ test('counts the unverified results of bound Rule Sets and says what to do for e
   )
   const sentence = root.querySelector('.unverified')!
   expect(text(sentence)).toBe(
-    '2 unverified results do not count for a requirement.',
+    '2 results are unverified and do not count for a requirement.',
   )
   expect([...root.querySelectorAll('.advice li')].map(text)).toEqual([
     unregisteredAdvice,
@@ -578,7 +574,7 @@ test('counts the unverified results of bound Rule Sets and says what to do for e
 test('names one unverified result in the singular with only its reason', async () => {
   const root = await mount()
   expect(text(root.querySelector('.unverified'))).toBe(
-    '1 unverified result does not count for a requirement.',
+    '1 result is unverified and does not count for a requirement.',
   )
   expect([...root.querySelectorAll('.advice li')].map(text)).toEqual([
     mismatchAdvice,

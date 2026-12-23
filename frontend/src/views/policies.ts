@@ -26,6 +26,7 @@ import {
   type PolicyOwner,
   type PolicySource,
 } from '../api/client'
+import { countingNotes, glossaryLink } from '../components/counting-notes'
 import '../components/pb-as-of'
 import '../components/pb-breadcrumb'
 import '../components/pb-error-state'
@@ -34,6 +35,7 @@ import '../components/pb-relative-time'
 import '../components/pb-widget'
 import { repositoryReferenceStyles } from '../components/repository-reference'
 import { dispatchAddressChange } from '../components/filter-state'
+import { anchorOf } from '../glossary'
 import { KeyedRead, type ReadState } from '../keyed-read'
 import { defaultPeriod, type PeriodDays, periodRange } from '../period'
 import { scoped } from '../scope'
@@ -62,7 +64,6 @@ import { type DialogProblem, formDialog } from '../form-dialog'
 import { counted, keepTogether } from '../line-breaks'
 import { endedDays, exemptionParts } from './policy-exemptions'
 import {
-  glossaryLink,
   requirementBlocks,
   unboundVerdict,
   unreachedSentence,
@@ -145,7 +146,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     repositoryReferenceStyles,
     css`
       @layer components {
-        section, pb-widget { margin-block-start: var(--space-4); }
+        section, pb-widget, #counting { margin-block-start: var(--space-4); }
         .exemption-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
         #bind-policy { justify-self: start; }
         .exemption-parts h3 { margin-block-start: 0; }
@@ -187,14 +188,17 @@ export class PoliciesView extends CockpitView<PoliciesData> {
 
         .verdict p { margin-block: 0; }
         .verdict { display: grid; gap: var(--space-1); }
-        details.met { margin-block-start: var(--space-2); }
-                ul.rows {
+        details:is(.met, .binding-history) { margin-block-start: var(--space-2); }
+        ul.rows {
           display: grid;
           gap: var(--space-2);
           padding: 0;
           list-style: none;
         }
-        .policy :is(h3, h4) { overflow-wrap: anywhere; }
+        .policy:not(.policy + .policy) { margin-block-start: 0; }
+        .policy :is(h3, h4) { margin-block: 0 var(--space-2); overflow-wrap: anywhere; }
+        .policy h4:not(:first-of-type) { margin-block-start: var(--space-3); }
+        #policies-and-classes > h3 { margin-block-end: 0; }
         .policy pb-data-table + pb-data-table { margin-block-start: var(--space-3); }
         form h2, form p { margin-block: 0; }
       }
@@ -444,6 +448,14 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       ${this.exemptionsSection(data)}
       ${this.historySection(data.registrations, data.bindingsSince, unbound)}
       ${this.bindingsSection(data, unbound)}
+      ${
+        unbound
+          ? nothing
+          : countingNotes([
+              html`${glossaryLink('Required now')}: each row is judged by its own requirement alone, so a repository can
+              meet it while another requirement holds it to a higher version.`,
+            ])
+      }
       ${data.viewer_administers_owner ? this.dialog(data) : nothing}
     `
   }
@@ -472,7 +484,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       <pb-widget id="what-a-policy-does" heading="What a policy does">
         <p>A policy makes versions of Rule Sets mandatory for classes of
           repositories, each from a date. Until one is bound, nothing is required
-          of these repositories. ${glossaryLink('Requirements')}</p>
+          of these repositories. ${glossaryLink('Requirements', 'What a requirement is')}</p>
         ${this.bindControl(data.viewer_administers_owner)}
       </pb-widget>`
   }
@@ -499,12 +511,10 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     ) {
       return nothing
     }
-    return html`<pb-widget id="exemptions" heading="Exemptions">
-      <p class="muted">An ending exemption is a waiver that its policy declares in
-        the policy document, with the date on which it ends. A standing
-        exemption is the monitoring mode Lenient or Ignored, which an
-        administrator of the organization sets on the repository page and which
-        lasts until it is changed.</p>
+    return html`<pb-widget id="exemptions" heading="Exemptions" .link=${{
+      label: 'How to get one',
+      href: `${routePatterns.glossary}#${anchorOf('Exemptions')}`,
+    }}>
       ${blockBody(
         state,
         html`<pb-error-state heading="Exemptions unavailable"
@@ -545,7 +555,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       ),
     )
     return html`<pb-widget id="history" heading="History" .link=${{
-      label: 'Export for a period',
+      label: 'Statement for a period',
       href: statementPath({ org: this.organization, mine: '0' }),
     }}>
       <pb-period-control slot="metadata" .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
@@ -583,13 +593,12 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     if (unbound && history.length === 0 && !this.status && day === nothing) {
       return nothing
     }
-    return html`<pb-widget id="policies-and-classes" heading="Policies and classes">
+    return html`<pb-widget id="policies-and-classes" heading=${unbound && history.length > 0 ? 'Binding history' : 'Policies'}>
       ${this.status ? html`<p role="status">${this.status}</p>` : nothing}
       ${
         unbound
           ? nothing
-          : html`<h3>Policies</h3>
-            ${this.bindControl(administers)}
+          : html`${this.bindControl(administers)}
             ${policiesTable(
               data.bindings,
               administers
@@ -611,7 +620,8 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       }
       ${
         history.length > 0 || !unbound
-          ? this.bindingHistory(history, next, busy)
+          ? html`${unbound || history.length === 0 ? nothing : html`<h3>Binding history</h3>`}
+              ${this.bindingHistory(history, next, busy)}`
           : nothing
       }
       ${day}
@@ -625,12 +635,10 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     busy: boolean,
   ) {
     if (history.length === 0) {
-      return html`<h3 id="history-heading">Binding history</h3>
-        <p>No binding changes recorded.</p>`
+      return html`<p>No binding changes recorded.</p>`
     }
-    return html`<h3 id="history-heading">Binding history</h3>
-      <details class="binding-history">
-        <summary>Show ${counted(history.length, history.length === 1 ? 'change' : 'changes')}, newest first</summary>
+    return html`<details class="binding-history">
+        <summary>${counted(history.length, history.length === 1 ? 'change' : 'changes')}</summary>
         <ol class="entries" role="list">
         ${repeat(
           history,

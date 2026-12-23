@@ -30,6 +30,7 @@ import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import '../components/pb-rule-set-summary'
 import '../components/pb-status-pill'
 import '../components/pb-tooltip'
+import { countingNotes, glossaryLink } from '../components/counting-notes'
 import { KeyedRead } from '../keyed-read'
 import { type PeriodDays, periods } from '../period'
 import {
@@ -39,25 +40,22 @@ import {
   scoped,
   watchScope,
 } from '../scope'
+import { disclosureStyles } from '../styles/controls'
 import { CockpitView } from './cockpit-view'
+import { statementLink } from './evidence-page'
 import { evidencePath } from './evidence-address'
 import { periodQuery, trendSelection } from './overview-trend'
 import { selectedVerdicts } from './release-verdict'
 import {
-  checkSentence,
-  countLink,
   type ListedRelease,
   ordered,
   presetItems,
-  presetPath,
-  type ReleaseRow,
   releaseColumns,
   releaseRow,
   selected,
   selectedChecks,
   type Shown,
   shownColumns,
-  verdictSentence,
 } from './releases-list'
 
 // The ledger bounds each repeatable filter and each text value.
@@ -118,6 +116,13 @@ function addressedPeriod(search: string): PeriodDays | undefined {
   return periods.find((days) => String(days) === value)
 }
 
+const releaseNotes = [
+  html`Check is the CI run of the release commit, the run the ledger selects at the CI checkpoint for that commit.`,
+  html`${glossaryLink('Evidenced in full', 'Evidenced')} is the ledger's judgment of the Rule Sets required on the day of the
+    release for exactly its commit. A requirement that started later on that day counts as required, and “verified” is
+    judged against the rules as they are registered today.`,
+]
+
 interface ReleaseResults {
   search: string
   /** The one repository whose every release is listed, or undefined for a list of repositories. */
@@ -154,16 +159,14 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
 
   static override styles = [
     CockpitView.styles as CSSResult,
+    disclosureStyles,
     css`
     @layer components {
       :host { overflow-anchor: none; }
 
       .choices { margin-block-end: var(--space-2); }
       .choices p { margin-block: 0; }
-      .verdict { margin-block: var(--space-2); }
       pb-data-table { margin-block-start: var(--space-2); }
-
-      .verdict { margin-block: var(--space-3); }
     }
   `,
   ]
@@ -326,28 +329,6 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
       })
   }
 
-  private verdict(
-    results: ReleaseResults,
-    rows: readonly ReleaseRow[],
-    shown: Shown,
-  ) {
-    const search = this.search ?? ''
-    const all = presetPath(search, 'check')
-    let subject = html`${countLink(rows.length, all, rows.length === 1 ? 'repository' : 'repositories')}
-      ${rows.length === 1 ? 'has' : 'have'} a release.`
-    if (results.history) {
-      subject = html`${results.history} has ${countLink(rows.length, all, rows.length === 1 ? 'release' : 'releases')}.`
-    } else if (results.period) {
-      subject = html`${countLink(rows.length, all, rows.length === 1 ? 'release was' : 'releases were')}
-        received in the last ${results.period.days}\u00a0days.`
-    }
-    return html`<p id="verdict" class="verdict">${subject} ${
-      shown.verdict
-        ? verdictSentence(search, rows)
-        : checkSentence(search, rows)
-    }</p>`
-  }
-
   private historyNote(history: string) {
     const params = new URLSearchParams(this.search ?? '')
     params.delete('repository')
@@ -413,11 +394,11 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
       selectedChecks(search).length > 0 ||
       selectedVerdicts(search).length > 0
     return html`
-      ${inScopeRows.length > 0 ? this.verdict(results, inScopeRows, shown) : nothing}
       <div class="choices">
         <pb-presets label=${shown.verdict ? 'Releases by whether they were evidenced in full' : 'Releases by the CI run of their commit'}
           .items=${presetItems(search, inScopeRows, shown)}></pb-presets>
         ${results.history === undefined ? this.sourceNote(results) : this.historyNote(results.history)}
+        ${statementLink()}
       </div>
       ${this.cutNote(results)}
       <pb-filter-bar label="Search and filter releases" .fields=${this.fields(results)} .search=${search}></pb-filter-bar>
@@ -469,13 +450,7 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
   protected override content(results?: ReleaseResults) {
     const current = this.currentOf(results)
     return html`
-      ${current ? this.list(current) : nothing}
-      <p class="muted">Check is the CI run of the release commit, the run the
-        ledger selects at the CI checkpoint for that commit. Evidenced states
-        whether every Rule Set required on the day of the release was met for
-        exactly its commit, as the ledger judges it; a requirement that started
-        later on that day counts as required, and “verified” is judged against
-        the rules as they are registered today.</p>
+      ${current ? html`${this.list(current)} ${countingNotes(releaseNotes)}` : nothing}
     `
   }
 }

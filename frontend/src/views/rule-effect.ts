@@ -20,7 +20,7 @@ import { scoped } from '../scope'
 import { percent } from './report-format'
 import { ruleRunsPath, runPath } from './evidence-address'
 import { identityKey, type RuleReads, ruleNumbers } from './rule-numbers'
-import { checkpointName } from './repository-sections'
+import { checkpointName } from '../reported-attestation'
 
 /** The checkpoints whose failures are caught before a push reaches the platform. */
 const localCheckpoints = new Set(['pre-commit', 'commit-msg', 'pre-push'])
@@ -316,7 +316,7 @@ const checkpointColumns: DataTableColumn[] = [
   },
   {
     key: 'last-failed',
-    label: 'Last failed or could not run',
+    label: 'Last problem',
     share: 26,
     overflow: 'wrap',
     holds: 'date',
@@ -368,15 +368,19 @@ function dailyChart(
     .valueLabel=${'Results'} bars></pb-time-series>`
 }
 
-function historyStart(recordedSince: string | null | undefined) {
-  return recordedSince
-    ? html`History starts ${reportDateMarkup(recordedSince)}.`
-    : 'Nothing is recorded yet.'
+/** Where the history starts, when that is inside the period. */
+function historyStart(recordedSince: string | null | undefined, from: string) {
+  if (!recordedSince) {
+    return 'Nothing is recorded yet. '
+  }
+  return recordedSince > from
+    ? html`History starts ${reportDateMarkup(recordedSince)}. `
+    : nothing
 }
 
 function rerunSentence(reruns: Reruns) {
   if (reruns.named) {
-    return `After a local run that did not pass, it did not pass ${times(reruns.reruns)} more on ${counted(formatValue(reruns.commits), reruns.commits === 1 ? 'commit' : 'commits')} in local reruns.`
+    return `${counted(formatValue(reruns.reruns), reruns.reruns === 1 ? 'local rerun' : 'local reruns')} did not pass, on ${counted(formatValue(reruns.commits), reruns.commits === 1 ? 'commit' : 'commits')}.`
   }
   return reruns.complete
     ? 'It caused no local reruns in this period.'
@@ -405,7 +409,7 @@ function idleSentence(checkpoints: readonly CheckpointNumbers[]) {
     idle.length === 1
       ? idle[0]
       : `${idle.slice(0, -1).join(', ')} or ${idle.at(-1)}`
-  return html`<p id="checkpoints-without-runs">No runs at ${names} in this period.</p>`
+  return html`<p id="checkpoints-without-runs">No runs at ${names}.</p>`
 }
 
 /** The effectiveness of the shown version per checkpoint and day over the period. */
@@ -432,11 +436,7 @@ export function effectivenessBlock(
         : html`<p>This version has not run at any checkpoint.</p>`
     }
     ${days.some((day) => day.runs > 0) ? dailyChart(days, period) : nothing}
-    <p>${historyStart(recordedSince)} ${rerunSentence(reruns)}</p>
-    <p class="muted">Failed counts FAIL results; Could not run counts the results
-      that ended in an error, which are not violations. Rate is Failed per run.
-      Last failed or could not run is the newest day with either.
-      Local reruns count further local runs of a commit after one that did not pass.</p>
+    <p>${historyStart(recordedSince, period.from)}${rerunSentence(reruns)}</p>
   `
 }
 
@@ -464,7 +464,7 @@ const repositoryColumns: DataTableColumn[] = [
   },
   {
     key: 'last-failed',
-    label: 'Last failed or could not run',
+    label: 'Last problem',
     share: 20,
     overflow: 'wrap',
     holds: 'date',
@@ -534,12 +534,12 @@ export function whereItFailsBlock(
     counted(formatValue(count), count === 1 ? 'repository' : 'repositories')
   return html`
     ${runs}
-    <p class="muted">The repositories in which it failed or could not run in
-      this period, those with the most failures first.${
-        total > entries.length
-          ? ` Shown are ${formatValue(entries.length)} of ${repositories(total)}.`
-          : ''
-      }</p>
+    ${
+      total > entries.length
+        ? html`<p class="muted">Shown are ${formatValue(entries.length)} of ${repositories(total)}, those with the most
+            failures first.</p>`
+        : nothing
+    }
     <pb-data-table label="Failures by repository" name="rule-repositories" hide-caption
       .columns=${repositoryColumns} .rows=${entries.map((entry) => repositoryRow(entry, version, period))}
       row-header-column="0"></pb-data-table>

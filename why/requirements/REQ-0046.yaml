@@ -37,16 +37,15 @@ description: >-
   the number of requirements that the verdict of the organization's policies
   page states (REQ-0049): a muted 0, or a number that links that page, and
   empty without a registered policy. Both columns sort; the rows stay ordered
-  by name until the viewer sorts. A definition line below the table says that a
-  bound policy without a registered state requires nothing and is not
-  counted. Above the table, once every read has returned, the verdict says how
+  by name until the viewer sorts. One closed disclosure "How is this counted?"
+  below the table says that a bound policy that is not registered yet requires
+  nothing and is not counted. Above the table, once every read has returned,
+  the verdict says how
   many of the organizations that could be read have a policy and, when
   requirements are not met, how many and in how many organizations, and names
   how many organizations could not be read, as in "2 of 4 organizations have a
   policy. 6 requirements are not met in 1 of them."; a failed read is never
-  counted as no policy. A definition line under REQ-0069 says that a policy
-  makes versions of Rule Sets mandatory for classes of repositories from a date
-  and links the glossary entry Requirements. With exactly one organization the list opens that
+  counted as no policy. With exactly one organization the list opens that
   organization's policies page in place of its own history entry, so Back does
   not return to the list. With none it says that no organization is visible.
   Loading, a failed read and refresh behave as on the other views (REQ-0012,
@@ -63,22 +62,24 @@ description: >-
   policy unchanged is not shown. The registration time is relative to now
   (DEC-0022); the statement of REQ-0079, which is read later, gives the time
   itself;
-  a sentence below it says that a policy not registered yet requires nothing
-  and applies once a CI run of its repository registers it from the bound
+  while a policy is not registered yet, a sentence below the table says that
+  it applies once a CI run of its repository registers it from the bound
   branch. Classes lists each class of each registered policy of CON-0021 with
-  its type, its definition from the registered state of CON-0031 (every
+  its definition from the registered state of CON-0031 (every
   repository except forks, the property and its values, or the listed
-  repositories; when that state cannot be read the definition says so), its
+  repositories; when that state cannot be read the definition names the type
+  of the class and says so), its
   repositories as a count linked to the repository list with org and class,
-  or 0 as plain text, and a note for a class that matches no repository or
-  whose properties are unknown for some repositories. Binding history is
+  or 0 as plain text, and, when that occurs, a note for a class whose
+  properties are unknown for some repositories. Binding history is
   folded, newest first, with the number of changes shown in its summary, the
   actor and time of each bound and unbound event, and Load older changes.
   Each part says so in one sentence when it is empty. For an organization
   without a bound policy, the block holds only the binding history when it has
   events and, where History is left out (REQ-0075), "Show as of"; without
   either it is left out, and "Bind policy" sits in the part of REQ-0049.
-  Under History, "Export for a period" opens the statement of REQ-0079 for the
+  Under History, "Statement for a period" opens the statement of REQ-0079 for
+  the
   organization, all of its repositories and the last 90 days.
 
   The parameter on, a calendar date before today in UTC, shows the page as of
@@ -96,20 +97,22 @@ description: >-
   requirements were in force, or that nothing was required: without a
   recorded binding, on a day before the first one (naming the day the
   bindings are recorded from), or with no registered policy bound. A sentence
-  below it says that who meets and who lags each requirement is counted for
-  today only and links the statement of REQ-0079 for the organization and the
+  below it says that who meets each requirement is counted for today only and
+  links the statement of REQ-0079 for the organization and the
   90 days up to that day. Required on that day lists each requirement in
   force with the Rule Set and "Needs <version> or newer", the policy with its
   state then, its classes and the date in Required since; Not started
   by that day lists each stage of those policies that had not started, with
-  the date in Required from. Policies, classes and waivers has one part per
-  policy under its file and state, with its classes (class, type,
-  definition) and the waivers that state declares (repository, Rule Set,
+  the date in Required from. A table without a row is left out, and one
+  sentence says when every requirement had started. Policies, classes and
+  waivers has one part per
+  policy under its file and state, with its classes (class and definition) and
+  the waivers that state declares (repository, Rule Set,
   reason, expiry and whether it was in force or expired on that day). The
   page as of a day is read-only: it offers no binding or unbinding and has no
   counts, exemptions, chart of the history or binding history.
   The verdict adds how many repositories of the organization no policy
-  reaches, as "3 repositories have nothing required by any policy.", the
+  reaches, as "3 repositories have nothing required.", the
   number linked to the repository list with required=none (REQ-0039), and
   leaves the sentence out for zero (P1-W07).
 rationale: >-

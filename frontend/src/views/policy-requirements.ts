@@ -10,17 +10,11 @@ import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-share-bar'
 import '../components/pb-widget'
-import { anchorOf } from '../glossary'
 import { counted, keepTogether } from '../line-breaks'
 import { scoped } from '../scope'
 import { policyRepositoryLink } from './policy-source'
 import { outcomeLabels } from './repository-history'
-import {
-  assignmentListPath,
-  repositoryListPath,
-  routePatterns,
-  ruleSetPath,
-} from './router'
+import { assignmentListPath, repositoryListPath, ruleSetPath } from './router'
 
 /** One requirement of one policy: an assignment, never merged with that of another policy. */
 interface Requirement {
@@ -67,22 +61,19 @@ function sum(
 
 const isOrAre = (count: number) => (count === 1 ? 'is' : 'are')
 
-/** The sentence on the bound policies, and on those whose repository has not registered them. */
-function boundSentence(organization: string, bindings: PolicyBinding[]) {
+/** The sentence on the bound policies whose repository has not registered them; nothing for none. */
+function pendingSentence(bindings: PolicyBinding[]) {
   const bound = bindings.length
   const pending = bindings.filter((entry) => !entry.registration).length
-  const opening = `${bound === 1 ? '1 policy is' : `${bound} policies are`} bound for ${organization}.`
   if (pending === 0) {
-    return opening
+    return ''
   }
   if (pending === bound) {
-    return `${opening} ${
-      bound === 1
-        ? 'Its repository has not registered it yet, so it requires nothing.'
-        : 'Their repositories have not registered them yet, so they require nothing.'
-    }`
+    return bound === 1
+      ? 'The bound policy is not registered yet, so nothing is required.'
+      : `None of ${bound} bound policies is registered yet, so nothing is required.`
   }
-  return `${opening} ${pending} of them ${isOrAre(pending)} not registered yet and ${pending === 1 ? 'requires' : 'require'} nothing.`
+  return `${pending} of ${bound} policies ${isOrAre(pending)} not registered yet.`
 }
 
 const unmetOf = (inForce: readonly Requirement[]) => sum(inForce, unmetOutcomes)
@@ -99,45 +90,16 @@ function metSentence(inForce: readonly Requirement[]) {
   if (inForce.length === 0) {
     return 'Nothing is required yet.'
   }
-  const waivedPart = waived > 0 ? `, ${waived} ${isOrAre(waived)} waived` : ''
+  const waivedPart = waived > 0 ? `, ${waived} waived` : ''
   if (unmet > 0) {
-    return `${unmet} of ${total} requirements ${isOrAre(unmet)} not met${waivedPart}.`
+    return `${unmet} of ${total} requirements not met${waivedPart}.`
   }
   if (waived > 0) {
-    return `No requirement is unmet: ${total - waived} of ${total} are met${waivedPart}.`
+    return `${total - waived} of ${total} requirements met${waivedPart}.`
   }
   return total === 1
     ? 'The one requirement is met.'
-    : `All ${total} requirements are met.`
-}
-
-/**
- * The repositories the policies require something of, where the summary gives them without counting a repository
- * twice: a requirement of a class of every repository covers all others.
- */
-function requiredRepositories(requirements: readonly Requirement[]) {
-  const everyRepository = requirements.find(({ policy, assignment }) =>
-    assignment.classes.some(
-      (id) => policy.classes.find((entry) => entry.id === id)?.type === 'all',
-    ),
-  )
-  return everyRepository?.assignment.repositories
-}
-
-function scopeSentence(requirements: readonly Requirement[]) {
-  const sets = new Set(
-    requirements.map(({ assignment: { set } }) =>
-      JSON.stringify([set.source, set.path, set.id]),
-    ),
-  ).size
-  if (sets === 0) {
-    return ''
-  }
-  const repositories = requiredRepositories(requirements)
-  const setsPart = sets === 1 ? '1 Rule Set' : `${sets} Rule Sets`
-  return repositories === undefined
-    ? `They require ${setsPart}.`
-    : `They require ${setsPart} of ${repositories === 1 ? '1 repository' : `${repositories} repositories`}.`
+    : `All ${total} requirements met.`
 }
 
 function nextSentence(requirements: readonly Requirement[]) {
@@ -147,25 +109,21 @@ function nextSentence(requirements: readonly Requirement[]) {
     )
     .sort()
   return next
-    ? `The next requirement starts ${distanceOf(next)}.`
+    ? `Next requirement ${distanceOf(next)}.`
     : 'No requirement is upcoming.'
 }
 
-/** The verdict of the policies page: what is bound, how much of it is met, and when the next requirement starts. */
+/** The verdict of the policies page: how much is met, when the next requirement starts and what is not registered. */
 function policiesVerdict(
-  organization: string,
   bindings: PolicyBinding[],
   policies: PolicyCompliance[],
 ) {
   const requirements = requirementsOf(policies)
-  if (policies.length === 0) {
-    return boundSentence(organization, bindings)
-  }
   return [
-    boundSentence(organization, bindings),
-    metSentence(inForceOf(requirements)),
-    scopeSentence(requirements),
-    nextSentence(requirements),
+    ...(policies.length > 0
+      ? [metSentence(inForceOf(requirements)), nextSentence(requirements)]
+      : []),
+    pendingSentence(bindings),
   ]
     .filter(Boolean)
     .join(' ')
@@ -188,11 +146,8 @@ export function unreachedSentence(organization: string, count: number) {
   const href = `${repositoryListPath({ required: 'none' }, organization)}&mine=0`
   return html` <a data-route href=${href}>${counted(count, count === 1 ? 'repository' : 'repositories')}</a> ${
     count === 1 ? 'has' : 'have'
-  } nothing required by any policy.`
+  } nothing required.`
 }
-
-export const glossaryLink = (term: string) =>
-  html`<a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf(term)}`)}>Glossary</a>`
 
 export function needs(
   { assignment }: Requirement,
@@ -233,29 +188,32 @@ function shortfallCell(requirement: Requirement) {
   const present = shortfalls.filter(
     (outcome) => (requirement.assignment.outcomes?.[outcome] ?? 0) > 0,
   )
-  return present.length > 0
-    ? html`${present.map(
-        (outcome, index) =>
-          html`${index > 0 ? ' · ' : nothing}${outcomeCount(requirement, outcome, outcomeLabels[outcome][0])}`,
-      )}`
-    : 'None'
+  return html`${present.map(
+    (outcome, index) =>
+      html`${index > 0 ? ' · ' : nothing}${outcomeCount(requirement, outcome, outcomeLabels[outcome][0])}`,
+  )}`
 }
 
 /** How many of the repositories a requirement applies to meet it. */
 function metCell(requirement: Requirement) {
   const { outcomes, repositories } = requirement.assignment
-  const met = outcomeCount(requirement, 'met', 'met')
+  const met = outcomeCount(requirement, 'met', `of ${repositories}`)
   return outcomes
-    ? html`<pb-share-bar tone="passed" .value=${outcomes.met} .total=${repositories}>${met} of&nbsp;${repositories}</pb-share-bar>`
+    ? html`<pb-share-bar tone="passed" .value=${outcomes.met} .total=${repositories}>${met}</pb-share-bar>`
     : met
 }
 
-const requiredColumns: DataTableColumn[] = [
+/** The columns of the requirements every repository meets, which have no shortfall to name. */
+const metColumns: DataTableColumn[] = [
   { label: 'Requirement', share: 21, overflow: 'wrap' },
   { label: 'Policy', share: 13 },
   { label: 'Applies to', share: 17, overflow: 'wrap' },
   { label: 'Required since', share: 13, overflow: 'wrap', holds: 'date' },
   { label: 'Met', share: 14, overflow: 'wrap' },
+]
+
+const requiredColumns: DataTableColumn[] = [
+  ...metColumns,
   { label: 'Not met or waived', share: 22, overflow: 'wrap' },
 ]
 
@@ -284,7 +242,7 @@ const upcomingOf = (requirements: readonly Requirement[]): Upcoming[] =>
 const requirementKey = ({ policy, assignment }: Requirement) =>
   JSON.stringify([policy.source, policy.path, policy.ref, assignment.position])
 
-function requiredRow(requirement: InForce) {
+function requiredRow(requirement: InForce, met: boolean) {
   const { stage } = requirement
   return {
     key: requirementKey(requirement),
@@ -292,35 +250,33 @@ function requiredRow(requirement: InForce) {
       needs(requirement, stage.minimum_version),
       policyRepositoryLink(requirement.policy),
       appliesTo(requirement),
-      html`required since ${dateMarkup(stage.date)}`,
+      dateMarkup(stage.date),
       metCell(requirement),
-      shortfallCell(requirement),
-    ] as const,
+      ...(met ? [] : [shortfallCell(requirement)]),
+    ],
   }
 }
 
-const requiredTable = (requirements: readonly InForce[], name: string) =>
-  html`<pb-data-table label="Required now" hide-caption name=${name}
-    .columns=${requiredColumns} .rows=${requirements.map(requiredRow)}
+const requiredTable = (requirements: readonly InForce[], met = false) =>
+  html`<pb-data-table label="Required now" hide-caption
+    name=${met ? 'policy-required-met' : 'policy-required'}
+    .columns=${met ? metColumns : requiredColumns}
+    .rows=${requirements.map((requirement) => requiredRow(requirement, met))}
     row-header-column="0"></pb-data-table>`
 
 const metByAll = ({ assignment }: Requirement) =>
   assignment.outcomes?.met === assignment.repositories
 
 /** The requirements in force, those with something unmet first and the rest collapsed to one line. */
-function requiredNow(requirements: readonly Requirement[]) {
-  const inForce = inForceOf(requirements)
-  if (inForce.length === 0) {
-    return html`<p>No requirement is in force yet.</p>`
-  }
+function requiredNow(inForce: readonly InForce[]) {
   const open = inForce.filter((requirement) => !metByAll(requirement))
   const met = inForce.filter(metByAll)
-  return html`${open.length > 0 ? requiredTable(open, 'policy-required') : nothing}
+  return html`${open.length > 0 ? requiredTable(open) : nothing}
     ${
       met.length > 0
         ? html`<details class="met">
           <summary>${met.length === 1 ? '1 requirement is' : `${met.length} requirements are`} met by every repository</summary>
-          ${requiredTable(met, 'policy-required')}
+          ${requiredTable(met, true)}
         </details>`
         : nothing
     }`
@@ -343,8 +299,8 @@ function upcomingRow(requirement: Upcoming) {
       needs(requirement, next.minimum_version),
       policyRepositoryLink(requirement.policy),
       appliesTo(requirement),
-      html`required from ${dateMarkup(next.date)},
-        <span class="nowrap">${distanceOf(next.date)}</span>`,
+      html`${dateMarkup(next.date)}
+        <span class="nowrap">(${distanceOf(next.date)})</span>`,
       html`<pb-share-bar tone="passed" .value=${next.ready} .total=${next.ready + next.not_ready}>${counted(next.ready, 'ready')} · ${
         next.not_ready > 0
           ? html`<a data-route href=${scoped(`${ruleSetPath(requirement.assignment.set)}#who-is-not-ready`)}>${counted(next.not_ready, 'not ready')}</a>`
@@ -354,16 +310,7 @@ function upcomingRow(requirement: Upcoming) {
   }
 }
 
-function comingUp(requirements: readonly Requirement[]) {
-  const upcoming = upcomingOf(requirements)
-  return upcoming.length > 0
-    ? html`<pb-data-table label="Coming up" hide-caption name="policy-upcoming"
-        .columns=${upcomingColumns} .rows=${upcoming.map(upcomingRow)}
-        row-header-column="0"></pb-data-table>`
-    : html`<p>No requirement is upcoming.</p>`
-}
-
-/** The verdict and the blocks Required now and Coming up of the policies page with a bound policy. */
+/** The verdict and the blocks Required now and Coming up of the policies page; the verdict says what is empty. */
 export function requirementBlocks(
   organization: string,
   bindings: PolicyBinding[],
@@ -371,21 +318,25 @@ export function requirementBlocks(
   unreached: number,
 ): TemplateResult {
   const requirements = requirementsOf(policies)
+  const inForce = inForceOf(requirements)
+  const upcoming = upcomingOf(requirements)
   return html`<section class="verdict" aria-label="Verdict">
-      <p id="verdict">${keepTogether(policiesVerdict(organization, bindings, policies))}${unreachedSentence(organization, unreached)}</p>
-      <p class="definition muted">A requirement is a version of a Rule Set that a
-        policy makes mandatory from a date. Each row is judged by its own
-        requirement alone, so a repository can meet it while another requirement
-        holds it to a higher version. ${glossaryLink('Required now')}</p>
+      <p id="verdict">${keepTogether(policiesVerdict(bindings, policies))}${unreachedSentence(organization, unreached)}</p>
     </section>
     ${
-      policies.length > 0
+      inForce.length > 0
         ? html`<pb-widget id="required-now" heading="Required now">
-        ${requiredNow(requirements)}
-      </pb-widget>
-      <pb-widget id="coming-up" heading="Coming up">
-        ${comingUp(requirements)}
-      </pb-widget>`
+            ${requiredNow(inForce)}
+          </pb-widget>`
+        : nothing
+    }
+    ${
+      upcoming.length > 0
+        ? html`<pb-widget id="coming-up" heading="Coming up">
+            <pb-data-table label="Coming up" hide-caption name="policy-upcoming"
+              .columns=${upcomingColumns} .rows=${upcoming.map(upcomingRow)}
+              row-header-column="0"></pb-data-table>
+          </pb-widget>`
         : nothing
     }`
 }
