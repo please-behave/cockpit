@@ -8,7 +8,7 @@ scope:
   - "Lists the organizations of the viewer and links their policies pages."
   - "Shows and maintains organization policy bindings and their history."
   - "Shows and edits a repository's monitoring and archived state, and the history of its monitoring changes."
-  - "States the verdict of a repository and shows its requirements: the classes through which they apply, the deciding CI run, required now and upcoming."
+  - "States the verdict of a repository and shows its requirements: the classes through which they apply, the deciding CI run, what is not met and what is upcoming."
   - "Shows the compliance per policy assignment of an organization, and what its policies required on a past day."
   - "Shows the history of a repository over a period and the repository as of a past day."
 out_of_scope:
@@ -81,3 +81,4 @@ requirements:
   - REQ-0069
   - REQ-0070
   - REQ-0071
+  - REQ-0083

@@ -796,8 +796,12 @@ export function repositoryReleases(
   repository: string,
   count: number,
   signal: AbortSignal,
+  { verdict = false } = {},
 ): Promise<ReleaseSummary[]> {
   const query = new URLSearchParams({ limit: String(count), repository })
+  if (verdict) {
+    query.set('verdict', 'true')
+  }
   return read<ReleaseSummary[]>(
     `/v1/releases?${query}`,
     signal,

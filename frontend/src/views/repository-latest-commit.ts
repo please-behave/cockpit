@@ -1,9 +1,11 @@
-import { html, nothing, type TemplateResult } from 'lit'
+import { html, type TemplateResult } from 'lit'
 import type { ReleaseSummary } from '../api/client'
 import { type CommitVerdict, getCommitVerdict } from '../api/commit-verdict'
 import type { ReadState } from '../keyed-read'
+import { counted } from '../line-breaks'
 import { scoped } from '../scope'
 import { releasedTodayPath } from './commit-verdict'
+import { countLabel } from './report-format'
 
 export const latestCommitVerdict = (
   repository: string,
@@ -13,40 +15,40 @@ export const latestCommitVerdict = (
 
 function short(verdict: CommitVerdict) {
   if (verdict.state === 'not_knowable') {
-    return 'not knowable, no CI run of it is recorded'
+    return 'not knowable, no CI run recorded'
   }
   const { state, required, met, waived } = verdict
   if (required === 0) {
-    return 'nothing is required of this repository'
+    return 'nothing required'
   }
   if (state === 'full') {
-    return 'would be evidenced in full today'
+    return 'evidenced in full'
   }
   const unmet = required - met - waived
-  return `would not be evidenced in full today, ${unmet} of ${required} required Rule Sets ${unmet === 1 ? 'is' : 'are'} not met`
+  return `not in full, ${counted(unmet, 'of')} ${countLabel(required, 'Rule Set', 'Rule Sets')} not met`
 }
 
-/** Whether the newest known commit of the default branch could be released today. */
-export function latestCommitLine(
+/** What a release of the newest known commit of the default branch would be today; nothing without a read. */
+export function latestCommitFact(
   repository: string,
   commit: string,
   state: ReadState<CommitVerdict>,
   built: readonly ReleaseSummary[],
-): TemplateResult | typeof nothing {
+): TemplateResult | undefined {
   if (state.kind === 'idle') {
-    return nothing
+    return
   }
   const link = html`<a data-route href=${scoped(releasedTodayPath(repository, commit))}>${commit.slice(0, 7)}</a>`
   const release = built.find((candidate) => candidate.commit === commit)
   let result: unknown
   if (release) {
-    result = `is released as ${release.version}`
+    result = `released as ${release.version}`
   } else if (state.kind === 'loading') {
-    result = html`<span role="status">is being checked…</span>`
+    result = html`<span role="status">loading…</span>`
   } else if (state.kind === 'failed') {
-    result = 'could not be checked'
+    result = 'could not be read'
   } else {
     result = short(state.value)
   }
-  return html`<p id="latest-commit">Latest commit ${link}: ${result}.</p>`
+  return html`${link} ${result}`
 }

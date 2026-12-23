@@ -1,6 +1,7 @@
 import { css, html, svg } from 'lit'
 import {
   clipInterval,
+  type DayMark,
   dayScale,
   dayTicks,
   nextDay,
@@ -31,6 +32,13 @@ export interface TimelineRow {
   tall?: boolean
 }
 
+/** A day drawn as a thin vertical mark across the rows, such as a requirement starting. */
+export interface TimelineMark extends DayMark {
+  /** The row label of the mark in the table, with its page. */
+  row: string
+  href?: string
+}
+
 interface VisibleInterval extends Interval {
   clipped: ClippedInterval
 }
@@ -55,6 +63,7 @@ export class IntervalTimeline extends ChartElement {
     labelHeading: { type: String, attribute: 'label-heading' },
     marked: { type: String },
     markers: { attribute: false },
+    markersLabel: { type: String, attribute: 'markers-label' },
   }
 
   static override styles = [
@@ -115,8 +124,9 @@ export class IntervalTimeline extends ChartElement {
   declare labelHeading: string
   /** A calendar date drawn as a line across the rows, such as the day a page shows. */
   declare marked: string | undefined
-  /** Days drawn as thin vertical marks across the rows, such as stages coming into force; the page names them in text. */
-  declare markers: readonly string[]
+  /** Named by the legend entry `markersLabel` and one by one in the table. */
+  declare markers: readonly TimelineMark[]
+  declare markersLabel: string
 
   constructor() {
     super()
@@ -125,6 +135,7 @@ export class IntervalTimeline extends ChartElement {
     this.rows = []
     this.labelHeading = 'Name'
     this.markers = []
+    this.markersLabel = 'Marked day'
   }
 
   /** The intervals of a row that overlap the period, clipped to it. */
@@ -155,6 +166,14 @@ export class IntervalTimeline extends ChartElement {
     groups.delete('')
     if (this.markedVisible) {
       others.set('marked', { label: 'Day shown', tone: 'neutral', line: true })
+    }
+    if (this.visibleMarkers.length > 0) {
+      others.set('markers', {
+        label: this.markersLabel,
+        tone: 'neutral',
+        line: true,
+        thin: true,
+      })
     }
     if (
       this.rows.some((row) =>
@@ -187,6 +206,12 @@ export class IntervalTimeline extends ChartElement {
     )}</div>`
   }
 
+  private get visibleMarkers() {
+    return this.markers.filter(
+      ({ date }) => date >= this.start && date <= this.end,
+    )
+  }
+
   private get markedVisible() {
     return (
       this.marked !== undefined &&
@@ -212,12 +237,10 @@ export class IntervalTimeline extends ChartElement {
     const ticks = dayTicks(this.start, this.end, tickCount(right, rem))
     return html`${this.renderLegend()}<svg aria-hidden="true" width=${width} height=${bottom + rem * 1.5} viewBox="0 0 ${width} ${bottom + rem * 1.5}">
       ${dayAxis({ ticks, x, range: [0, right], top: 0, bottom, rem })}
-      ${this.markers
-        .filter((day) => day >= this.start && day <= this.end)
-        .map(
-          (day) =>
-            svg`<line class="day-mark" x1=${x(day)} x2=${x(day)} y1="0" y2=${bottom}></line>`,
-        )}
+      ${this.visibleMarkers.map(
+        ({ date }) =>
+          svg`<line class="day-mark" x1=${x(date)} x2=${x(date)} y1="0" y2=${bottom}></line>`,
+      )}
       ${this.rows.map((row, index) => {
         const top = tops[index] ?? 0
         const barTop = top + labelHeight
@@ -256,10 +279,10 @@ export class IntervalTimeline extends ChartElement {
       { label: 'Ended', share: 16, overflow: 'wrap', holds: 'date' },
       { label: 'Kind', share: 16 },
     ]
+    const link = (label: string, href?: string) =>
+      href ? html`<a data-route href=${scoped(href)}>${label}</a>` : label
     const rows: DataTableRow[] = this.rows.flatMap((row) => {
-      const name = row.href
-        ? html`<a data-route href=${scoped(row.href)}>${row.label}</a>`
-        : row.label
+      const name = link(row.label, row.href)
       const intervals = this.visible(row)
       if (intervals.length === 0) {
         return [
@@ -279,7 +302,11 @@ export class IntervalTimeline extends ChartElement {
         ],
       }))
     })
-    return this.dataTable(columns, rows)
+    const marks = this.visibleMarkers.map(({ date, label, row, href }) => ({
+      key: `mark ${row} ${date}`,
+      cells: [link(row, href), label, reportDateMarkup(date), '', 'Recorded'],
+    }))
+    return this.dataTable(columns, [...rows, ...marks])
   }
 }
 

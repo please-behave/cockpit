@@ -83,7 +83,7 @@ export const policyCases = [
     repositoryPage(reviewTargets.repositoryUnclassified),
     'pb-repository',
     '#verdict, #requirements > p',
-    'A bound policy that selects the repository through none of its classes, with the CI run the outcomes rest on',
+    'A bound policy that selects the repository through none of its classes, so that nothing is required of it',
   ],
   [
     'Repository (waived)',
@@ -125,7 +125,7 @@ export const policyCases = [
     repositoryPage(reviewTargets.repositoryPolicyMet),
     'pb-repository',
     chips,
-    'Verdict In order with every requirement met, collapsed into one line',
+    'Verdict In order with every requirement met, folded into one line',
   ],
   [
     'Repository (policy none)',

@@ -10,171 +10,159 @@ description: >-
   candidates, each as a link to its address with host. An address with host
   names the repository in full, also one the overview does not hold. An
   address that names no repository the viewer can see says that the ledger
-  knows no such repository. The address /repositories/detail?repository=…
-  of earlier releases is replaced without a history entry by the address of
-  the repository with its host, keeping the other parameters. repositoryPath writes the address.
-  The page answers in this order: where,
-  verdict, now, then the records. Above the title the breadcrumb of REQ-0068
-  reads Repositories, the organization, which opens the repository list scoped
-  to it under REQ-0062, and the short name as the current page. The title is
-  the short name of REQ-0017 with the full canonical name beside it and the
+  knows no such repository. The address /repositories/detail?repository=… of
+  earlier releases is replaced without a history entry by the address of the
+  repository with its host, keeping the other parameters. repositoryPath
+  writes the address. The page answers in this order: where, verdict, now,
+  then the records. Above the title the breadcrumb of REQ-0068 reads
+  Repositories, the organization, which opens the repository list scoped to it
+  under REQ-0062, and the short name as the current page. The title is the
+  short name of REQ-0017 with the full canonical name beside it and the
   monitoring line of REQ-0042 at the end of the same row, on a line of its own
-  where the row has no room. An exact
-  github.com/<owner>/<name> value under DEC-0011 links to that repository in
-  a new tab, with the external-link icon and an accessible name that announces
-  the new tab. Other values appear as plain text. Next to that link a link
-  "CODEOWNERS" with the external-link icon opens the repository's ownership
-  file from the overview entry's `ownership_file` (CON-0014) on GitHub, built
-  under DEC-0011 on the branch the entry reports for its head, else on `HEAD`.
-  It appears only when `ownership_file` is one of `.github/CODEOWNERS`,
-  `CODEOWNERS` or `docs/CODEOWNERS` and the repository value is verified; a
-  `null` or absent path, which also means not reported yet, and any other value
-  show nothing, and the page never claims a file is missing. The cockpit does
-  not parse the file. The full name wraps within the available width. The
-  verdict, the largest text after the title, and the definition line of
-  REQ-0042 follow the title. Below them and above the first section stands the navigation
-  pb-section-nav of REQ-0015 with one item per section the page shows, in
-  their order, from data the page already holds. Requirements says "N not met"
-  with the unmet rows of Required now (REQ-0048) when there are some, else
-  "N met", the requirements counted as met and not waived, when requirements
-  are in force, and nothing without one. Checks says "N checkpoints" with the
-  number of groups of By checkpoint, and nothing when none reported. Delivery
-  says "latest <version>" with the newest release of the Releases part, and
-  nothing without a release. History has no detail. A past day (REQ-0071)
-  lists only the sections that page shows, without details, and an address
-  that resolves to no repository shows no navigation. The sections have the
-  identifiers requirements, checks, delivery and history. Activating a link
-  writes its fragment into the address with a history entry, keeping the
-  parameters, brings the section to the top of the viewport, below the bar of
-  a past day, without animation when reduced motion is requested, and moves
-  the focus to the section's heading. Back returns to the earlier position. An
-  address with one of the fragments does the same once the section is
-  rendered, for History once its read ended.
-  Four sections follow in this reading order, which holds at every width and
-  for assistive technology: Requirements
-  answers what this repository must meet, through which class, on which CI
-  run, what it does not meet yet and what comes next (REQ-0048); History, how
-  checking, the requirements and the monitoring changed (REQ-0070), with the
-  monitoring changes of REQ-0042; Checks, what is checked here; Delivery, what
-  shipped. The address may name a period (REQ-0072) and a past day
-  (REQ-0071). Every part of a section is a framed block with its own heading,
-  and a link of a block stands in its heading row: Required now, Upcoming
-  requirements, History, the four parts of Checks and the two of Delivery. On
-  a wide screen Upcoming requirements stands beside Required now, which takes
-  about two thirds and the full width without an announced requirement;
-  History takes the full width; By checkpoint, Rule Sets used and Rules of its
-  own are stacked beside Latest runs; Releases and Deployments stand side by
-  side. Blocks side by side start at the same height, and the shorter one does
-  not stretch. On a narrow screen
-  the blocks form one column in reading order. A table caption that repeats its heading is
+  where the row has no room. An exact github.com/<owner>/<name> value under
+  DEC-0011 links to that repository in a new tab, with the external-link icon
+  and an accessible name that announces the new tab. Other values appear as
+  plain text. Next to that link a link "CODEOWNERS" with the external-link
+  icon opens the repository's ownership file from the overview entry's
+  `ownership_file` (CON-0014) on GitHub, built under DEC-0011 on the branch
+  the entry reports for its head, else on `HEAD`. It appears only when
+  `ownership_file` is one of `.github/CODEOWNERS`, `CODEOWNERS` or
+  `docs/CODEOWNERS` and the repository value is verified; a `null` or absent
+  path, which also means not reported yet, and any other value show nothing,
+  and the page never claims a file is missing. The cockpit does not parse the
+  file. The full name wraps within the available width. The verdict of
+  REQ-0067, the largest text after the title, follows it, and under the
+  verdict a strip of short facts: "Applies through" and "Judged on"
+  (REQ-0048), "Local runs before the push" and "Latest commit, if released".
+  Below them and above the first section stands the navigation pb-section-nav
+  of REQ-0015 with one item per section the page shows, in their order, from
+  data the page already holds. Requirements says "N not met" with the rows not
+  met of REQ-0048 when there are some, else "N met", the requirements counted
+  as met and not waived, when requirements are in force, and nothing without
+  one. Checks says "N checkpoints" with the number of checkpoints that
+  reported, and nothing when none reported. Delivery says "latest <version>"
+  with the newest release of the Releases part, and nothing without a release.
+  History has no detail. A past day (REQ-0071) lists only the sections that
+  page shows, without details, and an address that resolves to no repository
+  shows no navigation. The sections have the identifiers requirements, checks,
+  delivery and history. Activating a link writes its fragment into the address
+  with a history entry, keeping the parameters, brings the section to the top
+  of the viewport, below the bar of a past day, without animation when reduced
+  motion is requested, and moves the focus to the section's heading. Back
+  returns to the earlier position. An address with one of the fragments does
+  the same once the section is rendered, for History once its read ended. Four
+  sections follow in this reading order, which holds at every width and for
+  assistive technology: Requirements answers what this repository must meet,
+  through which class, on which CI run, what it does not meet yet and what
+  comes next (REQ-0048); History, how checking, the requirements and the
+  monitoring changed (REQ-0070), with the monitoring changes of REQ-0042;
+  Checks, what is checked here; Delivery, what shipped. The address may name a
+  period (REQ-0072) and a past day (REQ-0071). Every part of a section is a
+  tile with its own heading, and a link of a tile stands in its heading row:
+  Requirements, History, the parts of Checks and the two of Delivery. The
+  tiles follow REQ-0083; only the latest run per checkpoint and Rules of its
+  own may share a row, while Releases and Deployments need more than half the
+  width for their columns. A table caption that repeats its heading is
   visually hidden and keeps naming the table for assistive technology.
   REQ-0048 places the only link to the organization policies page of REQ-0046
-  in the heading row of Required now; none sits in the header or between it
-  and the first section. No heading, column or sentence of Checks and
-  Delivery says attestation, execution point, context or sender: they say
-  run, checkpoint, variant and Reported by, with the value `check` shown as
-  CI, as the glossary of REQ-0064 defines them.
-  By checkpoint starts with one line on the local checks from the hook coverage
-  report (CON-0030) of the repository for the last 30 days, read through the
-  cache of REQ-0066 and apart from the rest of the page: "81 % of the 120
-  commits checked in the last 30 days had local runs before the push.", the
-  share as the verdict of REQ-0074 states it; the heading row holds the link
-  "Local checks of this repository" to the page of REQ-0074 for the
-  repository. Without a
-  checked commit one muted sentence says so; while it reads the line says that
-  it is loading, and a failed read says in one sentence that the local checks
-  could not be read; the link stays in each case. The line names no reporter.
-  An archived repository shows no such line.
-  Checks then has four parts in this order. By checkpoint is an overview from
-  CON-0017: one table grouped by checkpoint, with a group for every checkpoint
-  the repository reported and one for runs without a checkpoint when present.
-  A run with several checkpoints counts for each of them. The first column,
-  Checkpoint, names the checkpoint, or "No checkpoint". The groups follow
-  the lifecycle: pre-commit, pre-push, CI, then the other checkpoints in
-  alphabetical order, then the group without a checkpoint, so a checkpoint
-  that stopped reporting keeps its place. A group has no heading of its own
-  and shows the checkpoint in its first row only, while assistive technology
-  reads it in every row. It has one row per reported variant, labeled "no
-  variant" when none was reported, with the newest run of that checkpoint and
-  variant in the columns Checkpoint, Variant,
-  Reported, Result, Commit and Reported by; the Variant column is left out
-  when no run of the table has a variant. A commit is never cut with an
-  ellipsis in any table of the page. When the newest run of a group is
-  more than 30 days old, its row says "nothing for over 30 days, last
-  reported" before that time. Runs without a commit, such as pre-commit runs,
-  take part.
-  Latest runs lists the ten newest runs of the repository through CON-0003,
-  filtered by the exact canonical name and in ledger order, including runs of
-  the Git-hook checkpoints, with the columns Reported, Commit, Result,
-  Checkpoint, Reported by and Variant, in that order and without a Repository
-  column (why:DEC-0034); the Variant column is left out when no listed run has
-  a variant. When more than ten runs exist, a link "All runs" in the heading
-  row opens the run list filtered to this
-  repository over 400 days, where its status filter applies. A definition line under it
-  says that a run is one reported execution of the rules for one commit at
-  one checkpoint and that only CI runs count for a requirement, and links the
-  glossary entry Run. Neither run table orders rows by attention or mutes
-  passing rows. In both, Reported is the relative time with exact local time
-  in a popup and links to the run's page, commit cells follow REQ-0021,
-  Reported by shows the sender and, where reported, the agent as today, and
-  the variant is escaped plain text. A failing hook run sits beside a passing
-  CI run and changes neither the state nor the verdict of the repository. The
-  repository page has no trust line: the run summaries carry no
-  authentication method.
-  Rule Sets used shows the line "Passed in full in the latest CI run" and the
-  repository's completed sets from CON-0006 as a wrapping row of capsules
-  without bullets. Each capsule is a link to its bound version in REQ-0029 and
-  shows the display name as "Name · version" without an underline. A capsule
-  stays on one line and shortens a long name with an ellipsis; the full name
-  is in its popup.
-  Rules of its own lists the rules registered with this repository as their
-  source that belong to no Rule Set and are not archived, in one table with
-  the Rule, Kind and Description columns of the Rules view in REQ-0026; the
-  owner is always this repository and not repeated. It reads all pages of
-  CON-0004 and selects the rules by the canonical repository name.
-  Delivery starts with one line on the newest known commit of the default
-  branch, the head of the overview entry: "Latest commit <seven characters>:
-  would be evidenced in full today.", otherwise that it would not be, with the
-  unmet of the required Rule Sets, that nothing is required or that it is not
-  knowable, from the verdict of CON-0038, or "is released as <version>" when a
-  listed release is of that commit. The commit links to the block of REQ-0037.
-  The line is read apart from the rest of the page, says when it could not be
-  checked, and is left out without a known head and for an archived
-  repository.
-  Delivery has two parts. Releases lists the repository's ten newest releases
-  under REQ-0030 through CON-0011; when more than ten exist, a link "All
-  releases" in the heading row opens the Releases tab
-  filtered to it. Deployments reads all pages of current deployments through
-  CON-0013 filtered by the exact canonical name. Its table shows one row per
-  target owner and name, with the target in the shortened form of REQ-0017 and
-  its full name in a popup, using the reference, release link when recorded,
-  receipt time, reported evidence status, Reported by with its authentication
-  method and Rule Set summary of REQ-0034. Rows needing attention appear first
-  and healthy rows are muted. The part shows the first ten rows; when more
-  than ten exist, a link "All deployments of this repository" in the heading
-  row
-  opens the Deployments tab filtered to it.
-  For a repository that was never set up (REQ-0065, reason never), the next
-  steps of REQ-0015 stand below the verdict, the monitoring line and the
-  definition line; the last step links the policies page of its owner under
-  REQ-0046. A section Checks or Delivery of such a repository in which every
-  part is empty has a heading of its own and shows "This repository reports nothing yet." in place of its
-  parts and of the definition of a run; the line on the local checks stays. A
-  section with at least one record stays as described, so local runs of a
-  repository without a CI run stay visible.
-  A block without records keeps its frame and shows one muted sentence and never a dash, and no
-  link to the list of all records: "No checkpoint has reported a run yet.",
-  "No run reported yet.", "No Rule Set passed in full in the latest CI run.",
-  "This repository has no rules of its own.", "No release reported yet." and
-  "Nothing deployed yet.".  The page uses the wide measure of the lists. Long
-  names wrap within the available width or show their full value in a
-  tooltip. All sections follow REQ-0004, REQ-0015 and REQ-0016. The run tables
-  keep the time, commit and status on one line and follow REQ-0018 for
-  scrolling. Every table can be sorted by every column under REQ-0018; in By
-  checkpoint sorting orders the rows within each group and keeps the order of
-  the groups, and Latest runs keeps ledger order until a viewer sorts.
-  In the heading row of History, "Export for a period" opens the statement of REQ-0079 for the
-  repository and the last 90 days.
+  in the heading row of Requirements; none sits in the header or between it
+  and the first section. No heading, column or sentence of Checks and Delivery
+  says attestation, execution point, context or sender: they say run,
+  checkpoint, variant and Reported by, with the value `check` shown as CI, as
+  the glossary of REQ-0064 defines them. The fact Local runs before the push
+  comes from the hook coverage report (CON-0030) of the repository for the
+  last 30 days, read through the cache of REQ-0066 and apart from the rest of
+  the page: "81 % of 120 commits, 30 days", the share as the verdict of
+  REQ-0074 states it, or "No commit checked in 30 days". It says that it is
+  loading or that it could not be read, and names no reporter. The heading row
+  of Latest run per checkpoint holds the link "Local checks of this
+  repository" to the page of REQ-0074 for the repository; without a checkpoint
+  it stands after the line on the empty parts. An archived repository shows
+  neither. The fact Latest commit, if released, is what a release of the
+  newest known commit of the default branch, the head of the overview entry,
+  would be today: "evidenced in full", "not in full, 1 of 4 Rule Sets not
+  met", "nothing required" or not knowable, from the verdict of CON-0038, or
+  "released as <version>" when a listed release is of that commit. The commit
+  links to the block of REQ-0037. The fact is read apart from the rest of the
+  page, says when it could not be read, and is left out without a known head
+  and for an archived repository. Checks has three parts. Latest run per
+  checkpoint comes from CON-0017: one table grouped by checkpoint, with a
+  group for every checkpoint the repository reported and one for runs without
+  a checkpoint when present. A run with several checkpoints counts for each of
+  them. The first column, Checkpoint, names the checkpoint, or "No
+  checkpoint". The groups follow the lifecycle: pre-commit, pre-push, CI, then
+  the other checkpoints in alphabetical order, then the group without a
+  checkpoint, so a checkpoint that stopped reporting keeps its place. A group
+  has no heading of its own and shows the checkpoint in its first row only,
+  while assistive technology reads it in every row. It has one row per
+  reported variant, with an empty variant when none was reported, with the
+  newest run of that checkpoint and variant in the columns Checkpoint,
+  Variant, Reported, Result, Commit and Reported by; the Variant column is
+  left out when no run of the table has a variant. A commit is never cut with
+  an ellipsis in any table of the page. When the newest run of a group is more
+  than 30 days old, its row shows a warning icon before that time, whose text
+  for assistive technology is "Nothing for over 30 days, last reported". Runs
+  without a commit, such as pre-commit runs, take part. The table shows five
+  rows, and a button "All N checkpoints and variants" below it shows the
+  others in place. Under it stand the completed sets of the repository from
+  CON-0006 as a wrapping row of capsules without bullets, after the words
+  "Rule Sets passed in full in the latest CI run:"; without one a sentence
+  says that none passed in full. Each capsule is a link to its bound version
+  in REQ-0029 and shows the display name as "Name · version" without an
+  underline. A capsule stays on one line and shortens a long name with an
+  ellipsis; the full name is in its popup. Latest runs lists the five newest
+  runs of the repository through CON-0003, filtered by the exact canonical
+  name and in ledger order, including runs of the Git-hook checkpoints, with
+  the columns Reported, Commit, Result, Checkpoint, Reported by and Variant,
+  in that order and without a Repository column (why:DEC-0034); the Variant
+  column is left out when no listed run has a variant. When more than five
+  runs exist, a link "All N runs" in the heading row, with the number of
+  CON-0037 once it is read, opens the run list filtered to this repository
+  over 400 days, where its status filter applies. A sentence under the table
+  says that only CI runs count for requirements. Neither run table orders rows
+  by attention or mutes passing rows. In both, Reported is the relative time
+  with exact local time in a popup and links to the run's page, commit cells
+  follow REQ-0021, Reported by shows the sender and, where reported, the agent
+  as today, and the variant is escaped plain text. A failing hook run sits
+  beside a passing CI run and changes neither the state nor the verdict of the
+  repository. The repository page has no trust line: the run summaries carry
+  no authentication method. Rules of its own lists the rules registered with
+  this repository as their source that belong to no Rule Set and are not
+  archived, in one table with the Rule, Kind and Description columns of the
+  Rules view in REQ-0026; the owner is always this repository and not
+  repeated. It reads all pages of CON-0004 and selects the rules by the
+  canonical repository name. It shows five rows and a button "All N rules"
+  that shows the others in place. Delivery has two parts. Releases lists the
+  repository's five newest releases under REQ-0030 through CON-0011; when more
+  exist, a link "All releases" in the heading row opens the Releases tab
+  filtered to it. Its column CI run shows the outcome of the CI run of the
+  release commit, and its column Requirements the verdict on the release as
+  REQ-0032 words it. The verdicts come from a second read of CON-0011 with
+  verdict=true, apart from the page: until it ended the cells say that they
+  are loading, and after a failed read that they could not be read.
+  Deployments reads all pages of current deployments through CON-0013 filtered
+  by the exact canonical name. Its table shows one row per target owner and
+  name, with the target in the shortened form of REQ-0017 and its full name in
+  a popup, using the reference, release link when recorded, receipt time, the
+  outcome of the CI run in the column CI run, Reported by with its
+  authentication method only when that is not GitHub OIDC, and the Rule Set
+  summary of REQ-0034. The ledger judges no deployment against the
+  requirements, so the table names no verdict. Rows needing attention appear
+  first and healthy rows are muted. The part shows the first five rows; when
+  more exist, a link "All N deployments" in the heading row opens the
+  Deployments tab filtered to it. For a repository that was never set up
+  (REQ-0065, reason never), the next steps of REQ-0015 stand below the facts;
+  the last step links the policies page of its owner under REQ-0046. Parts
+  without records have no tile: one muted line per section names them, as in
+  "No releases or deployments reported." The page uses the wide measure of the
+  lists. Long names wrap within the available width or show their full value
+  in a tooltip. All sections follow REQ-0004, REQ-0015 and REQ-0016. The run
+  tables keep the time, commit and status on one line and follow REQ-0018 for
+  scrolling. Every table can be sorted by every column under REQ-0018; in
+  Latest run per checkpoint sorting orders the rows within each group and
+  keeps the order of the groups, and Latest runs keeps ledger order until a
+  viewer sorts. In the heading row of History, "Statement for a period" opens
+  the statement of REQ-0079 for the repository and the last 90 days.
 rationale: >-
   Viewers reach a repository at an address that names it the way people do,
   read first whether it is in order and what it must meet, then what is

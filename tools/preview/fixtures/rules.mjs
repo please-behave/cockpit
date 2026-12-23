@@ -6,6 +6,7 @@ import {
   markup,
   ruleSource,
   sha,
+  sharedRowRepository,
 } from './base.mjs'
 
 export const rules = [
@@ -154,6 +155,16 @@ export const rules = [
     source: localRuleSource,
     name: 'Retired local check',
     description: 'An archived local rule that its repository page leaves out.',
+  }),
+  rule('check', 'checks/local', 'build-reproducible', ['1.0'], {
+    source: sharedRowRepository,
+    name: 'Build is reproducible',
+    description: 'Two builds are equal.',
+  }),
+  rule('check', 'checks/local', 'port-list', ['1.0'], {
+    source: sharedRowRepository,
+    name: 'Ports are listed',
+    description: 'Every open port is listed.',
   }),
   rule('check', 'checks/external', 'external-source', ['1.0'], {
     source: 'gitlab.com/please-behave/rules',

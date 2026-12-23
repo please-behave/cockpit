@@ -108,8 +108,9 @@ Open `/preview/review` to see every fixture view in light and dark at widths of
 1440, 1024, 640 and 320 CSS pixels. The measurements table reports how many
 entries fit in the initial 900-pixel viewport, header and toolbar heights,
 how many rendered entries have wrapped text, how far the page itself scrolls
-sideways (Page overflow) and the largest sideways scroll of a region inside it,
-such as a wide table (Table scroll). Each view lists the entries
+sideways (Page overflow), the largest sideways scroll of a region inside it,
+such as a wide table (Table scroll), and the area in square pixels that tiles sharing
+a row leave empty below and inside them (Empty beside tiles). Each view lists the entries
 it counts. The sheet measures a frame only after every read of its view has
 finished and rendered; a frame whose reads do not finish in time is listed as
 failed with the name of its case. It then measures until two measurements two
@@ -131,7 +132,7 @@ When the batch is complete, the page sets `data-review-ready="true"` on `<html>`
 fills `<script type="application/json" id="measurements-json">` with every
 measured number: one entry per view, width and theme with the table metrics,
 the height of the whole page and of the page header (the headline row of a
-view, else its heading), the width of each data table column, how many columns are narrower
+view, else its heading), the rows that several tiles share with the headings and the empty area of each, the width of each data table column, how many columns are narrower
 than their minimum, how many cells show text past their own left or right edge and its tallest
 row, how many of
 its column dividers do not answer a pointer on both sides, how many of its

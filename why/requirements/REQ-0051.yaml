@@ -39,8 +39,9 @@ description: >-
   Intervals are clipped to the period. A row that carries the answer of the
   chart may be drawn taller than the others, the legend may group the states of
   rows under a label each, and days such as a stage coming into force may be
-  thin vertical marks across the rows of an interval timeline, which the page
-  names in text. Each chart has a text title that states its question and hides
+  thin vertical marks across the rows of an interval timeline, which one
+  legend entry names and whose rows in the table say what happened to which
+  object. Each chart has a text title that states its question and hides
   its drawing from assistive technology. Following the chart tables of the
   interface principles, it gives its data as a table folded in a native
   disclosure directly under the drawing and its legend, closed by default, with

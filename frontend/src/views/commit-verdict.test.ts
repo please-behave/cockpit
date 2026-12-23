@@ -154,24 +154,27 @@ async function openRepository(answer: () => Response | undefined) {
   await app.updateComplete
   const root = app.shadowRoot!.querySelector('pb-repository')!.shadowRoot!
   return async (ending: string) => {
-    await vi.waitFor(() =>
-      expect(textOf(root.querySelector('#latest-commit'))).toContain(ending),
-    )
-    return root.querySelector('#latest-commit')!
+    const fact = () =>
+      [
+        ...(root.querySelector('#basis')?.shadowRoot?.querySelectorAll('dt') ??
+          []),
+      ].find((term) => textOf(term) === 'Latest commit, if released')
+        ?.nextElementSibling
+    await vi.waitFor(() => expect(textOf(fact()) ?? '').toContain(ending))
+    return fact()!
   }
 }
 
 test('says whether the latest commit would be evidenced today', async () => {
-  const line = await openRepository(() => Response.json(full(5, 0)))
-  const stated = await line('would be evidenced in full today.')
-  expect(textOf(stated)).toMatch(/^Latest commit [0-9a-f]{7}: /u)
+  const fact = await openRepository(() => Response.json(full(5, 0)))
+  const stated = await fact('evidenced in full')
+  expect(textOf(stated)).toMatch(/^[0-9a-f]{7} evidenced in full$/u)
   expect(stated.querySelector('a')?.getAttribute('href')).toMatch(
     /^\/commits\/detail\?.*#released-today$/u,
   )
 })
 
 test('says that the latest commit could not be checked', async () => {
-  const line = await openRepository(() => new Response(null, { status: 503 }))
-  const stated = await line('could not be checked.')
-  expect(textOf(stated)).toContain('Latest commit')
+  const fact = await openRepository(() => new Response(null, { status: 503 }))
+  expect(textOf(await fact('could not be read'))).toMatch(/^[0-9a-f]{7} /u)
 })

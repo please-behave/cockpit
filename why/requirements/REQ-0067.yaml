@@ -15,13 +15,15 @@ description: >-
   monitoring.", which never says that the latest commit was checked; without a
   policy "In order: the latest CI run passed, reported 2 hours ago. No policy
   applies." To fix for unmet requirements: "To fix: 2 of 5 requirements are
-  not met, the oldest since 3 December.", counting the rows of Required now of
-  REQ-0048, or "open since before the history starts" when a `since` is
-  unknown. Every other state uses the reason sentence of the state derivation
+  not met, the oldest since 3 December.", counting the requirements in force
+  of REQ-0048, "the oldest at least since 3 December" when the `since` of
+  another one is unknown, and no day when none is known. The word
+  "requirements" links its entry in the glossary. Every other state uses the
+  reason sentence of the state derivation
   with its since. Exempt, which is Ignored monitoring only, states what it
   hides: "Exempt: this repository is ignored and the Overview does not count
   it. Without the exemption it would be " and then the verdict that the same
-  entry and the same rows of Required now get under Full monitoring, as in
+  entry and the same requirements get under Full monitoring, as in
   "To fix: 2 of 5 requirements are not met, the oldest since 3 December."; the
   reason, who set the monitoring and when stand in the line of facts of
   REQ-0042 alone. Counts keep their word on the same line. A linked number keeps its target size through

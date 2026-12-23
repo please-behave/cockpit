@@ -59,6 +59,7 @@ import {
   history,
   hookOnlyRepository,
   hookOnlyRuns,
+  latestCheckDetail,
   localOnlyCommitId,
   matrixCommitId,
   newestByPoint,
@@ -107,6 +108,7 @@ export {
   policyRegistrationFixture,
   policyWaivers,
 } from './fixtures/policies.mjs'
+export { sharedRowRepository } from './fixtures/base.mjs'
 export { pagedHistoryRepository } from './fixtures/monitoring-history.mjs'
 export { chartFixtures, statusPillLabels } from './fixtures/charts.mjs'
 export {
@@ -359,7 +361,10 @@ function fixtureResponse(url) {
     if (id === missingRun) {
       return expectedError(404, 'attestation_not_found', 'Missing run')
     }
-    const found = details.get(id)
+    const judged = repositoryOverview.repositories.find(
+      ({ latest_check }) => latest_check?.id === id,
+    )
+    const found = details.get(id) ?? (judged && latestCheckDetail(judged))
     return found ? json(200, found) : code(404, 'attestation_not_found')
   }
   return pathname.startsWith('/v1') ? code(404, 'route_not_found') : undefined

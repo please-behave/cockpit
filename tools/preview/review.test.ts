@@ -348,6 +348,8 @@ test('measures nested scroll overflow through shadow roots and accounts for vert
       regionScroll: 290,
       brokenValues: [],
       verdictGaps: 0,
+      sharedRows: [],
+      emptyBesideTiles: 0,
       tables: [],
     })
     scroll.remove()
@@ -804,6 +806,35 @@ test('publishes the measurements as JSON and flips the ready marker', () => {
   })
   script.remove()
   delete document.documentElement.dataset.reviewReady
+})
+
+// Verifies REQ-0035.
+test('measures the empty area beside and inside the tiles of a shared row', () => {
+  const tile = (heading: string, box: DOMRect, contentEnd: number) => {
+    const host = document.createElement('pb-widget')
+    Object.assign(host, { heading })
+    host.attachShadow({ mode: 'open' }).innerHTML =
+      '<section style="padding-bottom: 10px"><p></p></section>'
+    document.body.append(host)
+    vi.spyOn(host, 'getBoundingClientRect').mockReturnValue(box)
+    vi.spyOn(
+      host.shadowRoot!.querySelector('p')!,
+      'getBoundingClientRect',
+    ).mockReturnValue(rect(box.top, contentEnd))
+  }
+  tile('Alone', rect(0, 100, 220), 90)
+  tile('Tall', new DOMRect(0, 120, 100, 200), 310)
+  tile('Stretched', new DOMRect(120, 120, 100, 200), 260)
+  tile('Tall below', new DOMRect(0, 340, 100, 200), 530)
+  tile('Short below', new DOMRect(120, 340, 100, 80), 410)
+  expect(measure(document, [])).toMatchObject({
+    sharedRows: [
+      { tiles: ['Tall', 'Stretched'], empty: 5000 },
+      { tiles: ['Tall below', 'Short below'], empty: 12_000 },
+    ],
+    emptyBesideTiles: 17_000,
+  })
+  document.body.replaceChildren()
 })
 
 // Verifies REQ-0035.

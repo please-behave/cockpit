@@ -12,7 +12,8 @@
       <h1>Cockpit review sheet</h1>
       <p>Initial layout at 900 CSS pixels high. The 640-pixel frames represent 200% zoom in a 1280-pixel window.</p>
       <p>Visible entries fit vertically in the viewport and any nested scroll region. Wrapped entries include all rendered
-        entries with a field spanning multiple lines. Heights and overflow are in CSS pixels. Overflow is the largest horizontal scroll distance in the page or any nested scroll region.</p>
+        entries with a field spanning multiple lines. Heights and overflow are in CSS pixels. Overflow is the largest horizontal scroll distance in the page or any nested scroll region. Empty beside tiles is the area in square pixels that tiles
+        sharing a row leave free, below a column and inside a stretched tile.</p>
       <p id="status" role="status">Loading preview cases…</p>
       <p id="running"></p>
       <div id="measurement-frames"></div>
@@ -22,8 +23,8 @@
             <tr>
               <th scope="col" rowspan="2">View</th>
               <th scope="col" rowspan="2">Width</th>
-              <th scope="colgroup" colspan="5">Light</th>
-              <th scope="colgroup" colspan="5">Dark</th>
+              <th scope="colgroup" colspan="7">Light</th>
+              <th scope="colgroup" colspan="7">Dark</th>
             </tr>
             <tr id="metrics"></tr>
           </thead>

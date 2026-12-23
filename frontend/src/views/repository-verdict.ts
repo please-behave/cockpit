@@ -3,38 +3,43 @@ import type { RepositoryOverviewEntry, RequiredSet } from '../api/client'
 import { dateMarkup } from '../components/pb-date'
 import '../components/pb-relative-time'
 import '../components/pb-time'
+import { anchorOf } from '../glossary'
 import { counted } from '../line-breaks'
 import {
   repositoryState,
   repositoryStateLabels,
   type StateVerdict,
 } from '../repository-state'
+import { scoped } from '../scope'
 import { requiredNow, unmet } from './repository-policy'
+import { routePatterns } from './router'
 import { compareText } from '../repository-health'
 
 const are = (count: number) => (count === 1 ? 'is' : 'are')
 
+const glossaryEntry = `${routePatterns.glossary}#${anchorOf('Requirements')}`
+
 function requirements(count: number) {
-  return counted(count, count === 1 ? 'requirement' : 'requirements')
+  return html`<span class="nowrap">${count}\u00a0<a data-route href=${scoped(glossaryEntry)}>${count === 1 ? 'requirement' : 'requirements'}</a></span>`
 }
 
 /** Every one of the requirements in force, with the verb that follows. */
 function all(count: number) {
   return count === 1
-    ? `its ${requirements(count)} is`
-    : `all ${requirements(count)} are`
+    ? html`its ${requirements(count)} is`
+    : html`all ${requirements(count)} are`
 }
 
-/** The oldest day since which a requirement is open, or that it is open since before the history starts. */
+/** The oldest day since which a requirement is open; "at least", where the ledger does not know every day. */
 function oldestOpen(open: readonly RequiredSet[]): TemplateResult {
   const which = open.length === 1 ? '' : ' the oldest'
-  const days = open.map(({ since }) => since?.slice(0, 10))
-  const [oldest] = days.includes(undefined)
-    ? []
-    : (days as string[]).sort(compareText)
-  return oldest
-    ? html`,${which} since ${dateMarkup(oldest)}`
-    : html`,${which} open since before the history starts`
+  const days = open.flatMap(({ since }) => since?.slice(0, 10) ?? [])
+  const [oldest] = days.sort(compareText)
+  if (oldest === undefined) {
+    return html``
+  }
+  const least = days.length < open.length ? ' at least' : ''
+  return html`,${which}${least} since ${dateMarkup(oldest)}`
 }
 
 function checked(entry: RepositoryOverviewEntry): TemplateResult {
@@ -73,13 +78,13 @@ function requirementCounts(inForce: readonly RequiredSet[]) {
   const open = unmet(inForce).length
   const met = total - waived - open
   if (met === total || waived === total) {
-    return `${all(total)} ${met === total ? 'met' : 'waived'}`
+    return html`${all(total)} ${met === total ? 'met' : 'waived'}`
   }
   const rest = [
     waived > 0 && counted(waived, 'waived'),
     open > 0 && counted(open, 'not met'),
   ].filter((part) => part !== false)
-  return `${counted(met, 'of')} ${requirements(total)} ${are(met)} met, ${rest.join(' and ')}`
+  return html`${counted(met, 'of')} ${requirements(total)} ${are(met)} met, ${rest.join(' and ')}`
 }
 
 function reason(state: StateVerdict) {
@@ -91,7 +96,7 @@ function reason(state: StateVerdict) {
 
 /**
  * One sentence that states the state of a repository with its numbers and since when; the state is
- * the one of the repository list, the numbers are the rows of Required now. An ignored repository adds
+ * the one of the repository list, the numbers count the requirements in force. An ignored repository adds
  * the sentence it would have under Full monitoring.
  */
 export function repositoryVerdict(

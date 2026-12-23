@@ -970,41 +970,55 @@ const exportHref = (view: Element) =>
   )?.link?.href
 
 test.each([
-  ['/overview?org=acme&mine=0', 'pb-overview', '/statement?org=acme&mine=0'],
+  [
+    '/overview?org=acme&mine=0',
+    'pb-overview',
+    '/statement?org=acme&mine=0',
+    'Export for a period',
+  ],
   [
     '/repositories/acme/return-navigation',
     'pb-repository',
     `/statement?${new URLSearchParams({ repository })}`,
+    'Statement for a period',
   ],
-  ['/policies/acme', 'pb-policies', '/statement?org=acme&mine=0'],
-])('offers the statement for the scope of %s', async (path, tag, target) => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      const fixture = respond(url)!
-      return Response.json(fixture.body, { status: fixture.status })
-    }),
-  )
-  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-  window.history.replaceState(null, '', path)
-  const app = new CockpitApp()
-  document.body.append(app)
-  await app.updateComplete
-  const view = app.shadowRoot!.querySelector(tag)!
-  await vi.waitFor(() => expect(exportHref(view)).toBeDefined())
-  const link = new URL(exportHref(view)!, location.origin)
-  const expected = new URL(target, location.origin)
-  expect(link.pathname).toBe(expected.pathname)
-  for (const [key, value] of expected.searchParams) {
-    expect(link.searchParams.get(key)).toBe(value)
-  }
-  expect(
-    view.shadowRoot!.querySelector('a.export')?.textContent ??
-      view.shadowRoot!.querySelector<Widget>(
-        '#history pb-widget, pb-widget#history',
-      )?.link?.label,
-  ).toBe('Export for a period')
-})
+  [
+    '/policies/acme',
+    'pb-policies',
+    '/statement?org=acme&mine=0',
+    'Export for a period',
+  ],
+])(
+  'offers the statement for the scope of %s',
+  async (path, tag, target, label) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const fixture = respond(url)!
+        return Response.json(fixture.body, { status: fixture.status })
+      }),
+    )
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    window.history.replaceState(null, '', path)
+    const app = new CockpitApp()
+    document.body.append(app)
+    await app.updateComplete
+    const view = app.shadowRoot!.querySelector(tag)!
+    await vi.waitFor(() => expect(exportHref(view)).toBeDefined())
+    const link = new URL(exportHref(view)!, location.origin)
+    const expected = new URL(target, location.origin)
+    expect(link.pathname).toBe(expected.pathname)
+    for (const [key, value] of expected.searchParams) {
+      expect(link.searchParams.get(key)).toBe(value)
+    }
+    expect(
+      view.shadowRoot!.querySelector('a.export')?.textContent ??
+        view.shadowRoot!.querySelector<Widget>(
+          '#history pb-widget, pb-widget#history',
+        )?.link?.label,
+    ).toBe(label)
+  },
+)
 
 // @verifies REQ-0063.
 test('scrolls to the section that the fragment of a former report address names', async () => {

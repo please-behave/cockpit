@@ -20,9 +20,11 @@ description: >-
   "No CI run had been recorded by the end of that day." when it names none;
   for today the report names the same run as the page without a day; one row per required Rule Set with the minimum
   version, the date its stage took effect, the policy, a waiver with its
-  reason and end and the outcome, or "Not recorded for this day". Checks and
-  Delivery are replaced by one sentence that they are shown for today only,
-  and History stays with the day marked on its timeline. A day before the
+  reason and end and the outcome, or "Not recorded for this day". The policy
+  column is left out when the line above the table names the policy of every
+  row, and the waiver column when no row has a waiver. Checks and Delivery are
+  not shown, and History stays with the day marked on its timeline. A day
+  before the
   history of the repository says that its history starts later. Badges and
   controls that hold only for today, the archived badge and the monitoring
   edit button, are hidden. Notes, reasons and classes are escaped under

@@ -4,6 +4,7 @@ import type {
   RankedItem,
   Series,
 } from '../../frontend/src/charts'
+import type { TimelineMark } from '../../frontend/src/components/pb-interval-timeline'
 import type {
   PolicyRegistration,
   PolicyWaiver,
@@ -53,6 +54,7 @@ export const organizationOverviews: Record<
   }
 >
 export const readOnlyRepository: string
+export const sharedRowRepository: string
 export const pagedHistoryRepository: string
 export const unsteadyRerunsRepository: string
 export const unpolicedRepository: string
@@ -226,7 +228,7 @@ interface IntervalTimelineCase {
   labelHeading: string
   start: string
   end: string
-  markers?: string[]
+  markers?: TimelineMark[]
   rows: {
     key: string
     label: string

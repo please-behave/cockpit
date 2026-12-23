@@ -15,6 +15,13 @@ export function compareAuthMethods(a: AuthMethod, b: AuthMethod) {
   return authMethodLabels[a].localeCompare(authMethodLabels[b])
 }
 
+/** The sender with its authentication where it is not GitHub OIDC, the usual one. */
+export function unusualSenderCell(identity: string, authMethod: AuthMethod) {
+  return authMethod === 'github_oidc'
+    ? identity
+    : senderCell(identity, authMethod)
+}
+
 /** The sender with its authentication; a run stored before it was recorded names none. */
 export function senderCell(
   identity: string,

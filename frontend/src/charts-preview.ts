@@ -76,7 +76,8 @@ const sections = [
       (
         chart,
       ) => html`<pb-interval-timeline .heading=${chart.heading} .start=${chart.start} .end=${chart.end}
-      .rows=${chart.rows} .labelHeading=${chart.labelHeading} .markers=${chart.markers ?? []}></pb-interval-timeline>`,
+      .rows=${chart.rows} .labelHeading=${chart.labelHeading} .markers=${chart.markers ?? []}
+      markers-label="Requirement started"></pb-interval-timeline>`,
     ),
   ],
 ] as const

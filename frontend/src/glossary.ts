@@ -36,7 +36,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'State',
     meaning:
-      'The one state of a repository, used in every count, list and history: In order, To fix, Not checked or Exempt.',
+      'The one state of a repository, used in every count, list and history: In order, To fix, Not checked or Exempt. It follows from the requirements and the latest CI run.',
   },
   {
     term: 'In order',
@@ -102,7 +102,12 @@ export const glossary: readonly GlossaryEntry[] = [
     term: 'Requirements',
     previously: 'Policy',
     meaning:
-      'What a policy requires of a repository. "Policy" stays the name of the document.',
+      'What a policy requires of a repository, each a version of a Rule Set. "Policy" stays the name of the document.',
+  },
+  {
+    term: 'Class',
+    meaning:
+      "The group of repositories a requirement of a policy applies to. It follows from the policy and from the repository's properties on the code host, where an administrator of the organization changes them.",
   },
   {
     term: 'Policy state',
@@ -196,12 +201,12 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Lenient',
     meaning:
-      'A monitoring mode under which an unchecked latest commit is no finding. Unmet requirements and failed CI runs still count, and Lenient never makes a state of its own. A reason is required.',
+      'A monitoring mode under which an unchecked latest commit is no finding. Unmet requirements and failed CI runs still count, and Lenient never makes a state of its own. An administrator of the repository sets it on the page of the repository, with a reason.',
   },
   {
     term: 'Ignored',
     meaning:
-      'Monitoring in which the repository appears in no finding of the overview. A reason is required.',
+      'Monitoring in which the repository appears in no finding of the overview. An administrator of the repository sets it on the page of the repository, with a reason.',
   },
   {
     term: 'Deterministic',

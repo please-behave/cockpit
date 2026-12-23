@@ -13,6 +13,7 @@ export const textStyles = css`
     }
     .lead { font-size: 1.25rem; line-height: var(--line-heading); }
     .muted { color: var(--text-muted); }
+    .warning { color: var(--status-warning); }
     .hint { color: var(--status-allowed); }
     .meta { color: var(--text-muted); font-size: var(--type-meta); line-height: var(--line-meta); }
     .regular { font-weight: normal; }

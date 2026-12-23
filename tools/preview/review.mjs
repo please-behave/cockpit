@@ -20,6 +20,7 @@ const columns = [
   ['wrapped', 'Wrapped'],
   ['pageOverflow', 'Page overflow'],
   ['regionScroll', 'Table scroll'],
+  ['emptyBesideTiles', 'Empty beside tiles'],
 ]
 const table = document.querySelector('#measurements')
 const views = document.querySelector('#views')

@@ -30,7 +30,9 @@ description: >-
   neighbour cell, the rendered values that a line break splits between a
   number and its word, a name and its version, inside a date or inside the
   digits of a number, the linked numbers of a verdict sentence whose box is
-  wider than their text, the height of the page header, failed frames and the console message counts. The document also
+  wider than their text, the height of the page header, the rows that several
+  tiles share with the empty area in square pixels below and inside their
+  tiles, failed frames and the console message counts. The document also
   lists only the failures: failed frames, a page that scrolls sideways, a
   page header that collapsed or grew past its limit, table columns narrower
   than their minimum, table cells with text past their edge, unreachable dividers, table rows whose content leaves

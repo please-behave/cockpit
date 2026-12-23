@@ -14,7 +14,6 @@ import type { TimelineRow } from '../components/pb-interval-timeline'
 import '../components/pb-period-control'
 import { reportDateMarkup } from '../components/pb-date'
 import { type PeriodDays, periodRange } from '../period'
-import { keepTogether } from '../line-breaks'
 import { setKey } from '../unmet-sets'
 import { compareText } from '../repository-health'
 import { repositoryStateLabels } from '../repository-state'
@@ -366,20 +365,16 @@ export function historyTimeline(
   reads: HistoryReads,
   marked: string | undefined,
   sets: readonly RequiredSet[],
-): { timeline: TemplateResult; beside?: TemplateResult } {
+): TemplateResult {
   const since = reads.compliance.recorded_since ?? null
   if (since === null) {
-    return {
-      timeline: html`<p class="muted">Nothing is recorded for this repository yet.</p>`,
-    }
+    return html`<p class="muted">Nothing is recorded for this repository yet.</p>`
   }
   const drawnFrom = addDays(since, youngDays - 1)
   if (drawnFrom > reads.to) {
-    return {
-      timeline: html`<p>History starts ${reportDateMarkup(since)}. The timeline appears
+    return html`<p>History starts ${reportDateMarkup(since)}. The timeline appears
       from ${reportDateMarkup(drawnFrom)}; until then the current outcomes:</p>
-      ${currentOutcomes(reads)}`,
-    }
+      ${currentOutcomes(reads)}`
   }
   const start = [since, reads.from].toSorted().at(-1) ?? reads.from
   const state = stateRow(reads.compliance, reads.to)
@@ -391,26 +386,22 @@ export function historyTimeline(
     ...requirementRows(reads.violations),
     ...(monitoringDrawn ? [monitoring] : []),
   ]
-  return {
-    timeline: html`<pb-interval-timeline label-heading="Row" .heading=${'How did the state, the requirements and monitoring change?'}
+  return html`<pb-interval-timeline label-heading="Row" .heading=${'How did the state, the requirements and monitoring change?'}
       .start=${start} .end=${reads.to} .rows=${rows} .marked=${marked}
-      .markers=${stages.map((stage) => stage.date)}></pb-interval-timeline>
+      markers-label="Requirement started" .markers=${stages.map(
+        ({ set, version, date }) => ({
+          date,
+          label: `${version} required`,
+          row: set.id,
+          href: ruleSetPath(set),
+        }),
+      )}></pb-interval-timeline>
     ${
       state.key === 'state'
         ? nothing
         : html`<p id="states-unavailable">The states of the repository are not available for this period, so the first row shows its checking.</p>`
     }
     ${monitoringDrawn ? nothing : monitoringThroughout(monitoring, start)}
-    ${
-      stages.length > 0
-        ? html`<p id="stage-marks">Thin dashed lines mark the days on which a stage came into force:
-            ${stages.map(
-              ({ set, version, date }, index) =>
-                html`${index > 0 ? ', ' : ''}${set.id} ${keepTogether(version)} on ${reportDateMarkup(date)}`,
-            )}.</p>`
-        : nothing
-    }`,
-    beside: html`${latestChanges(changesOf(reads, { state, monitoring }, stages, start))}
-    <p>History starts ${reportDateMarkup(since)}.</p>`,
-  }
+    ${since >= reads.from ? html`<p id="history-starts">History starts ${reportDateMarkup(since)}.</p>` : nothing}
+    ${latestChanges(changesOf(reads, { state, monitoring }, stages, start))}`
 }

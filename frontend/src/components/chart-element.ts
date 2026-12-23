@@ -27,6 +27,8 @@ export interface LegendEntry {
   faint?: boolean
   /** A line across the chart, such as a marked day, rather than an area. */
   line?: boolean
+  /** A thin line across the chart, such as a day on which something started. */
+  thin?: boolean
 }
 
 /**
@@ -167,6 +169,12 @@ export abstract class ChartElement extends LitElement {
         stroke: var(--text);
         stroke-width: 2;
         stroke-dasharray: 3 2;
+      }
+
+      .swatch.line.thin .mark {
+        stroke: var(--text-muted);
+        stroke-width: 1;
+        stroke-dasharray: 2 2;
       }
 
       figure > svg {
@@ -351,7 +359,7 @@ function swatch(entry: LegendEntry) {
         : ''
     }</svg>`
   }
-  const kind = `${entry.forecast ? 'forecast' : ''} ${entry.faint ? 'faint' : ''} ${entry.pattern ?? ''} ${entry.line ? 'line' : ''}`
+  const kind = `${entry.forecast ? 'forecast' : ''} ${entry.faint ? 'faint' : ''} ${entry.pattern ?? ''} ${entry.line ? 'line' : ''} ${entry.thin ? 'thin' : ''}`
   if (entry.pattern) {
     return html`<svg class="swatch ${kind}" viewBox="0 0 24 12"><line class="mark" x1="1.5" y1="6" x2="22.5" y2="6"></line></svg>`
   }

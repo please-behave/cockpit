@@ -302,6 +302,23 @@ function detailOf(summary, results) {
   }
 }
 
+/** The CI run that only the entry of a repository in the overview names, without rule results. */
+export const latestCheckDetail = ({ repository, latest_check: check }) =>
+  detailOf(
+    summarize(
+      {
+        repository,
+        points: ['check'],
+        overall: check.overall,
+        commit: check.commit,
+        results: [],
+      },
+      check.id,
+      check.received_at,
+    ),
+    [],
+  )
+
 export const total = 130
 
 const storedBeforeAuthentication = 30

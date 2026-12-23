@@ -1,8 +1,10 @@
-import { html, nothing, type TemplateResult } from 'lit'
+import { html, type TemplateResult } from 'lit'
 import { type HookCoverageReport, report } from '../api/client'
 import type { ReadState } from '../keyed-read'
 import { defaultPeriod } from '../period'
-import { localRunShare } from './local-check-numbers'
+import { counted } from '../line-breaks'
+import { wholePercent } from './local-check-numbers'
+import { countLabel } from './report-format'
 import { periodQuery } from './overview-trend'
 import { localChecksPath } from './router'
 
@@ -20,33 +22,27 @@ export async function readLocalCoverage(
   return await report('hook-coverage', coverageQuery(repository), signal)
 }
 
-function sentence(
-  state: Exclude<ReadState<HookCoverageReport>, { kind: 'idle' }>,
-): TemplateResult {
-  if (state.kind === 'loading') {
-    return html`<span role="status">Loading the local checks…</span>`
-  }
-  if (state.kind === 'failed') {
-    return html`The local checks could not be read.`
-  }
-  const share = localRunShare(state.value, defaultPeriod)
-  return share === undefined
-    ? html`<span class="muted">No commit was checked in the last ${defaultPeriod}\u00a0days.</span>`
-    : html`${share}.`
-}
-
 /** The page that says more about the local checks of a repository. */
 export const localChecksLink = (repository: string) => ({
   href: localChecksPath({ repository }),
   label: 'Local checks of this repository',
 })
 
-/** Whether local checks run before a push here; nothing without a read. */
-export function localChecksLine(
+/** The share of the checked commits with local runs before the push; nothing without a read. */
+export function localChecksFact(
   state: ReadState<HookCoverageReport>,
-  link: unknown = nothing,
-) {
-  return state.kind === 'idle'
-    ? nothing
-    : html`<p id="local-checks">${sentence(state)} ${link}</p>`
+): TemplateResult | undefined {
+  if (state.kind === 'idle') {
+    return
+  }
+  if (state.kind === 'loading') {
+    return html`<span role="status">Loading…</span>`
+  }
+  if (state.kind === 'failed') {
+    return html`Could not be read`
+  }
+  const { share, commits } = state.value
+  return share === null
+    ? html`No commit checked in ${counted(defaultPeriod, 'days')}`
+    : html`${wholePercent(share)} of ${countLabel(commits, 'commit', 'commits')}, ${counted(defaultPeriod, 'days')}`
 }

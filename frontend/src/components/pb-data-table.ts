@@ -69,7 +69,8 @@ const truncatingMinimumWidth = 96
 /** About twelve characters plus the cell padding, so a wrapping value breaks at word or path boundaries. */
 const wrappingMinimumWidth = 120
 
-function minimumWidthOf(column: DataTableColumn<never>) {
+/** The width in CSS pixels below which a column no longer shows what it holds. */
+export function minimumWidthOf(column: DataTableColumn<never>) {
   if (column.overflow === 'wrap') {
     return Math.max(
       wrappingMinimumWidth,

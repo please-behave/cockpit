@@ -1,0 +1,32 @@
+id: REQ-0083
+name: Arrangement of Tiles
+area: cockpit
+description: >-
+  A tile takes the full content width by default. Two tiles share a row only
+  when they belong to the same section, both have entries, the numbers of rows
+  they show differ by at most one, and every cell is readable at half the
+  width without being cut off. Both columns are then equally wide, and the
+  shorter tile is stretched to the height of the other. A tile with a chart,
+  or with something that opens in place, never shares a row, so that opening
+  something moves only what is below it.
+
+  The arrangement follows from the loaded data and not from measuring the
+  rendered page, and it stays as it is while the page is open, also when the
+  page reads its data again. On a narrow screen all tiles stand below each
+  other in the same order. Number tiles of identical build stay side by side.
+
+  A list in a tile shows five rows and then a link or button "All N". The main
+  list of a page is not cut below what a viewer must act on, so requirements
+  that are not met are always all visible. Parts without entries get no tile:
+  one line names all empty parts of a section.
+
+  The rule holds for the repository page (REQ-0033); the other pages take it
+  over as they are revised. The shared module of the arrangement is the only
+  place that decides it.
+rationale: >-
+  Tiles of unequal height beside each other leave gaps that look like missing
+  content, and a neighbour that moves when something opens loses the reader's
+  place.
+decisions:
+  - DEC-0019
+  - why:DEC-0026

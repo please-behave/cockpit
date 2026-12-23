@@ -17,8 +17,7 @@ description: >-
   demand under DEC-0022; the page head states them nowhere else, also not in
   the verdict of an ignored repository. The line ends with the button "Change monitoring"
   when the overview entry reports `viewer_administers`, else with the sentence
-  "Only administrators of this repository can change it." The definition line of REQ-0069 follows; it
-  explains "requirement" and "state" and links the glossary.
+  "Only administrators can change it."
   A waiver applies until the day before its expiry date; from that date on
   the ledger evaluates the Rule Set without it (why:DEC-0046). The line of
   facts adds the hint "At risk: " as a sentence when no requirement is unmet
@@ -53,11 +52,13 @@ description: >-
   columns Time, Change, Reason and Changed by in this order. Change is Lenient
   or Ignored for a set event and "Full (cleared)" for a clear event; the reason
   is empty for a clear event; Changed by is the display name of the actor.
-  Notes and names are escaped under REQ-0004. The part shows ten rows and,
+  Notes and names are escaped under REQ-0004. The part is folded with the
+  number of changes in its label, as in "3 monitoring changes", or "10 or more
+  monitoring changes" while older ones exist. It shows ten rows and,
   while the ledger reports older changes, a "Load older changes" button that
   appends the next ten without leaving the page; a failed load shows an alert
-  and keeps the rows. A repository without a change shows one muted line that
-  says so. The shares of the table add up to 100 under REQ-0018.
+  and keeps the rows. A repository without a change shows no such part. The
+  shares of the table add up to 100 under REQ-0018.
 rationale: >-
   The page says in words whether the repository is in order and why not, and
   why it is not fully monitored, so no meaning sits only in a popup; operators

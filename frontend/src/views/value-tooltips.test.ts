@@ -56,7 +56,7 @@ async function valueIn(template: ReturnType<typeof html>, column: number) {
 test.each([
   [
     'release history version',
-    releaseHistoryTable([release]),
+    releaseHistoryTable([release], { kind: 'loading' }),
     0,
     release.version,
   ],

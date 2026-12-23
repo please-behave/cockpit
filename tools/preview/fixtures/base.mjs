@@ -22,6 +22,8 @@ export const attestationRoute = /^\/v1\/attestations\/(?<id>[^/]+)$/u
 export const ruleSource = 'github.com/please-behave/rules'
 
 export const localRuleSource = 'github.com/acme/return-navigation'
+/** One checkpoint and a few short rules of its own, so that both tiles fit into one row. */
+export const sharedRowRepository = 'github.com/acme/gadget'
 
 export const archivedLocalRuleIds = new Set(['retired-local'])
 

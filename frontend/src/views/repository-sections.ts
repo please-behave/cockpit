@@ -1,8 +1,9 @@
-import { html, nothing } from 'lit'
+import { html } from 'lit'
 import { runPath } from './evidence-address'
 import type {
   PointInTimeReport,
   PointSummary,
+  RegisteredRule,
   ReleaseSummary,
   RepositoryPolicy,
   Summary,
@@ -12,17 +13,26 @@ import type {
   DataTableGroup,
 } from '../components/pb-data-table'
 import '../components/pb-data-table'
+import '../components/pb-icon'
 import '../components/pb-relative-time'
 import '../components/pb-status-pill'
 import type { SectionLink } from '../components/pb-section'
 import '../components/pb-widget'
 import '../components/pb-commit-link'
 import type { SectionItem } from '../components/pb-section-nav'
+import { relativeTime } from '../relative-time'
+import {
+  columnWidths,
+  fittedColumns,
+  shownRows,
+  type Tile,
+} from '../tile-layout'
+import { versioned } from '../line-breaks'
+import { localRuleColumns, localRuleRow } from './rule-columns'
 import { countLabel } from './report-format'
 import { requiredNow, unmet } from './repository-policy'
 import { attestationCommit, reportedSender } from '../reported-attestation'
 
-export const visibleRows = 10
 /** A checkpoint that has reported nothing for longer than this says so in its group heading. */
 const staleAfterDays = 30
 const dayLength = 24 * 60 * 60_000
@@ -67,7 +77,6 @@ const latestColumns: DataTableColumn<RunRow>[] = [
 ]
 
 const lifecycle = ['pre-commit', 'pre-push', 'check']
-const noVariant = 'no variant'
 
 /** The word the cockpit shows for an execution point: the value check is the CI run. */
 export function checkpointName(point: string) {
@@ -126,7 +135,7 @@ function runRow(summary: Summary) {
       html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
       reportedCheckpoints(summary),
       reportedSender(summary),
-      summary.context ?? noVariant,
+      summary.context ?? '',
     ] as const,
   }
 }
@@ -152,7 +161,7 @@ function pointRow(checkpoint: string, summary: PointSummary, silent: unknown) {
     summary,
     cells: [
       checkpoint,
-      summary.context ?? noVariant,
+      summary.context ?? '',
       silent === undefined ? reportedTime(summary) : html`${silent}`,
       html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
       commitCell(summary),
@@ -169,11 +178,12 @@ export function lifecycleRank(point: string | undefined) {
   return rank < 0 ? lifecycle.length : rank
 }
 
-/** When a checkpoint last reported, said in its row only once it has been silent. */
+/** When a checkpoint last reported, marked in its row once it has been silent. */
 function stale(newest: PointSummary) {
   return Date.now() - Date.parse(newest.received_at) >
     staleAfterDays * dayLength
-    ? html`nothing for over ${staleAfterDays} days, last reported ${reportedTime(newest)}`
+    ? html`<span class="warning"><pb-icon name="warning"></pb-icon><span
+        class="assistive">Nothing for over ${staleAfterDays} days, last reported</span></span> ${reportedTime(newest)}`
     : undefined
 }
 
@@ -212,39 +222,65 @@ export function allOf(label: string, path: string, repository: string) {
   return { href: `${url.pathname}${url.search}`, label }
 }
 
-export interface Part {
-  id: string
-  heading: string
-  /** The muted sentence of a part without records. */
-  empty: string
-}
-
-/** One framed block of a section: its records, or one muted sentence when there are none. */
+/** A tile of a section with the link of its heading row. */
 export function part(
-  { id, heading, empty }: Part,
-  records: unknown,
+  id: string,
+  heading: string,
+  content: unknown,
   link?: SectionLink,
-  { lead = nothing, note = nothing }: { lead?: unknown; note?: unknown } = {},
 ) {
-  return html`<pb-widget class="part" id=${id} heading=${heading} heading-level="3"
-    ?data-empty=${records === undefined} .link=${link}>
-    ${lead}
-    ${records === undefined ? html`<p class="muted">${empty}</p>` : records}
-    ${note}
-  </pb-widget>`
+  return html`<pb-widget class="part" id=${id} heading=${heading} heading-level="3" fill
+    .link=${link}>${content}</pb-widget>`
 }
 
-export function checkpoints(points: PointSummary[]) {
-  if (points.length === 0) {
-    return
-  }
-  const varied = points.some((point) => point.context !== undefined)
-  const groups = pointGroups(points)
-  return html`<pb-data-table label="By checkpoint" hide-caption
+/** The first rows of the groups, in their order. */
+function firstRows(groups: DataTableGroup<PointRow>[], count: number) {
+  let left = count
+  return groups.flatMap((group) => {
+    const rows = group.rows.slice(0, left)
+    left -= rows.length
+    return rows.length > 0 ? [{ ...group, rows }] : []
+  })
+}
+
+function pointColumnsFor(points: readonly PointSummary[]) {
+  return points.some((point) => point.context !== undefined)
+    ? pointColumns
+    : unvariedPointColumns
+}
+
+/** The widths the columns of the checkpoints need, from the texts they show. */
+function checkpointWidths(points: readonly PointSummary[]) {
+  const columns = pointColumnsFor(points)
+  const varied = columns === pointColumns
+  return columnWidths(
+    columns,
+    points.map((point) => [
+      point.execution_point === undefined
+        ? 'No checkpoint'
+        : checkpointName(point.execution_point),
+      ...(varied ? [point.context ?? ''] : []),
+      relativeTime(new Date(point.received_at), new Date()),
+      '',
+      '',
+      reportedSender(point),
+    ]),
+  )
+}
+
+/** The newest run of every checkpoint and variant, the first `count` rows of them. */
+export function checkpoints(
+  points: PointSummary[],
+  count: number,
+  widths?: readonly number[],
+) {
+  const columns = pointColumnsFor(points)
+  const groups = firstRows(pointGroups(points), count)
+  return html`<pb-data-table label="Latest run per checkpoint" hide-caption
       name="repository-checkpoints"
-      .columns=${varied ? pointColumns : unvariedPointColumns}
+      .columns=${widths ? fittedColumns(columns, widths) : columns}
       .groups=${
-        varied
+        columns === pointColumns
           ? groups
           : groups.map((group) => ({
               ...group,
@@ -257,6 +293,52 @@ export function checkpoints(points: PointSummary[]) {
       row-header-column="0"></pb-data-table>`
 }
 
+export function localRuleTable(
+  rules: readonly RegisteredRule[],
+  widths?: readonly number[],
+) {
+  return html`<pb-data-table label="Rules of its own" name="local-rules" hide-caption
+      .columns=${widths ? fittedColumns(localRuleColumns, widths) : localRuleColumns}
+      .rows=${rules.map(localRuleRow)} row-header-column="0"></pb-data-table>`
+}
+
+function tileOf(
+  entries: number,
+  rows: number,
+  widths: readonly number[],
+): Tile | undefined {
+  return entries === 0
+    ? undefined
+    : {
+        rows,
+        width: widths.reduce((total, width) => total + width, 0),
+        opens: entries > shownRows,
+      }
+}
+
+/** The two tiles of Checks that may share a row, with the widths their columns need for it. */
+export function checkTiles(
+  points: readonly PointSummary[],
+  rules: readonly RegisteredRule[],
+) {
+  const pointWidths = checkpointWidths(points)
+  const ruleWidths = columnWidths(
+    localRuleColumns,
+    rules.map((rule) => [
+      versioned(rule.name || rule.id, rule.version),
+      rule.kind,
+      rule.description ?? '',
+    ]),
+  )
+  return {
+    // The line on the Rule Sets below the table counts as a row.
+    checkpoints: tileOf(points.length, points.length + 1, pointWidths),
+    checkpointWidths: pointWidths,
+    ownRules: tileOf(rules.length, rules.length, ruleWidths),
+    ruleWidths,
+  }
+}
+
 /** Without the variant the checkpoint and the reporter take its share. */
 const unvariedColumns = latestColumns.slice(0, -1).map((column, index) => ({
   ...column,
@@ -264,11 +346,7 @@ const unvariedColumns = latestColumns.slice(0, -1).map((column, index) => ({
 }))
 
 export function latestRuns(recent: Summary[]) {
-  if (recent.length === 0) {
-    return
-  }
-  const rows = recent.slice(0, visibleRows).map(runRow)
-  // Without a variant among the listed runs the column would repeat "no variant" only.
+  const rows = recent.slice(0, shownRows).map(runRow)
   const varied = rows.some((row) => row.summary.context !== undefined)
   return html`<pb-data-table label="Latest runs" hide-caption
       name="repository-runs"

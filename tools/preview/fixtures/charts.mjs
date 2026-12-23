@@ -337,7 +337,10 @@ export const chartFixtures = {
       labelHeading: 'Row',
       start: chartDay(0),
       end: chartDay(29),
-      markers: [chartDay(9), chartDay(22)],
+      markers: [
+        { date: chartDay(9), row: 'baseline', label: '2.0 required' },
+        { date: chartDay(22), row: 'security', label: '1.5 required' },
+      ],
       rows: [
         {
           key: 'state',

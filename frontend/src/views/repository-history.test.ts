@@ -134,9 +134,8 @@ test('draws the state, each requirement and monitoring of the period from three 
       'No CI run',
     ]),
   )
-  expect(text(root.querySelector('#history'))).toContain(
-    `History starts ${compliance.body.recorded_since}`.slice(0, 15),
-  )
+  const starts = compliance.body.recorded_since! >= chart.start
+  expect(root.querySelector('#history-starts') !== null).toBe(starts)
 })
 
 test('groups the legend into the state and each requirement, every tone with one meaning in its group', async () => {
@@ -169,7 +168,7 @@ test('groups the legend into the state and each requirement, every tone with one
   )
 })
 
-test('marks the days on which a stage came into force and names each below the timeline', async () => {
+test('marks the days on which a stage came into force and names each in the table', async () => {
   const { view, fetch } = await open(page)
   const root = view().shadowRoot!
   const chart = await timeline(root)
@@ -180,17 +179,28 @@ test('marks the days on which a stage came into force and names each below the t
       : [],
   )
   expect(stages.length).toBeGreaterThan(0)
-  expect(chart.markers.toSorted()).toEqual(
-    stages.map((stage) => stage.date).toSorted(),
+  const named = stages.map(({ id, version, date }) => [
+    id,
+    `${version} required`,
+    date,
+  ])
+  expect(
+    chart.markers.map(({ row, label, date }) => [row, label, date]),
+  ).toEqual(expect.arrayContaining(named))
+  expect(chart.markers).toHaveLength(named.length)
+  expect(
+    [...chart.shadowRoot!.querySelectorAll('.legend-group li')].map(text),
+  ).toContain('Requirement started')
+  const labels = chart
+    .shadowRoot!.querySelector<DataTable>('pb-data-table')!
+    .rows.map((row) => row.cells[1])
+  expect(labels).toEqual(
+    expect.arrayContaining(named.map(([, label]) => label)),
   )
-  const sentence = root.querySelector('#stage-marks')!
-  for (const { id, version } of stages) {
-    expect(text(sentence)).toContain(`${id} ${version} on`)
-  }
   expect(chart.marked).toBeUndefined()
 })
 
-test('lists the five newest changes of the period, newest first, and says where the others are', async () => {
+test('folds the five newest changes of the period, newest first', async () => {
   const { view } = await open(page)
   const root = view().shadowRoot!
   await timeline(root)
@@ -200,7 +210,9 @@ test('lists the five newest changes of the period, newest first, and says where 
     (item) => item.querySelector('pb-date')!.getAttribute('value') ?? '',
   )
   expect(dates).toEqual(dates.toSorted().toReversed())
-  expect(root.querySelector('#more-changes')).not.toBeNull()
+  const fold = root.querySelector('#latest-changes')!.closest('details')!
+  expect(fold.open).toBe(false)
+  expect(text(fold.querySelector('summary'))).toBe('Latest 5 changes')
   expect(
     items.every((item) => /^(State|Monitoring): |: |·/u.test(text(item))),
   ).toBe(true)
@@ -332,10 +344,16 @@ test('shows a failed history read in the section and reads it again on retry', a
   expect(root.querySelector('#history pb-error-state')).toBeNull()
 })
 
-test('moves the monitoring changes into History', async () => {
+test('folds the monitoring changes with their number at the end of History', async () => {
   const { view } = await open(page)
   const root = view().shadowRoot!
-  expect(root.querySelector('#history #monitoring-history h3')).not.toBeNull()
+  const changes = root.querySelector<HTMLDetailsElement>(
+    '#history #monitoring-history',
+  )!
+  expect(changes.open).toBe(false)
+  expect(text(changes.querySelector('summary'))).toMatch(
+    /^\d+ monitoring changes$/u,
+  )
 })
 
 test('shows a past day: bar, verdict, policies, Rule Sets, monitoring and the marked day', async () => {
@@ -355,7 +373,7 @@ test('shows a past day: bar, verdict, policies, Rule Sets, monitoring and the ma
     new RegExp(`^On that day: .*; ${report.sets.length} requirements: `, 'u'),
   )
   expect(text(root.querySelector('#facts'))).toBe(
-    `Monitoring: Lenient: ${report.monitoring!.note}`,
+    `Monitoring: Lenient (${report.monitoring!.note})`,
   )
   expect(text(root.querySelector('.verdict'))).toContain(
     'The version in use on that day is not recorded.',
@@ -369,12 +387,9 @@ test('shows a past day: bar, verdict, policies, Rule Sets, monitoring and the ma
   ).toBe(report.policies[0]!.commit)
   expect(text(root.querySelector('#requirements'))).not.toMatch(/version|null/u)
   const table = root.querySelector<DataTable>(
-    'pb-data-table[name="repository-day-requirements"]',
+    'pb-data-table[name^="repository-day-requirements"]',
   )!
   expect(table.rows).toHaveLength(report.sets.length)
-  expect(text(root.querySelector('#today-only'))).toBe(
-    'Checks and delivery are shown for today only.',
-  )
   expect(root.querySelector('#checks, #delivery')).toBeNull()
   expect(root.querySelector('.edit, pb-badge')).toBeNull()
   const chart = await timeline(root)
@@ -422,7 +437,7 @@ test('says when a past day recorded no outcome for a Rule Set', async () => {
     '1 not recorded for this day',
   )
   const table = root.querySelector<DataTable>(
-    'pb-data-table[name="repository-day-requirements"]',
+    'pb-data-table[name^="repository-day-requirements"]',
   )!
   await table.updateComplete
   expect(text(table.shadowRoot)).toContain('Not recorded for this day')

@@ -12,7 +12,7 @@ import { shortName } from '../components/pb-short-name'
 import '../components/pb-rule-set-summary'
 import '../components/pb-tooltip'
 import { releasePath } from './evidence-address'
-import { compareAuthMethods, senderCell } from './sender'
+import { compareAuthMethods, unusualSenderCell } from './sender'
 import { scoped } from '../scope'
 
 const statuses = [
@@ -76,33 +76,33 @@ type DeploymentRow = DataTableRow & { entry: Deployment }
 
 const facts: DataTableColumn<DeploymentRow>[] = [
   {
-    label: 'Evidence',
-    share: 21,
+    label: 'CI run',
+    share: 16,
     holds: 'status',
     compare: (a, b) => compareEvidence(a.entry, b.entry),
   },
   {
     label: 'Reported by',
-    share: 14,
+    share: 24,
     compare: (a, b) =>
       compareAuthMethods(a.entry.auth_method, b.entry.auth_method) ||
       a.entry.sender.localeCompare(b.entry.sender),
   },
   {
     label: 'Version or commit',
-    share: 21,
+    share: 17,
     holds: 'commit',
     compare: (a, b) => compareDeploymentReference(a.entry, b.entry),
   },
   {
     label: 'Reported',
-    share: 14,
+    share: 13,
     compare: (a, b) =>
       Date.parse(a.entry.received_at) - Date.parse(b.entry.received_at),
   },
   {
     label: 'Rule Sets',
-    share: 14,
+    share: 12,
     compare: (a, b) =>
       compareRuleSets(
         a.entry.evidence?.completed_rule_sets ?? [],
@@ -114,7 +114,7 @@ const facts: DataTableColumn<DeploymentRow>[] = [
 const repositoryColumns: DataTableColumn<DeploymentRow>[] = [
   {
     label: 'Target',
-    share: 16,
+    share: 18,
     compare: (a, b) => compareTargets(a.entry, b.entry),
   },
   ...facts,
@@ -158,7 +158,7 @@ function deploymentRow(entry: Deployment): DeploymentRow {
     cells: [
       targetCell(entry.target),
       html`<pb-status-pill .status=${evidenceStatus(entry)}></pb-status-pill>`,
-      senderCell(entry.sender, entry.auth_method),
+      unusualSenderCell(entry.sender, entry.auth_method),
       deploymentReference(entry),
       html`<pb-relative-time .value=${entry.received_at}></pb-relative-time>`,
       html`<pb-rule-set-summary .sets=${entry.evidence?.completed_rule_sets ?? []}></pb-rule-set-summary>`,

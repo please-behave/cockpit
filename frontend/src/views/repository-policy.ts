@@ -8,10 +8,11 @@ import type {
   RequiredSet,
 } from '../api/client'
 import { registeredRuleSetVersions } from '../api/client'
-import type { DataTableColumn } from '../components/pb-data-table'
+import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import type { SectionLink } from '../components/pb-section'
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
+import '../components/pb-icon'
 import '../components/pb-relative-time'
 import { dateMarkup } from '../components/pb-date'
 import { memberVerificationText } from '../components/value-explanations'
@@ -22,34 +23,29 @@ import {
   policyState,
 } from './policy-source'
 import { describeTime } from '../components/pb-time'
-import { routePatterns, ruleSetPath } from './router'
+import { routePatterns, rulePath, ruleSetPath } from './router'
 import { changesPath } from './rule-set-changes'
 import { sinceDayMarkup } from './since'
 import { organizationOf, scoped, classValue } from '../scope'
+import { compareText } from '../repository-health'
 import { compareVersions } from '../version-order'
 
 type LatestCheck = NonNullable<RepositoryPolicy['latest_check']>
 
 const sourceColumn: DataTableColumn = { label: 'Source', share: 28 }
 
-const requiredColumns: DataTableColumn[] = [
+const listedColumns: DataTableColumn[] = [
   { label: 'Rule Set', share: 22, overflow: 'wrap' },
-  { label: 'Reason', share: 44, overflow: 'wrap' },
-  { label: 'Open since', share: 17, holds: 'date' },
-  { label: 'Required since', share: 17, holds: 'date' },
+  { label: 'State', share: 48, overflow: 'wrap' },
+  { label: 'Open since', share: 15, holds: 'date' },
+  { label: 'Required from', share: 15, holds: 'date' },
 ]
 
 const metColumns: DataTableColumn[] = [
   { label: 'Rule Set', share: 22, overflow: 'wrap' },
-  { label: 'Reason', share: 44, overflow: 'wrap' },
+  { label: 'State', share: 44, overflow: 'wrap' },
   { label: 'Met since', share: 17, holds: 'date' },
-  { label: 'Required since', share: 17, holds: 'date' },
-]
-
-const upcomingColumns: DataTableColumn[] = [
-  { label: 'Rule Set', share: 40, overflow: 'wrap' },
-  { label: 'Required from', share: 20, holds: 'date' },
-  { label: 'Ready', share: 40, overflow: 'wrap' },
+  { label: 'Required from', share: 17, holds: 'date' },
 ]
 
 export const setKey = ({ source, path, id }: RequiredSet['set']) =>
@@ -92,7 +88,6 @@ function needs(entry: RequiredSet) {
   return `needs ${entry.minimum?.version ?? ''} or newer`
 }
 
-/** Why a requirement in force has its outcome, as one sentence with the versions. */
 /** The registered versions per Rule Set, by its key. */
 export type SetVersions = ReadonlyMap<string, readonly string[]>
 
@@ -145,10 +140,30 @@ export async function readSetVersions(
   )
 }
 
-function reasonSentence(
+/** What did not pass, each rule on its page, and the CI run that shows it with its log. */
+function failingState(
   entry: RequiredSet,
-  versions?: SetVersions,
-): TemplateResult {
+  {
+    check,
+    ciLog,
+  }: Pick<RequirementsData, 'ciLog'> & { check: LatestCheck | null },
+) {
+  const members = entry.non_passing_members.map(
+    (member, index) =>
+      html`${index > 0 ? ', ' : ''}<a data-route href=${scoped(rulePath(member, member.version))}>${member.id} ${member.version}</a> ${member.status}${memberVerificationText(member)}`,
+  )
+  const run = check
+    ? html` · <a data-route href=${scoped(runPath(check.id))}>CI run</a>`
+    : nothing
+  const log = ciLog
+    ? html` · <a href=${ciLog} target="_blank" rel="noopener noreferrer">CI log
+        <pb-icon name="external-link"></pb-icon><span class="assistive">(opens in a new tab)</span></a>`
+    : nothing
+  return html`Not passed in full: ${members}${run}${log}`
+}
+
+/** Why a requirement in force has its outcome, with the versions. */
+function stateOf(entry: RequiredSet, data: RequirementsData): TemplateResult {
   const { waiver } = entry
   if (waiver !== null) {
     const reason = /[.!?]$/u.test(waiver.reason)
@@ -161,26 +176,20 @@ function reasonSentence(
       const stated = keepTogether(
         `Version too old: uses ${entry.bound_version ?? ''}, ${needs(entry)}`,
       )
-      const changes = changesTo(entry, entry.minimum?.version, versions)
+      const changes = changesTo(entry, entry.minimum?.version, data.versions)
       return changes
         ? html`<a data-route href=${scoped(changes)}>${stated}</a>`
         : stated
     }
     case 'failing':
-      return keepTogether(
-        `Not passed in full: ${entry.non_passing_members
-          .map(
-            (member) =>
-              `${member.id} ${member.version} ${member.status}${memberVerificationText(member)}`,
-          )
-          .join(', ')}`,
-      )
+      return failingState(entry, {
+        check: data.policy.latest_check ?? null,
+        ciLog: data.ciLog,
+      })
     case 'missing':
-      return keepTogether(
-        `Not adopted: the latest CI run does not use it; ${needs(entry)}`,
-      )
+      return keepTogether(`Not adopted, ${needs(entry)}`)
     case 'met':
-      return keepTogether(`Met: uses ${entry.bound_version ?? ''}`)
+      return keepTogether(`Uses ${entry.bound_version ?? ''}`)
     default:
       return html`No CI run`
   }
@@ -223,14 +232,14 @@ function oneSource(
 function requiredRow(
   entry: RequiredSet,
   sourced: boolean,
-  versions?: SetVersions,
-) {
+  data: RequirementsData,
+): DataTableRow {
   const { minimum } = entry
   return {
     key: setKey(entry.set),
     cells: [
       setLink(entry.set),
-      reasonSentence(entry, versions),
+      stateOf(entry, data),
       sinceDayMarkup(entry.since),
       minimum ? dateMarkup(minimum.date) : '',
       ...(sourced ? [minimum ? sourceCell(minimum.policy) : ''] : []),
@@ -247,17 +256,24 @@ function readiness(entry: RequiredSet, ready: boolean) {
     : 'Not ready: not adopted yet'
 }
 
-function upcomingRows(sets: readonly RequiredSet[], versions?: SetVersions) {
-  return sets.flatMap((entry) =>
-    entry.announced.map((stage) => ({
+/** The announced stages, the next one first; nothing is open about them yet. */
+function upcomingRows(
+  { policy, versions }: RequirementsData,
+  sourced: boolean,
+): DataTableRow[] {
+  return policy.sets
+    .flatMap((entry) => entry.announced.map((stage) => ({ entry, stage })))
+    .sort((a, b) => compareText(a.stage.date, b.stage.date))
+    .map(({ entry, stage }) => ({
       key: JSON.stringify([setKey(entry.set), stage.date]),
       cells: [
         upcomingLink(entry, stage.minimum_version, versions),
-        dateMarkup(stage.date),
         readiness(entry, stage.ready),
-      ] as const,
-    })),
-  )
+        '',
+        dateMarkup(stage.date),
+        ...(sourced ? [''] : []),
+      ],
+    }))
 }
 
 type BoundPolicy = PointInTimeReport['policies'][number]
@@ -278,9 +294,9 @@ function classSeparator(index: number, count: number) {
   return index === count - 1 ? ' and ' : ', '
 }
 
-function classNames(policy: BoundPolicy, organization: string | undefined) {
+function classLinks(policy: BoundPolicy, organization: string | undefined) {
   const { classes } = policy
-  return html`${classes.length === 1 ? 'the class ' : 'the classes '}${classes.map(
+  return html`${classes.map(
     (id, index) =>
       html`${classSeparator(index, classes.length)}${
         organization === undefined
@@ -290,105 +306,47 @@ function classNames(policy: BoundPolicy, organization: string | undefined) {
   )}`
 }
 
-/**
- * Through which class each bound policy applies, one sentence per policy. With an organization each
- * class links its members there today.
- */
-export function classification(
-  policies: PointInTimeReport['policies'],
-  organization?: string,
-) {
+/** Through which class each policy bound on a past day applied, one sentence per policy. */
+export function classification(policies: PointInTimeReport['policies']) {
   return policies.map((policy) => {
     const name = policyRepository(policy)
     return html`<p class="classification">${
       policy.classes.length > 0
-        ? html`Applies as member of ${classNames(policy, organization)}${keepTogether(` of ${name}`)} at ${policyState(policy)}.`
+        ? html`Applies as member of ${policy.classes.length === 1 ? 'the class' : 'the classes'} ${classLinks(policy, undefined)}${keepTogether(` of ${name}`)} at ${policyState(policy)}.`
         : keepTogether(`No class of ${name} selects this repository.`)
     }</p>`
   })
 }
 
-/** The CI run that every outcome rests on, with links to the run and its commit. */
-function decidingRun(repository: string, check: LatestCheck | null) {
-  if (check === null) {
-    return html`<p class="deciding-run">No CI run was reported.</p>`
-  }
-  return html`<p class="deciding-run">Judged on the
-    <a data-route href=${scoped(runPath(check.id))}>CI run</a> of commit
-    <pb-commit-link .repository=${repository} .commit=${check.commit}></pb-commit-link>, reported <pb-relative-time .value=${check.received_at}></pb-relative-time>.</p>`
-}
-
-/** Whether the rows name their source, and the versions their links rest on. */
-interface Shown {
-  sourced: boolean
-  versions: SetVersions | undefined
-}
-
-function requiredTable(
-  label: string,
-  name: string,
-  rows: readonly RequiredSet[],
-  columns: DataTableColumn[],
-  { sourced, versions }: Shown,
-) {
-  return html`<pb-data-table label=${label} name=${name} hide-caption
-    .columns=${sourced ? withSource(columns) : columns}
-    .rows=${rows.map((entry) => requiredRow(entry, sourced, versions))}
-    row-header-column="0"></pb-data-table>`
-}
-
-/** The requirements in force: the unmet and the waived ones, and the met ones folded away. */
-export function requiredNowPart({
-  policy,
+/** The policies of the repository with the classes that select it, one line each. */
+export function appliesThrough({
+  repository,
+  entry,
   policies,
-  versions,
-}: RequirementsData) {
-  const inForce = requiredNow(policy.sets)
-  const open = unmet(policy.sets)
-  const waived = inForce.filter(isWaived)
-  const met = inForce.filter(isMet)
-  const listed = [...open, ...waived]
-  const sourced = !oneSource(policy.sets, policies)
-  return html`${
-    inForce.length === 0
-      ? html`<p class="muted">No requirement is in force yet.</p>`
-      : nothing
+}: RequirementsData): TemplateResult {
+  if (policies.length === 0) {
+    return html`No policy`
   }
-    ${
-      listed.length > 0
-        ? requiredTable(
-            'Required now',
-            'required-now',
-            listed,
-            requiredColumns,
-            { sourced, versions },
-          )
-        : nothing
-    }
-    ${
-      met.length > 0
-        ? html`<details class="met">
-            <summary>${counted(met.length, met.length === 1 ? 'requirement met' : 'requirements met')}</summary>
-            ${requiredTable('Met requirements', 'met-requirements', met, metColumns, { sourced, versions })}
-          </details>`
-        : nothing
-    }`
+  // The ledger lists no archived repository as a member of a class.
+  const organization = entry?.archived
+    ? undefined
+    : organizationOf({ repository })
+  return html`${policies.map((policy) => {
+    const source = html`${policyRepositoryLink(policy)} at <pb-commit-link github-only
+      .repository=${policy.source} .commit=${policy.commit}
+      .note=${`registered ${describeTime(new Date(policy.registered_at))}`}></pb-commit-link>`
+    return policy.classes.length > 0
+      ? html`<div>${classLinks(policy, organization)} of ${source}</div>`
+      : html`<div>No class of ${source}</div>`
+  })}`
 }
 
-export function upcomingPart({ policy, versions }: RequirementsData) {
-  const rows = upcomingRows(policy.sets, versions)
-  return rows.length > 0
-    ? html`<pb-data-table label="Upcoming requirements" name="upcoming-requirements"
-        hide-caption .columns=${upcomingColumns} .rows=${rows}
-        row-header-column="0"></pb-data-table>`
-    : html`<p class="muted">No requirement is announced for this repository.</p>`
-}
-
-/** Who changes the classes and where, said once for all policies. */
-function classificationSource(organization: string) {
-  return html`<p class="classification-source muted">Classes follow from the policy and from the
-    repository's properties on the code host; an administrator of ${organization} changes them there.
-    Monitoring is set on this page.</p>`
+/** The CI run that every outcome rests on, with links to the run and its commit. */
+export function judgedOn(repository: string, check: LatestCheck | null) {
+  return check === null
+    ? html`No CI run yet`
+    : html`<a data-route href=${scoped(runPath(check.id))}>CI run</a> of
+        <pb-commit-link .repository=${repository} .commit=${check.commit}></pb-commit-link> · <pb-relative-time .value=${check.received_at}></pb-relative-time>`
 }
 
 export interface RequirementsData {
@@ -399,19 +357,77 @@ export interface RequirementsData {
   policiesLink: SectionLink | undefined
   /** Absent until read, and when they could not be read. */
   versions?: SetVersions | undefined
+  /** The address of the log of the latest CI run, where the run names one and it is read. */
+  ciLog?: string | null | undefined
 }
 
 /** Whether no policy applies to the repository: none is bound and none requires a Rule Set. */
-export function withoutPolicy({ policy, policies }: RequirementsData) {
+export function withoutPolicy({
+  policy,
+  policies,
+}: Pick<RequirementsData, 'policy' | 'policies'>) {
   return policy.sets.length === 0 && policies.length === 0
 }
 
-/** Why the policies apply to the repository and the run the requirements rest on. */
-export function requirementsBasis(data: RequirementsData) {
-  const organization = organizationOf(data)
-  // The ledger lists no archived repository as a member of a class.
-  const linked = data.entry?.archived ? undefined : organization
-  return html`${classification(data.policies, linked)}
-    ${data.policies.length > 0 ? classificationSource(organization) : nothing}
-    ${decidingRun(data.repository, data.policy.latest_check ?? null)}`
+/**
+ * The requirements in one table: every unmet and waived one, then the upcoming ones up to
+ * `upcomingShown`. The met ones are folded below it.
+ */
+export function requirementsTable(
+  data: RequirementsData,
+  upcomingShown: number,
+  more: unknown,
+) {
+  const { policy, policies } = data
+  const inForce = requiredNow(policy.sets)
+  const met = inForce.filter(isMet)
+  const sourced = !oneSource(policy.sets, policies) && inForce.length > 0
+  const columns = (own: DataTableColumn[]) => (sourced ? withSource(own) : own)
+  const required = (entries: readonly RequiredSet[]) =>
+    entries.map((entry) => requiredRow(entry, sourced, data))
+  const upcoming = upcomingRows(data, sourced)
+  const groups = [
+    { name: 'Not met', rows: required(unmet(policy.sets)) },
+    { name: 'Waived', rows: required(inForce.filter(isWaived)) },
+    {
+      name: 'Upcoming',
+      rows: upcoming.slice(0, upcomingShown),
+      count: upcoming.length,
+    },
+  ].filter(({ rows }) => rows.length > 0)
+  return html`${
+    groups.length > 0
+      ? html`<pb-data-table label="Requirements" name="requirements" hide-caption
+          .columns=${columns(listedColumns)}
+          .groups=${groups.map(({ name, rows, count = rows.length }) => ({
+            key: name,
+            heading: counted(name, String(count)),
+            rows,
+          }))} row-header-column="0"></pb-data-table>`
+      : nothing
+  }${more}${
+    met.length > 0
+      ? html`<details class="met">
+          <summary>${counted(met.length, met.length === 1 ? 'requirement met' : 'requirements met')}</summary>
+          <pb-data-table label="Met requirements" name="met-requirements" hide-caption
+            .columns=${columns(metColumns)} .rows=${required(met)}
+            row-header-column="0"></pb-data-table>
+        </details>`
+      : nothing
+  }${upcoming.length === 0 ? html`<p class="muted">Nothing upcoming.</p>` : nothing}`
+}
+
+/** Whether nothing is required of the repository, now or later, although a policy is bound. */
+export function nothingRequired(policy: RepositoryPolicy) {
+  return requiredNow(policy.sets).length === 0 && upcomingCount(policy) === 0
+}
+
+/** How many stages are announced for the repository. */
+export function upcomingCount({ sets }: RepositoryPolicy) {
+  return sets.reduce((count, { announced }) => count + announced.length, 0)
+}
+
+/** Whether a rule that did not pass keeps a requirement unmet, so that the CI log explains it. */
+export function anyFailing({ sets }: RepositoryPolicy) {
+  return unmet(sets).some(({ outcome }) => outcome === 'failing')
 }

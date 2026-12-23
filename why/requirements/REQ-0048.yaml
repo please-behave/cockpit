@@ -7,62 +7,60 @@ description: >-
   not meet yet and what comes next. It reads the repository's required Rule
   Sets and the CI run they rest on from CON-0020 for every repository,
   including an ignored one of REQ-0042, and the bound policies with their
-  classes from the point-in-time read of CON-0027 for today.
-  A classification line per bound policy reads "Applies as member of the
-  class critical of acme/governance at commit abc1234 registered 2 days
-  ago.", naming every class that
-  selects the repository, or "No class of acme/governance selects this
-  repository." when none does. Each class links the repository list with the
-  class filter of REQ-0039, scoped to the organization of the repository and
-  to all of its repositories (REQ-0062), so the list holds this repository;
-  an archived repository is a member of no such list and shows its classes as
-  plain text. One muted sentence follows the classification lines, once also
-  for several policies and not without a bound policy: "Classes follow from
-  the policy and from the repository's properties on the code host; an
-  administrator of acme changes them there. Monitoring is set on this page.",
-  with the organization of the repository. A line names the deciding run: "Judged on the
-  CI run of commit abc1234, reported 2 hours ago." from `latest_check`, the run
-  as a link to its page and the commit as a link to the commit page, or "No CI
-  run was reported." when `latest_check` is null.
-  Required now has one row for each Rule Set with a minimum in force: the
-  unmet ones first, then the waived ones, in the ledger's order. The met ones
-  collapse into one disclosure "N requirements met" that opens them in a table
-  of the same columns. A row shows the Rule Set as a link to its page, the
-  reason as a sentence, Open since (Met since in the met table) from the
-  `since` of CON-0020 as a calendar date or "History starts later." when the
-  ledger has no value, Required since with the day the stage came into force,
-  and, only when the rows come from more than one policy state, the policy
-  source with its state (REQ-0046), as in "acme/governance · commit abc1234"
-  on one line with the registration time in the popup of the commit. When
-  every row comes from the same policy at the same commit, the classification
-  line names that source once and there is no source column.
-  The source links to policy.toml on the code host at the bound branch under
+  classes from the point-in-time read of CON-0027 for today. The fact "Applies
+  through" under the verdict names per bound policy every class that selects
+  the repository, the policy and its commit, as in "critical and services of
+  acme/governance at abc1234", with the registration time in the popup of the
+  commit, "No class of acme/governance at abc1234" when none does, and "No
+  policy" without a bound policy. Each class links the repository list with
+  the class filter of REQ-0039, scoped to the organization of the repository
+  and to all of its repositories (REQ-0062), so the list holds this
+  repository; an archived repository is a member of no such list and shows its
+  classes as plain text. The fact "Judged on" names the deciding run from
+  `latest_check` as "CI run of abc1234 · 2 hours ago", the run as a link to
+  its page and the commit as a link to the commit page, or "No CI run yet"
+  when `latest_check` is null. One table Requirements groups its rows under
+  Not met, Waived and Upcoming, each heading with its number and only with
+  rows. Not met and Waived have one row for each Rule Set with a minimum in
+  force, in the ledger's order; every one of them is always visible. The met
+  ones are folded in one disclosure "N requirements met" below the table,
+  which opens them in a table of the same columns. A row shows the Rule Set as
+  a link to its page, the state in words, Open since (Met since in the met
+  table) from the `since` of CON-0020 as a calendar date or "Not recorded"
+  when the ledger has no value, Required from with the day the stage came into
+  force, and, only when the rows come from more than one policy state, the
+  policy source with its state (REQ-0046), as in "acme/governance · commit
+  abc1234" on one line with the registration time in the popup of the commit.
+  When every row comes from the same policy at the same commit, the fact
+  "Applies through" names that source once and there is no source column. The
+  source links to policy.toml on the code host at the bound branch under
   REQ-0046, shows plain text when the value is not a verified link target and
-  gives the full path of the file in its popup. The reason sentence names the
-  versions: "Version too old: uses 1.2, needs 1.5 or newer"; "Not passed in
-  full: " and the non-passing members with version and status, a passing
-  member that is unverified (why:DEC-0055) adding "unverified" and its reason,
-  unregistered or mismatch; "Not adopted: the latest CI run does not use it;
-  needs 1.5 or newer"; "No CI run"; "Waived until " the expiry date, the
-  reason and whether the repository is ready for that day; "Met: uses 1.6". A
-  waiver that has expired is no longer reported and the set shows its outcome
-  again. Without a requirement in force one muted line says so.
-  Upcoming requirements has one row per announced stage with the columns Rule
-  Set, Required from and Ready: the Rule Set with the minimum version as "Name
-  · version", linked to the Rule Set, the date the stage takes effect, and
-  Ready or Not ready; Not ready adds "uses 1.2" when the Rule Set is in force
-  with a bound version, else "not adopted yet". Without an announced stage one
-  muted line says so.
-  A repository without a bound policy and without required Rule Sets shows one
-  muted line that no policy applies instead of all of this. The heading row of
-  Required now holds a link "Policies of" and the owner to the organization policies page of
-  REQ-0046, shown under the link rule of that requirement, so also below the
-  line that says no policy applies when the viewer administers the owner.
-  Calendar dates follow the display form of REQ-0015, the shares of each table
-  add up to 100 under REQ-0018, and dynamic text is escaped under REQ-0004.
-  The browser reads keep the ledger's fields, values and order and follow
-  REQ-0012 and REQ-0013.
-
+  gives the full path of the file in its popup. The state names the versions:
+  "Version too old: uses 1.2, needs 1.5 or newer"; "Not passed in full: " and
+  the non-passing members with version and status, a passing member that is
+  unverified (why:DEC-0055) adding "unverified" and its reason, unregistered
+  or mismatch, each member linked to its rule at that version, followed by a
+  link to the CI run and, where the run names its log (CON-0002), a link "CI
+  log" that opens it in a new tab; "Not adopted, needs 1.5 or newer"; "No CI
+  run"; "Waived until " the expiry date, the reason and whether the repository
+  is ready for that day; "Uses 1.6" for a met one. A waiver that has expired
+  is no longer reported and the set shows its outcome again. Upcoming has one
+  row per announced stage, the next one first: the Rule Set with the minimum
+  version as "Name · version", linked to the Rule Set, Ready or Not ready as
+  its state, an empty Open since and the date the stage takes effect; Not
+  ready adds "uses 1.2" when the Rule Set is in force with a bound version,
+  else "not adopted yet". It shows five rows, and a button "All N upcoming
+  requirements" shows the others in place. Without an announced stage one
+  muted line says so. A repository without a bound policy and without required
+  Rule Sets shows one muted line that no policy applies instead of the table,
+  and one whose policies require nothing now or later a line that says so. The
+  heading row of Requirements holds a link "Policies of" and the owner to the
+  organization policies page of REQ-0046, shown under the link rule of that
+  requirement, so also below the line that says no policy applies when the
+  viewer administers the owner. Calendar dates follow the display form of
+  REQ-0015, the shares of each table add up to 100 under REQ-0018, and dynamic
+  text is escaped under REQ-0004. The browser reads keep the ledger's fields,
+  values and order and follow REQ-0012 and REQ-0013.
 
   A version too old and an upcoming minimum link to the changes between the
   version in use and the version needed on the Rule Set page (REQ-0029), where

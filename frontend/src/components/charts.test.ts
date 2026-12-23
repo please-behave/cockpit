@@ -364,7 +364,11 @@ test('draws a taller row, groups the legend under labels and marks days across t
   chart.heading = 'How did the state, the requirements and monitoring change?'
   chart.start = '2026-12-01'
   chart.end = '2026-12-10'
-  chart.markers = ['2026-12-04', '2026-12-20']
+  chart.markersLabel = 'Requirement started'
+  chart.markers = [
+    { date: '2026-12-04', label: 'baseline 2.0', row: 'baseline' },
+    { date: '2026-12-20', label: 'baseline 3.0', row: 'baseline' },
+  ]
   chart.rows = [
     {
       key: 'state',
@@ -426,7 +430,7 @@ test('draws a taller row, groups the legend under labels and marks days across t
   ).toEqual([
     ['State of the repository', ['In order', 'Not checked']],
     ['Each requirement', ['Not met']],
-    [null, ['Lenient']],
+    [null, ['Lenient', 'Requirement started']],
   ])
   expect(root.querySelectorAll('line.day-mark')).toHaveLength(1)
   expect(table(root).rows.map((row) => row.cells[1])).toEqual([
@@ -435,6 +439,7 @@ test('draws a taller row, groups the legend under labels and marks days across t
     'Version too old',
     'Not adopted',
     'Lenient',
+    'baseline 2.0',
   ])
 })
 

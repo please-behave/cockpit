@@ -411,6 +411,86 @@ function measureTables(document) {
   })
 }
 
+/** Where the content of a tile ends, with the padding and border the tile keeps below it. */
+function contentBottom(tile, styleFor) {
+  const { bottom } = tile.getBoundingClientRect()
+  const frame = tile.shadowRoot?.querySelector('section')
+  if (!frame) {
+    return bottom
+  }
+  const contents = [...frame.children]
+    .flatMap((child) =>
+      child.localName === 'slot'
+        ? child.assignedElements({ flatten: true })
+        : child,
+    )
+    .map((element) => element.getBoundingClientRect())
+    .filter(({ height }) => height > 0)
+  const { paddingBottom, borderBottomWidth } = styleFor(frame)
+  const kept =
+    (Number.parseFloat(paddingBottom) || 0) +
+    (Number.parseFloat(borderBottomWidth) || 0)
+  return Math.min(
+    bottom,
+    Math.max(...contents.map((rect) => rect.bottom)) + kept,
+  )
+}
+
+/** The outermost tiles in groups that overlap vertically, so that each group is one row of the page. */
+function tileRows(document) {
+  const tiles = queryDeep(document.body, 'pb-widget')
+    .filter((tile) => {
+      let parent = composedParent(tile)
+      while (parent && parent.localName !== 'pb-widget') {
+        parent = composedParent(parent)
+      }
+      return !parent && tile.checkVisibility?.() !== false
+    })
+    .map((tile) => ({ tile, rect: tile.getBoundingClientRect() }))
+    .filter(({ rect }) => rect.height > 0)
+    .sort((a, b) => a.rect.top - b.rect.top)
+  const rows = []
+  let bottom = Number.NEGATIVE_INFINITY
+  for (const entry of tiles) {
+    if (entry.rect.top >= bottom - verticalTolerance) {
+      rows.push([])
+      bottom = Number.NEGATIVE_INFINITY
+    }
+    rows.at(-1).push(entry)
+    bottom = Math.max(bottom, entry.rect.bottom)
+  }
+  return rows
+}
+
+/**
+ * The rows that several tiles share, with the empty area in square pixels: what a column leaves free
+ * below its tiles, and what a tile stretched to the height of its row leaves free inside.
+ */
+function sharedRows(document, styleFor) {
+  return tileRows(document).flatMap((row) => {
+    const columns = Map.groupBy(row, ({ rect }) => Math.round(rect.left))
+    if (columns.size < 2) {
+      return []
+    }
+    const bottom = Math.max(...row.map(({ rect }) => rect.bottom))
+    let empty = 0
+    for (const column of columns.values()) {
+      for (const [index, { tile, rect }] of column.entries()) {
+        const next = column[index + 1]
+        const gap = next
+          ? Number.parseFloat(styleFor(composedParent(next.tile)).rowGap) || 0
+          : 0
+        const free =
+          (next?.rect.top ?? bottom) - gap - contentBottom(tile, styleFor)
+        empty += rect.width * Math.max(0, free)
+      }
+    }
+    return [
+      { tiles: row.map(({ tile }) => tile.heading), empty: Math.round(empty) },
+    ]
+  })
+}
+
 /** Height of the page header: the headline row of a view, else its heading; null without a heading. */
 function headlineHeight(root) {
   const [headline] = root ? queryDeep(root, '.headline, h1') : []
@@ -436,6 +516,7 @@ export function measure(document, entries, root) {
       entry.getBoundingClientRect().height > 0 &&
       styleFor(entry).visibility === 'visible',
   )
+  const shared = sharedRows(document, styleFor)
   return {
     visible: rendered.filter((entry) =>
       visibleInViewport(
@@ -453,6 +534,8 @@ export function measure(document, entries, root) {
     regionScroll: regionScroll(document, styleFor),
     brokenValues: brokenValues(document, styleFor),
     verdictGaps: verdictGaps(document),
+    sharedRows: shared,
+    emptyBesideTiles: shared.reduce((sum, { empty }) => sum + empty, 0),
     tables: measureTables(document),
   }
 }

@@ -23,9 +23,26 @@ const columns: DataTableColumn[] = [
   { label: 'Rule Set', share: 18, overflow: 'wrap' },
   { label: 'Outcome', share: 20, overflow: 'wrap' },
   { label: 'Required since', share: 14, holds: 'date' },
-  { label: 'Policy', share: 26, overflow: 'wrap' },
-  { label: 'Waiver', share: 22, overflow: 'wrap' },
 ]
+const policyColumn: DataTableColumn = {
+  label: 'Policy',
+  share: 26,
+  overflow: 'wrap',
+}
+const waiverColumn: DataTableColumn = {
+  label: 'Waiver',
+  share: 22,
+  overflow: 'wrap',
+}
+
+/** The columns with shares that add up to 100 again. */
+function filled(shown: readonly DataTableColumn[]): DataTableColumn[] {
+  const total = shown.reduce((sum, { share }) => sum + share, 0)
+  return shown.map((column) => ({
+    ...column,
+    share: (column.share / total) * 100,
+  }))
+}
 
 function outcomeWord(outcome: DaySet['outcome']) {
   if (outcome === null) {
@@ -36,7 +53,11 @@ function outcomeWord(outcome: DaySet['outcome']) {
     : outcomeLabels[outcome][0]
 }
 
-function row(entry: DaySet, index: number): DataTableRow {
+function row(
+  entry: DaySet,
+  index: number,
+  shown: { policy: boolean; waiver: boolean },
+): DataTableRow {
   return {
     key: `${index}`,
     cells: [
@@ -45,12 +66,42 @@ function row(entry: DaySet, index: number): DataTableRow {
         ? html`<span class="muted">${notRecorded}</span>`
         : outcomeWord(entry.outcome),
       reportDateMarkup(entry.stage_date),
-      html`${policyRepository(entry.policy)} · ${policyState(entry.policy)}`,
-      entry.waiver
-        ? html`${entry.waiver.reason} Until ${reportDateMarkup(entry.waiver.expires)}.`
-        : html`<span class="muted">None</span>`,
+      ...(shown.policy
+        ? [
+            html`${policyRepository(entry.policy)} · ${policyState(entry.policy)}`,
+          ]
+        : []),
+      ...(shown.waiver
+        ? [
+            entry.waiver
+              ? html`${entry.waiver.reason} Until ${reportDateMarkup(entry.waiver.expires)}.`
+              : '',
+          ]
+        : []),
     ],
   }
+}
+
+/** The required Rule Sets; the policy only where the line above the table does not name it for every row. */
+function requirementsOfDay({ sets, policies }: PointInTimeReport) {
+  const state = ({ source, path, ref, commit }: DaySet['policy']) =>
+    JSON.stringify([source, path, ref, commit])
+  const [named] = policies
+  const shown = {
+    policy: !(
+      policies.length === 1 &&
+      named &&
+      sets.every(({ policy }) => state(policy) === state(named))
+    ),
+    waiver: sets.some(({ waiver }) => waiver),
+  }
+  return html`<pb-data-table label="Requirements on that day" name=${`repository-day-requirements${shown.policy ? '-policy' : ''}${shown.waiver ? '-waiver' : ''}`}
+      hide-caption .columns=${filled([
+        ...columns,
+        ...(shown.policy ? [policyColumn] : []),
+        ...(shown.waiver ? [waiverColumn] : []),
+      ])} .rows=${sets.map((entry, index) => row(entry, index, shown))}
+      row-header-column="0"></pb-data-table>`
 }
 
 /** "On that day:" with the recorded checking and the requirements counted by outcome. */
@@ -79,7 +130,7 @@ function dayMonitoring(report: PointInTimeReport) {
     return 'Monitoring: Full.'
   }
   const mode = report.monitoring.mode === 'lenient' ? 'Lenient' : 'Ignored'
-  return `Monitoring: ${mode}: ${report.monitoring.note}`
+  return `Monitoring: ${mode} (${report.monitoring.note})`
 }
 
 /** The repository as it was recorded at the end of a past day. */
@@ -123,9 +174,7 @@ export function dayRequirements(
       : html`<p class="muted">No policy applied on that day.</p>`
   }${runInForce(repository, report, 'that day')}${
     report.sets.length > 0
-      ? html`<pb-data-table label="Requirements on that day" name="repository-day-requirements"
-          hide-caption .columns=${columns} .rows=${report.sets.map(row)}
-          row-header-column="0"></pb-data-table>`
+      ? requirementsOfDay(report)
       : html`<p class="muted">No requirement was in force on that day.</p>`
   }`
 }
