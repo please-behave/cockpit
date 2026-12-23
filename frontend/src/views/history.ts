@@ -18,11 +18,11 @@ import {
   searchTerms,
 } from '../components/filter-state'
 import type { DataTableColumn } from '../components/pb-data-table'
-import '../components/pb-breadcrumb'
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-error-state'
+import '../components/pb-evidence-tabs'
 import '../components/pb-filter-bar'
 import '../components/pb-period-control'
 import '../components/pb-presets'
@@ -359,21 +359,11 @@ export class HistoryView extends CockpitView<RunsRead> {
         margin-block-start: var(--space-4);
       }
 
-      pb-filter-bar, pb-presets, .rule-chip, .controls {
-        margin-block-end: var(--space-4);
+      .choices, pb-filter-bar, .rule-chip {
+        margin-block-end: var(--space-2);
       }
 
-      .controls {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-3);
-      }
-
-      .controls pb-scope-switch {
-        min-inline-size: 0;
-        max-inline-size: 100%;
-      }
+      .verdict { margin-block: var(--space-2); }
 
       .rule-chip {
         display: flex;
@@ -524,10 +514,6 @@ export class HistoryView extends CockpitView<RunsRead> {
     return 'Runs'
   }
 
-  protected override breadcrumb() {
-    return html`<pb-breadcrumb .crumbs=${[{ label: 'Evidence' }]}></pb-breadcrumb>`
-  }
-
   protected override get headingVisible() {
     return false
   }
@@ -546,7 +532,6 @@ export class HistoryView extends CockpitView<RunsRead> {
     )
     const current = read?.key === this.listKey() ? read : undefined
     return html`
-      ${this.controls(repository)}
       ${current ? this.hostLinks(current) : nothing}
       ${
         current?.total === undefined
@@ -560,7 +545,9 @@ export class HistoryView extends CockpitView<RunsRead> {
               repository,
             })}</p>`
       }
-      <pb-presets label="Runs by result" .items=${presetItems(search)}></pb-presets>
+      <div class="choices">
+        <pb-presets label="Runs by result" .items=${presetItems(search)}></pb-presets>
+      </div>
       ${ruleChip(search, this)}
       <pb-filter-bar label="Search and filter runs" .fields=${this.fields}
         .search=${search}></pb-filter-bar>
@@ -574,10 +561,14 @@ export class HistoryView extends CockpitView<RunsRead> {
     `
   }
 
-  private controls(repository: string | undefined) {
+  protected override headingExtra() {
+    const [repository] = filterValues(
+      readFilters(this.search ?? '', requestFields).chips,
+      'repository',
+    )
     const overview = this.overview
     const days = periodOf(new URLSearchParams(this.search ?? '').get('period'))
-    return html`<div class="controls">
+    return html`<pb-evidence-tabs current="history"></pb-evidence-tabs>
       ${
         repository === undefined && overview
           ? html`<pb-scope-switch .scope=${effectiveScope(overview)}
@@ -585,7 +576,7 @@ export class HistoryView extends CockpitView<RunsRead> {
           : nothing
       }
       <pb-period-control .value=${days} @period-select=${this.choosePeriod}></pb-period-control>
-    </div>`
+      ${this.refreshControl()}`
   }
 
   private readonly choosePeriod = (event: Event) => {

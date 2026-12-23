@@ -14,7 +14,7 @@ import type { Preset } from '../components/pb-presets'
 import { repositoryReference } from '../components/repository-reference'
 import { counted } from '../line-breaks'
 import { scoped } from '../scope'
-import { targetCell, targetLabel } from './deployment-table'
+import { targetCell } from './deployment-table'
 import { evidencePath, releasePath } from './evidence-address'
 import {
   selectedVerdicts,
@@ -43,6 +43,9 @@ export type Check = 'FAIL' | 'ERROR' | 'PASS' | 'none'
 
 const checkOf = ({ evidence }: ListedRelease): Check =>
   evidence?.overall ?? 'none'
+
+const placeOrder = (places: readonly DeploymentTarget[]) =>
+  places.map(({ owner, name }) => `${owner} ${name}`).join(' ')
 
 function column(
   key: string,
@@ -123,10 +126,7 @@ export const releaseColumns: DataTableColumn<ReleaseRow>[] = [
     { filterKey: 'reported-by' },
   ),
   column('where', 'Where it runs', 14, (a, b) =>
-    a.places
-      .map(targetLabel)
-      .join(' ')
-      .localeCompare(b.places.map(targetLabel).join(' ')),
+    placeOrder(a.places).localeCompare(placeOrder(b.places)),
   ),
 ]
 

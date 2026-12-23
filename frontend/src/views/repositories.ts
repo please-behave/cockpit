@@ -585,10 +585,8 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     CockpitView.styles as CSSResult,
     css`
       @layer components {
-        pb-scope-switch { margin-block-end: var(--space-3); }
-        pb-presets { display: block; margin-block-end: var(--space-3); }
-        pb-filter-bar { margin-block-end: var(--space-4); }
-        pb-option-group { margin-block-end: var(--space-3); }
+        .choices { margin-block: var(--space-2); }
+        pb-filter-bar { margin-block-end: var(--space-2); }
         p { margin-block: 0 var(--space-3); }
       }
     `,
@@ -727,6 +725,21 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
       row-header-column="0"></pb-data-table>`
   }
 
+  private scopeOf(mineByDefault: boolean) {
+    const address = currentScope()
+    return { ...address, mine: address.mine ?? mineByDefault }
+  }
+
+  protected override headingExtra(list?: RepositoryList) {
+    return html`${
+      list && list.entries.length > 0
+        ? html`<pb-scope-switch .scope=${this.scopeOf(list.mineByDefault)}
+            .organizations=${organizationsIn(list.entries)}
+            .classes=${this.classes.choices}></pb-scope-switch>`
+        : nothing
+    }${this.refreshControl()}`
+  }
+
   protected override content(list?: RepositoryList) {
     if (list === undefined) {
       return html`${nothing}`
@@ -737,12 +750,9 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
       return html`<pb-empty-state heading="No repositories"
         message="The repository overview is empty."></pb-empty-state>`
     }
-    const address = currentScope()
-    const scope = { ...address, mine: address.mine ?? mineByDefault }
+    const scope = this.scopeOf(mineByDefault)
     const organizations = organizationsIn(entries)
     return html`
-      <pb-scope-switch .scope=${scope} .organizations=${organizations}
-        .classes=${this.classes.choices}></pb-scope-switch>
       ${list.policyClass === scope.class ? this.list(rows, scope, organizations) : nothing}
     `
   }
@@ -758,11 +768,13 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     const matching = filterRows(inScopeRows, search)
     const table = this.table(scope, organizations, inScopeRows.length, matching)
     return html`
-      <pb-presets label="Presets" .items=${presetItems(inScopeRows, search)}></pb-presets>
+      <div class="choices">
+        <pb-presets label="Presets" .items=${presetItems(inScopeRows, search)}></pb-presets>
+        <pb-option-group label="View" .options=${listViews}
+          .value=${listView(search)}></pb-option-group>
+      </div>
       <pb-filter-bar label="Search and filter repositories" .fields=${filterFields}
         .search=${search}></pb-filter-bar>
-      <pb-option-group label="View" .options=${listViews}
-        .value=${listView(search)}></pb-option-group>
       ${
         onlyArchived(search)
           ? html`<p class="muted">Archived repositories are left out of every count.</p>`

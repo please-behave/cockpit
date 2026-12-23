@@ -4,7 +4,7 @@ area: deployments
 description: >-
   The tab Deployments of the Evidence page (REQ-0077) at
   /evidence?tab=deployments answers what runs on each target now and whether
-  the CI run of what runs passed. Its breadcrumb reads Evidence. It reads all
+  the CI run of what runs passed. It reads all
   pages of the current deployments (CON-0013), one per target owner, target
   name and canonical subject repository, and the repository overview
   (CON-0014), and applies the scope of REQ-0062 with the scope switch.
@@ -23,7 +23,7 @@ description: >-
   deployments. The check, the filters, the grouping and the order apply to
   the deployments already read.
   The table has the columns Target, in the shortened form of REQ-0017 with
-  the full owner and name in a popup, Repository under REQ-0017, Release,
+  the full name and owner in a popup, Repository under REQ-0017, Release,
   which links a recorded version to the release page of REQ-0032, shows an
   unrecorded version as plain text and a commit-only deployment as the first
   seven characters of the reported commit, Check, the overall status of the
@@ -43,7 +43,8 @@ description: >-
   REQ-0018 with the order in the address as sort and dir, and group the
   table by target (the default), by repository or not at all with the
   control Group by, kept in the address as group=repository or group=none.
-  A group heading shows the worst status of its rows and its count as "N of M
+  A group with one deployment has no heading, its row stands where the group
+  would. A group heading shows the worst status of its rows and its count as "N of M
   deployments" before the target or repository on one line; on narrow
   screens the count shows "N of M" visually and keeps the unit for assistive
   technology.

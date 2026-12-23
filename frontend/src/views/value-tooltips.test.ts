@@ -158,8 +158,8 @@ test('shows a deployment target in the shortened form with the full name in a po
     repositoryDeploymentTable([deployment]),
     0,
   )
-  expect(tooltip.textContent?.trim()).toBe('infra · production')
+  expect(tooltip.textContent?.trim()).toBe('production · infra')
   trigger.focus()
   expect(popup.hidden).toBe(false)
-  expect(popup.textContent?.trim()).toBe('github.com/acme/infra · production')
+  expect(popup.textContent?.trim()).toBe('production · github.com/acme/infra')
 })

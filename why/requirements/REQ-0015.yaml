@@ -60,8 +60,14 @@ description: >-
   follows the link on the first tap. Navigation segments stay free of underlines
   in every state.
   A compact toolbar directly below the header reserves a row on every view but
-  the overview, whose headline row of REQ-0019 takes its place, and
-  provides space for view-specific controls and the refresh status of REQ-0020.
+  the overview, the repository and rules lists, the local checks page and the
+  Evidence tabs, and provides space for view-specific controls and the refresh
+  status of REQ-0020. On those views a headline row takes its place: the
+  headline or the Evidence tabs, the scope control, the period where the page
+  has one and the refresh status at its end, wrapping where they do not fit.
+  Below it follow, each where the page has it, the verdict, one row with the
+  presets at its start and the choice of view or grouping at its end, and the
+  filter bar of REQ-0036.
   At narrow widths the header uses tighter spacing and the reserved toolbar
   row fits the refresh status without adding an empty row. The theme toggle
   and the refresh button share a size, with larger targets for coarse
@@ -85,14 +91,13 @@ description: >-
   organizations, attestations, releases, deployments and rules views are hidden visually but remain exposed
   to assistive technology and receives focus after navigation; detail pages show
   their headline.
-  On the Evidence page the toolbar row starts with a navigation named
+  On the Evidence page the headline row starts with a navigation named
   "Evidence" with the links "Runs", "Releases" and "Deployments" to its tabs; the current one exposes aria-current="page" and
   is marked by semibold text and a line beneath it. Its links follow the focus,
   contrast and target rules of the header and stay free of underlines. It
-  shares the toolbar row with the refresh status where both fit and takes a
-  row of its own above the refresh status where they do not, as at 320 CSS
-  pixels, so that no link and no part of the refresh status is hidden or
-  shortened. Detail pages do not show it, and print leaves it out.
+  shares that row with the controls where they fit and wraps where they do
+  not, as at 320 CSS pixels, so that no link and no part of the refresh status
+  is hidden or shortened. Detail pages do not show it, and print leaves it out.
   The theme control and sign-out link appear as separate actions at the end
   of the header.
   Text links in content and tables are underlined. In both themes, link text

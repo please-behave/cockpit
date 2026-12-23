@@ -32,6 +32,7 @@ files:
   - frontend/src/views/commit.ts
   - frontend/src/views/detail.ts
   - frontend/src/views/evidence-address.ts
+  - frontend/src/components/pb-evidence-tabs.ts
   - frontend/src/views/evidence-counts.ts
   - frontend/src/views/evidence-page.ts
   - frontend/src/views/history.ts

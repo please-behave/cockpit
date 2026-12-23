@@ -50,7 +50,8 @@ test('suggests keys and then loaded values, with an active option for assistive 
   const { bar, input, root } = await mount('?preview=long')
   input.focus()
   await bar.updateComplete
-  expect(input.labels?.[0]?.textContent).toBe('Filter')
+  expect(input.getAttribute('aria-label')).toBe('Filter')
+  expect(input.placeholder).toBe('Filter')
   expect(input.getAttribute('aria-expanded')).toBe('true')
   edit(input, 'MY search tar')
   await bar.updateComplete
@@ -211,7 +212,7 @@ test('stops offering a fixed key once every value is selected and reopens sugges
 })
 
 function lines(root: ShadowRoot) {
-  return [...root.querySelectorAll('details li')].map((line) =>
+  return [...root.querySelectorAll('.keys li')].map((line) =>
     line.textContent?.replace(/\s+/gu, ' ').trim(),
   )
 }
@@ -225,10 +226,19 @@ async function listing(definitions: FilterField[], search = '') {
 
 // @verifies REQ-0036.
 test('lists one line for each definition in the declared order, closed by default', async () => {
-  const { input, root } = await listing(fields)
-  const fold = root.querySelector('details')!
-  expect(fold.open).toBe(false)
-  expect(fold.querySelector('summary')?.textContent).toBe('Filter keys')
+  const { bar, input, root } = await listing(fields)
+  const fold = root.querySelector<HTMLElement>('.keys')!
+  const toggle = root.getElementById('filter-keys') as HTMLButtonElement
+  expect(fold.hidden).toBe(true)
+  expect(toggle.textContent).toBe('Filter keys')
+  expect(toggle.getAttribute('aria-expanded')).toBe('false')
+  expect(input.nextElementSibling).toBe(toggle)
+  expect(input.getAttribute('aria-label')).toBe(input.placeholder)
+  expect(input.placeholder).not.toBe('')
+  toggle.click()
+  await bar.updateComplete
+  expect(fold.hidden).toBe(false)
+  expect(toggle.getAttribute('aria-expanded')).toBe('true')
   expect(root.getElementById('filter-help')?.textContent).toContain(
     'Filter keys',
   )
@@ -270,7 +280,7 @@ test('shows ten loaded values, the number of further ones, and any value without
     'sender: any value',
     `target: ${values.slice(0, 10).join(' · ')} and 2 more from the loaded rows`,
   ])
-  expect(root.querySelector('details code')?.textContent).toBe('target:v0')
+  expect(root.querySelector('.keys code')?.textContent).toBe('target:v0')
 })
 
 // @verifies REQ-0036.
@@ -303,15 +313,13 @@ test('adds the chip of a listed value as choosing its suggestion does, as escape
   bar.fields = [{ key: 'target', values: ['<img src=x>'] }]
   await bar.updateComplete
   expect(root.querySelector('img')).toBeNull()
-  expect(root.querySelector('details button')?.textContent).toBe(
-    '"<img src=x>"',
-  )
+  expect(root.querySelector('.keys button')?.textContent).toBe('"<img src=x>"')
 })
 
 // @verifies REQ-0036.
 test('shows no fold without a filter definition', async () => {
   const { root } = await listing([])
-  expect(root.querySelector('details')).toBeNull()
+  expect(root.querySelector('.keys, #filter-keys')).toBeNull()
   expect(root.getElementById('filter-help')?.textContent).not.toContain(
     'Filter keys',
   )

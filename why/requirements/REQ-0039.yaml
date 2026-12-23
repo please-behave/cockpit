@@ -5,8 +5,7 @@ description: >-
   The Repositories tab opens /repositories and answers which repositories are
   in the overview, which state each is in and why, and what they last
   shipped. The list shows one row per repository returned by CON-0014 and
-  uses that response alone, in one of two views chosen by a control of two
-  options above the table and kept as view in the address: State, the
+  uses that response alone, in one of two views chosen by a control of two options at the end of the presets row (REQ-0015) and kept as view in the address: State, the
   default, which the address omits, and delivery. Presets, filters, search
   and scope apply to both and survive a switch, which writes the address with
   a history entry and drops the order. The State view shows the columns

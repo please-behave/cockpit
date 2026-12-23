@@ -57,7 +57,7 @@ import {
   compareEvidence,
   evidenceStatus,
   repositoryDeploymentTable,
-  targetLabel,
+  compareTargetNames,
 } from './deployment-table'
 import { evidencePath } from './evidence-address'
 import { releaseHistoryTable } from './release-history-table'
@@ -485,9 +485,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     }
     const own = entries.find((candidate) => candidate.repository === repository)
     current.sort(
-      (a, b) =>
-        compareEvidence(a, b) ||
-        targetLabel(a.target).localeCompare(targetLabel(b.target)),
+      (a, b) => compareEvidence(a, b) || compareTargetNames(a.target, b.target),
     )
     return {
       repository,

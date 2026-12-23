@@ -25,7 +25,6 @@ import '../components/pb-data-table'
 import '../components/pb-badge'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
-import '../components/pb-breadcrumb'
 import '../components/pb-period-control'
 import '../components/pb-scope-switch'
 import '../components/pb-presets'
@@ -572,10 +571,6 @@ export class RulesView extends CockpitView<Registry> {
     dispatchAddressChange(this, params.size > 0 ? `?${params}` : '')
   }
 
-  protected override breadcrumb() {
-    return html`<pb-breadcrumb .crumbs=${[{ label: 'Rules' }]}></pb-breadcrumb>`
-  }
-
   /** A new search term reads the registered versions it matches once typing pauses. */
   private readMissingTerms() {
     const { registry } = this
@@ -790,6 +785,16 @@ export class RulesView extends CockpitView<Registry> {
       ${preset === 'unregistered' ? unregisteredDefinition : nothing}`
   }
 
+  protected override headingExtra(data?: Registry) {
+    return html`${
+      data
+        ? html`<pb-scope-switch .scope=${effectiveScope(data.overview)}
+              .organizations=${organizationsIn(data.overview)}></pb-scope-switch>
+            <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>`
+        : nothing
+    }${this.refreshControl()}`
+  }
+
   protected override content(data?: Registry) {
     if (!data) {
       return html``
@@ -801,12 +806,7 @@ export class RulesView extends CockpitView<Registry> {
       numberContext(this.numberState),
     )
     const hasRegistrations = data.sets.length > 0 || data.rules.length > 0
-    const scope = effectiveScope(data.overview)
     return html`
-      <div class="head">
-        <pb-scope-switch .scope=${scope} .organizations=${organizationsIn(data.overview)}></pb-scope-switch>
-        <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
-      </div>
       ${this.verdict(data)}
       <pb-filter-bar label="Search and filter rules" .fields=${data.fields} .search=${search}></pb-filter-bar>
       <p class="assistive" role="status">${sets.length} matching Rule Sets, ${rules.length} matching rules</p>

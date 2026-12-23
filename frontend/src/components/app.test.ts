@@ -3,8 +3,6 @@ import {
   attestationPage,
   deployments,
   getAttestation,
-  registeredRules,
-  releases,
   repositoryOverview,
   type RepositoryOverview,
 } from '../api/client'
@@ -464,51 +462,33 @@ async function mountAt(path: string) {
   return { app, shell }
 }
 
-/** The refresh status of the shell's toolbar, or of the overview's headline row. */
+/** The headline row of the view shown. */
+const headline = (shell: CockpitAppShell) =>
+  (shell.getRootNode() as ShadowRoot)
+    .querySelector('main > *, pb-app-shell > *')
+    ?.shadowRoot?.querySelector<HTMLElement>('.headline') ??
+  [...shell.children]
+    .map((view) => view.shadowRoot?.querySelector<HTMLElement>('.headline'))
+    .find(Boolean) ??
+  null
+
+/** The refresh status of the shell's toolbar, or of a view's headline row. */
 const status = (shell: CockpitAppShell) =>
   shell.shadowRoot!.querySelector('pb-refresh-status') ??
-  (shell.getRootNode() as ShadowRoot)
-    .querySelector('pb-overview')
-    ?.shadowRoot?.querySelector('pb-refresh-status') ??
+  headline(shell)?.querySelector('pb-refresh-status') ??
   null
 
 // @verifies REQ-0015, REQ-0020.
-test('shows the refresh status of the overview in its headline row, without a toolbar', async () => {
-  const { shell } = await mountAt('/overview')
-  await vi.waitFor(() =>
-    expect(status(shell)?.parentElement?.className).toBe('headline'),
-  )
-  await shell.updateComplete
-  expect(shell.shadowRoot!.querySelector('.toolbar')).toBeNull()
-  expect(shell.shadowRoot!.querySelector('pb-refresh-status')).toBeNull()
-})
-
-// @verifies REQ-0020.
-test.each([
-  ['/attestations', attestationPage],
-  ['/releases', releases],
-  ['/deployments', deployments],
-  ['/rules', registeredRules],
-] as const)(
-  'reserves a toolbar below the header on %s before data arrives',
-  async (path, read) => {
-    let complete!: () => void
-    const pending = new Promise<[]>((resolve) => {
-      complete = () => resolve([])
-    })
-    vi.mocked(
-      read as (...args: never[]) => Promise<unknown[]>,
-    ).mockReturnValueOnce(pending)
+test.each(['/overview', '/releases', '/deployments', '/rules'])(
+  'shows the refresh status of %s in its headline row, without a toolbar',
+  async (path) => {
     const { shell } = await mountAt(path)
+    await vi.waitFor(() =>
+      expect(status(shell)?.parentElement?.className).toBe('headline'),
+    )
     await shell.updateComplete
-
-    const root = shell.shadowRoot!
-    const toolbar = root.querySelector('header + .toolbar')!
-    expect(toolbar.nextElementSibling).toBe(root.querySelector('main'))
-    expect(status(shell)).toBeNull()
-
-    complete()
-    await vi.waitFor(() => expect(status(shell)?.parentElement).toBe(toolbar))
+    expect(shell.shadowRoot!.querySelector('.toolbar')).toBeNull()
+    expect(shell.shadowRoot!.querySelector('pb-refresh-status')).toBeNull()
     expect(
       status(shell)!
         .shadowRoot!.querySelector('button')
@@ -594,7 +574,7 @@ test.each(['/', '/repositories'])(
 
 // @verifies REQ-0015.
 test('places view controls in the toolbar', async () => {
-  const { shell } = await mountAt('/rules')
+  const { shell } = await mountAt('/glossary')
   const control = document.createElement('button')
   control.slot = 'toolbar'
   shell.append(control)
@@ -613,20 +593,23 @@ test.each([
   ['/evidence?tab=deployments', '/evidence?tab=deployments'],
   ['/releases', '/evidence?tab=releases'],
 ])(
-  'shows the Evidence navigation at the start of the toolbar on %s',
+  'shows the Evidence navigation at the start of the headline row on %s',
   async (path, current) => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     const { app, shell } = await mountAt(path)
     await shell.updateComplete
-    const nav = shell.shadowRoot!.querySelector(
-      '.toolbar > nav[aria-label="Evidence"]:first-child',
-    )!
+    let tabs!: ShadowRoot
+    await vi.waitFor(() => {
+      tabs = headline(shell)!.querySelector('h1 + pb-evidence-tabs')!
+        .shadowRoot!
+    })
+    const nav = tabs.querySelector('nav[aria-label="Evidence"]')!
     const links = [...nav.querySelectorAll('a')]
     // The Releases tab writes the default scope once it has read the overview.
     const unscoped = (href: string | null) => href?.replace(/[?&]mine=0$/u, '')
     expect(
       links.map((link) => [
-        link.textContent,
+        link.textContent?.trim().split(/\s+/u)[0],
         unscoped(link.getAttribute('href')),
       ]),
     ).toEqual([
@@ -644,7 +627,7 @@ test.each([
       (link) => unscoped(link.getAttribute('href')) !== current,
     )!
     next.focus()
-    expect(shell.shadowRoot!.activeElement).toBe(next)
+    expect(tabs.activeElement).toBe(next)
     next.click()
     await app.updateComplete
     await shell.updateComplete

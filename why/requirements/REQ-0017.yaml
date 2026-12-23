@@ -15,7 +15,10 @@ description: >-
   name alone. Both forms link the repository segment and expose the
   canonical reference when shortened or clipped. Where space is constrained,
   a visible organization is truncated before the repository segment.
-  The attestation rules table uses the labels
+  A deployment target reads name first and
+  owner second, as in "production · infrastructure", the owner in muted text;
+  where it does not fit, the owner is cut and not the name. Its popup holds
+  both in full, in the same order. The attestation rules table uses the labels
   defined in REQ-0010.
 rationale: >-
   Viewers recognize long names quickly without losing the exact reported

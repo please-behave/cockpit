@@ -17,8 +17,8 @@ import {
   searchTerms,
 } from '../components/filter-state'
 import type { DataTableOrder } from '../components/pb-data-table'
-import '../components/pb-breadcrumb'
 import '../components/pb-empty-state'
+import '../components/pb-evidence-tabs'
 import '../components/pb-filter-bar'
 import '../components/pb-presets'
 import '../components/pb-scope-switch'
@@ -38,6 +38,7 @@ import { CockpitView } from './cockpit-view'
 import {
   compareEvidence,
   evidenceStatus,
+  compareTargetNames,
   targetKey,
   targetLabel,
 } from './deployment-table'
@@ -165,7 +166,7 @@ function attentionFirst(a: Deployment, b: Deployment) {
   return (
     compareEvidence(a, b) ||
     a.repository.localeCompare(b.repository) ||
-    targetLabel(a.target).localeCompare(targetLabel(b.target))
+    compareTargetNames(a.target, b.target)
   )
 }
 
@@ -180,29 +181,19 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
     @layer components {
       :host { overflow-wrap: anywhere; overflow-anchor: none; }
 
-      pb-presets, pb-scope-switch { margin-block-end: var(--space-4); }
+      .verdict { margin-block: var(--space-2); }
 
-      .verdict { margin-block: var(--space-3); }
-
-      .controls {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
-        align-items: start;
-        gap: var(--space-3) var(--space-4);
-      }
+      .choices { margin-block-end: var(--space-2); }
 
       label {
-        display: grid;
-        gap: var(--space-1);
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
       }
 
       select { min-inline-size: 0; }
 
-      pb-data-table { margin-block-start: var(--space-4); }
-
-      @media (max-width: 36rem) {
-        .controls { grid-template-columns: minmax(0, 1fr); }
-      }
+      pb-data-table { margin-block-start: var(--space-2); }
     }
   `,
   ]
@@ -256,10 +247,6 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
 
   protected override heading() {
     return 'Deployments'
-  }
-
-  protected override breadcrumb() {
-    return html`<pb-breadcrumb .crumbs=${[{ label: 'Evidence' }]}></pb-breadcrumb>`
   }
 
   protected override async read(
@@ -358,20 +345,27 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
     ]
   }
 
-  private controls(search: string) {
+  private groupingControl(search: string) {
     const grouping = groupingOf(search)
-    return html`
-      <div class="controls">
-        <pb-filter-bar label="Search and filter deployments" .fields=${this.fields} .search=${search}></pb-filter-bar>
-        <label>Group by
-          <select @change=${this.changeGrouping}>
-            ${Object.entries(groupings).map(
-              ([value, label]) =>
-                html`<option value=${value} ?selected=${value === grouping}>${label}</option>`,
-            )}
-          </select>
-        </label>
-      </div>`
+    return html`<label>Group by
+      <select @change=${this.changeGrouping}>
+        ${Object.entries(groupings).map(
+          ([value, label]) =>
+            html`<option value=${value} ?selected=${value === grouping}>${label}</option>`,
+        )}
+      </select>
+    </label>`
+  }
+
+  protected override headingExtra(results?: DeploymentResults) {
+    return html`<pb-evidence-tabs current="deployments"></pb-evidence-tabs>
+      ${
+        results
+          ? html`<pb-scope-switch .scope=${effectiveScope(results.overview)}
+              .organizations=${organizationsIn(results.overview)}></pb-scope-switch>`
+          : nothing
+      }
+      ${this.refreshControl()}`
   }
 
   private empty(results: DeploymentResults, filtered: boolean) {
@@ -401,11 +395,12 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
     const filtered =
       chips.length > 0 || searchTerms(query).length > 0 || selected.length > 0
     return html`
-      <pb-scope-switch .scope=${effectiveScope(results.overview)}
-        .organizations=${organizationsIn(results.overview)}></pb-scope-switch>
       ${rows.length > 0 ? this.verdict(rows) : nothing}
-      <pb-presets label="Deployments by the CI run of their commit" .items=${this.presets(rows)}></pb-presets>
-      ${this.controls(search)}
+      <div class="choices">
+        <pb-presets label="Deployments by the CI run of their commit" .items=${this.presets(rows)}></pb-presets>
+        ${this.groupingControl(search)}
+      </div>
+      <pb-filter-bar label="Search and filter deployments" .fields=${this.fields} .search=${search}></pb-filter-bar>
       <p class="assistive" role="status">${shown.length} matching ${shown.length === 1 ? 'deployment' : 'deployments'}</p>
       ${
         shown.length > 0

@@ -131,7 +131,6 @@ test('reads every repository without scope parameters and asks for the default o
 test('takes no scope for the runs of one repository', async () => {
   const view = mount('?org=acme&repository=github.com%2Facme%2Fwidget')
   await loaded(view)
-  expect(overview).not.toHaveBeenCalled()
   expect(element(view, 'pb-scope-switch')).toBeNull()
   expect(countRead).toHaveBeenLastCalledWith(
     { ...lastMonth, repository: 'github.com/acme/widget' },

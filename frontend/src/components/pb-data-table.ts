@@ -32,7 +32,8 @@ export interface DataTableRow {
 
 export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
   key: string
-  heading: string | TemplateResult
+  /** A group without one shows its rows alone. */
+  heading?: string | TemplateResult
   rows: readonly Row[]
 }
 
@@ -806,7 +807,11 @@ export class DataTable<
                   (group) => group.key,
                   (group) => html`
               <tbody>
-                <tr><th scope="rowgroup" colspan=${columns.length}><div part="group-heading">${group.heading}</div></th></tr>
+                ${
+                  group.heading === undefined
+                    ? nothing
+                    : html`<tr><th scope="rowgroup" colspan=${columns.length}><div part="group-heading">${group.heading}</div></th></tr>`
+                }
                 ${rows(group.rows)}
               </tbody>
             `,

@@ -490,6 +490,23 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
     </section>`
   }
 
+  private scopeControl({ repositories }: RepositoryOverview) {
+    return this.repository === undefined
+      ? html`<pb-scope-switch .scope=${effectiveScope(repositories)}
+          .organizations=${organizationsIn(repositories)}
+          .classes=${this.classes.choices}></pb-scope-switch>`
+      : html`<a data-route href=${scoped(routePatterns.localChecks)}>All local checks</a>`
+  }
+
+  protected override headingExtra(overview?: RepositoryOverview) {
+    return html`${
+      overview
+        ? html`${this.scopeControl(overview)}
+            <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>`
+        : nothing
+    }${this.refreshControl()}`
+  }
+
   protected override content(overview?: RepositoryOverview) {
     if (!overview) {
       return html``
@@ -503,13 +520,6 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
       'No repository in this scope has local checks to show.',
     )
     return html`<div class="local-checks">
-      ${
-        this.repository === undefined
-          ? html`<pb-scope-switch .scope=${scope} .organizations=${organizations}
-              .classes=${this.classes.choices}></pb-scope-switch>`
-          : html`<p><a data-route href=${scoped(routePatterns.localChecks)}>All local checks</a></p>`
-      }
-      <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
       ${this.verdict()}
       <p class="muted">Local runs are reported by the hooks themselves and count for no requirement.
         A commit without a linked run is a gap in the record, not evidence of a skipped hook;

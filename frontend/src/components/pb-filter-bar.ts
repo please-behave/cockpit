@@ -1,7 +1,7 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { controlStyles, disclosureStyles } from '../styles/controls'
+import { controlStyles } from '../styles/controls'
 import { textStyles } from '../styles/text'
 import {
   type FilterChange,
@@ -61,14 +61,11 @@ export class FilterBar extends LitElement {
 
   static override styles = [
     controlStyles,
-    disclosureStyles,
     textStyles,
     css`
       :host { display: block; min-inline-size: 0; }
 
       .filter { position: relative; }
-      label { display: block; margin-block-end: var(--space-1); }
-
       .field {
         display: flex;
         flex-wrap: wrap;
@@ -133,25 +130,25 @@ export class FilterBar extends LitElement {
         outline-offset: calc(-1 * var(--focus-offset));
       }
 
-      details { overflow-wrap: anywhere; }
-      details p { margin-block: 0 var(--space-2); }
-      details ul { margin: 0; padding: 0; list-style: none; }
+      .keys { overflow-wrap: anywhere; }
+      .keys p { margin-block: var(--space-2); }
+      .keys ul { margin: 0; padding: 0; list-style: none; }
 
-      details li {
+      .keys li {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         column-gap: var(--space-2);
       }
 
-      details li > span {
+      .keys li > span {
         display: flex;
         align-items: center;
         gap: var(--space-2);
         max-inline-size: 100%;
       }
 
-      details li button {
+      .keys li button {
         min-inline-size: var(--target-min-size);
         padding-inline: 0;
         border: 0;
@@ -159,7 +156,7 @@ export class FilterBar extends LitElement {
         color: var(--accent-link);
         text-align: start;
       }
-      details li button:hover {
+      .keys li button:hover {
         background: var(--surface-hover);
         color: var(--accent-link-hover);
       }
@@ -179,6 +176,7 @@ export class FilterBar extends LitElement {
   declare search: string
   declare label: string
   private draft = ''
+  private keysShown = false
   private menu: { active: number } | undefined
   private published: string | undefined
 
@@ -352,11 +350,19 @@ export class FilterBar extends LitElement {
     ${field.fixed ? nothing : html`<span class="muted">from the loaded rows</span>`}`
   }
 
+  private keyButton() {
+    return html`<button id="filter-keys" type="button" aria-controls="filter-key-list"
+      aria-expanded=${String(this.keysShown)}
+      @click=${() => {
+        this.keysShown = !this.keysShown
+        this.requestUpdate()
+      }}>Filter keys</button>`
+  }
+
   private keyFold() {
     const example = this.example()
     return html`
-      <details>
-        <summary id="filter-keys">Filter keys</summary>
+      <div class="keys" id="filter-key-list" ?hidden=${!this.keysShown}>
         <p>Type a key, a colon and a value${example ? html`, as in <code>${example}</code>` : nothing}. Put a value with spaces in double quotes. Text without a key searches the list.</p>
         <ul>
           ${this.fields.map(
@@ -373,7 +379,7 @@ export class FilterBar extends LitElement {
             </li>`,
           )}
         </ul>
-      </details>`
+      </div>`
   }
 
   private removeChip(index: number) {
@@ -483,8 +489,7 @@ export class FilterBar extends LitElement {
     const expanded = suggestions.length > 0
     return html`
       <div class="filter">
-        <label for="filter-input">${this.label}</label>
-        <span id="filter-help" class="assistive">Type to search. Use key:value to add a filter. Use double quotes around values with spaces. Use arrow keys for suggestions and Enter to select. Press Backspace in the empty input to remove the last filter.${this.fields.length > 0 ? ' Filter keys, below the input, lists the keys and their values.' : ''}</span>
+        <span id="filter-help" class="assistive">Type to search. Use key:value to add a filter. Use double quotes around values with spaces. Use arrow keys for suggestions and Enter to select. Press Backspace in the empty input to remove the last filter.${this.fields.length > 0 ? ' The button Filter keys, after the input, lists the keys and their values.' : ''}</span>
         <div class="field">
           ${repeat(
             chips,
@@ -504,6 +509,7 @@ export class FilterBar extends LitElement {
             },
           )}
           <input id="filter-input" type="text" role="combobox" autocomplete="off"
+            aria-label=${this.label} placeholder=${this.label}
             aria-autocomplete="list" aria-expanded=${String(expanded)} aria-controls=${expanded ? 'filter-options' : nothing}
             aria-activedescendant=${active >= 0 && active < suggestions.length ? `filter-option-${active}` : nothing}
             aria-describedby="filter-help" .value=${live(this.draft)}
@@ -520,6 +526,7 @@ export class FilterBar extends LitElement {
               this.requestUpdate()
             }}
             @input=${this.edit} @keydown=${this.keydown}>
+          ${this.fields.length > 0 ? this.keyButton() : nothing}
         </div>
         ${
           expanded

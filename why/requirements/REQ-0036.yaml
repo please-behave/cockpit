@@ -3,8 +3,8 @@ name: Shared Filter Bar
 area: cockpit
 description: >-
   Filterable lists declare one-word keys, reusing the same key for the same
-  concept, and may declare preset values. One labeled input searches as the
-  viewer types and offers key suggestions followed by value suggestions.
+  concept, and may declare preset values. One input, whose label is its
+  placeholder and accessible name, searches as the viewer types and offers key suggestions followed by value suggestions.
   Value suggestions come from the key's fixed list or the loaded entries.
   Enter or space confirms a complete key:value token. Values with spaces use
   double quotes. Choosing a value suggestion also confirms a chip. Each chip
@@ -17,8 +17,9 @@ description: >-
   chip to the page's bar, one for each value of a cell that holds several. The button is reachable by keyboard, appears on hover
   and keyboard focus, is visible without hover on coarse pointers and never
   replaces or hides the cell's content or links. A bar with filter definitions
-  offers a disclosure "Filter keys" below the input, closed by default, which
-  the input's description names. Generated from the definitions alone, it holds
+  offers a button "Filter keys" at the end of the field, which the input's
+  description names and which opens and closes the list of keys below the
+  field, closed by default. Generated from the definitions alone, it holds
   the sentence "Type a key, a colon and a value, as in key:value. Put a value
   with spaces in double quotes. Text without a key searches the list.", whose
   example comes from the first definition with a value, and one line for each

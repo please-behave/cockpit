@@ -29,7 +29,8 @@ description: >-
   accessible description that My repositories are those where the viewer has
   at least push access and that a shared link shows each reader their own,
   and before it, when the loaded overview holds more than one organization, a
-  choice of "All organizations" or one organization. On the views that apply a
+  choice of "All organizations" or one organization. The
+  organization menu is as wide as its longest option needs, up to 20rem. On the views that apply a
   class, the overview, the repository list and the page of REQ-0074, the
   control shows after it a choice "Class" when the address names one
   organization and its policies define at least one class: "All classes" and

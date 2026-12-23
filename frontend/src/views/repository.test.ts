@@ -346,7 +346,7 @@ test('shows each current target with its release or commit and reported evidence
   ]
   const headings = rows.map((row) => row.cells[0]!.textContent?.trim())
   expect(new Set(headings).size).toBe(rows.length)
-  expect(headings).toContain('infrastructure · production')
+  expect(headings).toContain('production · infrastructure')
   expect(
     new Set(
       rows.map(
@@ -354,7 +354,7 @@ test('shows each current target with its release or commit and reported evidence
       ),
     ),
   ).toEqual(new Set(['ERROR', 'release not recorded', 'No evidence', 'PASS']))
-  expect(headings[0]).toBe('infrastructure · rollback')
+  expect(headings[0]).toBe('rollback · infrastructure')
   const exceptions = rows.filter(
     (row) => row.querySelector<StatusPill>('pb-status-pill')?.status !== 'PASS',
   )
@@ -385,7 +385,7 @@ test('shows each current target with its release or commit and reported evidence
     [],
   )
 
-  const production = rows[headings.indexOf('infrastructure · production')]
+  const production = rows[headings.indexOf('production · infrastructure')]
   const version = production!.querySelector('a')!
   expect(version.textContent).toBe('2.0')
   expect(version.getAttribute('href')).toBe(releasePath(repository, '2.0'))

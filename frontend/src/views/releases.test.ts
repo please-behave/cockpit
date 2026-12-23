@@ -399,7 +399,7 @@ test('states what Check and Evidenced mean and the two limits of the verdict', a
   expect(definition).toContain(
     'a requirement that started later on that day counts as required',
   )
-  expect(text(root.querySelector('#verdict + p'))).toBe(
+  expect(text(root.querySelector('.choices > p'))).toBe(
     'The latest release of each repository. Every release of the last 30 days',
   )
 })
@@ -631,15 +631,14 @@ test('reads every list again on refresh and keeps the last data when a read fail
       entry.repository === repository ? { ...entry, version } : entry,
     )
   })
-  const { app, view, root } = await open('/evidence?tab=releases')
+  const { view, root } = await open('/evidence?tab=releases')
   const shown = async () =>
     (await rowsOf(root))
       .find((row) => row.querySelector(`a[aria-label="${repository}"]`))
       ?.querySelector('th a')?.textContent
   await vi.waitFor(async () => expect(await shown()).toBe('2.0'))
-  const refresh = app
-    .shadowRoot!.querySelector('pb-app-shell')!
-    .shadowRoot!.querySelector('pb-refresh-status')!
+  const refresh = root
+    .querySelector('.headline > pb-refresh-status')!
     .shadowRoot!.querySelector('button')!
   version = '3.0'
   refresh.click()

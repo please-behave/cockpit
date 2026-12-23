@@ -7,9 +7,9 @@ description: >-
   which is never written; Releases (tab=releases, REQ-0030) and Deployments
   (tab=deployments, REQ-0034). Any other value of tab, or tab given twice,
   opens the not-found page. Each tab applies the scope of REQ-0062. The header entry Evidence of REQ-0015 opens the
-  page, and its toolbar navigation links the three tabs. The breadcrumb of
-  REQ-0068 names Evidence. The links Releases and Deployments of the toolbar
-  navigation carry the number of latest releases and of current deployments
+  page, and a navigation at the start of the headline row of REQ-0015 links the
+  three tabs; there is no breadcrumb (REQ-0068). The links Releases and
+  Deployments of that navigation carry the number of latest releases and of current deployments
   in the scope of the address, before any filter, which equals the count of
   the preset All of the tab without filters; without the reads they show the
   label alone. Every filter of a tab is a parameter of the

@@ -35,8 +35,14 @@ export function targetKey({ owner, name }: DeploymentTarget) {
   return JSON.stringify([owner, name])
 }
 
+/** A target in full, the environment before the owner as wherever one is shortened (REQ-0017). */
 export function targetLabel({ owner, name }: DeploymentTarget) {
-  return `${owner} · ${name}`
+  return `${name} · ${owner}`
+}
+
+/** The order of targets: by owner, then by name. */
+export function compareTargetNames(a: DeploymentTarget, b: DeploymentTarget) {
+  return `${a.owner} · ${a.name}`.localeCompare(`${b.owner} · ${b.name}`)
 }
 
 export function compareEvidence(a: Deployment, b: Deployment) {
@@ -57,7 +63,7 @@ export function compareRuleSets(
 }
 
 function compareTargets(a: Deployment, b: Deployment) {
-  return targetLabel(a.target).localeCompare(targetLabel(b.target))
+  return compareTargetNames(a.target, b.target)
 }
 
 function compareDeploymentReference(a: Deployment, b: Deployment) {
@@ -120,12 +126,15 @@ export function textWithPreview(value: string) {
   </pb-tooltip>`
 }
 
-/** A target in the shortened form of REQ-0017 with its full name in a popup. */
+/**
+ * A target in the shortened form of REQ-0017 with its full name in a popup: the environment in full
+ * first, so that a narrow column cuts the owner.
+ */
 export function targetCell(target: DeploymentTarget) {
   const full = targetLabel(target)
-  const shortened = `${shortName(target.owner)} · ${target.name}`
-  return html`<pb-tooltip text-value .description=${full} .visibleText=${shortened}>
-    <span>${shortened}</span>
+  const owner = shortName(target.owner)
+  return html`<pb-tooltip text-value .description=${full} .visibleText=${`${target.name} · ${owner}`}>
+    <span>${target.name} <span class="muted">· ${owner}</span></span>
   </pb-tooltip>`
 }
 

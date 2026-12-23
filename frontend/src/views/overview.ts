@@ -186,9 +186,6 @@ export class OverviewView extends CockpitView<OverviewData> {
     repositoryReferenceStyles,
     css`
       @layer components {
-        .headline { padding-block-start: var(--space-2); }
-        .headline pb-refresh-status { margin-inline-start: auto; }
-        .headline pb-scope-switch { min-inline-size: 0; max-inline-size: 100%; }
 
         .overview {
           display: grid;
@@ -475,7 +472,7 @@ export class OverviewView extends CockpitView<OverviewData> {
   protected override headingExtra(data?: OverviewData) {
     return html`${
       data
-        ? html`<pb-scope-switch compact .scope=${effectiveScope(data.all.repositories)}
+        ? html`<pb-scope-switch .scope=${effectiveScope(data.all.repositories)}
             .organizations=${organizationsIn(data.all.repositories)}
             .classes=${this.classes.choices}></pb-scope-switch>`
         : nothing

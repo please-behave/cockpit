@@ -94,9 +94,6 @@ export class ScopeSwitch extends LitElement {
 
         .group { display: inline-flex; flex-wrap: wrap; }
 
-        /* In a headline row the menus leave room for what shares it. */
-        :host([compact]) select { inline-size: 14rem; max-inline-size: 100%; }
-
         button { border-radius: 0; }
         button:first-child { border-start-start-radius: var(--radius-control); border-end-start-radius: var(--radius-control); }
         button:last-child { border-start-end-radius: var(--radius-control); border-end-end-radius: var(--radius-control); }
@@ -114,7 +111,7 @@ export class ScopeSwitch extends LitElement {
         }
         select {
           min-inline-size: 0;
-          max-inline-size: 100%;
+          max-inline-size: 20rem;
           text-overflow: ellipsis;
         }
         .assistive {

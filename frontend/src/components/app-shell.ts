@@ -12,8 +12,7 @@ import './pb-nav-tab'
 import { setupGuideUrl } from './pb-next-steps'
 import './pb-refresh-status'
 import './pb-theme-toggle'
-import { currentScope, scoped, watchScope } from '../scope'
-import { type EvidenceCounts, evidenceCounts } from '../views/evidence-counts'
+import { scoped, watchScope } from '../scope'
 
 type View = Route['view']
 
@@ -62,26 +61,15 @@ const segments: {
   },
 ]
 
-/** The tabs of the Evidence page, which share a navigation in the toolbar row. */
-const evidenceLists: {
-  label: string
-  href: string
-  view: View
-  count?: keyof EvidenceCounts
-}[] = [
-  { label: 'Runs', href: '/evidence', view: 'history' },
-  {
-    label: 'Releases',
-    href: '/evidence?tab=releases',
-    view: 'releases',
-    count: 'releases',
-  },
-  {
-    label: 'Deployments',
-    href: '/evidence?tab=deployments',
-    view: 'deployments',
-    count: 'deployments',
-  },
+/** Views that hold their controls and their refresh status in their own headline row. */
+const ownRow: readonly View[] = [
+  'overview',
+  'repositories',
+  'history',
+  'releases',
+  'deployments',
+  'rules',
+  'local-checks',
 ]
 
 export class CockpitAppShell extends LitElement {
@@ -243,63 +231,10 @@ export class CockpitAppShell extends LitElement {
         min-block-size: var(--icon-control-size);
       }
 
-      .toolbar.listed {
-        grid-template-columns: auto minmax(0, 1fr) auto;
-      }
-
-      .lists {
-        display: flex;
-        align-self: stretch;
-        white-space: nowrap;
-      }
-
-      .lists a {
-        display: flex;
-        align-items: center;
-        box-sizing: border-box;
-        min-block-size: var(--target-min-size);
-        min-inline-size: var(--target-min-size);
-        padding-inline: var(--space-2);
-        text-decoration: none;
-      }
-
-      .lists a:first-child { margin-inline-start: calc(-1 * var(--space-2)); }
-
-      .lists .count {
-        margin-inline-start: var(--space-1);
-        color: var(--text-muted);
-      }
-
-      .lists a[aria-current="page"] {
-        font-weight: var(--weight-semibold);
-        box-shadow: inset 0 -2px currentcolor;
-      }
-
-      .lists a:hover {
-        background: var(--surface-hover);
-      }
-
-      .lists a:focus-visible {
-        outline-offset: calc(-1 * var(--focus-offset));
-      }
-
-      /* Below this width the links and the full refresh status no longer share a row. */
-      @media (max-width: 34rem) {
-        .toolbar.listed {
-          grid-template-columns: minmax(0, 1fr) auto;
-        }
-
-        .lists { grid-column: 1 / -1; }
-      }
-
       /* Reserves the two lines of the refresh status before it is shown, so that the content does not move. */
       @media (max-width: 23rem) {
         .toolbar {
           min-block-size: calc(var(--icon-control-size) + var(--target-min-size));
-        }
-
-        .toolbar.listed {
-          grid-template-rows: auto minmax(calc(var(--icon-control-size) + var(--target-min-size)), auto);
         }
       }
 
@@ -375,14 +310,10 @@ export class CockpitAppShell extends LitElement {
     currentView: { attribute: false },
     refreshState: { state: true },
     showBackToTop: { state: true },
-    counts: { state: true },
   }
   declare currentView: Route['view']
   declare private refreshState?: RefreshState
   declare private showBackToTop?: boolean
-  declare private counts: EvidenceCounts | undefined
-  private countsScope: string | undefined
-  private countsRequest?: AbortController
   private unwatchScope?: () => void
 
   private readonly updateBackToTop = () => {
@@ -424,37 +355,9 @@ export class CockpitAppShell extends LitElement {
     this.unwatchScope = watchScope(() => this.requestUpdate())
   }
 
-  /** Reads the counts of the Evidence tabs again whenever the scope of the address changes. */
-  protected override willUpdate() {
-    const evidence = evidenceLists.some(({ view }) => view === this.currentView)
-    const scope = evidence ? JSON.stringify(currentScope()) : undefined
-    if (scope === this.countsScope) {
-      return
-    }
-    this.countsScope = scope
-    this.countsRequest?.abort()
-    this.counts = undefined
-    if (scope === undefined) {
-      return
-    }
-    const request = new AbortController()
-    this.countsRequest = request
-    // Without counts the tabs keep their plain labels; the tab itself reports a failed read.
-    evidenceCounts(request.signal).then(
-      (counts) => {
-        if (!request.signal.aborted) {
-          this.counts = counts
-        }
-      },
-      () => undefined,
-    )
-  }
-
   override disconnectedCallback() {
     this.removeEventListener('refresh-state', this.refreshStateChanged)
     this.unwatchScope?.()
-    this.countsRequest?.abort()
-    this.countsScope = undefined
     const viewport = this.ownerDocument.defaultView
     viewport?.removeEventListener('scroll', this.updateBackToTop)
     viewport?.removeEventListener('resize', this.updateBackToTop)
@@ -473,27 +376,7 @@ export class CockpitAppShell extends LitElement {
     `
   }
 
-  private evidenceNavigation() {
-    if (!evidenceLists.some(({ view }) => view === this.currentView)) {
-      return nothing
-    }
-    return html`
-      <nav class="lists" aria-label="Evidence">
-        ${evidenceLists.map(
-          ({ label, href, view, count }) => html`
-          <a data-route href=${scoped(href)} aria-current=${view === this.currentView ? 'page' : nothing}>${label}${
-            count && this.counts
-              ? html` <span class="count">${this.counts[count]}</span>`
-              : nothing
-          }</a>
-        `,
-        )}
-      </nav>
-    `
-  }
-
   override render() {
-    const evidence = this.evidenceNavigation()
     const refresh = this.refreshState?.view.isConnected
       ? this.refreshState
       : undefined
@@ -536,11 +419,9 @@ export class CockpitAppShell extends LitElement {
         </div>
       </header>
       ${
-        // The overview shows its refresh status in its headline row.
-        this.currentView === 'overview'
+        ownRow.includes(this.currentView)
           ? nothing
-          : html`<div class=${evidence === nothing ? 'toolbar' : 'toolbar listed'}>
-              ${evidence}
+          : html`<div class="toolbar">
               <slot class="view-controls" name="toolbar"></slot>
               ${this.refreshStatus(refresh)}
             </div>`

@@ -4,8 +4,7 @@ area: releases
 description: >-
   The tab Releases of the Evidence page (REQ-0077) at /evidence?tab=releases
   answers which version each repository released last, whether the CI run
-  of its commit passed and whether the release was evidenced in full. Its
-  breadcrumb reads Evidence. It reads all pages of the latest releases
+  of its commit passed and whether the release was evidenced in full. It reads all pages of the latest releases
   (CON-0010), the current deployments (CON-0013) and the repository overview
   (CON-0014), and applies the scope of REQ-0062 with the scope switch; the
   overview decides which repositories the scope holds. The verdict of each
@@ -58,9 +57,9 @@ description: >-
   every release of the scope received in that many days through the
   releases report (CON-0033), newest first, with the verdict "N releases
   were received in the last D days." followed by the count by verdict, the
-  presets by verdict, the period control of REQ-0072, the sentence "Every
-  release of the scope in the period, newest first." with the link "Latest
-  release of each repository", and, when the ledger returns fewer than the
+  period control of REQ-0072 in the headline row, the presets by verdict and,
+  at the end of their row, the sentence "Every release of the scope in the
+  period, newest first." with the link "Latest release of each repository", and, when the ledger returns fewer than the
   report's total, a note that names both numbers; the table drops Check,
   which this read does not carry.
   Below the table a definition line states that Check is the CI run of the

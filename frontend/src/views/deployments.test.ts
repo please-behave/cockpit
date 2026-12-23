@@ -307,9 +307,16 @@ test('keeps the grouping and the order in the address', async () => {
     '/evidence?tab=deployments&group=repository&sort=deployed&dir=desc',
   )
   const entries = current()
-  expect(groupHeadings(root)).toHaveLength(
-    new Set(entries.map(({ repository }) => repository)).size,
-  )
+  const sizes = new Map<string, number>()
+  for (const { repository } of entries) {
+    sizes.set(repository, (sizes.get(repository) ?? 0) + 1)
+  }
+  const headed = [...sizes.values()].filter((size) => size > 1)
+  expect(headed.length).toBeGreaterThan(0)
+  expect(headed.length).toBeLessThan(sizes.size)
+  // A repository with one deployment has no heading, its row stands alone.
+  expect(groupHeadings(root)).toHaveLength(headed.length)
+  expect(await rowsOf(root)).toHaveLength(entries.length)
   const table = root.querySelector<DataTable>('pb-data-table')!
   expect(
     table.shadowRoot!.querySelector('th[aria-sort="descending"]')?.textContent,
@@ -379,7 +386,10 @@ test('labels the tabs Releases and Deployments with their counts in the scope', 
   await vi.waitFor(() =>
     expect(
       [
-        ...shell.shadowRoot!.querySelectorAll('nav[aria-label="Evidence"] a'),
+        ...shell
+          .querySelector('pb-deployments')!
+          .shadowRoot!.querySelector('pb-evidence-tabs')!
+          .shadowRoot!.querySelectorAll('nav[aria-label="Evidence"] a'),
       ].map((link) => text(link)),
     ).toEqual(['Runs', `Releases ${releases}`, `Deployments ${deployments}`]),
   )
@@ -388,15 +398,14 @@ test('labels the tabs Releases and Deployments with their counts in the scope', 
 // @verifies REQ-0020.
 test('keeps the last data when a refresh fails', async () => {
   mockPreview()
-  const { app, view, root } = await open('/evidence?tab=deployments')
+  const { view, root } = await open('/evidence?tab=deployments')
   const before = (await rowsOf(root)).length
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => Response.json({}, { status: 503 })),
   )
-  app
-    .shadowRoot!.querySelector('pb-app-shell')!
-    .shadowRoot!.querySelector('pb-refresh-status')!
+  root
+    .querySelector('.headline > pb-refresh-status')!
     .shadowRoot!.querySelector('button')!
     .click()
   await vi.waitFor(() =>

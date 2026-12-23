@@ -137,12 +137,24 @@ export abstract class CockpitView<T = never> extends LitElement {
         display: block;
       }
 
-      .headline {
+      .headline, .choices {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: var(--space-2) var(--space-3);
       }
+
+      .headline { padding-block-start: var(--space-2); }
+
+      .headline pb-scope-switch {
+        min-inline-size: 0;
+        max-inline-size: 100%;
+      }
+
+      .headline pb-refresh-status { margin-inline-start: auto; }
+
+      /* The presets at the start of the row, the choice of view or grouping at its end. */
+      .choices > :last-child:not(:first-child) { margin-inline-start: auto; }
     }
   `
 

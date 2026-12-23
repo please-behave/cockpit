@@ -17,10 +17,10 @@ import {
   type FilterField,
 } from '../components/filter-state'
 import type { DataTableOrder } from '../components/pb-data-table'
-import '../components/pb-breadcrumb'
 import '../components/pb-commit-link'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
+import '../components/pb-evidence-tabs'
 import '../components/pb-filter-bar'
 import '../components/pb-period-control'
 import '../components/pb-presets'
@@ -158,7 +158,10 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
     @layer components {
       :host { overflow-anchor: none; }
 
-      pb-filter-bar, pb-presets, pb-scope-switch { margin-block-end: var(--space-4); }
+      .choices { margin-block-end: var(--space-2); }
+      .choices p { margin-block: 0; }
+      .verdict { margin-block: var(--space-2); }
+      pb-data-table { margin-block-start: var(--space-2); }
 
       .verdict { margin-block: var(--space-3); }
     }
@@ -228,10 +231,6 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
 
   protected override heading() {
     return 'Releases'
-  }
-
-  protected override breadcrumb() {
-    return html`<pb-breadcrumb .crumbs=${[{ label: 'Evidence' }]}></pb-breadcrumb>`
   }
 
   /** The release filters of the address in the form of the release reads. */
@@ -367,16 +366,15 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
         <a data-route href=${scoped(evidencePath('releases', params))}>Every release of the last 30\u00a0days</a></p>`
     }
     params.delete('period')
-    const { total } = results.period
-    const listed = results.entries.length
     return html`<p>Every release of the scope in the period, newest first.
-      <a data-route href=${scoped(evidencePath('releases', params))}>Latest release of each repository</a></p>
-      <pb-period-control .value=${results.period.days} @period-select=${this.choosePeriod}></pb-period-control>
-      ${
-        total > listed
-          ? html`<p role="note">The ledger returns the newest ${listed} of ${total} releases in the period; older ones are not listed.</p>`
-          : nothing
-      }`
+      <a data-route href=${scoped(evidencePath('releases', params))}>Latest release of each repository</a></p>`
+  }
+
+  /** A note where the ledger returns only a part of the releases of the period. */
+  private cutNote({ period, entries }: ReleaseResults) {
+    return period && period.total > entries.length
+      ? html`<p role="note">The ledger returns the newest ${entries.length} of ${period.total} releases in the period; older ones are not listed.</p>`
+      : nothing
   }
 
   private readonly choosePeriod = (event: Event) => {
@@ -416,9 +414,12 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
       selectedVerdicts(search).length > 0
     return html`
       ${inScopeRows.length > 0 ? this.verdict(results, inScopeRows, shown) : nothing}
-      ${results.history === undefined ? this.sourceNote(results) : this.historyNote(results.history)}
-      <pb-presets label=${shown.verdict ? 'Releases by whether they were evidenced in full' : 'Releases by the CI run of their commit'}
-        .items=${presetItems(search, inScopeRows, shown)}></pb-presets>
+      <div class="choices">
+        <pb-presets label=${shown.verdict ? 'Releases by whether they were evidenced in full' : 'Releases by the CI run of their commit'}
+          .items=${presetItems(search, inScopeRows, shown)}></pb-presets>
+        ${results.history === undefined ? this.sourceNote(results) : this.historyNote(results.history)}
+      </div>
+      ${this.cutNote(results)}
       <pb-filter-bar label="Search and filter releases" .fields=${this.fields(results)} .search=${search}></pb-filter-bar>
       ${
         rows.length > 0
@@ -441,18 +442,33 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
     }))
   }
 
-  protected override content(results?: ReleaseResults) {
-    const current =
-      results && readKey(results.search) === readKey(this.search ?? '')
-        ? results
-        : undefined
-    return html`
+  /** The read of the address shown, not an earlier one that another is about to replace. */
+  private currentOf(results: ReleaseResults | undefined) {
+    return results && readKey(results.search) === readKey(this.search ?? '')
+      ? results
+      : undefined
+  }
+
+  protected override headingExtra(results?: ReleaseResults) {
+    const current = this.currentOf(results)
+    return html`<pb-evidence-tabs current="releases"></pb-evidence-tabs>
       ${
-        current?.history === undefined && current
+        current && current.history === undefined
           ? html`<pb-scope-switch .scope=${effectiveScope(current.overview)}
               .organizations=${organizationsIn(current.overview)}></pb-scope-switch>`
           : nothing
       }
+      ${
+        current?.period
+          ? html`<pb-period-control .value=${current.period.days} @period-select=${this.choosePeriod}></pb-period-control>`
+          : nothing
+      }
+      ${this.refreshControl()}`
+  }
+
+  protected override content(results?: ReleaseResults) {
+    const current = this.currentOf(results)
+    return html`
       ${current ? this.list(current) : nothing}
       <p class="muted">Check is the CI run of the release commit, the run the
         ledger selects at the CI checkpoint for that commit. Evidenced states

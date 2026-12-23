@@ -267,9 +267,8 @@ test('refreshes the registry and compliance together while preserving order and 
   const order = members.map((rule) => rule.id)
   expect(ids(root)).toEqual(order)
   const table = rulesTable(root)!
-  const refresh = app
-    .shadowRoot!.querySelector('pb-app-shell')!
-    .shadowRoot!.querySelector('pb-refresh-status')!
+  const refresh = root
+    .querySelector('.headline > pb-refresh-status')!
     .shadowRoot!.querySelector('button')!
 
   owner = 'Updated owner'
@@ -399,7 +398,7 @@ test('ANDs search terms and different filter keys, and ORs values for one key', 
   const root = await loaded(view)
   const bar = filterRoot(root)!
   const search = bar.querySelector('input')!
-  expect(search.labels?.[0]?.textContent).toBe('Search and filter rules')
+  expect(search.getAttribute('aria-label')).toBe('Search and filter rules')
   expect(root.querySelector('select')).toBeNull()
   search.focus()
   await edit(view, search, ' bAsELine SHARED-ID ')
@@ -876,8 +875,8 @@ test('measures each Rule Set in the scope of one organization and keeps the scop
       .filter((url) => url.pathname === '/v1/policy-bindings/summary')
       .map((url) => url.searchParams.get('owner')),
   ).toEqual(['acme'])
-  expect(root.querySelector('pb-breadcrumb')).not.toBeNull()
-  expect(root.querySelector('pb-period-control')).not.toBeNull()
+  expect(root.querySelector('pb-breadcrumb')).toBeNull()
+  expect(root.querySelector('.headline > pb-period-control')).not.toBeNull()
   expect(root.querySelector('pb-scope-switch')).not.toBeNull()
   expect(root.textContent!.replace(/\s+/gu, ' ')).toContain(
     'Used by counts the repositories',

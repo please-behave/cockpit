@@ -14,6 +14,7 @@ import { repositoryReference } from '../components/repository-reference'
 import { counted } from '../line-breaks'
 import {
   compareEvidence,
+  compareTargetNames,
   deploymentReference,
   evidenceStatus,
   targetCell,
@@ -80,8 +81,9 @@ export const deploymentColumns: DataTableColumn<DeploymentRow>[] = [
     'target',
     'Target',
     16,
-    (a, b) => targetLabel(a.target).localeCompare(targetLabel(b.target)),
-    { filterKey: 'target' },
+    (a, b) => compareTargetNames(a.target, b.target),
+    // As wide as a repository reference, so that the environment stays in full.
+    { filterKey: 'target', holds: 'repository' },
   ),
   column(
     'repository',
@@ -197,15 +199,22 @@ function groupOf(
     grouping === 'repository'
       ? repositoryReference(first.repository)
       : textWithPreview(targetLabel(first.target))
-  return {
+  const group = {
     key: grouping === 'repository' ? first.repository : targetKey(first.target),
+    rows: rows.map((row) => deploymentRow(row, verdicts)),
+  }
+  // A heading over a single row would only repeat what the row says.
+  if (rows.length === 1) {
+    return group
+  }
+  return {
+    ...group,
     heading: html`<span class="group-summary">
       <pb-status-pill .status=${status}></pb-status-pill> ·
       <span class="group-count">${counted(count, 'of')} ${rows.length} <span
-        class="group-unit">${rows.length === 1 ? 'deployment' : 'deployments'}</span></span> ·
+        class="group-unit">deployments</span></span> ·
       ${name}
     </span>`,
-    rows: rows.map((row) => deploymentRow(row, verdicts)),
   }
 }
 
