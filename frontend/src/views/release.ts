@@ -25,14 +25,15 @@ import { shortName } from '../components/pb-short-name'
 import '../components/pb-status-pill'
 import '../components/pb-time'
 import { repositoryReferenceStyles } from '../components/repository-reference'
-import { anchorOf, notHeld } from '../glossary'
 import { scoped } from '../scope'
 import { counted as unbroken } from '../line-breaks'
 import { ruleLabel } from './attestation-results'
 import { CockpitView } from './cockpit-view'
 import { runPath } from './evidence-address'
 import { repositoryCrumbs, targetNames } from './evidence-page'
+import { optional } from './optional-read'
 import {
+  blocksNothing,
   comparison,
   requirementTable,
   unjudged,
@@ -41,7 +42,7 @@ import {
   upcoming,
 } from './release-requirements'
 import { addressedRepository } from './repository-address'
-import { commitPath, routePatterns } from './router'
+import { commitPath } from './router'
 import { releasePath } from './evidence-address'
 import { trustLine, trustLineStyles } from './trust-line'
 import { unverifiedAdvice } from './unverified-advice'
@@ -64,16 +65,6 @@ interface Release {
 }
 
 type ReleaseData = Release | { kind: 'ambiguous'; candidates: string[] }
-
-/** Keeps a page standing when one of its reads fails, unless the session ended. */
-async function optional<T>(read: Promise<T>): Promise<Optional<T>> {
-  const value = await read.catch((error: unknown) => {
-    if (!(error instanceof ApiError) || error.code === 'unauthorized') {
-      throw error
-    }
-  })
-  return value ?? undefined
-}
 
 const dayOf = (timestamp: string) => timestamp.slice(0, 10)
 
@@ -258,9 +249,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
       <p id="verdict" class="verdict">${verdict(data)}</p>
       <p class="definition muted">A requirement that started later on ${reportDateMarkup(data.day)}
         counts as required, and “verified” is judged against the rules as they are registered today.</p>
-      <p class="records muted">The cockpit records what was shown. It blocks nothing: whether the release
-        may ship stays your decision.
-        <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf(notHeld.heading)}`)}>${notHeld.heading}</a></p>
+      ${blocksNothing()}
       ${trustLine({
         sender: release.sender,
         authMethod: release.auth_method,

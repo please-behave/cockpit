@@ -139,6 +139,7 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
         .route("/v1/releases/detail", get(release_detail))
         .route("/v1/commits/detail", get(commit_detail))
         .route("/v1/commits/pushes", get(commit_pushes))
+        .route("/v1/repositories/commit-verdict", get(commit_verdict))
         .route("/v1/deployments", get(deployments))
         .merge(overview)
         .merge(lists)
@@ -598,6 +599,17 @@ async fn commit_detail(
 ) -> Result<Response, ApiError> {
     let body = ledger
         .commit_detail_response(&viewer.id, query.as_deref())
+        .await?;
+    Ok(json_response(StatusCode::OK, body))
+}
+
+async fn commit_verdict(
+    State(ledger): State<LedgerClient>,
+    Extension(viewer): Extension<Viewer>,
+    RawQuery(query): RawQuery,
+) -> Result<Response, ApiError> {
+    let body = ledger
+        .commit_verdict_response(&viewer.id, query.as_deref())
         .await?;
     Ok(json_response(StatusCode::OK, body))
 }

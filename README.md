@@ -29,7 +29,7 @@ installs frontend dependencies from `frontend/package-lock.json`, builds
 the Vite application shell, sign-in page, assets and ledger schemas at compile time.
 The cockpit uses the pinned schemas to validate successful ledger reads and accepts
 unknown object fields introduced by later ledger releases
-([DEC-0023](why/decisions/DEC-0023.yaml)). Tests stay offline once setup has run. Run `mise run frontend-build`
+([DEC-0023](why/decisions/DEC-0023.yaml)). The cockpit needs a ledger of release 3.1.0 or later. Tests stay offline once setup has run. Run `mise run frontend-build`
 after editing the frontend and before invoking Cargo directly. `mise run build`
 builds the frontend and the release executable in that order. CI uses the
 setup task, and the container build generates the assets and fetches the schemas in its Node stages.

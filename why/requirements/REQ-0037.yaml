@@ -6,9 +6,9 @@ description: >-
   address and its parameters stay as the command line prints them. Every
   table and detail that shows a commit with its repository links its hash to
   this page by DEC-0011. The page reads the runs of the commit through
-  CON-0015, its push records through CON-0022 and the releases and
-  deployments of its repository through CON-0011 and CON-0013, and answers in
-  this order.
+  CON-0015, its push records through CON-0022, the releases and deployments
+  of its repository through CON-0011 and CON-0013 and the verdict of the
+  commit through CON-0038, and answers in this order.
   Where: the breadcrumb of REQ-0068 reads Repositories, the organization,
   the short name and the first seven characters of the commit as the current
   page; the title reads "Commit <seven characters>". No link returns to where
@@ -21,6 +21,22 @@ description: >-
   only the newest 100 runs of a commit are counted. Without runs the verdict
   reads "Nothing is reported for this commit." The trust line of REQ-0078
   follows once, for that CI run.
+  If released today: a framed block with that heading and the address
+  fragment released-today, which opens with one sentence on the verdict that a
+  release of exactly this commit would get today, as CON-0038 states it (the
+  browser computes no verdict): "Evidenced in full: all N required Rule Sets
+  are met by the CI run of this commit." ("the 1 required Rule Set is met",
+  followed by ", K of them by a waiver" when waivers count); "Not evidenced in
+  full: M of N required Rule Sets are not met." with M the required less the
+  met and the waived, followed by "; K is waived" or "; K are waived";
+  "Nothing is required of this repository."; or "Not knowable: no CI run of
+  this commit is recorded.". Below it stands the table Required on the day of
+  REQ-0032 from the same component, where a Rule Set that did not pass in full
+  also links each rule that did not pass, with its result, and the sentence of
+  that page that the cockpit blocks nothing. When a release of this commit is
+  recorded, the block names it with a link to its page and states no verdict,
+  so that one commit has one verdict. A read that fails says in the block what
+  could not be read.
   Runs by checkpoint: one table grouped by the reported checkpoints, a row
   per run with its time linked to the run page of REQ-0010, the variant as
   escaped plain text, the result, the number of its results that neither
@@ -79,7 +95,9 @@ rationale: >-
   A developer goes from a commit to each of its runs and sees at once how its
   CI run went (P2-W04, P2-W07, P2-W20); a release manager sees from the
   commit which releases were built from it and where they run, and whether
-  the evidence is for this very commit (P5-W04, P4-W18).
+  the evidence is for this very commit (P5-W04, P4-W18), and before a version
+  ships whether this commit would be evidenced in full (P5-W01, P5-W02,
+  P5-W03).
 decisions:
   - DEC-0011
   - why:DEC-0034

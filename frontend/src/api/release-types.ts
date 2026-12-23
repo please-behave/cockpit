@@ -67,3 +67,16 @@ export interface ReleaseDetail
     rule_sets: ReleaseEvidenceRuleSet[]
   } | null
 }
+
+/** A required Rule Set of a commit verdict; a failing set names the rules that did not pass. */
+export interface CommitRequiredRuleSet extends RequiredRuleSet {
+  non_passing_members?: RuleSetCompliance['non_passing_members']
+}
+
+/** The verdict a release of exactly this commit would get on `day`. */
+export type CommitVerdict = { day: string } & (
+  | (Extract<ReleaseVerdict, { state: 'full' | 'not_full' }> & {
+      sets: CommitRequiredRuleSet[]
+    })
+  | (Extract<ReleaseVerdict, { state: 'not_knowable' }> & { sets: null })
+)

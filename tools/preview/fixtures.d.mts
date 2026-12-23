@@ -131,6 +131,7 @@ export const reviewTargets: {
   repositoryYoungHistory: string
   repositoryHistoryPaged: string
   commit: string
+  commitVerdict: string
   commitVerification: string
   commitUnknown: string
   commitPushed: string

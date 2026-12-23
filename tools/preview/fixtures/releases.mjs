@@ -188,7 +188,13 @@ const formerReleasePolicy = {
 const requiredSet = (
   { source, path, id },
   minimum,
-  { bound = null, met = false, waiver = null, policy = releasePolicy } = {},
+  {
+    bound = null,
+    met = false,
+    waiver = null,
+    policy = releasePolicy,
+    members,
+  } = {},
 ) => ({
   set: { source, path, id },
   minimum_version: minimum,
@@ -196,6 +202,7 @@ const requiredSet = (
   waiver,
   met,
   bound,
+  ...(members && { non_passing_members: members }),
 })
 
 const passedInFull = (version) => ({ version, complete: true })
@@ -207,6 +214,14 @@ const documentationSet = {
 }
 const releaseSet = { ...baselineSet, path: 'sets/release', id: 'release' }
 const markupRequired = { ...markupSet, path: `sets/${markup}`, id: markup }
+
+/** The verdict over the required Rule Sets, as the ledger counts them. */
+function stated(sets) {
+  const met = sets.filter((entry) => entry.met).length
+  const waived = sets.filter((entry) => !entry.met && entry.waiver).length
+  const state = met + waived === sets.length ? 'full' : 'not_full'
+  return { state, required: sets.length, met, waived, sets }
+}
 
 /**
  * The verdicts the ledger states for the releases whose day the point in time fixtures record, with
@@ -273,15 +288,10 @@ const knownVerdicts = new Map(
       ],
     ],
     ['github.com/acme/unrequired', '1.0', []],
-  ].map(([repository, version, sets]) => {
-    const met = sets.filter((entry) => entry.met).length
-    const waived = sets.filter((entry) => entry.waiver !== null).length
-    const state = met + waived === sets.length ? 'full' : 'not_full'
-    return [
-      `${repository} ${version}`,
-      { state, required: sets.length, met, waived, sets },
-    ]
-  }),
+  ].map(([repository, version, sets]) => [
+    `${repository} ${version}`,
+    stated(sets),
+  ]),
 )
 
 /** The verdict of a release detail, with the required Rule Sets. */
@@ -573,3 +583,70 @@ export function deploymentPage(params, deployments = currentDeployments) {
   }
   return json(200, entries.slice(index + 1, index + 1 + limit))
 }
+
+/**
+ * The verdict a release of exactly this commit would get today. A released commit has the rows of its
+ * release, `rich` those given for it, and every other commit is judged on its CI run alone.
+ */
+export function commitVerdict(params, ciRunOf, rich) {
+  const repository = params.get('repository')
+  const commit = params.get('commit')
+  if (
+    params.size !== 2 ||
+    !repository ||
+    repository.includes('\0') ||
+    !commit ||
+    !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(commit)
+  ) {
+    return code(400, 'invalid_query')
+  }
+  const day = new Date(runsUpTo).toISOString().slice(0, 10)
+  const released = releaseFacts.find(
+    (fact) => fact.repository === repository && fact.commit === commit,
+  )
+  const known = released && detailVerdictOf(released)
+  if (known?.sets) {
+    return json(200, { day, ...known })
+  }
+  const run = ciRunOf(repository, commit)
+  if (!run) {
+    return json(200, { day, ...notKnowable, sets: null })
+  }
+  return json(200, { day, ...stated(rich(commit) ?? judgedOn(run)) })
+}
+
+const judgedOn = ({ overall }) => [
+  requiredSet(
+    baselineSet,
+    '1.0',
+    overall === 'PASS'
+      ? { bound: passedInFull('1.0'), met: true }
+      : {
+          bound: notPassedInFull('1.0'),
+          members: [failingMember(overall)],
+        },
+  ),
+]
+
+const failingMember = (status) => {
+  const { source, path, id, version } = nonPassingRule
+  return { source, path, id, version, status }
+}
+
+/** The Rule Sets of a commit that is not released, with every outcome the block names. */
+export const unreleasedSets = () => [
+  requiredSet(baselineSet, '1.0', { bound: passedInFull('1.0'), met: true }),
+  requiredSet(securitySet, '1.5', {
+    bound: notPassedInFull('2.0'),
+    members: [failingMember('FAIL'), ...unverifiedMembers],
+  }),
+  requiredSet(releaseSet, '2.0', { bound: passedInFull('1.0') }),
+  requiredSet(markupRequired, '1.0', {
+    waiver: {
+      reason:
+        'The move to the new markup rules waits for the next build image.',
+      expires: '2026-12-31',
+    },
+  }),
+  requiredSet(documentationSet, '1.0'),
+]

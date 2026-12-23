@@ -79,6 +79,8 @@ import {
   releaseFacts,
   releasePage,
   releaseRepository,
+  commitVerdict,
+  unreleasedSets,
 } from './fixtures/releases.mjs'
 import { identity, rules, scan } from './fixtures/rules.mjs'
 import {
@@ -123,6 +125,12 @@ export {
 export { policySource } from './fixtures/policies.mjs'
 export { isOverviewVariant } from './fixtures/overview-scopes.mjs'
 export { unsteadyRerunsRepository } from './fixtures/report-hooks.mjs'
+
+/** The newest CI run of a commit, as the commit read returns it. */
+const ciRunOf = (repository, commit) =>
+  commitDetail(new URLSearchParams({ repository, commit })).body.find((run) =>
+    run.execution_points.includes('check'),
+  )
 
 const policyFixture = createPolicyFixture()
 
@@ -288,6 +296,13 @@ const routes = new Map([
   ['/v1/releases', ({ searchParams }) => releasePage(searchParams, false)],
   ['/v1/commits/detail', ({ searchParams }) => commitDetail(searchParams)],
   ['/v1/commits/pushes', ({ searchParams }) => commitPushes(searchParams)],
+  [
+    '/v1/repositories/commit-verdict',
+    ({ searchParams }) =>
+      commitVerdict(searchParams, ciRunOf, (commit) =>
+        commit === commitId ? unreleasedSets() : undefined,
+      ),
+  ],
   ['/v1/releases/detail', ({ searchParams }) => releaseDetail(searchParams)],
   ['/v1/deployments', ({ searchParams }) => deploymentPage(searchParams)],
   [
@@ -498,6 +513,7 @@ export const reviewTargets = {
   repositoryYoungHistory: `?${new URLSearchParams({ repository: 'github.com/acme/policy-outdated' })}`,
   repositoryHistoryPaged: `?${new URLSearchParams({ repository: pagedHistoryRepository })}`,
   commit: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: commitId })}`,
+  commitVerdict: `/v1/repositories/commit-verdict?${new URLSearchParams({ repository: commitRepository, commit: commitId })}`,
   commitVerification: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: verificationCommitId })}`,
   commitUnknown: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: sha('f') })}`,
   commitPushed: `/v1/commits/detail?${new URLSearchParams({ repository: commitRepository, commit: pushCommitId })}`,

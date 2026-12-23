@@ -16,6 +16,7 @@ files:
   - frontend/src/api/report-types.ts
   - frontend/src/api/policy-types.ts
   - frontend/src/api/release-types.ts
+  - frontend/src/api/commit-verdict.ts
 depends_on: []
 requirements:
   - REQ-0003

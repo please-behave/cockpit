@@ -460,7 +460,7 @@ function recordAge(signal: AbortSignal, response: Response) {
   }
 }
 
-async function read<T>(
+export async function read<T>(
   path: string,
   signal: AbortSignal,
   badRequest: Extract<ApiErrorCode, `invalid_${string}`> = 'invalid_identifier',

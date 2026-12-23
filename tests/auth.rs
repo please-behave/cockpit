@@ -3293,3 +3293,71 @@ async fn a_failed_sign_in_does_not_return_anywhere() {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     assert!(cookie(&response, SESSION).is_none());
 }
+
+// @verifies REQ-0012, REQ-0013, REQ-0037.
+#[tokio::test]
+async fn browser_commit_verdict_passes_the_viewer_on_and_validates_released_schema() {
+    let commit = "a".repeat(40);
+    let query = format!("repository=github.com%2Fteam%2Fapp&commit={commit}");
+    let body = json!({
+        "day": "2026-10-07", "state": "not_knowable",
+        "required": null, "met": null, "waived": null, "sets": null
+    })
+    .to_string();
+    let upstream = body.clone();
+    let path = format!("/v1/repositories/commit-verdict?{query}");
+    let site = TestSite::start_with_ledger(Router::new().route(
+        "/v1/repositories/commit-verdict",
+        get(
+            move |headers: HeaderMap, RawQuery(actual): RawQuery| async move {
+                assert!(headers.contains_key("x-viewer-id"));
+                match actual.as_deref() {
+                    Some(actual) if actual == query => (StatusCode::OK, upstream),
+                    Some(actual) if actual.starts_with("repository=broken&") => {
+                        (StatusCode::OK, "{}".into())
+                    }
+                    _ => (StatusCode::BAD_REQUEST, String::new()),
+                }
+            },
+        ),
+    ))
+    .await;
+    assert_api_error(
+        site.get(&path).send().await.unwrap(),
+        StatusCode::UNAUTHORIZED,
+        "unauthorized",
+    )
+    .await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+
+    let response = site
+        .get(&path)
+        .header(header::COOKIE, &session)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_api_headers(&response);
+    assert_eq!(response.text().await.unwrap(), body);
+
+    for (path, status, code) in [
+        (
+            format!("/v1/repositories/commit-verdict?repository=broken&commit={commit}"),
+            StatusCode::SERVICE_UNAVAILABLE,
+            "ledger_unavailable",
+        ),
+        (
+            "/v1/repositories/commit-verdict".to_string(),
+            StatusCode::BAD_REQUEST,
+            "invalid_query",
+        ),
+    ] {
+        let response = site
+            .get(&path)
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap();
+        assert_api_error(response, status, code).await;
+    }
+}

@@ -182,3 +182,8 @@ contracts:
     document: count.md
     schema: count.schema.json
     requirements: [REQ-0011, REQ-0012, REQ-0013, REQ-0020, REQ-0021]
+  - id: CON-0038
+    name: Commit Verdict
+    document: commit-verdict.md
+    schema: commit-verdict.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0033, REQ-0037]

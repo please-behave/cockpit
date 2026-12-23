@@ -26,6 +26,7 @@ import {
   type RequiredSet,
   type Summary,
 } from '../api/client'
+import type { CommitVerdict } from '../api/commit-verdict'
 import { githubRepositoryUrl, ownershipFileUrl } from '../commit-link'
 import '../components/pb-badge'
 import '../components/pb-breadcrumb'
@@ -73,6 +74,10 @@ import {
   withoutPolicy,
   type SetVersions,
 } from './repository-policy'
+import {
+  latestCommitLine,
+  latestCommitVerdict,
+} from './repository-latest-commit'
 import {
   localChecksLine,
   localChecksLink,
@@ -273,6 +278,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         #checks > pb-widget { grid-column: 1; }
         #checks > #latest-runs { grid-column: 2; grid-row: 1 / span 4; }
       }
+      #latest-commit { grid-column: 1 / -1; margin: 0; }
       .headline {
         display: flex;
         flex-wrap: wrap;
@@ -314,6 +320,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   private historyRequest: AbortController | undefined
   /** The local checks' own read, so that a failure leaves the rest of the page. */
   private readonly localChecks = new KeyedRead<HookCoverageReport>(this)
+  private readonly latestCommit = new KeyedRead<CommitVerdict>(this)
   /** The registered versions of the sets used in a version too old, for the links to their changes. */
   private readonly setVersions = new KeyedRead<SetVersions>(this)
   declare draft: MonitoringDraft | undefined
@@ -454,7 +461,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       void this.loadHistory(repository)
     }
     this.repository = repository
-    this.followLocalChecks(
+    this.followApart(
       repository,
       overview.repositories.find((entry) => entry.repository === repository),
     )
@@ -467,8 +474,8 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     return { kind: 'repository', ...records }
   }
 
-  /** Reads the local checks where the page shows them: today, and not for an archived repository. */
-  private followLocalChecks(
+  /** Reads what stands apart from the page where it shows it: today, and not for an archived repository. */
+  private followApart(
     repository: string,
     entry: RepositoryOverviewEntry | undefined,
   ) {
@@ -476,6 +483,19 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     this.localChecks.follow(
       shown ? localCoverageKey(repository) : undefined,
       (signal) => readLocalCoverage(repository, signal),
+    )
+    const head = shown ? entry?.head?.commit : undefined
+    this.latestCommit.follow(
+      // A newer run of the repository reads the verdict again.
+      head
+        ? JSON.stringify([
+            repository,
+            head,
+            entry?.last_evidence_at,
+            todayUtc(),
+          ])
+        : undefined,
+      (signal) => latestCommitVerdict(repository, head ?? '', signal),
     )
   }
 
@@ -754,11 +774,21 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     const { repository } = data
     const releases = releaseHistory(data.releases)
     const current = this.currentDeployments(data.deployments)
+    const head = data.entry?.head?.commit
+    const latest = head
+      ? latestCommitLine(
+          repository,
+          head,
+          this.latestCommit.state,
+          data.releases,
+        )
+      : nothing
     if (this.nothingReported(data, [releases, current])) {
-      return this.emptySection('delivery', 'Delivery')
+      return this.emptySection('delivery', 'Delivery', latest)
     }
     return html`<section class="blocks" id="delivery" aria-labelledby="delivery-heading">
       <h2 id="delivery-heading" class="assistive" tabindex="-1">Delivery</h2>
+      ${latest}
       ${part(
         {
           id: 'releases',

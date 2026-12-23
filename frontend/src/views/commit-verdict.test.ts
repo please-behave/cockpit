@@ -1,0 +1,177 @@
+// @verifies REQ-0032, REQ-0033, REQ-0037.
+import { afterEach, expect, test, vi } from 'vitest'
+import { respond, reviewTargets } from '../../../tools/preview/fixtures.mjs'
+import type { ReleaseSummary } from '../api/client'
+import type { CommitVerdict } from '../api/commit-verdict'
+import { CockpitApp } from '../components/app'
+import type { DataTable } from '../components/pb-data-table'
+import { releasePath } from './evidence-address'
+
+const path = reviewTargets.commit.slice(3)
+const params = new URLSearchParams(path.split('?')[1])
+const repository = params.get('repository')!
+const commit = params.get('commit')!
+const fixture = respond(reviewTargets.commitVerdict)!.body as CommitVerdict
+
+afterEach(() => {
+  document.body.replaceChildren()
+  window.history.replaceState(null, '', '/')
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const textOf = (element: Element | null | undefined) =>
+  element?.textContent?.replace(/\s+/gu, ' ').trim()
+
+async function open(answer: (url: string) => Response | undefined) {
+  const fetch = vi.fn(
+    async (url: string) => answer(url) ?? Response.json(respond(url)!.body),
+  )
+  vi.stubGlobal('fetch', fetch)
+  window.history.replaceState(null, '', path)
+  const app = new CockpitApp()
+  document.body.append(app)
+  await app.updateComplete
+  const root = app.shadowRoot!.querySelector('pb-commit')!.shadowRoot!
+  await vi.waitFor(() =>
+    expect(root.querySelector('#released-today')).not.toBeNull(),
+  )
+  return { block: root.querySelector('#released-today')!, fetch }
+}
+
+const verdictAnswer = (body: unknown) => (url: string) =>
+  url.startsWith('/v1/repositories/commit-verdict?')
+    ? Response.json(body)
+    : undefined
+
+const full = (required: number, waived: number) => ({
+  day: fixture.day,
+  state: 'full',
+  required,
+  met: required - waived,
+  waived,
+  sets: fixture.sets,
+})
+
+test.each([
+  [
+    full(5, 0),
+    'Evidenced in full: all 5 required Rule Sets are met by the CI run of this commit.',
+  ],
+  [
+    full(1, 0),
+    'Evidenced in full: the 1 required Rule Set is met by the CI run of this commit.',
+  ],
+  [
+    full(5, 1),
+    'Evidenced in full: all 5 required Rule Sets are met by the CI run of this commit, 1 of them by a waiver.',
+  ],
+  [
+    { ...full(5, 1), state: 'not_full', met: 2 },
+    'Not evidenced in full: 2 of 5 required Rule Sets are not met; 1 is waived.',
+  ],
+  [{ ...full(0, 0), sets: [] }, 'Nothing is required of this repository.'],
+  [
+    {
+      day: fixture.day,
+      state: 'not_knowable',
+      required: null,
+      met: null,
+      waived: null,
+      sets: null,
+    },
+    'Not knowable: no CI run of this commit is recorded.',
+  ],
+])('states the verdict of an unreleased commit: %#', async (body, stated) => {
+  const { block } = await open(verdictAnswer(body))
+  expect(textOf(block.querySelector('.released'))).toBe(stated)
+  expect(textOf(block)).toContain('whether the release may ship stays your')
+})
+
+test('lists the required Rule Sets and links the rules that did not pass', async () => {
+  const { block } = await open(() => undefined)
+  const table = block.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
+  expect(table.rows).toHaveLength(fixture.sets!.length)
+  const links = [...table.shadowRoot!.querySelectorAll('a')].map((link) =>
+    link.getAttribute('href'),
+  )
+  expect(links.some((href) => href?.startsWith('/rules/detail?'))).toBe(true)
+  expect(textOf(table.shadowRoot!.querySelector('tbody'))).toContain(
+    'Not passed:',
+  )
+})
+
+test('names a recorded release instead of a second verdict', async () => {
+  const release: Partial<ReleaseSummary> = {
+    repository,
+    commit,
+    version: '7.1',
+    received_at: '2026-10-06T10:00:00Z',
+  }
+  const { block } = await open((url) =>
+    url.startsWith('/v1/releases?') ? Response.json([release]) : undefined,
+  )
+  expect(textOf(block.querySelector('.released'))).toBe(
+    'This commit is released as 7.1. The page of the release states its verdict.',
+  )
+  expect(block.querySelector('a')?.getAttribute('href')).toBe(
+    releasePath(repository, '7.1'),
+  )
+  expect(block.querySelector('pb-data-table')).toBeNull()
+})
+
+test.each([
+  [
+    '/v1/repositories/commit-verdict?',
+    'Whether this commit would be evidenced in full could not be read.',
+  ],
+  [
+    '/v1/releases?',
+    'Whether a release of this commit is recorded could not be read.',
+  ],
+])('says which read failed: %s', async (failing, stated) => {
+  const { block } = await open((url) =>
+    url.startsWith(failing) ? new Response(null, { status: 503 }) : undefined,
+  )
+  expect(textOf(block)).toBe(stated)
+})
+
+async function openRepository(answer: () => Response | undefined) {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const answered = url.startsWith('/v1/repositories/commit-verdict?')
+        ? answer()
+        : undefined
+      return answered ?? Response.json(respond(url)!.body)
+    }),
+  )
+  window.history.replaceState(null, '', '/repositories/acme/return-navigation')
+  const app = new CockpitApp()
+  document.body.append(app)
+  await app.updateComplete
+  const root = app.shadowRoot!.querySelector('pb-repository')!.shadowRoot!
+  return async (ending: string) => {
+    await vi.waitFor(() =>
+      expect(textOf(root.querySelector('#latest-commit'))).toContain(ending),
+    )
+    return root.querySelector('#latest-commit')!
+  }
+}
+
+test('says whether the latest commit would be evidenced today', async () => {
+  const line = await openRepository(() => Response.json(full(5, 0)))
+  const stated = await line('would be evidenced in full today.')
+  expect(textOf(stated)).toMatch(/^Latest commit [0-9a-f]{7}: /u)
+  expect(stated.querySelector('a')?.getAttribute('href')).toMatch(
+    /^\/commits\/detail\?.*#released-today$/u,
+  )
+})
+
+test('says that the latest commit could not be checked', async () => {
+  const line = await openRepository(() => new Response(null, { status: 503 }))
+  const stated = await line('could not be checked.')
+  expect(textOf(stated)).toContain('Latest commit')
+})

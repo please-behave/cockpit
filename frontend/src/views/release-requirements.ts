@@ -7,19 +7,22 @@ import type {
   RequiredRuleSet,
   RuleIdentity,
 } from '../api/client'
+import type { CommitRequiredRuleSet } from '../api/commit-verdict'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import { reportDateMarkup } from '../components/pb-date'
 import { versionedName } from '../components/pb-rule-set-chip'
 import { shortName } from '../components/pb-short-name'
+import { memberVerificationText } from '../components/value-explanations'
 import { changeKind, nextChange } from '../coming-up'
+import { anchorOf, notHeld } from '../glossary'
 import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { unmetText } from '../repository-health'
 import { scoped } from '../scope'
 import { compareVersions } from '../version-order'
 import { policyRepository, policyState } from './policy-source'
 import { outcomeLabels } from './repository-history'
-import { ruleSetPath } from './router'
+import { routePatterns, rulePath, ruleSetPath } from './router'
 
 type DaySet = PointInTimeReport['sets'][number]
 type Evidence = NonNullable<ReleaseDetail['evidence']>
@@ -62,7 +65,18 @@ function outcomeOf({
 const waiverText = (waiver: NonNullable<RequiredRuleSet['waiver']>) =>
   html`${waiver.reason} Until ${reportDateMarkup(waiver.expires)}.`
 
-function reason(entry: RequiredRuleSet, outcome: CommitOutcome) {
+/** The rules that kept a Rule Set from passing, where the read names them. */
+function failingRules({ non_passing_members }: CommitRequiredRuleSet) {
+  if (!non_passing_members?.length) {
+    return nothing
+  }
+  return html` Not passed: ${non_passing_members.map(
+    (member, index) =>
+      html`${index > 0 ? ', ' : ''}<a data-route href=${scoped(rulePath(member, member.version))}>${member.id} ${member.version}</a> ${member.status}${memberVerificationText(member)}`,
+  )}.`
+}
+
+function reason(entry: CommitRequiredRuleSet, outcome: CommitOutcome) {
   const { bound, waiver, minimum_version } = entry
   switch (outcome) {
     case 'waived':
@@ -74,7 +88,7 @@ function reason(entry: RequiredRuleSet, outcome: CommitOutcome) {
     case 'met':
       return `The CI run bound version ${bound?.version}, and it passed in full.`
     default:
-      return `The CI run bound version ${bound?.version}, and it did not pass in full.`
+      return html`The CI run bound version ${bound?.version}, and it did not pass in full.${failingRules(entry)}`
   }
 }
 
@@ -109,9 +123,15 @@ const table = (rows: DataTableRow[]) =>
   html`<pb-data-table label="Required on the day" name="release-requirements" hide-caption
     .columns=${columns} row-header-column="0" .rows=${rows}></pb-data-table>`
 
+/** The limit of every verdict: the cockpit states evidence and decides nothing. */
+export const blocksNothing = () =>
+  html`<p class="records muted">The cockpit records what was shown. It blocks nothing: whether the release
+    may ship stays your decision.
+    <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf(notHeld.heading)}`)}>${notHeld.heading}</a></p>`
+
 /** The table of the Rule Sets required on the release day, as the ledger's verdict lists them. */
 export function requirementTable(
-  sets: readonly RequiredRuleSet[],
+  sets: readonly CommitRequiredRuleSet[],
 ): TemplateResult {
   return table(
     sets.map((entry, index) => {

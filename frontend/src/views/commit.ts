@@ -1,6 +1,5 @@
 import { type CSSResult, css, html, nothing } from 'lit'
 import {
-  ApiError,
   type CommitAttestation,
   type CommitPush,
   type Deployment,
@@ -10,6 +9,7 @@ import {
   type ReleaseSummary,
   releases,
 } from '../api/client'
+import { type CommitVerdict, getCommitVerdict } from '../api/commit-verdict'
 import { commitUrl } from '../commit-link'
 import '../components/pb-breadcrumb'
 import '../components/pb-commit-link'
@@ -21,6 +21,7 @@ import '../components/pb-option-group'
 import { outcomeLabel } from '../components/pb-status-pill'
 import '../components/pb-status-pill'
 import '../components/pb-time'
+import '../components/pb-widget'
 import type { FilterChange } from '../components/filter-state'
 import {
   repositoryReference,
@@ -31,7 +32,9 @@ import { reportedExecutionPoint, reportedSender } from '../reported-attestation'
 import { scoped } from '../scope'
 import { CockpitView } from './cockpit-view'
 import { matrixColumns, matrixRows } from './commit-matrix'
+import { optional } from './optional-read'
 import { commitPushes } from './commit-pushes'
+import { releasedToday } from './commit-verdict'
 import { runPath } from './evidence-address'
 import { ciCheckpoint, repositoryCrumbs, targetNames } from './evidence-page'
 import { releasePath } from './evidence-address'
@@ -52,6 +55,8 @@ interface CommitEvidence {
   pushes: CommitPush[]
   /** Absent when the releases or deployments of the repository could not be read. */
   delivery: Delivery | undefined
+  /** Absent when the verdict of the commit could not be read. */
+  today: CommitVerdict | undefined
 }
 
 const resultViews = [
@@ -191,6 +196,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
       @layer components {
         :host { overflow-wrap: anywhere; }
         pb-option-group { margin-block-end: var(--space-3); }
+        #released-today { display: block; margin-block-start: var(--space-4); }
         .push h3 { margin-block-end: 0; }
         .push :is(ol, ul) { margin-block-start: var(--space-1); }
       }
@@ -227,23 +233,22 @@ export class CommitView extends CockpitView<CommitEvidence> {
   }
 
   protected override async read(signal: AbortSignal) {
-    const [runs, pushes, delivery] = await Promise.all([
+    const [runs, pushes, delivery, today] = await Promise.all([
       getCommitDetail(this.repository, this.commit, signal),
       getCommitPushes(this.repository, this.commit, signal),
       // The runs stand without their delivery; the page then says it could not be read.
-      Promise.all([
-        releases(this.repository, signal),
-        deployments(signal, this.repository),
-      ]).then(
-        ([built, running]) => ({ releases: built, deployments: running }),
-        (error: unknown) => {
-          if (!(error instanceof ApiError) || error.code === 'unauthorized') {
-            throw error
-          }
-        },
+      optional(
+        Promise.all([
+          releases(this.repository, signal),
+          deployments(signal, this.repository),
+        ]).then(([built, running]) => ({
+          releases: built,
+          deployments: running,
+        })),
       ),
+      optional(getCommitVerdict(this.repository, this.commit, signal)),
     ])
-    return { runs, pushes, delivery: delivery ?? undefined }
+    return { runs, pushes, delivery, today }
   }
 
   protected override heading() {
@@ -261,7 +266,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
     if (!evidence) {
       return html``
     }
-    const { runs, pushes, delivery } = evidence
+    const { runs, pushes, delivery, today } = evidence
     const ci = ciRun(runs)
     return html`
       <p id="verdict" class="verdict">${verdict(runs)}</p>
@@ -278,6 +283,11 @@ export class CommitView extends CockpitView<CommitEvidence> {
             })
           : nothing
       }
+      ${releasedToday(
+        this.repository,
+        today,
+        delivery?.releases.filter(({ commit }) => commit === this.commit),
+      )}
       ${runs.length > 0 ? this.runs(runs) : nothing}
       ${unverifiedNotice(runs)}
       ${runs.length > 0 ? this.results(runs) : nothing}

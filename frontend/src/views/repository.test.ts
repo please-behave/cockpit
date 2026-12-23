@@ -109,6 +109,9 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const headOf = (name: string) =>
+  overviewEntries().find((entry) => entry.repository === name)!.head!.commit
+
 async function open(
   path: string,
   write: (target: string, init: RequestInit) => Response = () =>
@@ -301,6 +304,7 @@ test.each([repositoryPath(repository)])(
           })}`,
       ),
       `/v1/reports/hook-coverage?${coverageQuery(repository)}`,
+      `/v1/repositories/commit-verdict?${new URLSearchParams({ repository, commit: headOf(repository) })}`,
       '/v1/releases?limit=11&repository=github.com%2Facme%2Freturn-navigation',
       newestPath(repository),
       filteredHistory,

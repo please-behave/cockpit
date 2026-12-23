@@ -132,6 +132,15 @@ description: >-
   the Rule, Kind and Description columns of the Rules view in REQ-0026; the
   owner is always this repository and not repeated. It reads all pages of
   CON-0004 and selects the rules by the canonical repository name.
+  Delivery starts with one line on the newest known commit of the default
+  branch, the head of the overview entry: "Latest commit <seven characters>:
+  would be evidenced in full today.", otherwise that it would not be, with the
+  unmet of the required Rule Sets, that nothing is required or that it is not
+  knowable, from the verdict of CON-0038, or "is released as <version>" when a
+  listed release is of that commit. The commit links to the block of REQ-0037.
+  The line is read apart from the rest of the page, says when it could not be
+  checked, and is left out without a known head and for an archived
+  repository.
   Delivery has two parts. Releases lists the repository's ten newest releases
   under REQ-0030 through CON-0011; when more than ten exist, a link "All
   releases" in the heading row opens the Releases tab
@@ -171,7 +180,8 @@ rationale: >-
   read first whether it is in order and what it must meet, then what is
   checked here and what shipped, and last how its monitoring changed; links of
   earlier releases keep working. A developer sees whether the commit they
-  pushed arrived and with which result (P2-W04).
+  pushed arrived and with which result (P2-W04), a release approver whether it
+  could be released (P5-W01, P5-W02, P5-W03).
 decisions:
   - DEC-0001
   - DEC-0002

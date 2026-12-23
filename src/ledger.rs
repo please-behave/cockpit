@@ -262,6 +262,7 @@ enum Endpoint<'a> {
     ReleaseDetail,
     CommitDetail,
     CommitPushes,
+    CommitVerdict,
     Deployments,
     ViewerAccess,
     PolicyBindings,
@@ -304,6 +305,7 @@ impl Endpoint<'_> {
             Self::RepositoryOverview => "CON-0024",
             Self::CommitDetail => "CON-0026",
             Self::CommitPushes => "CON-0040",
+            Self::CommitVerdict => "CON-0057",
             Self::ViewerAccess => "CON-0028",
             Self::PolicyBindings => "CON-0036",
             Self::PolicySummary => "CON-0038",
@@ -537,6 +539,14 @@ impl LedgerClient {
         self.read(Endpoint::ReleaseDetail, query, viewer).await
     }
 
+    pub async fn commit_verdict_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::CommitVerdict, query, viewer).await
+    }
+
     pub async fn commit_detail_response(
         &self,
         viewer: &str,
@@ -699,6 +709,7 @@ impl LedgerClient {
             Endpoint::ReleaseDetail => "/v1/releases/detail",
             Endpoint::CommitDetail => "/v1/commits/detail",
             Endpoint::CommitPushes => "/v1/commits/pushes",
+            Endpoint::CommitVerdict => "/v1/repositories/commit-verdict",
             Endpoint::Deployments => "/v1/deployments",
             Endpoint::ViewerAccess => "/v1/viewer/access",
             Endpoint::PolicyBindings => "/v1/policy-bindings",
@@ -768,6 +779,7 @@ impl LedgerClient {
                 | Endpoint::ReleaseDetail
                 | Endpoint::CommitDetail
                 | Endpoint::CommitPushes
+                | Endpoint::CommitVerdict
                 | Endpoint::Deployments
                 | Endpoint::PolicyBindings
                 | Endpoint::PolicySummary
