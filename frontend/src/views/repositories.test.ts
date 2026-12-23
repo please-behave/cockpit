@@ -24,6 +24,7 @@ import {
 } from '../repository-state'
 import { classValue, withoutScope } from '../scope'
 import { comingUp } from '../coming-up'
+import { nothingRequired } from '../unmet-sets'
 import { unmetItems } from './overview-unmet'
 import { RepositoriesView } from './repositories'
 import type { ScopeSwitch } from '../components/pb-scope-switch'
@@ -641,6 +642,7 @@ test.each(['', '?preview=dashboard-clear', '?org=acme'])(
         unarchived.filter((entry) => repositoryState(entry)?.reason === 'never')
           .length,
       ],
+      ['Nothing required', unarchived.filter(nothingRequired).length],
       ['In order', counts['in-order']],
       ['Exempt', counts.exempt],
       ['Archived', inScope.filter(({ archived }) => archived).length],
@@ -899,4 +901,22 @@ test('keeps only the repositories that do not meet the Rule Set of the filter', 
     `${new URL(item!.valueHref!, 'http://cockpit').search}&mine=0`,
   )
   expect(names()).toHaveLength(item!.value)
+})
+
+// @verifies REQ-0039.
+test('lists as Nothing required what no policy reaches, also an ignored repository', async () => {
+  const entries = fullOverview().repositories
+  const expected = entries.filter(nothingRequired)
+  expect(expected.length).toBeGreaterThan(0)
+  const [sample] = expected
+  expect(
+    nothingRequired({
+      ...sample!,
+      policy_next: { date: '2027-01-01', outcome: 'missing', reasons: [] },
+    }),
+  ).toBe(false)
+  expect(nothingRequired({ ...sample!, monitoring: 'ignored' })).toBe(true)
+  const { names, view } = await mounted('?required=none&mine=0')
+  expect(names()).toHaveLength(expected.length)
+  expect(view.shadowRoot!.querySelector('#nothing-required')).not.toBeNull()
 })

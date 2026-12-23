@@ -15,7 +15,12 @@ import { counted, keepTogether } from '../line-breaks'
 import { scoped } from '../scope'
 import { policyRepositoryLink } from './policy-source'
 import { outcomeLabels } from './repository-history'
-import { assignmentListPath, routePatterns, ruleSetPath } from './router'
+import {
+  assignmentListPath,
+  repositoryListPath,
+  routePatterns,
+  ruleSetPath,
+} from './router'
 
 /** One requirement of one policy: an assignment, never merged with that of another policy. */
 interface Requirement {
@@ -173,6 +178,17 @@ export function unboundVerdict(organization: string, repositories: number) {
       ? 'Its 1 repository is judged by its'
       : `Its ${repositories} repositories are judged by their`
   return `No policy is bound for ${organization}. ${judged} latest CI run only.`
+}
+
+/** How many repositories of the organization no policy reaches; nothing for none. */
+export function unreachedSentence(organization: string, count: number) {
+  if (count === 0) {
+    return nothing
+  }
+  const href = `${repositoryListPath({ required: 'none' }, organization)}&mine=0`
+  return html` <a data-route href=${href}>${counted(count, count === 1 ? 'repository' : 'repositories')}</a> ${
+    count === 1 ? 'has' : 'have'
+  } nothing required by any policy.`
 }
 
 export const glossaryLink = (term: string) =>
@@ -343,10 +359,11 @@ export function requirementBlocks(
   organization: string,
   bindings: PolicyBinding[],
   policies: PolicyCompliance[],
+  unreached: number,
 ): TemplateResult {
   const requirements = requirementsOf(policies)
   return html`<section class="verdict" aria-label="Verdict">
-      <p id="verdict">${keepTogether(policiesVerdict(organization, bindings, policies))}</p>
+      <p id="verdict">${keepTogether(policiesVerdict(organization, bindings, policies))}${unreachedSentence(organization, unreached)}</p>
       <p class="definition muted">A requirement is a version of a Rule Set that a
         policy makes mandatory from a date. Each row is judged by its own
         requirement alone, so a repository can meet it while another requirement

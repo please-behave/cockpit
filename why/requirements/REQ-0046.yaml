@@ -108,6 +108,10 @@ description: >-
   reason, expiry and whether it was in force or expired on that day). The
   page as of a day is read-only: it offers no binding or unbinding and has no
   counts, exemptions, chart of the history or binding history.
+  The verdict adds how many repositories of the organization no policy
+  reaches, as "3 repositories have nothing required by any policy.", the
+  number linked to the repository list with required=none (REQ-0039), and
+  leaves the sentence out for zero (P1-W07).
 rationale: >-
   A viewer can see which policy sources the owner follows, what each class
   covers and trace changes to those bindings (P2-W32, P4-W17, P4-W21).

@@ -237,7 +237,7 @@ test('says what a policy does for an organization without one, and leaves the em
         : result,
   )
   expect(verdict(root)).toBe(
-    `No policy is bound for ${policyOwners.empty}. Its 1 repository is judged by its latest CI run only.`,
+    `No policy is bound for ${policyOwners.empty}. Its 1 repository is judged by its latest CI run only. 1 repository has nothing required by any policy.`,
   )
   const part = root.querySelector('#what-a-policy-does')!
   expect([...part.querySelectorAll('p')].map(text)).toEqual([
@@ -255,7 +255,7 @@ test('says what a policy does for an organization without one, and leaves the em
 test('offers an administrator Bind policy above the monitoring exemptions and history of an organization without a policy', async () => {
   const { root } = await openUnbound(reviewTargets.policiesUnbound)
   expect(verdict(root)).toBe(
-    `No policy is bound for ${policyOwners.unbound}. Its 2 repositories are judged by their latest CI run only.`,
+    `No policy is bound for ${policyOwners.unbound}. Its 2 repositories are judged by their latest CI run only. 2 repositories have nothing required by any policy.`,
   )
   expect(sections(root)).toEqual([
     'verdict',
@@ -568,7 +568,7 @@ test('states the bound policies, the unmet and waived requirements, the Rule Set
   expect(unmet).toBeGreaterThan(1)
   expect(waived).toBe(1)
   expect(verdict(root)).toBe(
-    `2 policies are bound for ${policyOwners.administrator}. 1 of them is not registered yet and requires nothing. ${unmet} of ${all} requirements are not met, 1 is waived. They require ${sets.size} Rule Sets of ${everyRepository} repositories. The next requirement starts in 16 days.`,
+    `2 policies are bound for ${policyOwners.administrator}. 1 of them is not registered yet and requires nothing. ${unmet} of ${all} requirements are not met, 1 is waived. They require ${sets.size} Rule Sets of ${everyRepository} repositories. The next requirement starts in 16 days. 10 repositories have nothing required by any policy.`,
   )
   const definition = root.querySelector('.definition')!
   expect(text(definition)).toContain(

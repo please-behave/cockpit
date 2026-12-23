@@ -69,7 +69,8 @@ import { outcomeLabels, policyLabel } from './policy-source'
 import { localChecksPath, parseAssignment, routePatterns } from './router'
 import { releasePath } from './evidence-address'
 import { ScopeClasses } from './scope-classes'
-import { parseSetKey, unmetSetKeys } from '../unmet-sets'
+import { nothingRequired, parseSetKey, unmetSetKeys } from '../unmet-sets'
+import { soleOwnerPoliciesLink } from './policy-link'
 
 interface RepositoryRow extends DataTableRow {
   entry: RepositoryOverviewEntry
@@ -80,6 +81,8 @@ interface RepositoryRow extends DataTableRow {
   /** The date of the next change of the policy, and whether the repository is ready for it. */
   due: string | undefined
   ready: 'yes' | 'no' | undefined
+  /** "none" while no policy requires anything of the repository. */
+  required: 'none' | ''
   /** The required Rule Sets the repository does not meet, waived ones left out. */
   unmet: readonly string[]
   /** The reason cell while the list is filtered to a date of a next change. */
@@ -283,6 +286,7 @@ const filterFields: FilterField[] = [
     label: (value) => readyLabels[value as 'yes' | 'no'] ?? value,
   },
   { key: 'unmet', label: setName },
+  { key: 'required', fixed: ['none'], max: 1, label: () => 'Nothing' },
   {
     key: 'assignment',
     max: 1,
@@ -328,6 +332,7 @@ function filterRows(rows: RepositoryRow[], search: string) {
   const due = filterValues(chips, 'due')
   const ready = filterValues(chips, 'ready')
   const unmet = filterValues(chips, 'unmet')
+  const required = filterValues(chips, 'required')
   const terms = searchTerms(query)
   return rows.filter(
     (row) =>
@@ -337,6 +342,7 @@ function filterRows(rows: RepositoryRow[], search: string) {
       matchesFilter(archived, String(row.archived)) &&
       matchesFilter(due, row.due ?? '') &&
       matchesFilter(ready, row.ready ?? '') &&
+      matchesFilter(required, row.required) &&
       (unmet.length === 0 || row.unmet.some((set) => unmet.includes(set))) &&
       terms.every((term) => row.key.toLowerCase().includes(term)),
   )
@@ -348,11 +354,13 @@ const presets: readonly {
   s?: RepositoryState
   reason?: StateReason
   archived?: true
+  required?: 'none'
 }[] = [
   { label: 'All' },
   { label: 'To fix', s: 'to-fix' },
   { label: 'Not checked', s: 'not-checked' },
   { label: 'Never set up', s: 'not-checked', reason: 'never' },
+  { label: 'Nothing required', required: 'none' },
   { label: 'In order', s: 'in-order' },
   { label: 'Exempt', s: 'exempt' },
   { label: 'Archived', archived: true },
@@ -365,6 +373,10 @@ function presetSearch(search: string, preset: PresetChoice) {
   params.delete('s')
   params.delete('reason')
   params.delete('archived')
+  params.delete('required')
+  if (preset.required) {
+    params.set('required', preset.required)
+  }
   if (preset.archived) {
     params.set('archived', 'true')
   }
@@ -384,15 +396,19 @@ function isCurrentPreset(search: string, preset: PresetChoice) {
   return (
     values('s') === (preset.s ?? '') &&
     values('reason') === (preset.reason ?? '') &&
-    archived === (preset.archived ? 'true' : 'false')
+    archived === (preset.archived ? 'true' : 'false') &&
+    values('required') === (preset.required ?? '')
   )
 }
 
 function presetItems(rows: readonly RepositoryRow[], search: string): Preset[] {
   const counts = stateCounts(rows.map(({ entry }) => entry))
-  const count = ({ s, reason, archived }: PresetChoice) => {
+  const count = ({ s, reason, archived, required }: PresetChoice) => {
     if (archived) {
       return rows.filter((row) => row.archived).length
+    }
+    if (required !== undefined) {
+      return rows.filter((row) => row.required === required).length
     }
     if (reason !== undefined) {
       return rows.filter((row) => row.reason === reason).length
@@ -494,6 +510,7 @@ function repositoryRow(
     sentence: state?.sentence ?? '',
     due: change?.date,
     ready: change && (change.ready ? 'yes' : 'no'),
+    required: nothingRequired(entry) ? 'none' : '',
     unmet: unmetSetKeys(entry),
     upcoming: change
       ? html`${changeKind({ requirementStarts: !change.waiverEnds, waiverEnds: change.waiverEnds })} ${dateMarkup(change.date)}${changeOutcome(change)}`
@@ -767,6 +784,29 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
   }
 
   /** What follows the scope control, once the rows of its class are read. */
+  /** What the preset Nothing required shows, said once above the table. */
+  private nothingRequiredLine(
+    search: string,
+    scope: Scope,
+    rows: readonly RepositoryRow[],
+  ) {
+    if (new URLSearchParams(search).get('required') !== 'none') {
+      return nothing
+    }
+    const link =
+      scope.org === undefined
+        ? undefined
+        : soleOwnerPoliciesLink(
+            this.entries ?? [],
+            rows.map(({ entry }) => entry),
+          )
+    return html`<p id="nothing-required">No policy requires anything of these repositories, now or on an announced date.${
+      link
+        ? html` <a data-route href=${scoped(link.href)}>${link.label}</a>`
+        : nothing
+    }</p>`
+  }
+
   private list(
     rows: readonly RepositoryRow[],
     scope: Scope,
@@ -789,6 +829,7 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
           ? html`<p class="muted">Archived repositories are left out of every count.</p>`
           : nothing
       }
+      ${this.nothingRequiredLine(search, scope, inScopeRows)}
       ${table}
       <p><a data-route href=${scoped(localChecksPath())}>Local checks</a> of these repositories before the push.</p>
     `

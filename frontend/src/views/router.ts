@@ -167,6 +167,7 @@ export interface RepositoryListFilter {
   ready?: 'yes' | 'no'
   /** A Rule Set the repository does not meet, as `setKey` writes it. */
   unmet?: string
+  required?: 'none'
 }
 
 /**
@@ -233,7 +234,7 @@ export function repositoryListPath(
       params.append(key, value)
     }
   }
-  for (const key of ['due', 'ready', 'unmet'] as const) {
+  for (const key of ['due', 'ready', 'unmet', 'required'] as const) {
     const value = filter[key]
     if (value !== undefined) {
       params.set(key, value)

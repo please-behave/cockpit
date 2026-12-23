@@ -48,6 +48,7 @@ import {
 } from './day-form'
 import { CockpitView } from './cockpit-view'
 import { organizationOwners } from './overview-blocks'
+import { nothingRequired } from '../unmet-sets'
 import { policiesOnDay } from './policies-as-of'
 import { classesSection } from './policy-compliance'
 import {
@@ -64,6 +65,7 @@ import {
   glossaryLink,
   requirementBlocks,
   unboundVerdict,
+  unreachedSentence,
 } from './policy-requirements'
 import {
   readTrend,
@@ -432,7 +434,12 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       ${
         unbound
           ? this.unboundSection(data)
-          : requirementBlocks(this.organization, data.bindings, data.compliance)
+          : requirementBlocks(
+              this.organization,
+              data.bindings,
+              data.compliance,
+              this.ownRepositories(data).filter(nothingRequired).length,
+            )
       }
       ${this.exemptionsSection(data)}
       ${this.historySection(data.registrations, data.bindingsSince, unbound)}
@@ -441,10 +448,10 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     `
   }
 
-  /** The verdict of an organization without a bound policy, what a policy does and how to bind one. */
-  private unboundSection(data: OrganizationData) {
+  /** The repositories of the overview that belong to the owner of the page and are not archived. */
+  private ownRepositories(data: OrganizationData) {
     const { owner } = this
-    const repositories = data.overview.filter((entry) => {
+    return data.overview.filter((entry) => {
       const found = repositoryOwner(entry.repository, entry.platform)
       return (
         !entry.archived &&
@@ -452,9 +459,15 @@ export class PoliciesView extends CockpitView<PoliciesData> {
         owner !== undefined &&
         policiesPath(found, true) === policiesPath(owner, true)
       )
-    }).length
+    })
+  }
+
+  /** The verdict of an organization without a bound policy, what a policy does and how to bind one. */
+  private unboundSection(data: OrganizationData) {
+    const own = this.ownRepositories(data)
+    const repositories = own.length
     return html`<section class="verdict" aria-label="Verdict">
-        <p id="verdict">${keepTogether(unboundVerdict(this.organization, repositories))}</p>
+        <p id="verdict">${keepTogether(unboundVerdict(this.organization, repositories))}${unreachedSentence(this.organization, own.filter(nothingRequired).length)}</p>
       </section>
       <pb-widget id="what-a-policy-does" heading="What a policy does">
         <p>A policy makes versions of Rule Sets mandatory for classes of

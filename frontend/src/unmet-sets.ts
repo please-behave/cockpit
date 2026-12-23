@@ -19,6 +19,10 @@ export function parseSetKey(value: string): RuleIdentity | undefined {
     : undefined
 }
 
+/** Whether no policy requires anything of a repository that is not archived, now or on an announced date. */
+export const nothingRequired = (entry: RepositoryOverviewEntry) =>
+  !entry.archived && entry.policy == null && entry.policy_next == null
+
 /** The required Rule Sets a repository does not meet today; a waived one counts as excused. */
 export function unmetReasons({ policy }: RepositoryOverviewEntry) {
   return (policy?.reasons ?? []).filter(({ outcome }) => outcome !== 'waived')
