@@ -144,11 +144,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     css`
       @layer components {
         section, pb-widget { margin-block-start: var(--space-4); }
-        .exemption-parts > :not(.half) { grid-column: 1 / -1; }
-        /* Two five-column tables need more than the usual width for two blocks. */
-        @media (min-width: 64rem) and (max-width: 79.99rem) {
-          .exemption-parts > * { grid-column: 1 / -1; }
-        }
+        .exemption-parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
         #bind-policy { justify-self: start; }
         .exemption-parts h3 { margin-block-start: 0; }
 
@@ -503,7 +499,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
           @retry=${this.exemptions.retry}></pb-error-state>`,
         'Loading the exemptions…',
         (value) =>
-          html`<div class="pair exemption-parts">${exemptionParts(value, registrations, overview, todayUtc())}</div>`,
+          html`<div class="exemption-parts">${exemptionParts(value, registrations, overview, todayUtc())}</div>`,
       )}
     </pb-widget>`
   }

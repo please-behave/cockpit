@@ -69,21 +69,20 @@ const endingColumns: DataTableColumn[] = [
   { label: 'Ready for the end', share: 18, overflow: 'wrap' },
 ]
 
-/* Standing and ended share a row of the page: their columns do without the wider minimum widths. */
 const standingColumns: DataTableColumn[] = [
-  { label: 'Repository', share: 24 },
-  { label: 'Monitoring', share: 15 },
-  { label: 'Reason', share: 26, overflow: 'wrap' },
-  { label: 'Set by', share: 14 },
-  { label: 'Since', share: 21, holds: 'date' },
+  { label: 'Repository', share: 18, holds: 'repository' },
+  { label: 'Monitoring', share: 13 },
+  { label: 'Reason', share: 36, overflow: 'wrap' },
+  { label: 'Set by', share: 18, overflow: 'wrap' },
+  { label: 'Since', share: 15, holds: 'date' },
 ]
 
 const endedColumns: DataTableColumn[] = [
-  { label: 'Repository', share: 22 },
-  { label: 'Exemption', share: 19, overflow: 'wrap' },
-  { label: 'Reason', share: 23, overflow: 'wrap' },
-  { label: 'By', share: 15 },
-  { label: 'When', share: 21, overflow: 'wrap', holds: 'date' },
+  { label: 'Repository', share: 18, holds: 'repository' },
+  { label: 'Exemption', share: 18, overflow: 'wrap' },
+  { label: 'Reason', share: 25, overflow: 'wrap' },
+  { label: 'By', share: 13, overflow: 'wrap' },
+  { label: 'When', share: 26, overflow: 'wrap', holds: 'date' },
 ]
 
 const declaredColumns: DataTableColumn[] = [
@@ -220,12 +219,12 @@ function endedRow(entry: Exemption & { end: string }): DataTableRow {
 }
 
 function table(
-  { name, label, half }: { name: string; label: string; half?: boolean },
+  { name, label }: { name: string; label: string },
   columns: readonly DataTableColumn[],
   rows: readonly DataTableRow[],
   empty: string,
 ) {
-  return html`<div class=${half ? 'half' : 'whole'}><h3>${keepTogether(label)}</h3>${
+  return html`<div><h3>${keepTogether(label)}</h3>${
     rows.length > 0
       ? html`<pb-data-table label=${label} hide-caption name=${name} .columns=${columns}
         .rows=${rows} row-header-column="0"></pb-data-table>`
@@ -258,7 +257,7 @@ export function exemptionParts(
     'No waiver is in effect.',
   )}
     ${table(
-      { name: 'policy-exemptions-standing', label: 'Standing', half: true },
+      { name: 'policy-exemptions-standing', label: 'Standing' },
       standingColumns,
       standingRows(current.filter((entry) => entry.kind !== 'waived')),
       'No repository is monitored leniently or ignored.',
@@ -267,7 +266,6 @@ export function exemptionParts(
       {
         name: 'policy-exemptions-ended',
         label: `Ended in the last ${endedDays} days`,
-        half: true,
       },
       endedColumns,
       ended.map(endedRow),
@@ -275,7 +273,7 @@ export function exemptionParts(
     )}
     ${
       declared === undefined
-        ? html`<div class="whole"><h3>Declared, not in effect yet</h3>
+        ? html`<div><h3>Declared, not in effect yet</h3>
           <p>The registered policies could not be read, so the waivers they declare are not shown.</p></div>`
         : table(
             {
