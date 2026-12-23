@@ -8,17 +8,12 @@ description: >-
   included. Its headline row (REQ-0015) has the scope control of REQ-0062,
   the period control of 30, 90 or 400 days and the age with Refresh under
   REQ-0066. A verdict follows: "N rules in M Rule Sets." counts the rules and
-  sets that are not archived, followed by "Of them, X failed at least once in
-  the last D days, Y never did, Z could not run at least once." from the rule
-  effectiveness report (CON-0028) for the scope and period. X, Y and Z count
-  only those registered rules that are not archived, so they never exceed N.
-  A rule counts once however many versions and execution points the report
-  names; a rule that failed counts as failed only, and Z counts those with an
-  ERROR result. When the report holds more entries than it returns, a
-  sentence says that the three numbers count only the rules it names.
-  Identifiers that ran in the period without a registration are counted
-  apart: "K identifiers ran without being registered.", absent when there is
-  none. Without a registered rule the
+  sets that are not archived and how many of the rules failed in the period, as
+  in "5 rules in 5 Rule Sets, 1 failed in the last 30 days.", from the rule
+  effectiveness report (CON-0028) for the scope and period. A rule counts
+  once however many versions and execution points the report names; "at least"
+  stands before the number when the report holds more entries than it returns.
+  Without a registered rule the
   verdict says that no rule is registered yet, and without a run in the
   period that no rule ran in it.
 
@@ -90,9 +85,8 @@ description: >-
   (ordered by Local reruns), Unverified (rules with a pass that is not
   verified, unregistered or mismatched, in the latest CI run of a repository
   in scope under CON-0008) and Not registered (the identifiers that ran
-  without a registration, under the key unregistered). The verdict's sentence
-  on identifiers that ran without being registered links this preset. The
-  preset is the preset parameter of the address. A preset without a row says
+  without a registration, under the key unregistered). The
+    preset is the preset parameter of the address. A preset without a row says
   that no rule in this scope and period answers the question. When the report
   a preset rests on holds more entries than the 100 it returns, a sentence
   under the table states how many rules it shows and how many of how many

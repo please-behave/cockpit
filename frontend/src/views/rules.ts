@@ -23,6 +23,7 @@ import {
 import type { DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-badge'
+import { countingNotes, glossaryLink } from '../components/counting-notes'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
 import '../components/pb-period-control'
@@ -39,6 +40,7 @@ import {
 } from '../components/value-explanations'
 import { compareVersions } from '../version-order'
 import { wrappingVersionedMarkup } from '../line-breaks'
+import { disclosureStyles } from '../styles/controls'
 import { CockpitView } from './cockpit-view'
 import { ruleLink } from './rule-columns'
 import {
@@ -49,15 +51,12 @@ import {
   type NumberState,
   numberCells,
   numberedRuleColumns,
-  numbersDefinition,
   presetItems,
   presetLimit,
   presetOf,
   presetOrder,
-  presetPath,
   remainingColumns,
   sharedColumns,
-  unregisteredDefinition,
   type RuleNumbers,
   type RuleReads,
   readRuleReports,
@@ -82,7 +81,6 @@ import {
 } from './overview-blocks'
 import { periodQuery, trendSelection } from './overview-trend'
 import {
-  adoptionDefinition,
   adoptionOf,
   defaultSetOrder,
   organizationNames,
@@ -91,6 +89,7 @@ import {
   rulesVerdict,
   type SetMeasures,
   setCells,
+  sharedOrganization,
 } from './rule-set-adoption'
 
 const complianceConcurrency = 6
@@ -271,7 +270,7 @@ function ruleRow(
           : html` <span class="muted">Not the newest version. The newest is ${rule.version}.</span>`
       }${archivedBadge(rule.archived, 'Rule')}`,
       kindLabel(shown.kind),
-      shown.owner ?? 'No owner registered',
+      shown.owner ?? html`<span class="muted">None</span>`,
       html`${sets.map((set) => html`<pb-rule-set-chip .label=${setLabel(set)} .href=${ruleSetPath(set, set.version)}></pb-rule-set-chip>`)}`,
     ],
     context.state,
@@ -464,6 +463,14 @@ function searchedTerms(search: string | undefined) {
   )
 }
 
+const ruleNotes = () => [
+  html`${glossaryLink('Used by')} and ${glossaryLink('Met by')} count each repository of the scope once.`,
+  html`The numbers of a rule count all its versions at every checkpoint in the period:
+    ${glossaryLink('Failed')} and ${glossaryLink('Could not run')} apart,
+    ${glossaryLink('Rate')} as Failed per run, ${glossaryLink('Last problem')} as the newest day with either,
+    and ${glossaryLink('Local reruns')}.`,
+]
+
 export class RulesView extends CockpitView<Registry> {
   static override properties = { search: { attribute: false } }
 
@@ -471,6 +478,7 @@ export class RulesView extends CockpitView<Registry> {
 
   static override styles = [
     CockpitView.styles as CSSResult,
+    disclosureStyles,
     css`
       @layer components {
         pb-data-table { margin-block: var(--space-4); }
@@ -710,10 +718,21 @@ export class RulesView extends CockpitView<Registry> {
     const order =
       addressedOrder(this.search ?? '', 'rule-sets', ruleSetColumns) ??
       defaultSetOrder
-    return html`<pb-data-table label="Rule Sets" name="rule-sets" addressed-order
-        .columns=${ruleSetColumns} .order=${order}
-        .rows=${orderedSets(measured, order)} row-header-column="0"></pb-data-table>
-      ${adoptionDefinition}`
+    const shared = sharedOrganization(measured, order.key)
+    const left = new Set(shared === undefined ? [] : ['organization'])
+    const kept = ruleSetColumns.map(({ key }) => !left.has(key ?? ''))
+    return html`${
+      shared === undefined
+        ? nothing
+        : html`<p id="shared-organization">Organization: ${shared} for every Rule Set shown.</p>`
+    }
+      ${summaries.kind === 'failed' ? html`<p>Which policies require them could not be read.</p>` : nothing}
+      <pb-data-table label="Rule Sets" name="rule-sets" addressed-order
+        .columns=${remainingColumns(ruleSetColumns, left)} .order=${order}
+        .rows=${orderedSets(measured, order).map((row) => ({
+          ...row,
+          cells: row.cells.filter((_, index) => kept[index]),
+        }))} row-header-column="0"></pb-data-table>`
   }
 
   private get numberState(): NumberState {
@@ -726,16 +745,12 @@ export class RulesView extends CockpitView<Registry> {
 
   private verdict(data: Registry) {
     const state = this.numbers.state
-    const sentence = rulesVerdict(
-      {
-        rules: data.rules,
-        sets: data.sets.filter(({ set }) => !set.archived).length,
-        period: this.period,
-        reads: this.numberState.reads,
-      },
-      (text) =>
-        html`<a data-route href=${scoped(presetPath(this.search ?? '', 'unregistered'))}>${text}</a>`,
-    )
+    const sentence = rulesVerdict({
+      rules: data.rules,
+      sets: data.sets.filter(({ set }) => !set.archived).length,
+      period: this.period,
+      reads: this.numberState.reads,
+    })
     return html`<p id="verdict" class="verdict">${sentence}${
       state.kind === 'failed'
         ? ' How the rules fared in this period could not be read.'
@@ -776,13 +791,11 @@ export class RulesView extends CockpitView<Registry> {
       ${
         shown.length > 0
           ? html`<pb-data-table label="Rules" name="registered-rules" addressed-order
-              .columns=${remainingColumns(left)} .order=${order}
+              .columns=${remainingColumns(numberedRuleColumns, left)} .order=${order}
               .rows=${rows} row-header-column="0"></pb-data-table>`
           : html`<p>No rule in this scope and period answers this question.</p>`
       }
-      ${limit ? html`<p class="limit">${limit}</p>` : nothing}
-      ${numbersDefinition}
-      ${preset === 'unregistered' ? unregisteredDefinition : nothing}`
+      ${limit ? html`<p class="limit">${limit}</p>` : nothing}`
   }
 
   protected override headingExtra(data?: Registry) {
@@ -814,6 +827,7 @@ export class RulesView extends CockpitView<Registry> {
       ${this.searchFailed ? html`<p role="status">Older versions could not be searched. Showing the newest versions only.</p>` : nothing}
       ${sets.length > 0 ? this.setTable(data, sets) : nothing}
       ${rules.length > 0 ? this.ruleTable(data, rules) : nothing}
+      ${sets.length > 0 || rules.length > 0 ? countingNotes(ruleNotes()) : nothing}
       ${
         sets.length === 0 && rules.length === 0
           ? html`<pb-empty-state

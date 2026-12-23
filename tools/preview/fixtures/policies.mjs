@@ -550,6 +550,17 @@ function policySummaryResponse(events, searchParams) {
   if (!(owner && searchParams.get('host') && searchParams.get('platform'))) {
     return code(400, 'invalid_query')
   }
+  // Every organization requires the same Rule Sets by a policy of its own.
+  if (searchParams.get('preview') === 'rules-organizations') {
+    return json(200, {
+      policies: [
+        {
+          ...policySummaryFixture,
+          source: `${searchParams.get('host')}/${owner}/governance`,
+        },
+      ],
+    })
+  }
   const registered = latestPolicyBindings(events.get(owner) ?? []).some(
     (entry) => entry.registration,
   )

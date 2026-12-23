@@ -240,7 +240,7 @@ export const presetOrder: Record<
 }
 
 /** The address of a preset that keeps every other parameter but the order. */
-export function presetPath(search: string, key: PresetKey) {
+function presetPath(search: string, key: PresetKey) {
   const params = new URLSearchParams(search)
   params.delete('preset')
   params.delete('rule-sort')
@@ -310,15 +310,15 @@ export function presetLimit(
 /** Why a rule has no numbers: the reads are pending or failed, or the reports name it nowhere. */
 function missing({ reads, failed }: NumberState) {
   if (failed) {
-    return 'Unknown: the reports could not be read'
+    return 'Not known'
   }
   if (!reads) {
     return 'Loading…'
   }
   return complete(reads.effectiveness.failed) &&
     complete(reads.effectiveness.never_failed)
-    ? 'No run in this period'
-    : 'Not among the rules the report names'
+    ? 'No run'
+    : 'Not known'
 }
 
 function rerunsCell(row: NumberedRuleRow, state: NumberState) {
@@ -326,9 +326,9 @@ function rerunsCell(row: NumberedRuleRow, state: NumberState) {
     return String(row.reruns)
   }
   if (!state.reads) {
-    return state.failed ? 'Unknown' : ''
+    return state.failed ? 'Not known' : ''
   }
-  return complete(state.reads.friction.rules) ? '0' : 'Not named by the report'
+  return complete(state.reads.friction.rules) ? '0' : 'Not known'
 }
 
 /** The number cells of a row, from Runs to Local reruns. */
@@ -346,7 +346,7 @@ export function numberCells(
     String(numbers.couldNotRun),
     percent(numbers.failed / numbers.runs),
     numbers.lastFailure === undefined
-      ? 'Not in this period'
+      ? 'None'
       : reportDateMarkup(numbers.lastFailure),
     rerunsCell(row, state),
   ]
@@ -374,8 +374,7 @@ const collapsible: {
   {
     key: 'last-failed',
     value: (row) => row.numbers && (row.numbers.lastFailure ?? ''),
-    shown: (value) =>
-      value === '' ? 'Not in this period' : reportDateMarkup(value),
+    shown: (value) => (value === '' ? 'None' : reportDateMarkup(value)),
   },
   {
     key: 'reruns',
@@ -412,10 +411,11 @@ export function sharedColumns(
 }
 
 /** The columns without the left out ones, their shares grown in proportion so that they add up to 100 again. */
-export function remainingColumns(left: ReadonlySet<string>) {
-  const kept = numberedRuleColumns.filter(
-    (column) => !left.has(column.key ?? ''),
-  )
+export function remainingColumns<Row extends DataTableRow>(
+  columns: readonly DataTableColumn<Row>[],
+  left: ReadonlySet<string>,
+) {
+  const kept = columns.filter((column) => !left.has(column.key ?? ''))
   const total = kept.reduce((sum, column) => sum + column.share, 0)
   const shares = kept.map((column) => Math.floor((column.share * 100) / total))
   const rest = 100 - shares.reduce((sum, share) => sum + share, 0)
@@ -442,14 +442,14 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
     key: 'rule',
     label: 'Rule',
     part: 'rule-name',
-    share: 18,
+    share: 16,
     overflow: 'wrap',
     compare: (a, b) => a.name.localeCompare(b.name),
   },
   {
     key: 'kind',
     label: 'Kind',
-    share: 10,
+    share: 16,
     overflow: 'wrap',
     compare: (a, b) => (a.kind ?? '').localeCompare(b.kind ?? ''),
   },
@@ -457,14 +457,14 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
     key: 'owner',
     label: 'Owner',
     part: 'rule-owner',
-    share: 11,
+    share: 12,
     overflow: 'wrap',
     compare: (a, b) => (a.owner ?? '').localeCompare(b.owner ?? ''),
   },
   {
     key: 'sets',
     label: 'In Rule Sets',
-    share: 14,
+    share: 10,
     overflow: 'wrap',
     filterKey: 'set',
     compare: (a, b) => a.setNames.localeCompare(b.setNames),
@@ -472,7 +472,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
   {
     key: 'runs',
     label: 'Runs',
-    share: 8,
+    share: 7,
     holds: 'number',
     overflow: 'wrap',
     compare: byNumber((row) => row.numbers?.runs),
@@ -488,7 +488,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
   {
     key: 'could-not-run',
     label: 'Could not run',
-    share: 7,
+    share: 9,
     holds: 'number',
     overflow: 'wrap',
     compare: byNumber((row) => row.numbers?.couldNotRun),
@@ -496,7 +496,7 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
   {
     key: 'rate',
     label: 'Rate',
-    share: 6,
+    share: 5,
     holds: 'number',
     compare: byNumber((row) =>
       row.numbers ? row.numbers.failed / row.numbers.runs : undefined,
@@ -504,8 +504,8 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
   },
   {
     key: 'last-failed',
-    label: 'Last failed or could not run',
-    share: 12,
+    label: 'Last problem',
+    share: 11,
     overflow: 'wrap',
     holds: 'date',
     compare: (a, b) =>
@@ -522,16 +522,3 @@ export const numberedRuleColumns: DataTableColumn<NumberedRuleRow>[] = [
     compare: byNumber((row) => row.reruns),
   },
 ]
-
-/** The definition line under the rules table. */
-export const numbersDefinition = html`<p class="muted">The numbers count every
-  version of a rule at every checkpoint in the period. Failed counts the results
-  that failed; Could not run those that could not reach a verdict, apart from
-  them. Rate is Failed per run. Last failed or could not run is the newest day
-  with either. Local reruns counts the commits whose local runs
-  did not pass because of the rule.</p>`
-
-/** The definition line under the rules table of the preset Not registered. */
-export const unregisteredDefinition = html`<p class="muted">These identifiers
-  ran in the period, but no registration names them, so they have no page,
-  kind, owner or Rule Set.</p>`

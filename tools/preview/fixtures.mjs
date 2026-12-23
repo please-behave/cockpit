@@ -482,6 +482,7 @@ export const reviewTargets = {
   deploymentsByRepository:
     '/evidence?tab=deployments&group=repository&sort=deployed&dir=desc',
   rulesAdoption: '/rules?preview=rules-adoption&archived=',
+  rulesOrganizations: '/rules?preview=rules-organizations&mine=0',
   ruleFilters: `/rules?${new URLSearchParams({ q: 'review', kind: 'review' })}`,
   rulesArchived: `/rules?${new URLSearchParams({ archived: '' })}`,
   rulesOlderVersion: `/rules?${new URLSearchParams({ q: 'tabulator' })}`,

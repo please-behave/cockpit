@@ -820,6 +820,13 @@ const cases = [
     'Rule Sets with partial adoption, no check bindings, or archived status',
   ],
   [
+    'Rules (several organizations)',
+    reviewTargets.rulesOrganizations,
+    'pb-rules',
+    tableRows,
+    'Rule Sets that five organizations require, the first two by name and the others counted',
+  ],
+  [
     'Rules failing most, capped',
     '/rules?mine=0&preset=fail-most',
     'pb-rules',
@@ -845,7 +852,7 @@ const cases = [
     '/rules?mine=0&preset=unregistered',
     'pb-rules',
     tableRows,
-    'Identifiers that ran in the period without a registration, under their own preset and with its definition line',
+    'Identifiers that ran in the period without a registration, under their own preset',
   ],
   [
     'Rules answering no preset',

@@ -307,7 +307,7 @@ test('shows adoption first and each Rule Set member once, without local rules', 
       (dataTable) => dataTable.label,
     ),
   ).toEqual(['Rule Sets', 'Rules'])
-  expect(root.querySelector('details, button')).toBeNull()
+  expect(root.querySelector('details:not(#counting), button')).toBeNull()
   expect(await labels(root)).toEqual([baselineLabel, releaseLabel])
   const table = rulesTable(root)!
   const rows = await displayedRows(table)
@@ -373,7 +373,7 @@ test('counts distinct using and meeting repositories from the preview fixture', 
   const rows = await displayedRows(setsTable(root)!)
   expect(
     rows.map((row) =>
-      [...row.cells].slice(4, 6).map((cell) => Number(cell.textContent)),
+      [...row.cells].slice(3, 5).map((cell) => Number(cell.textContent)),
     ),
   ).toEqual(expected.map(({ using, meeting }) => [using, meeting]))
   expect(await labels(root)).toEqual(
@@ -713,9 +713,7 @@ test('states the registered rules and how they fared in the period, in every for
   ).toBe('1 rule in 1 Rule Set.')
   expect(
     verdict({ rules: five, sets: 2, period: 30, reads: ruleReads([], []) }),
-  ).toBe(
-    '5 rules in 2 Rule Sets. No rule ran in the last 30 days in this scope.',
-  )
+  ).toBe('5 rules in 2 Rule Sets, none ran in the last 30 days in this scope.')
   // A rule that failed at one checkpoint and passed at another counts as failed only,
   // and a result that could not run is no failure.
   expect(
@@ -731,9 +729,7 @@ test('states the registered rules and how they fared in the period, in every for
         ['b', 'c'],
       ),
     }),
-  ).toBe(
-    '5 rules in 2 Rule Sets. Of them, 1 failed at least once in the last 90 days, 1 never did, 1 could not run at least once.',
-  )
+  ).toBe('5 rules in 2 Rule Sets, 1 failed in the last 90 days.')
   // Identifiers without a registration, and archived rules, are not counted among the registered rules.
   expect(
     verdict({
@@ -749,9 +745,7 @@ test('states the registered rules and how they fared in the period, in every for
         ['y'],
       ),
     }),
-  ).toBe(
-    '5 rules in 2 Rule Sets. Of them, 1 failed at least once in the last 30 days, 0 never did, 0 could not run at least once. 2 identifiers ran without being registered.',
-  )
+  ).toBe('5 rules in 2 Rule Sets, 1 failed in the last 30 days.')
   expect(
     verdict({
       rules: five,
@@ -762,15 +756,17 @@ test('states the registered rules and how they fared in the period, in every for
         never: 1,
       }),
     }),
-  ).toBe(
-    '5 rules in 2 Rule Sets. Of them, 1 failed at least once in the last 400 days, 1 never did, 0 could not run at least once. These three numbers count only the rules the report names; it holds more.',
-  )
+  ).toBe('5 rules in 2 Rule Sets, at least 1 failed in the last 400 days.')
 })
 
 /** The rules page in the app, answered by the preview fixtures. */
-async function fixturePage(path: string) {
+async function fixturePage(path: string, summary = '') {
   const fetch = vi.fn(async (target: string) => {
-    const result = respond(target)!
+    const result = respond(
+      target.startsWith('/v1/policy-bindings/summary?')
+        ? `${target}${summary}`
+        : target,
+    )!
     return Response.json(result.body, { status: result.status })
   })
   vi.stubGlobal('fetch', fetch)
@@ -799,14 +795,14 @@ test('measures each Rule Set in the scope of one organization and keeps the scop
   )
   await vi.waitFor(() =>
     expect(root.querySelector('#verdict')?.textContent).toMatch(
-      /failed at least once/u,
+      /failed in the last/u,
     ),
   )
   const table = setsTable(root)!
   await vi.waitFor(async () =>
     expect(
       (await displayedRows(table)).every(
-        (row) => cellText(row.cells[2]!) !== 'Loading…',
+        (row) => cellText(row.cells[1]!) !== 'Loading…',
       ),
     ).toBe(true),
   )
@@ -816,14 +812,13 @@ test('measures each Rule Set in the scope of one organization and keeps the scop
     const set = sets.find((candidate) =>
       cellText(row.cells[0]!).startsWith(candidate.name),
     )!
-    expect(cellText(row.cells[1]!)).toBe(set.source.split('/')[1])
     const entries = body<RuleSetCompliance[]>(
       `/v1/rule-sets/compliance?${new URLSearchParams({ source: set.source, path: set.path, id: set.id })}`,
     ).filter((entry) => entry.repository.split('/')[1] === 'acme')
-    expect(Number(cellText(row.cells[4]!))).toBe(
+    expect(Number(cellText(row.cells[3]!))).toBe(
       new Set(entries.map((entry) => entry.repository)).size,
     )
-    expect(Number(cellText(row.cells[5]!))).toBe(
+    expect(Number(cellText(row.cells[4]!))).toBe(
       new Set(
         entries
           .filter((entry) => entry.complete)
@@ -839,27 +834,27 @@ test('measures each Rule Set in the scope of one organization and keeps the scop
       ),
     )
     if (requiring.length === 0) {
-      expect(cellText(row.cells[2]!)).toBe('Not required')
-      expect(cellText(row.cells[3]!)).toBe('Not required')
+      expect(cellText(row.cells[1]!)).toBe('Not required')
+      expect(cellText(row.cells[2]!)).toBe('')
     } else {
-      const policyLink = row.cells[3]!.querySelector('a')!
+      const policyLink = row.cells[2]!.querySelector('a')!
       expect(new URL(policyLink.href).pathname).toBe('/policies/acme')
       expect(new URL(policyLink.href).searchParams.get('org')).toBe('acme')
-      expect(cellText(row.cells[2]!)).toMatch(/^\d+ repositor/u)
+      expect(cellText(row.cells[1]!)).toMatch(/^\d+ repositor/u)
     }
-    const blocker = row.cells[6]!.querySelector('a')
+    const blocker = row.cells[5]!.querySelector('a')
     if (blocker) {
       expect(new URL(blocker.href).pathname).toBe('/rules/detail')
       expect(new URL(blocker.href).searchParams.get('org')).toBe('acme')
     }
   }
-  expect(rows.some((row) => cellText(row.cells[2]!) === 'Not required')).toBe(
+  expect(rows.some((row) => cellText(row.cells[1]!) === 'Not required')).toBe(
     true,
   )
-  expect(rows.some((row) => cellText(row.cells[2]!) !== 'Not required')).toBe(
+  expect(rows.some((row) => cellText(row.cells[1]!) !== 'Not required')).toBe(
     true,
   )
-  expect(rows.some((row) => row.cells[6]!.querySelector('a') !== null)).toBe(
+  expect(rows.some((row) => row.cells[5]!.querySelector('a') !== null)).toBe(
     true,
   )
   const reads = fetch.mock.calls.map(
@@ -875,12 +870,49 @@ test('measures each Rule Set in the scope of one organization and keeps the scop
       .filter((url) => url.pathname === '/v1/policy-bindings/summary')
       .map((url) => url.searchParams.get('owner')),
   ).toEqual(['acme'])
+  expect(
+    cellText(
+      root.querySelector('#shared-organization') as HTMLTableCellElement,
+    ),
+  ).toBe('Organization: please-behave for every Rule Set shown.')
   expect(root.querySelector('pb-breadcrumb')).toBeNull()
   expect(root.querySelector('.headline > pb-period-control')).not.toBeNull()
   expect(root.querySelector('pb-scope-switch')).not.toBeNull()
-  expect(root.textContent!.replace(/\s+/gu, ' ')).toContain(
-    'Used by counts the repositories',
+  const counting = root.querySelector<HTMLDetailsElement>('#counting')!
+  expect(counting.open).toBe(false)
+  expect(
+    [...counting.querySelectorAll('a')].map((link) => link.hash.slice(1)),
+  ).toEqual([
+    'used-by',
+    'met-by',
+    'failed',
+    'could-not-run',
+    'rate',
+    'last-problem',
+    'local-reruns',
+  ])
+})
+
+// @verifies REQ-0026.
+test('names the first organizations that require a Rule Set and links the page that names all', async () => {
+  const { root } = await fixturePage(
+    '/rules?mine=0',
+    '&preview=rules-organizations',
   )
+  const table = setsTable(root)!
+  await vi.waitFor(async () => {
+    const [row] = await displayedRows(table)
+    const links = [...row!.cells[2]!.querySelectorAll('a')]
+    expect(links).toHaveLength(3)
+    expect(cellText(row!.cells[2]!)).toBe(
+      'acme, an-organization-with-an-unreasonably-long-name-that-has-to-wrap and 3 more',
+    )
+    const more = new URL(links[2]!.href)
+    expect([more.pathname, more.hash]).toEqual([
+      '/rule-sets/detail',
+      '#required-by',
+    ])
+  })
 })
 
 // @verifies REQ-0018, REQ-0026.
@@ -888,7 +920,7 @@ test('orders the Rule Sets by Used by first and keeps a chosen order in the addr
   const { root } = await fixturePage('/rules?mine=0')
   const table = setsTable(root)!
   const used = async () =>
-    (await displayedRows(table)).map((row) => Number(cellText(row.cells[4]!)))
+    (await displayedRows(table)).map((row) => Number(cellText(row.cells[3]!)))
   const initial = await used()
   expect(initial).toEqual([...initial].sort((a, b) => b - a))
   const header = [...table.shadowRoot!.querySelectorAll('th button')].find(
@@ -901,7 +933,7 @@ test('orders the Rule Sets by Used by first and keeps a chosen order in the addr
   })
   await vi.waitFor(async () => {
     const met = (await displayedRows(table)).map((row) =>
-      Number(cellText(row.cells[5]!)),
+      Number(cellText(row.cells[4]!)),
     )
     expect(met).toEqual([...met].sort((a, b) => a - b))
   })
@@ -1025,7 +1057,7 @@ test('shows the numbers of each rule with failures apart from results that could
     [...neverFailed.cells].slice(5, 7).map((cell) => cellText(cell)),
   ).toEqual(['0', '0'])
   expect(cellText(rowOf(rows, 'Rule with a very long name').cells[4]!)).toBe(
-    'No run in this period',
+    'No run',
   )
 
   const bare = reads.effectiveness.failed.entries.find(
@@ -1034,18 +1066,9 @@ test('shows the numbers of each rule with failures apart from results that could
   expect(rowOf(rows, bare.rule.id)).toBeUndefined()
   const text = () => root.textContent!.replace(/\s+/gu, ' ')
   expect(text()).not.toContain('Not registered ran')
-  expect(text()).not.toContain('no registration names them')
-  const link = root.querySelector<HTMLAnchorElement>('#verdict a')!
-  const named = Number(link.textContent!.split(/\s/u)[0])
-  expect(link.textContent!.replaceAll('\u00a0', ' ')).toBe(
-    `${named} ${named === 1 ? 'identifier' : 'identifiers'} ran without being registered.`,
-  )
-  const counts = await presetCounts(root)
-  expect(counts['Not registered']!.count).toBe(named)
-  expect(new URL(link.href).search).toBe(
-    new URL(counts['Not registered']!.href, window.location.origin).search,
-  )
-  view.search = new URL(link.href).search
+  const { count: named, href } = (await presetCounts(root))['Not registered']!
+  expect(named).toBeGreaterThan(0)
+  view.search = new URL(href, window.location.origin).search
   await view.updateComplete
   const unregistered = await ruleRows(root)
   expect(unregistered).toHaveLength(named)
@@ -1055,9 +1078,6 @@ test('shows the numbers of each rule with failures apart from results that could
   )
   expect(row.querySelector('a')).toBeNull()
   expect(text()).not.toContain('Not registered ran')
-  expect(text()).toContain(
-    'These identifiers ran in the period, but no registration names them',
-  )
 })
 
 // @verifies REQ-0026, REQ-0018.
@@ -1157,22 +1177,14 @@ test('states how many rules a preset shows of how many the report holds when it 
   expect(cellText(root.querySelector('.limit') as HTMLTableCellElement)).toBe(
     `Shows ${rows.length} ${rows.length === 1 ? 'rule' : 'rules'}: the report names ${reads.effectiveness.failed.entries.length} of ${reads.effectiveness.failed.total} rule versions at a checkpoint that failed or could not run and returns at most 100.`,
   )
-  expect(
-    rows.some(
-      (row) =>
-        cellText(row.cells[4]!) === 'Not among the rules the report names',
-    ),
-  ).toBe(false)
+  expect(rows.some((row) => cellText(row.cells[4]!) === 'Not known')).toBe(
+    false,
+  )
   view.search = '?mine=0'
   await view.updateComplete
   const all = await ruleRows(root)
   expect(root.querySelector('.limit')).toBeNull()
-  expect(
-    all.some(
-      (row) =>
-        cellText(row.cells[4]!) === 'Not among the rules the report names',
-    ),
-  ).toBe(true)
+  expect(all.some((row) => cellText(row.cells[4]!) === 'Not known')).toBe(true)
 })
 
 // @verifies REQ-0026.
@@ -1207,7 +1219,7 @@ test('says when no rule answers a preset and when the reports behind the numbers
       (await displayedRows(rulesTable(failedRoot)!)).map((row) =>
         cellText(row.cells[4]!),
       ),
-    ).toEqual(setMembers.map(() => 'Unknown: the reports could not be read')),
+    ).toEqual(setMembers.map(() => 'Not known')),
   )
   expect(failedRoot.querySelector('#verdict')?.textContent).toContain(
     'How the rules fared in this period could not be read.',

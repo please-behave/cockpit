@@ -95,6 +95,7 @@ export const reviewTargets: {
   runDeciding: string
   runMissing: string
   rulesAdoption: string
+  rulesOrganizations: string
   ruleFilters: string
   rulesArchived: string
   rulesOlderVersion: string

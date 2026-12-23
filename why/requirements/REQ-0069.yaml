@@ -5,7 +5,8 @@ description: >-
   A page that uses terms of the vocabulary explains them once in a visible,
   muted line below its verdict and links the glossary entry of the first term
   with the word "Glossary". The repository page and the Overview
-  have no such line: they link a term to its glossary entry where the term first
+  have no such line, and neither do the Rules view and the pages that say how
+  they count in one closed disclosure: they link a term to its glossary entry where the term first
   appears, as "requirements" in the verdict of the repository page and each
   state on its card of the Overview (REQ-0019).
 rationale: >-

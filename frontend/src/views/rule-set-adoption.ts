@@ -11,14 +11,13 @@ import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { scoped } from '../scope'
 import type { OwnerPolicies } from './overview-blocks'
-import { policyRepository } from './policy-source'
+import { identityKey, type RuleReads, ruleNumbers } from './rule-numbers'
 import {
-  identityKey,
-  type RuleReads,
-  ruleNumbers,
-  unregisteredRules,
-} from './rule-numbers'
-import { assignmentListPath, policiesPath, rulePath } from './router'
+  assignmentListPath,
+  policiesPath,
+  rulePath,
+  ruleSetPath,
+} from './router'
 
 const sameIdentity = (left: RuleIdentity, right: RuleIdentity) =>
   left.source === right.source &&
@@ -178,14 +177,14 @@ export const ruleSetColumns: DataTableColumn<SetMeasures>[] = [
   {
     key: 'set',
     label: 'Rule Set',
-    share: 22,
+    share: 24,
     overflow: 'wrap',
     compare: (a, b) => a.set.name.localeCompare(b.set.name),
   },
   {
     key: 'organization',
     label: 'Organization',
-    share: 12,
+    share: 10,
     overflow: 'wrap',
     compare: (a, b) => a.organization.localeCompare(b.organization),
   },
@@ -199,23 +198,23 @@ export const ruleSetColumns: DataTableColumn<SetMeasures>[] = [
   {
     key: 'required-by',
     label: 'Required by',
-    share: 17,
+    share: 21,
     overflow: 'wrap',
     compare: (a, b) =>
-      (a.requirement?.policies.length ?? -1) -
-      (b.requirement?.policies.length ?? -1),
+      (a.requirement ? organizationsOf(a.requirement).length : -1) -
+      (b.requirement ? organizationsOf(b.requirement).length : -1),
   },
   {
     key: 'used-by',
     label: 'Used by',
-    share: 9,
+    share: 7,
     holds: 'number',
     compare: (a, b) => a.usedBy - b.usedBy,
   },
   {
     key: 'met-by',
     label: 'Met by',
-    share: 9,
+    share: 7,
     holds: 'number',
     compare: (a, b) => a.metBy - b.metBy,
   },
@@ -237,7 +236,7 @@ export const defaultSetOrder = {
 
 function requiredOfCell(requirement: Requirement | undefined, failed: boolean) {
   if (!requirement) {
-    return failed ? 'Unknown: the policies could not be read' : 'Loading…'
+    return failed ? 'Not known' : 'Loading…'
   }
   if (requirement.policies.length === 0) {
     return 'Not required'
@@ -260,20 +259,47 @@ function requiredOfCell(requirement: Requirement | undefined, failed: boolean) {
     : count
 }
 
-function requiredByCell(requirement: Requirement | undefined, failed: boolean) {
+/** The organizations that require a Rule Set, each once with how it is shown, by name. */
+function organizationsOf({ policies }: Requirement) {
+  const owners = new Map(
+    policies.map(({ owner }) => [`${owner.host}/${owner.owner}`, owner]),
+  )
+  const names = [...owners.values()].map(({ owner }) => owner)
+  return [...owners.values()]
+    .map((owner) => ({
+      owner,
+      label:
+        names.filter((name) => name === owner.owner).length > 1
+          ? `${owner.owner} on ${owner.host}`
+          : owner.owner,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+}
+
+/** With more organizations than this, the first ones are named and the others counted. */
+const namedOrganizations = 3
+
+/** The organizations by name; the Rule Set page names the policies and those left out here. */
+function requiredByCell({ requirement, set }: SetMeasures) {
   if (!requirement) {
-    return failed ? 'Unknown' : 'Loading…'
+    return ''
   }
-  if (requirement.policies.length === 0) {
-    return 'Not required'
-  }
-  const owners = new Set(requirement.policies.map(({ owner }) => owner.owner))
-  return html`${requirement.policies.map(
-    ({ owner, policy }, index) =>
-      html`${index > 0 ? ', ' : ''}<a data-route href=${scoped(policiesPath(owner, true))}>${policyRepository(
-        policy,
-      )}${owners.size > 1 ? ` for ${owner.owner}` : ''}</a>`,
-  )}`
+  const organizations = organizationsOf(requirement)
+  const named = organizations.slice(
+    0,
+    organizations.length > namedOrganizations
+      ? namedOrganizations - 1
+      : namedOrganizations,
+  )
+  const more = organizations.length - named.length
+  return html`${named.map(
+    ({ owner, label }, index) =>
+      html`${index > 0 ? ', ' : ''}<a data-route href=${scoped(policiesPath(owner, true))}>${label}</a>`,
+  )}${
+    more > 0
+      ? html` and <a data-route href=${scoped(`${ruleSetPath(set, set.version)}#required-by`)}>${counted(more, 'more')}</a>`
+      : ''
+  }`
 }
 
 function blockedCell(
@@ -285,7 +311,7 @@ function blockedCell(
     return 'Not used'
   }
   if (!blocker) {
-    return 'Nothing: every repository passes it in full'
+    return 'None'
   }
   const { member, repositories } = blocker
   const name =
@@ -307,17 +333,26 @@ export function setCells(
     setLink,
     measures.organization,
     requiredOfCell(measures.requirement, summariesFailed),
-    requiredByCell(measures.requirement, summariesFailed),
+    requiredByCell(measures),
     String(measures.usedBy),
     String(measures.metBy),
     blockedCell(measures, rules),
   ]
 }
 
-/** The definition line under the table. */
-export const adoptionDefinition = html`<p class="muted">Used by counts the
-  repositories whose latest CI run reported the Rule Set; Met by those of them in
-  which every rule of it passed in full.</p>`
+/** The organization every shown Rule Set has in common, which then needs no column. */
+export function sharedOrganization(
+  rows: readonly SetMeasures[],
+  orderKey: string,
+) {
+  const [first] = rows
+  return first &&
+    rows.length > 1 &&
+    orderKey !== 'organization' &&
+    rows.every(({ organization }) => organization === first.organization)
+    ? first.organization
+    : undefined
+}
 
 interface VerdictInput {
   /** Every registered rule, archived ones included. */
@@ -335,57 +370,25 @@ interface VerdictInput {
 const partial = (ranking: { total: number; entries: readonly unknown[] }) =>
   ranking.total > ranking.entries.length
 
-/**
- * The verdict of the page: what is registered and how the rules fared in the period. With `link`, the
- * sentence on identifiers that ran without a registration becomes what `link` makes of it.
- */
-export function rulesVerdict(input: VerdictInput): string
-export function rulesVerdict(
-  input: VerdictInput,
-  link: (sentence: string) => TemplateResult,
-): string | TemplateResult
-export function rulesVerdict(
-  { rules, sets, period, reads }: VerdictInput,
-  link?: (sentence: string) => TemplateResult,
-): string | TemplateResult {
+/** The verdict of the page: what is registered and how many rules failed in the period. */
+export function rulesVerdict({ rules, sets, period, reads }: VerdictInput) {
   const active = new Set(
     rules.filter((rule) => !rule.archived).map(identityKey),
   )
   if (active.size === 0) {
     return 'No rule is registered yet.'
   }
-  const registered = `${plural(active.size, 'rule', 'rules')} in ${plural(sets, 'Rule Set', 'Rule Sets')}.`
+  const registered = `${plural(active.size, 'rule', 'rules')} in ${plural(sets, 'Rule Set', 'Rule Sets')}`
   if (!reads) {
-    return registered
+    return `${registered}.`
   }
   const { failed, never_failed: neverFailed } = reads.effectiveness
+  const during = `in the last ${counted(period, 'days')}`
   if (failed.total === 0 && neverFailed.total === 0) {
-    return `${registered} No rule ran in the last ${counted(period, 'days')} in this scope.`
+    return `${registered}, none ran ${during} in this scope.`
   }
-  const unregistered = unregisteredRules(
-    reads,
-    new Set(rules.map(identityKey)),
+  const failing = [...ruleNumbers(reads)].filter(
+    ([key, entry]) => active.has(key) && entry.failed > 0,
   ).length
-  const numbers = [...ruleNumbers(reads)]
-    .filter(([key]) => active.has(key))
-    .map(([, entry]) => entry)
-  const count = (test: (entry: (typeof numbers)[number]) => boolean) =>
-    numbers.filter(test).length
-  const failing = count((entry) => entry.failed > 0)
-  const passing = count(
-    (entry) => entry.failed === 0 && entry.couldNotRun === 0,
-  )
-  const erring = count((entry) => entry.couldNotRun > 0)
-  const incomplete =
-    partial(failed) || partial(neverFailed) || partial(reads.errors.failed)
-  const fared = `${registered} Of them, ${counted(failing, 'failed')} at least once in the last ${counted(period, 'days')}, ${counted(passing, 'never did')}, ${counted(erring, 'could not run')} at least once.${
-    incomplete
-      ? ' These three numbers count only the rules the report names; it holds more.'
-      : ''
-  }`
-  if (unregistered === 0) {
-    return fared
-  }
-  const sentence = `${plural(unregistered, 'identifier', 'identifiers')} ran without being registered.`
-  return link ? html`${fared} ${link(sentence)}` : `${fared} ${sentence}`
+  return `${registered}, ${partial(failed) ? 'at least ' : ''}${counted(failing, 'failed')} ${during}.`
 }

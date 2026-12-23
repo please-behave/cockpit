@@ -268,7 +268,8 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Local reruns',
     product: 'hook friction',
-    meaning: 'Further local runs for a commit after one that did not pass.',
+    meaning:
+      'Further local runs for a commit after one that did not pass. For a rule it is the number of commits whose local runs did not pass because of it.',
   },
   {
     term: 'Push record',
@@ -287,16 +288,32 @@ export const glossary: readonly GlossaryEntry[] = [
   },
   {
     term: 'Used by',
-    meaning: 'The repositories whose latest CI run uses a Rule Set.',
+    meaning:
+      'The repositories whose latest CI run uses a Rule Set, whatever its version.',
   },
   {
     term: 'Met by',
-    meaning: 'The repositories that meet the requirement of a Rule Set.',
+    meaning:
+      'The repositories that use a Rule Set and passed every rule of it in full in their latest CI run.',
   },
   {
     term: 'Blocked most by',
     meaning:
       'The member rule that keeps the most repositories from passing a Rule Set in full.',
+  },
+  {
+    term: 'Rate',
+    meaning:
+      'How often a rule failed per run: its failed results of a period divided by its runs, over all its versions and checkpoints.',
+  },
+  {
+    term: 'Last problem',
+    meaning: 'The newest day on which a rule failed or could not run.',
+  },
+  {
+    term: 'Not registered',
+    meaning:
+      'Identifiers that ran in the period, but that no registration names. They have no page, kind, owner or Rule Set.',
   },
   {
     term: 'As of',

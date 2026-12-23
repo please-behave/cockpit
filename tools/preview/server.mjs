@@ -119,10 +119,14 @@ function forwardsVariant(pathname, page, preview, isOverviewVariant) {
     ['/overview', '/local-checks'].includes(page) &&
     (reads || (overviewReports.has(pathname) && isOverviewVariant(preview)))
   const repositoryList = ['/repositories', '/policies'].includes(page) && reads
+  const policies =
+    page === '/rules' &&
+    preview === 'rules-organizations' &&
+    pathname === '/v1/policy-bindings/summary'
   const runs = page === '/evidence' && preview === 'overview-hosts' && reads
   return (
     Boolean(preview) &&
-    (overview || runs || (repositoryList && preview !== 'volume'))
+    (overview || runs || policies || (repositoryList && preview !== 'volume'))
   )
 }
 

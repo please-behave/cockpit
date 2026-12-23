@@ -32,6 +32,7 @@ files:
   - frontend/src/required.ts
   - frontend/src/tile-layout.ts
   - frontend/src/open-lists.ts
+  - frontend/src/components/counting-notes.ts
   - frontend/src/components/chart-element.ts
   - frontend/src/components/filter-state.ts
   - frontend/src/components/pb-badge.ts
