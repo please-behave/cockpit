@@ -100,6 +100,7 @@ import {
 } from './repository-sections'
 import type { SectionLink } from '../components/pb-section'
 import { repositoryPoliciesLink } from './policy-link'
+import { countLabel } from './report-format'
 import { localRuleColumns, localRuleRow } from './rule-columns'
 import {
   historyPageSize,
@@ -227,7 +228,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         gap: var(--space-4);
         margin-block-start: var(--space-4);
       }
-      section.blocks, .block, .top {
+      section.blocks, .block {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         align-items: start;
@@ -240,24 +241,32 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         outline-offset: var(--focus-offset);
       }
       pb-widget > :is(p, ul, h3) { margin: 0; }
+      .history-body, .history-body > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-content: start;
+        gap: var(--space-3);
+        min-inline-size: 0;
+      }
+      .history-body > div > :is(p, ul, section) { margin: 0; }
       @media (min-width: 64rem) {
         section.blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         section.blocks > :is(h2, p) { grid-column: 1 / -1; }
-        /* Rules of its own without a record give the Rule Sets the whole width. */
-        section.blocks:has(> #rules-of-its-own[data-empty]) > :is(#rule-sets-used, #rules-of-its-own) {
+        #requirements { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+        /* Without an announced requirement, Required now takes the whole width. */
+        #requirements:has(> #upcoming-heading > .muted) > pb-widget,
+        #requirements > pb-widget:only-of-type {
           grid-column: 1 / -1;
         }
-        /* Upcoming requirements and History share a row, though each belongs to its own section. */
-        .top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .top > #requirements {
-          grid-area: 1 / 1 / 3 / 3;
-          grid-template-columns: subgrid;
-          grid-template-rows: subgrid;
+        #delivery { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+        .history-body { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+        /* By checkpoint and the two rule blocks are stacked beside Latest runs. */
+        #checks {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+          grid-template-rows: repeat(3, auto) 1fr;
         }
-        .top > #requirements > * { grid-column: 1 / -1; }
-        .top > #requirements > #upcoming-heading { grid-column: 1; grid-row: 2; }
-        .top > #history { grid-area: 2 / 2; }
-        .top:not(:has(#upcoming-heading)) > #history { grid-column: 1 / -1; }
+        #checks > pb-widget { grid-column: 1; }
+        #checks > #latest-runs { grid-column: 2; grid-row: 1 / span 4; }
       }
       .headline {
         display: flex;
@@ -608,13 +617,11 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       return this.pastDay(data, data.day)
     }
     return html`${this.verdictPart(data)}<pb-section-nav .items=${sectionItems(data)}></pb-section-nav><div class="sections">
-      <div class="top">
         <section class="blocks" id="requirements" aria-labelledby="requirements-heading">
           <h2 id="requirements-heading" class="assistive" tabindex="-1">Requirements</h2>
           ${this.requirementBlocks(data)}
         </section>
-        ${this.historySection(data)}
-      </div>
+      ${this.historySection(data)}
       ${this.checksSection(data)}
       ${this.deliverySection(data)}
     </div>`
@@ -767,13 +774,11 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       return html`${dayVerdictSection(day)}${navigation}<div class="sections">${this.historySection(data)}</div>`
     }
     return html`${dayVerdictSection(day)}${navigation}<div class="sections">
-      <div class="top">
         <section class="blocks" id="requirements" aria-labelledby="requirements-heading">
           <h2 id="requirements-heading" class="assistive" tabindex="-1">Requirements</h2>
           <pb-widget heading="Requirements on that day" heading-level="3">${dayRequirements(data.repository, day)}</pb-widget>
         </section>
-        ${this.historySection(data)}
-      </div>
+      ${this.historySection(data)}
       <p id="today-only" class="muted">Checks and delivery are shown for today only.</p>
     </div>`
   }
@@ -786,29 +791,39 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   private historySection(data: RepositoryRecords) {
     const state = this.historyState
     const reads = state.kind === 'loaded' ? state.reads : undefined
+    const drawn = reads
+      ? historyTimeline(reads, this.on, data.policy.sets)
+      : undefined
     return html`<section class="block" id="history" aria-label="History">
       <pb-widget heading="History" .link=${{
         href: statementPath({ repository: data.repository }),
         label: 'Export for a period',
       }}>
-      <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
-      ${
-        state.kind === 'loading'
-          ? html`<p role="status">Loading the history…</p>`
-          : nothing
-      }${
-        state.kind === 'failed'
-          ? html`<pb-error-state heading="History unavailable"
-              message="Cockpit could not load the history of this repository." retryable
-              @retry=${this.retryHistory}></pb-error-state>`
-          : nothing
-      }${reads ? historyTimeline(reads, this.on, data.policy.sets) : nothing}
-      ${dayForm(
-        pastDays(reads?.compliance.recorded_since, todayUtc()),
-        this.on,
-        this.dayProblem,
-        this.showDay,
-      )}
+      <div class="history-body">
+        <div>
+          <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+          ${
+            state.kind === 'loading'
+              ? html`<p role="status">Loading the history…</p>`
+              : nothing
+          }${
+            state.kind === 'failed'
+              ? html`<pb-error-state heading="History unavailable"
+                  message="Cockpit could not load the history of this repository." retryable
+                  @retry=${this.retryHistory}></pb-error-state>`
+              : nothing
+          }${drawn?.timeline ?? nothing}
+        </div>
+        <div>
+          ${drawn?.beside ?? nothing}
+          ${dayForm(
+            pastDays(reads?.compliance.recorded_since, todayUtc()),
+            this.on,
+            this.dayProblem,
+            this.showDay,
+          )}
+        </div>
+      </div>
       ${this.monitoringHistory(data.history)}
       </pb-widget>
     </section>`
@@ -828,7 +843,11 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       <h3 id="monitoring-history-heading">Monitoring changes</h3>
       ${
         events.length > 0
-          ? html`${monitoringHistoryTable(events)}${
+          ? html`<details><summary>Show ${
+              more
+                ? `${events.length} or more changes`
+                : countLabel(events.length, 'change', 'changes')
+            }, newest first</summary>${monitoringHistoryTable(events)}${
               more && last
                 ? html`<p class="see-all"><button type="button" ?disabled=${this.paging}
                   @click=${() => this.loadOlder(last.id)}>Load older changes</button></p>`
@@ -837,7 +856,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
               this.pagingError
                 ? html`<p role="alert">Older changes could not be loaded. Try again.</p>`
                 : nothing
-            }`
+            }</details>`
           : html`<p class="muted">No monitoring changes have been recorded for this repository.</p>`
       }
     </section>`

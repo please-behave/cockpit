@@ -51,6 +51,7 @@ export type ColumnContent =
   | 'number'
   | 'status'
   | 'identifier'
+  | 'commit'
   | 'repository'
 
 const contentMinimumWidths: Record<ColumnContent, number> = {
@@ -58,6 +59,7 @@ const contentMinimumWidths: Record<ColumnContent, number> = {
   number: 64,
   status: 112,
   identifier: 88,
+  commit: 112,
   repository: 176,
 }
 

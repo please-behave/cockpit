@@ -369,16 +369,20 @@ export function historyTimeline(
   reads: HistoryReads,
   marked: string | undefined,
   sets: readonly RequiredSet[],
-): TemplateResult {
+): { timeline: TemplateResult; beside?: TemplateResult } {
   const since = reads.compliance.recorded_since ?? null
   if (since === null) {
-    return html`<p class="muted">Nothing is recorded for this repository yet.</p>`
+    return {
+      timeline: html`<p class="muted">Nothing is recorded for this repository yet.</p>`,
+    }
   }
   const drawnFrom = addDays(since, youngDays - 1)
   if (drawnFrom > reads.to) {
-    return html`<p>History starts ${reportDateMarkup(since)}. The timeline appears
+    return {
+      timeline: html`<p>History starts ${reportDateMarkup(since)}. The timeline appears
       from ${reportDateMarkup(drawnFrom)}; until then the current outcomes:</p>
-      ${currentOutcomes(reads)}`
+      ${currentOutcomes(reads)}`,
+    }
   }
   const start = [since, reads.from].toSorted().at(-1) ?? reads.from
   const state = stateRow(reads.compliance, reads.to)
@@ -390,7 +394,8 @@ export function historyTimeline(
     ...requirementRows(reads.violations),
     ...(monitoringDrawn ? [monitoring] : []),
   ]
-  return html`<pb-interval-timeline label-heading="Row" .heading=${'How did the state, the requirements and monitoring change?'}
+  return {
+    timeline: html`<pb-interval-timeline label-heading="Row" .heading=${'How did the state, the requirements and monitoring change?'}
       .start=${start} .end=${reads.to} .rows=${rows} .marked=${marked}
       .markers=${stages.map((stage) => stage.date)}></pb-interval-timeline>
     ${
@@ -407,7 +412,8 @@ export function historyTimeline(
                 html`${index > 0 ? ', ' : ''}${set.id} ${keepTogether(version)} on ${reportDateMarkup(date)}`,
             )}.</p>`
         : nothing
-    }
-    ${latestChanges(changesOf(reads, { state, monitoring }, stages, start))}
-    <p>History starts ${reportDateMarkup(since)}.</p>`
+    }`,
+    beside: html`${latestChanges(changesOf(reads, { state, monitoring }, stages, start))}
+    <p>History starts ${reportDateMarkup(since)}.</p>`,
+  }
 }

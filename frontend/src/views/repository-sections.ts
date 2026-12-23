@@ -29,7 +29,7 @@ const dayLength = 24 * 60 * 60_000
 
 const runColumns = [
   { label: 'Reported', share: 14 },
-  { label: 'Commit', share: 12, holds: 'identifier' },
+  { label: 'Commit', share: 12, holds: 'commit' },
   { label: 'Result', share: 10, holds: 'status' },
   { label: 'Checkpoint', share: 22, overflow: 'wrap' },
   { label: 'Reported by', share: 22 },
@@ -100,7 +100,7 @@ const pointColumns: DataTableColumn<PointRow>[] = [
   {
     label: 'Commit',
     share: 13,
-    holds: 'identifier',
+    holds: 'commit',
     compare: (a, b) =>
       (attestationCommit(a.summary) ?? '').localeCompare(
         attestationCommit(b.summary) ?? '',
@@ -108,6 +108,13 @@ const pointColumns: DataTableColumn<PointRow>[] = [
   },
   { label: 'Reported by', share: 21, compare: byText(5) },
 ]
+/** Without a variant the other columns take its share, as in the latest runs. */
+const unvariedPointColumns = pointColumns
+  .filter((column) => column.label !== 'Variant')
+  .map((column, index) => ({
+    ...column,
+    share: [20, 24, 15, 16, 25][index] ?? 0,
+  }))
 
 function runRow(summary: Summary) {
   return {
@@ -228,12 +235,26 @@ export function part(
 }
 
 export function checkpoints(points: PointSummary[]) {
-  return points.length > 0
-    ? html`<pb-data-table label="By checkpoint" hide-caption
-        name="repository-checkpoints"
-        .columns=${pointColumns} .groups=${pointGroups(points)}
-        row-header-column="0"></pb-data-table>`
-    : undefined
+  if (points.length === 0) {
+    return
+  }
+  const varied = points.some((point) => point.context !== undefined)
+  const groups = pointGroups(points)
+  return html`<pb-data-table label="By checkpoint" hide-caption
+      name="repository-checkpoints"
+      .columns=${varied ? pointColumns : unvariedPointColumns}
+      .groups=${
+        varied
+          ? groups
+          : groups.map((group) => ({
+              ...group,
+              rows: group.rows.map((row) => ({
+                ...row,
+                cells: row.cells.toSpliced(1, 1),
+              })),
+            }))
+      }
+      row-header-column="0"></pb-data-table>`
 }
 
 /** Without the variant the checkpoint and the reporter take its share. */

@@ -60,10 +60,12 @@ description: >-
   (REQ-0071). Every part of a section is a framed block with its own heading,
   and a link of a block stands in its heading row: Required now, Upcoming
   requirements, History, the four parts of Checks and the two of Delivery. On
-  a wide screen Required now takes the full width; Upcoming requirements and
-  History, By checkpoint and Latest runs, Rule Sets used and Rules of its own,
-  and Releases and Deployments stand side by side. Blocks side by side start
-  at the same height, and the shorter one does not stretch. On a narrow screen
+  a wide screen Upcoming requirements stands beside Required now, which takes
+  about two thirds and the full width without an announced requirement;
+  History takes the full width; By checkpoint, Rule Sets used and Rules of its
+  own are stacked beside Latest runs; Releases and Deployments stand side by
+  side. Blocks side by side start at the same height, and the shorter one does
+  not stretch. On a narrow screen
   the blocks form one column in reading order. A table caption that repeats its heading is
   visually hidden and keeps naming the table for assistive technology.
   REQ-0048 places the only link to the organization policies page of REQ-0046
@@ -95,7 +97,9 @@ description: >-
   reads it in every row. It has one row per reported variant, labeled "no
   variant" when none was reported, with the newest run of that checkpoint and
   variant in the columns Checkpoint, Variant,
-  Reported, Result, Commit and Reported by. When the newest run of a group is
+  Reported, Result, Commit and Reported by; the Variant column is left out
+  when no run of the table has a variant. A commit is never cut with an
+  ellipsis in any table of the page. When the newest run of a group is
   more than 30 days old, its row says "nothing for over 30 days, last
   reported" before that time. Runs without a commit, such as pre-commit runs,
   take part.
@@ -153,8 +157,7 @@ description: >-
   link to the list of all records: "No checkpoint has reported a run yet.",
   "No run reported yet.", "No Rule Set passed in full in the latest CI run.",
   "This repository has no rules of its own.", "No release reported yet." and
-  "Nothing deployed yet.". While Rules of its own is empty, Rule Sets used
-  takes the full width and the other block follows below it. The page uses the wide measure of the lists. Long
+  "Nothing deployed yet.".  The page uses the wide measure of the lists. Long
   names wrap within the available width or show their full value in a
   tooltip. All sections follow REQ-0004, REQ-0015 and REQ-0016. The run tables
   keep the time, commit and status on one line and follow REQ-0018 for

@@ -23,22 +23,25 @@ function releaseColumn(
 }
 
 const historyColumns: DataTableColumn<ReleaseRow>[] = [
-  releaseColumn('Version', 20, (a, b) =>
+  releaseColumn('Version', 16, (a, b) =>
     a.version.localeCompare(b.version, undefined, { numeric: true }),
   ),
-  releaseColumn('Commit', 16, (a, b) => a.commit.localeCompare(b.commit)),
+  {
+    ...releaseColumn('Commit', 21, (a, b) => a.commit.localeCompare(b.commit)),
+    holds: 'commit',
+  },
   releaseColumn(
     'Reported',
-    20,
+    21,
     (a, b) => Date.parse(a.received_at) - Date.parse(b.received_at),
   ),
-  releaseColumn('Evidence', 16, (a, b) =>
+  releaseColumn('Evidence', 22, (a, b) =>
     compareStatus(
       a.evidence?.overall ?? 'No evidence',
       b.evidence?.overall ?? 'No evidence',
     ),
   ),
-  releaseColumn('Completed Rule Sets', 28, (a, b) =>
+  releaseColumn('Rule Sets', 20, (a, b) =>
     compareRuleSets(
       a.evidence?.completed_rule_sets ?? [],
       b.evidence?.completed_rule_sets ?? [],

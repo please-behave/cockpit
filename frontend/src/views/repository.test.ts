@@ -72,7 +72,11 @@ function overviewGroups(table: DataTable) {
     runs: group.rows.map(
       (row) => (row as unknown as { summary: PointSummary }).summary,
     ),
-    contexts: group.rows.map((row) => row.cells[1]),
+    contexts: group.rows.map(
+      (row) =>
+        (row as unknown as { summary: PointSummary }).summary.context ??
+        'no variant',
+    ),
   }))
 }
 
@@ -202,13 +206,7 @@ test.each([repositoryPath(repository)])(
       [...table.shadowRoot!.querySelectorAll('thead button')].map((button) =>
         button.textContent?.trim(),
       ),
-    ).toEqual([
-      'Version',
-      'Commit',
-      'Reported',
-      'Evidence',
-      'Completed Rule Sets',
-    ])
+    ).toEqual(['Version', 'Commit', 'Reported', 'Evidence', 'Rule Sets'])
     expect(table.shadowRoot?.querySelector('[aria-sort]')).toBeNull()
     const rows = [...table.shadowRoot!.querySelectorAll('tbody tr')]
     const versions = rows.map((row) => row.querySelector('th a')!)
@@ -250,6 +248,14 @@ test.each([repositoryPath(repository)])(
       'point:pre-push',
       'point:check',
       'point:commit-msg',
+    ])
+    // No run of the default repository has a variant, so neither table has that column.
+    expect(overview!.columns.map((column) => column.label)).toEqual([
+      'Checkpoint',
+      'Reported',
+      'Result',
+      'Commit',
+      'Reported by',
     ])
     expect(history!.label).toBe('Latest runs')
     expect(history!.shadowRoot?.querySelectorAll('thead button')).toHaveLength(

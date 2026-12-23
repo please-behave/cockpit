@@ -3,7 +3,7 @@ name: History of a Repository
 area: operations
 description: >-
   The History section of the repository page (REQ-0033) follows the
-  requirements, beside Upcoming requirements on a wide screen, and
+  requirements, takes the full width, and
   answers since when a repository fails a requirement and whether it was ever
   fine. It starts with the period control of REQ-0072 and reads, through the
   cache of the cockpit, three reports of CON-0024 for this repository and the
@@ -50,14 +50,17 @@ description: >-
   ended ("Monitoring: Lenient", "Monitoring: Full"); an interval that began
   with the history is no change, and the Rule Set links its page. With more
   than five changes one line says that all changes are in the table under
-  the timeline; without a change one muted sentence says so. Under them
+  the timeline; without a change one muted sentence says so. On a wide screen the timeline with its
+  legend and table takes about two thirds of the width, and Latest changes,
+  "History starts" and "Show as of" stand beside it. Under the changes
   "History starts" and the first recorded day of `recorded_since`; without
   one the section says that nothing is recorded yet. A history of fewer than
   seven recorded days shows no timeline: it names its first day, the day the
   timeline appears and lists the current outcomes instead. A date field
   "Show as of" from the first recorded day to yesterday opens the repository
   as of that day (REQ-0071) and reports a day outside that range next to the
-  field. The part Monitoring changes of REQ-0042 closes the section.
+  field. The part Monitoring changes of REQ-0042 closes the section, its table folded
+  and closed, with the number of changes in its label.
 rationale: >-
   Governance owners see since when a repository fails and whether it was ever
   fine (P1-W11) on the page of the repository, without assembling three
