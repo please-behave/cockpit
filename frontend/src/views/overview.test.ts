@@ -236,7 +236,7 @@ test('reads the overview and the compliance report of the trend and shows the ve
     'not-checked',
     'pb-overview-trend',
     'changes',
-    'coming-up',
+    'pair',
     'local-checks',
     'organizations',
   ])

@@ -165,6 +165,8 @@ export interface RepositoryListFilter {
   /** The date of the next change of a repository's policy. */
   due?: string
   ready?: 'yes' | 'no'
+  /** A Rule Set the repository does not meet, as `setKey` writes it. */
+  unmet?: string
 }
 
 /**
@@ -231,7 +233,7 @@ export function repositoryListPath(
       params.append(key, value)
     }
   }
-  for (const key of ['due', 'ready'] as const) {
+  for (const key of ['due', 'ready', 'unmet'] as const) {
     const value = filter[key]
     if (value !== undefined) {
       params.set(key, value)

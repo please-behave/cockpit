@@ -30,7 +30,8 @@ description: >-
   recorded part. Ranked bars sort the items by value in descending order, with
   the label at the start of each bar, linked where the item has a page, and the
   number at its end, followed by its unit on the same line where the quantity
-  has one, in one palette token unless a bar carries an outcome; they may draw
+  has one, in one palette token unless a bar carries an outcome; the number may link
+  what it counts and a muted line may stand below a bar; they may draw
   only the first items up to a limit, while their table holds every item. An
   interval timeline gives each object a row and each interval a segment on a
   shared day axis, in the token of its state; an open interval reaches the end

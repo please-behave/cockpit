@@ -620,6 +620,26 @@ export const dashboardOverviews = {
       ...comingUpRepositories,
     ].sort((left, right) => compare(left.repository, right.repository)),
   },
+  // Beside the fresh acme, one organization whose synchronization is stale and one never synchronized.
+  'overview-stale': {
+    heartbeat: {
+      completed_at: new Date(now - 9 * 86_400_000).toISOString(),
+      stale: true,
+    },
+    repositories: [
+      ...repositoryOverview.repositories,
+      ...['behind', 'silent'].map((owner, index) => ({
+        ...repositoryEntry(
+          [`github.com/${owner}/service`, 'unknown', 'PASS'],
+          repositoryFixtures.length + 320 + index,
+        ),
+        heartbeat_completed_at:
+          owner === 'behind'
+            ? new Date(now - 9 * 86_400_000).toISOString()
+            : null,
+      })),
+    ],
+  },
   // No repository of this scope was ever set up: two without any record and one with a local run.
   'overview-never': {
     heartbeat: { completed_at: oldestSync, stale: false },

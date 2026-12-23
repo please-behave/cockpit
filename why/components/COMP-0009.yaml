@@ -44,6 +44,8 @@ files:
   - frontend/src/views/overview-trend.ts
   - frontend/src/views/overview-blocks.ts
   - frontend/src/views/overview-changes.ts
+  - frontend/src/views/overview-sync.ts
+  - frontend/src/views/overview-unmet.ts
 depends_on:
   - COMP-0005
   - COMP-0006

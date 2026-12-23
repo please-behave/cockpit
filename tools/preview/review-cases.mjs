@@ -233,6 +233,13 @@ const cases = [
     'A failed trend read: the error state inside the trend block, the rest of the overview usable',
   ],
   [
+    'Overview (stale organizations)',
+    '/overview?mine=0&preview=overview-stale',
+    'pb-overview',
+    '.verdict, .sync-stale, pb-ranked-bars',
+    'One organization with a stale synchronization and one never synchronized named in the notice, beside Most often not met',
+  ],
+  [
     'Overview (never set up)',
     '/overview?mine=0&preview=overview-never',
     'pb-overview',

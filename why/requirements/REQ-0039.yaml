@@ -83,7 +83,9 @@ description: >-
   the choice. Within one organization the list then holds exactly the members
   of the class that are not archived; the Classes block of REQ-0019 links it.
   Below the table a link "Local checks" opens the page of
-  REQ-0074 with the scope of the list. The due filter names the date of a repository's
+  REQ-0074 with the scope of the list. The unmet filter, with the identity of a Rule Set, keeps the repositories
+  that do not meet it today, a waived one left out, and combines with the other
+  filters; Most often not met of REQ-0019 links it (P1-W05). The due filter names the date of a repository's
   next policy change (policy_next of CON-0014) and the ready filter, Ready
   (yes) or Not ready (no), whether the repository is ready for it: it is when
   the outcome of that change is met or waived. Both apply in the browser to

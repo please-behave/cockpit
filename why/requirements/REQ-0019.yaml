@@ -147,6 +147,16 @@ description: >-
   fix. Every repository is checked.", and Coming up stands below it beside the
   trend, before What changed.
 
+  Beside Coming up at wide widths and after it at narrow ones, the block
+  "Most often not met" counts, over the repositories of the scope that are
+  neither archived nor ignored, how many do not meet each required Rule Set
+  today, waived ones left out. Ranked bars of REQ-0051 show at most five,
+  most repositories first, then by name, each Rule Set linked to its page and
+  its number to the repository list of exactly these repositories
+  (REQ-0039), with the outcomes and their counts below the bar, such as "4
+  Version too old · 2 Not adopted"; the folded table holds all Rule Sets.
+  When everything is met, the block is left out.
+
   Coming up follows What changed. Date, event and readiness are aligned
   columns, the share bar above its two numbers. It lists the dates from today through the 90th day after
   it (UTC days) on which the next policy change (policy_next of CON-0014) of at
@@ -268,7 +278,8 @@ rationale: >-
   worse, overall and per unit (P1-W06), for several organizations at once
   (P1-W56). Choosing the earlier day answers what is new since yesterday or
   since last month (P1-W03, P2-W03), and the states of new repositories
-  whether they started in order (P1-W08).
+  whether they started in order (P1-W08). The most often unmet requirement shows which one causes most of
+  the open work (P1-W05).
 decisions:
   - DEC-0001
   - DEC-0002

@@ -32,6 +32,9 @@ import {
   organizationsSection,
   verdictChange,
 } from './overview-blocks'
+import { unmetItems } from './overview-unmet'
+import { staleOrganizations } from './overview-sync'
+import { unmetSetKeys } from '../unmet-sets'
 import { OverviewView } from './overview'
 import type { TrendRead } from './overview-trend'
 import { repositoryListPath, routeFor } from './router'
@@ -1043,4 +1046,53 @@ test('fails each block on its own', async () => {
     ).not.toBeNull(),
   )
   expect(section(view, 'changes')!.querySelector('pb-error-state')).toBeNull()
+})
+
+// @verifies REQ-0019, REQ-0039.
+test('ranks the unmet Rule Sets and links each number to exactly those repositories', async () => {
+  const read = (
+    respond(fixtureTargets.repositoryOverview)!.body as RepositoryOverview
+  ).repositories.filter(
+    (entry) => !entry.archived && entry.monitoring !== 'ignored',
+  )
+  const items = unmetItems(read)
+  expect(items.length).toBeGreaterThan(1)
+  for (const item of items) {
+    const unmet = new URL(item.valueHref!, 'http://cockpit').searchParams.get(
+      'unmet',
+    )!
+    expect(
+      read.filter((entry) => unmetSetKeys(entry).includes(unmet)),
+    ).toHaveLength(item.value)
+    expect(item.note).toMatch(/^\d+ /u)
+    expect(item.href).toContain('/rule-sets/detail?')
+  }
+})
+
+// @verifies REQ-0020.
+test('names the stale organizations, those that never synchronized first', () => {
+  const [sample] = (
+    respond(fixtureTargets.repositoryOverview)!.body as RepositoryOverview
+  ).repositories
+  const member = (
+    organization: string,
+    state: 'unknown' | 'current',
+    completed: string | null,
+  ) => ({
+    ...sample!,
+    repository: `github.com/${organization}/a`,
+    archived: false,
+    state,
+    heartbeat_completed_at: completed,
+  })
+  const entries = [
+    member('fresh', 'current', '2026-12-20T00:00:00Z'),
+    member('old', 'unknown', '2026-12-01T00:00:00Z'),
+    member('never', 'unknown', null),
+    member('no-commit', 'unknown', '2026-12-21T00:00:00Z'),
+  ]
+  expect(staleOrganizations(entries, entries)).toEqual([
+    { organization: 'never', completed: undefined },
+    { organization: 'old', completed: '2026-12-01T00:00:00Z' },
+  ])
 })

@@ -1,4 +1,4 @@
-import { css, html, svg } from 'lit'
+import { css, html, nothing, svg } from 'lit'
 import { formatValue, rankItems, valueScale, type RankedItem } from '../charts'
 import type { DataTableColumn, DataTableRow } from './pb-data-table'
 import { ChartElement, characterWidth, rootFontSize } from './chart-element'
@@ -69,16 +69,22 @@ export class RankedBars extends ChartElement {
     ])
     const labelHeight = rem * 1.25
     const barHeight = rem * 0.75
-    const rowHeight = labelHeight + barHeight + rem * 0.5
+    const noteHeight = items.some((item) => item.note) ? rem * 1.25 : 0
+    const rowHeight = labelHeight + barHeight + noteHeight + rem * 0.5
     const height = rowHeight * items.length
     return html`<svg aria-hidden="true" width=${width} height=${height} viewBox="0 0 ${width} ${height}">
       ${items.map((item, index) => {
         const top = index * rowHeight
         const label = svg`<svg width=${width} height=${labelHeight} y=${top}><text class="label" y=${labelHeight * 0.75}>${item.label}</text></svg>`
+        const number = svg`<text class="label" x=${x(item.value) + rem * 0.25} y=${top + labelHeight + barHeight / 2} dy="0.35em">${this.barValue(item.value)}</text>`
+        const note = item.note
+          ? svg`<text y=${top + labelHeight + barHeight + noteHeight * 0.75}>${item.note}</text>`
+          : ''
         return svg`<g class="tone-${item.tone ?? 'neutral'}">
           ${item.href ? svg`<a href=${scoped(item.href)} tabindex="-1">${label}</a>` : label}
           <rect class="bar" x="0" y=${top + labelHeight} width=${x(item.value)} height=${barHeight}></rect>
-          <text class="label" x=${x(item.value) + rem * 0.25} y=${top + labelHeight + barHeight / 2} dy="0.35em">${this.barValue(item.value)}</text>
+          ${item.valueHref ? svg`<a href=${scoped(item.valueHref)} tabindex="-1">${number}</a>` : number}
+          ${note}
         </g>`
       })}
     </svg>`
@@ -92,10 +98,14 @@ export class RankedBars extends ChartElement {
     const rows: DataTableRow[] = rankItems(this.items).map((item) => ({
       key: item.key,
       cells: [
-        item.href
-          ? html`<a data-route href=${scoped(item.href)}>${item.label}</a>`
-          : item.label,
-        formatValue(item.value),
+        html`${
+          item.href
+            ? html`<a data-route href=${scoped(item.href)}>${item.label}</a>`
+            : item.label
+        }${item.note ? html` <span class="muted">${item.note}</span>` : nothing}`,
+        item.valueHref
+          ? html`<a data-route href=${scoped(item.valueHref)}>${formatValue(item.value)}</a>`
+          : formatValue(item.value),
       ],
     }))
     return this.dataTable(columns, rows)

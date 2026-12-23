@@ -24,6 +24,7 @@ import {
 } from '../repository-state'
 import { classValue, withoutScope } from '../scope'
 import { comingUp } from '../coming-up'
+import { unmetItems } from './overview-unmet'
 import { RepositoriesView } from './repositories'
 import type { ScopeSwitch } from '../components/pb-scope-switch'
 import { replacedListParameters, repositoryPath, Router } from './router'
@@ -885,4 +886,17 @@ test('opens the list of a class with exactly its members that are not archived',
   expect(
     scope.shadowRoot!.querySelectorAll<HTMLSelectElement>('select')[1]!.value,
   ).toBe(value)
+})
+
+// @verifies REQ-0039.
+test('keeps only the repositories that do not meet the Rule Set of the filter', async () => {
+  const [item] = unmetItems(
+    fullOverview().repositories.filter(
+      (entry) => !entry.archived && entry.monitoring !== 'ignored',
+    ),
+  )
+  const { names } = await mounted(
+    `${new URL(item!.valueHref!, 'http://cockpit').search}&mine=0`,
+  )
+  expect(names()).toHaveLength(item!.value)
 })

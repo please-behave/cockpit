@@ -98,6 +98,8 @@ import {
   readStateChanges,
   repositoryLink,
 } from './overview-changes'
+import { mostNotMet, unmetItems } from './overview-unmet'
+import { staleOrganizations, staleShown } from './overview-sync'
 import { soleOwnerPoliciesLink } from './policy-link'
 
 const toFixRows = 10
@@ -243,6 +245,9 @@ export class OverviewView extends CockpitView<OverviewData> {
           min-inline-size: 0;
           overflow-wrap: anywhere;
         }
+
+        .overview > .pair { margin-block-start: 0; }
+        .overview > .pair:empty { display: none; }
 
         .since {
           display: flex;
@@ -620,6 +625,32 @@ export class OverviewView extends CockpitView<OverviewData> {
       .history=${stateHistory(this.trendRead.state)}></pb-state-counts>`
   }
 
+  private syncStale(
+    heartbeat: RepositoryOverview['heartbeat'],
+    entries: readonly RepositoryOverviewEntry[],
+    all: readonly RepositoryOverviewEntry[],
+  ) {
+    const outdated = staleOrganizations(entries, all)
+    if (outdated.length === 0) {
+      return this.syncNotice(heartbeat)
+    }
+    const more = outdated.length - staleShown
+    return html`<div class="sync-stale">
+      <pb-icon name="warning"></pb-icon>
+      <strong>States may be outdated</strong>
+      <span class="meta">Repository list synced: ${outdated
+        .slice(0, staleShown)
+        .map(
+          ({ organization, completed }, index) =>
+            html`${index > 0 ? ', ' : ''}${organization} ${
+              completed
+                ? html`<pb-relative-time .value=${completed}></pb-relative-time>`
+                : 'never'
+            }`,
+        )}${more > 0 ? ` and ${counted(more, 'more')}` : ''} · stale</span>
+    </div>`
+  }
+
   private comingUp(entries: readonly RepositoryOverviewEntry[], now: Date) {
     const dates = comingUp(entries, now)
     const link =
@@ -691,7 +722,7 @@ export class OverviewView extends CockpitView<OverviewData> {
         <div class="notes">
           ${waivers.length > 0 ? html`<span class="hint">${waiverClause(waivers)}</span>` : nothing}
           ${verdictChange(this.trendRead.state)}
-          ${this.syncNotice(heartbeat)}
+          ${this.syncStale(heartbeat, inScopeEntries, repositories)}
           ${ignoredLine(ignored)}
         </div>
       </div>
@@ -707,7 +738,7 @@ export class OverviewView extends CockpitView<OverviewData> {
           @period-select=${this.choosePeriod} @trend-select=${this.chooseTrend}></pb-overview-trend>
       </div>
       ${changesSection(this.trendRead.state, this.trendRead.retry, this.changedRead.state, this.exemptionsRead.state, { days: this.changeDays, choose: this.chooseSince })}
-      ${clear ? nothing : upcoming}
+      <div class="pair">${clear ? nothing : upcoming}${mostNotMet(unmetItems(countedEntries))}</div>
       ${localChecksSection(
         selection && 'query' in selection ? selection.query : undefined,
         this.period,

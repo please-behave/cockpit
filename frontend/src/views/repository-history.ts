@@ -6,7 +6,6 @@ import {
   type PolicyOutcome,
   type RepositoryOverviewEntry,
   type RequiredSet,
-  type RuleIdentity,
   type ViolationReport,
 } from '../api/client'
 import { type ChartTone, type Interval, nextDay, utcDay } from '../charts'
@@ -16,6 +15,7 @@ import '../components/pb-period-control'
 import { reportDateMarkup } from '../components/pb-date'
 import { type PeriodDays, periodRange } from '../period'
 import { keepTogether } from '../line-breaks'
+import { setKey } from '../unmet-sets'
 import { compareText } from '../repository-health'
 import { repositoryStateLabels } from '../repository-state'
 import { latestChanges, type HistoryChange } from './repository-changes'
@@ -195,9 +195,6 @@ function stateRow(compliance: ComplianceReport, to: string): TimelineRow {
     })),
   }
 }
-
-const setKey = ({ source, path, id }: RuleIdentity) =>
-  JSON.stringify([source, path, id])
 
 /** One row per requirement with the intervals of each outcome. */
 function requirementRows(violations: ViolationReport): TimelineRow[] {

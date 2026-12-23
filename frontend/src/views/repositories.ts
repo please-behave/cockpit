@@ -69,6 +69,7 @@ import { outcomeLabels, policyLabel } from './policy-source'
 import { localChecksPath, parseAssignment, routePatterns } from './router'
 import { releasePath } from './evidence-address'
 import { ScopeClasses } from './scope-classes'
+import { parseSetKey, unmetSetKeys } from '../unmet-sets'
 
 interface RepositoryRow extends DataTableRow {
   entry: RepositoryOverviewEntry
@@ -79,6 +80,8 @@ interface RepositoryRow extends DataTableRow {
   /** The date of the next change of the policy, and whether the repository is ready for it. */
   due: string | undefined
   ready: 'yes' | 'no' | undefined
+  /** The required Rule Sets the repository does not meet, waived ones left out. */
+  unmet: readonly string[]
   /** The reason cell while the list is filtered to a date of a next change. */
   upcoming: string | TemplateResult
   monitoring: RepositoryOverviewEntry['monitoring']
@@ -253,6 +256,8 @@ function labelOf<Labels extends Record<string, string>>(labels: Labels) {
 
 const readyLabels = { yes: 'Ready', no: 'Not ready' }
 
+const setName = (value: string) => parseSetKey(value)?.id ?? value
+
 const filterFields: FilterField[] = [
   {
     key: 's',
@@ -277,6 +282,7 @@ const filterFields: FilterField[] = [
     max: 1,
     label: (value) => readyLabels[value as 'yes' | 'no'] ?? value,
   },
+  { key: 'unmet', label: setName },
   {
     key: 'assignment',
     max: 1,
@@ -321,6 +327,7 @@ function filterRows(rows: RepositoryRow[], search: string) {
   const archived = filterValues(chips, 'archived')
   const due = filterValues(chips, 'due')
   const ready = filterValues(chips, 'ready')
+  const unmet = filterValues(chips, 'unmet')
   const terms = searchTerms(query)
   return rows.filter(
     (row) =>
@@ -330,6 +337,7 @@ function filterRows(rows: RepositoryRow[], search: string) {
       matchesFilter(archived, String(row.archived)) &&
       matchesFilter(due, row.due ?? '') &&
       matchesFilter(ready, row.ready ?? '') &&
+      (unmet.length === 0 || row.unmet.some((set) => unmet.includes(set))) &&
       terms.every((term) => row.key.toLowerCase().includes(term)),
   )
 }
@@ -486,6 +494,7 @@ function repositoryRow(
     sentence: state?.sentence ?? '',
     due: change?.date,
     ready: change && (change.ready ? 'yes' : 'no'),
+    unmet: unmetSetKeys(entry),
     upcoming: change
       ? html`${changeKind({ requirementStarts: !change.waiverEnds, waiverEnds: change.waiverEnds })} ${dateMarkup(change.date)}${changeOutcome(change)}`
       : '',

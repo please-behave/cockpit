@@ -46,7 +46,11 @@ description: >-
   pages. Repository rows are identified by repository key (the repository
   and platform from CON-0014). If a focused overview control disappears,
   return focus to the overview heading. A failed refresh keeps the data and
-  shows a notice.
+  shows a notice. The notice about stale data on the overview names the
+  organizations whose newest synchronization is stale, with its time or
+  "never" where none completed, at most three and "and N more"; it adds
+  nothing when all are fresh, so the viewer knows whose data are old
+  (P1-W04).
 rationale: >-
   A viewer who keeps the cockpit open sees its current state without
   pressing Refresh again and again, sees how old the data is, and chooses
