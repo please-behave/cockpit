@@ -56,6 +56,7 @@ class GlossaryView extends CockpitView {
         }
         .entries dd {
           margin-inline-start: 0;
+          max-inline-size: var(--measure-prose);
         }
         .entries dd p {
           margin-block: var(--space-1) 0;

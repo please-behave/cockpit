@@ -245,13 +245,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       pb-widget > :is(p, ul) { margin: 0; }
       .passed-sets { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
       .passed-sets > p { margin: 0; }
-      .history-controls {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: end;
-        justify-content: space-between;
-        gap: var(--space-3);
-      }
       .headline {
         display: flex;
         flex-wrap: wrap;
@@ -265,12 +258,11 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         gap: var(--space-3);
         min-inline-size: 0;
       }
-      .verdict > p { margin: 0; max-inline-size: none; }
+      .verdict > p { margin: 0; }
       .verdict > #monitoring-status:empty { display: none; }
       pb-section-nav { margin-block-start: var(--space-3); }
-      .as-of-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
       .see-all { margin: 0; }
-      form { display: grid; gap: var(--space-3); max-inline-size: var(--measure-prose); }
+      form:not(.as-of-form) { display: grid; gap: var(--space-3); max-inline-size: var(--measure-prose); }
       .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
       fieldset { display: grid; gap: var(--space-2); margin: 0; padding: 0; min-inline-size: 0; }
       .mode { display: flex; gap: var(--space-2); align-items: baseline; }

@@ -558,7 +558,10 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       label: 'Statement for a period',
       href: statementPath({ org: this.organization, mine: '0' }),
     }}>
-      <pb-period-control slot="metadata" .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+      <div class="history-controls">
+        <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+        ${this.dayForm(bindingsSince)}
+      </div>
       ${blockBody(
         state,
         html`<pb-error-state heading="History unavailable"
@@ -573,7 +576,6 @@ export class PoliciesView extends CockpitView<PoliciesData> {
             { markers },
           ),
       )}
-      ${this.dayForm(bindingsSince)}
     </pb-widget>`
   }
 

@@ -114,7 +114,7 @@ export abstract class CockpitView<T = never> extends LitElement {
         font-weight: var(--weight-semibold);
       }
 
-      p, .plain-text { max-inline-size: var(--measure-prose); }
+      dd.plain-text, #counting p { max-inline-size: var(--measure-prose); }
 
       :focus-visible {
         outline: var(--focus-ring);

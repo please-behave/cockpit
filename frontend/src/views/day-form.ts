@@ -1,11 +1,18 @@
 import { css, html, nothing } from 'lit'
 
-/** The field that shows a page as of a past day, on every page that offers one. */
+/** The controls of a history, its period and the field that shows the page as of a past day. */
 export const dayFormStyles = css`
   @layer components {
-    .as-of-form { display: grid; gap: var(--space-3); max-inline-size: 20rem; }
+    .history-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .as-of-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
     .as-of-form .field { display: grid; gap: var(--space-1); }
-    .as-of-form .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+    .as-of-form p { order: 1; flex-basis: 100%; margin-block: 0; }
   }
 `
 
@@ -49,6 +56,6 @@ export function dayForm(
         aria-invalid=${problem ? 'true' : nothing}
         aria-describedby=${problem ? 'day-problem' : nothing}></label>
     ${problem ? html`<p id="day-problem" role="alert">${problem}</p>` : nothing}
-    <div class="actions"><button type="submit">Show</button></div>
+    <button type="submit">Show</button>
   </form>`
 }

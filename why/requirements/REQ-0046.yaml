@@ -83,8 +83,8 @@ description: >-
   organization, all of its repositories and the last 90 days.
 
   The parameter on, a calendar date before today in UTC, shows the page as of
-  the end of that day from CON-0035. Under History, after the chart on
-  today's page and alone in that section on the page as of a day, the date
+  the end of that day from CON-0035. Under History, beside the period control
+  on today's page and alone in that section on the page as of a day, the date
   field "Show as of" of the repository page (REQ-0070), with the same words,
   validation and look, offers the days from the owner's first recorded
   binding event (bindings_recorded_since of CON-0035) to yesterday and opens

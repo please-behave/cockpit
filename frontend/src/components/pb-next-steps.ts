@@ -44,7 +44,7 @@ export class NextSteps extends LitElement {
     css`
       @layer components {
         :host { display: block; min-inline-size: 0; overflow-wrap: anywhere; }
-        section { display: grid; gap: var(--space-2); max-inline-size: var(--measure-prose); }
+        section { display: grid; gap: var(--space-2); }
 
         h2, h3 {
           margin: 0;
