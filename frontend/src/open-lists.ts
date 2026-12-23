@@ -1,4 +1,5 @@
 import { html, nothing, type ReactiveControllerHost } from 'lit'
+import { counted } from './line-breaks'
 import { shownRows } from './tile-layout'
 
 /** The lists of a page that the reader opened in place; the others show their first rows. */
@@ -9,9 +10,13 @@ export class OpenLists {
     private readonly host: Pick<ReactiveControllerHost, 'requestUpdate'>,
   ) {}
 
+  isOpen(list: string) {
+    return this.opened.has(list)
+  }
+
   /** How many rows a list shows now. */
   rowsOf(list: string) {
-    return this.opened.has(list) ? Number.POSITIVE_INFINITY : shownRows
+    return this.isOpen(list) ? Number.POSITIVE_INFINITY : shownRows
   }
 
   private toggle(list: string) {
@@ -26,11 +31,28 @@ export class OpenLists {
    * there are where the list holds only some of them.
    */
   button(list: string, count: number, label: string, total = count) {
-    if (count <= shownRows) {
+    return this.jointButton(list, [{ count, label, total }])
+  }
+
+  /** One button for lists that open and close together under one name. */
+  jointButton(
+    list: string,
+    lists: readonly { count: number; label: string; total: number }[],
+  ) {
+    const longer = lists.filter(({ count }) => count > shownRows)
+    if (longer.length === 0) {
       return nothing
     }
-    const all = total > count ? `${count} of ${total}` : `All ${count}`
+    const text = this.isOpen(list)
+      ? `First ${shownRows} ${longer.map(({ label }) => label).join(' and ')}`
+      : longer
+          .map(({ count, label, total }) =>
+            total > count
+              ? `${count} of ${counted(total, label)}`
+              : `All ${counted(count, label)}`,
+          )
+          .join(' and ')
     return html`<p class="see-all"><button type="button" id=${`all-${list}`}
-      @click=${() => this.toggle(list)}>${this.opened.has(list) ? `First ${shownRows}` : all} ${label}</button></p>`
+      @click=${() => this.toggle(list)}>${text}</button></p>`
   }
 }

@@ -719,12 +719,15 @@ export class RulesView extends CockpitView<Registry> {
       addressedOrder(this.search ?? '', 'rule-sets', ruleSetColumns) ??
       defaultSetOrder
     const shared = sharedOrganization(measured, order.key)
+    const organizations = organizationsIn(data.overview)
+    const isOnlyOrganization =
+      organizations.length === 1 && organizations[0] === shared
     const left = new Set(shared === undefined ? [] : ['organization'])
     const kept = ruleSetColumns.map(({ key }) => !left.has(key ?? ''))
     return html`${
-      shared === undefined
+      shared === undefined || isOnlyOrganization
         ? nothing
-        : html`<p id="shared-organization">Organization: ${shared} for every Rule Set shown.</p>`
+        : html`<p id="shared-organization">All Rule Sets shown come from ${shared}.</p>`
     }
       ${summaries.kind === 'failed' ? html`<p>Which policies require them could not be read.</p>` : nothing}
       <pb-data-table label="Rule Sets" name="rule-sets" addressed-order

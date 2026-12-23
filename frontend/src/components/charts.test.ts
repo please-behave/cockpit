@@ -482,7 +482,7 @@ test('shows five items of a ranking and opens the others in place', async () => 
     '7\u00a0%',
   ])
   const button = root.querySelector('button')!
-  expect(button.textContent).toBe('6 of 9 repositories')
+  expect(button.textContent).toBe('6 of 9\u00a0repositories')
   button.click()
   await chart.updateComplete
   expect(await numbers()).toHaveLength(6)

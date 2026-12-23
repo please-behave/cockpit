@@ -559,16 +559,6 @@ export const dashboardOverviews = {
       shortRankingRepository.test(repository),
     ),
   },
-  // A few dates and Rule Sets, almost equally many and each on one line: Coming up and Most often not met share a row.
-  'overview-short-tiles': {
-    ...repositoryOverview,
-    repositories: repositoryOverview.repositories.filter(
-      ({ repository }) =>
-        !/\/(?:policy-(?:waived|waiver-(?:ready|soon|unrecorded)|lenient|no-evidence|outdated)|return-navigation)$/u.test(
-          repository,
-        ),
-    ),
-  },
   'dashboard-large': {
     ...repositoryOverview,
     repositories: [

@@ -576,7 +576,9 @@ test('groups the newest runs by checkpoint in lifecycle order with the age of ea
   await overview.updateComplete
   expect(overview.shadowRoot!.querySelectorAll('tbody tr')).toHaveLength(5)
   const all = root.querySelector<HTMLButtonElement>('#all-checkpoints')!
-  expect(all.textContent).toBe(`All ${entries.length} checkpoints and variants`)
+  expect(all.textContent).toBe(
+    `All ${entries.length}\u00a0checkpoints\u00a0and\u00a0variants`,
+  )
   all.click()
   await vi.waitFor(() =>
     expect(overview.shadowRoot!.querySelectorAll('tbody tr')).toHaveLength(

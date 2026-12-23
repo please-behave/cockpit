@@ -12,7 +12,7 @@ import { repositoryListPath, ruleSetPath } from './router'
 /** Every repository that is not ignored is in one of these states, so the list holds what was counted. */
 const listedStates = ['to-fix', 'not-checked', 'in-order'] as const
 
-export const unmetHeadings: RankingHeadings = {
+const unmetHeadings: RankingHeadings = {
   label: 'Rule Set',
   value: 'Repositories',
   note: 'Reason',
@@ -53,7 +53,7 @@ export function unmetItems(
 }
 
 export function mostNotMet(items: readonly RankedItem[]) {
-  return html`<pb-widget id="most-not-met" heading="Most often not met" fill>
+  return html`<pb-widget id="most-not-met" heading="Most often not met">
     <pb-ranked-bars heading="Which requirement do the most repositories not meet?" .items=${items}
       .headings=${unmetHeadings} noun="Rule Sets"></pb-ranked-bars>
   </pb-widget>`

@@ -132,8 +132,8 @@ test('says where the history starts once and only when that lies in the period',
   expect(text(section(view, 'reruns'))).not.toContain('History starts')
 })
 
-// @verifies REQ-0074.
-test('ranks the repositories by their share without local runs and the rules, saying how many there are', async () => {
+// @verifies REQ-0074, REQ-0083.
+test('ranks repositories and rules in one row and opens both with one control that says how many there are', async () => {
   const view = await mount('/local-checks?mine=0')
   const coverage = readOf<HookCoverageReport>('hook-coverage')
   const friction = readOf<HookFrictionReport>('hook-friction')
@@ -147,22 +147,34 @@ test('ranks the repositories by their share without local runs and the rules, sa
   expect(repositories.items).toHaveLength(
     Math.min(coverage.by_repository.entries.length, 25),
   )
-  expect(text(repositories.shadowRoot!.querySelector('button'))).toBe(
-    `25 of ${coverage.by_repository.total} repositories`,
-  )
   const rules = await ranking('failing-rules')
-  expect(text(rules.shadowRoot!.querySelector('button'))).toBe(
-    `25 of ${friction.rules.total} rules`,
+  const shownRows = (bars: RankedBars) =>
+    (
+      bars.shadowRoot!.querySelector('pb-data-table') as unknown as {
+        rows: unknown[]
+      }
+    ).rows.length
+  const row = () => view.shadowRoot!.querySelector('.tile-row')!
+  const control = () => view.shadowRoot!.querySelector('#all-rankings')!
+  expect([...row().children].map(({ id }) => id)).toEqual([
+    'unrun-repositories',
+    'failing-rules',
+  ])
+  expect(row().classList.contains('stacked')).toBe(false)
+  expect([shownRows(repositories), shownRows(rules)]).toEqual([5, 5])
+  expect(repositories.shadowRoot!.querySelector('button')).toBeNull()
+  expect(text(control())).toBe(
+    `25 of ${coverage.by_repository.total} repositories and 25 of ${friction.rules.total} rules`,
   )
+  ;(control() as HTMLButtonElement).click()
+  await view.updateComplete
+  await Promise.all([repositories.updateComplete, rules.updateComplete])
+  expect([shownRows(repositories), shownRows(rules)]).toEqual([25, 25])
+  expect(text(control())).toBe('First 5 repositories and rules')
 })
 
 // @verifies REQ-0074, REQ-0083.
-test('puts both rankings in one row only when they are short and nearly equally long', async () => {
-  const long = await mount('/local-checks?mine=0')
-  expect(section(long, 'unrun-repositories')).not.toBeNull()
-  expect(long.shadowRoot!.querySelector('.tile-row')).toBeNull()
-  document.body.replaceChildren()
-
+test('puts two short rankings in one row without a control', async () => {
   const preview = 'local-checks-short'
   vi.mocked(repositoryOverview).mockResolvedValue(
     respond(`${fixtureTargets.repositoryOverview}?preview=${preview}`)!
@@ -179,6 +191,7 @@ test('puts both rankings in one row only when they are short and nearly equally 
       ({ id }) => id,
     ),
   ).toEqual(['unrun-repositories', 'failing-rules'])
+  expect(short.shadowRoot!.querySelector('#all-rankings')).toBeNull()
 })
 
 // @verifies REQ-0074.

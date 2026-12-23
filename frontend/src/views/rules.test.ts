@@ -840,7 +840,7 @@ test('measures each Rule Set in the scope of one organization and keeps the scop
       const policyLink = row.cells[2]!.querySelector('a')!
       expect(new URL(policyLink.href).pathname).toBe('/policies/acme')
       expect(new URL(policyLink.href).searchParams.get('org')).toBe('acme')
-      expect(cellText(row.cells[1]!)).toMatch(/^\d+ repositor/u)
+      expect(cellText(row.cells[1]!)).toMatch(/^\d+$/u)
     }
     const blocker = row.cells[5]!.querySelector('a')
     if (blocker) {
@@ -874,7 +874,7 @@ test('measures each Rule Set in the scope of one organization and keeps the scop
     cellText(
       root.querySelector('#shared-organization') as HTMLTableCellElement,
     ),
-  ).toBe('Organization: please-behave for every Rule Set shown.')
+  ).toBe('All Rule Sets shown come from please-behave.')
   expect(root.querySelector('pb-breadcrumb')).toBeNull()
   expect(root.querySelector('.headline > pb-period-control')).not.toBeNull()
   expect(root.querySelector('pb-scope-switch')).not.toBeNull()

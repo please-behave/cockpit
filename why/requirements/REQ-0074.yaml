@@ -33,8 +33,10 @@ description: >-
   their host unless another host holds the same name, each linking this page for
   that repository, by the value "Commits without local runs" in "%". "Which
   rules most often did not pass before a push?" ranks the rules by the runs not
-  passed, each linking its rule page. Both show five rows and open the others
-  in place, and the button says how many of how many there are.
+  passed, each linking its rule page. Both show five rows. Side by side, one
+  button opens the others of both in place, "25 of 32 repositories and 25 of 133
+  rules"; below each other for want of fit, each has its own button. The buttons
+  say how many of how many there are.
 
   Local reruns lists per checkpoint the commits with runs, those with more
   than one run, the runs per commit and the share with repeats; a time series

@@ -7,6 +7,7 @@ import type {
   RuleIdentity,
   RuleSetCompliance,
 } from '../api/client'
+import { formatValue } from '../charts'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { scoped } from '../scope'
@@ -190,15 +191,15 @@ export const ruleSetColumns: DataTableColumn<SetMeasures>[] = [
   },
   {
     key: 'required-of',
-    label: 'Required of',
-    share: 11,
+    label: 'Required of repositories',
+    share: 14,
     overflow: 'wrap',
     compare: (a, b) => requiredOfNumber(a) - requiredOfNumber(b),
   },
   {
     key: 'required-by',
     label: 'Required by',
-    share: 21,
+    share: 19,
     overflow: 'wrap',
     compare: (a, b) =>
       (a.requirement ? organizationsOf(a.requirement).length : -1) -
@@ -221,7 +222,7 @@ export const ruleSetColumns: DataTableColumn<SetMeasures>[] = [
   {
     key: 'blocked-most-by',
     label: 'Blocked most by',
-    share: 20,
+    share: 19,
     overflow: 'wrap',
     compare: (a, b) =>
       (a.blocker?.repositories.size ?? 0) - (b.blocker?.repositories.size ?? 0),
@@ -241,11 +242,7 @@ function requiredOfCell(requirement: Requirement | undefined, failed: boolean) {
   if (requirement.policies.length === 0) {
     return 'Not required'
   }
-  const count = plural(
-    requirement.repositories ?? 0,
-    'repository',
-    'repositories',
-  )
+  const count = formatValue(requirement.repositories ?? 0)
   if (requirement.atLeast) {
     return `at least ${count}`
   }
@@ -340,7 +337,7 @@ export function setCells(
   ]
 }
 
-/** The organization every shown Rule Set has in common, which then needs no column. */
+/** The organization every shown Rule Set comes from, which then needs no column. */
 export function sharedOrganization(
   rows: readonly SetMeasures[],
   orderKey: string,

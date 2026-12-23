@@ -1,9 +1,14 @@
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import { formatValue, rankItems, type RankedItem } from '../charts'
 import { OpenLists } from '../open-lists'
 import { scoped } from '../scope'
 import { controlStyles } from '../styles/controls'
-import { fittedColumns, lineWidths, shownRows, type Tile } from '../tile-layout'
+import {
+  columnWidths,
+  fittedColumns,
+  shownRows,
+  type Tile,
+} from '../tile-layout'
 import type { DataTableColumn } from './pb-data-table'
 import './pb-data-table'
 import './pb-ranked-bar'
@@ -29,7 +34,7 @@ function rankingWidths(
   items: readonly RankedItem[],
   headings: RankingHeadings,
 ) {
-  return lineWidths(
+  return columnWidths(
     rankingColumns(headings),
     items.map((item) => [item.label, '', item.note ?? '']),
   )
@@ -43,15 +48,19 @@ export function rankingTile(
   items: readonly RankedItem[],
   headings: RankingHeadings,
 ): Tile | undefined {
-  return items.length === 0
-    ? undefined
-    : {
-        rows: Math.min(items.length, shownRows),
-        width: rankingWidths(items, headings).reduce(
-          (sum, width) => sum + width,
-        ),
-        opens: items.length > shownRows,
-      }
+  if (items.length === 0) {
+    return
+  }
+  const extent = (shown: readonly RankedItem[]) => ({
+    rows: shown.length,
+    width: rankingWidths(shown, headings).reduce((sum, width) => sum + width),
+  })
+  const ranked = rankItems(items)
+  return {
+    ...extent(ranked.slice(0, shownRows)),
+    opens: items.length > shownRows,
+    opened: extent(ranked),
+  }
 }
 
 /**
@@ -66,6 +75,7 @@ export class RankedBars extends LitElement {
     unit: { type: String },
     noun: { type: String },
     total: { type: Number },
+    open: { attribute: false },
   }
 
   static override styles = [
@@ -98,6 +108,9 @@ export class RankedBars extends LitElement {
   /** How many there are where `items` holds only the highest of them. */
   declare total: number | undefined
 
+  /** Whether all rows show, where a control outside opens the ranking; without it the ranking has its own. */
+  declare open: boolean | undefined
+
   private readonly lists = new OpenLists(this)
 
   constructor() {
@@ -128,19 +141,22 @@ export class RankedBars extends LitElement {
     const items = rankItems(this.items)
     const highest = items[0]?.value ?? 0
     const { headings } = this
+    const own = this.open === undefined
+    const rows = own ? this.lists.rowsOf('ranked') : shownRows
+    const shown = this.open ? items : items.slice(0, rows)
     return html`<pb-data-table .label=${this.heading} hide-caption row-header-column="0"
       .name=${`ranking:${Object.values(headings).join('|')}`}
       .columns=${fittedColumns(
         rankingColumns(headings),
-        rankingWidths(items, headings).map((width) =>
+        rankingWidths(shown, headings).map((width) =>
           Math.min(width, longestName),
         ),
       )}
-      .rows=${items.slice(0, this.lists.rowsOf('ranked')).map((item) => ({
+      .rows=${shown.map((item) => ({
         key: item.key,
         cells: this.cells(item, highest),
       }))}></pb-data-table>
-      ${this.lists.button('ranked', items.length, this.noun, this.total)}`
+      ${own ? this.lists.button('ranked', items.length, this.noun, this.total) : nothing}`
   }
 }
 

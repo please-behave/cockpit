@@ -29,6 +29,7 @@ import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
 import '../components/pb-scope-switch'
 import '../components/pb-time-series'
 import { KeyedRead, type ReadState } from '../keyed-read'
+import { OpenLists } from '../open-lists'
 import { TileArrangement, tileRow, tileStyles } from '../tile-layout'
 import { defaultPeriod, type PeriodDays, periodOf } from '../period'
 import {
@@ -39,6 +40,7 @@ import {
   scoped,
   watchScope,
 } from '../scope'
+import { controlStyles } from '../styles/controls'
 import { CockpitView } from './cockpit-view'
 import { classSelection, periodQuery, trendSelection } from './overview-trend'
 import { ScopeClasses } from './scope-classes'
@@ -134,6 +136,9 @@ const failingHeadings: RankingHeadings = {
   value: 'Runs not passed',
 }
 
+/** The name under which both rankings open together. */
+const bothRankings = 'rankings'
+
 const senderColumns: DataTableColumn[] = [
   { label: 'Reporter', share: 34, overflow: 'wrap' },
   { label: 'Agent', share: 30, overflow: 'wrap' },
@@ -182,6 +187,7 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
 
   static override styles = [
     CockpitView.styles as CSSResult,
+    controlStyles,
     tileStyles,
     css`
       @layer components {
@@ -193,6 +199,7 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
 
         p { margin-block: 0 var(--space-2); }
         .local-checks > p { margin-block: 0; }
+        .see-all { margin-block: var(--space-3) 0; }
       }
     `,
   ]
@@ -204,6 +211,7 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
   private unwatchScope?: () => void
   private overview: RepositoryOverview | undefined
   private readonly arrangement = new TileArrangement()
+  private readonly lists = new OpenLists(this)
   private readonly classes = new ScopeClasses(this)
   private readonly coverage = new KeyedRead<Reads<HookCoverageReport>>(this)
   private readonly friction = new KeyedRead<Reads<HookFrictionReport>>(this)
@@ -342,7 +350,7 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
     </pb-widget>`
   }
 
-  /** A ranking as a block of its own, whose table opens in place beyond its first rows. */
+  /** A ranking as a block of its own; without `open` its table opens in place beyond its first rows. */
   private rankingBlock(ranking: {
     id: string
     question: string
@@ -350,12 +358,13 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
     total: number
     noun: string
     headings: RankingHeadings
+    open: boolean | undefined
     unit?: string
   }) {
-    const { id, question, items, total, noun, headings, unit } = ranking
+    const { id, question, items, total, noun, headings, open, unit } = ranking
     return html`<pb-widget id=${id} heading=${question} fill>
       <pb-ranked-bars .heading=${question} .items=${items} .headings=${headings}
-        .unit=${unit ?? ''} .noun=${noun} .total=${total}></pb-ranked-bars>
+        .unit=${unit ?? ''} .noun=${noun} .total=${total} .open=${open}></pb-ranked-bars>
     </pb-widget>`
   }
 
@@ -389,45 +398,57 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
     if (repositories.length === 0 && rules.length === 0) {
       return nothing
     }
-    const unrun =
-      data && repositories.length > 0
-        ? this.rankingBlock({
-            id: 'unrun-repositories',
-            question:
-              'Which repositories had the highest share of commits without local runs?',
-            items: repositories,
-            total: data.total,
-            noun: 'repositories',
-            headings: unrunHeadings,
-            unit: '%',
-          })
-        : undefined
-    const failing =
-      friction.kind === 'loaded' && rules.length > 0
-        ? this.rankingBlock({
-            id: 'failing-rules',
-            question: 'Which rules most often did not pass before a push?',
-            items: rules,
-            total: friction.value.value.rules.total,
-            noun: 'rules',
-            headings: failingHeadings,
-          })
-        : undefined
     // Whether both fit side by side is decided once both reports are read.
     const settled = [coverage, friction].every(({ kind }) => kind === 'loaded')
-    const shared =
-      settled &&
-      this.arrangement.shareRow(
-        JSON.stringify([
-          this.search,
-          effectiveScope(this.overview?.repositories ?? []),
-        ]),
-        rankingTile(repositories, unrunHeadings),
-        rankingTile(rules, failingHeadings),
-      )
-    return shared && unrun && failing
-      ? tileRow(unrun, failing)
-      : html`${unrun ?? nothing}${failing ?? nothing}`
+    const open = this.lists.isOpen(bothRankings)
+    const arranged = settled
+      ? this.arrangement.shareLists(
+          JSON.stringify([
+            this.search,
+            effectiveScope(this.overview?.repositories ?? []),
+          ]),
+          rankingTile(repositories, unrunHeadings),
+          rankingTile(rules, failingHeadings),
+          open,
+        )
+      : 'apart'
+    const joint = arranged === 'apart' ? undefined : open
+    const repositoryTotal = data?.total ?? 0
+    const ruleTotal =
+      friction.kind === 'loaded' ? friction.value.value.rules.total : 0
+    const unrun = this.rankingBlock({
+      id: 'unrun-repositories',
+      question:
+        'Which repositories had the highest share of commits without local runs?',
+      items: repositories,
+      total: repositoryTotal,
+      noun: 'repositories',
+      headings: unrunHeadings,
+      open: joint,
+      unit: '%',
+    })
+    const failing = this.rankingBlock({
+      id: 'failing-rules',
+      question: 'Which rules most often did not pass before a push?',
+      items: rules,
+      total: ruleTotal,
+      noun: 'rules',
+      headings: failingHeadings,
+      open: joint,
+    })
+    return arranged === 'apart'
+      ? html`${repositories.length > 0 ? unrun : nothing}${rules.length > 0 ? failing : nothing}`
+      : html`<div id="rankings">
+          ${tileRow(unrun, failing, arranged === 'stacked')}
+          ${this.lists.jointButton(bothRankings, [
+            {
+              count: repositories.length,
+              label: 'repositories',
+              total: repositoryTotal,
+            },
+            { count: rules.length, label: 'rules', total: ruleTotal },
+          ])}
+        </div>`
   }
 
   private frictionSection(empty: ReturnType<typeof scopeEmptyState>) {

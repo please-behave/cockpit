@@ -18,58 +18,30 @@ const sortControl = 28
 export interface Tile {
   /** The rows of its table and every line beside it. */
   rows: number
-  /** The width in CSS pixels at which no cell is cut off. */
+  /** The width in CSS pixels at which no cell is cut off or wraps. */
   width: number
   /** Whether something in the tile opens in place, which would move its neighbour. */
   opens: boolean
+  /** The tile with its list opened, for a list that one control opens together with its neighbour. */
+  opened?: Pick<Tile, 'rows' | 'width'>
 }
 
 const textWidth = (text: string) => text.length * characterWidth + cellPadding
 
-function longestWord(text: string) {
-  return text
-    .split(/\s+/u)
-    .reduce((longest, word) => (word.length > longest.length ? word : longest))
-}
-
-/** The width a column needs for its texts; a wrapping one may use two lines. */
-function columnWidth(
-  column: DataTableColumn<never>,
-  texts: readonly string[],
-): number {
-  const header = textWidth(column.label) + (column.compare ? sortControl : 0)
-  const cells = texts.map((text) =>
-    column.overflow === 'wrap'
-      ? Math.max(
-          textWidth(longestWord(text)),
-          textWidth(text.slice(Math.floor(text.length / 2))),
-        )
-      : textWidth(text),
-  )
-  return Math.max(minimumWidthOf(column), header, ...cells)
-}
-
-/** The widths of the columns of a table from the texts of its rows. */
+/**
+ * The widths at which every text of a table stays on one line. A row that wraps in one of two tiles would
+ * leave a gap in the other, so a tile fits only at these widths.
+ */
 export function columnWidths<Row extends DataTableRow>(
   columns: readonly DataTableColumn<Row>[],
   rows: readonly (readonly string[])[],
 ): number[] {
   return columns.map((column, index) =>
-    columnWidth(
-      column,
-      rows.map((row) => row[index] ?? ''),
+    Math.max(
+      minimumWidthOf(column),
+      textWidth(column.label) + (column.compare ? sortControl : 0),
+      ...rows.map((row) => textWidth(row[index] ?? '')),
     ),
-  )
-}
-
-/** The widths at which every text stays on one line, so that tiles with equally many rows are equally high. */
-export function lineWidths<Row extends DataTableRow>(
-  columns: readonly DataTableColumn<Row>[],
-  rows: readonly (readonly string[])[],
-): number[] {
-  return columnWidths(
-    columns.map((column) => ({ ...column, overflow: 'truncate' as const })),
-    rows,
   )
 }
 
@@ -85,12 +57,12 @@ export function fittedColumns<Row extends DataTableRow>(
   }))
 }
 
-function fits(left: Tile, right: Tile) {
-  return (
-    Math.abs(left.rows - right.rows) <= 1 &&
-    [left, right].every(({ width, opens }) => !opens && width <= halfWidth)
-  )
-}
+type Extent = Pick<Tile, 'rows' | 'width'>
+
+const fits = (left: Extent, right: Extent) =>
+  Math.abs(left.rows - right.rows) <= 1 &&
+  left.width <= halfWidth &&
+  right.width <= halfWidth
 
 /**
  * Whether two tiles of a section share a row, decided once from the data the page opened with: a
@@ -100,11 +72,38 @@ function fits(left: Tile, right: Tile) {
 export class TileArrangement {
   private readonly decided = new Map<string, boolean>()
 
+  private once(key: string, decide: () => boolean) {
+    const shared = this.decided.get(key) ?? decide()
+    this.decided.set(key, shared)
+    return shared
+  }
+
   shareRow(key: string, left: Tile | undefined, right: Tile | undefined) {
     const both = left !== undefined && right !== undefined
-    const shared = this.decided.get(key) ?? (both && fits(left, right))
-    this.decided.set(key, shared)
+    const shared = this.once(
+      key,
+      () => both && !left.opens && !right.opens && fits(left, right),
+    )
     return shared && both && !left.opens && !right.opens
+  }
+
+  /**
+   * The arrangement of two lists that one control opens and closes together: `apart` where they do not fit
+   * beside each other, `stacked` where only the opened lists do not.
+   */
+  shareLists(
+    key: string,
+    left: Tile | undefined,
+    right: Tile | undefined,
+    open: boolean,
+  ): 'row' | 'stacked' | 'apart' {
+    const both = left !== undefined && right !== undefined
+    if (!(this.once(key, () => both && fits(left, right)) && both)) {
+      return 'apart'
+    }
+    return !open || fits(left.opened ?? left, right.opened ?? right)
+      ? 'row'
+      : 'stacked'
   }
 }
 
@@ -119,14 +118,21 @@ export const tileStyles = css`
     }
 
     @media (min-width: 90rem) {
-      .tile-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tile-row:not(.stacked) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   }
 `
 
-/** Two tiles in one row; both carry the attribute fill, so that the shorter one takes the height of the row. */
-export function tileRow(left: TemplateResult, right: TemplateResult) {
-  return html`<div class="tile-row">${left}${right}</div>`
+/**
+ * Two tiles in one row, or below each other while `stacked`; both carry the attribute fill, so that the
+ * shorter one takes the height of the row.
+ */
+export function tileRow(
+  left: TemplateResult,
+  right: TemplateResult,
+  stacked = false,
+) {
+  return html`<div class=${stacked ? 'tile-row stacked' : 'tile-row'}>${left}${right}</div>`
 }
 
 /** One line for the empty parts of a section, which get no tile of their own. */

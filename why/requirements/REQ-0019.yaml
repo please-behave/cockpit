@@ -21,8 +21,8 @@ description: >-
   derives the default scope from viewer_administers_owner and viewer_permission
   of the overview (REQ-0062). The blocks follow in the order
   given here, which is also the reading and focus order. At wide widths the
-  state cards sit side by side and every other block takes the full width, but
-  for Coming up and Most often not met, which share a row under REQ-0083.
+  state cards sit side by side and every other block takes the full width
+  (REQ-0083); the rows of Coming up would wrap at half the width.
   To fix, Not checked and Most often not met are left out when they have no
   entry, because the verdict and the cards already say so. Every block below the cards is a
   framed region with its heading, built from the shared widget of REQ-0015,

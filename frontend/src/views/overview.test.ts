@@ -765,26 +765,11 @@ test('shows five dates and opens all of them in place', async () => {
   const view = await mount()
   const button = () => section(view, 'coming-up').querySelector('button')!
   expect(await comingRows(view)).toHaveLength(5)
-  expect(text(button())).toBe('All 6 dates')
+  expect(text(button())).toBe('All 6\u00a0dates')
   button().click()
   await view.updateComplete
   expect(await comingRows(view)).toHaveLength(6)
   expect(text(button())).toBe('First 5 dates')
-})
-
-// @verifies REQ-0019, REQ-0083.
-test('puts Coming up and Most often not met in one row only while neither can open', async () => {
-  overview.mockResolvedValue(fixture('overview-short-tiles'))
-  const view = await mount()
-  expect(
-    [...root(view).querySelector('.tile-row')!.children].map(({ id }) => id),
-  ).toEqual(['coming-up', 'most-not-met'])
-  view.remove()
-
-  overview.mockResolvedValue(fixtures)
-  const apart = await mount()
-  expect(section(apart, 'coming-up').querySelector('button')).not.toBeNull()
-  expect(root(apart).querySelector('.tile-row')).toBeNull()
 })
 
 // @verifies REQ-0019.

@@ -18,13 +18,15 @@ description: >-
   period that no rule ran in it.
 
   The Rule Sets table comes first, with the columns Rule Set, Organization,
-  Required of, Required by, Used by, Met by and Blocked most by. Each set
+  Required of repositories, Required by, Used by, Met by and Blocked most by. Each set
   links to its detail as "Name · version". Organization is the owner in the
   set's source, with its host where two hosts hold that name; the ledger
-  states no owner of a set. Required of and Required by come from the policy
+  states no owner of a set. When every set shown comes from one organization,
+  the column is left out and the sentence "All Rule Sets shown come from acme."
+  replaces it, unless that is the only organization in scope. Required of repositories and Required by come from the policy
   summary (CON-0021) of every organization in scope: Required by links the
   policies page of each organization whose bound policy requires the set,
-  and Required of counts the repositories of the class covering every
+  and Required of repositories counts, as a number alone, the repositories of the class covering every
   repository when an assignment uses one, else of the largest assignment,
   as "at least N" when assignments may overlap; a single assignment links
   its repository list. A set no policy requires says "Not required" in both.

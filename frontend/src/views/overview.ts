@@ -57,9 +57,8 @@ import {
   stateHistory,
   verdictChange,
 } from './overview-blocks'
-import { rankingTile } from '../components/pb-ranked-bars'
 import { OpenLists } from '../open-lists'
-import { shownRows, TileArrangement, tileRow, tileStyles } from '../tile-layout'
+import { shownRows } from '../tile-layout'
 import { KeyedRead } from '../keyed-read'
 import './overview-trend'
 import { ScopeClasses } from './scope-classes'
@@ -84,8 +83,8 @@ import {
   readExemptions,
   readStateChanges,
 } from './overview-changes'
-import { mostNotMet, unmetHeadings, unmetItems } from './overview-unmet'
-import { upcomingDates, upcomingTile } from './overview-upcoming'
+import { mostNotMet, unmetItems } from './overview-unmet'
+import { upcomingDates } from './overview-upcoming'
 import { staleOrganizations, staleShown } from './overview-sync'
 import { soleOwnerPoliciesLink } from './policy-link'
 
@@ -130,7 +129,6 @@ function compareToFix(left: Judged, right: Judged) {
 export class OverviewView extends CockpitView<OverviewData> {
   static override styles = [
     CockpitView.styles as CSSResult,
-    tileStyles,
     repositoryReferenceStyles,
     css`
       @layer components {
@@ -271,7 +269,6 @@ export class OverviewView extends CockpitView<OverviewData> {
   private readonly localChecks = new KeyedRead<HookCoverageReport>(this)
   private readonly classes = new ScopeClasses(this)
   private readonly lists = new OpenLists(this)
-  private readonly arrangement = new TileArrangement()
   /** The class of the last read; another one reads the members again. */
   private readClass: string | undefined
 
@@ -519,27 +516,16 @@ export class OverviewView extends CockpitView<OverviewData> {
     </div>`
   }
 
-  /** Coming up and Most often not met, in one row where the arrangement of tiles allows it. */
-  private outlook(
-    entries: readonly RepositoryOverviewEntry[],
-    now: Date,
-    scope: ReturnType<typeof effectiveScope>,
-  ) {
+  /** Coming up and Most often not met. */
+  private outlook(entries: readonly RepositoryOverviewEntry[], now: Date) {
     const dates = comingUp(entries, now)
     const unmet = unmetItems(entries)
-    const shared = this.arrangement.shareRow(
-      JSON.stringify(scope),
-      upcomingTile(dates),
-      rankingTile(unmet, unmetHeadings),
-    )
-    const upcoming =
+    return html`${
       dates.length > 0
         ? upcomingDates(dates, this.lists)
         : html`<p id="coming-up" class="muted">No requirement starts and no waiver ends in the next ${counted(comingUpDays, 'days')}.</p>`
-    const ranking = unmet.length > 0 ? mostNotMet(unmet) : nothing
-    return shared && ranking !== nothing
-      ? tileRow(upcoming, ranking)
-      : html`${upcoming}${ranking}`
+    }
+    ${unmet.length > 0 ? mostNotMet(unmet) : nothing}`
   }
 
   protected override content(data?: OverviewData) {
@@ -605,7 +591,7 @@ export class OverviewView extends CockpitView<OverviewData> {
         .footer=${html`<a data-route class="export" href=${scoped(statementPath())}>Statement for a period</a>`}
         @period-select=${this.choosePeriod} @trend-select=${this.chooseTrend}></pb-overview-trend>
       ${changesSection(this.trendRead.state, this.trendRead.retry, this.changedRead.state, this.exemptionsRead.state, { days: this.changeDays, choose: this.chooseSince, open: this.lists })}
-      ${this.outlook(countedEntries, now, scope)}
+      ${this.outlook(countedEntries, now)}
       ${localChecksSection(
         selection && 'query' in selection ? selection.query : undefined,
         this.period,

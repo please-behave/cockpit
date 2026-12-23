@@ -8,8 +8,7 @@ import '../components/pb-widget'
 import { counted } from '../line-breaks'
 import type { OpenLists } from '../open-lists'
 import { scoped } from '../scope'
-import { fittedColumns, lineWidths, shownRows, type Tile } from '../tile-layout'
-import { repositoryLink, withoutHost } from './overview-changes'
+import { repositoryLink } from './overview-changes'
 import { repositoryListPath } from './router'
 
 const list = 'dates'
@@ -45,15 +44,12 @@ function change(day: ComingUpDate) {
   const more = rest(day.waivers, waiverRepositories)
   const kind = changeKind(day)
   if (shown.length === 0) {
-    return { text: kind, markup: html`${kind}` }
+    return kind
   }
-  return {
-    text: `${kind} for ${shown.map(({ repository, sets }) => `${withoutHost(repository)} (${sets.join(', ')})`).join(', ')}${more}`,
-    markup: html`${kind} for ${shown.map(
-      ({ repository, sets }, index) =>
-        html`${index > 0 ? ', ' : nothing}${repositoryLink(repository)} (${sets.join(', ')})`,
-    )}${more}`,
-  }
+  return html`${kind} for ${shown.map(
+    ({ repository, sets }, index) =>
+      html`${index > 0 ? ', ' : nothing}${repositoryLink(repository)} (${sets.join(', ')})`,
+  )}${more}`
 }
 
 /** A count of a date: a link to its repositories, or a muted zero. */
@@ -70,40 +66,21 @@ function row(day: ComingUpDate): DataTableRow {
     key: day.date,
     cells: [
       dateMarkup(day.date),
-      change(day).markup,
+      change(day),
       html`${readinessCount(day.date, 'no', day.notReady)}${sets ? html` <span class="muted">${sets}</span>` : nothing}`,
       html`<pb-share-bar tone="passed" .value=${day.ready} .total=${day.ready + day.notReady}>${readinessCount(day.date, 'yes', day.ready)}</pb-share-bar>`,
     ],
   }
 }
 
-const widthsOf = (dates: readonly ComingUpDate[]) =>
-  lineWidths(
-    columns,
-    dates.map((day) => [
-      '',
-      change(day).text,
-      `${day.notReady} ${missing(day)}`,
-      '',
-    ]),
-  )
-
-/** What the arrangement of tiles needs to know about the dates. */
-export function upcomingTile(dates: readonly ComingUpDate[]): Tile | undefined {
-  return dates.length === 0
-    ? undefined
-    : {
-        rows: Math.min(dates.length, shownRows),
-        width: widthsOf(dates).reduce((sum, width) => sum + width),
-        opens: dates.length > shownRows,
-      }
-}
-
-/** The next dates on which a requirement starts or a waiver ends; all others open in place. */
+/**
+ * The next dates on which a requirement starts or a waiver ends; all others open in place. The tile always
+ * takes the full width, because its rows name repositories and Rule Sets.
+ */
 export function upcomingDates(dates: readonly ComingUpDate[], open: OpenLists) {
-  return html`<pb-widget id="coming-up" heading="Coming up" fill>
+  return html`<pb-widget id="coming-up" heading="Coming up">
     <pb-data-table label="Coming up" hide-caption name="overview-upcoming" row-header-column="0"
-      .columns=${fittedColumns(columns, widthsOf(dates))}
+      .columns=${columns}
       .rows=${dates.slice(0, open.rowsOf(list)).map(row)}></pb-data-table>
     ${open.button(list, dates.length, 'dates')}
   </pb-widget>`

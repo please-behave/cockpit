@@ -38,23 +38,64 @@ test('gives a tile without its neighbour the full width, also after sharing', ()
   expect(arrangement.shareRow('section', small, undefined)).toBe(false)
 })
 
-test('measures the columns by their longest text, a wrapping one by two lines', () => {
+test('counts a row that would wrap at half the width as not fitting', () => {
   const columns = [
     { label: 'Name', share: 50 },
     { label: 'Text', share: 50, overflow: 'wrap' as const },
   ]
-  const words = 'one two three four five six seven eight nine ten'
-  const [plain, wrapping] = columnWidths(columns, [
-    [words, words],
-    ['short', 'short'],
-  ])
-  expect(wrapping).toBeLessThan(plain!)
-  const shares = fittedColumns(columns, [plain!, wrapping!]).map(
-    (column) => column.share,
-  )
-  expect(shares[0]! + shares[1]!).toBeCloseTo(100)
-  expect(shares[0]).toBeGreaterThan(shares[1]!)
+  const tileWith = (text: string): Tile => ({
+    ...small,
+    width: columnWidths(columns, [['short', text]]).reduce(
+      (sum, width) => sum + width,
+    ),
+  })
+  expect(share(small, tileWith('one line of text'))).toBe(true)
+  expect(share(small, tileWith('several words '.repeat(8)))).toBe(false)
 })
+
+test('gives the wider column the larger share', () => {
+  const columns = [
+    { label: 'Name', share: 50 },
+    { label: 'Text', share: 50 },
+  ]
+  const [first, second] = fittedColumns(columns, [300, 100])
+  expect([first!.share, second!.share]).toEqual([75, 25])
+})
+
+const list = (opened: number): Tile => ({
+  rows: 5,
+  width: 400,
+  opens: opened > 5,
+  opened: { rows: opened, width: 400 },
+})
+
+test.each([
+  ['closed lists of any length', list(25), list(9), false, 'row'],
+  ['opened lists of equal length', list(25), list(25), true, 'row'],
+  ['opened lists of unequal length', list(25), list(9), true, 'stacked'],
+  [
+    'an opened list whose rows wrap',
+    list(25),
+    { ...list(25), opened: { rows: 25, width: 900 } },
+    true,
+    'stacked',
+  ],
+  [
+    'closed lists that differ',
+    list(25),
+    { ...list(3), rows: 3 },
+    false,
+    'apart',
+  ],
+  ['an empty list', list(25), undefined, false, 'apart'],
+] as const)(
+  'arranges two lists under one control: %s',
+  (_case, left, right, open, arranged) => {
+    expect(new TileArrangement().shareLists('lists', left, right, open)).toBe(
+      arranged,
+    )
+  },
+)
 
 test('names the empty parts in one line', () => {
   expect(emptyParts(['releases'])).toBe('No releases reported.')

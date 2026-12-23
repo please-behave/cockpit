@@ -191,13 +191,6 @@ const cases = [
     'Coming up with more than five dates, a requirement and a waiver end on one date, the waivers of more than three repositories on another and the button that opens all dates in place',
   ],
   [
-    'Overview (two tiles in a row)',
-    '/overview?preview=overview-short-tiles&mine=0',
-    'pb-overview',
-    '.tile-row > pb-widget',
-    'Coming up and Most often not met with a few rows each, almost equally many and each on one line, in one row of equal height',
-  ],
-  [
     'Overview (several organizations)',
     '/overview?mine=0&preview=overview-hosts',
     'pb-overview',
@@ -293,7 +286,7 @@ const cases = [
     '/local-checks?preview=local-checks-short&mine=0',
     'pb-local-checks',
     '.tile-row pb-ranked-bars',
-    'Few repositories and rules, almost equally many and each on one line: both rankings share a row',
+    'Few repositories and rules, almost equally many and each on one line: both rankings share a row and have nothing to open',
   ],
   [
     'Local checks (one repository)',
