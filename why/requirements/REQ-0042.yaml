@@ -10,7 +10,8 @@ description: >-
   Evidence, Policy and Monitoring chips; the state it names is the state of
   the repository list (REQ-0039). The monitoring modes are called Full,
   Lenient and Ignored everywhere on the page, and the note of a mode is called
-  its reason. Under the verdict one line of facts states the monitoring:
+  its reason. At the end of the title row one line of facts states the
+  monitoring:
   "Monitoring: Full.", or Lenient or Ignored with its reason and who set it
   and when, with the time in the viewer's local time and the exact time on
   demand under DEC-0022; the page head states them nowhere else, also not in

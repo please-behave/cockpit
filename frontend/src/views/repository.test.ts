@@ -36,7 +36,8 @@ import type { RepositoryOverviewEntry, RequiredSet } from '../api/client'
 import { repositoryState, repositoryStateLabels } from '../repository-state'
 import { repositoryPath, ruleSetPath } from './router'
 import { parseClass } from '../scope'
-import { requirementsSection } from './repository-policy'
+import { requirementsBasis } from './repository-policy'
+import type { Widget } from '../components/pb-widget'
 import { LocalChecksView } from './local-checks'
 import { releasePath } from './evidence-address'
 import type { RepositoryView } from './repository'
@@ -71,7 +72,7 @@ function overviewGroups(table: DataTable) {
     runs: group.rows.map(
       (row) => (row as unknown as { summary: PointSummary }).summary,
     ),
-    contexts: group.rows.map((row) => row.cells[0]),
+    contexts: group.rows.map((row) => row.cells[1]),
   }))
 }
 
@@ -161,15 +162,29 @@ test.each([repositoryPath(repository)])(
     )
     expect(root.querySelector('section > h2')?.textContent).toBe('State')
     expect(
-      [...root.querySelectorAll('.sections > section')].map(
-        (section) => section.querySelector(':scope > h2')?.textContent,
-      ),
-    ).toEqual(['Requirements', 'Checks', 'Delivery', 'History'])
+      [
+        ...root.querySelectorAll(
+          '.sections section.blocks[id], .sections section.block[id]',
+        ),
+      ].map((section) => [
+        section.id,
+        section.getAttribute('aria-label') ??
+          section.querySelector(':scope > h2')?.textContent,
+      ]),
+    ).toEqual([
+      ['requirements', 'Requirements'],
+      ['history', 'History'],
+      ['checks', 'Checks'],
+      ['delivery', 'Delivery'],
+    ])
     expect(
-      [...root.querySelectorAll('#checks > .part, #delivery > .part')].map(
-        (part) => part.querySelector('h3')?.textContent,
+      [...root.querySelectorAll<Widget>('.sections pb-widget')].map(
+        (block) => block.heading,
       ),
     ).toEqual([
+      'Required now',
+      'Upcoming requirements',
+      'History',
       'By checkpoint',
       'Latest runs',
       'Rule Sets used',
@@ -238,7 +253,7 @@ test.each([repositoryPath(repository)])(
     ])
     expect(history!.label).toBe('Latest runs')
     expect(history!.shadowRoot?.querySelectorAll('thead button')).toHaveLength(
-      6,
+      5,
     )
     expect(history!.shadowRoot?.querySelector('[aria-sort]')).toBeNull()
     const filteredHistory =
@@ -249,13 +264,10 @@ test.each([repositoryPath(repository)])(
       expected.map((summary) => summary.id),
     )
     expect(all).toHaveLength(11)
-    const seeAll = root.querySelector<HTMLAnchorElement>(
-      '#latest-runs .see-all a',
-    )!
-    expect(seeAll.textContent).toBe('All runs of this repository')
-    expect(seeAll.getAttribute('href')).toBe(
-      '/evidence?period=400&repository=github.com%2Facme%2Freturn-navigation',
-    )
+    expect(root.querySelector<Widget>('#latest-runs')!.link).toEqual({
+      label: 'All runs',
+      href: '/evidence?period=400&repository=github.com%2Facme%2Freturn-navigation',
+    })
     expect(
       history!.shadowRoot
         ?.querySelector('tbody pb-relative-time')
@@ -406,24 +418,19 @@ const longHistory = 'github.com/acme/long-history'
 test('limits releases and deployments to ten rows with a link to each filtered list', async () => {
   const { root } = await open(repositoryPath(longHistory, true))
   const sections = ['releases', 'deployments'].map((name) => {
-    const section = root.querySelector(`#${name}`)!
+    const block = root.querySelector<Widget>(`#${name}`)!
     return {
-      table: section.querySelector<DataTable>('pb-data-table')!,
-      link: section.querySelector<HTMLAnchorElement>('p.see-all a')!,
-      after: section.lastElementChild,
+      table: block.querySelector<DataTable>('pb-data-table')!,
+      link: block.link!,
     }
   })
   const filter = `repository=${encodeURIComponent(longHistory)}`
-  for (const { table, link, after } of sections) {
+  for (const { table } of sections) {
     await table.updateComplete
     expect(table.shadowRoot!.querySelectorAll('tbody tr')).toHaveLength(10)
-    expect(after).toBe(link.parentElement)
-    expect(link.parentElement!.previousElementSibling).toBe(table)
   }
-  expect(
-    sections.map(({ link }) => [link.textContent, link.getAttribute('href')]),
-  ).toEqual([
-    ['All releases of this repository', `/evidence?tab=releases&${filter}`],
+  expect(sections.map(({ link }) => [link.label, link.href])).toEqual([
+    ['All releases', `/evidence?tab=releases&${filter}`],
     [
       'All deployments of this repository',
       `/evidence?tab=deployments&${filter}`,
@@ -558,27 +565,38 @@ test('groups the newest runs by checkpoint in lifecycle order with the age of ea
     'point:deploy',
     'none',
   ])
-  expect(groupHeadings(overview)).toEqual([
-    'pre-commit · last run',
-    'pre-push · last run',
-    'CI · last run',
-    'build · last run',
-    'deploy · nothing for over 30 days, last reported',
-    'No checkpoint · last run',
-  ])
-  expect(groups.flatMap((group) => group.runs).length).toBe(entries.length)
-  const lastRuns = [
-    ...overview.shadowRoot!.querySelectorAll<RelativeTime>(
-      'th[scope="rowgroup"] pb-relative-time',
+  expect(groupHeadings(overview)).toEqual([])
+  expect(overview.columns[0]!.label).toBe('Checkpoint')
+  // Every row names its checkpoint, shown in the first row of its group only.
+  expect(
+    [...overview.shadowRoot!.querySelectorAll('tbody')].map((body) =>
+      [...body.querySelectorAll('th')].map((cell) => [
+        cell.textContent?.trim(),
+        cell.querySelector('.repeated') === null,
+      ]),
     ),
-  ].map((time) => time.value)
-  expect(lastRuns).toEqual(
-    groups.map((group) =>
+  ).toEqual(
+    groups.map((group, index) =>
+      group.runs.map((_run, position) => [
+        ['pre-commit', 'pre-push', 'CI', 'build', 'deploy', 'No checkpoint'][
+          index
+        ],
+        position === 0,
+      ]),
+    ),
+  )
+  expect(
+    [...overview.shadowRoot!.querySelectorAll('tbody tr')]
+      .map((row) => row.textContent?.replace(/\s+/gu, ' ').trim())
+      .filter((text) => text?.includes('nothing for over 30 days')),
+  ).toEqual([expect.stringContaining('deploy')])
+  expect(groups.flatMap((group) => group.runs).length).toBe(entries.length)
+  const lastRuns = groups.map(
+    (group) =>
       group.runs
         .map((run) => run.received_at)
         .sort()
-        .at(-1),
-    ),
+        .at(-1)!,
   )
   const [preCommit] = groups[0]!.runs
   expect(preCommit!.commit).toBeUndefined()
@@ -609,7 +627,9 @@ test('groups the newest runs by checkpoint in lifecycle order with the age of ea
     ][3]!.querySelectorAll('pb-status-pill')
   overall.click()
   await overview.updateComplete
-  expect(groupHeadings(overview)[0]).toBe('pre-commit · last run')
+  expect(
+    overview.shadowRoot!.querySelector('tbody th')?.textContent?.trim(),
+  ).toBe('pre-commit')
   expect([...buildOrder()].map((pill) => (pill as StatusPill).status)).toEqual([
     'FAIL',
     'PASS',
@@ -671,7 +691,10 @@ test('shows the newest run without a checkpoint in its own group', async () => {
   const { root } = await open(repositoryPath('github.com/acme/gadget'))
   const overview = overviewTable(root)
   await overview.updateComplete
-  expect(groupHeadings(overview)).toEqual(['No checkpoint · last run'])
+  expect(groupHeadings(overview)).toEqual([])
+  expect(
+    overview.shadowRoot!.querySelector('tbody th')?.textContent?.trim(),
+  ).toBe('No checkpoint')
   expect(overviewGroups(overview)[0]!.contexts).toEqual(['no variant'])
 })
 
@@ -689,7 +712,7 @@ test.each([
   async (name, empty) => {
     const { root } = await open(repositoryPath(name, true))
     expect(root.querySelector('pb-empty-state')).toBeNull()
-    const lines = [...root.querySelectorAll('section > p.muted')].map(
+    const lines = [...root.querySelectorAll('pb-widget > p.muted')].map(
       (line) => line.textContent,
     )
     for (const text of empty) {
@@ -957,7 +980,12 @@ test.each([
     expect(collapse(root.querySelector('#verdict')!.textContent)).toBe(
       `Exempt: this repository is ignored and the Overview does not count it. Without the exemption it would be ${underFull}`,
     )
-    const head = root.querySelector('.verdict')!.cloneNode(true) as Element
+    // The monitoring line stands in the title row, the rest below it.
+    const head = document.createElement('div')
+    head.append(
+      root.querySelector('.headline')!.cloneNode(true),
+      root.querySelector('.verdict')!.cloneNode(true),
+    )
     head.querySelector('dialog')?.remove()
     for (const once of [
       entry.monitoring_note!,
@@ -1545,7 +1573,6 @@ test('lists the unmet requirements of Required now with a reason sentence, and c
     'Reason',
     'Open since',
     'Required since',
-    'Source',
   ])
   expect(table.columns.reduce((sum, { share }) => sum + share, 0)).toBe(100)
   const { sets } = policyOf(repository)
@@ -1559,13 +1586,7 @@ test('lists the unmet requirements of Required now with a reason sentence, and c
   )
   const metRows = await tableRows(policyTable(root, 'met-requirements')!)
   expect(metRows).toEqual([
-    [
-      'baseline',
-      'Met: uses 2.1',
-      collapsedDateIn(-15),
-      collapsedDateIn(-15),
-      `acme/governance · commit aaaaaaa registered ${registeredAgo}`,
-    ],
+    ['baseline', 'Met: uses 2.1', collapsedDateIn(-15), collapsedDateIn(-15)],
   ])
   expect(rows.length + metRows.length).toBe(inForce.length)
   expect(await verdictOf(root)).toMatch(
@@ -1596,13 +1617,38 @@ test('lists the unmet requirements of Required now with a reason sentence, and c
     collapsedDateIn(-106),
     collapsedDateIn(0),
   ])
-  const source = table.shadowRoot!.querySelector<Tooltip>(
-    'tbody tr:first-child td:last-child pb-tooltip',
-  )!
-  expect(source.description).toBe(
-    'github.com/acme/governance/policies/release checks/policy.toml on governance/main',
-  )
   expect(table.shadowRoot!.querySelector('img')).toBeNull()
+  // Every row comes from one policy state: the classification line names it once.
+  expect(root.querySelector('.classification')!.textContent).toContain(
+    'acme/governance',
+  )
+})
+
+// @verifies REQ-0048.
+test('names the source in each row once the requirements come from two policies', async () => {
+  const { root } = await open(repositoryPath('github.com/acme/policy-waived'))
+  const table = policyTable(root, 'required-now')!
+  await tableRows(table)
+  expect(table.columns.map(({ label }) => label).at(-1)).toBe('Source')
+  expect(table.columns.reduce((sum, { share }) => sum + share, 0)).toBeCloseTo(
+    100,
+  )
+  const cells = [
+    ...table.shadowRoot!.querySelectorAll('tbody tr td:last-child'),
+  ]
+  expect(
+    cells.map((cell) => cell.querySelector<CommitLink>('pb-commit-link')!.note),
+  ).toEqual(cells.map(() => expect.stringMatching(/^registered .*2026/u)))
+  expect(
+    new Set(
+      cells.map(
+        (cell) => cell.querySelector<CommitLink>('pb-commit-link')!.commit,
+      ),
+    ).size,
+  ).toBe(2)
+  expect(cells[0]!.querySelector<Tooltip>('pb-tooltip')!.description).toContain(
+    'policy.toml on ',
+  )
 })
 
 // @verifies REQ-0048.
@@ -1733,7 +1779,7 @@ function requirementsOf(
   )!
   const container = document.createElement('div')
   render(
-    requirementsSection({
+    requirementsBasis({
       repository,
       entry: { ...entry, ...change },
       policy: { sets: requiredSets(repository), latest_check: null },
@@ -1820,26 +1866,33 @@ test('lists the upcoming requirements with their readiness and its reason', asyn
   const none = await open(monitoringPath('policy-met'))
   expect(
     collapse(
-      none.root.querySelector('#upcoming-heading + p.muted')!.textContent,
+      none.root.querySelector('#upcoming-heading > p.muted')!.textContent,
     ),
   ).toBe('No requirement is announced for this repository.')
 })
 
+/** The links to a policies page in the heading rows of the blocks and in their content. */
 const policiesLinks = (root: ShadowRoot) => [
-  ...root.querySelectorAll<HTMLAnchorElement>('a[href^="/policies/"]'),
+  ...[...root.querySelectorAll<Widget>('pb-widget')].flatMap((block) =>
+    block.link?.href.startsWith('/policies/') ? [{ ...block.link, block }] : [],
+  ),
+  ...[...root.querySelectorAll<HTMLAnchorElement>('a[href^="/policies/"]')].map(
+    (link) => ({
+      label: collapse(link.textContent),
+      href: link.getAttribute('href')!,
+      block: link,
+    }),
+  ),
 ]
 
 // @verifies REQ-0046, REQ-0048.
 test('ends the Requirements section with the only link to the policies of an owner with a policy', async () => {
   const { root } = await open(repositoryPath(repository))
   const links = policiesLinks(root)
-  expect(links.map((link) => collapse(link.textContent))).toEqual([
-    'Policies of acme',
+  expect(links.map((link) => [link.label, link.href])).toEqual([
+    ['Policies of acme', '/policies/acme'],
   ])
-  expect(links[0]!.getAttribute('href')).toBe('/policies/acme')
-  expect(links[0]!.closest('#requirements')!.lastElementChild).toBe(
-    links[0]!.parentElement,
-  )
+  expect(links[0]!.block.closest('#requirements')).not.toBeNull()
 })
 
 // @verifies REQ-0046, REQ-0048.
@@ -1864,8 +1917,8 @@ test('links the policies page below the empty Requirements section for an admini
   )
   expect(
     policiesLinks(root).map((link) => [
-      collapse(link.textContent),
-      link.closest('#requirements'),
+      link.label,
+      link.block.closest('#requirements'),
     ]),
   ).toEqual([['Policies of unpolicied-admin', section]])
 })
@@ -1874,7 +1927,9 @@ test('links the policies page below the empty Requirements section for an admini
 test('places no policies link outside the sections', async () => {
   const { root } = await open(repositoryPath(repository))
   expect(
-    policiesLinks(root).every((link) => link.closest('.sections > *') !== null),
+    policiesLinks(root).every(
+      (link) => link.block.closest('.sections > *') !== null,
+    ),
   ).toBe(true)
 })
 
@@ -1990,7 +2045,10 @@ test('names checks and delivery in the words of the cockpit', async () => {
 })
 
 const localChecksLine = (root: ShadowRoot) =>
-  root.querySelector<HTMLElement>('#checks > #local-checks')
+  root.querySelector<HTMLElement>('#checks #local-checks')
+
+const localChecksLink = (root: ShadowRoot) =>
+  root.querySelector<Widget>('#by-checkpoint')!.link
 
 const isCoverage = (target: string) =>
   target.startsWith('/v1/reports/hook-coverage?')
@@ -2002,10 +2060,13 @@ test('starts Checks with the share of commits with local runs that the Local che
     expect(localChecksLine(root)!.textContent).toContain('checked in the last'),
   )
   const line = localChecksLine(root)!
-  expect(line.previousElementSibling?.id).toBe('checks-heading')
-  const link = line.querySelector('a')!
-  expect(link.textContent).toBe('Local checks of this repository')
-  const { pathname, search, searchParams } = new URL(link.href)
+  expect(line.parentElement!.id).toBe('by-checkpoint')
+  const link = localChecksLink(root)!
+  expect(link.label).toBe('Local checks of this repository')
+  const { pathname, search, searchParams } = new URL(
+    link.href,
+    window.location.origin,
+  )
   expect(pathname).toBe('/local-checks')
   expect(searchParams.get('repository')).toBe(repository)
   const page = new LocalChecksView()
@@ -2040,7 +2101,7 @@ test('says in one muted sentence that no commit was checked and keeps the link',
       collapse(localChecksLine(root)!.querySelector('.muted')!.textContent),
     ).toBe('No commit was checked in the last 30 days.'),
   )
-  expect(localChecksLine(root)!.querySelector('a')).not.toBeNull()
+  expect(localChecksLink(root)).toBeDefined()
 })
 
 // @verifies REQ-0033.
@@ -2061,9 +2122,10 @@ test('says that the local checks are loading, then that they could not be read, 
   fail(new Error('unreachable'))
   await vi.waitFor(() =>
     expect(collapse(localChecksLine(root)!.textContent)).toBe(
-      'The local checks could not be read. Local checks of this repository',
+      'The local checks could not be read.',
     ),
   )
+  expect(localChecksLink(root)).toBeDefined()
   expect(await verdictOf(root)).toMatch(/^To fix: /u)
   expect(policyTable(root, 'required-now')).not.toBeNull()
   expect(overviewTable(root)).not.toBeNull()
@@ -2123,9 +2185,9 @@ test('shows four links between the verdict and the sections with the numbers the
   const links = await navigationLinks(root)
   expect(links.map((link) => link.getAttribute('href'))).toEqual([
     '#requirements',
+    '#history',
     '#checks',
     '#delivery',
-    '#history',
   ])
   expect(navigation(root).previousElementSibling?.className).toBe('verdict')
   expect(navigation(root).nextElementSibling?.className).toBe('sections')
@@ -2134,9 +2196,9 @@ test('shows four links between the verdict and the sections with the numbers the
     `/v1/releases?${new URLSearchParams({ repository })}`,
   )!.body as { version: string }[]
   const texts = await linkTexts(root)
-  expect(texts[1]).toBe(`Checks · ${groups} checkpoints`)
-  expect(texts[2]).toBe(`Delivery · latest ${newest!.version}`)
-  expect(texts[3]).toBe('History')
+  expect(texts[1]).toBe('History')
+  expect(texts[2]).toBe(`Checks · ${groups} checkpoints`)
+  expect(texts[3]).toBe(`Delivery · latest ${newest!.version}`)
 })
 
 test('counts the unmet rows of Required now, else the met requirements', async () => {
@@ -2190,9 +2252,9 @@ test('leaves out the details of Checks and Delivery without records', async () =
     detailReads({ points: [], releases: [] }),
   )
   expect((await linkTexts(none.root)).slice(1)).toEqual([
+    'History',
     'Checks',
     'Delivery',
-    'History',
   ])
   document.body.replaceChildren()
   const [point] = respond(newestPath(repository))!.body as PointSummary[]
@@ -2202,7 +2264,7 @@ test('leaves out the details of Checks and Delivery without records', async () =
     undefined,
     detailReads({ points: [point!] }),
   )
-  expect((await linkTexts(one.root))[1]).toBe('Checks · 1 checkpoint')
+  expect((await linkTexts(one.root))[2]).toBe('Checks · 1 checkpoint')
 })
 
 test('lists only the sections of a past day, without details', async () => {
@@ -2217,8 +2279,12 @@ test('shows no navigation for an address that resolves to no repository', async 
   expect(root.querySelector('pb-section-nav')).toBeNull()
 })
 
+/** The heading a section focuses: its own, or for History the one of its block. */
 const heading = (root: ShadowRoot, section: string) =>
-  root.getElementById(`${section}-heading`)
+  root.getElementById(`${section}-heading`) ??
+  root
+    .querySelector(`#${section} > pb-widget`)
+    ?.shadowRoot?.querySelector('.heading')
 
 test('writes the fragment of a chosen section, scrolls to it and focuses its heading', async () => {
   const scrolled: Element[] = []
@@ -2228,7 +2294,7 @@ test('writes the fragment of a chosen section, scrolls to it and focuses its hea
   const address = `${repositoryPath(repository)}?period=90`
   const { root } = await open(address)
   const before = window.history.state
-  const delivery = (await navigationLinks(root))[2]!
+  const delivery = (await navigationLinks(root))[3]!
   delivery.click()
   await vi.waitFor(() =>
     expect(root.activeElement).toBe(heading(root, 'delivery')),
@@ -2245,7 +2311,30 @@ test.each(['requirements', 'checks', 'delivery', 'history'])(
   async (section) => {
     const { root } = await open(`${repositoryPath(repository)}#${section}`)
     await vi.waitFor(() =>
-      expect(root.activeElement).toBe(heading(root, section)),
+      expect(
+        root.activeElement?.shadowRoot?.activeElement ?? root.activeElement,
+      ).toBe(heading(root, section)),
     )
   },
 )
+
+// @verifies REQ-0033.
+test('lists the variants of Latest runs only while a listed run has one', async () => {
+  const columns = async (name: string) => {
+    const { root } = await open(repositoryPath(name))
+    const table = root.querySelector<DataTable>('#latest-runs pb-data-table')!
+    return table.columns.map(({ label }) => label)
+  }
+  const variant = (name: string) =>
+    (
+      respond(
+        `/v1/attestations?${new URLSearchParams({ limit: '11', repository: name })}`,
+      )!.body as { context?: string }[]
+    )
+      .slice(0, 10)
+      .some((run) => run.context !== undefined)
+  for (const name of ['github.com/acme/widget', 'github.com/acme/gadget']) {
+    expect((await columns(name)).includes('Variant')).toBe(variant(name))
+    document.body.replaceChildren()
+  }
+})

@@ -327,8 +327,12 @@ const explicitRequiredSetFixtures = {
         ready: false,
       },
     }),
+    // Required by a second policy, so that the rows name different sources.
     requiredSet('privacy', {
-      minimum: inForce('1.0', daysAgo(15)),
+      minimum: {
+        ...inForce('1.0', daysAgo(15)),
+        policy: { ...requiredPolicy(), path: 'privacy', commit: sha('d') },
+      },
       bound_version: '1.0',
       outcome: 'waived',
       waiver: {

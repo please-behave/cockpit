@@ -9,6 +9,7 @@ import {
 } from 'lit'
 import { ApiError, readAge, readFresh } from '../api/client'
 import '../components/pb-error-state'
+import type { Widget } from '../components/pb-widget'
 import {
   defaultRefreshInterval,
   isRefreshInterval,
@@ -417,8 +418,11 @@ export abstract class CockpitView<T = never> extends LitElement {
       this.shownFragment = window.location.href
       keepInView(this, target)
       const heading = target.querySelector<HTMLElement>(':scope > h2[tabindex]')
+      const block = target.querySelector<Widget>(':scope > pb-widget')
       if (heading) {
         this.focusOn(heading)
+      } else if (block) {
+        void block.focusHeading()
       }
     }
   }

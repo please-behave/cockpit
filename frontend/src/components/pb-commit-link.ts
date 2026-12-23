@@ -12,6 +12,7 @@ export class CommitLink extends LitElement {
     commit: { type: String },
     full: { type: Boolean, reflect: true },
     githubOnly: { type: Boolean, attribute: 'github-only' },
+    note: { type: String },
   }
 
   static override styles = css`
@@ -37,6 +38,8 @@ export class CommitLink extends LitElement {
   declare commit: string
   declare full: boolean
   declare githubOnly: boolean
+  /** What the popup says after the full commit ID, on a link to GitHub. */
+  declare note: string | undefined
 
   constructor() {
     super()
@@ -65,8 +68,9 @@ export class CommitLink extends LitElement {
     const link = html`<a href=${url} target="_blank" rel="noopener noreferrer"><code
       aria-hidden=${shortened ? 'true' : nothing}>${label}</code>
       <pb-icon name="external-link"></pb-icon><span class="assistive">${shortened ? `${this.commit} ` : nothing}(opens in a new tab)</span></a>`
-    return shortened
-      ? html`<pb-tooltip external-trigger .description=${this.commit}>${link}</pb-tooltip>`
+    const description = this.note ? `${this.commit}, ${this.note}` : this.commit
+    return shortened || this.note
+      ? html`<pb-tooltip external-trigger .description=${description}>${link}</pb-tooltip>`
       : link
   }
 

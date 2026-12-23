@@ -90,7 +90,7 @@ description: >-
   runs loaded.
 
   Links into the tab state the period they mean: the rule page of REQ-0076
-  passes its own period and "All runs of this repository" of REQ-0033 passes
+  passes its own period and "All runs" of REQ-0033 passes
   400 days.
 rationale: >-
   Viewers can find any run that was ever reported, not only the latest one of

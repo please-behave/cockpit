@@ -14,12 +14,13 @@ import type {
 import '../components/pb-data-table'
 import '../components/pb-relative-time'
 import '../components/pb-status-pill'
+import type { SectionLink } from '../components/pb-section'
+import '../components/pb-widget'
 import '../components/pb-commit-link'
 import type { SectionItem } from '../components/pb-section-nav'
 import { countLabel } from './report-format'
 import { requiredNow, unmet } from './repository-policy'
 import { attestationCommit, reportedSender } from '../reported-attestation'
-import { scoped } from '../scope'
 
 export const visibleRows = 10
 /** A checkpoint that has reported nothing for longer than this says so in its group heading. */
@@ -78,32 +79,34 @@ function reportedCheckpoints({ execution_points }: Summary) {
 }
 
 type PointRow = ReturnType<typeof pointRow>
-const byText = (index: 0 | 4) => (a: PointRow, b: PointRow) =>
+const byText = (index: 0 | 1 | 5) => (a: PointRow, b: PointRow) =>
   a.cells[index].localeCompare(b.cells[index])
 const pointColumns: DataTableColumn<PointRow>[] = [
-  { label: 'Variant', share: 24, compare: byText(0) },
+  { label: 'Checkpoint', share: 18, compare: byText(0), overflow: 'wrap' },
+  { label: 'Variant', share: 17, compare: byText(1) },
   {
     label: 'Reported',
-    share: 16,
+    share: 18,
+    overflow: 'wrap',
     compare: (a, b) =>
       Date.parse(a.summary.received_at) - Date.parse(b.summary.received_at),
   },
   {
     label: 'Result',
-    share: 14,
+    share: 13,
     holds: 'status',
     compare: (a, b) => a.summary.overall.localeCompare(b.summary.overall),
   },
   {
     label: 'Commit',
-    share: 14,
+    share: 13,
     holds: 'identifier',
     compare: (a, b) =>
       (attestationCommit(a.summary) ?? '').localeCompare(
         attestationCommit(b.summary) ?? '',
       ),
   },
-  { label: 'Reported by', share: 32, compare: byText(4) },
+  { label: 'Reported by', share: 21, compare: byText(5) },
 ]
 
 function runRow(summary: Summary) {
@@ -133,7 +136,7 @@ function commitCell(summary: Summary) {
     : ''
 }
 
-function pointRow(summary: PointSummary) {
+function pointRow(checkpoint: string, summary: PointSummary, silent: unknown) {
   return {
     key: JSON.stringify([
       summary.execution_point ?? null,
@@ -141,8 +144,9 @@ function pointRow(summary: PointSummary) {
     ]),
     summary,
     cells: [
+      checkpoint,
       summary.context ?? noVariant,
-      reportedTime(summary),
+      silent === undefined ? reportedTime(summary) : html`${silent}`,
       html`<pb-status-pill .status=${summary.overall}></pb-status-pill>`,
       commitCell(summary),
       reportedSender(summary),
@@ -158,12 +162,12 @@ export function lifecycleRank(point: string | undefined) {
   return rank < 0 ? lifecycle.length : rank
 }
 
-function groupHeading(point: string | undefined, newest: string) {
-  const name = point === undefined ? 'No checkpoint' : checkpointName(point)
-  const time = html`<pb-relative-time .value=${newest}></pb-relative-time>`
-  return Date.now() - Date.parse(newest) > staleAfterDays * dayLength
-    ? html`${name} · nothing for over ${staleAfterDays} days, last reported ${time}`
-    : html`${name} · last run ${time}`
+/** When a checkpoint last reported, said in its row only once it has been silent. */
+function stale(newest: PointSummary) {
+  return Date.now() - Date.parse(newest.received_at) >
+    staleAfterDays * dayLength
+    ? html`nothing for over ${staleAfterDays} days, last reported ${reportedTime(newest)}`
+    : undefined
 }
 
 function pointGroups(entries: PointSummary[]): DataTableGroup<PointRow>[] {
@@ -183,18 +187,22 @@ function pointGroups(entries: PointSummary[]): DataTableGroup<PointRow>[] {
           ? right
           : left,
       )
+      const name = point === undefined ? 'No checkpoint' : checkpointName(point)
       return {
         key: point === undefined ? 'none' : `point:${point}`,
-        heading: groupHeading(point, newest.received_at),
-        rows: runs.map(pointRow),
+        namedOnce: true,
+        rows: runs.map((run) =>
+          pointRow(name, run, run === newest ? stale(newest) : undefined),
+        ),
       }
     })
 }
 
-export function seeAll(label: string, path: string, repository: string) {
+/** The list of all records of one repository. */
+export function allOf(label: string, path: string, repository: string) {
   const url = new URL(path, window.location.origin)
   url.searchParams.append('repository', repository)
-  return html`<p class="see-all"><a data-route href=${scoped(`${url.pathname}${url.search}`)}>${label}</a></p>`
+  return { href: `${url.pathname}${url.search}`, label }
 }
 
 export interface Part {
@@ -204,12 +212,19 @@ export interface Part {
   empty: string
 }
 
-/** One part of a section: its records, or one muted sentence when there are none. */
-export function part({ id, heading, empty }: Part, records: unknown) {
-  return html`<section class="part" id=${id} aria-labelledby=${`${id}-heading`}>
-    <h3 id=${`${id}-heading`}>${heading}</h3>
+/** One framed block of a section: its records, or one muted sentence when there are none. */
+export function part(
+  { id, heading, empty }: Part,
+  records: unknown,
+  link?: SectionLink,
+  { lead = nothing, note = nothing }: { lead?: unknown; note?: unknown } = {},
+) {
+  return html`<pb-widget class="part" id=${id} heading=${heading} heading-level="3"
+    ?data-empty=${records === undefined} .link=${link}>
+    ${lead}
     ${records === undefined ? html`<p class="muted">${empty}</p>` : records}
-  </section>`
+    ${note}
+  </pb-widget>`
 }
 
 export function checkpoints(points: PointSummary[]) {
@@ -221,22 +236,23 @@ export function checkpoints(points: PointSummary[]) {
     : undefined
 }
 
-export function latestRuns(recent: Summary[], repository: string) {
-  return recent.length > 0
-    ? html`<pb-data-table label="Latest runs" hide-caption
-        name="repository-runs"
-        .columns=${latestColumns}
-        .rows=${recent.slice(0, visibleRows).map(runRow)}></pb-data-table>
-        ${
-          recent.length > visibleRows
-            ? seeAll(
-                'All runs of this repository',
-                '/evidence?period=400',
-                repository,
-              )
-            : nothing
-        }`
-    : undefined
+/** Without the variant the checkpoint and the reporter take its share. */
+const unvariedColumns = latestColumns.slice(0, -1).map((column, index) => ({
+  ...column,
+  share: [14, 12, 10, 34, 30][index] ?? 0,
+}))
+
+export function latestRuns(recent: Summary[]) {
+  if (recent.length === 0) {
+    return
+  }
+  const rows = recent.slice(0, visibleRows).map(runRow)
+  // Without a variant among the listed runs the column would repeat "no variant" only.
+  const varied = rows.some((row) => row.summary.context !== undefined)
+  return html`<pb-data-table label="Latest runs" hide-caption
+      name="repository-runs"
+      .columns=${varied ? latestColumns : unvariedColumns}
+      .rows=${varied ? rows : rows.map((row) => ({ ...row, cells: row.cells.slice(0, -1) }))}></pb-data-table>`
 }
 
 /** What the sections of the page show, for the details of its navigation. */
@@ -270,6 +286,7 @@ export function sectionItems({
       section: 'requirements',
       detail: requirementsDetail(policy),
     },
+    { label: 'History', section: 'history' },
     {
       label: 'Checks',
       section: 'checks',
@@ -283,7 +300,6 @@ export function sectionItems({
       section: 'delivery',
       detail: newest ? `latest ${newest.version}` : undefined,
     },
-    { label: 'History', section: 'history' },
   ]
 }
 

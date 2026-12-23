@@ -34,6 +34,8 @@ export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
   key: string
   /** A group without one shows its rows alone. */
   heading?: string | TemplateResult
+  /** The first cell of the group's rows says the same and shows in its first row only. */
+  namedOnce?: boolean
   rows: readonly Row[]
 }
 
@@ -319,6 +321,9 @@ export class DataTable<
 
       tbody th[scope='row'] { font-weight: normal; }
       tr.muted { color: var(--text-muted); }
+
+      /* Still read out in every row, though only the first one shows it. */
+      .repeated { font-size: 0; }
 
       .assistive {
         position: absolute;
@@ -761,20 +766,24 @@ export class DataTable<
     const sort = this.activeSort()
     const compare = sort && columns[sort.index]?.compare
     const order = sort?.direction === 'descending' ? -1 : 1
-    const rows = (items: readonly Row[]) =>
+    const rows = (items: readonly Row[], namedOnce = false) =>
       repeat(
         compare
           ? [...items].sort((left, right) => order * compare(left, right))
           : items,
         (row) => row.key,
-        (row) =>
+        (row, position) =>
           html`<tr class=${row.muted ? 'muted' : nothing}>${columns.map(
             (column, index) => {
               const { part } = column
               const classes = cellClass(column, index)
+              const content =
+                namedOnce && index === 0 && position > 0
+                  ? html`<span class="repeated">${this.cell(row, column, index)}</span>`
+                  : this.cell(row, column, index)
               return index === this.rowHeaderColumn
-                ? html`<th scope="row" class=${classes} part=${part ?? nothing}>${this.cell(row, column, index)}</th>`
-                : html`<td class=${classes} part=${part ?? nothing}>${this.cell(row, column, index)}</td>`
+                ? html`<th scope="row" class=${classes} part=${part ?? nothing}>${content}</th>`
+                : html`<td class=${classes} part=${part ?? nothing}>${content}</td>`
             },
           )}</tr>`,
       )
@@ -812,7 +821,7 @@ export class DataTable<
                     ? nothing
                     : html`<tr><th scope="rowgroup" colspan=${columns.length}><div part="group-heading">${group.heading}</div></th></tr>`
                 }
-                ${rows(group.rows)}
+                ${rows(group.rows, group.namedOnce)}
               </tbody>
             `,
                 )

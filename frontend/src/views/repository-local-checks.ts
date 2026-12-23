@@ -2,7 +2,6 @@ import { html, nothing, type TemplateResult } from 'lit'
 import { type HookCoverageReport, report } from '../api/client'
 import type { ReadState } from '../keyed-read'
 import { defaultPeriod } from '../period'
-import { scoped } from '../scope'
 import { localRunShare } from './local-check-numbers'
 import { periodQuery } from './overview-trend'
 import { localChecksPath } from './router'
@@ -36,13 +35,18 @@ function sentence(
     : html`${share}.`
 }
 
-/** Whether local checks run before a push here, with the page that says more; nothing without a read. */
+/** The page that says more about the local checks of a repository. */
+export const localChecksLink = (repository: string) => ({
+  href: localChecksPath({ repository }),
+  label: 'Local checks of this repository',
+})
+
+/** Whether local checks run before a push here; nothing without a read. */
 export function localChecksLine(
-  repository: string,
   state: ReadState<HookCoverageReport>,
+  link: unknown = nothing,
 ) {
   return state.kind === 'idle'
     ? nothing
-    : html`<p id="local-checks">${sentence(state)}
-        <a data-route href=${scoped(localChecksPath({ repository }))}>Local checks of this repository</a></p>`
+    : html`<p id="local-checks">${sentence(state)} ${link}</p>`
 }

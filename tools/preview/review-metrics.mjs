@@ -232,7 +232,7 @@ function dividerReach(root) {
       divider.checkVisibility?.() !== false &&
       (!region ||
         (centre - probeOffset >= region.left &&
-          centre + probeOffset <= region.right))
+          centre + probeOffset < region.right))
     return (
       inView &&
       [-probeOffset, probeOffset].some((offset) => {

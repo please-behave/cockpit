@@ -31,8 +31,11 @@ description: >-
   reason as a sentence, Open since (Met since in the met table) from the
   `since` of CON-0020 as a calendar date or "History starts later." when the
   ledger has no value, Required since with the day the stage came into force,
-  and the policy source with its state (REQ-0046), as in "acme/governance ·
-  commit abc1234 registered 2 days ago".
+  and, only when the rows come from more than one policy state, the policy
+  source with its state (REQ-0046), as in "acme/governance · commit abc1234"
+  on one line with the registration time in the popup of the commit. When
+  every row comes from the same policy at the same commit, the classification
+  line names that source once and there is no source column.
   The source links to policy.toml on the code host at the bound branch under
   REQ-0046, shows plain text when the value is not a verified link target and
   gives the full path of the file in its popup. The reason sentence names the
@@ -51,8 +54,8 @@ description: >-
   with a bound version, else "not adopted yet". Without an announced stage one
   muted line says so.
   A repository without a bound policy and without required Rule Sets shows one
-  muted line that no policy applies instead of all of this. The section ends
-  with a link "Policies of" and the owner to the organization policies page of
+  muted line that no policy applies instead of all of this. The heading row of
+  Required now holds a link "Policies of" and the owner to the organization policies page of
   REQ-0046, shown under the link rule of that requirement, so also below the
   line that says no policy applies when the viewer administers the owner.
   Calendar dates follow the display form of REQ-0015, the shares of each table

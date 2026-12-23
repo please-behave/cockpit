@@ -1,3 +1,4 @@
+import type { Widget } from '../components/pb-widget'
 // @verifies REQ-0079.
 import { afterEach, expect, test, vi } from 'vitest'
 import {
@@ -961,6 +962,11 @@ test('prints the page and exports every section with its daily values, without n
 })
 
 // @verifies REQ-0019, REQ-0033, REQ-0046.
+/** The export link of a view: its own, or the one in the heading row of a block. */
+const exportHref = (view: Element) =>
+  view.shadowRoot!.querySelector('a.export')?.getAttribute('href') ??
+  view.shadowRoot!.querySelector<Widget>('#history pb-widget')?.link?.href
+
 test.each([
   ['/overview?org=acme&mine=0', 'pb-overview', '/statement?org=acme&mine=0'],
   [
@@ -983,21 +989,17 @@ test.each([
   document.body.append(app)
   await app.updateComplete
   const view = app.shadowRoot!.querySelector(tag)!
-  await vi.waitFor(() =>
-    expect(view.shadowRoot!.querySelector('a.export')).not.toBeNull(),
-  )
-  const link = new URL(
-    view.shadowRoot!.querySelector('a.export')!.getAttribute('href')!,
-    location.origin,
-  )
+  await vi.waitFor(() => expect(exportHref(view)).toBeDefined())
+  const link = new URL(exportHref(view)!, location.origin)
   const expected = new URL(target, location.origin)
   expect(link.pathname).toBe(expected.pathname)
   for (const [key, value] of expected.searchParams) {
     expect(link.searchParams.get(key)).toBe(value)
   }
-  expect(view.shadowRoot!.querySelector('a.export')!.textContent).toBe(
-    'Export for a period',
-  )
+  expect(
+    view.shadowRoot!.querySelector('a.export')?.textContent ??
+      view.shadowRoot!.querySelector<Widget>('#history pb-widget')?.link?.label,
+  ).toBe('Export for a period')
 })
 
 // @verifies REQ-0063.

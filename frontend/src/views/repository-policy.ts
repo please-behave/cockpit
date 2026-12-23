@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit'
 import { runPath } from './evidence-address'
 import type {
   PointInTimeReport,
+  PolicyState,
   RepositoryOverviewEntry,
   RepositoryPolicy,
   RequiredSet,
@@ -19,26 +20,27 @@ import {
   policyRepositoryLink,
   policyState,
 } from './policy-source'
+import { describeTime } from '../components/pb-time'
 import { routePatterns, ruleSetPath } from './router'
 import { sinceDayMarkup } from './since'
 import { organizationOf, scoped, classValue } from '../scope'
 
 type LatestCheck = NonNullable<RepositoryPolicy['latest_check']>
 
+const sourceColumn: DataTableColumn = { label: 'Source', share: 28 }
+
 const requiredColumns: DataTableColumn[] = [
-  { label: 'Rule Set', share: 16, overflow: 'wrap' },
-  { label: 'Reason', share: 32, overflow: 'wrap' },
-  { label: 'Open since', share: 12, holds: 'date' },
-  { label: 'Required since', share: 12, holds: 'date' },
-  { label: 'Source', share: 28, overflow: 'wrap' },
+  { label: 'Rule Set', share: 22, overflow: 'wrap' },
+  { label: 'Reason', share: 44, overflow: 'wrap' },
+  { label: 'Open since', share: 17, holds: 'date' },
+  { label: 'Required since', share: 17, holds: 'date' },
 ]
 
 const metColumns: DataTableColumn[] = [
-  { label: 'Rule Set', share: 16, overflow: 'wrap' },
-  { label: 'Reason', share: 32, overflow: 'wrap' },
-  { label: 'Met since', share: 12, holds: 'date' },
-  { label: 'Required since', share: 12, holds: 'date' },
-  { label: 'Source', share: 28, overflow: 'wrap' },
+  { label: 'Rule Set', share: 22, overflow: 'wrap' },
+  { label: 'Reason', share: 44, overflow: 'wrap' },
+  { label: 'Met since', share: 17, holds: 'date' },
+  { label: 'Required since', share: 17, holds: 'date' },
 ]
 
 const upcomingColumns: DataTableColumn[] = [
@@ -110,7 +112,41 @@ function reasonSentence(entry: RequiredSet): TemplateResult {
   }
 }
 
-function requiredRow(entry: RequiredSet) {
+/** The columns with the source next to them, the others giving way in proportion. */
+function withSource(columns: readonly DataTableColumn[]): DataTableColumn[] {
+  const kept = 1 - sourceColumn.share / 100
+  return [
+    ...columns.map((column) => ({ ...column, share: column.share * kept })),
+    sourceColumn,
+  ]
+}
+
+/** The policy and its commit on one line, the time of the registration in the popup of the commit. */
+function sourceCell(policy: PolicyState) {
+  return html`<span class="nowrap">${policyRepositoryLink(policy)} · <pb-commit-link github-only
+    .repository=${policy.source} .commit=${policy.commit}
+    .note=${`registered ${describeTime(new Date(policy.registered_at))}`}></pb-commit-link></span>`
+}
+
+const stateKey = ({ source, path, ref, commit }: PolicyState) =>
+  JSON.stringify([source, path, ref, commit])
+
+/** Whether every requirement comes from one policy state, which a classification line names. */
+function oneSource(
+  sets: readonly RequiredSet[],
+  policies: PointInTimeReport['policies'],
+): boolean {
+  const keys = new Set(
+    requiredNow(sets).flatMap(({ minimum }) =>
+      minimum ? [stateKey(minimum.policy)] : [],
+    ),
+  )
+  return (
+    keys.size === 1 && policies.some((policy) => keys.has(stateKey(policy)))
+  )
+}
+
+function requiredRow(entry: RequiredSet, sourced: boolean) {
   const { minimum } = entry
   return {
     key: setKey(entry.set),
@@ -119,10 +155,8 @@ function requiredRow(entry: RequiredSet) {
       reasonSentence(entry),
       sinceDayMarkup(entry.since),
       minimum ? dateMarkup(minimum.date) : '',
-      minimum
-        ? html`${policyRepositoryLink(minimum.policy)} · ${policyState(minimum.policy)}`
-        : '',
-    ] as const,
+      ...(sourced ? [minimum ? sourceCell(minimum.policy) : ''] : []),
+    ],
   }
 }
 
@@ -206,60 +240,60 @@ function decidingRun(repository: string, check: LatestCheck | null) {
     <pb-commit-link .repository=${repository} .commit=${check.commit}></pb-commit-link>, reported <pb-relative-time .value=${check.received_at}></pb-relative-time>.</p>`
 }
 
-function requiredTable(rows: readonly RequiredSet[]) {
-  return html`<pb-data-table label="Required now" name="required-now" hide-caption
-    .columns=${requiredColumns} .rows=${rows.map(requiredRow)}
+function requiredTable(
+  label: string,
+  name: string,
+  rows: readonly RequiredSet[],
+  columns: DataTableColumn[],
+  sourced: boolean,
+) {
+  return html`<pb-data-table label=${label} name=${name} hide-caption
+    .columns=${sourced ? withSource(columns) : columns}
+    .rows=${rows.map((entry) => requiredRow(entry, sourced))}
     row-header-column="0"></pb-data-table>`
 }
 
-function metRequirements(met: readonly RequiredSet[]) {
-  if (met.length === 0) {
-    return nothing
-  }
-  const label = counted(
-    met.length,
-    met.length === 1 ? 'requirement met' : 'requirements met',
-  )
-  return html`<details class="met">
-    <summary>${label}</summary>
-    <pb-data-table label="Met requirements" name="met-requirements" hide-caption
-      .columns=${metColumns} .rows=${met.map(requiredRow)}
-      row-header-column="0"></pb-data-table>
-  </details>`
-}
-
-function requiredNowPart(sets: readonly RequiredSet[]) {
-  const inForce = requiredNow(sets)
-  const open = unmet(sets)
+/** The requirements in force: the unmet and the waived ones, and the met ones folded away. */
+export function requiredNowPart({ policy, policies }: RequirementsData) {
+  const inForce = requiredNow(policy.sets)
+  const open = unmet(policy.sets)
   const waived = inForce.filter(isWaived)
   const met = inForce.filter(isMet)
   const listed = [...open, ...waived]
-  return html`<h3 id="required-now-heading">Required now</h3>
+  const sourced = !oneSource(policy.sets, policies)
+  return html`${
+    inForce.length === 0
+      ? html`<p class="muted">No requirement is in force yet.</p>`
+      : nothing
+  }
     ${
-      inForce.length === 0
-        ? html`<p class="muted">No requirement is in force yet.</p>`
+      listed.length > 0
+        ? requiredTable(
+            'Required now',
+            'required-now',
+            listed,
+            requiredColumns,
+            sourced,
+          )
         : nothing
     }
-    ${listed.length > 0 ? requiredTable(listed) : nothing}
-    ${metRequirements(met)}`
-}
-
-function upcomingPart(sets: readonly RequiredSet[]) {
-  const rows = upcomingRows(sets)
-  return html`<h3 id="upcoming-heading">Upcoming requirements</h3>
     ${
-      rows.length > 0
-        ? html`<pb-data-table label="Upcoming requirements" name="upcoming-requirements"
-            hide-caption .columns=${upcomingColumns} .rows=${rows}
-            row-header-column="0"></pb-data-table>`
-        : html`<p class="muted">No requirement is announced for this repository.</p>`
+      met.length > 0
+        ? html`<details class="met">
+            <summary>${counted(met.length, met.length === 1 ? 'requirement met' : 'requirements met')}</summary>
+            ${requiredTable('Met requirements', 'met-requirements', met, metColumns, sourced)}
+          </details>`
+        : nothing
     }`
 }
 
-function policiesLink(link?: SectionLink) {
-  return link
-    ? html`<p class="see-all"><a data-route href=${scoped(link.href)}>${link.label}</a></p>`
-    : nothing
+export function upcomingPart({ policy }: RequirementsData) {
+  const rows = upcomingRows(policy.sets)
+  return rows.length > 0
+    ? html`<pb-data-table label="Upcoming requirements" name="upcoming-requirements"
+        hide-caption .columns=${upcomingColumns} .rows=${rows}
+        row-header-column="0"></pb-data-table>`
+    : html`<p class="muted">No requirement is announced for this repository.</p>`
 }
 
 /** Who changes the classes and where, said once for all policies. */
@@ -282,19 +316,12 @@ export function withoutPolicy({ policy, policies }: RequirementsData) {
   return policy.sets.length === 0 && policies.length === 0
 }
 
-/** The requirements of a repository: why they apply, the run they rest on, now and upcoming. */
-export function requirementsSection(data: RequirementsData) {
-  if (withoutPolicy(data)) {
-    return html`<p class="muted">No policy applies to this repository.</p>${policiesLink(data.policiesLink)}`
-  }
-  const { sets } = data.policy
+/** Why the policies apply to the repository and the run the requirements rest on. */
+export function requirementsBasis(data: RequirementsData) {
   const organization = organizationOf(data)
   // The ledger lists no archived repository as a member of a class.
   const linked = data.entry?.archived ? undefined : organization
   return html`${classification(data.policies, linked)}
     ${data.policies.length > 0 ? classificationSource(organization) : nothing}
-    ${decidingRun(data.repository, data.policy.latest_check ?? null)}
-    ${requiredNowPart(sets)}
-    ${upcomingPart(sets)}
-    ${policiesLink(data.policiesLink)}`
+    ${decidingRun(data.repository, data.policy.latest_check ?? null)}`
 }

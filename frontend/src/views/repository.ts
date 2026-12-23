@@ -33,6 +33,7 @@ import '../components/pb-data-table'
 import '../components/pb-icon'
 import '../components/pb-next-steps'
 import '../components/pb-section-nav'
+import '../components/pb-widget'
 import {
   completedRuleSetChips,
   ruleSetListStyles,
@@ -61,9 +62,15 @@ import {
 } from './deployment-table'
 import { evidencePath } from './evidence-address'
 import { releaseHistoryTable } from './release-history-table'
-import { requirementsSection, withoutPolicy } from './repository-policy'
+import {
+  requiredNowPart,
+  requirementsBasis,
+  upcomingPart,
+  withoutPolicy,
+} from './repository-policy'
 import {
   localChecksLine,
+  localChecksLink,
   localCoverageKey,
   readLocalCoverage,
 } from './repository-local-checks'
@@ -86,10 +93,9 @@ import {
   checkpoints,
   daySectionItems,
   latestRuns,
-  type Part,
   part,
   sectionItems,
-  seeAll,
+  allOf,
   visibleRows,
 } from './repository-sections'
 import type { SectionLink } from '../components/pb-section'
@@ -162,18 +168,21 @@ type RepositoryData =
   | { kind: 'ambiguous'; candidates: string[] }
   | { kind: 'unknown' }
 
-function releaseHistory(entries: ReleaseSummary[], repository: string) {
+function releaseHistory(entries: ReleaseSummary[]) {
   return entries.length > 0
-    ? html`${releaseHistoryTable(entries.slice(0, visibleRows))}
-      ${
-        entries.length > visibleRows
-          ? seeAll(
-              'All releases of this repository',
-              evidencePath('releases'),
-              repository,
-            )
-          : nothing
-      }`
+    ? releaseHistoryTable(entries.slice(0, visibleRows))
+    : undefined
+}
+
+/** The link to the whole list, only where the page shows a part of it. */
+function moreThanShown(
+  entries: readonly unknown[],
+  label: string,
+  path: string,
+  repository: string,
+) {
+  return entries.length > visibleRows
+    ? allOf(label, path, repository)
     : undefined
 }
 
@@ -215,23 +224,48 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       .sections {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-6);
-        margin-block-start: var(--space-6);
+        gap: var(--space-4);
+        margin-block-start: var(--space-4);
       }
-      .sections > section, .part { display: grid; gap: var(--space-3); min-inline-size: 0; }
-      .sections > section > :is(p, h2), .part > :is(p, h3, ul) { margin: 0; }
-      .sections > section > .part { margin-block-start: var(--space-3); }
-      .headline {
+      section.blocks, .block, .top {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas: 'name badge' 'link link';
-        align-items: center;
-        align-content: start;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+        gap: var(--space-4);
+        min-inline-size: 0;
+      }
+      section.blocks > :is(p, h2) { margin: 0; }
+      section.blocks:has(> h2:focus-visible) {
+        outline: var(--focus-ring);
+        outline-offset: var(--focus-offset);
+      }
+      pb-widget > :is(p, ul, h3) { margin: 0; }
+      @media (min-width: 64rem) {
+        section.blocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        section.blocks > :is(h2, p) { grid-column: 1 / -1; }
+        /* Rules of its own without a record give the Rule Sets the whole width. */
+        section.blocks:has(> #rules-of-its-own[data-empty]) > :is(#rule-sets-used, #rules-of-its-own) {
+          grid-column: 1 / -1;
+        }
+        /* Upcoming requirements and History share a row, though each belongs to its own section. */
+        .top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .top > #requirements {
+          grid-area: 1 / 1 / 3 / 3;
+          grid-template-columns: subgrid;
+          grid-template-rows: subgrid;
+        }
+        .top > #requirements > * { grid-column: 1 / -1; }
+        .top > #requirements > #upcoming-heading { grid-column: 1; grid-row: 2; }
+        .top > #history { grid-area: 2 / 2; }
+        .top:not(:has(#upcoming-heading)) > #history { grid-column: 1 / -1; }
+      }
+      .headline {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
         gap: var(--space-2) var(--space-3);
       }
-      .headline > h1 { grid-area: name; }
-      .headline > pb-badge { grid-area: badge; justify-self: start; }
-      .canonical { grid-area: link; }
+      .headline > #facts { margin: 0; margin-inline-start: auto; }
       .verdict {
         display: grid;
         margin-block-start: var(--space-3);
@@ -240,16 +274,10 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         max-inline-size: var(--measure-prose);
       }
       .verdict > p { margin: 0; }
-      pb-section-nav { margin-block-start: var(--space-4); }
-      #requirements > h3 { margin-block-start: var(--space-3); }
-      @media (min-width: 64rem) {
-        .headline {
-          grid-template-columns: fit-content(50%) auto minmax(0, 1fr);
-          grid-template-areas: 'name badge link';
-          align-items: baseline;
-        }
-      }
-      .see-all { margin-block-start: var(--space-2); }
+      .verdict > #monitoring-status:empty { display: none; }
+      pb-section-nav { margin-block-start: var(--space-3); }
+      .as-of-form { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
+      .see-all { margin: 0; }
       form { display: grid; gap: var(--space-3); max-inline-size: var(--measure-prose); }
       .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
       fieldset { display: grid; gap: var(--space-2); margin: 0; padding: 0; min-inline-size: 0; }
@@ -544,7 +572,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
               <pb-icon name="external-link"></pb-icon></a>`
           : nothing
       }</p>
-`
+      ${!past && data.entry && !data.entry.archived ? this.facts(data.entry) : nothing}`
   }
 
   private verdictPart(data: RepositoryRecords) {
@@ -579,109 +607,155 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     if (data.day) {
       return this.pastDay(data, data.day)
     }
-    const { repository } = data
     return html`${this.verdictPart(data)}<pb-section-nav .items=${sectionItems(data)}></pb-section-nav><div class="sections">
-      <section id="requirements" aria-labelledby="requirements-heading">
-        <h2 id="requirements-heading" tabindex="-1">Requirements</h2>
-        ${requirementsSection(data)}
-      </section>
-      <section id="checks" aria-labelledby="checks-heading">
-        <h2 id="checks-heading" tabindex="-1">Checks</h2>
-        ${localChecksLine(repository, this.localChecks.state)}
-        ${this.checksParts(data)}
-      </section>
-      <section id="delivery" aria-labelledby="delivery-heading">
-        <h2 id="delivery-heading" tabindex="-1">Delivery</h2>
-        ${this.deliveryParts(data)}
-      </section>
-      ${this.historySection(data)}
+      <div class="top">
+        <section class="blocks" id="requirements" aria-labelledby="requirements-heading">
+          <h2 id="requirements-heading" class="assistive" tabindex="-1">Requirements</h2>
+          ${this.requirementBlocks(data)}
+        </section>
+        ${this.historySection(data)}
+      </div>
+      ${this.checksSection(data)}
+      ${this.deliverySection(data)}
     </div>`
   }
 
-  /** A section of a repository that was never set up and holds nothing says so once. */
-  private parts(
-    data: RepositoryRecords,
-    parts: readonly (readonly [Part, unknown])[],
-    between: unknown = nothing,
-  ) {
-    if (
-      this.neverSetUp(data.entry) &&
-      parts.every(([, records]) => records === undefined)
-    ) {
-      return html`<p class="muted">This repository reports nothing yet.</p>`
+  private requirementBlocks(data: RepositoryRecords) {
+    if (withoutPolicy(data)) {
+      return html`<pb-widget id="required-now-heading" heading="Required now" heading-level="3"
+        .link=${data.policiesLink}><p class="muted">No policy applies to this repository.</p></pb-widget>`
     }
-    return parts.map(
-      ([heading, records], index) =>
-        html`${index === 2 ? between : nothing}${part(heading, records)}`,
-    )
+    return html`<pb-widget id="required-now-heading" heading="Required now" heading-level="3"
+        .link=${data.policiesLink}>${requirementsBasis(data)}${requiredNowPart(data)}</pb-widget>
+      <pb-widget id="upcoming-heading" heading="Upcoming requirements" heading-level="3">${upcomingPart(data)}</pb-widget>`
   }
 
-  private checksParts(data: RepositoryRecords) {
+  /** Whether a section of a repository that was never set up holds nothing and says so once. */
+  private nothingReported(
+    data: RepositoryRecords,
+    records: readonly unknown[],
+  ) {
+    return this.neverSetUp(data.entry) && records.every((record) => !record)
+  }
+
+  private emptySection(id: string, heading: string, extra: unknown = nothing) {
+    return html`<section class="blocks" id=${id} aria-labelledby=${`${id}-heading`}>
+      <h2 id=${`${id}-heading`} tabindex="-1">${heading}</h2>
+      ${extra}
+      <p class="muted">This repository reports nothing yet.</p>
+    </section>`
+  }
+
+  private checksSection(data: RepositoryRecords) {
     const { repository } = data
-    return this.parts(
-      data,
-      [
-        [
-          {
-            id: 'by-checkpoint',
-            heading: 'By checkpoint',
-            empty: 'No checkpoint has reported a run yet.',
-          },
-          checkpoints(data.points),
-        ],
-        [
-          {
-            id: 'latest-runs',
-            heading: 'Latest runs',
-            empty: 'No run reported yet.',
-          },
-          latestRuns(data.recent, repository),
-        ],
-        [
-          {
-            id: 'rule-sets-used',
-            heading: 'Rule Sets used',
-            empty: 'No Rule Set passed in full in the latest CI run.',
-          },
-          data.completedSets.length > 0
-            ? html`<p>Passed in full in the latest CI run</p>${completedRuleSetChips(data.completedSets, 'row')}`
-            : undefined,
-        ],
-        [
-          {
-            id: 'rules-of-its-own',
-            heading: 'Rules of its own',
-            empty: 'This repository has no rules of its own.',
-          },
-          localRuleTable(data.localRules),
-        ],
-      ],
-      html`<p class="definition muted">A run is one reported execution of the rules for one
+    const local = this.localChecks.state
+    const link = local.kind === 'idle' ? undefined : localChecksLink(repository)
+    const points = checkpoints(data.points)
+    const runs = latestRuns(data.recent)
+    const used =
+      data.completedSets.length > 0
+        ? html`<p>Passed in full in the latest CI run</p>${completedRuleSetChips(data.completedSets, 'row')}`
+        : undefined
+    const own = localRuleTable(data.localRules)
+    if (this.nothingReported(data, [points, runs, used, own])) {
+      return this.emptySection(
+        'checks',
+        'Checks',
+        localChecksLine(
+          local,
+          link &&
+            html`<a data-route href=${scoped(link.href)}>${link.label}</a>`,
+        ),
+      )
+    }
+    return html`<section class="blocks" id="checks" aria-labelledby="checks-heading">
+      <h2 id="checks-heading" class="assistive" tabindex="-1">Checks</h2>
+      ${part(
+        {
+          id: 'by-checkpoint',
+          heading: 'By checkpoint',
+          empty: 'No checkpoint has reported a run yet.',
+        },
+        points,
+        link,
+        { lead: localChecksLine(local) },
+      )}
+      ${part(
+        {
+          id: 'latest-runs',
+          heading: 'Latest runs',
+          empty: 'No run reported yet.',
+        },
+        runs,
+        moreThanShown(
+          data.recent,
+          'All runs',
+          '/evidence?period=400',
+          repository,
+        ),
+        {
+          note: html`<p class="definition muted">A run is one reported execution of the rules for one
           commit at one checkpoint. Only CI runs count for a requirement.
           <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf('Run')}`)}>Glossary</a></p>`,
-    )
+        },
+      )}
+      ${part(
+        {
+          id: 'rule-sets-used',
+          heading: 'Rule Sets used',
+          empty: 'No Rule Set passed in full in the latest CI run.',
+        },
+        used,
+      )}
+      ${part(
+        {
+          id: 'rules-of-its-own',
+          heading: 'Rules of its own',
+          empty: 'This repository has no rules of its own.',
+        },
+        own,
+      )}
+    </section>`
   }
 
-  private deliveryParts(data: RepositoryRecords) {
+  private deliverySection(data: RepositoryRecords) {
     const { repository } = data
-    return this.parts(data, [
-      [
+    const releases = releaseHistory(data.releases)
+    const current = this.currentDeployments(data.deployments)
+    if (this.nothingReported(data, [releases, current])) {
+      return this.emptySection('delivery', 'Delivery')
+    }
+    return html`<section class="blocks" id="delivery" aria-labelledby="delivery-heading">
+      <h2 id="delivery-heading" class="assistive" tabindex="-1">Delivery</h2>
+      ${part(
         {
           id: 'releases',
           heading: 'Releases',
           empty: 'No release reported yet.',
         },
-        releaseHistory(data.releases, repository),
-      ],
-      [
+        releases,
+        moreThanShown(
+          data.releases,
+          'All releases',
+          evidencePath('releases'),
+          repository,
+        ),
+      )}
+      ${part(
         {
           id: 'deployments',
           heading: 'Deployments',
           empty: 'Nothing deployed yet.',
         },
-        this.currentDeployments(data.deployments, repository),
-      ],
-    ])
+        current,
+        moreThanShown(
+          data.deployments,
+          'All deployments of this repository',
+          evidencePath('deployments'),
+          repository,
+        ),
+      )}
+    </section>`
   }
 
   private pastDay(data: RepositoryRecords, day: PointInTimeReport) {
@@ -693,12 +767,14 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       return html`${dayVerdictSection(day)}${navigation}<div class="sections">${this.historySection(data)}</div>`
     }
     return html`${dayVerdictSection(day)}${navigation}<div class="sections">
-      <section id="requirements" aria-labelledby="requirements-heading">
-        <h2 id="requirements-heading" tabindex="-1">Requirements</h2>
-        ${dayRequirements(data.repository, day)}
-      </section>
+      <div class="top">
+        <section class="blocks" id="requirements" aria-labelledby="requirements-heading">
+          <h2 id="requirements-heading" class="assistive" tabindex="-1">Requirements</h2>
+          <pb-widget heading="Requirements on that day" heading-level="3">${dayRequirements(data.repository, day)}</pb-widget>
+        </section>
+        ${this.historySection(data)}
+      </div>
       <p id="today-only" class="muted">Checks and delivery are shown for today only.</p>
-      ${this.historySection(data)}
     </div>`
   }
 
@@ -710,10 +786,12 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   private historySection(data: RepositoryRecords) {
     const state = this.historyState
     const reads = state.kind === 'loaded' ? state.reads : undefined
-    return html`<section id="history" aria-labelledby="history-heading">
-      <h2 id="history-heading" tabindex="-1">History</h2>
+    return html`<section class="block" id="history" aria-label="History">
+      <pb-widget heading="History" .link=${{
+        href: statementPath({ repository: data.repository }),
+        label: 'Export for a period',
+      }}>
       <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
-      <p><a data-route class="export" href=${scoped(statementPath({ repository: data.repository }))}>Export for a period</a></p>
       ${
         state.kind === 'loading'
           ? html`<p role="status">Loading the history…</p>`
@@ -732,6 +810,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         this.showDay,
       )}
       ${this.monitoringHistory(data.history)}
+      </pb-widget>
     </section>`
   }
 
@@ -803,7 +882,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       <section class="verdict" aria-labelledby="verdict-heading">
         <h2 id="verdict-heading" class="assistive">State</h2>
         <p id="verdict">${repositoryVerdict(entry, data.policy.sets, !withoutPolicy(data))}</p>
-        ${entry.archived ? nothing : this.facts(entry)}
         <p class="definition muted">A requirement is a version of a Rule Set that a policy
           requires of this repository. The state, In order, To fix, Not checked or Exempt, follows
           from the requirements and the latest CI run.
@@ -984,23 +1062,13 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     }
   }
 
-  private currentDeployments(entries: Deployment[], repository: string) {
-    if (entries.length === 0) {
-      return
-    }
-    return html`${repositoryDeploymentTable(
-      entries.slice(0, visibleRows),
-      (entry) => evidenceStatus(entry) === 'PASS',
-    )}
-      ${
-        entries.length > visibleRows
-          ? seeAll(
-              'All deployments of this repository',
-              evidencePath('deployments'),
-              repository,
-            )
-          : nothing
-      }`
+  private currentDeployments(entries: Deployment[]) {
+    return entries.length > 0
+      ? repositoryDeploymentTable(
+          entries.slice(0, visibleRows),
+          (entry) => evidenceStatus(entry) === 'PASS',
+        )
+      : undefined
   }
 }
 

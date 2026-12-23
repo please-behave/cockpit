@@ -2,7 +2,8 @@ id: REQ-0070
 name: History of a Repository
 area: operations
 description: >-
-  The History section of the repository page (REQ-0033) follows Delivery and
+  The History section of the repository page (REQ-0033) follows the
+  requirements, beside Upcoming requirements on a wide screen, and
   answers since when a repository fails a requirement and whether it was ever
   fine. It starts with the period control of REQ-0072 and reads, through the
   cache of the cockpit, three reports of CON-0024 for this repository and the
