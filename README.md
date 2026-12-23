@@ -268,3 +268,25 @@ valid configuration and stays available during ledger outages. Startup errors
 and service logs are written as JSON to stderr. Set `COCKPIT_LOG` to a
 [tracing filter directive](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives)
 to change the log level; it defaults to `info`, and an unparsable value stops the start.
+
+On SIGTERM or Ctrl+C the Cockpit accepts no new connections, finishes running
+requests for at most ten seconds and exits successfully.
+
+The image contains no shell, so the binary checks itself: `cockpit healthcheck`
+requests `/readyz` of the instance in the same container and exits with 0 on a
+success status and with 1 otherwise, with one line on standard error that says
+why. It waits at most two seconds and reads only `COCKPIT_BIND_ADDR`: it
+connects to the loopback address of that address family at its port, so the
+instance has to listen on loopback or on all interfaces. The image declares no
+`HEALTHCHECK`; the setup that runs the container decides whether and how often to
+call the command, for example in Compose:
+
+```yaml
+services:
+  cockpit:
+    image: ghcr.io/please-behave/cockpit:<version>
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/cockpit", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+```

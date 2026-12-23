@@ -1,14 +1,35 @@
-use std::{env, net::SocketAddr};
+use std::{env, process::ExitCode};
 
-use anyhow::{Context, Result, bail};
-use cockpit::{auth::Auth, ledger::LedgerClient, web};
+use anyhow::{Context, Result};
+use cockpit::{
+    auth::Auth, healthcheck::healthcheck, ledger::LedgerClient, shutdown::Shutdown, web,
+};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
 const DEFAULT_LOG_FILTER: &str = "info";
 
 #[tokio::main]
-async fn main() -> std::process::ExitCode {
+async fn main() -> ExitCode {
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    match args.as_slice() {
+        [] => serve().await,
+        // A health check reports its failure on a single line.
+        [command] if command == "healthcheck" => match healthcheck().await {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("{error:#}");
+                ExitCode::FAILURE
+            }
+        },
+        _ => {
+            eprintln!("usage: cockpit [healthcheck]");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn serve() -> ExitCode {
     // An invalid filter is reported through the default one, as the start's failure.
     let (filter, configuration) = match log_filter() {
         Ok(filter) => (filter, Ok(())),
@@ -28,10 +49,10 @@ async fn main() -> std::process::ExitCode {
         Err(error) => Err(error),
     };
     match outcome {
-        Ok(()) => std::process::ExitCode::SUCCESS,
+        Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             tracing::error!(error = %format_args!("{error:#}"), "cockpit stopped");
-            std::process::ExitCode::FAILURE
+            ExitCode::FAILURE
         }
     }
 }
@@ -54,22 +75,13 @@ async fn run() -> Result<()> {
         env::var("COCKPIT_LEDGER_URL").context("COCKPIT_LEDGER_URL must be set to a ledger URL")?;
     let ledger = LedgerClient::new(&ledger_url).context("Invalid COCKPIT_LEDGER_URL")?;
 
-    let bind_addr: SocketAddr = match env::var("COCKPIT_BIND_ADDR") {
-        Ok(value) => value
-            .parse()
-            .map_err(|_| anyhow::anyhow!("COCKPIT_BIND_ADDR must be an IP address and port"))?,
-        Err(env::VarError::NotPresent) => SocketAddr::from(([127, 0, 0, 1], 8080)),
-        Err(env::VarError::NotUnicode(_)) => {
-            bail!("COCKPIT_BIND_ADDR must be an IP address and port");
-        }
-    };
+    let bind_addr = cockpit::bind_addr()?;
 
     let auth = Auth::from_env()?;
     let listener = TcpListener::bind(bind_addr)
         .await
         .context("Cannot bind COCKPIT_BIND_ADDR")?;
+    let shutdown = Shutdown::listen()?;
     tracing::info!(address = %listener.local_addr()?, "cockpit listening");
-    axum::serve(listener, web::router(ledger, &auth))
-        .await
-        .context("HTTP server failed")
+    shutdown.serve(listener, web::router(ledger, &auth)).await
 }

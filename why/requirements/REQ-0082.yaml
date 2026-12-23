@@ -1,0 +1,19 @@
+id: REQ-0082
+name: Replacing Instances without Interruption
+area: operations
+description: >-
+  On SIGTERM or an interrupt the cockpit must accept no new connections,
+  finish the running requests and exit successfully. It waits at most ten
+  seconds, then ends the remaining connections, and logs the start and the end
+  of the shutdown (why:DEC-0038). The command `cockpit healthcheck` must ask
+  the instance listening on the loopback address at the port of
+  COCKPIT_BIND_ADDR for its readiness and wait at most two seconds. It must
+  succeed only on a success status, otherwise fail and state the cause in one
+  line, need no setting besides the bind address, open no database connection
+  and write no credential.
+rationale: >-
+  Replacing instances one after another must not be visible to a viewer. The
+  image contains no shell, so a container setup needs the binary itself to say
+  when a new instance is ready.
+decisions:
+  - why:DEC-0038
