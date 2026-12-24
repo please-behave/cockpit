@@ -655,6 +655,88 @@ test('due and ready list exactly the repositories each Coming up count names, wi
   }
 })
 
+/** Mounts the list of a newer ledger; `held` keeps back the read that asks for verdicts. */
+async function detailed(search: string, held?: Promise<void>) {
+  const target = `${fixtureTargets.repositoryOverview}?preview=overview-details`
+  const fetch = vi.fn(async (requested: string) => {
+    if (requested.startsWith('/v1/policy-bindings/summary')) {
+      return Response.json(respond(requested)!.body)
+    }
+    const { searchParams } = new URL(requested, 'http://test.invalid')
+    if (searchParams.has('verdict')) {
+      await held
+    }
+    return Response.json(respond(`${target}&${searchParams}`)!.body)
+  })
+  vi.stubGlobal('fetch', fetch)
+  window.history.replaceState(null, '', `/repositories${search}`)
+  const view = new RepositoriesView()
+  view.search = withoutScope(search)
+  document.body.append(view)
+  const root = () => view.shadowRoot!
+  await vi.waitFor(() =>
+    expect(root().querySelector('pb-filter-bar')).toBeTruthy(),
+  )
+  const cells = () =>
+    [
+      ...(root()
+        .querySelector('pb-data-table')
+        ?.shadowRoot?.querySelectorAll<HTMLTableRowElement>('tbody tr') ?? []),
+    ].map((row) => [
+      row.querySelector('th a')!.getAttribute('aria-label')!,
+      ...[...row.cells].slice(1).map(text),
+    ])
+  const line = () => root().querySelector('#latest-commits')
+  const asked = (field: string) =>
+    fetch.mock.calls.filter(([url]) => url.includes(`${field}=true`)).length
+  return { root, cells, line, asked }
+}
+
+// @verifies REQ-0039.
+test('the Delivery view states what a release of each latest commit would be once that is read', async () => {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const { cells, line, asked, root } = await detailed(
+    '?view=delivery&mine=0',
+    held,
+  )
+  await vi.waitFor(() => expect(cells()).not.toHaveLength(0))
+  const cellOf = (name: string) =>
+    cells().find(
+      ([repository]) => repository === `github.com/acme/${name}`,
+    )![3]!
+  expect(text(line()!)).toBe('Latest commits, if released today: loading…')
+  expect(cellOf('policy-failing')).toMatch(/^[0-9a-f]{7}$/u)
+  release()
+  await vi.waitFor(() => expect(line()!.querySelector('a')).not.toBeNull())
+  await vi.waitFor(() =>
+    expect(cellOf('policy-failing')).toMatch(/^[0-9a-f]{7} 2 of 3 met$/u),
+  )
+  expect(asked('verdict')).toBe(1)
+  for (const link of line()!.querySelectorAll('a')) {
+    const address = new URL(link.href)
+    const linked = await detailed(`${address.search}&mine=0`)
+    await vi.waitFor(() =>
+      expect(`${linked.cells().length}`).toBe(text(link).split(' ')[0]),
+    )
+  }
+  expect(
+    root()
+      .querySelector('pb-data-table')!
+      .shadowRoot!.querySelectorAll('thead th'),
+  ).toHaveLength(5)
+})
+
+// @verifies REQ-0039.
+test('reads no verdicts for the State view', async () => {
+  const { cells, line, asked } = await detailed('?mine=0')
+  await vi.waitFor(() => expect(cells()).not.toHaveLength(0))
+  expect(line()).toBeNull()
+  expect(asked('verdict')).toBe(0)
+})
+
 // @verifies REQ-0019, REQ-0039.
 test('due lists the repositories of a later change that is not their next one', async () => {
   const target = `${fixtureTargets.repositoryOverview}?preview=overview-details`

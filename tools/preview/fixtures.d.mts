@@ -156,6 +156,7 @@ export const reviewTargets: {
   repositoriesInOrder: string
   repositoriesWaived: string
   repositoriesDelivery: string
+  repositoriesDeliveryVerdicts: string
   repositoriesArchived: string
   repositoryAssignment: string
   attestation: string

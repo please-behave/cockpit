@@ -11,7 +11,17 @@ description: >-
   a history entry and drops the order. The State view shows the columns
   Repository, State, Reason, Latest CI run and Monitoring; the
   Delivery view shows Repository, Latest release, Latest deployment and
-  State. Each view is a table of its own name, so it keeps its own column
+  State. Where the ledger states the verdict of the latest commits, the
+  Delivery view also shows "Latest commit, if released" before State: the
+  newest known commit of the default branch, linked to its verdict on the
+  commit page (REQ-0037), and how many required Rule Sets it meets today, as in "2 of 3
+  met, 1 waived", "nothing required", "no CI run", or "released as 2.0" when
+  it is the commit of the latest release. One line above the table counts the
+  unarchived repositories by this result, each count a link that sets the
+  filter commit to full, not-full, unknown or released. The verdicts are read
+  apart, only for this view or that filter; until then the line says so and
+  the commits stand alone. An older ledger is not asked, and the column, the
+  line and the filter are left out. Each view is a table of its own name, so it keeps its own column
   widths under REQ-0018. Repository links the shortened name under REQ-0017
   to the repository page under REQ-0033, with its organization before it, also
   for the order, while the scope holds more than one organization; a long name is cut in the middle so
@@ -47,7 +57,7 @@ description: >-
   archived repository shows no state and no reason. The tables follow
   REQ-0018 and sort on every column; the order is part of the address as
   sort, a column key (name, state, reason, check and monitoring in the State
-  view; name, release, deployment and state in the Delivery view), and dir,
+  view; name, release, deployment, commit and state in the Delivery view), and dir,
   asc or desc, ascending when absent. Activating a header writes both and
   replaces the history entry instead of adding one. Without an order, an
   unknown key or an unknown direction the view keeps its default: the rank

@@ -471,6 +471,8 @@ export const reviewTargets = {
   repositoriesInOrder: '/repositories?s=in-order',
   repositoriesWaived: '/repositories?waived=yes',
   repositoriesDelivery: '/repositories?view=delivery',
+  repositoriesDeliveryVerdicts:
+    '/repositories?mine=0&view=delivery&preview=overview-details',
   repositoriesArchived: '/repositories?archived=true',
   repositoryAssignment: `/repositories?${new URLSearchParams({
     assignment: JSON.stringify([

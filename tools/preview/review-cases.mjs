@@ -539,6 +539,13 @@ const cases = [
     'Delivery view: latest release and deployment with their receipt times or none yet, then the state, newest release first',
   ],
   [
+    'Repositories (delivery, latest commits)',
+    reviewTargets.repositoriesDeliveryVerdicts,
+    'pb-repositories',
+    tableRows,
+    'Delivery view with what a release of each latest commit would be today and the counts above the table',
+  ],
+  [
     'Repositories (archived)',
     reviewTargets.repositoriesArchived,
     'pb-repositories',

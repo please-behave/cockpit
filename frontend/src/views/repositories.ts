@@ -1,11 +1,4 @@
-import {
-  css,
-  html,
-  nothing,
-  type CSSResult,
-  type PropertyValues,
-  type TemplateResult,
-} from 'lit'
+import { css, html, nothing, type CSSResult, type PropertyValues } from 'lit'
 import {
   repositoryOverview,
   type AssignmentFilter,
@@ -24,7 +17,6 @@ import {
 import type {
   DataTableColumn,
   DataTableOrder,
-  DataTableRow,
 } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
@@ -32,41 +24,19 @@ import '../components/pb-filter-bar'
 import '../components/pb-option-group'
 import type { Preset } from '../components/pb-presets'
 import '../components/pb-presets'
-import '../components/pb-relative-time'
 import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
-import {
-  changeKind,
-  changeOutcome,
-  laterChanges,
-  type NextChange,
-  nextChange,
-} from '../coming-up'
-import { dateMarkup } from '../components/pb-date'
+import { laterChanges } from '../coming-up'
 import { KeyedRead } from '../keyed-read'
 import { counted } from '../line-breaks'
 import { offersDetails, withDetails } from '../overview-details'
 import { currentDay } from '../time-zone'
-import { shortName } from '../components/pb-short-name'
-import '../components/pb-status-pill'
-import { repositoryReference } from '../components/repository-reference'
+import { compareText } from '../repository-health'
 import {
-  compareText,
-  hasWaiver,
-  waitingNote,
-  waiverExpiryHint,
-  waiverList,
-  waiverNote,
-} from '../repository-health'
-import {
-  compareSince,
   reasonLabels,
   reasonStates,
-  repositoryState,
   repositoryStateLabels,
   repositoryStates,
   stateCounts,
-  stateRank,
-  unmetSentence,
   type RepositoryState,
   type StateReason,
 } from '../repository-state'
@@ -74,8 +44,6 @@ import {
   applyDefaultScope,
   currentScope,
   defaultMine,
-  isMine,
-  organizationOf,
   parseClass,
   type Scope,
   scoped,
@@ -85,64 +53,41 @@ import { CockpitView } from './cockpit-view'
 import { reportDateText } from './report-format'
 import { outcomeLabels, policyLabel } from './policy-source'
 import { localChecksPath, parseAssignment, routePatterns } from './router'
-import { releasePath, runPath } from './evidence-address'
+import {
+  commitCell,
+  commitCounts,
+  commitLabels,
+  commitRank,
+  commitResult,
+} from './repositories-delivery'
 import { ScopeClasses } from './scope-classes'
-import { stateReason } from './state-reason'
-import { nothingRequired, parseSetKey, unmetSetKeys } from '../unmet-sets'
+import { parseSetKey } from '../unmet-sets'
 import { soleOwnerPoliciesLink } from './policy-link'
+import {
+  type RepositoryRow,
+  compareNames,
+  compareStates,
+  compareDelivery,
+  type ListView,
+  monitoringLabels,
+  changeFields,
+  repositoryRow,
+  withOwner,
+} from './repositories-rows'
 
-interface RepositoryRow extends DataTableRow {
-  entry: RepositoryOverviewEntry
-  name: string
-  state: RepositoryState | undefined
-  reason: StateReason | undefined
-  sentence: string
-  /** The date of the next change of the policy, and whether the repository is ready for it. */
-  due: string | undefined
-  ready: 'yes' | 'no' | undefined
-  /** "none" while no policy requires anything of the repository. */
-  required: 'none' | ''
-  /** "yes" while a waiver is in force for the repository. */
-  waived: 'yes' | ''
-  /** The required Rule Sets the repository does not meet, waived ones left out. */
-  unmet: readonly string[]
-  /** The reason cell while the list is filtered to a date of a next change. */
-  upcoming: string | TemplateResult
-  /** The reason cell while the list is filtered to repositories with a waiver. */
-  waivers: string | TemplateResult
-  monitoring: RepositoryOverviewEntry['monitoring']
-  organization: string
-  archived: boolean
-  mine: boolean
-  stateRank: number
-  /** Since when the state holds, where the overview carries it. */
-  since: string | undefined
-  evidenceAt: number
-  releasedAt: number
-  deployedAt: number
-  /** The cells of each view, in the order of its columns. */
-  views: Record<ListView, readonly (string | TemplateResult)[]>
+/** The column of the Delivery view for a ledger that states the verdict of the latest commits. */
+const commitColumn: DataTableColumn<RepositoryRow> = {
+  key: 'commit',
+  label: 'Latest commit, if released',
+  share: 23,
+  holds: 'run',
+  compare: (a, b) =>
+    commitRank(a.entry) - commitRank(b.entry) || compareNames(a, b),
 }
 
-function compareNames(left: RepositoryRow, right: RepositoryRow) {
-  return compareText(left.name, right.name) || compareText(left.key, right.key)
-}
-
-/** The rank of the state, then the longest in it first, then the name: the default order of the list. */
-function compareStates(left: RepositoryRow, right: RepositoryRow) {
-  return (
-    left.stateRank - right.stateRank ||
-    compareSince(left.since, right.since) ||
-    compareNames(left, right)
-  )
-}
-
-/** The newest release first, then the name: the default order of the delivery view. */
-function compareDelivery(left: RepositoryRow, right: RepositoryRow) {
-  return right.releasedAt - left.releasedAt || compareNames(left, right)
-}
-
-type ListView = 'state' | 'delivery'
+/** The position of the column, before State, and what the others give up for it. */
+const commitPosition = 3
+const beside = (100 - commitColumn.share) / 100
 
 const listViews = [
   { value: 'state', label: 'State' },
@@ -231,6 +176,18 @@ const views = {
   }
 >
 
+function columnsOf(
+  view: ListView,
+  verdicts: boolean,
+): DataTableColumn<RepositoryRow>[] {
+  const { columns } = views[view]
+  return verdicts && view === 'delivery'
+    ? columns
+        .map((column) => ({ ...column, share: column.share * beside }))
+        .toSpliced(commitPosition, 0, commitColumn)
+    : columns
+}
+
 function listView(search: string): ListView {
   return new URLSearchParams(search).get('view') === 'delivery'
     ? 'delivery'
@@ -242,14 +199,14 @@ const directions = { asc: 'ascending', desc: 'descending' } as const
 /** The order the address names for the view; an unknown key or direction counts as absent. */
 function addressedOrder(
   search: string,
-  view: ListView,
+  columns: readonly DataTableColumn<RepositoryRow>[],
 ): DataTableOrder | undefined {
   const params = new URLSearchParams(search)
   const key = params.get('sort')
   const dir = params.get('dir') ?? 'asc'
   if (
     key === null ||
-    !views[view].columns.some((column) => column.key === key) ||
+    !columns.some((column) => column.key === key) ||
     !Object.hasOwn(directions, dir)
   ) {
     return undefined
@@ -276,12 +233,6 @@ function viewSearch(search: string, view: ListView) {
   const encoded = params.toString()
   return encoded ? `?${encoded}` : ''
 }
-
-const monitoringLabels = {
-  full: 'Full',
-  lenient: 'Lenient',
-  ignored: 'Ignored',
-} satisfies Record<RepositoryOverviewEntry['monitoring'], string>
 
 function labelOf<Labels extends Record<string, string>>(labels: Labels) {
   return (value: string) =>
@@ -317,6 +268,12 @@ const filterFields: FilterField[] = [
     label: (value) => readyLabels[value as 'yes' | 'no'] ?? value,
   },
   { key: 'unmet', label: setName },
+  {
+    key: 'commit',
+    fixed: Object.keys(commitLabels),
+    max: 1,
+    label: labelOf(commitLabels),
+  },
   { key: 'required', fixed: ['none'], max: 1, label: () => 'Nothing' },
   { key: 'waived', fixed: ['yes'], max: 1, label: () => 'Yes' },
   {
@@ -336,6 +293,9 @@ const filterFields: FilterField[] = [
     label: (value) => outcomeLabels[value as PolicyOutcome] ?? value,
   },
 ]
+
+/** The filters for a ledger that does not state the verdict of the latest commits. */
+const olderFields = filterFields.filter(({ key }) => key !== 'commit')
 
 /** The assignment filter that the ledger applies when it reads the overview. */
 function assignmentFilter(search: string): AssignmentFilter | undefined {
@@ -366,6 +326,7 @@ function filterRows(rows: RepositoryRow[], search: string) {
   const unmet = filterValues(chips, 'unmet')
   const required = filterValues(chips, 'required')
   const waived = filterValues(chips, 'waived')
+  const commit = filterValues(chips, 'commit')
   const terms = searchTerms(query)
   return rows.filter(
     (row) =>
@@ -377,6 +338,7 @@ function filterRows(rows: RepositoryRow[], search: string) {
       matchesFilter(ready, row.ready ?? '') &&
       matchesFilter(required, row.required) &&
       matchesFilter(waived, row.waived) &&
+      matchesFilter(commit, row.commit ?? '') &&
       (unmet.length === 0 || row.unmet.some((set) => unmet.includes(set))) &&
       terms.every((term) => row.key.toLowerCase().includes(term)),
   )
@@ -477,178 +439,6 @@ function onlyArchived(search: string) {
   return values.length === 1 && values[0] === 'true'
 }
 
-/** The failing rules that a row names. */
-const namedRules = 2
-
-/** The reason of a state as text, for the order; for requirements it names every one that is not met. */
-function reasonSentence(
-  entry: RepositoryOverviewEntry,
-  state: ReturnType<typeof repositoryState>,
-) {
-  return state?.reason === 'requirement'
-    ? unmetSentence(entry)
-    : (state?.sentence ?? '')
-}
-
-/** The reason of a state with since when it holds, where the overview carries it. */
-function reasonMarkup(
-  sentence: string | TemplateResult,
-  since: string | undefined,
-) {
-  return since
-    ? html`${sentence}<span class="muted"> · since <pb-relative-time .value=${since}></pb-relative-time></span>`
-    : sentence
-}
-
-/**
- * The reason cell of a row: the reason of its state, or, for an In order row, since when its latest commit
- * waits for a CI run and what a waiver excuses, in muted text, the waiver as a hint in the allowed color when
- * it ends within 30 days and the repository is not ready.
- */
-function reasonCell(
-  entry: RepositoryOverviewEntry,
-  state: ReturnType<typeof repositoryState>,
-  now: Date,
-) {
-  if (state?.state !== 'in-order') {
-    return state
-      ? reasonMarkup(stateReason(entry, state, namedRules, true), state.since)
-      : ''
-  }
-  const hint = waiverExpiryHint(entry, now)
-  const waiver = hint ?? waiverNote(entry)
-  const waiting = waitingNote(entry)
-  return html`${waiver ? html`<div class=${hint ? 'hint' : 'muted'}>${waiver}</div>` : nothing}${
-    waiting ? html`<div class="muted">${waiting}</div>` : nothing
-  }`
-}
-
-/** The verdict of the latest CI run, its commit as the link to the run, then its age. */
-function checkCell(check: RepositoryOverviewEntry['latest_check']) {
-  return check
-    ? html`<pb-status-pill .status=${check.overall}></pb-status-pill> <a data-route aria-label=${`CI run of ${check.commit.slice(0, 7)}`} href=${scoped(runPath(check.id))}><code>${check.commit.slice(0, 7)}</code></a> <span class="muted">· <pb-relative-time .value=${check.received_at}></pb-relative-time></span>`
-    : noneYet
-}
-
-function receiptTime(fact: { received_at: string } | null) {
-  return fact ? Date.parse(fact.received_at) : Number.MIN_SAFE_INTEGER
-}
-
-function stamp(value: TemplateResult, receivedAt: string) {
-  return html`<span class="stamp"><span class="stamp-value">${value}</span><span class="muted">· <pb-relative-time .value=${receivedAt}></pb-relative-time></span></span>`
-}
-
-const noneYet = html`<span class="muted">none yet</span>`
-
-function deploymentCell(
-  deployment: RepositoryOverviewEntry['latest_deployment'],
-) {
-  if (!deployment) {
-    return noneYet
-  }
-  const target = `${deployment.owner}/${deployment.name}`
-  return stamp(
-    html`<pb-tooltip text-value .description=${target}><span>${deployment.name}</span></pb-tooltip>`,
-    deployment.received_at,
-  )
-}
-
-/** What a row says about a change of its requirements. */
-function changeFields(
-  change: NextChange | undefined,
-): Pick<RepositoryRow, 'due' | 'ready' | 'upcoming'> {
-  return {
-    due: change?.date,
-    ready: change && (change.ready ? 'yes' : 'no'),
-    upcoming: change
-      ? html`${changeKind(change)} ${dateMarkup(change.date)}${changeOutcome(change)}`
-      : '',
-  }
-}
-
-function repositoryRow(
-  entry: RepositoryOverviewEntry,
-  now = new Date(),
-): RepositoryRow {
-  const {
-    repository,
-    latest_release: release,
-    latest_deployment: deployment,
-  } = entry
-  const state = repositoryState(entry)
-  const change = nextChange(entry)
-  const reference = repositoryReference(repository, { showOwner: false })
-  const stateCell = state
-    ? html`<pb-status-pill .status=${repositoryStateLabels[state.state]}></pb-status-pill>`
-    : ''
-  return {
-    key: repository,
-    entry,
-    name: shortName(repository),
-    state: state?.state,
-    reason: state?.reason,
-    sentence: reasonSentence(entry, state),
-    ...changeFields(change),
-    required: nothingRequired(entry) ? 'none' : '',
-    waived: hasWaiver(entry) ? 'yes' : '',
-    unmet: unmetSetKeys(entry),
-    waivers: hasWaiver(entry) ? waiverList(entry, now) : '',
-    monitoring: entry.monitoring,
-    organization: organizationOf(entry),
-    archived: entry.archived,
-    mine: isMine(entry),
-    filters: {
-      ...(state
-        ? {
-            s: {
-              value: state.state,
-              label: repositoryStateLabels[state.state],
-            },
-          }
-        : {}),
-      ...(state?.reason
-        ? { reason: { value: state.reason, label: reasonLabels[state.reason] } }
-        : {}),
-      ...(entry.monitoring === 'full'
-        ? {}
-        : {
-            mon: {
-              value: entry.monitoring,
-              label: monitoringLabels[entry.monitoring],
-            },
-          }),
-    },
-    stateRank: state ? stateRank(state.state) : repositoryStates.length,
-    since: state?.since,
-    evidenceAt: receiptTime(entry.latest_check),
-    releasedAt: receiptTime(release),
-    deployedAt: receiptTime(deployment),
-    cells: [],
-    views: {
-      state: [
-        reference,
-        stateCell,
-        reasonCell(entry, state, now),
-        checkCell(entry.latest_check),
-        entry.monitoring === 'full' ? '' : monitoringLabels[entry.monitoring],
-      ],
-      delivery: [
-        reference,
-        release
-          ? stamp(
-              html`<pb-tooltip text-value external-trigger .description=${release.version}>
-                <a data-route href=${scoped(releasePath(repository, release.version))}>${release.version}</a>
-              </pb-tooltip>`,
-              release.received_at,
-            )
-          : noneYet,
-        deploymentCell(deployment),
-        stateCell,
-      ],
-    },
-  }
-}
-
 interface RepositoryList {
   rows: RepositoryRow[]
   /** The `mine` of the scope while the address names none. */
@@ -661,6 +451,10 @@ interface RepositoryList {
 
 const dueDate = (search: string) =>
   new URLSearchParams(search).get('due') || undefined
+
+/** Whether the list shows or filters by what a release of the latest commits would be. */
+const asksVerdicts = (search: string) =>
+  listView(search) === 'delivery' || new URLSearchParams(search).has('commit')
 
 /** The position of the Reason column in the State view. */
 const reasonColumn = 2
@@ -679,24 +473,15 @@ function cellsOf(
   row: RepositoryRow,
   view: ListView,
   asked: ReturnType<typeof askedReason>,
+  detailed: boolean,
 ) {
-  const cells = row.views[view]
+  const cells =
+    detailed && view === 'delivery'
+      ? row.views.delivery.toSpliced(commitPosition, 0, commitCell(row.entry))
+      : row.views[view]
   return asked && view === 'state'
     ? cells.map((cell, index) => (index === reasonColumn ? row[asked] : cell))
     : cells
-}
-
-/** The row named with its organization, which tells apart what several organizations call the same. */
-function withOwner(row: RepositoryRow): RepositoryRow {
-  const reference = repositoryReference(row.key)
-  return {
-    ...row,
-    name: `${row.organization}/${row.name}`,
-    views: {
-      state: row.views.state.with(0, reference),
-      delivery: row.views.delivery.with(0, reference),
-    },
-  }
 }
 
 function rowInScope(row: RepositoryRow, scope: Scope) {
@@ -726,6 +511,8 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
   private unwatchScope?: () => void
   /** Every later change, read only for a list of one date, and apart from it. */
   private readonly changes = new KeyedRead<RepositoryOverviewEntry[]>(this)
+  /** The verdicts of the latest commits, read only where the list shows or filters by them. */
+  private readonly verdicts = new KeyedRead<RepositoryOverviewEntry[]>(this)
   private readonly classes = new ScopeClasses(this)
   private entries: readonly RepositoryOverviewEntry[] | undefined
   /** The class of the last read; another one reads the list again. */
@@ -798,10 +585,20 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
         void this.load()
       }
       this.classes.follow(this.entries, scope)
+      const detailed = offersDetails(this.entries)
+      const search = this.search ?? ''
+      this.verdicts.follow(
+        detailed && asksVerdicts(search) ? currentDay() : undefined,
+        async (signal) =>
+          (
+            await repositoryOverview(signal, {
+              includeArchived: true,
+              detail: 'verdict',
+            })
+          ).repositories,
+      )
       this.changes.follow(
-        dueDate(this.search ?? '') && offersDetails(this.entries)
-          ? currentDay()
-          : undefined,
+        detailed && dueDate(search) ? currentDay() : undefined,
         async (signal) =>
           (await repositoryOverview(signal, { detail: 'policy_changes' }))
             .repositories,
@@ -843,7 +640,9 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
   ) {
     const search = this.search ?? ''
     const view = listView(search)
-    const { table, columns, compare } = views[view]
+    const { table, compare } = views[view]
+    const detailed = offersDetails(this.entries ?? [])
+    const columns = columnsOf(view, detailed)
     if (scopedCount === 0) {
       return scopeEmptyState(
         this,
@@ -853,15 +652,22 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
       )
     }
     if (matching.length === 0) {
+      // A filter by what is read apart finds nothing until that read is there.
+      const waiting = [this.changes, this.verdicts].some(
+        ({ state }) => state.kind === 'loading',
+      )
+      if (waiting) {
+        return html`<p role="status">Loading…</p>`
+      }
       return html`<pb-empty-state heading="No matching repositories"
         message="Try changing the filters."></pb-empty-state>`
     }
     const asked = askedReason(search)
     const rows = matching
-      .map((row) => ({ ...row, cells: cellsOf(row, view, asked) }))
+      .map((row) => ({ ...row, cells: cellsOf(row, view, asked, detailed) }))
       .sort(compare)
     return html`<pb-data-table label="Repositories" hide-caption addressed-order
-      name=${table} .columns=${columns} .rows=${rows} .order=${addressedOrder(search, view)}
+      name=${detailed && view === 'delivery' ? `${table}-commits` : table} .columns=${columns} .rows=${rows} .order=${addressedOrder(search, columns)}
       row-header-column="0"></pb-data-table>`
   }
 
@@ -897,7 +703,6 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     `
   }
 
-  /** What follows the scope control, once the rows of its class are read. */
   /** What the preset Nothing required shows, said once above the table. */
   private nothingRequiredLine(
     search: string,
@@ -942,13 +747,29 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     }))
   }
 
+  /** The rows with the verdict of their latest commit, once it is read. */
+  private withVerdicts(rows: readonly RepositoryRow[]) {
+    const { state } = this.verdicts
+    if (state.kind !== 'loaded') {
+      return rows
+    }
+    const entries = withDetails(
+      rows.map(({ entry }) => entry),
+      state,
+    )
+    return rows.map((row, index) => {
+      const entry = entries[index] ?? row.entry
+      return { ...row, entry, commit: commitResult(entry) }
+    })
+  }
+
   private list(
     rows: readonly RepositoryRow[],
     scope: Scope,
     organizations: readonly string[],
   ) {
     const search = this.search ?? ''
-    const scopedRows = this.onDueDate(rows).filter((row) =>
+    const scopedRows = this.withVerdicts(this.onDueDate(rows)).filter((row) =>
       rowInScope(row, scope),
     )
     const several =
@@ -962,12 +783,23 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
         <pb-option-group label="View" .options=${listViews}
           .value=${listView(search)}></pb-option-group>
       </div>
-      <pb-filter-bar label="Search and filter repositories" .fields=${filterFields}
+      <pb-filter-bar label="Search and filter repositories" .fields=${offersDetails(this.entries ?? []) ? filterFields : olderFields}
         .search=${search}></pb-filter-bar>
       ${
         onlyArchived(search)
           ? html`<p class="muted">Archived repositories are left out of every count.</p>`
           : nothing
+      }
+      ${
+        this.verdicts.state.kind === 'idle'
+          ? nothing
+          : commitCounts(
+              inScopeRows
+                .filter(({ archived }) => !archived)
+                .map(({ entry }) => entry),
+              this.verdicts.state.kind,
+              search,
+            )
       }
       ${this.nothingRequiredLine(search, scope, inScopeRows)}
       ${table}
