@@ -7,6 +7,7 @@ import {
   repositoryState,
   repositoryStates,
   stateCounts,
+  unmetSentence,
   type StateVerdict,
 } from './repository-state'
 
@@ -150,11 +151,30 @@ const rows: [string, Partial<RepositoryOverviewEntry>, StateVerdict][] = [
   ],
   [
     '9 overdue',
-    { state: 'overdue', pending_age_seconds: 3 * 3600 + 59 },
+    {
+      state: 'overdue',
+      pending_age_seconds: 3 * 3600 + 59,
+      observed_heads_since_evidence: 1,
+    },
     {
       state: 'not-checked',
       reason: 'unchecked',
       sentence: 'Latest commit not checked for 3 hours',
+      since,
+    },
+  ],
+  [
+    '9 overdue, with more commits than the latest one seen',
+    {
+      state: 'overdue',
+      pending_age_seconds: 3 * 3600 + 59,
+      observed_heads_since_evidence: 3,
+    },
+    {
+      state: 'not-checked',
+      reason: 'unchecked',
+      sentence:
+        'Latest commit not checked for 3 hours (at least 3 newer commits)',
       since,
     },
   ],
@@ -275,4 +295,23 @@ test('the fixtures cover every reason key', () => {
     expect(reasons).toContain(key)
   }
   expect(repositoryState(named('no-records'))?.state).toBe('not-checked')
+})
+
+test('names every Rule Set that is not met, those with the same outcome together', () => {
+  expect(
+    unmetSentence(
+      entry({
+        policy: {
+          outcome: 'no_evidence',
+          reasons: [
+            reason('docs', 'no_evidence'),
+            reason('security', 'outdated'),
+            reason('licensing', 'outdated'),
+            reason('release', 'failing'),
+            reason('privacy', 'waived'),
+          ],
+        },
+      }),
+    ),
+  ).toBe('security, licensing: version too old; release: not passed in full')
 })

@@ -21,6 +21,7 @@ import {
 } from '../components/repository-reference'
 import { compareText } from '../repository-health'
 import {
+  compareSince,
   type CountedState,
   countedStates,
   repositoryState,
@@ -67,6 +68,7 @@ import { dispatchAddressChange } from '../components/filter-state'
 import {
   type Counts,
   ignoredLine,
+  nothingRequiredLine,
   verdict,
   waiverClause,
 } from './overview-verdict'
@@ -75,6 +77,7 @@ import { counted } from '../line-breaks'
 import { repositoryListPath, routePatterns } from './router'
 import { statementPath } from './statement-scope'
 import { currentDay } from '../time-zone'
+import { nothingRequired } from '../unmet-sets'
 import {
   type ChangeDays,
   changeDaysOf,
@@ -115,14 +118,10 @@ const stateHref = (state: CountedState, reason?: StateReason) =>
 
 /** Rows with a since first, oldest first; the others by name. */
 function compareToFix(left: Judged, right: Judged) {
-  const [a, b] = [left.state.since, right.state.since]
-  if (a && b && a !== b) {
-    return Date.parse(a) - Date.parse(b)
-  }
-  if (Boolean(a) !== Boolean(b)) {
-    return a ? -1 : 1
-  }
-  return compareText(left.entry.repository, right.entry.repository)
+  return (
+    compareSince(left.state.since, right.state.since) ||
+    compareText(left.entry.repository, right.entry.repository)
+  )
 }
 
 /** The answer to "is everything in order, and if not, what": a verdict, three numbers and the lists behind them. */
@@ -577,7 +576,8 @@ export class OverviewView extends CockpitView<OverviewData> {
           ${waivers.length > 0 ? html`<span class="hint">${waiverClause(waivers)}</span>` : nothing}
           ${verdictChange(this.trendRead.state)}
           ${this.syncStale(heartbeat, inScopeEntries, repositories)}
-          ${ignoredLine(ignored)}
+          ${nothingRequiredLine(inScopeEntries.filter(nothingRequired).length)}
+          ${ignoredLine(inScopeEntries)}
         </div>
       </div>
       ${this.nextSteps(judged, repositories)}

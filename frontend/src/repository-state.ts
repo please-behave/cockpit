@@ -88,6 +88,35 @@ function requirementSentence(
   return more.length > 0 ? `${text} and ${counted(more.length, 'more')}` : text
 }
 
+/** Every Rule Set the repository does not meet, those with the same outcome together, such as "security, license: version too old; release: not adopted". */
+export function unmetSentence(entry: RepositoryOverviewEntry): string {
+  const outcomes = Map.groupBy(
+    (entry.policy?.reasons ?? []).filter(({ outcome }) => isFinding(outcome)),
+    ({ outcome }) => outcome as FindingOutcome,
+  )
+  return [...outcomes]
+    .map(
+      ([outcome, reasons]) =>
+        `${reasons.map(({ set }) => set.id).join(', ')}: ${findingOutcomes[outcome]}`,
+    )
+    .join('; ')
+}
+
+/** The oldest time first, an unknown one last. */
+export function compareSince(left?: string, right?: string): number {
+  if (left && right) {
+    return Date.parse(left) - Date.parse(right)
+  }
+  return Number(Boolean(right)) - Number(Boolean(left))
+}
+
+/** The sampled heads since the last CI run beside the latest commit, a lower bound. */
+function newerCommits({
+  observed_heads_since_evidence: seen,
+}: RepositoryOverviewEntry) {
+  return seen > 1 ? ` (at least ${counted(seen, 'newer commits')})` : ''
+}
+
 function withNote(text: string, note: string | null) {
   return note ? `${text}: ${note}` : text
 }
@@ -164,7 +193,7 @@ export function repositoryState(
     return verdict(
       'not-checked',
       'unchecked',
-      `Latest commit not checked for ${waited}`,
+      `Latest commit not checked for ${waited}${newerCommits(entry)}`,
       since,
     )
   }

@@ -15,8 +15,9 @@ description: >-
   What changed count the same repositories for today. A repository whose
   monitoring is Ignored is exempt (DEC-0034) and counts nowhere on the page but
   in the line that names how many there are: the verdict, the numbers, To fix,
-  Not checked, Coming up and the Organizations table leave it out, and the
-  compliance report leaves its requirements out of the outcomes. Local checks
+  Not checked, Coming up and the Organizations table leave it out, and the compliance report leaves its requirements out of the outcomes.
+  Only the count of repositories with nothing required includes it, as the
+  list it links does. Local checks
   covers the whole scope as the ledger reports it. Without mine in the address it
   derives the default scope from viewer_administers_owner and viewer_permission
   of the overview (REQ-0062). The blocks follow in the order
@@ -45,8 +46,8 @@ description: >-
   repositories are in order.", and when every repository of the scope is
   ignored "All 3 repositories of this scope are ignored and not counted." Under it one wrapping
   row holds short items in normal size: the waiver sentence, the requirements
-  not met, the notice about the repository list and the line about ignored
-  repositories. When
+  not met, the notice about the repository list, the repositories with nothing required
+  and the line about ignored repositories. When
   the next change of at least one counted repository is the end of a waiver,
   dated from today through the 30th day after it, and the repository
   is not ready for it, the row holds one sentence as a hint in the allowed
@@ -86,7 +87,11 @@ description: >-
   pixels. The word of each card links its glossary entry (REQ-0069). "2
   ignored" in the row under the verdict is a link to the
   repository list with s=exempt and the scope; without an ignored repository it
-  is left out. The verdict and the three numbers come from the same counts.
+  is left out. After it ", 2 of them would be to fix" counts as plain text those
+  that Full monitoring would put in the state To fix, left out at zero.
+  "14 with nothing required" before it counts the repositories of the
+  scope of which no policy requires anything, now or on an announced date, and
+  links to the repository list with required=none (REQ-0039), left out at zero. The verdict and the three numbers come from the same counts.
   Once the history reaches back a week, that row holds the requirements not met
   (outdated, failing and missing) as a sentence, as in "14 requirements not
   met, 3 more than a week ago."
@@ -219,7 +224,9 @@ description: >-
   page: a
   table of REQ-0018 with one row per organization, its name linking to the
   overview of that organization, its three state counts linking to the
-  repository list of that organization and state, a zero muted and without a
+  repository list of that organization and state, In order as "11 of 25" of its
+  repositories that are not ignored with the share bar of REQ-0051 and sorted by
+  that share, a zero muted and without a
   link and three zeros when all its repositories are ignored, and its requirements not met today with the change against a week
   before from owners of the compliance read, summed over its owners. After
   that text a sparkline of REQ-0051 in the tone of a failure draws the

@@ -3,7 +3,12 @@ import { hintWindowDays } from '../repository-health'
 import { distanceOf } from '../components/pb-date'
 import '../components/pb-relative-time'
 import { counted } from '../line-breaks'
-import { type CountedState, countedStates } from '../repository-state'
+import {
+  type CountedState,
+  countedStates,
+  repositoryState,
+} from '../repository-state'
+import type { RepositoryOverviewEntry } from '../api/client'
 import { scoped } from '../scope'
 import { repositoryListPath } from './router'
 
@@ -58,9 +63,24 @@ export function waiverClause([first, ...later]: readonly string[]) {
   return html` ${repositories(later.length + 1)} are not ready for a waiver that ends within ${counted(hintWindowDays, 'days')}, <a data-route href=${href}>the first ${distance}</a>.`
 }
 
-/** The muted link to the repositories that the numbers leave out. */
-export function ignoredLine(ignored: number) {
-  return ignored === 0
+/** The muted link to the repositories of which no policy requires anything. */
+export function nothingRequiredLine(count: number) {
+  return count === 0
     ? nothing
-    : html`<a class="muted" data-route href=${scoped(repositoryListPath({ s: ['exempt'] }))}>${bound(ignored, 'ignored')}</a>`
+    : html`<a id="nothing-required" class="muted" data-route href=${scoped(repositoryListPath({ required: 'none' }))}>${bound(count, 'with nothing required')}</a>`
+}
+
+/** The muted link to the repositories that the numbers leave out, and how many of them the exemption keeps from being to fix. */
+export function ignoredLine(entries: readonly RepositoryOverviewEntry[]) {
+  const ignored = entries.filter(({ monitoring }) => monitoring === 'ignored')
+  if (ignored.length === 0) {
+    return nothing
+  }
+  const excused = ignored.filter(
+    (entry) =>
+      repositoryState({ ...entry, monitoring: 'full' })?.state === 'to-fix',
+  ).length
+  return html`<span id="ignored" class="muted"><a class="muted" data-route href=${scoped(repositoryListPath({ s: ['exempt'] }))}>${bound(ignored.length, 'ignored')}</a>${
+    excused > 0 ? `, ${bound(excused, 'of them')} would be to fix` : nothing
+  }</span>`
 }

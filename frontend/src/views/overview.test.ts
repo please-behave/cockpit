@@ -390,8 +390,7 @@ test('names the reasons not checked in one line, in a fixed order, each with its
   })
 })
 
-const ignoredLine = (view: OverviewView) =>
-  root(view).querySelector('.notes > a.muted')
+const ignoredLine = (view: OverviewView) => root(view).querySelector('#ignored')
 
 // @verifies REQ-0019.
 test('leaves the ignored repositories out of every number and names them in one muted link', async () => {
@@ -408,16 +407,21 @@ test('leaves the ignored repositories out of every number and names them in one 
   expect(text(root(view).querySelector('.verdict'))).toBe(
     'All 1\u00a0repository is in order.',
   )
-  expect(links(ignoredLine(view)!.parentElement!)).toContainEqual([
-    '2\u00a0ignored',
-    '/repositories?s=exempt&mine=0',
+  expect(links(ignoredLine(view)!)).toEqual([
+    ['2\u00a0ignored', '/repositories?s=exempt&mine=0'],
   ])
+  expect(text(ignoredLine(view))).toBe(
+    '2\u00a0ignored, 2\u00a0of them would be to fix',
+  )
   expect(section(view, 'to-fix')).toBeNull()
   expect(root(view).querySelector('#coming-up pb-data-table')).toBeNull()
   view.remove()
 
   overview.mockResolvedValue(
-    repositories(ignored('acme/one'), entry('acme/fine')),
+    repositories(
+      entry('acme/one', { monitoring: 'ignored' }),
+      entry('acme/fine'),
+    ),
   )
   const single = await mount()
   expect(text(ignoredLine(single))).toBe('1\u00a0ignored')
@@ -425,6 +429,29 @@ test('leaves the ignored repositories out of every number and names them in one 
 
   overview.mockResolvedValue(repositories(entry('acme/fine')))
   expect(ignoredLine(await mount())).toBeNull()
+})
+
+// @verifies REQ-0019.
+test('links the repositories of which nothing is required, the ignored ones included, and leaves a zero out', async () => {
+  const required = { policy: { outcome: 'met' as const, reasons: [] } }
+  const nothingRequired = (shown: OverviewView) =>
+    root(shown).querySelector('#nothing-required')
+  overview.mockResolvedValue(
+    repositories(
+      entry('acme/one', { monitoring: 'ignored' }),
+      entry('acme/two'),
+      entry('acme/fine', required),
+    ),
+  )
+  const view = await mount()
+  expect(text(nothingRequired(view))).toBe('2\u00a0with nothing required')
+  expect(nothingRequired(view)!.getAttribute('href')).toBe(
+    '/repositories?required=none&mine=0',
+  )
+  view.remove()
+
+  overview.mockResolvedValue(repositories(entry('acme/fine', required)))
+  expect(nothingRequired(await mount())).toBeNull()
 })
 
 // @verifies REQ-0019.

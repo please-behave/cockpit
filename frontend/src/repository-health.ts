@@ -1,9 +1,11 @@
-import { html, type TemplateResult } from 'lit'
+import { html, nothing, type TemplateResult } from 'lit'
 import { counted, keepTogether } from './line-breaks'
 import { dateMarkup } from './components/pb-date'
+import './components/pb-relative-time'
 import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
 import { findingOutcomes } from './repository-state'
 import { currentDay } from './time-zone'
+import { setKey } from './unmet-sets'
 
 /** The words of an outcome that leaves a repository not ready for its next change, as the state reasons say them. */
 const policyOutcomeLabels = {
@@ -32,6 +34,9 @@ function hasPolicyFinding(entry: RepositoryOverviewEntry): boolean {
 /** How far ahead a change that finds the repository unready is worth a hint, in days. */
 export const hintWindowDays = 30
 
+const daysUntil = (date: string, now: Date) =>
+  (Date.parse(date) - Date.parse(currentDay(now))) / 86_400_000
+
 interface PolicyHint {
   expiry: boolean
   date: string
@@ -51,8 +56,7 @@ function policyHint(
   if (!next || next.outcome === 'met' || next.outcome === 'waived') {
     return undefined
   }
-  const days =
-    (Date.parse(next.date) - Date.parse(currentDay(now))) / 86_400_000
+  const days = daysUntil(next.date, now)
   const [first, ...more] = unwaived(next.reasons)
   if (first === undefined || days < 0 || days > hintWindowDays) {
     return undefined
@@ -68,14 +72,15 @@ function dated(before: string, date: string, after: string): TemplateResult {
   return html`${keepTogether(before)} ${dateMarkup(date)}${keepTogether(after)}`
 }
 
+const unmetWords = (outcome: PolicyOutcome) =>
+  outcome === 'met' ? outcome : policyOutcomeLabels[outcome]
+
 /** The first unmet Rule Set with its outcome and the number of the others, as a hint words them. */
 export function unmetText(
   first: { set: { id: string }; outcome: PolicyOutcome },
   more: number,
 ): string {
-  const words =
-    first.outcome === 'met' ? first.outcome : policyOutcomeLabels[first.outcome]
-  return `${first.set.id} ${words}${more > 0 ? ` and ${counted(more, 'more')}` : ''}`
+  return `${first.set.id} ${unmetWords(first.outcome)}${more > 0 ? ` and ${counted(more, 'more')}` : ''}`
 }
 
 function hintSentence(
@@ -116,8 +121,10 @@ export function waiverExpiryHint(
 /** The waived Rule Sets that end, the one that ends first leading. */
 function endingWaivers(entry: RepositoryOverviewEntry) {
   return (entry.policy?.reasons ?? [])
-    .flatMap(({ outcome, set, expires }) =>
-      outcome === 'waived' && expires !== undefined ? [{ set, expires }] : [],
+    .flatMap(({ outcome, set, expires, reason = '' }) =>
+      outcome === 'waived' && expires !== undefined
+        ? [{ set, expires, reason }]
+        : [],
     )
     .sort(
       (left, right) =>
@@ -136,6 +143,53 @@ export function waiverNote(
   }
   const rest = more.length > 0 ? ` and ${counted(more.length, 'more')}` : ''
   return html`${keepTogether(`Waived: ${first.set.id} until`)} ${dateMarkup(first.expires)}${rest}`
+}
+
+export const hasWaiver = (entry: RepositoryOverviewEntry) =>
+  !entry.archived && endingWaivers(entry).length > 0
+
+/** A text that ends like a sentence. */
+export const asSentence = (text: string) =>
+  /[.!?]$/u.test(text) ? text : `${text}.`
+
+/** Whether the repository is ready for the end of a waiver, which the overview states for its next change only. */
+function waiverReadiness(
+  entry: RepositoryOverviewEntry,
+  waiver: ReturnType<typeof endingWaivers>[number],
+  now: Date,
+) {
+  const next = entry.policy_next
+  if (next?.date !== waiver.expires) {
+    return nothing
+  }
+  const open = unwaived(next.reasons).find(
+    ({ set }) => setKey(set) === setKey(waiver.set),
+  )
+  if (open === undefined) {
+    return ' Ready.'
+  }
+  const soon = daysUntil(next.date, now) <= hintWindowDays
+  return html` <span class=${soon ? 'hint' : nothing}>Not ready: ${unmetWords(open.outcome)}.</span>`
+}
+
+/** Every waiver of a repository with its Rule Set, end and reason, the one that ends first leading. */
+export function waiverList(
+  entry: RepositoryOverviewEntry,
+  now: Date,
+): TemplateResult {
+  return html`${endingWaivers(entry).map(
+    (waiver) =>
+      html`<div>${keepTogether(`${waiver.set.id} until`)} ${dateMarkup(waiver.expires)}: ${asSentence(waiver.reason)}${waiverReadiness(entry, waiver, now)}</div>`,
+  )}`
+}
+
+/** Since when the latest commit of an In order row has no CI run; undefined when it has one. */
+export function waitingNote({
+  pending_since: since,
+}: RepositoryOverviewEntry): TemplateResult | undefined {
+  return since
+    ? html`Latest commit waits for a CI run · since <pb-relative-time .value=${since}></pb-relative-time>`
+    : undefined
 }
 
 /** The health values that addresses of earlier releases name in their list filters. */

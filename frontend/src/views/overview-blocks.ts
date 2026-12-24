@@ -275,31 +275,47 @@ interface OrganizationRow extends DataTableRow {
   notMet: number | undefined
 }
 
+const countedTotal = (counts: OrganizationRow['counts']) =>
+  countedStates.reduce((sum, state) => sum + counts[state], 0)
+
+/** The share of the counted repositories in order; an organization without one ranks below every share. */
+const inOrderShare = ({ counts }: OrganizationRow) =>
+  countedTotal(counts) === 0 ? -1 : counts['in-order'] / countedTotal(counts)
+
 const stateColumn = (
   state: CountedState,
 ): DataTableColumn<OrganizationRow> => ({
   label: repositoryStateLabels[state],
   share: 11,
   compare: (left, right) => left.counts[state] - right.counts[state],
+  ...(state === 'in-order'
+    ? {
+        share: 19,
+        holds: 'share' as const,
+        overflow: 'wrap' as const,
+        compare: (left: OrganizationRow, right: OrganizationRow) =>
+          inOrderShare(left) - inOrderShare(right),
+      }
+    : {}),
   ...(state === 'to-fix' ? { sorted: 'descending' as const } : {}),
 })
 
 const organizationColumns: DataTableColumn<OrganizationRow>[] = [
   {
     label: 'Organization',
-    share: 22,
+    share: 20,
     compare: (left, right) => compareText(left.name, right.name),
   },
   ...countedStates.map(stateColumn),
   {
     label: 'Requirements not met',
-    share: 27,
+    share: 25,
     overflow: 'wrap',
     compare: (left, right) => (left.notMet ?? -1) - (right.notMet ?? -1),
   },
   {
     label: 'Policies',
-    share: 18,
+    share: 14,
     overflow: 'wrap',
     compare: (left, right) => compareText(left.name, right.name),
   },
@@ -368,6 +384,16 @@ function countCell(organization: string, state: CountedState, count: number) {
       )}>${count}</a>`
 }
 
+/** The repositories in order out of those that count, with their share. */
+function inOrderCell(organization: string, counts: OrganizationRow['counts']) {
+  const count = counts['in-order']
+  const all = countedTotal(counts)
+  const cell = countCell(organization, 'in-order', count)
+  return all === 0
+    ? cell
+    : html`<pb-share-bar class="nowrap" tone="passed" .value=${count} .total=${all}>${cell}\u00a0of\u00a0${all}</pb-share-bar>`
+}
+
 /**
  * One row per organization of the scope, with its states, its requirements not met and its Policies
  * pages, which follow from all entries so that a scope never hides a second host.
@@ -391,7 +417,11 @@ export function organizationsSection(
         html`<a data-route href=${scoped(
           `${routePatterns.overview}?${new URLSearchParams({ org: name })}`,
         )}>${name}</a>`,
-        ...countedStates.map((state) => countCell(name, state, counts[state])),
+        ...countedStates.map((state) =>
+          state === 'in-order'
+            ? inOrderCell(name, counts)
+            : countCell(name, state, counts[state]),
+        ),
         trend.kind === 'loaded' ? notMetCell(name, change) : '…',
         policiesCell(name, organizationOwners(all, name)),
       ],

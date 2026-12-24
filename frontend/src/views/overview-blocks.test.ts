@@ -11,7 +11,8 @@ import {
   type RepositoryOverview,
 } from '../api/client'
 import type { CalendarDate } from '../components/pb-date'
-import type { DataTable } from '../components/pb-data-table'
+import type { DataTable, DataTableRow } from '../components/pb-data-table'
+import type { ShareBar } from '../components/pb-share-bar'
 import {
   dashboardOverviews,
   fixtureTargets,
@@ -701,9 +702,9 @@ test.each(
     expect(text(view.shadowRoot!.querySelector('.verdict'))).toMatch(
       new RegExp(` ${total || ignored} repositor(y|ies) `, 'u'),
     )
-    expect(
-      text(view.shadowRoot!.querySelector('.notes a.muted')) ?? '0',
-    ).toMatch(new RegExp(`^${ignored}`, 'u'))
+    expect(text(view.shadowRoot!.querySelector('#ignored')) ?? '0').toMatch(
+      new RegExp(`^${ignored}`, 'u'),
+    )
     for (const { state, number } of await cards(view)) {
       const [, field] = stateFields.find(([label]) => label === state)!
       expect(number).toBe(last.states![field])
@@ -761,6 +762,12 @@ test('lists every organization of the scope with its states linked to its list',
   const counts = stateCounts(
     judged.filter((entry) => organizationOf(entry) === reportOwner.owner),
   )
+  const counted = counts['in-order'] + counts['to-fix'] + counts['not-checked']
+  expect(text(acme.querySelector('td'))).toBe(
+    `${counts['in-order']} of ${counted}`,
+  )
+  const bar = acme.querySelector<ShareBar>('td pb-share-bar')!
+  expect([bar.value, bar.total]).toEqual([counts['in-order'], counted])
   expect(acme.querySelector('th a')!.getAttribute('href')).toMatch(
     /^\/overview\?org=acme/u,
   )
@@ -782,6 +789,27 @@ test('lists every organization of the scope with its states linked to its list',
       /^\d+, (unchanged since|\d+ (more|fewer) than) a week ago$/u,
     ),
   )
+})
+
+// @verifies REQ-0019.
+test('sorts the organizations by their share in order, one that counts nothing last', async () => {
+  const view = await mount('/overview?mine=0')
+  const table = section(view, 'organizations')!.querySelector<DataTable>(
+    'pb-data-table',
+  )!
+  const { compare } = table.columns.find(({ label }) => label === 'In order')!
+  const row = (inOrder: number, toFix: number) =>
+    ({
+      ...table.rows[0]!,
+      counts: { 'in-order': inOrder, 'to-fix': toFix, 'not-checked': 0 },
+    }) as DataTableRow
+  const [half, most, none, empty] = [row(5, 5), row(3, 1), row(0, 2), row(0, 0)]
+  expect([half!, most!, none!, empty!].toSorted(compare)).toEqual([
+    empty,
+    none,
+    half,
+    most,
+  ])
 })
 
 async function organizationCells(view: OverviewView) {
