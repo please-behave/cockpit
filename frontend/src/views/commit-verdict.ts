@@ -1,13 +1,14 @@
 import { html, nothing, type TemplateResult } from 'lit'
 import type { ReleaseSummary } from '../api/client'
 import type { CommitVerdict } from '../api/commit-verdict'
-import { counted as unbroken } from '../line-breaks'
+import { reportDateMarkup } from '../components/pb-date'
+import { counted as unbroken, versionedMarkup } from '../line-breaks'
 import { compareUrl } from '../commit-link'
 import '../components/pb-external-link'
 import { scoped } from '../scope'
 import { releasePath } from './evidence-address'
 import { requirementTable } from './release-requirements'
-import { commitPath } from './router'
+import { commitPath, ruleSetPath } from './router'
 import { withoutCiRun } from './without-ci-run'
 
 /** The place of the block on the commit page. */
@@ -39,9 +40,25 @@ function sentence(verdict: CommitVerdict): TemplateResult {
     by the CI run of this commit${waived > 0 ? html`, ${waived} of them by a waiver` : nothing}.`
 }
 
+/** What changes next for the repository and whether this commit would then still be evidenced in full. */
+function nextChange({ next }: CommitVerdict) {
+  if (!next) {
+    return nothing
+  }
+  const changes = next.changes.map(
+    ({ kind, set, minimum_version: version }, index) => {
+      const name = html`<a data-route href=${scoped(ruleSetPath(set))}>${versionedMarkup(set.id, version)}</a>`
+      return html`${index > 0 ? ', ' : ''}${kind === 'stage' ? html`${name} starts` : html`the waiver for ${name} ends`}`
+    },
+  )
+  return html`<p class="next">Next change ${reportDateMarkup(next.date)}: ${changes}.
+    This commit would then ${next.state === 'full' ? '' : 'not '}be evidenced in full.</p>`
+}
+
 const body = (
   verdict: CommitVerdict,
 ) => html`<p class="released">${sentence(verdict)}</p>
+  ${nextChange(verdict)}
   ${verdict.state === 'not_knowable' ? withoutCiRun(true) : nothing}
   ${verdict.sets?.length ? requirementTable(verdict.sets) : nothing}`
 

@@ -30,7 +30,10 @@ description: >-
   met and the waived, followed by "; K is waived" or "; K are waived"; "Nothing
   is required of this repository."; or "Not knowable: no CI run of this commit
   is recorded.", followed by the usual causes and the step that sends a CI run
-  in the words of REQ-0032. Below it stands the table Required on the day of
+  in the words of REQ-0032. Where the ledger states it, one line follows on the
+  next date the requirements change, as in "Next change January 15, 2027:
+  baseline · 3.0 starts. This commit would then not be evidenced in full.", or
+  "the waiver for baseline · 1.0 ends", each Rule Set linked. Below it stands the table Required on the day of
   REQ-0032 from the same component, where a Rule Set that did not pass in full
   also links each rule that did not pass, with its result, without the sentence
   of that page on approval, because the block states a hypothesis. When a

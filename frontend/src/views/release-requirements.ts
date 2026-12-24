@@ -7,7 +7,6 @@ import type {
   RequiredRuleSet,
   RuleIdentity,
 } from '../api/client'
-import type { CommitRequiredRuleSet } from '../api/commit-verdict'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import { reportDateMarkup } from '../components/pb-date'
@@ -66,7 +65,7 @@ const waiverText = (waiver: NonNullable<RequiredRuleSet['waiver']>) =>
   html`${waiver.reason} Until ${reportDateMarkup(waiver.expires)}.`
 
 /** The rules that kept a Rule Set from passing, where the read names them. */
-function failingRules({ non_passing_members }: CommitRequiredRuleSet) {
+function failingRules({ non_passing_members }: RequiredRuleSet) {
   if (!non_passing_members?.length) {
     return nothing
   }
@@ -83,7 +82,7 @@ const usedVersion = ({ set, bound }: RequiredRuleSet) =>
     : nothing
 
 /** What the outcome rests on, after its word. */
-function reason(entry: CommitRequiredRuleSet, outcome: CommitOutcome) {
+function reason(entry: RequiredRuleSet, outcome: CommitOutcome) {
   const { waiver, minimum_version } = entry
   switch (outcome) {
     case 'waived':
@@ -168,7 +167,7 @@ function formerly(
  * with the outcome of the previous release where that differs.
  */
 export function requirementTable(
-  sets: readonly CommitRequiredRuleSet[],
+  sets: readonly RequiredRuleSet[],
   previous?: ReleaseDetail,
 ): TemplateResult {
   return table(sets, (entry) => {

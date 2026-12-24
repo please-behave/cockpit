@@ -204,6 +204,8 @@ export class CommitView extends CockpitView<CommitEvidence> {
         :host { overflow-wrap: anywhere; }
         pb-option-group { margin-block-end: var(--space-3); }
         #released-today { display: block; margin-block-start: var(--space-4); }
+        .released:has(+ .next) { margin-block-end: var(--space-1); }
+        .released + .next { margin-block-start: 0; }
         .push h3 { margin-block-end: 0; }
         .push :is(ol, ul) { margin-block-start: var(--space-1); }
       }

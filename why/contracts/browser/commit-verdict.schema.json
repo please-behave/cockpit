@@ -68,6 +68,57 @@
           }
         }
       }
+    },
+    "next": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "date",
+        "state",
+        "changes"
+      ],
+      "properties": {
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "state": {
+          "enum": [
+            "full",
+            "not_full"
+          ]
+        },
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "set",
+              "minimum_version"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "stage",
+                  "waiver_end"
+                ]
+              },
+              "set": {
+                "$ref": "release.schema.json#/properties/verdict/properties/sets/items/properties/set"
+              },
+              "minimum_version": {
+                "$ref": "release.schema.json#/properties/verdict/properties/sets/items/properties/minimum_version"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

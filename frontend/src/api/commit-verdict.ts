@@ -1,7 +1,7 @@
 import { read } from './client'
 import type { CommitVerdict } from './release-types'
 
-export type { CommitRequiredRuleSet, CommitVerdict } from './release-types'
+export type { CommitVerdict } from './release-types'
 
 export function getCommitVerdict(
   repository: string,

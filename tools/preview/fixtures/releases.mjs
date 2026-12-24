@@ -206,6 +206,13 @@ const requiredSet = (
 })
 
 const passedInFull = (version) => ({ version, complete: true })
+const failingMember = (status) => {
+  const { source, path, id, version } = nonPassingRule
+  return { source, path, id, version, status }
+}
+
+const setOf = ({ source, path, id }) => ({ source, path, id })
+
 const notPassedInFull = (version) => ({ version, complete: false })
 const documentationSet = {
   ...baselineSet,
@@ -248,7 +255,10 @@ const knownVerdicts = new Map(
         }),
         requiredSet(releaseSet, '2.0', { bound: passedInFull('1.0') }),
         requiredSet(markupRequired, '1.0'),
-        requiredSet(documentationSet, '1.0', { bound: notPassedInFull('1.0') }),
+        requiredSet(documentationSet, '1.0', {
+          bound: notPassedInFull('1.0'),
+          members: [failingMember('FAIL'), ...unverifiedMembers],
+        }),
       ],
     ],
     [
@@ -612,7 +622,18 @@ export function commitVerdict(params, ciRunOf, rich) {
   if (!run) {
     return json(200, { day, ...notKnowable, sets: null })
   }
-  return json(200, { day, ...stated(rich(commit) ?? judgedOn(run)) })
+  const next = rich(commit) ? { next: nextVerdict } : {}
+  return json(200, { day, ...stated(rich(commit) ?? judgedOn(run)), ...next })
+}
+
+/** A requirement that starts and a waiver that ends on one date. */
+const nextVerdict = {
+  date: '2027-01-15',
+  state: 'not_full',
+  changes: [
+    { kind: 'stage', set: setOf(baselineSet), minimum_version: '3.0' },
+    { kind: 'waiver_end', set: setOf(securitySet), minimum_version: '1.5' },
+  ],
 }
 
 const judgedOn = ({ overall }) => [
@@ -627,11 +648,6 @@ const judgedOn = ({ overall }) => [
         },
   ),
 ]
-
-const failingMember = (status) => {
-  const { source, path, id, version } = nonPassingRule
-  return { source, path, id, version, status }
-}
 
 /** The Rule Sets of a commit that is not released, with every outcome the block names. */
 export const unreleasedSets = () => [

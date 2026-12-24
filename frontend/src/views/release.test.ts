@@ -385,6 +385,24 @@ const outcomeCells = (table: DataTable) =>
   )
 
 // @verifies REQ-0032.
+test('names no rules of a failing Rule Set for a ledger that does not list them', async () => {
+  const { sets } = released.verdict
+  const root = await open(releasePath(repository, '2.0'), {
+    '/v1/releases/detail?': {
+      ...released,
+      verdict: {
+        ...released.verdict,
+        sets: sets!.map(({ non_passing_members: _, ...entry }) => entry),
+      },
+    },
+  })
+  const table = root.querySelector<DataTable>('#required ~ pb-data-table')!
+  await table.updateComplete
+  expect(outcomeCells(table).at(-1)).toMatch(/^Not passed in full: used 1\.0/u)
+  expect(outcomeCells(table).join()).not.toContain('Not passed:')
+})
+
+// @verifies REQ-0032.
 test('explains the verdict with the Rule Sets it lists, naming each outcome from the facts of the ledger', async () => {
   const root = await open(releasePath(repository, '2.0'))
   const table = root.querySelector<DataTable>('#required ~ pb-data-table')!
@@ -408,7 +426,9 @@ test('explains the verdict with the Rule Sets it lists, naming each outcome from
     'Version too old: needed 2.0 or newer, used 1.01.11: Not adopted',
     // The previous release had the same outcome, so it is not repeated.
     'Not adopted',
-    'Not passed in full: used 1.01.11: Not adopted',
+    expect.stringMatching(
+      /^Not passed in full: used 1\.0 · Not passed: .+ FAIL, license-file .+, no-secrets .+\.1\.11: Not adopted$/u,
+    ),
   ])
   const met = [...table.shadowRoot!.querySelectorAll('tbody tr')].find((row) =>
     textOf(row)?.includes('Met'),

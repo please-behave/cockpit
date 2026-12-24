@@ -46,6 +46,8 @@ export interface RequiredRuleSet
   extends Pick<DaySet, 'set' | 'minimum_version' | 'policy' | 'waiver'> {
   met: boolean
   bound: { version: string; complete: boolean } | null
+  /** The rules that kept a failing set from passing; absent from the release detail of an older ledger. */
+  non_passing_members?: RuleSetCompliance['non_passing_members']
 }
 
 /** The verdict of a release detail with the required Rule Sets its counts add up from. */
@@ -68,15 +70,21 @@ export interface ReleaseDetail
   } | null
 }
 
-/** A required Rule Set of a commit verdict; a failing set names the rules that did not pass. */
-export interface CommitRequiredRuleSet extends RequiredRuleSet {
-  non_passing_members?: RuleSetCompliance['non_passing_members']
+/** The next date on which the requirements of the repository change, and the verdict of the commit then. */
+interface NextVerdict {
+  date: string
+  state: 'full' | 'not_full'
+  changes: {
+    kind: 'stage' | 'waiver_end'
+    set: { source: string; path: string; id: string }
+    minimum_version: string
+  }[]
 }
 
-/** The verdict a release of exactly this commit would get on `day`. */
-export type CommitVerdict = { day: string } & (
+/** The verdict a release of exactly this commit would get on `day`; an older ledger names no `next`. */
+export type CommitVerdict = { day: string; next?: NextVerdict | null } & (
   | (Extract<ReleaseVerdict, { state: 'full' | 'not_full' }> & {
-      sets: CommitRequiredRuleSet[]
+      sets: RequiredRuleSet[]
     })
   | (Extract<ReleaseVerdict, { state: 'not_knowable' }> & { sets: null })
 )

@@ -5,6 +5,7 @@ import type { ReleaseSummary } from '../api/client'
 import type { CommitVerdict } from '../api/commit-verdict'
 import { CockpitApp } from '../components/app'
 import type { DataTable } from '../components/pb-data-table'
+import type { CalendarDate } from '../components/pb-date'
 import { releasePath } from './evidence-address'
 
 const path = reviewTargets.commit.slice(3)
@@ -149,6 +150,46 @@ test('lists the required Rule Sets and links the rules that did not pass', async
   expect(textOf(table.shadowRoot!.querySelector('tbody'))).toContain(
     'Not passed:',
   )
+})
+
+test.each([
+  ['full', 'be evidenced in full.'],
+  ['not_full', 'not be evidenced in full.'],
+] as const)(
+  'states what changes next and that the commit is then %s',
+  async (state, stated) => {
+    const [first, second] = fixture.sets!
+    const { block } = await open(
+      verdictAnswer({
+        ...full(5, 0),
+        next: {
+          date: '2027-01-15',
+          state,
+          changes: [
+            { kind: 'stage', set: first!.set, minimum_version: '3.0' },
+            { kind: 'waiver_end', set: second!.set, minimum_version: '1.5' },
+          ],
+        },
+      }),
+    )
+    const next = block.querySelector('.next')!
+    expect(next.querySelector<CalendarDate>('pb-date')!.value).toBe(
+      '2027-01-15',
+    )
+    expect(textOf(next)).toContain(
+      `${first!.set.id} · 3.0 starts, the waiver for ${second!.set.id} · 1.5 ends. This commit would then ${stated}`,
+    )
+    expect(next.querySelectorAll('a')).toHaveLength(2)
+  },
+)
+
+test.each([
+  ['an older ledger', {}],
+  ['a repository without a later change', { next: null }],
+])('says nothing about the next change for %s', async (_, next) => {
+  const { block } = await open(verdictAnswer({ ...full(5, 0), ...next }))
+  expect(block.querySelector('.released')).not.toBeNull()
+  expect(block.querySelector('.next')).toBeNull()
 })
 
 test('names a recorded release instead of a second verdict', async () => {

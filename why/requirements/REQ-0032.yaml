@@ -54,7 +54,8 @@ description: >-
   it returns: Met with the version used, which links to the Rule Set page of
   that version wherever the outcome names it; Waived with the reason and end of
   the waiver; Not adopted when the run used nothing; Version too old with the
-  version used and the one needed; Not passed in full otherwise. Below it
+  version used and the one needed; Not passed in full otherwise, with each rule
+  that did not pass, linked, and its result where the ledger names them. Below it
   stands the outcome of the same Rule Set for the previous release, "<previous
   version>: <outcome>", only where it differs and the verdict of that release
   lists the Rule Set. When nothing was required, one sentence names the day.
