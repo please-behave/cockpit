@@ -15,7 +15,8 @@ description: >-
   outcome with the numbers of the results, "Failed: 1 of 9 rules failed, 1
   could not run.", naming in that order the results that failed, could not run,
   passed with a warning and did not run; "Passed: all N rules passed." when
-  none of these occurred, "the 1 rule" for a single one, and "the run reported
+  none of these occurred, "Passed: M of N rules passed, K did not run." when
+  nothing but the last did, "the 1 rule" for a single one, and "the run reported
   no rule results." without results. A second sentence says whether the run
   decides a requirement: "It decides <Rule Sets>." when the repository policy
   names it as its latest_check, listing the Rule Sets with a minimum version by
@@ -53,9 +54,11 @@ description: >-
   "Name · version · Passed in full · N rules" that opens its results. Below
   them "Not triggered" names, with its Rule Set, each enabled member registered
   with file-change triggers and with a checkpoint of the run that has no result
-  in it, linked to its version; it is left out without such a member, for a
-  version registered without these fields and for a run without results. No
-  other sentence, count or list mentions these rules, which count as passed.
+  in it or only the result NOT_RUN, linked to its version; it is left out without such a member, for a
+  version registered without these fields and for a run without results. These
+  rules count as passed. A result NOT_RUN keeps its row and its word "Not run";
+  a member without triggers that is NOT_RUN keeps its Rule Set from passing in
+  full.
   Then the sentence "These results do not count for a requirement." stands
   above one table with the groups Local rules and Unassigned. Results match a
   bound version by source, path, rule ID and version and appear in every

@@ -806,6 +806,22 @@ describe('rules that were not triggered', () => {
     )
   })
 
+  test('are named and count as passed when the run reports them as not run', async () => {
+    const root = await mounted(triggered, [
+      result('License', 'PASS', member('license')),
+      result('Review', 'NOT_RUN', member('review')),
+    ])
+    expect(text(root.querySelector('#not-triggered'))).toBe(
+      'Not triggered: review · 1.0 (Baseline · 1.0)',
+    )
+    expect(text(root.querySelector('.passed summary'))).toBe(
+      'Baseline · 1.0 · Passed in full · 2 rules',
+    )
+    expect(text(root.querySelector('#verdict'))).toMatch(
+      /^Passed: 1 of 2 rules passed, 1 did not run\./u,
+    )
+  })
+
   test.each([
     ['has no triggers', { execution_points: ['check'] }, undefined],
     [
@@ -814,8 +830,8 @@ describe('rules that were not triggered', () => {
       undefined,
     ],
     [
-      'was selected and not started',
-      triggered,
+      'has no triggers and is reported as not run',
+      { execution_points: ['check'] },
       [
         result('License', 'PASS', member('license')),
         result('Review', 'NOT_RUN', member('review')),

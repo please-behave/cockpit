@@ -237,6 +237,11 @@ function resultSentence({ overall, results }: Attestation) {
       ? `${label}: the 1 rule passed.`
       : `${label}: all ${total} rules passed.`
   }
+  const notRun = results.filter(({ status }) => status === 'NOT_RUN').length
+  // A rule that did not run is no flaw, so it does not lead the sentence.
+  if (parts.length === 1 && notRun > 0) {
+    return `${label}: ${total - notRun} of ${total} rules passed, ${notRun} did not run.`
+  }
   const [[first, firstVerb], ...rest] = parts as [
     (typeof parts)[number],
     ...(typeof parts)[number][],

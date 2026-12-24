@@ -67,8 +67,9 @@ const resultViews = [
 
 type RunRow = DataTableRow & { run: CommitAttestation }
 
+/** A rule that did not run is no flaw of the run. */
 const notPassed = (run: CommitAttestation) =>
-  run.results.filter(({ status }) => status !== 'PASS' && status !== 'WARN')
+  run.results.filter(({ status }) => status === 'FAIL' || status === 'ERROR')
     .length
 
 const runColumns: DataTableColumn<RunRow>[] = [

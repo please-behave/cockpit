@@ -166,7 +166,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Met',
     meaning:
-      'The latest CI run uses a sufficient version of the Rule Set and every rule of it has a verified pass.',
+      'The latest CI run uses a sufficient version of the Rule Set and every rule of it has a verified pass or was not triggered.',
   },
   {
     term: 'Version too old',
@@ -178,13 +178,14 @@ export const glossary: readonly GlossaryEntry[] = [
     term: 'Not passed in full',
     product: 'failing; incomplete for a Rule Set in a run',
     meaning:
-      'A sufficient version of the Rule Set is used, but not every rule of it has a verified pass.',
+      'A sufficient version of the Rule Set is used, but a rule of it that was due has no verified pass.',
   },
   {
     term: 'Passed in full',
     product: 'complete',
     previously: 'Completed',
-    meaning: 'Every rule of the Rule Set has a verified pass in the run.',
+    meaning:
+      'Every rule of the Rule Set has a verified pass in the run or was not triggered.',
   },
   {
     term: 'Not adopted',
@@ -280,7 +281,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Not triggered',
     meaning:
-      'No changed file matched the triggers of the rule, so the run left it out. It counts as passed.',
+      'No changed file matched the triggers of the rule, so it did not run: the run leaves it out or reports it as Not run. It counts as passed.',
   },
   {
     term: 'Finding',
@@ -333,7 +334,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Holds back now',
     meaning:
-      'The repositories whose latest CI run has no verified pass of a member rule, so that they do not pass its Rule Set in full.',
+      'The repositories that do not pass a Rule Set in full because their latest CI run has no verified pass of this rule although it was due.',
   },
   {
     term: 'Lagging',

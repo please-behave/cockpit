@@ -19,7 +19,8 @@ export const statusExplanations = {
   FAIL: 'The rule ran and reported that its requirements were not met.',
   ERROR: 'A problem prevented the rule from reaching a verdict.',
   WARN: 'The rule reported an advisory problem that did not block overall success.',
-  NOT_RUN: 'The rule did not complete, so no verdict is available.',
+  NOT_RUN:
+    'The rule did not run, so it has no verdict. A rule that no changed file triggered counts as passed.',
 } satisfies Record<Result['status'], string>
 
 export const verificationExplanations = {

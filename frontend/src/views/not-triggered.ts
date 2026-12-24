@@ -31,8 +31,8 @@ export function countingMembers(
 }
 
 /**
- * The members of a bound version that this run left out because no changed file matched their
- * triggers. A run without any result says nothing about its triggers.
+ * The members of a bound version that did not run because no changed file matched their triggers: the
+ * run names no result or reports them as not run. A run without any result says nothing about its triggers.
  */
 export function notTriggered(
   registration: RegisteredRuleSetVersion | undefined,
@@ -45,11 +45,12 @@ export function notTriggered(
     (member) =>
       member.file_change_triggers === true &&
       runsAt(member, execution_points) &&
-      !results.some(
-        ({ rule }) =>
-          rule?.source === member.source &&
-          rule.path === member.path &&
-          rule.id === member.id,
+      results.every(
+        ({ rule, status }) =>
+          status === 'NOT_RUN' ||
+          rule?.source !== member.source ||
+          rule.path !== member.path ||
+          rule.id !== member.id,
       ),
   )
 }

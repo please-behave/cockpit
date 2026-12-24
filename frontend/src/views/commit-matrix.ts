@@ -31,7 +31,7 @@ export type MatrixRow = DataTableRow & {
   reported: readonly (Cell | undefined)[]
 }
 
-const passed = ({ status }: Result) => status === 'PASS' || status === 'WARN'
+const passed = ({ status }: Result) => status !== 'FAIL' && status !== 'ERROR'
 
 function identity({ id, rule }: Result) {
   return rule

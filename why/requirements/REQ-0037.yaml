@@ -46,8 +46,8 @@ description: >-
   the block what could not be read. Runs by checkpoint: one table grouped by
   the reported checkpoints, a row per run with its time linked to the run page
   of REQ-0010, the variant as escaped plain text, in a column that is left out
-  when no run names one, the result, the number of its results that neither
-  passed nor passed with a warning, and Reported by. Results: every result of
+  when no run names one, the result, the number of its results that
+  failed or could not run, and Reported by. Results: every result of
   every run, grouped by run, in the columns and words of REQ-0010, so
   unverified results can be found on this page. A choice "Show" in Results
   offers this list, "By run", which is the default, and "By rule and
@@ -65,8 +65,8 @@ description: >-
   symbols of REQ-0016 and linked to that run (a result that did not pass, when
   the run reports the rule more than once), "Unverified" with its reason under
   REQ-0024, and "of N runs" when more than one run there reports the rule;
-  without such a run it reads "Not reported". Rows with a result that neither
-  passed nor passed with a warning come first, then by rule name, and every
+  without such a run it reads "Not reported". Rows with a result that failed or
+  could not run come first, then by rule name, and every
   column sorts. A sentence under the table says: "Not reported does not mean
   skipped." The limit of 100 runs stated by the verdict applies to both views.
   When results are unverified, a sentence above "Results" counts every
