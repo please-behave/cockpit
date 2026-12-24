@@ -1,4 +1,8 @@
-import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
+import type {
+  PolicyOutcome,
+  PolicyReason,
+  RepositoryOverviewEntry,
+} from './api/client'
 import { relativeTime } from './relative-time'
 import { counted } from './line-breaks'
 
@@ -75,12 +79,14 @@ function isFinding(outcome: PolicyOutcome): outcome is FindingOutcome {
   return Object.hasOwn(findingOutcomes, outcome)
 }
 
+/** The required Rule Sets that a repository does not meet, which make it To fix. */
+export const findings = (entry: RepositoryOverviewEntry): PolicyReason[] =>
+  (entry.policy?.reasons ?? []).filter(({ outcome }) => isFinding(outcome))
+
 function requirementSentence(
   entry: RepositoryOverviewEntry,
 ): string | undefined {
-  const [first, ...more] = (entry.policy?.reasons ?? []).filter(({ outcome }) =>
-    isFinding(outcome),
-  )
+  const [first, ...more] = findings(entry)
   if (first === undefined) {
     return undefined
   }
@@ -91,7 +97,7 @@ function requirementSentence(
 /** Every Rule Set the repository does not meet, those with the same outcome together, such as "security, license: version too old; release: not adopted". */
 export function unmetSentence(entry: RepositoryOverviewEntry): string {
   const outcomes = Map.groupBy(
-    (entry.policy?.reasons ?? []).filter(({ outcome }) => isFinding(outcome)),
+    findings(entry),
     ({ outcome }) => outcome as FindingOutcome,
   )
   return [...outcomes]

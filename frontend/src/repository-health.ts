@@ -2,7 +2,11 @@ import { html, nothing, type TemplateResult } from 'lit'
 import { counted, keepTogether } from './line-breaks'
 import { dateMarkup } from './components/pb-date'
 import './components/pb-relative-time'
-import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
+import type {
+  PolicyOutcome,
+  PolicyReason,
+  RepositoryOverviewEntry,
+} from './api/client'
 import { findingOutcomes } from './repository-state'
 import { currentDay } from './time-zone'
 import { setKey } from './unmet-sets'
@@ -13,10 +17,6 @@ const policyOutcomeLabels = {
   no_evidence: 'no evidence',
   waived: 'waived',
 } satisfies Record<Exclude<PolicyOutcome, 'met'>, string>
-
-type PolicyReason = NonNullable<
-  RepositoryOverviewEntry['policy']
->['reasons'][number]
 
 function unwaived(reasons: readonly PolicyReason[]): PolicyReason[] {
   return reasons.filter(({ outcome }) => outcome !== 'waived')

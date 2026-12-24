@@ -78,6 +78,7 @@ import { outcomeLabels, policyLabel } from './policy-source'
 import { localChecksPath, parseAssignment, routePatterns } from './router'
 import { releasePath, runPath } from './evidence-address'
 import { ScopeClasses } from './scope-classes'
+import { stateReason } from './state-reason'
 import { nothingRequired, parseSetKey, unmetSetKeys } from '../unmet-sets'
 import { soleOwnerPoliciesLink } from './policy-link'
 
@@ -467,7 +468,10 @@ function onlyArchived(search: string) {
   return values.length === 1 && values[0] === 'true'
 }
 
-/** The reason of a state; for requirements it names every one that is not met. */
+/** The failing rules that a row names. */
+const namedRules = 2
+
+/** The reason of a state as text, for the order; for requirements it names every one that is not met. */
 function reasonSentence(
   entry: RepositoryOverviewEntry,
   state: ReturnType<typeof repositoryState>,
@@ -478,7 +482,10 @@ function reasonSentence(
 }
 
 /** The reason of a state with since when it holds, where the overview carries it. */
-function reasonMarkup(sentence: string, since: string | undefined) {
+function reasonMarkup(
+  sentence: string | TemplateResult,
+  since: string | undefined,
+) {
   return since
     ? html`${sentence}<span class="muted"> · since <pb-relative-time .value=${since}></pb-relative-time></span>`
     : sentence
@@ -495,7 +502,9 @@ function reasonCell(
   now: Date,
 ) {
   if (state?.state !== 'in-order') {
-    return reasonMarkup(reasonSentence(entry, state), state?.since)
+    return state
+      ? reasonMarkup(stateReason(entry, state, namedRules, true), state.since)
+      : ''
   }
   const hint = waiverExpiryHint(entry, now)
   const waiver = hint ?? waiverNote(entry)

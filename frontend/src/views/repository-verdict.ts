@@ -13,6 +13,7 @@ import {
 import { scoped } from '../scope'
 import { requiredNow, unmet } from './repository-policy'
 import { routePatterns } from './router'
+import { stateReason } from './state-reason'
 import { compareText } from '../repository-health'
 import { dayOf } from '../time-zone'
 
@@ -91,11 +92,14 @@ function requirementCounts(inForce: readonly RequiredSet[]) {
   return html`${counted(met, 'of')} ${requirements(total)} ${are(met)} met, ${rest.join(' and ')}`
 }
 
-function reason(state: StateVerdict) {
+/** The failing rules that the verdict names. */
+const namedRules = 3
+
+function reason(entry: RepositoryOverviewEntry, state: StateVerdict) {
   const since = state.since
     ? html`, since <pb-time .value=${state.since}></pb-time>`
     : nothing
-  return html`${state.sentence}${since}.`
+  return html`${stateReason(entry, state, namedRules)}${since}.`
 }
 
 /**
@@ -125,5 +129,5 @@ export function repositoryVerdict(
     const total = requiredNow(sets).length
     return html`${label}: ${counted(open.length, 'of')} ${requirements(total)} ${are(open.length)} not met${oldestOpen(open)}.`
   }
-  return html`${label}: ${reason(state)}`
+  return html`${label}: ${reason(entry, state)}`
 }

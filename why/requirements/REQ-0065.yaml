@@ -25,6 +25,12 @@ description: >-
   when the state is overdue and monitoring is lenient: Lenient is a
   monitoring mode that never makes a state of its own, and only Ignored is
   Exempt (DEC-0034).
+  Where the overview names the rules behind a reason, the lists and the verdict
+  of the repository page name the first of them, each once and linked to its
+  version: "The latest CI run failed: lint · 1.2 and 3 more", and for a Rule Set
+  "release: not passed in full: lint · 1.2 and 3 more; 1 more not met", or
+  "not passed in full: version not registered". Without these names the
+  sentence stands as above.
   A waived Rule Set and the outcome no_evidence are no reason to fix; a
   pending head is in order; an archived repository has no state. Since when
   a state holds is the entry's since for the reasons ci-failed to unchecked,

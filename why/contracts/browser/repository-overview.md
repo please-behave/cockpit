@@ -48,7 +48,18 @@ CON-0021 counts, never archived ones. The optional `property` and `value`
 parameters of the same section name a custom property value of the code host
 and are forwarded unchanged as well: the ledger then returns only the
 repositories whose property has that value today, archived ones only with
-`include_archived=true`. The filters combine with AND. A rejected query returns HTTP
+`include_archived=true`. The filters combine with AND.
+
+A ledger that supports them adds these fields, and the Cockpit shows a page of
+an older ledger without what rests on them. `latest_check.failed_rules` and the
+`members` of a failing reason of `policy` name at most ten rules that did not
+pass, with the `total`; a `total` of zero members means that the version in use
+is not registered. `properties_coverage` states whether the custom properties
+of the repository are known. With `policy_changes=true` every entry carries
+`policy_changes`, all later changes of its requirements by date, and with
+`verdict=true` every `head` carries the `verdict` of its commit. Both cost the
+ledger more than the read itself, so a page asks for them apart from its first
+view and only where it shows them. A rejected query returns HTTP
 400 with `{"code":"invalid_query"}`. An empty inventory without attestations
 returns an empty `repositories` array.
 

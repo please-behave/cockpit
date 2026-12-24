@@ -19,7 +19,8 @@ description: >-
   and shows its reason sentence and, where the state carries one, "since"
   with the relative time; for unmet requirements it names every Rule Set
   that is not met, those with the same outcome together, as in "security,
-  licensing: version too old; release: not passed in full". An In order row
+  licensing: version too old; release: not passed in full", and it names the
+  first two rules that did not pass as REQ-0065 describes. An In order row
   whose latest commit has no CI run yet (pending_since of CON-0014), also under
   Lenient, says in muted text "Latest commit waits for a CI run" and "since"
   with the relative time, after what follows about its waivers. An In order row whose policy summary holds a waived

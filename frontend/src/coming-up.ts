@@ -1,4 +1,8 @@
-import type { PolicyOutcome, RepositoryOverviewEntry } from './api/client'
+import type {
+  PolicyOutcome,
+  PolicyReason,
+  RepositoryOverviewEntry,
+} from './api/client'
 import { counted } from './line-breaks'
 import { compareText, hintWindowDays } from './repository-health'
 import { findingOutcomes } from './repository-state'
@@ -8,10 +12,6 @@ import { currentDay } from './time-zone'
 export const comingUpDays = 90
 
 const dayLength = 86_400_000
-
-type PolicyReason = NonNullable<
-  RepositoryOverviewEntry['policy_next']
->['reasons'][number]
 
 /** The words of an outcome that leaves a repository not ready for its next change. */
 const unmetOutcomes = {

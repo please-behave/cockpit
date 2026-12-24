@@ -63,6 +63,7 @@ import { shownRows } from '../tile-layout'
 import { KeyedRead } from '../keyed-read'
 import './overview-trend'
 import { ScopeClasses } from './scope-classes'
+import { stateReason } from './state-reason'
 import { defaultPeriod, type PeriodDays, periodOf } from '../period'
 import { dispatchAddressChange } from '../components/filter-state'
 import {
@@ -437,7 +438,7 @@ export class OverviewView extends CockpitView<OverviewData> {
       <ul class="rows to-fix">${toFix.slice(0, shownRows).map(
         ({ entry, state }) => html`<li>
             ${repositoryReference(entry.repository)}
-            <span class="reason">${state.sentence}</span>
+            <span class="reason">${stateReason(entry, state, 1)}</span>
             <span class="muted nowrap">${state.since ? html`since <pb-relative-time .value=${state.since}></pb-relative-time>` : nothing}</span>
           </li>`,
       )}</ul>

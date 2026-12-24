@@ -1,3 +1,4 @@
+import { asRequested } from './fixtures/overview-details.mjs'
 import { ruleSetVersionsResponse } from './fixtures/rule-set-versions.mjs'
 import {
   createPolicyFixture,
@@ -179,7 +180,10 @@ function overviewFixtureResponse(searchParams) {
     return expectedError(503, 'ledger_unavailable', 'Repository overview error')
   }
   if (Object.hasOwn(dashboardOverviews, preview)) {
-    return propertyResponse(searchParams, dashboardOverviews[preview])
+    return asRequested(
+      searchParams,
+      propertyResponse(searchParams, dashboardOverviews[preview]),
+    )
   }
   if (Object.hasOwn(organizationOverviews, preview)) {
     return propertyResponse(searchParams, organizationOverviews[preview])
@@ -457,6 +461,8 @@ export const reviewTargets = {
     ['mon', 'ignored'],
     ['archived', ''],
   ])}`,
+  repositoriesFailingRules:
+    '/repositories?mine=0&s=to-fix&preview=overview-details',
   repositoriesNoMatch: '/repositories?mon=ignored&s=in-order',
   repositoriesToFix: '/repositories?s=to-fix',
   repositoriesNotChecked: '/repositories?s=not-checked',

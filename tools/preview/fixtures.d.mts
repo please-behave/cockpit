@@ -147,6 +147,7 @@ export const reviewTargets: {
   releaseFilters: string
   releasesNoMatch: string
   repositoryFilters: string
+  repositoriesFailingRules: string
   repositoriesNoMatch: string
   repositoriesToFix: string
   repositoriesNotChecked: string

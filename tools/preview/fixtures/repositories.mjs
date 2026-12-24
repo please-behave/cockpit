@@ -7,6 +7,7 @@ import {
   sha,
   uuid,
 } from './base.mjs'
+import { withDetails } from './overview-details.mjs'
 import {
   currentDeployments,
   latestReleases,
@@ -515,6 +516,14 @@ const comingUpRepositories = [
   }
 })
 
+const comingUpOverview = {
+  ...repositoryOverview,
+  repositories: [
+    ...repositoryOverview.repositories,
+    ...comingUpRepositories,
+  ].sort((left, right) => compare(left.repository, right.repository)),
+}
+
 const cappedRepositories = [
   ...extraRepositories,
   ...Array.from({ length: 12 }, (_, index) =>
@@ -633,13 +642,9 @@ export const dashboardOverviews = {
       ),
     ],
   },
-  'coming-up': {
-    ...repositoryOverview,
-    repositories: [
-      ...repositoryOverview.repositories,
-      ...comingUpRepositories,
-    ].sort((left, right) => compare(left.repository, right.repository)),
-  },
+  'coming-up': comingUpOverview,
+  // The same as a ledger returns it that also names failed rules, later changes and head verdicts.
+  'overview-details': withDetails(comingUpOverview),
   // Beside the fresh acme, one organization whose synchronization is stale and one never synchronized.
   'overview-stale': {
     heartbeat: {

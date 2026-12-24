@@ -192,6 +192,13 @@ const cases = [
     'Coming up with more than five dates, a requirement and a waiver end on one date, the waivers of more than three repositories on another and the button that opens all dates in place',
   ],
   [
+    'Overview (details)',
+    '/overview?mine=0&preview=overview-details',
+    'pb-overview',
+    overviewEntries,
+    'The first rule that did not pass in the reasons of To fix, and every later change in Coming up with the Rule Sets that start',
+  ],
+  [
     'Overview (several organizations)',
     '/overview?mine=0&preview=overview-hosts',
     'pb-overview',
@@ -543,6 +550,11 @@ const cases = [
       'to fix',
       reviewTargets.repositoriesToFix,
       'Repositories To fix with their reason sentences',
+    ],
+    [
+      'failing rules',
+      reviewTargets.repositoriesFailingRules,
+      'Repositories To fix whose reason names the first rules that did not pass, a rule without metadata and a version that is not registered',
     ],
     [
       'not checked',
