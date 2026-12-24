@@ -2,7 +2,9 @@ id: REQ-0020
 name: Data Age and Refresh
 area: operations
 description: >-
-  The overview of REQ-0019, the repository list, the organizations list of
+  The overview of REQ-0019, the repository list, also of a past day
+  (REQ-0085), the page of a repository (REQ-0033), the policies of an
+  organization (REQ-0046), the organizations list of
   REQ-0046, the Evidence page of REQ-0077 with its tabs and the Rules list
   show the age of their data, a button "Refresh" that reads again on request
   and a menu "Refresh interval", and read again by themselves at the
@@ -10,8 +12,9 @@ description: >-
   the runs read CON-0003, the releases CON-0010, the deployments CON-0013,
   the Rules list CON-0004, CON-0007 and CON-0008, and the repository list
   and the organizations list CON-0014. Frames in the fixture review sheet
-  follow REQ-0035 and do not refresh by themselves. Detail pages have no
-  refresh control. A view with a
+  follow REQ-0035 and do not refresh by themselves. Pages of finished evidence, which are a run, a
+  release and a commit, and the pages of a rule and a Rule Set have no refresh
+  control. A view with a
   headline row of its own (REQ-0015) shows the status line at the end of that
   row; every other view reserves the toolbar row below the header from the
   first render. After a successful read, these views show a status line
@@ -45,7 +48,8 @@ description: >-
   on request only, also when the tab becomes visible again. An automatic
   refresh reads through the server's cache of REQ-0066, so the age shown may
   exceed the interval, and it does not start while a read of the view is
-  running, such as older runs or policy summaries that still load. The
+  running, such as older runs or policy summaries that still load, nor while a dialog
+  of the page is open or a change is being saved. The
   button restarts the interval. Both read every block again that loads
   apart from its page, and the counts of the Evidence tabs, after the page's
   own read. A block keeps what it shows until its new data arrives, and the

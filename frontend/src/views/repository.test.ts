@@ -2173,6 +2173,49 @@ test('pages through the monitoring history ten at a time', async () => {
   )
 })
 
+// @verifies REQ-0020. The history loads apart, and the older changes stay when new ones arrive.
+test('reads the page and its history again and keeps what is loaded and entered', async () => {
+  let added = false
+  const { root, fetch } = await open(
+    monitoringPath('policy-lenient'),
+    undefined,
+    undefined,
+    async (target) => {
+      if (!(added && target.includes('/monitoring-history'))) {
+        return
+      }
+      const events = respond(target)!.body as { id: string }[]
+      return Response.json(
+        [{ ...events[0]!, id: 'new' }, ...events].slice(0, 11),
+      )
+    },
+  )
+  await vi.waitFor(() =>
+    expect(root.querySelector('pb-interval-timeline')).not.toBeNull(),
+  )
+  root.querySelector<HTMLButtonElement>('#monitoring-history button')!.click()
+  await vi.waitFor(async () =>
+    expect((await historyRows(root)).rows).toHaveLength(14),
+  )
+  const timeline = root.querySelector('pb-interval-timeline')
+  added = true
+  fetch.mockClear()
+  const view = root.host as RepositoryView
+  view.refresh()
+  await vi.waitFor(async () =>
+    expect((await historyRows(root)).rows).toHaveLength(15),
+  )
+  await vi.waitFor(() =>
+    expect(
+      fetch.mock.calls.some(([target]) =>
+        target.startsWith('/v1/reports/compliance'),
+      ),
+    ).toBe(true),
+  )
+  expect(root.querySelector('pb-interval-timeline')).toBe(timeline)
+  expect(root.querySelector('#monitoring-history button')).toBeNull()
+})
+
 // @verifies REQ-0033.
 test('names checks and delivery in the words of the cockpit', async () => {
   const { root } = await open(repositoryPath(repository))

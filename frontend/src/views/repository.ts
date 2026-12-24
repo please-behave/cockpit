@@ -1,4 +1,4 @@
-import { css, html, nothing, type CSSResult } from 'lit'
+import { css, html, nothing, type CSSResult, type PropertyValues } from 'lit'
 import {
   ApiError,
   attestationCount,
@@ -56,6 +56,7 @@ import {
   upcomingChangeHint,
 } from '../repository-health'
 import { KeyedRead } from '../keyed-read'
+import { keptOlder } from '../older-events'
 import { scoped } from '../scope'
 import {
   emptyParts,
@@ -183,11 +184,6 @@ interface RepositoryRecords {
 }
 
 /** The history section's own read, so that a failure leaves the rest of the page. */
-type HistoryState =
-  | { kind: 'loading' }
-  | { kind: 'failed' }
-  | { kind: 'loaded'; reads: HistoryReads }
-
 /** What the address names: one repository, several on different hosts, or none. */
 type RepositoryData =
   | ({ kind: 'repository' } & RepositoryRecords)
@@ -204,7 +200,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     host: { attribute: false },
     period: { attribute: false },
     on: { attribute: false },
-    historyState: { state: true },
     dayProblem: { state: true },
     draft: { state: true },
     saving: { state: true },
@@ -273,15 +268,21 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   `,
   ]
 
+  protected override readonly refreshable = true
+
+  /** An open dialog or a page of older changes keeps the automatic refresh waiting. */
+  protected override get reading() {
+    return this.paging || this.saving || this.dialog?.open === true
+  }
+
   declare organization: string
   declare name: string
   declare host: string | undefined
   declare period: PeriodDays
   /** The past day the page shows; absent for today. */
   declare on: string | undefined
-  declare private historyState: HistoryState
   declare private dayProblem: string | undefined
-  private historyRequest: AbortController | undefined
+  private readonly historyReads = new KeyedRead<HistoryReads>(this)
   /** The local checks' own read, so that a failure leaves the rest of the page. */
   private readonly localChecks = new KeyedRead<HookCoverageReport>(this)
   private readonly latestCommit = new KeyedRead<CommitVerdict>(this)
@@ -301,6 +302,8 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   declare problem: DialogProblem | undefined
   /** The status message after a saved change. */
   declare announcement: string | undefined
+  /** The first monitoring events of the last read, which the older ones follow. */
+  private newest: readonly MonitoringEvent[] = []
   declare private older: MonitoringEvent[] | undefined
   declare private paging: boolean
   declare private pagingError: boolean
@@ -312,43 +315,27 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     this.paging = false
     this.pagingError = false
     this.period = defaultPeriod
-    this.historyState = { kind: 'loading' }
   }
 
   override disconnectedCallback() {
     this.pageRequest?.abort()
-    this.historyRequest?.abort()
     super.disconnectedCallback()
   }
 
-  protected override willUpdate(changed: Map<PropertyKey, unknown>) {
-    if (
-      changed.has('period') &&
-      changed.get('period') !== undefined &&
-      this.repository !== undefined
-    ) {
-      void this.loadHistory(this.repository)
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    if (this.repository !== undefined) {
+      this.followHistory(this.repository)
     }
   }
 
-  private async loadHistory(repository: string) {
-    this.historyRequest?.abort()
-    const request = new AbortController()
-    this.historyRequest = request
-    this.historyState = { kind: 'loading' }
-    try {
-      const reads = await readHistory(
-        repository,
-        this.period,
-        currentDay(),
-        request.signal,
-      )
-      this.historyState = { kind: 'loaded', reads }
-    } catch {
-      if (!request.signal.aborted) {
-        this.historyState = { kind: 'failed' }
-      }
-    }
+  private followHistory(repository: string) {
+    const { period } = this
+    const today = currentDay()
+    this.historyReads.follow(
+      JSON.stringify([repository, period, today]),
+      (signal) => readHistory(repository, period, today, signal),
+    )
   }
 
   /**
@@ -430,10 +417,8 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       return addressed
     }
     const { repository } = addressed
-    if (this.repository !== repository || this.historyState.kind === 'failed') {
-      void this.loadHistory(repository)
-    }
     this.repository = repository
+    this.followHistory(repository)
     this.followApart(
       repository,
       overview.repositories.find((entry) => entry.repository === repository),
@@ -575,7 +560,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         : pointInTimeReport(repository, past, signal),
     ])
     if (!signal.aborted) {
-      this.older = undefined
+      const events = history.slice(0, historyPageSize)
+      this.older = keptOlder(events, this.newest, this.older)
+      this.newest = events
       this.pagingError = false
     }
     const own = entries.find((candidate) => candidate.repository === repository)
@@ -901,12 +888,15 @@ export class RepositoryView extends CockpitView<RepositoryData> {
 
   /** The history reads on its own, so an address naming it opens there once that read ended. */
   protected override fragmentReady(fragment: string) {
-    return fragment !== 'history' || this.historyState.kind !== 'loading'
+    return (
+      fragment !== 'history' ||
+      ['loaded', 'failed'].includes(this.historyReads.state.kind)
+    )
   }
 
   private historySection(data: RepositoryRecords) {
-    const state = this.historyState
-    const reads = state.kind === 'loaded' ? state.reads : undefined
+    const { state } = this.historyReads
+    const reads = state.kind === 'loaded' ? state.value : undefined
     return html`<section id="history" aria-label="History">
       <pb-widget heading="History" .link=${{
         href: statementPath({ repository: data.repository }),
@@ -929,18 +919,12 @@ export class RepositoryView extends CockpitView<RepositoryData> {
           state.kind === 'failed'
             ? html`<pb-error-state heading="History unavailable"
                 message="Cockpit could not load the history of this repository." retryable
-                @retry=${this.retryHistory}></pb-error-state>`
+                @retry=${this.historyReads.retry}></pb-error-state>`
             : nothing
         }${reads ? historyTimeline(reads, this.on, data.policy.sets, data.repository) : nothing}
         ${this.monitoringHistory(data.history)}
       </pb-widget>
     </section>`
-  }
-
-  private readonly retryHistory = () => {
-    if (this.repository !== undefined) {
-      void this.loadHistory(this.repository)
-    }
   }
 
   private monitoringHistory(first: MonitoringEvent[]) {
@@ -1166,6 +1150,8 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         new AbortController().signal,
       )
       this.dialog?.close()
+      // A refresh that began before the change was saved would bring the old state back.
+      this.dispose()
       await this.load(true, true)
       this.announcement = `Monitoring is now ${monitoringWords[mode]}.`
       await this.updateComplete

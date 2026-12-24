@@ -1,3 +1,4 @@
+import { keptOlder } from '../older-events'
 import {
   css,
   html,
@@ -207,6 +208,13 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     `,
   ]
 
+  protected override readonly refreshable = true
+
+  /** An open dialog, a change or a page of older changes keeps the automatic refresh waiting. */
+  protected override get reading() {
+    return this.operation !== undefined || this.bindingDialog?.open === true
+  }
+
   declare organization: string
   /** The host and platform the address names, where the organization alone is not enough. */
   declare host: string | undefined
@@ -322,6 +330,8 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   /** The control that opened the dialog, which gets the focus back. */
   private opener: HTMLElement | undefined
   declare private status: string | undefined
+  /** The first binding changes of the last read, which the older ones follow. */
+  private newest: readonly PolicyBindingEvent[] = []
   declare private older:
     | { events: PolicyBindingEvent[]; next: string | null }
     | undefined
@@ -422,7 +432,13 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     if (!signal.aborted) {
       this.owner = owner
       this.bound = bindings.bindings
-      this.older = undefined
+      const events = keptOlder(
+        bindings.history,
+        this.newest,
+        this.older?.events,
+      )
+      this.older = events && this.older && { events, next: this.older.next }
+      this.newest = bindings.history
       this.paginationError = undefined
     }
     return {
@@ -817,6 +833,8 @@ export class PoliciesView extends CockpitView<PoliciesData> {
         operation.signal,
       )
       this.bindingDialog?.close()
+      // A refresh that began before the change was saved would bring the old bindings back.
+      this.dispose()
       await this.load(true)
       this.status =
         change.action === 'bind'

@@ -23,6 +23,7 @@ import { nextChange } from '../coming-up'
 import type { Tooltip } from '../components/pb-tooltip'
 import { CockpitApp } from '../components/app'
 import type { Widget } from '../components/pb-widget'
+import { defaultRefreshInterval } from '../refresh-interval'
 import { outcomeLabels } from './repository-history'
 
 const originalShowModal = HTMLDialogElement.prototype.showModal
@@ -195,6 +196,35 @@ test('lists one row per binding, folds the paged binding history and offers a vi
   expect(fetch.mock.calls.some(([target]) => target.includes('before=3'))).toBe(
     true,
   )
+})
+
+// @verifies REQ-0020. The page reads again with its blocks; an open dialog keeps the automatic read waiting.
+test('reads the page and its blocks again and keeps the loaded binding changes', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  const { app, fetch } = await open(reviewTargets.policies, '2')
+  const root = await policies(app)
+  action(root, '#load-older').click()
+  await vi.waitFor(() => expect(history(root).length).toBeGreaterThan(2))
+  const loaded = history(root).length
+  const reads = (path: string) =>
+    fetch.mock.calls.filter(([target]) => target.startsWith(path)).length
+  await vi.waitFor(() =>
+    expect(reads('/v1/reports/exemptions')).toBeGreaterThan(0),
+  )
+  fetch.mockClear()
+  await vi.advanceTimersByTimeAsync(defaultRefreshInterval)
+  await vi.waitFor(() => {
+    expect(reads('/v1/policy-bindings?')).toBe(1)
+    expect(reads('/v1/reports/exemptions')).toBe(1)
+    expect(reads('/v1/reports/compliance')).toBe(1)
+  })
+  expect(history(root)).toHaveLength(loaded)
+  action(root, '#bind-policy').click()
+  await vi.waitFor(() => expect(dialog(root)).not.toBeNull())
+  fetch.mockClear()
+  await vi.advanceTimersByTimeAsync(defaultRefreshInterval)
+  expect(fetch).not.toHaveBeenCalled()
+  vi.useRealTimers()
 })
 
 const sections = (root: ShadowRoot) =>
