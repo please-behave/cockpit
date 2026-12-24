@@ -1365,3 +1365,16 @@ test('keeps the two histories closed with a period of their own until they are o
     ).toBe(true),
   )
 })
+
+// @verifies REQ-0029.
+test('shows where the selected version was registered from and its digest', async () => {
+  const { view } = await openSet(undefined, '1.2')
+  const strip = view.querySelector('article pb-fact-strip')!.shadowRoot!
+  expect(
+    [...strip.querySelectorAll('dt')].map((term) => term.textContent),
+  ).toEqual(['Repository', 'Path', 'Commit', 'Digest'])
+  expect(strip.textContent).toContain(identity.path)
+  expect(
+    strip.querySelector('dl > div:last-child dd')?.textContent?.trim(),
+  ).toBe('old')
+})

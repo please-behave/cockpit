@@ -36,6 +36,7 @@ import type {
 } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
+import '../components/pb-fact-strip'
 import '../components/pb-filter-bar'
 import { versionedName } from '../components/pb-rule-set-chip'
 import '../components/pb-section'
@@ -106,6 +107,7 @@ import {
   versionSelector,
   versionSelectorStyles,
 } from './registry-version'
+import { contentFacts, sourceFacts } from './registry-source'
 import { rulePath, ruleSetPath } from './router'
 import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { scoped } from '../scope'
@@ -791,7 +793,10 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
       <pb-widget .heading=${`Version ${selected.version}`} ?accent=${latest}>
         ${latest ? html`<pb-badge slot="metadata">Latest</pb-badge>` : nothing}
         <span slot="metadata" class="meta">Registered <pb-time .value=${selected.registered_at}></pb-time></span>
-        <article>${ruleSetKnowledge(selected.knowledge)}</article>
+        <article>
+          <pb-fact-strip .items=${[...sourceFacts(selected), ...contentFacts(selected)]}></pb-fact-strip>
+          ${ruleSetKnowledge(selected.knowledge)}
+        </article>
       </pb-widget>`
   }
 

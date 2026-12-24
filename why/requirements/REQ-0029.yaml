@@ -186,10 +186,12 @@ description: >-
   Why it exists and published versions come last. When several versions are
   registered, a native Version dropdown in descending numeric order marks the
   newest as Latest; the version query parameter selects the version on open,
-  and selecting a version replaces the current history entry. The knowledge,
-  including purpose, audience, commonality, admission criteria and reasons for
-  its execution points, uses the presentation of the knowledge on the rule
-  detail. Missing or unfamiliar knowledge fields do not prevent the page from
+  and selecting a version replaces the current history entry. The block of the
+  version shows when it was registered and, as a fact strip in the form of
+  REQ-0076, its Repository, Path, Commit and Digest. The knowledge, including
+  purpose, audience, commonality, admission criteria and reasons for its
+  execution points, uses the presentation of the knowledge on the rule detail.
+  Missing or unfamiliar knowledge fields do not prevent the page from
   rendering.
 
 

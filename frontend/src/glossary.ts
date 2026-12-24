@@ -220,6 +220,17 @@ export const glossary: readonly GlossaryEntry[] = [
       'A rule in which an AI reviewer evaluates the supplied evidence against a prompt. Its verdict is probabilistic: the same files can give another result.',
   },
   {
+    term: 'Same rule',
+    product: 'rule identity',
+    meaning:
+      'Results and versions belong to one rule when source repository, path and rule ID are equal. A rule that is moved or gets another ID is a new rule without the earlier history.',
+  },
+  {
+    term: 'New version',
+    meaning:
+      'Changed files of a rule need a version of their own. A registered version keeps its content for good: the ledger refuses other content under the same version, and results of files that differ are Unverified.',
+  },
+  {
     term: 'Verified',
     meaning:
       'The files that ran match the registered rule: identity, version and digest equal a registration of the ledger. It does not make the outcome reproducible.',

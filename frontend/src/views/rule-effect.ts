@@ -19,6 +19,8 @@ import type { PeriodDays } from '../period'
 import { scoped } from '../scope'
 import { percent } from './report-format'
 import { ruleRunsPath, runPath } from './evidence-address'
+import { compareVersions, newestVersion } from '../version-order'
+import { rulePath } from './router'
 import { identityKey, type RuleReads, ruleNumbers } from './rule-numbers'
 import { checkpointName } from '../reported-attestation'
 import { dayOf } from '../time-zone'
@@ -586,4 +588,39 @@ export function unregisteredVerdict(
     }</p>`
   }
   return html`<p id="verdict" class="verdict">${intro}${numbersSentence(period, numbers)}</p>`
+}
+
+/** The fewest runs of each version from which two rates are worth comparing. */
+const comparableRuns = 20
+
+function overallResults({ results }: Pick<RegisteredVersion, 'results'>) {
+  const runs = results.reduce((sum, point) => sum + point.runs, 0)
+  const notPassed = results.reduce((sum, point) => sum + point.failures, 0)
+  return { runs, notPassed }
+}
+
+/**
+ * How often the shown version failed or could not run in all its runs, against the version before
+ * it; nothing without enough runs of both.
+ */
+export function versionComparison(
+  versions: readonly RegisteredVersion[],
+  shown: RegisteredVersion,
+) {
+  const before = newestVersion(
+    versions.filter(
+      ({ version }) => compareVersions(version, shown.version) < 0,
+    ),
+  )
+  if (!before) {
+    return nothing
+  }
+  const [now, then] = [overallResults(shown), overallResults(before)]
+  if (now.runs < comparableRuns || then.runs < comparableRuns) {
+    return nothing
+  }
+  const rate = ({ runs, notPassed }: typeof now) =>
+    html`<span class="nowrap">${percent(notPassed / runs)}</span> of ${counted(formatValue(runs), 'runs')}`
+  return html`<p id="version-before">Since it was registered, ${rate(now)} failed or could not run; version
+    <a data-route href=${scoped(rulePath(before, before.version))}>${before.version}</a>: ${rate(then)}.</p>`
 }

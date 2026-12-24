@@ -40,6 +40,8 @@ const vocabulary = [
   'Check',
   'AI review',
   'Verified',
+  'Same rule',
+  'New version',
   'Unverified',
   'Error',
   'Could not run',

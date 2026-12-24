@@ -17,23 +17,18 @@ import {
   ruleFailures,
 } from '../api/client'
 import { getRuleUsage, type RuleUsage } from '../api/rule-usage'
-import { ruleSourceLinks } from '../commit-link'
 import { dispatchAddressChange } from '../components/filter-state'
 import { countingNotes, glossaryLink } from '../components/counting-notes'
 import '../components/pb-badge'
 import '../components/pb-breadcrumb'
-import '../components/pb-commit-link'
 import type { DataTableOrder } from '../components/pb-data-table'
-import '../components/pb-external-link'
 import '../components/pb-fact-strip'
 import type { Fact } from '../components/pb-fact-strip'
 import '../components/pb-period-control'
 import { versionedName } from '../components/pb-rule-set-chip'
 import '../components/pb-time'
-import '../components/pb-tooltip'
 import '../components/pb-widget'
 import type { Widget } from '../components/pb-widget'
-import { repositoryReference } from '../components/repository-reference'
 import {
   blockingExplanations,
   explainValue,
@@ -53,9 +48,17 @@ import {
   readRuleEffect,
   ruleVerdict,
   unregisteredVerdict,
+  versionComparison,
   whereItFailsBlock,
 } from './rule-effect'
 import { whoRunsItBlock } from './rule-usage'
+import { ruleCommand } from './local-command'
+import {
+  contentFacts,
+  definitionFact,
+  ownerFacts,
+  sourceFacts,
+} from './registry-source'
 import { kindLabel, type RuleReads, readRuleReports } from './rule-numbers'
 import { rulePath, ruleSetPath } from './router'
 import {
@@ -76,14 +79,6 @@ const knowledgeFields = {
   placement: 'Placement',
   references: 'References',
 } as const
-
-const digestPrefix = 7
-
-/** Keeps the scheme and the start of the hash; the tooltip holds the full value. */
-function shortDigest(digest: string) {
-  const cut = digest.lastIndexOf(':') + 1
-  return digest.slice(0, cut + digestPrefix)
-}
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined
@@ -164,64 +159,6 @@ function registeredFiles(version: RegisteredVersion) {
     ],
     'Registered files',
   )}`
-}
-
-function provenance(version: RegisteredVersion): Fact[] {
-  const { source, path, id, commit, digest } = version
-  const links = ruleSourceLinks(source, path, commit)
-  const shortCommit = Array.from(commit).slice(0, 7).join('')
-  return [
-    {
-      term: 'Repository',
-      description: html`${repositoryReference(source)}${
-        links.repository
-          ? html` <pb-external-link
-            .href=${links.repository}
-            text="GitHub"
-            .description=${`Repository ${source}`}
-          ></pb-external-link>`
-          : nothing
-      }`,
-    },
-    {
-      term: 'Path',
-      description: links.directory
-        ? html`<pb-external-link
-            .href=${links.directory}
-            .text=${path}
-            .description=${`Directory ${path} at commit ${shortCommit}`}
-          ></pb-external-link>`
-        : path,
-    },
-    {
-      term: 'Definition',
-      description: links.definition
-        ? html`<pb-external-link
-            .href=${links.definition}
-            text="rule.toml"
-            .description=${`rule.toml at commit ${shortCommit}`}
-          ></pb-external-link>`
-        : 'rule.toml',
-    },
-    { term: 'Rule ID', description: id },
-    {
-      term: 'Commit',
-      description: html`<pb-commit-link
-        github-only
-        .repository=${source}
-        .commit=${commit}
-      ></pb-commit-link>`,
-    },
-    {
-      term: 'Digest',
-      description: html`<pb-tooltip
-        text-value
-        .description=${digest}
-        .visibleText=${shortDigest(digest)}
-        >${shortDigest(digest)}</pb-tooltip
-      >`,
-    },
-  ]
 }
 
 /** The registered versions of a rule, empty for an identifier nobody registered, and whether it is archived. */
@@ -540,6 +477,7 @@ export class RuleView extends CockpitView<RuleDetail> {
       <section aria-labelledby="effectiveness">
         <h2 id="effectiveness">Effectiveness of version ${selected.version}</h2>
         ${effectivenessBlock(this.effect.state, { from, to })}
+        ${versionComparison(versions, selected)}
       </section>
       ${whoRunsItBlock(this.usage.state, selected.version, this.query, this.lists, this.usage.retry)}
       <section aria-labelledby="where">
@@ -578,12 +516,26 @@ export class RuleView extends CockpitView<RuleDetail> {
       })
     }
     facts.push(
+      ...ownerFacts(version.owner, version.source),
       {
         term: 'Registered',
         description: html`<pb-time .value=${version.registered_at}></pb-time>`,
       },
-      ...provenance(version),
+      ...sourceFacts(version),
+      definitionFact(version),
+      { term: 'Rule ID', description: version.id },
+      ...contentFacts(version),
     )
+    const command = ruleCommand(
+      version.kind,
+      version.results.map(({ execution_point }) => execution_point),
+    )
+    if (command) {
+      facts.push({
+        term: 'Run it locally',
+        description: html`<code>${command}</code>`,
+      })
+    }
 
     return html`
       ${
@@ -643,14 +595,6 @@ export class RuleView extends CockpitView<RuleDetail> {
         <article>
           <dl class="definitions">
             ${this.memberships(version)}
-            ${
-              version.owner === undefined
-                ? nothing
-                : html`<div>
-                  <dt>Owner</dt>
-                  <dd class="plain-text">${version.owner}</dd>
-                </div>`
-            }
             ${
               version.kind === 'review'
                 ? html`<div>

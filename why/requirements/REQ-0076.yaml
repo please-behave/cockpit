@@ -12,23 +12,29 @@ description: >-
   Definition.
 
   Where: the breadcrumb of REQ-0068 is Rules, linking the rules page, followed
-  by the rule, the same whatever page linked here; no return link exists.
-  The title is the selected version's registered name or local ID with its
-  version in the same form, followed by its description as an introduction
-  when present and a fact strip with Kind, Blocking for reviews, Registered,
-  Repository, Path, Definition, Rule ID, Commit and Digest, in that order.
-  Kind reads "check" or "AI review".
+  by the rule, the same whatever page linked here; no return link exists. The
+  title is the selected version's registered name or local ID with its version
+  in the same form, followed by its description as an introduction when present
+  and a fact strip with Kind, Blocking for reviews, Owner, Registered,
+  Repository, Path, Definition, Rule ID, Commit, Digest and Run it locally, in
+  that order. Owner is escaped plain text, omitted when absent; for a source
+  that is a validated GitHub repository it carries the link "Report a problem"
+  to the issues of that repository, under the term Contact when no owner is
+  registered. Run it locally names the command for the first of CI, pre-push
+  and pre-commit at which the version ran and that one command can repeat, such
+  as "please run --at check --checks-only" for a check; it is absent for a
+  version without such a checkpoint and for an AI review that ran only at CI,
+  which needs the commit to compare with. Kind reads "check" or "AI review".
   Repository is the shared repository reference of REQ-0017; Path and Rule ID
-  are plain text. Commit and Digest belong to the selected version: the
-  commit is shortened to seven characters with the full value per the display
-  forms, and the digest is shortened with its full value in a popup. For a
-  source that is a validated GitHub repository with a hexadecimal commit,
-  DEC-0011 applies: the repository, the rule directory at the commit and the
-  rule's rule.toml in that directory at the commit link to GitHub, and the
-  commit links to its GitHub commit page. Each path segment is encoded; a path
-  that is not a plain repository-relative path, a source outside GitHub or an
-  invalid commit shows plain text without a link. The period control of
-  REQ-0072 follows.
+  are plain text. Commit and Digest belong to the selected version: the commit
+  is shortened to seven characters with the full value per the display forms,
+  and the digest is shortened with its full value in a popup. For a source that
+  is a validated GitHub repository with a hexadecimal commit, DEC-0011 applies:
+  the repository, the rule directory at the commit and the rule's rule.toml in
+  that directory at the commit link to GitHub, and the commit links to its
+  GitHub commit page. Each path segment is encoded; a path that is not a plain
+  repository-relative path, a source outside GitHub or an invalid commit shows
+  plain text without a link. The period control of REQ-0072 follows.
 
   Verdict: one sentence for the selected version and period, computed from
   the same reads as the Effectiveness block, with the number of repositories
@@ -51,24 +57,26 @@ description: >-
 
   Effectiveness: for each checkpoint at which the version has results in
   CON-0005 or that the CON-0028 ranking names, one series read of CON-0028 for
-  the version at that checkpoint gives exact daily counts; FAIL results are
-  its failures minus its errors. A table lists per checkpoint with at least
-  one run in the period Runs, Failed, Rate (Failed per run), Could not run and
-  Last problem (the newest day with a failure or an error,
-  "Not in this period" without either), with CI for the checkpoint check; one
-  sentence under it names the other checkpoints in the order pre-commit,
-  commit-msg, pre-push, CI, as in "No runs at pre-commit or CI.", and a
-  version without any run says so instead of the table. A
-  chart of the days of the period shows Runs, Failed and Could not run summed
-  over the checkpoints as bars of REQ-0051, Runs faint behind Failed and Could
-  not run, with no bar on a day without runs and with its folded table of
-  REQ-0051. A sentence states "History starts" with the recorded_since of
-  CON-0028 when that lies in the period, or that nothing is recorded, and the
-  local reruns of the version
-  from the hook friction ranking of CON-0029: its runs not passed and commits
-  when the ranking names it, as in "5 local reruns did not pass, on 2
-  commits.", otherwise that it caused none when the ranking is
-  complete or that it is not among the rules with the most reruns. One closed
+  the version at that checkpoint gives exact daily counts; FAIL results are its
+  failures minus its errors. A table lists per checkpoint with at least one run
+  in the period Runs, Failed, Rate (Failed per run), Could not run and Last
+  problem (the newest day with a failure or an error, "Not in this period"
+  without either), with CI for the checkpoint check; one sentence under it
+  names the other checkpoints in the order pre-commit, commit-msg, pre-push,
+  CI, as in "No runs at pre-commit or CI.", and a version without any run says
+  so instead of the table. A chart of the days of the period shows Runs, Failed
+  and Could not run summed over the checkpoints as bars of REQ-0051, Runs faint
+  behind Failed and Could not run, with no bar on a day without runs and with
+  its folded table of REQ-0051. A sentence states "History starts" with the
+  recorded_since of CON-0028 when that lies in the period, or that nothing is
+  recorded, and the local reruns of the version from the hook friction ranking
+  of CON-0029: its runs not passed and commits when the ranking names it, as in
+  "5 local reruns did not pass, on 2 commits.", otherwise that it caused none
+  when the ranking is complete or that it is not among the rules with the most
+  reruns. When this version and the version before it each have at least 20
+  runs in CON-0005, one sentence compares them over all their runs, whatever
+  the period: "Since it was registered, 12% of 50 runs failed or could not run;
+  version 1.2: 4% of 200 runs.", with the earlier version linked. One closed
   disclosure "How is this counted?" at the end of the page explains Failed,
   Could not run, Rate, Last problem, local reruns and Verified.
 
@@ -129,19 +137,18 @@ description: >-
   requested version is unavailable, the view shows a notice and displays the
   newest. The newest version's widget has a Latest badge and an accent stripe.
   The widget repeats nothing that the title, the introduction and the fact
-  strip already show; it shows Used in with one chip linking to each
-  registered Rule Set version reported by CON-0005 for the selected version
-  (chips of REQ-0015) or "No registered Rule Set", the owner as escaped plain
-  text that wraps without truncation (omitted when absent) and, for a review,
-  its prompt in its own block with line breaks preserved. The version is
-  displayed as registered, in two or three parts under why:DEC-0039, wherever
-  it appears. Versions compare numerically by three parts with a missing part
-  as zero, so 1.2 and 1.2.0 are equal; the dropdown, the Latest badge and
-  every other comparison use that order, and the newest version is the highest
-  one, whatever its registration time. A Registered files block shows the
-  registered definition and the file manifest as escaped plain text:
-  each file's path and hash, with shared files marked as such. A version
-  registered without them, under the v1 digest, shows no such block.
+  strip already show; it shows Used in with one chip linking to each registered
+  Rule Set version reported by CON-0005 for the selected version (chips of
+  REQ-0015) or "No registered Rule Set" and, for a review, its prompt in its
+  own block with line breaks preserved. The version is displayed as registered,
+  in two or three parts under why:DEC-0039, wherever it appears. Versions
+  compare numerically by three parts with a missing part as zero, so 1.2 and
+  1.2.0 are equal; the dropdown, the Latest badge and every other comparison
+  use that order, and the newest version is the highest one, whatever its
+  registration time. A Registered files block shows the registered definition
+  and the file manifest as escaped plain text: each file's path and hash, with
+  shared files marked as such. A version registered without them, under the v1
+  digest, shows no such block.
 rationale: >-
   An author who retires or corrects a version learns which repositories run it
   (P3-W16, P3-W17, P3-W21, P3-W26).

@@ -305,6 +305,7 @@ test('opens a registered rule and shows the newest version and switches to an ol
   ).toEqual([
     'Kind',
     'Blocking',
+    'Owner',
     'Registered',
     'Repository',
     'Path',
@@ -312,6 +313,7 @@ test('opens a registered rule and shows the newest version and switches to an ol
     'Rule ID',
     'Commit',
     'Digest',
+    'Run it locally',
   ])
   expect(
     [...facts.querySelectorAll('pb-badge')].map((badge) => [
@@ -367,8 +369,8 @@ test('opens a registered rule and shows the newest version and switches to an ol
       ]),
     )
   const latest = fields()
+  expect(latest).not.toHaveProperty('Owner')
   expect(latest).toMatchObject({
-    Owner: ownerMarkup,
     Prompt: prompt,
     Purpose: 'Review the build',
     Problem: 'Unstable builds',
@@ -416,6 +418,7 @@ test('opens a registered rule and shows the newest version and switches to an ol
     [...facts.querySelectorAll('dt')].map((term) => term.textContent),
   ).toEqual([
     'Kind',
+    'Owner',
     'Registered',
     'Repository',
     'Path',
@@ -426,7 +429,6 @@ test('opens a registered rule and shows the newest version and switches to an ol
   ])
   const first = fields()
   expect(first).toMatchObject({
-    Owner: 'github.com/team/registrations',
     Purpose: 'Check the build',
     Conditions: 'Use locked tools',
   })
@@ -603,6 +605,7 @@ test('links the repository, directory and definition at the commit of the select
   const encoded = 'checks/shell%26tools'
   const latest = 'b'.repeat(40)
   expect(links().map(([href]) => href)).toEqual([
+    `${base}/issues`,
     base,
     `${base}/tree/${latest}/${encoded}`,
     `${base}/blob/${latest}/${encoded}/rule.toml`,
@@ -621,6 +624,7 @@ test('links the repository, directory and definition at the commit of the select
   await strip.updateComplete
   const older = 'a'.repeat(40)
   expect(links().map(([href]) => href)).toEqual([
+    `${base}/issues`,
     base,
     `${base}/tree/${older}/${encoded}`,
     `${base}/blob/${older}/${encoded}/rule.toml`,
@@ -1315,4 +1319,78 @@ test('says that the effectiveness and the places could not be read without hidin
     'The effectiveness of this version could not be read.',
   )
   expect(root.querySelector('pb-widget')).not.toBeNull()
+})
+
+const withRuns = (version: RegisteredVersion, runs: number, failures: number) =>
+  ({
+    ...version,
+    results: [
+      {
+        execution_point: 'check',
+        runs,
+        failures,
+        never_failed: failures === 0,
+      },
+    ],
+  }) as RegisteredVersion
+
+async function rulePage(versions: RegisteredVersion[], version = '') {
+  vi.stubGlobal('fetch', ruleLedger(versions))
+  const app = open(
+    `/rules/detail?${new URLSearchParams({ ...identity, ...(version ? { version } : {}) })}`,
+  )
+  await app.updateComplete
+  const root = app.shadowRoot!.querySelector<RuleView>('pb-rule')!.shadowRoot!
+  await vi.waitFor(() =>
+    expect(root.querySelector('pb-fact-strip')).not.toBeNull(),
+  )
+  const strip = root.querySelector<FactStrip>('pb-fact-strip')!
+  await strip.updateComplete
+  const facts = Object.fromEntries(
+    [...strip.shadowRoot!.querySelectorAll('dt')].map((term) => [
+      term.textContent,
+      term.nextElementSibling?.textContent?.trim(),
+    ]),
+  )
+  return { root, facts }
+}
+
+// @verifies REQ-0076.
+test('compares how often a version did not pass with the version before it when both ran often enough', async () => {
+  const [first, second] = history as [RegisteredVersion, RegisteredVersion]
+  const { root } = await rulePage([
+    withRuns(first, 200, 8),
+    withRuns(second, 50, 6),
+  ])
+  const line = root.querySelector('#version-before')!
+  expect(line.textContent?.replace(/\s+/gu, ' ')).toBe(
+    'Since it was registered, 12% of 50 runs failed or could not run; version 1.2: 4% of 200 runs.',
+  )
+  expect(
+    new URL(line.querySelector('a')!.href).searchParams.get('version'),
+  ).toBe('1.2')
+  document.body.replaceChildren()
+  const few = await rulePage([withRuns(first, 200, 8), withRuns(second, 19, 6)])
+  expect(few.root.querySelector('#version-before')).toBeNull()
+  document.body.replaceChildren()
+  const oldest = await rulePage(
+    [withRuns(first, 200, 8), withRuns(second, 50, 6)],
+    '1.2',
+  )
+  expect(oldest.root.querySelector('#version-before')).toBeNull()
+})
+
+// @verifies REQ-0076.
+test('names the owner and the command that runs a check again in the head', async () => {
+  const [check, review] = history as [RegisteredVersion, RegisteredVersion]
+  const { root, facts } = await rulePage([withRuns(check, 1, 0)])
+  expect(facts).toMatchObject({
+    Owner: 'github.com/team/registrations',
+    'Run it locally': 'please run --at check --checks-only',
+  })
+  expect(root.querySelector('b')).toBeNull()
+  document.body.replaceChildren()
+  const reviewed = await rulePage([withRuns(review, 1, 0)])
+  expect(reviewed.facts.Owner).toBe(ownerMarkup)
+  expect(reviewed.facts).not.toHaveProperty('Run it locally')
 })
