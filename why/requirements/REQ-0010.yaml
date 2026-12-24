@@ -44,8 +44,9 @@ description: >-
   show no sentence. Results by Rule Set: the bound Rule Sets that did not pass
   in full come first in one table, each group heading linking the bound version
   as "Name · version" with "Not passed in full". A Rule Set passed in full when
-  every member of its registered version that counts has a verified PASS in the
-  run or was not triggered. A member counts when it is enabled and runs at CI,
+  no result of it in the run is FAIL, ERROR or WARN and every member of its
+  registered version that counts has a verified PASS in the run or was not
+  triggered, so that no such result is ever folded away. A member counts when it is enabled and runs at CI,
   or in a local run at a checkpoint of the run (why:DEC-0055); one registered
   without its checkpoints counts. An unregistered version passed in full when
   every matched result is a verified PASS. Each Rule Set that passed in full collapses to one line

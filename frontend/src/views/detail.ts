@@ -108,7 +108,12 @@ function versionKey({
 const passedVerified = (result: Result) =>
   result.status === 'PASS' && result.verification.status === 'verified'
 
-/** A Rule Set passed in full when every member that counts has a verified pass in the run or was not triggered. */
+const heldBack: readonly Result['status'][] = ['FAIL', 'ERROR', 'WARN']
+
+/**
+ * A Rule Set passed in full when no result of it failed, could not run or warned, and every member that
+ * counts has a verified pass in the run or was not triggered.
+ */
 function passedInFull(
   registration: RegisteredRuleSetVersion | undefined,
   rows: readonly ResultRow[],
@@ -116,6 +121,9 @@ function passedInFull(
 ) {
   if (!registration) {
     return rows.length > 0 && rows.every(({ result }) => passedVerified(result))
+  }
+  if (rows.some(({ result }) => heldBack.includes(result.status))) {
+    return false
   }
   const waiting = new Set(notTriggered(registration, attestation))
   return countingMembers(registration, attestation).every(

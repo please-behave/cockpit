@@ -11,6 +11,7 @@ import {
   repositoryPolicy,
 } from '../api/client'
 import type { Crumb } from '../components/pb-breadcrumb'
+import { fixtureTargets, respond } from '../../../tools/preview/fixtures.mjs'
 import type { DataTable } from '../components/pb-data-table'
 import type { ErrorState } from '../components/pb-error-state'
 import type { FactStrip } from '../components/pb-fact-strip'
@@ -845,4 +846,72 @@ describe('rules that were not triggered', () => {
       )
     },
   )
+})
+
+/** Opens a run of the preview with the Rule Sets its fixtures register. */
+async function mountFixture(target: string) {
+  const value = respond(target)!.body as Attestation
+  serve(value)
+  setVersions.mockImplementation((identity) => {
+    const { status, body } = respond(`/v1/rule-sets/detail?${identity}`)!
+    return status === 200
+      ? Promise.resolve(body as RegisteredRuleSetVersion[])
+      : Promise.reject(new ApiError('rule_set_not_found'))
+  })
+  const view = new DetailView()
+  view.attestationId = value.id
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector('#verdict')).not.toBeNull(),
+  )
+  return { value, root: view.shadowRoot! }
+}
+
+/** The results that show without opening anything. */
+function visibleResults(root: ShadowRoot) {
+  return [...root.querySelectorAll<DataTable>('pb-data-table')]
+    .filter((table) => !table.closest('details'))
+    .flatMap(({ groups = [], rows = [] }) => [
+      ...groups.flatMap((group) => group.rows),
+      ...rows,
+    ])
+    .map((row) => (row as unknown as { result: Result }).result)
+}
+
+// @verifies REQ-0010.
+test('shows a failed rule of a local run whose Rule Set registers it for other checkpoints', async () => {
+  const { value, root } = await mountFixture(
+    '/v1/attestations/00000000-0000-4000-8000-00000000007c',
+  )
+  const failed = value.results.filter(({ status }) => status === 'FAIL')
+  expect(failed).toHaveLength(1)
+  expect(visibleResults(root)).toContain(failed[0])
+  expect(root.querySelector('.passed')).toBeNull()
+})
+
+// @verifies REQ-0010.
+test('shows every failed rule and error of every run without opening anything', async () => {
+  const hidden: string[] = []
+  // Runs that differ only in their identity, sender and time render the same results.
+  const targets = new Map(
+    fixtureTargets.details.map((target) => {
+      const { results, rule_sets, execution_points } = respond(target)!
+        .body as Attestation
+      return [JSON.stringify([results, rule_sets, execution_points]), target]
+    }),
+  )
+  for (const target of targets.values()) {
+    const { value, root } = await mountFixture(target)
+    const visible = visibleResults(root)
+    for (const reported of value.results) {
+      if (
+        ['FAIL', 'ERROR'].includes(reported.status) &&
+        !visible.includes(reported)
+      ) {
+        hidden.push(`${target} ${reported.id}`)
+      }
+    }
+    document.body.replaceChildren()
+  }
+  expect(hidden).toEqual([])
 })
