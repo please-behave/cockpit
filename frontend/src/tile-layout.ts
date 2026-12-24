@@ -9,6 +9,14 @@ import {
 /** Rows a list shows before the reader asks for all of them. */
 export const shownRows = 5
 
+/** A list up to this length shows all its rows, as a button for so few more would only be in the way. */
+const wholeRows = 8
+
+/** How many rows a closed list of `count` rows shows. */
+export function closedRows(count: number) {
+  return count <= wholeRows ? count : shownRows
+}
+
 /** Width in CSS pixels that a table has in a tile of half the content width, where two tiles may share a row. */
 const halfWidth = 640
 

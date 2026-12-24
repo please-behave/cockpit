@@ -165,7 +165,7 @@ export function notMetBlock(rows: readonly NotMetRow[], open: OpenLists) {
   if (rows.length === 0) {
     return nothing
   }
-  const shown = rows.slice(0, open.rowsOf(notMetFragment))
+  const shown = rows.slice(0, open.rowsOf(notMetFragment, rows.length))
   // An older ledger does not state since when a requirement is not met.
   const dated = rows.some(({ since }) => since !== undefined)
   return html`<pb-widget id=${notMetFragment} heading="Not met" .count=${rows.length}>

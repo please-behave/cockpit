@@ -5,8 +5,9 @@ description: >-
   The page answers whether a Rule Set is required, in which version and since
   when, who uses it in which version, who lags behind the requirement and which
   policies require it. The Rules view links each registered Rule Set to its
-  detail page. The page reads CON-0009 and uses "Name · version" as its
-  headline, using the set ID when the selected version has no display name.
+  detail page. The page reads CON-0009 and uses the name as its headline, or "Name ·
+  version" when the address names a version, using the set ID when the selected
+  version has no display name.
   The breadcrumb of REQ-0068 reads Rules › Rule Set. It shows the description
   when present and defaults to the newest version. An unavailable version
   prompts a notice and falls back to the newest. Registered text is shown as
@@ -147,13 +148,13 @@ description: >-
 
   Every block of the page is a framed region with its heading and takes the
   full width (REQ-0083). A period control of REQ-0072 with 30, 90 and 400 days
-  stands in the heading row of Rules in this version behind the words "Failed in
+  stands in the heading row of Rules in version X behind the words "Failed in
   the last", since it changes only that column, and again above Met over time;
   its value is the period parameter of the address and applies to the column
   Failed, Met over time and Versions in use.
 
 
-  Rules in this version lists the members of the selected version: the rule
+  Rules in version X, named by the selected version, lists the members of the selected version: the rule
   as "Name · version" linked to that registered rule version (marked Disabled
   when disabled), its kind ("check" or "AI review"), its role from the
   knowledge or "Not stated",
@@ -169,7 +170,7 @@ description: >-
   by Holds back now, most first, and can be sorted under REQ-0018.
 
 
-  Changes since an earlier version follows Rules in this version when at
+  Changes since an earlier version follows Rules in version X when at
   least two versions are registered. A control "Compare with" lists the
   versions older than the selected one, newest first, and defaults to the next
   older one; the compare parameter of the address keeps it, and an unknown or

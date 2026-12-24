@@ -205,7 +205,7 @@ const lists = (container: Element) =>
   }))
 
 // @verifies REQ-0019.
-test('names the repositories that changed their state in one list each, at most five, linked to their page', () => {
+test('names the repositories that changed their state in one list each, linked to their page', () => {
   const container = changes(statesMoving, {
     kind: 'loaded',
     value: moved(
@@ -255,7 +255,7 @@ test('names the repositories that changed their state in one list each, at most 
   const links = container.querySelectorAll<HTMLAnchorElement>(
     '.change-list:first-child a',
   )
-  expect(links).toHaveLength(5)
+  expect(links).toHaveLength(7)
   expect(links[0]?.getAttribute('href')).toBe(
     '/repositories/acme/to_fix-from-in_order-0',
   )
@@ -366,7 +366,7 @@ test('names five waivers and opens the others in place', async () => {
     kind === 'exemptions'
       ? {
           repositories: 20,
-          exemptions: Array.from({ length: 6 }, (_, index) =>
+          exemptions: Array.from({ length: 9 }, (_, index) =>
             waived(`w-${index}`, 1, null),
           ),
         }
@@ -381,22 +381,22 @@ test('names five waivers and opens the others in place', async () => {
   }
   await vi.waitFor(() => expect(added()).toBeDefined())
   expect(added()!.row.querySelectorAll('li')).toHaveLength(5)
-  expect(text(added()!.button)).toBe('All 6 repositories')
+  expect(text(added()!.button)).toBe('All 9 repositories')
   added()!.button.click()
   await view.updateComplete
-  expect(added()!.row.querySelectorAll('li')).toHaveLength(6)
+  expect(added()!.row.querySelectorAll('li')).toHaveLength(9)
 })
 
 // @verifies REQ-0019.
 test('counts the states of new repositories only where not all of them are named', () => {
   const container = changes(statesMoving, {
     kind: 'loaded',
-    value: moved([null, 'to_fix', 2], [null, 'in_order', 5]),
+    value: moved([null, 'to_fix', 2], [null, 'in_order', 7]),
   })
   expect(lists(container)[0]).toMatchObject({
     heading: 'New repositories',
-    count: 7,
-    rest: '5 In order, 2 To fix',
+    count: 9,
+    rest: '7 In order, 2 To fix',
   })
 })
 

@@ -354,7 +354,7 @@ function list(usage: RuleUsage, query: string, lists: OpenLists) {
       rows.length > 0
         ? html`<pb-data-table label="Who runs it" hide-caption name=${statesSince(usage.entries) ? 'rule-usage-since' : 'rule-usage'}
             addressed-order .order=${usageOrder(usage.entries, query)} .columns=${columnsOf(usage.entries)}
-            .rows=${filtered ? rows : rows.slice(0, lists.rowsOf(usageList))} row-header-column="0"></pb-data-table>`
+            .rows=${filtered ? rows : rows.slice(0, lists.rowsOf(usageList, rows.length))} row-header-column="0"></pb-data-table>`
         : html`<pb-empty-state heading="No matching repositories"
             message="Try changing the filters."></pb-empty-state>`
     }

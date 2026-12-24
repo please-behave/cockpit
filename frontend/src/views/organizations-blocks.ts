@@ -86,7 +86,7 @@ export function comingUpAcross(
     ${
       rows.length > 0
         ? html`<pb-data-table label="Coming up" hide-caption name="organizations-upcoming" row-header-column="1"
-            .columns=${columns} .rows=${rows.slice(0, open.rowsOf(list))}></pb-data-table>
+            .columns=${columns} .rows=${rows.slice(0, open.rowsOf(list, rows.length))}></pb-data-table>
           ${open.button(list, rows.length, 'requirements')}`
         : none
     }
@@ -101,6 +101,6 @@ export function exemptionsAcross(report: ExemptionReport, open: OpenLists) {
   return rows.length === 0
     ? html`<p>No exemption is in effect.</p>`
     : html`<pb-data-table label="Exemptions" hide-caption name="organizations-exemptions" row-header-column="0"
-          .columns=${acrossColumns} .rows=${rows.slice(0, open.rowsOf(list))}></pb-data-table>
+          .columns=${acrossColumns} .rows=${rows.slice(0, open.rowsOf(list, rows.length))}></pb-data-table>
         ${open.button(list, rows.length, 'exemptions')}`
 }

@@ -465,8 +465,8 @@ test('shows five items of a ranking and opens the others in place', async () => 
   chart.headings = { label: 'Repository', value: 'Share' }
   chart.unit = '%'
   chart.noun = 'repositories'
-  chart.total = 9
-  chart.items = [12.5, 50, 33.3, 0, 7, 8].map((value, index) => ({
+  chart.total = 12
+  chart.items = [12.5, 50, 33.3, 0, 7, 8, 6, 5, 4].map((value, index) => ({
     key: `r${index}`,
     label: `r${index}`,
     value,
@@ -482,12 +482,17 @@ test('shows five items of a ranking and opens the others in place', async () => 
     '7\u00a0%',
   ])
   const button = root.querySelector('button')!
-  expect(button.textContent).toBe('6 of 9\u00a0repositories')
+  expect(button.textContent).toBe('9 of 12\u00a0repositories')
   button.click()
   await chart.updateComplete
-  expect(await numbers()).toHaveLength(6)
+  expect(await numbers()).toHaveLength(9)
   expect((await rankingRows(root)).at(-1)!.width).toBe(0)
   expect(button.textContent).toBe('First 5 repositories')
+  chart.items = chart.items.slice(0, 8)
+  chart.total = 8
+  await chart.updateComplete
+  expect(await numbers()).toHaveLength(8)
+  expect(root.querySelector('button')).toBeNull()
 })
 
 // @verifies REQ-0051. Chart tables show dates in full, without a distance from today.

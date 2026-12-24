@@ -286,16 +286,14 @@ test('opens a registered rule and shows the newest version and switches to an ol
   await vi.waitFor(() =>
     expect(root.querySelectorAll('article')).toHaveLength(1),
   )
-  expect(root.querySelector('h1')?.textContent).toBe(
-    `${markup}\u00a0·\u00a01.10`,
-  )
+  expect(root.querySelector('h1')?.textContent).toBe(markup)
   expect(root.querySelector('h1')?.classList.contains('assistive')).toBe(false)
   expect(
     [...root.children].slice(0, 6).map((element) => element.localName),
   ).toEqual(['pb-breadcrumb', 'h1', 'p', 'pb-fact-strip', 'p', 'div'])
   expect(crumbsOf(root)).toEqual([
     ['Rules', '/rules'],
-    [`${markup}\u00a0·\u00a01.10`, null],
+    [markup, null],
   ])
   expect(root.textContent).not.toContain('Back to')
   expect(root.querySelector('.introduction')?.textContent).toBe(markup)
@@ -469,9 +467,7 @@ test('uses the local ID and omits absent optional fields for an unnamed check', 
   await app.updateComplete
   const root = app.shadowRoot!.querySelector<RuleView>('pb-rule')!.shadowRoot!
   await vi.waitFor(() =>
-    expect(root.querySelector('h1')?.textContent).toBe(
-      `${identity.id}\u00a0·\u00a01.2`,
-    ),
+    expect(root.querySelector('h1')?.textContent).toBe(identity.id),
   )
   expect(root.querySelector('.introduction')).toBeNull()
   expect(root.querySelector('select')).toBeNull()
@@ -649,7 +645,7 @@ test('marks the highest version as Latest even when it was registered earlier, a
   await app.updateComplete
   const root = app.shadowRoot!.querySelector<RuleView>('pb-rule')!.shadowRoot!
   await vi.waitFor(() =>
-    expect(root.querySelector('h1')?.textContent).toContain('2.0'),
+    expect(root.querySelector('select')?.value).toBe('2.0'),
   )
   const options = [...root.querySelectorAll('option')].map(
     (option) => option.textContent ?? '',
@@ -684,7 +680,7 @@ test('shows the registered definition and both file manifests as escaped plain t
   await app.updateComplete
   const root = app.shadowRoot!.querySelector<RuleView>('pb-rule')!.shadowRoot!
   await vi.waitFor(() =>
-    expect(root.querySelector('h1')?.textContent).toContain('1.4.2'),
+    expect(root.querySelector('.knowledge')).not.toBeNull(),
   )
   const sections = Object.fromEntries(
     [...root.querySelectorAll('.knowledge > div')].map((entry) => [

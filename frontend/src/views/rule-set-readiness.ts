@@ -166,7 +166,7 @@ function groupMarkup(
     <h4>${heading} <span class="muted">${holders.length}${shared && first?.uses ? ` · all use ${first.uses}` : nothing}</span></h4>
     <ul>${holders
       .toSorted((a, b) => compareText(a.repository, b.repository))
-      .slice(0, open.rowsOf(list))
+      .slice(0, open.rowsOf(list, holders.length))
       .map(
         ({ repository, uses }) =>
           html`<li>${repositoryReference(repository)}${uses && !shared ? html` <span class="muted">uses ${uses}</span>` : nothing}</li>`,

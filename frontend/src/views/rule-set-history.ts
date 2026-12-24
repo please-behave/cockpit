@@ -41,7 +41,7 @@ import type { ReadState } from '../keyed-read'
 import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import type { PeriodDays } from '../period'
 import { scoped } from '../scope'
-import { shownRows } from '../tile-layout'
+import { closedRows } from '../tile-layout'
 import { compareVersions } from '../version-order'
 import { type TrendRead, trendContent } from './overview-trend'
 import { rulePath } from './router'
@@ -141,19 +141,20 @@ const memberColumns = (period: PeriodDays): DataTableColumn<MemberRow>[] => [
   },
 ]
 
-/** Rules in this version: the members with how often each failed and how many repositories each holds back now. */
+/** The rules of the version shown: the members with how often each failed and how many repositories each holds back now. */
 export function rulesBlock(
+  heading: string,
   rows: readonly MemberRow[],
   effect: ReadState<RuleEffectivenessReport>,
   period: PeriodDays,
   choosePeriod: (event: Event) => void,
 ) {
-  return html`<pb-widget id="rules-in-version" heading="Rules in this version">
+  return html`<pb-widget id="rules-in-version" heading=${heading}>
     <span slot="metadata">Failed in the last
       <pb-period-control .value=${period} @period-select=${choosePeriod}></pb-period-control></span>
     ${
       rows.length > 0
-        ? html`<pb-data-table label="Rules in this version" hide-caption name="rule-set-members"
+        ? html`<pb-data-table .label=${heading} hide-caption name="rule-set-members"
             .columns=${memberColumns(period)} .rows=${rows} row-header-column="0"></pb-data-table>${
               effect.kind === 'failed'
                 ? html`<p>How often each rule failed could not be read.</p>`
@@ -355,7 +356,7 @@ export function narrowsRepositories(search: string) {
 export function closedRepositories(rows: readonly RepositoryRow[]) {
   const needsAction = ({ lags, outcome }: RepositoryRow) =>
     lags !== undefined || outcome !== 'met'
-  let room = shownRows - rows.filter(needsAction).length
+  let room = closedRows(rows.length) - rows.filter(needsAction).length
   return rows.filter((row) => {
     if (needsAction(row)) {
       return true

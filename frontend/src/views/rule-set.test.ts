@@ -252,7 +252,7 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with its r
     'Repositories',
     'Adoption by version',
     'Required by',
-    'Rules in this version',
+    'Rules in version 1.10',
     'Changes since an earlier version',
     'Met over time',
     'Versions in use',
@@ -547,7 +547,7 @@ test('says of whom the Rule Set is required, in which version, since when, how m
     ]),
   ).toEqual([
     ['Rules', '/rules'],
-    [`${markup} · 1.10`, null],
+    [markup, null],
   ])
   expect(view.textContent).not.toContain('Back to')
 })

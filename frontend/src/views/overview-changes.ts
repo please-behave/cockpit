@@ -16,7 +16,7 @@ import {
   repositoryStateLabels,
 } from '../repository-state'
 import { scoped } from '../scope'
-import { shownRows } from '../tile-layout'
+import { closedRows } from '../tile-layout'
 import { repositoryListPath, repositoryPath } from './router'
 import { dayOf } from '../time-zone'
 
@@ -91,7 +91,7 @@ function changeList(
     <pb-section .count=${count}><h3 slot="heading">${heading}</h3></pb-section>
     <div class="names">
       ${note}
-      <ul>${names.slice(0, open.rowsOf(list)).map((name) => html`<li>${name}</li>`)}</ul>
+      <ul>${names.slice(0, open.rowsOf(list, names.length)).map((name) => html`<li>${name}</li>`)}</ul>
       ${open.button(list, names.length, 'repositories')}
       ${unlisted > 0 ? html`<p>and ${counted(unlisted, 'more')} not listed${all}</p>` : nothing}
     </div>
@@ -197,7 +197,9 @@ function namesOfStates(
           : repositoryLink(repository),
       ),
       {
-        ...(outcomes && count > shownRows ? { note: newStates(changes) } : {}),
+        ...(outcomes && count > closedRows(count)
+          ? { note: newStates(changes) }
+          : {}),
         ...(all
           ? {
               all: html`. <a data-route href=${scoped(repositoryListPath({ s: [all] }))}>All repositories ${repositoryStateLabels[all].toLowerCase()} today</a>; the list shows today's state, not the change`,

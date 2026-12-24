@@ -54,7 +54,7 @@ description: >-
   /reports/rule-effectiveness with a selected rule (rule_source, rule_path,
   rule_id) leads to that rule's page in the selected version; with an owner,
   every visible or own scope or none to /rules of REQ-0026 with org, mine=0
-  or mine=1; with one Rule Set to its page at Rules in this version
+  or mine=1; with one Rule Set to its page at Rules in version X
   (#rules-in-version); with a class or property to /statement at section 8
   (#rules). /reports/hook-coverage and /reports/hook-friction with an owner,
   every visible, own or no scope, or one repository lead to /local-checks of

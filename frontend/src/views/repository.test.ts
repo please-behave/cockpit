@@ -574,17 +574,12 @@ test('groups the newest runs by checkpoint in lifecycle order with the age of ea
   )
   const overview = overviewTable(root)
   await overview.updateComplete
-  expect(overview.shadowRoot!.querySelectorAll('tbody tr')).toHaveLength(5)
-  const all = root.querySelector<HTMLButtonElement>('#all-checkpoints')!
-  expect(all.textContent).toBe(
-    `All ${entries.length}\u00a0checkpoints\u00a0and\u00a0variants`,
+  // At most eight rows show at once, without a button for so few more.
+  expect(entries.length).toBeLessThanOrEqual(8)
+  expect(overview.shadowRoot!.querySelectorAll('tbody tr')).toHaveLength(
+    entries.length,
   )
-  all.click()
-  await vi.waitFor(() =>
-    expect(overview.shadowRoot!.querySelectorAll('tbody tr')).toHaveLength(
-      entries.length,
-    ),
-  )
+  expect(root.querySelector('#all-checkpoints')).toBeNull()
   const groups = overviewGroups(overview)
   expect(groups.map((group) => group.key)).toEqual([
     'point:pre-commit',

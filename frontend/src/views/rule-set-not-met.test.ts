@@ -97,7 +97,7 @@ test('names the one repository behind first when a policy asks for an older vers
     [...page.querySelectorAll('details.fold > summary')].map(words),
   ).toEqual([
     'Adoption by version · 4 versions, newest used by 1 of 6',
-    'Rules in this version · 14, 1 holds back now',
+    'Rules in version 3.25 · 14, 1 holds back now',
     'Changes since 3.24 · 2 rules added',
     'Met over time and versions in use',
     expect.stringMatching(
@@ -117,13 +117,10 @@ test('says in one line that every repository meets the requirement', async () =>
 })
 
 // @verifies REQ-0029, REQ-0083.
-test('lists what holds each repository back, the oldest first, five before the rest', async () => {
+test('lists what holds each repository back, the oldest first, all of at most eight at once', async () => {
   const page = await mount(reviewTargets.ruleSetManyBehind)
-  await vi.waitFor(() => expect(notMetRows(page)).toHaveLength(5))
-  const button = page.querySelector<HTMLButtonElement>('#not-met button')!
-  expect(button.textContent).toContain('All 7')
-  button.click()
   await vi.waitFor(() => expect(notMetRows(page)).toHaveLength(7))
+  expect(page.querySelector('#not-met button')).toBeNull()
   const rows = notMetRows(page)
   expect(rows.map(([, reason]) => reason)).toEqual([
     'Not adopted',

@@ -848,7 +848,7 @@ test('shows a date today and 90 days ahead and none after', () => {
 test('shows five dates and opens all of them in place', async () => {
   overview.mockResolvedValue(
     repositories(
-      ...[1, 2, 3, 4, 5, 6].map((day) =>
+      ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((day) =>
         changing(`acme/r${day}`, daysAhead(day), ['security']),
       ),
     ),
@@ -856,10 +856,10 @@ test('shows five dates and opens all of them in place', async () => {
   const view = await mount()
   const button = () => section(view, 'coming-up').querySelector('button')!
   expect(await comingRows(view)).toHaveLength(5)
-  expect(text(button())).toBe('All 6\u00a0dates')
+  expect(text(button())).toBe('All 9\u00a0dates')
   button().click()
   await view.updateComplete
-  expect(await comingRows(view)).toHaveLength(6)
+  expect(await comingRows(view)).toHaveLength(9)
   expect(text(button())).toBe('First 5 dates')
 })
 

@@ -24,6 +24,7 @@ import { relativeTime } from '../relative-time'
 import {
   columnWidths,
   fittedColumns,
+  closedRows,
   shownRows,
   type Tile,
 } from '../tile-layout'
@@ -309,7 +310,7 @@ function tileOf(
     : {
         rows,
         width: widths.reduce((total, width) => total + width, 0),
-        opens: entries > shownRows,
+        opens: entries > closedRows(entries),
       }
 }
 

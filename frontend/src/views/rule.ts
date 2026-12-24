@@ -65,6 +65,7 @@ import {
   selectedVersion,
   versionSelector,
   versionSelectorStyles,
+  titleOf,
 } from './registry-version'
 import { dayOf } from '../time-zone'
 
@@ -404,7 +405,7 @@ export class RuleView extends CockpitView<RuleDetail> {
   protected override heading(detail?: RuleDetail) {
     const selected = selectedVersion(detail?.versions, this.requestedVersion)
     if (selected) {
-      return versionedName(selected.name || selected.id, selected.version)
+      return titleOf(selected, this.requestedVersion)
     }
     return detail
       ? (new URLSearchParams(this.search).get('id') ?? 'Rule')

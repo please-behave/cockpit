@@ -1,3 +1,4 @@
+import { versionedName } from '../components/pb-rule-set-chip'
 import { css, html, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { compareVersions, newestVersion } from '../version-order'
@@ -35,6 +36,14 @@ export function selectedVersion<T extends Version>(
     versions?.find((version) => version.version === requested) ??
     newestVersion(versions)
   )
+}
+
+/** The title of a registered page: its name alone, and the version too where the address asks for one. */
+export function titleOf(
+  { name, id, version }: { name?: string | null; id: string; version: string },
+  requested: string | null,
+) {
+  return versionedName(name || id, requested === null ? undefined : version)
 }
 
 export function versionSelector(

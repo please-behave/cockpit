@@ -105,7 +105,7 @@ export function upcomingDates(
   return html`<pb-widget id="coming-up" heading="Coming up">
     <pb-data-table label="Coming up" hide-caption name="overview-upcoming" row-header-column="0"
       .columns=${columns}
-      .rows=${dates.slice(0, open.rowsOf(list)).map(row)}></pb-data-table>
+      .rows=${dates.slice(0, open.rowsOf(list, dates.length)).map(row)}></pb-data-table>
     ${open.button(list, dates.length, 'dates')}
     ${partial ? html`<p class="muted">Only the next change of each repository: the later ones could not be read.</p>` : nothing}
   </pb-widget>`

@@ -728,7 +728,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         versions: versions.kind === 'loaded' ? versions.value : undefined,
         ciLog: log.kind === 'loaded' ? log.value : undefined,
       },
-      this.lists.rowsOf('upcoming'),
+      this.lists.rowsOf('upcoming', upcomingCount(data.policy)),
       this.lists.button(
         'upcoming',
         upcomingCount(data.policy),
@@ -742,7 +742,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     return part(
       'by-checkpoint',
       'Latest run per checkpoint',
-      html`${checkpoints(points, this.lists.rowsOf('checkpoints'), widths)}${this.lists.button(
+      html`${checkpoints(points, this.lists.rowsOf('checkpoints', points.length), widths)}${this.lists.button(
         'checkpoints',
         points.length,
         'checkpoints and variants',
@@ -769,7 +769,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     return part(
       'rules-of-its-own',
       'Rules of its own',
-      html`${localRuleTable(rules.slice(0, this.lists.rowsOf('own-rules')), widths)}${this.lists.button(
+      html`${localRuleTable(rules.slice(0, this.lists.rowsOf('own-rules', rules.length)), widths)}${this.lists.button(
         'own-rules',
         rules.length,
         'rules',

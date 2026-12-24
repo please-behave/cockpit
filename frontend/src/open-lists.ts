@@ -1,6 +1,6 @@
 import { html, nothing, type ReactiveControllerHost } from 'lit'
 import { counted } from './line-breaks'
-import { shownRows } from './tile-layout'
+import { closedRows, shownRows } from './tile-layout'
 
 /** The lists of a page that the reader opened in place; the others show their first rows. */
 export class OpenLists {
@@ -14,9 +14,9 @@ export class OpenLists {
     return this.opened.has(list)
   }
 
-  /** How many rows a list shows now. */
-  rowsOf(list: string) {
-    return this.isOpen(list) ? Number.POSITIVE_INFINITY : shownRows
+  /** How many of its `count` rows a list shows now. */
+  rowsOf(list: string, count: number) {
+    return this.isOpen(list) ? count : closedRows(count)
   }
 
   private toggle(list: string) {
@@ -35,7 +35,7 @@ export class OpenLists {
     count: number,
     label: string,
     total = count,
-    first: number = shownRows,
+    first = closedRows(count),
   ) {
     return this.jointButton(list, [{ count, label, total }], first)
   }
@@ -44,14 +44,16 @@ export class OpenLists {
   jointButton(
     list: string,
     lists: readonly { count: number; label: string; total: number }[],
-    first: number = shownRows,
+    first?: number,
   ) {
-    const longer = lists.filter(({ count }) => count > first)
+    const longer = lists.filter(
+      ({ count }) => count > (first ?? closedRows(count)),
+    )
     if (longer.length === 0) {
       return nothing
     }
     const text = this.isOpen(list)
-      ? `First ${first} ${longer.map(({ label }) => label).join(' and ')}`
+      ? `First ${first ?? shownRows} ${longer.map(({ label }) => label).join(' and ')}`
       : longer
           .map(({ count, label, total }) =>
             total > count

@@ -6,7 +6,7 @@ import { controlStyles } from '../styles/controls'
 import {
   columnWidths,
   fittedColumns,
-  shownRows,
+  closedRows,
   type Tile,
 } from '../tile-layout'
 import type { DataTableColumn } from './pb-data-table'
@@ -57,8 +57,8 @@ export function rankingTile(
   })
   const ranked = rankItems(items)
   return {
-    ...extent(ranked.slice(0, shownRows)),
-    opens: items.length > shownRows,
+    ...extent(ranked.slice(0, closedRows(items.length))),
+    opens: items.length > closedRows(items.length),
     opened: extent(ranked),
   }
 }
@@ -142,7 +142,9 @@ export class RankedBars extends LitElement {
     const highest = items[0]?.value ?? 0
     const { headings } = this
     const own = this.open === undefined
-    const rows = own ? this.lists.rowsOf('ranked') : shownRows
+    const rows = own
+      ? this.lists.rowsOf('ranked', items.length)
+      : closedRows(items.length)
     const shown = this.open ? items : items.slice(0, rows)
     return html`<pb-data-table .label=${this.heading} hide-caption row-header-column="0"
       .name=${`ranking:${Object.values(headings).join('|')}`}

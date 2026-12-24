@@ -114,13 +114,14 @@ import {
   selectedVersion,
   versionSelector,
   versionSelectorStyles,
+  titleOf,
 } from './registry-version'
 import { contentFacts, sourceFacts } from './registry-source'
 import { notMetFragment, rulePath, ruleSetPath } from './router'
 import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { scoped } from '../scope'
 import { dayOf } from '../time-zone'
-import { shownRows } from '../tile-layout'
+import { closedRows } from '../tile-layout'
 
 interface RuleSetDetail {
   versions: RegisteredRuleSetVersion[]
@@ -486,7 +487,7 @@ const ruleSetNotes = (period: PeriodDays) => [
   html`Adoption by version: the share is of the repositories that use the Rule Set or of which it is required.
     ${glossaryLink('Blocked most by')} compares the repositories of one version.`,
   html`Coming up: a repository held by several rules is listed under each of them.`,
-  html`Rules in this version: Failed in the period counts ${glossaryLink('Failed')} and ${glossaryLink('Could not run')} together,
+  html`Rules in a version: Failed in the period counts ${glossaryLink('Failed')} and ${glossaryLink('Could not run')} together,
     for every version of the rule in the repositories that use this Rule Set, in the last ${counted(period, 'days')}.
     ${glossaryLink('Holds back now')} counts repositories by their latest CI run.`,
   html`Versions in use: a repository counts for a version on every day from the first to the last CI run that
@@ -725,7 +726,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
   protected override heading(data?: RuleSetDetail) {
     const selected = selectedVersion(data?.versions, this.requestedVersion)
     return selected
-      ? versionedName(selected.name || selected.id, selected.version)
+      ? titleOf(selected, this.requestedVersion)
       : 'Registered Rule Set'
   }
 
@@ -819,7 +820,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     const required = isRequired(this.requirementState)
     // What does not meet a requirement stands under Not met, else this list is where to find it.
     const first = required
-      ? matching.slice(0, shownRows)
+      ? matching.slice(0, closedRows(matching.length))
       : closedRepositories(matching)
     const closed = narrowsRepositories(this.query) ? matching : first
     const rows = this.lists.isOpen('repositories') ? matching : closed
@@ -905,11 +906,18 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
   private rules(data: RuleSetDetail, selected: RegisteredRuleSetVersion) {
     const rows = memberRows(selected, data, this.effect.state)
     const holding = rows.filter((row) => row.holding > 0).length
+    const heading = `Rules in version ${selected.version}`
     return fold(
       'rules',
-      'Rules in this version',
+      heading,
       `${rows.length}, ${holding === 0 ? 'none holds' : counted(holding, holding === 1 ? 'holds' : 'hold')} back now`,
-      rulesBlock(rows, this.effect.state, this.period, this.choosePeriod),
+      rulesBlock(
+        heading,
+        rows,
+        this.effect.state,
+        this.period,
+        this.choosePeriod,
+      ),
     )
   }
 
