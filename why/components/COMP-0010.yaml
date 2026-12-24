@@ -30,6 +30,7 @@ files:
   - frontend/src/views/rule-numbers.ts
   - frontend/src/views/rule-effect.ts
   - frontend/src/views/rule-usage.ts
+  - frontend/src/views/in-use-since.ts
   - frontend/src/views/list-order.ts
   - frontend/src/views/registry-source.ts
 depends_on:

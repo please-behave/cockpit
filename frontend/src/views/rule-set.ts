@@ -79,9 +79,9 @@ import {
   narrowsRepositories,
   repositoriesAddress,
   type RepositoryRow,
-  repositoryColumns,
   repositoryFilters,
   repositoryOrder,
+  repositoryTable,
   repositoryRows,
   rulesBlock,
   shownRepositories,
@@ -745,6 +745,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
       ? matching
       : closedRepositories(matching)
     const rows = this.lists.isOpen('repositories') ? matching : closed
+    const table = repositoryTable(all, rows)
     const required = isRequired(this.requirementState)
     const [bindingFilter, passedFilter, lagsFilter] = repositoryFilters
     return html`
@@ -759,9 +760,9 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
               ${required && lagging.kind === 'failed' ? html`<p>Which repositories lag behind could not be read.</p>` : nothing}
               ${
                 rows.length > 0
-                  ? html`<pb-data-table label="Repositories" hide-caption name="rule-set-repositories"
-                    addressed-order .order=${repositoryOrder(this.query)}
-                    .columns=${repositoryColumns} .rows=${rows} row-header-column="0"></pb-data-table>`
+                  ? html`<pb-data-table label="Repositories" hide-caption name=${table.name}
+                    addressed-order .order=${repositoryOrder(all, this.query)}
+                    .columns=${table.columns} .rows=${table.rows} row-header-column="0"></pb-data-table>`
                   : html`<pb-empty-state heading="No matching repositories"
                     message="Try changing the filters."></pb-empty-state>`
               }${this.lists.button('repositories', matching.length, 'repositories', matching.length, closed.length)}`

@@ -8,6 +8,7 @@ import {
   markup,
   matchesIdentity,
   ruleSource,
+  now,
 } from './base.mjs'
 import {
   details,
@@ -550,6 +551,11 @@ const retiredBindings = Array.from({ length: 32 }, (_, index) => {
     repository: `github.com/acme/service-${String(index + 1).padStart(2, '0')}`,
     version: '1.0',
     registered: true,
+    // The ledger keeps no check of the version for one repository.
+    first_seen_at:
+      index === 2
+        ? null
+        : new Date(now - (12 + index * 17) * 86_400_000).toISOString(),
     complete,
     non_passing_members: complete
       ? []

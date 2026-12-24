@@ -11,6 +11,7 @@
       "version": { "$ref": "rules.schema.json#/$defs/summary/properties/version" },
       "registered": { "type": "boolean" },
       "complete": { "type": "boolean" },
+      "first_seen_at": { "type": ["string", "null"], "format": "date-time" },
       "non_passing_members": {
         "type": "array",
         "items": {

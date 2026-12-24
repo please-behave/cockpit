@@ -1,3 +1,5 @@
+import type { DataTable } from '../components/pb-data-table'
+import type { RelativeTime } from '../components/pb-relative-time'
 import type { Widget } from '../components/pb-widget'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { TimeSeries } from '../components/pb-time-series'
@@ -652,6 +654,42 @@ test('keeps every repository that did not pass in full however many there are', 
   expect(view.querySelector('#all-repositories')!.textContent).toContain(
     'All 9\u00a0repositories',
   )
+})
+
+// @verifies REQ-0029.
+test('states since when each repository uses its version where the ledger names it', async () => {
+  const since = '2026-11-02T08:00:00.000000Z'
+  const { view } = await openSet((url) =>
+    url.startsWith('/v1/rule-sets/compliance?')
+      ? compliance.map((entry, index) => ({
+          ...entry,
+          first_seen_at: index === 0 ? since : null,
+        }))
+      : required()(url),
+  )
+  const table = await vi.waitFor(() => {
+    const found = view.querySelector<DataTable>(
+      'pb-data-table[name="rule-set-repositories-since"]',
+    )
+    expect(found?.rows.length).toBeGreaterThan(compliance.length)
+    return found!
+  })
+  await table.updateComplete
+  const cells = [...table.shadowRoot!.querySelectorAll('tbody tr')].map(
+    (row) => row.children[2]!,
+  )
+  expect(
+    cells.flatMap(
+      (cell) =>
+        cell.querySelector<RelativeTime>('pb-relative-time')?.value ?? [],
+    ),
+  ).toEqual([since])
+  const words = cells.map((cell) => cell.textContent!.trim())
+  expect(words.filter((word) => word === 'not known')).toHaveLength(
+    compliance.length - 1,
+  )
+  // A repository without the Rule Set uses no version.
+  expect(words).toContain('')
 })
 
 // @verifies REQ-0029.

@@ -9,6 +9,8 @@ export interface RuleUsageEntry {
   verification: Verification
   attestation: string
   received_at: string
+  /** The first run kept of this version, in any result; null when none is, absent from an older ledger. */
+  version_first_run_at?: string | null
 }
 
 /** The versions of a rule the newest CI runs hold; at most 500 entries of `total` are listed. */

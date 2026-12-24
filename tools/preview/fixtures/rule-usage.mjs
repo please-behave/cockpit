@@ -1,4 +1,4 @@
-import { code, json } from './base.mjs'
+import { code, json, now } from './base.mjs'
 import { identity } from './rules.mjs'
 
 const names = [
@@ -22,6 +22,9 @@ const entry = (repository, version, index, status, reason) => ({
   received_at: `2026-10-0${1 + (index % 6)}T10:${String(index % 60).padStart(2, '0')}:00Z`,
 })
 
+const firstRun = (index) =>
+  new Date(now - (20 + index * 9) * 86_400_000).toISOString()
+
 /** Fourteen repositories of the design review in three versions, two of them unverified. */
 const designReview = [
   ...names.slice(0, 2).map((name, i) => [name, '1.0', i ? 'FAIL' : 'PASS']),
@@ -31,7 +34,12 @@ const designReview = [
     .map((name) => [`${name}-service`, '2.0', 'PASS']),
 ].map(([name, version, status], index) => {
   const reason = { 1: 'mismatch', 7: 'unregistered' }[index]
-  return entry(`github.com/acme/${name}`, version, index, status, reason)
+  return {
+    ...entry(`github.com/acme/${name}`, version, index, status, reason),
+    first_run_at: firstRun(index),
+    // The ledger keeps no run of the version for one repository.
+    version_first_run_at: index === 3 ? null : firstRun(index),
+  }
 })
 
 /** More entries than the ledger lists. */

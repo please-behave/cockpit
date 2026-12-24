@@ -34,6 +34,7 @@ import type { OpenLists } from '../open-lists'
 import { compareVersions } from '../version-order'
 import { listOrder, comparisonOf } from './list-order'
 import { runPath } from './evidence-address'
+import { inUseSince } from './in-use-since'
 import { ruleFilterKeys, ruleVersionFilter } from './router'
 import { verificationCell } from './run-results'
 
@@ -148,6 +149,32 @@ const columns: DataTableColumn<Row>[] = [
   },
 ]
 
+/** The position of the column, after Version, and what the others give up for it. */
+const sincePosition = 2
+const sinceColumn: DataTableColumn<Row> = {
+  key: 'since',
+  label: 'In use since',
+  share: 14,
+  holds: 'date',
+  compare: (a, b) =>
+    (a.entry.version_first_run_at ?? '').localeCompare(
+      b.entry.version_first_run_at ?? '',
+    ),
+}
+const columnsWithSince = columns
+  .map((column) => ({
+    ...column,
+    share: (column.share * (100 - sinceColumn.share)) / 100,
+  }))
+  .toSpliced(sincePosition, 0, sinceColumn)
+
+/** An older ledger does not state since when a version is in use. */
+const statesSince = (entries: readonly RuleUsageEntry[]) =>
+  entries.some(({ version_first_run_at: since }) => since !== undefined)
+
+const columnsOf = (entries: readonly RuleUsageEntry[]) =>
+  statesSince(entries) ? columnsWithSince : columns
+
 const row = (entry: RuleUsageEntry): Row => ({
   entry,
   key: JSON.stringify([entry.repository, entry.version]),
@@ -165,8 +192,14 @@ const row = (entry: RuleUsageEntry): Row => ({
 })
 
 /** The order the address names, or the default: older versions first. */
-const usageOrder = (query: string): DataTableOrder =>
-  listOrder(columns, query, { key: 'version', direction: 'ascending' })
+const usageOrder = (
+  entries: readonly RuleUsageEntry[],
+  query: string,
+): DataTableOrder =>
+  listOrder(columnsOf(entries), query, {
+    key: 'version',
+    direction: 'ascending',
+  })
 
 const isUnverified = ({ verification }: RuleUsageEntry) =>
   verification.status !== 'verified'
@@ -178,7 +211,7 @@ function shownRowsOf(entries: readonly RuleUsageEntry[], query: string) {
   const results = filterValues(chips, 'result')
   const verified = filterValues(chips, 'verified')
   const terms = searchTerms(text)
-  const compare = comparisonOf(columns, usageOrder(query))
+  const compare = comparisonOf(columnsOf(entries), usageOrder(entries, query))
   const rows = entries
     .filter(
       (entry) =>
@@ -188,6 +221,18 @@ function shownRowsOf(entries: readonly RuleUsageEntry[], query: string) {
         terms.every((term) => entry.repository.toLowerCase().includes(term)),
     )
     .map(row)
+    .map((shown) =>
+      statesSince(entries)
+        ? {
+            ...shown,
+            cells: shown.cells.toSpliced(
+              sincePosition,
+              0,
+              inUseSince(shown.entry.version_first_run_at),
+            ),
+          }
+        : shown,
+    )
     .sort(
       (a, b) =>
         compare(a, b) || a.entry.repository.localeCompare(b.entry.repository),
@@ -307,8 +352,8 @@ function list(usage: RuleUsage, query: string, lists: OpenLists) {
       }}></pb-filter-bar>
     ${
       rows.length > 0
-        ? html`<pb-data-table label="Who runs it" hide-caption name="rule-usage"
-            addressed-order .order=${usageOrder(query)} .columns=${columns}
+        ? html`<pb-data-table label="Who runs it" hide-caption name=${statesSince(usage.entries) ? 'rule-usage-since' : 'rule-usage'}
+            addressed-order .order=${usageOrder(usage.entries, query)} .columns=${columnsOf(usage.entries)}
             .rows=${filtered ? rows : rows.slice(0, lists.rowsOf(usageList))} row-header-column="0"></pb-data-table>`
         : html`<pb-empty-state heading="No matching repositories"
             message="Try changing the filters."></pb-empty-state>`

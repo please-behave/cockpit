@@ -234,6 +234,8 @@ export interface RuleSetCompliance {
   registered: boolean
   complete: boolean
   non_passing_members: NonPassingMember[]
+  /** The first check kept that bound this version; null when none is, absent from an older ledger. */
+  first_seen_at?: string | null
 }
 
 /** A member that blocks completeness; a `PASS` with `verification` is unverified. */

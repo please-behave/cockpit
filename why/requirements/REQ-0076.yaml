@@ -92,7 +92,9 @@ description: >-
   filter. Two presets show all entries or the Unverified ones, each with its
   number; Unverified has none while entries are not listed. A table lists
   Repository, Version, Result, Verification with the reason of REQ-0024 and
-  Latest CI run linked to the run, older versions first, and sorts on every
+  Latest CI run linked to the run, and after Version, where the ledger states it,
+  In use since with the age of the first run kept of that version in the
+  repository, or "not known", older versions first, and sorts on every
   column with the order in the address, under the shared filter bar with the
   keys version, result and verified, which the address holds as ran, result and
   verified. It shows the first five rows of its order and the button "All N"

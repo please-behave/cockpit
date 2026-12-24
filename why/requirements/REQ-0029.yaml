@@ -87,7 +87,8 @@ description: >-
   selected, and every repository that has not adopted the Rule Set although a
   requirement in force asks for it: the repository reference of REQ-0017, the
   version in use (with Unregistered for a version that is not registered) or
-  None, "Passed in full" or "Not passed in full" with each non-passing rule,
+  None, where the ledger states it In use since with the age of the first check
+  kept that used this version, or "not known", "Passed in full" or "Not passed in full" with each non-passing rule,
   its status and a link labeled "Name · version" to the registered rule
   version, and the latest CI run of the repository from CON-0014 as a link to
   its attestation with its age, or "Not in your repository list". A passing

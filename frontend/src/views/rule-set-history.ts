@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit'
 import { listOrder, comparisonOf } from './list-order'
+import { inUseSince } from './in-use-since'
 import { runPath } from './evidence-address'
 import type {
   NonPassingMember,
@@ -188,6 +189,8 @@ export interface RepositoryRow extends DataTableRow {
   outcome: RowOutcome
   lags: LagOutcome | undefined
   receivedAt: string
+  /** Since when the repository uses the version; absent without the Rule Set and from an older ledger. */
+  since?: string | null | undefined
 }
 
 function notPassed(members: readonly NonPassingMember[]) {
@@ -252,7 +255,7 @@ export function repositoryRows(
   )
   const using = new Set(bindings.map(({ repository }) => repository))
   const bound = bindings.map((binding): RepositoryRow => {
-    const { repository, version, complete } = binding
+    const { repository, version, complete, first_seen_at: since } = binding
     const behind = outdated.get(repository)
     return {
       key: JSON.stringify([repository, version]),
@@ -261,6 +264,7 @@ export function repositoryRows(
       outcome: complete ? 'met' : 'failing',
       lags: behind?.outcome,
       receivedAt: receivedAt(repository, checks),
+      since,
       cells: [
         repositoryReference(repository),
         html`${version}${behind ? lagNote({ ...behind, uses: version }, set, registered, severalNeeds) : nothing}${
@@ -376,7 +380,7 @@ export function lagPresets(rows: readonly RepositoryRow[], query: string) {
   ]}></pb-presets>`
 }
 
-export const repositoryColumns: DataTableColumn<RepositoryRow>[] = [
+const repositoryColumns: DataTableColumn<RepositoryRow>[] = [
   {
     key: 'repository',
     label: 'Repository',
@@ -409,9 +413,54 @@ export const repositoryColumns: DataTableColumn<RepositoryRow>[] = [
   },
 ]
 
+/** The position of the column, after Version, and what the others give up for it. */
+const sincePosition = 2
+const sinceColumn: DataTableColumn<RepositoryRow> = {
+  key: 'since',
+  label: 'In use since',
+  share: 14,
+  holds: 'date',
+  compare: (a, b) => (a.since ?? '').localeCompare(b.since ?? ''),
+}
+const columnsWithSince = repositoryColumns
+  .map((column) => ({
+    ...column,
+    share: (column.share * (100 - sinceColumn.share)) / 100,
+  }))
+  .toSpliced(sincePosition, 0, sinceColumn)
+
+/** An older ledger does not state since when a version is in use. */
+const statesSince = (rows: readonly RepositoryRow[]) =>
+  rows.some(({ since }) => since !== undefined)
+
+/** The name, the columns and the rows of the table of repositories, out of `all` for the page. */
+export function repositoryTable(
+  all: readonly RepositoryRow[],
+  rows: readonly RepositoryRow[],
+) {
+  return statesSince(all)
+    ? {
+        name: 'rule-set-repositories-since',
+        columns: columnsWithSince,
+        rows: rows.map((row) => ({
+          ...row,
+          cells: row.cells.toSpliced(
+            sincePosition,
+            0,
+            row.since === undefined ? '' : inUseSince(row.since),
+          ),
+        })),
+      }
+    : { name: 'rule-set-repositories', columns: repositoryColumns, rows }
+}
+
 /** The order the address names, or the default: the repositories that did not pass in full first. */
-export function repositoryOrder(search: string): DataTableOrder {
-  return listOrder(repositoryColumns, search, {
+export function repositoryOrder(
+  all: readonly RepositoryRow[],
+  search: string,
+): DataTableOrder {
+  const columns = statesSince(all) ? columnsWithSince : repositoryColumns
+  return listOrder(columns, search, {
     key: 'outcome',
     direction: 'ascending',
   })
@@ -424,7 +473,7 @@ export function shownRepositories(rows: RepositoryRow[], search: string) {
   const passed = filterValues(chips, 'passed')
   const lags = filterValues(chips, 'lags')
   const terms = searchTerms(query)
-  const compare = comparisonOf(repositoryColumns, repositoryOrder(search))
+  const compare = comparisonOf(columnsWithSince, repositoryOrder(rows, search))
   return rows
     .filter(
       (row) =>

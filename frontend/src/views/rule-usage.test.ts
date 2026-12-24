@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { respond, reviewTargets } from '../../../tools/preview/fixtures.mjs'
 import { CockpitApp } from '../components/app'
 import type { DataTable } from '../components/pb-data-table'
+import type { RelativeTime } from '../components/pb-relative-time'
 
 afterEach(() => {
   document.body.replaceChildren()
@@ -77,6 +78,45 @@ test.each([
     url.startsWith('/v1/rules/detail?'),
   )![0]
   expect(detail).not.toMatch(/ran=|verified=|q=/u)
+})
+
+const headers = async (who: Element) => {
+  const table = who.querySelector<DataTable>('pb-data-table')!
+  await table.updateComplete
+  return [...table.shadowRoot!.querySelectorAll('thead th')].map(textOf)
+}
+
+test('states since when each repository uses its version, the longest first when sorted', async () => {
+  const { block } = await open(`${rule}&sort=since&dir=asc`)
+  const who = await block('pb-data-table')
+  expect(await headers(who)).toEqual([
+    'Repository',
+    'Version',
+    'In use since',
+    'Result',
+    'Verification',
+    'Latest CI run',
+  ])
+  const since = [
+    ...who
+      .querySelector('pb-data-table')!
+      .shadowRoot!.querySelectorAll('tbody tr'),
+  ].map((row) => {
+    const cell = row.children[2]!
+    return (
+      cell.querySelector<RelativeTime>('pb-relative-time')?.value ??
+      textOf(cell)
+    )
+  })
+  expect(since[0]).toBe('not known')
+  expect(since.slice(1)).toEqual(since.slice(1).sort())
+})
+
+test('leaves the column out for a ledger that does not state it', async () => {
+  const { block } = await open(reviewTargets.ruleEncoded.slice(3))
+  expect(await headers(await block('pb-data-table'))).not.toContain(
+    'In use since',
+  )
 })
 
 test('sets the version filter from the number of a version', async () => {
