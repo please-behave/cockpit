@@ -104,6 +104,16 @@ export const policySummaries = {
     ],
     unmet_since: `${daysAgo(40)}T08:15:00Z`,
   },
+  // To fix for the error of its latest CI run, so that a waiver stands on a repository that is not in order.
+  'github.com/acme/gadget': {
+    outcome: 'waived',
+    reasons: [
+      policyReason('privacy', 'waived', {
+        reason: 'Covered by the audit of the parent project',
+        expires: daysAhead(196),
+      }),
+    ],
+  },
   'github.com/acme/policy-met': { outcome: 'met', reasons: [] },
   'github.com/acme/policy-missing': {
     outcome: 'missing',

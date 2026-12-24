@@ -38,7 +38,7 @@ import type { RepositoryOverviewEntry, RequiredSet } from '../api/client'
 import { repositoryState, repositoryStateLabels } from '../repository-state'
 import { repositoryPath, rulePath, ruleSetPath } from './router'
 import { parseClass } from '../scope'
-import { appliesThrough } from './repository-policy'
+import { appliesThrough, requirementsTable } from './repository-policy'
 import type { Widget } from '../components/pb-widget'
 import { LocalChecksView } from './local-checks'
 import { releasePath } from './evidence-address'
@@ -918,7 +918,7 @@ test.each([
   ],
   [
     'pending',
-    'In order: no requirement is in force yet, and the latest commit is not checked yet and within its grace period.',
+    'In order: no requirement is in force yet, and the latest commit has been waiting for a CI run for 10 minutes, within its grace period.',
   ],
   ['archived', 'Archived: the repository counts in no state, list or report.'],
 ] as const)(
@@ -1044,6 +1044,7 @@ test('says what holds for a lenient repository with an unchecked head and every 
       (candidate) => candidate.repository === repository,
     )!,
     state: 'overdue' as const,
+    pending_since: '2026-12-01T08:00:00Z',
     monitoring: 'lenient' as const,
     policy: null,
   }
@@ -1055,7 +1056,10 @@ test('says what holds for a lenient repository with an unchecked head and every 
   document.body.append(container)
   render(repositoryVerdict(entry, sets, true), container)
   expect(collapse(container.textContent)).toBe(
-    `In order: ${sets.length === 1 ? 'its 1 requirement is' : `all ${sets.length} requirements are`} met, and the latest commit is unchecked, which is no finding under lenient monitoring.`,
+    `In order: ${sets.length === 1 ? 'its 1 requirement is' : `all ${sets.length} requirements are`} met, and the latest commit has been unchecked for , which is no finding under lenient monitoring.`,
+  )
+  expect(container.querySelector<RelativeTime>('pb-relative-time')?.value).toBe(
+    entry.pending_since,
   )
   expect(container.textContent).not.toContain('was checked')
 })
@@ -1717,11 +1721,20 @@ test.each([
     [
       [
         'licensing',
-        `Waived until ${collapsedDateIn(46)}: Vendored component is replaced in the next quarter. Not ready for that day.`,
+        `Waived until ${collapsedDateIn(46)}: Vendored component is replaced in the next quarter. Not ready for that day: version too old, uses 0.9, needs 1.0 or newer.`,
       ],
       [
         'privacy',
         `Waived until ${collapsedDateIn(196)}: Covered by the audit of the parent project. Ready for that day.`,
+      ],
+    ],
+  ],
+  [
+    'policy-waiver-soon',
+    [
+      [
+        'security',
+        `Waived until ${collapsedDateIn(20)}: The scanner is replaced next month. Not ready for that day: not passed in full, lint 1.0 FAIL.`,
       ],
     ],
   ],
@@ -1869,9 +1882,14 @@ test('lists the upcoming requirements with their readiness and its reason', asyn
   const { root } = await open(repositoryPath(repository))
   const table = policyTable(root, 'requirements')!
   expect((await groupRows(table)).get('Upcoming 3')).toEqual([
-    ['upcoming · 1.0', 'Not ready: not adopted yet', '', collapsedDateIn(1)],
+    ['upcoming · 1.0', 'Not ready', '', collapsedDateIn(1)],
     ['baseline · 3.0', 'Ready', '', collapsedDateIn(16)],
-    ['baseline · 4.0', 'Not ready: uses 2.1', '', collapsedDateIn(106)],
+    [
+      'baseline · 4.0',
+      'Not ready: version too old, uses 2.1',
+      '',
+      collapsedDateIn(106),
+    ],
   ])
   const stage = [
     ...table.shadowRoot!.querySelectorAll<HTMLAnchorElement>('tbody a'),
@@ -1888,6 +1906,134 @@ test('lists the upcoming requirements with their readiness and its reason', asyn
   expect(
     collapse(none.root.querySelector('#requirements p.muted')!.textContent),
   ).toBe('Nothing upcoming.')
+})
+
+// @verifies REQ-0048.
+test('takes the reason of an upcoming requirement from the next change the ledger states', async () => {
+  const { root } = await open(monitoringPath('policy-stage-soon'))
+  expect(
+    (await groupRows(policyTable(root, 'requirements')!)).get('Upcoming 2'),
+  ).toEqual([
+    ['baseline · 2.0', 'Not ready: version too old', '', collapsedDateIn(10)],
+    ['licensing · 2.0', 'Not ready: not adopted', '', collapsedDateIn(10)],
+  ])
+})
+
+/** The state cells of a repository with one required Rule Set, as the ledger describes it. */
+function stateCells(
+  required: Partial<RequiredSet>,
+  next: RepositoryOverviewEntry['policy_next'] = null,
+) {
+  const entry = overviewEntries().find(
+    (candidate) => candidate.repository === repository,
+  )!
+  const [set] = requiredSets(repository)
+  const container = document.createElement('div')
+  render(
+    requirementsTable(
+      {
+        repository,
+        entry: { ...entry, policy_next: next },
+        policy: {
+          sets: [{ ...set!, announced: [], ...required }],
+          latest_check: entry.latest_check,
+        },
+        policies: [],
+        policiesLink: undefined,
+      },
+      5,
+      undefined,
+    ),
+    container,
+  )
+  return container
+    .querySelector<DataTable>('pb-data-table')!
+    .groups!.flatMap(({ rows }) => rows)
+    .map(({ cells }) => {
+      const cell = document.createElement('div')
+      render(cells[1], cell)
+      return collapse(cell.textContent)
+    })
+}
+
+const failingMember = {
+  source: 'github.com/please-behave/rules',
+  path: 'checks/lint',
+  id: 'lint',
+  version: '1.1',
+  status: 'FAIL' as const,
+}
+const stage = (minimum: string) => [
+  { date: '2027-02-01', minimum_version: minimum, ready: false },
+]
+
+// @verifies REQ-0048. The version in use is judged against the later minimum, not today's.
+test.each([
+  [
+    { bound_version: '2.1', non_passing_members: [failingMember] },
+    '2.1',
+    'Not ready: not passed in full, lint 1.1 FAIL',
+  ],
+  [
+    { bound_version: '2.1', non_passing_members: [failingMember] },
+    '3.0',
+    'Not ready: version too old, uses 2.1',
+  ],
+  [{ bound_version: null }, '3.0', 'Not ready: not adopted'],
+  [{ minimum: null, bound_version: null }, '3.0', 'Not ready'],
+] as [Partial<RequiredSet>, string, string][])(
+  'says for %j and the minimum %s what is missing',
+  (required, minimum, expected) => {
+    expect(
+      stateCells({
+        outcome: 'missing',
+        ...required,
+        announced: stage(minimum),
+      }).at(-1),
+    ).toBe(expected)
+  },
+)
+
+// @verifies REQ-0048. A stage that starts before a waiver ends raises what the end asks for.
+test('measures the end of a waiver against the minimum of that day', () => {
+  const policy = requiredSets(repository)[0]!.minimum!.policy
+  expect(
+    stateCells({
+      bound_version: '2.1',
+      outcome: 'waived',
+      waiver: { reason: 'Later', expires: '2027-03-01', policy, ready: false },
+      announced: stage('3.0'),
+    })[0],
+  ).toBe(
+    'Waived until : Later. Not ready for that day: version too old, uses 2.1, needs 3.0 or newer.',
+  )
+})
+
+// @verifies REQ-0048.
+test('says at Open since when the requirement itself started on that day', async () => {
+  const { root } = await open(repositoryPath(repository))
+  const rows = (await groupRows(policyTable(root, 'requirements')!)).get(
+    'Not met 4',
+  )!
+  expect(
+    rows
+      .filter(([, , since]) => since!.includes('requirement started'))
+      .map(([set]) => set),
+  ).toEqual(['release', '<img src=x onerror=alert(1)>'])
+})
+
+// @verifies REQ-0048.
+test('offers at the word unverified what to do about it', async () => {
+  const { root } = await open(monitoringPath('unverified-baseline'))
+  const table = policyTable(root, 'requirements')!
+  await tableRows(table)
+  const marks = [
+    ...table.shadowRoot!.querySelectorAll<Tooltip>('td pb-tooltip'),
+  ].filter((mark) => mark.textContent!.startsWith('unverified'))
+  expect(marks.map(({ description }) => description)).toEqual([
+    expect.stringContaining('register this rule version'),
+    expect.stringContaining('run the registered files without local changes'),
+  ])
 })
 
 /** The links to a policies page in the heading rows of the blocks and in their content. */

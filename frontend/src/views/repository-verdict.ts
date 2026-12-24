@@ -45,11 +45,14 @@ function oldestOpen(open: readonly RequiredSet[]): TemplateResult {
 
 function checked(entry: RepositoryOverviewEntry): TemplateResult {
   const check = entry.latest_check
+  const waiting = entry.pending_since
+    ? html` for <pb-relative-time duration .value=${entry.pending_since}></pb-relative-time>`
+    : nothing
   if (entry.state === 'overdue') {
-    return html`the latest commit is unchecked, which is no finding under lenient monitoring`
+    return html`the latest commit has been unchecked${waiting}, which is no finding under lenient monitoring`
   }
   if (entry.state === 'pending' || check === null) {
-    return html`the latest commit is not checked yet and within its grace period`
+    return html`the latest commit has been waiting for a CI run${waiting}, within its grace period`
   }
   return html`the latest commit was checked <pb-relative-time .value=${check.received_at}></pb-relative-time>`
 }

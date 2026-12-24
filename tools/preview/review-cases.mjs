@@ -521,7 +521,7 @@ const cases = [
     '/repositories',
     'pb-repositories',
     tableRows,
-    'Presets with counts, the view control and one row per repository with its state, the reason sentence, the latest CI run and a monitoring mode other than Full, ordered by state',
+    'Presets with counts, the view control and one row per repository with its state, the reason sentence, the latest CI run and a monitoring mode other than Full, ordered by state and the longest in it first',
   ],
   [
     'Repositories (delivery)',
@@ -561,7 +561,12 @@ const cases = [
     [
       'in order',
       reviewTargets.repositoriesInOrder,
-      'Repositories In order: lenient ones with an unchecked head, and waivers in muted text or as a hint in the allowed color',
+      'Repositories In order: the latest commit waiting for a CI run, also under Lenient, and waivers in muted text or as a hint in the allowed color',
+    ],
+    [
+      'waived',
+      reviewTargets.repositoriesWaived,
+      'Every waiver with its end, its reason and whether the repository is ready, one of them on a repository to fix',
     ],
   ].map(([preset, path, description]) => [
     `Repositories (${preset})`,

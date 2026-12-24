@@ -26,8 +26,9 @@ description: >-
   ones are folded in one disclosure "N requirements met" below the table,
   which opens them in a table of the same columns. A row shows the Rule Set as
   a link to its page, the state in words, Open since (Met since in the met
-  table) from the `since` of CON-0020 as a calendar date or "Not recorded"
-  when the ledger has no value, Required from with the day the stage came into
+  table) from the `since` of CON-0020 as a calendar date or "Not
+  recorded" when the ledger has no value, in a Not met row with "requirement
+  started" below the date when the stage in force started on that day, Required from with the day the stage came into
   force, and, only when the rows come from more than one policy state, the
   policy source with its state (REQ-0046), as in "acme/governance · commit
   abc1234" on one line with the registration time in the popup of the commit.
@@ -39,17 +40,23 @@ description: >-
   "Version too old: uses 1.2, needs 1.5 or newer"; "Not passed in full: " and
   the non-passing members with version and status, a passing member that is
   unverified (why:DEC-0055) adding "unverified" and its reason, unregistered
-  or mismatch, each member linked to its rule at that version, followed by a
+  or mismatch, with the advice of REQ-0024 for that reason in the popup of the
+  word, each member linked to its rule at that version, followed by a
   link to the CI run and, where the run names its log (CON-0002), a link "CI
   log" that opens it in a new tab; "Not adopted, needs 1.5 or newer"; "No CI
   run"; "Waived until " the expiry date, the reason and whether the repository
-  is ready for that day; "Uses 1.6" for a met one. A waiver that has expired
+  is ready for that day and, if not, what is missing against the minimum of
+  that day, as in "Not ready for that day: not passed in full, lint 1.0 FAIL."; "Uses 1.6" for a met one. A waiver that has expired
   is no longer reported and the set shows its outcome again. Upcoming has one
   row per announced stage, the next one first: the Rule Set with the minimum
   version as "Name · version", linked to the Rule Set, Ready or Not ready as
   its state, an empty Open since and the date the stage takes effect; Not
-  ready adds "uses 1.2" when the Rule Set is in force with a bound version,
-  else "not adopted yet". It shows five rows, and a button "All N upcoming
+  ready adds what is missing: on the date of the next change the outcome that
+  policy_next of CON-0014 states for the Rule Set, on another date what follows
+  for a Rule Set in force from its bound version, as in "version too old, uses
+  1.2", "not passed in full" with the non-passing members when the version
+  suffices, or "not adopted"; for a Rule Set that is not in force yet nothing
+  more, because the ledger names no version in use for it. It shows five rows, and a button "All N upcoming
   requirements" shows the others in place. Without an announced stage one
   muted line says so. A repository without a bound policy and without required
   Rule Sets shows one muted line that no policy applies instead of the table,

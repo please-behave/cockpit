@@ -153,6 +153,7 @@ export const reviewTargets: {
   repositoriesNeverSetUp: string
   repositoriesExempt: string
   repositoriesInOrder: string
+  repositoriesWaived: string
   repositoriesDelivery: string
   repositoriesArchived: string
   repositoryAssignment: string

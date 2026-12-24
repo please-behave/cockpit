@@ -463,6 +463,7 @@ export const reviewTargets = {
   repositoriesNeverSetUp: '/repositories?s=not-checked&reason=never',
   repositoriesExempt: '/repositories?s=exempt',
   repositoriesInOrder: '/repositories?s=in-order',
+  repositoriesWaived: '/repositories?waived=yes',
   repositoriesDelivery: '/repositories?view=delivery',
   repositoriesArchived: '/repositories?archived=true',
   repositoryAssignment: `/repositories?${new URLSearchParams({

@@ -1,4 +1,6 @@
 import { html, nothing } from 'lit'
+import type { NonPassingMember } from '../api/client'
+import '../components/pb-tooltip'
 import type { Result } from './attestation-results'
 
 /** What makes a rule verifiable for each reason the ledger reports, in the order the pages name them. */
@@ -24,4 +26,13 @@ export function unverifiedAdvice(results: readonly Result[]) {
   return items.length > 0
     ? html`<ul class="advice">${items.map(([, text]) => html`<li>${text}</li>`)}</ul>`
     : nothing
+}
+
+/** Why a passing member does not count, with what to do about it on demand. */
+export function unverifiedMark(member: NonPassingMember) {
+  if (!('verification' in member)) {
+    return nothing
+  }
+  const text = advice.find(([reason]) => reason === member.verification)?.[1]
+  return html`, <pb-tooltip .description=${text}>unverified (${member.verification})</pb-tooltip>`
 }

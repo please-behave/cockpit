@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit'
 import { runPath } from './evidence-address'
 import type {
   PointInTimeReport,
+  PolicyOutcome,
   PolicyState,
   RepositoryOverviewEntry,
   RepositoryPolicy,
@@ -15,7 +16,6 @@ import '../components/pb-data-table'
 import '../components/pb-icon'
 import '../components/pb-relative-time'
 import { dateMarkup } from '../components/pb-date'
-import { memberVerificationText } from '../components/value-explanations'
 import { counted, keepTogether, wrappingVersionedMarkup } from '../line-breaks'
 import {
   policyRepository,
@@ -26,8 +26,10 @@ import { describeTime } from '../components/pb-time'
 import { routePatterns, rulePath, ruleSetPath } from './router'
 import { changesPath } from './rule-set-changes'
 import { sinceDayMarkup } from './since'
+import { unverifiedMark } from './unverified-advice'
+import { dayOf } from '../time-zone'
 import { organizationOf, scoped, classValue } from '../scope'
-import { compareText } from '../repository-health'
+import { asSentence, compareText } from '../repository-health'
 import { compareVersions } from '../version-order'
 
 type LatestCheck = NonNullable<RepositoryPolicy['latest_check']>
@@ -140,7 +142,15 @@ export async function readSetVersions(
   )
 }
 
-/** What did not pass, each rule on its page, and the CI run that shows it with its log. */
+/** The rules of the version in use that did not pass, each on its page. */
+function failingRules({ non_passing_members: members }: RequiredSet) {
+  return html`${members.map(
+    (member, index) =>
+      html`${index > 0 ? ', ' : ''}<a data-route href=${scoped(rulePath(member, member.version))}>${member.id} ${member.version}</a> ${member.status}${unverifiedMark(member)}`,
+  )}`
+}
+
+/** What did not pass and the CI run that shows it with its log. */
 function failingState(
   entry: RequiredSet,
   {
@@ -148,10 +158,6 @@ function failingState(
     ciLog,
   }: Pick<RequirementsData, 'ciLog'> & { check: LatestCheck | null },
 ) {
-  const members = entry.non_passing_members.map(
-    (member, index) =>
-      html`${index > 0 ? ', ' : ''}<a data-route href=${scoped(rulePath(member, member.version))}>${member.id} ${member.version}</a> ${member.status}${memberVerificationText(member)}`,
-  )
   const run = check
     ? html` · <a data-route href=${scoped(runPath(check.id))}>CI run</a>`
     : nothing
@@ -159,17 +165,92 @@ function failingState(
     ? html` · <a href=${ciLog} target="_blank" rel="noopener noreferrer">CI log
         <pb-icon name="external-link"></pb-icon><span class="assistive">(opens in a new tab)</span></a>`
     : nothing
-  return html`Not passed in full: ${members}${run}${log}`
+  return html`Not passed in full: ${failingRules(entry)}${run}${log}`
+}
+
+/**
+ * The outcome that leaves a Rule Set not ready for a minimum that applies from a later day: what the ledger
+ * states for the next change, else what the version in use shows. Undefined for a Rule Set that is not
+ * required yet, whose version in use the ledger names for no later change.
+ */
+function laterOutcome(
+  entry: RequiredSet,
+  { date, minimum }: { date: string; minimum: string },
+  { entry: overview, policy }: RequirementsData,
+): Exclude<PolicyOutcome, 'met' | 'waived'> | undefined {
+  const next = overview?.policy_next
+  const stated =
+    next?.date === date
+      ? next.reasons.find(({ set }) => setKey(set) === setKey(entry.set))
+          ?.outcome
+      : undefined
+  if (stated !== undefined && stated !== 'waived') {
+    return stated
+  }
+  if (entry.minimum === null) {
+    return undefined
+  }
+  if (entry.bound_version === null) {
+    return policy.latest_check === null ? 'no_evidence' : 'missing'
+  }
+  return compareVersions(entry.bound_version, minimum) < 0
+    ? 'outdated'
+    : 'failing'
+}
+
+/** What is missing for a minimum that applies from a later day, after "Not ready"; `needed` names a version the row does not show. */
+function missingFor(
+  entry: RequiredSet,
+  later: { date: string; minimum: string },
+  data: RequirementsData,
+  needed = '',
+) {
+  switch (laterOutcome(entry, later, data)) {
+    case 'outdated': {
+      const used = entry.bound_version ? `, uses ${entry.bound_version}` : ''
+      return keepTogether(`: version too old${used}${needed}`)
+    }
+    case 'failing':
+      return entry.non_passing_members.length > 0
+        ? html`: not passed in full, ${failingRules(entry)}`
+        : ': not passed in full'
+    case 'missing':
+      return ': not adopted'
+    case 'no_evidence':
+      return ': no CI run'
+    default:
+      return ''
+  }
+}
+
+/** The minimum that applies when a waiver ends: the last stage that starts by then. */
+const minimumAt = ({ minimum, announced }: RequiredSet, date: string) =>
+  announced.filter((stage) => stage.date <= date).at(-1)?.minimum_version ??
+  minimum?.version ??
+  ''
+
+function waivedState(
+  entry: RequiredSet,
+  waiver: NonNullable<RequiredSet['waiver']>,
+  data: RequirementsData,
+) {
+  const minimum = minimumAt(entry, waiver.expires)
+  const missing = waiver.ready
+    ? ''
+    : missingFor(
+        entry,
+        { date: waiver.expires, minimum },
+        data,
+        `, needs ${minimum} or newer`,
+      )
+  return html`${keepTogether('Waived until')} <span class="nowrap">${dateMarkup(waiver.expires)}:</span>${keepTogether(` ${asSentence(waiver.reason)} ${waiver.ready ? 'Ready' : 'Not ready'} for that day`)}${missing}.`
 }
 
 /** Why a requirement in force has its outcome, with the versions. */
 function stateOf(entry: RequiredSet, data: RequirementsData): TemplateResult {
   const { waiver } = entry
   if (waiver !== null) {
-    const reason = /[.!?]$/u.test(waiver.reason)
-      ? waiver.reason
-      : `${waiver.reason}.`
-    return html`${keepTogether('Waived until')} <span class="nowrap">${dateMarkup(waiver.expires)}:</span>${keepTogether(` ${reason} ${waiver.ready ? 'Ready' : 'Not ready'} for that day.`)}`
+    return waivedState(entry, waiver, data)
   }
   switch (entry.outcome) {
     case 'outdated': {
@@ -229,6 +310,18 @@ function oneSource(
   )
 }
 
+/** Since when a requirement is open, and that it started on that day where nothing broke. */
+function openSince(entry: RequiredSet) {
+  const { since, minimum } = entry
+  const started =
+    !(isWaived(entry) || isMet(entry)) &&
+    since != null &&
+    dayOf(since) === minimum?.date
+  return started
+    ? html`${sinceDayMarkup(since)}<div class="muted">requirement started</div>`
+    : sinceDayMarkup(since)
+}
+
 function requiredRow(
   entry: RequiredSet,
   sourced: boolean,
@@ -240,27 +333,29 @@ function requiredRow(
     cells: [
       setLink(entry.set),
       stateOf(entry, data),
-      sinceDayMarkup(entry.since),
+      openSince(entry),
       minimum ? dateMarkup(minimum.date) : '',
       ...(sourced ? [minimum ? sourceCell(minimum.policy) : ''] : []),
     ],
   }
 }
 
-function readiness(entry: RequiredSet, ready: boolean) {
-  if (ready) {
-    return 'Ready'
-  }
-  return entry.minimum !== null && entry.bound_version !== null
-    ? keepTogether(`Not ready: uses ${entry.bound_version}`)
-    : 'Not ready: not adopted yet'
+function readiness(
+  entry: RequiredSet,
+  { date, minimum_version: minimum, ready }: RequiredSet['announced'][number],
+  data: RequirementsData,
+) {
+  return ready
+    ? 'Ready'
+    : html`Not ready${missingFor(entry, { date, minimum }, data)}`
 }
 
 /** The announced stages, the next one first; nothing is open about them yet. */
 function upcomingRows(
-  { policy, versions }: RequirementsData,
+  data: RequirementsData,
   sourced: boolean,
 ): DataTableRow[] {
+  const { policy, versions } = data
   return policy.sets
     .flatMap((entry) => entry.announced.map((stage) => ({ entry, stage })))
     .sort((a, b) => compareText(a.stage.date, b.stage.date))
@@ -268,7 +363,7 @@ function upcomingRows(
       key: JSON.stringify([setKey(entry.set), stage.date]),
       cells: [
         upcomingLink(entry, stage.minimum_version, versions),
-        readiness(entry, stage.ready),
+        readiness(entry, stage, data),
         '',
         dateMarkup(stage.date),
         ...(sourced ? [''] : []),

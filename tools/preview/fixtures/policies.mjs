@@ -225,6 +225,14 @@ const inForce = (version, date) => ({
   assignment: 0,
 })
 
+const failingLint = {
+  source: ruleSource,
+  path: 'checks/lint',
+  id: 'lint',
+  version: '1.0',
+  status: 'FAIL',
+}
+
 const explicitRequiredSetFixtures = {
   [releaseRepository]: [
     requiredSet('baseline', {
@@ -298,8 +306,9 @@ const explicitRequiredSetFixtures = {
   'github.com/acme/policy-waiver-soon': [
     requiredSet('security', {
       minimum: inForce('1.0', daysAgo(76)),
-      bound_version: '0.9',
+      bound_version: '1.0',
       outcome: 'waived',
+      non_passing_members: [failingLint],
       waiver: {
         reason: 'The scanner is replaced next month',
         expires: daysAhead(20),
@@ -357,23 +366,20 @@ const derivedRequiredSets = (repository) => {
   }
   const current = policySummaries[repository]
   const next = policyNexts[repository]
-  for (const { set, outcome } of current?.reasons ?? []) {
+  for (const { set, outcome, reason, expires } of current?.reasons ?? []) {
     Object.assign(setOf(set.id), {
       minimum: inForce('1.0', daysAgo(30)),
       bound_version: { outdated: '0.9', failing: '1.0' }[outcome] ?? null,
       outcome,
-      non_passing_members:
-        outcome === 'failing'
-          ? [
-              {
-                source: ruleSource,
-                path: 'checks/lint',
-                id: 'lint',
-                version: '1.0',
-                status: 'FAIL',
-              },
-            ]
-          : [],
+      waiver: expires
+        ? {
+            reason,
+            expires,
+            policy: requiredPolicy(),
+            ready: next?.outcome === 'met',
+          }
+        : null,
+      non_passing_members: outcome === 'failing' ? [failingLint] : [],
     })
   }
   if (current?.outcome === 'met') {
