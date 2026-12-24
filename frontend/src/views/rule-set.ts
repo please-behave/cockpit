@@ -601,14 +601,14 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
       async (signal) => (await repositoryOverview(signal)).repositories,
     )
     const overview = this.overview.state
+    const owners =
+      overview.kind === 'loaded'
+        ? ownersInScope(overview.value, { mine: false })
+        : undefined
     this.requirements.follow(
-      first && overview.kind === 'loaded' ? this.search : undefined,
+      first && owners ? JSON.stringify([this.search, owners]) : undefined,
       async (signal) => {
-        const owners = ownersInScope(
-          overview.kind === 'loaded' ? overview.value : [],
-          { mine: false },
-        )
-        const read = await readClasses(owners, signal)
+        const read = await readClasses(owners ?? [], signal)
         return first ? setRequirements(first, read) : []
       },
     )

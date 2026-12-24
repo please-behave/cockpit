@@ -316,6 +316,22 @@ test('reads the summaries again past the cache on refresh', async () => {
   ).toBe(true)
 })
 
+// @verifies REQ-0020, REQ-0046.
+test('reads the exemptions of all organizations again past the cache on refresh', async () => {
+  const app = await open('organizations-policies')
+  const root = await settled(app)
+  const exemptions = () =>
+    app.fetch.mock.calls.filter(([target]) =>
+      target.startsWith('/v1/reports/exemptions'),
+    )
+  await vi.waitFor(() => expect(exemptions()).toHaveLength(1))
+  ;(root.host as unknown as { refresh: () => void }).refresh()
+  await vi.waitFor(() => expect(exemptions()).toHaveLength(2))
+  expect(new Headers(exemptions()[1]?.[1]?.headers).get('Cache-Control')).toBe(
+    'no-cache',
+  )
+})
+
 // @verifies REQ-0046.
 test('lists what starts next in any organization, linked to its Rule Set and organization', async () => {
   const app = await open('organizations-policies')

@@ -46,12 +46,15 @@ description: >-
   refresh reads through the server's cache of REQ-0066, so the age shown may
   exceed the interval, and it does not start while a read of the view is
   running, such as older runs or policy summaries that still load. The
-  button restarts the interval. A refresh replaces content in place and
+  button restarts the interval. Both read every block again that loads
+  apart from its page, and the counts of the Evidence tabs, after the page's
+  own read. A block keeps what it shows until its new data arrives, and the
+  busy state lasts until all blocks are read. A refresh replaces content in place and
   keeps keyboard focus, scroll position, the list's sort order and loaded
   pages. Repository rows are identified by repository key (the repository
   and platform from CON-0014). If a focused overview control disappears,
-  return focus to the overview heading. A failed refresh keeps the data and
-  shows a notice. The notice about stale data on the overview names the
+  return focus to the overview heading. A failed refresh, also of one
+  block, keeps the data and shows a notice. The notice about stale data on the overview names the
   organizations whose newest synchronization is stale, with its time or
   "never" where none completed, at most three and "and N more"; it adds
   nothing when all are fresh, so the viewer knows whose data are old

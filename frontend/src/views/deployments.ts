@@ -368,7 +368,7 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
   }
 
   protected override headingExtra(results?: DeploymentResults) {
-    return html`<pb-evidence-tabs current="deployments"></pb-evidence-tabs>
+    return html`<pb-evidence-tabs current="deployments" .readAt=${this.retrievedAt}></pb-evidence-tabs>
       ${
         results
           ? html`<pb-scope-switch .scope=${effectiveScope(results.overview)}

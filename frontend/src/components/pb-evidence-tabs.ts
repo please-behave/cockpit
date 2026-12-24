@@ -1,4 +1,4 @@
-import { css, html, LitElement, nothing } from 'lit'
+import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { currentScope, scoped, watchScope } from '../scope'
 import { linkStyles } from '../styles/links'
 import { type EvidenceCounts, evidenceCounts } from '../views/evidence-counts'
@@ -33,6 +33,7 @@ let known: { scope: string; counts: EvidenceCounts } | undefined
 export class EvidenceTabs extends LitElement {
   static override properties = {
     current: {},
+    readAt: { attribute: false },
     counts: { state: true },
   }
 
@@ -78,6 +79,8 @@ export class EvidenceTabs extends LitElement {
   ]
 
   declare current: Tab
+  /** When the page around the tabs was read; the counts are read again with it. */
+  declare readAt: Date | undefined
   declare private counts: EvidenceCounts | undefined
   private countsScope: string | undefined
   private request?: AbortController
@@ -95,10 +98,11 @@ export class EvidenceTabs extends LitElement {
     super.disconnectedCallback()
   }
 
-  /** Reads the counts again whenever the scope of the address changes. */
-  protected override willUpdate() {
+  /** Reads the counts again whenever the scope of the address changes or the page was refreshed. */
+  protected override willUpdate(changed: PropertyValues<this>) {
     const scope = JSON.stringify(currentScope())
-    if (scope === this.countsScope) {
+    const refreshed = changed.get('readAt') !== undefined
+    if (scope === this.countsScope && !refreshed) {
       return
     }
     this.countsScope = scope

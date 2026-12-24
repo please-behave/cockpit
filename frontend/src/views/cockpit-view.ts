@@ -5,11 +5,13 @@ import {
   html,
   LitElement,
   nothing,
+  type ReactiveController,
   type TemplateResult,
 } from 'lit'
 import { ApiError, readAge, readFresh } from '../api/client'
 import '../components/pb-error-state'
 import type { Widget } from '../components/pb-widget'
+import { KeyedRead } from '../keyed-read'
 import {
   defaultRefreshInterval,
   isRefreshInterval,
@@ -162,6 +164,8 @@ export abstract class CockpitView<T = never> extends LitElement {
     }
   `
 
+  /** The blocks that load apart from the page, also those that a helper of the view reads. */
+  private readonly apart: KeyedRead<unknown>[] = []
   private request: AbortController | undefined
   private data: T | undefined
   private error: ApiError | undefined
@@ -178,6 +182,13 @@ export abstract class CockpitView<T = never> extends LitElement {
   constructor() {
     super()
     this.addEventListener('section-open', this.followSection)
+  }
+
+  override addController(controller: ReactiveController) {
+    super.addController(controller)
+    if (controller instanceof KeyedRead) {
+      this.apart.push(controller)
+    }
   }
 
   /** When the server read the data shown; absent for a page that reads none. */
@@ -337,6 +348,7 @@ export abstract class CockpitView<T = never> extends LitElement {
         this.data = data
         this.stale = false
         this.updatedAt = new Date(Date.now() - readAge(request.signal) * 1000)
+        await this.refreshBlocks(request.signal, fresh)
       }
     } catch (error) {
       if (request.signal.aborted) {
@@ -355,6 +367,21 @@ export abstract class CockpitView<T = never> extends LitElement {
         this.refreshing = false
         this.requestUpdate()
       }
+    }
+  }
+
+  /** On a refresh, reads the blocks again once the page is rendered with its new data, on which their reads may depend. */
+  private async refreshBlocks(signal: AbortSignal, fresh: boolean) {
+    if (!this.refreshing) {
+      return
+    }
+    this.requestUpdate()
+    await this.updateComplete
+    const read = await Promise.all(
+      this.apart.map((block) => block.refresh(fresh)),
+    )
+    if (!signal.aborted && read.includes(false)) {
+      this.stale = true
     }
   }
 

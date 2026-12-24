@@ -432,7 +432,7 @@ export class ReleasesView extends CockpitView<ReleaseResults> {
 
   protected override headingExtra(results?: ReleaseResults) {
     const current = this.currentOf(results)
-    return html`<pb-evidence-tabs current="releases"></pb-evidence-tabs>
+    return html`<pb-evidence-tabs current="releases" .readAt=${this.retrievedAt}></pb-evidence-tabs>
       ${
         current && current.history === undefined
           ? html`<pb-scope-switch .scope=${effectiveScope(current.overview)}

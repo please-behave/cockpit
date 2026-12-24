@@ -1,6 +1,7 @@
-import { html } from 'lit'
+import { html, type PropertyValues } from 'lit'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { repositoryOverview } from '../api/client'
+import { KeyedRead } from '../keyed-read'
 import { CockpitView, type RefreshState } from './cockpit-view'
 
 class ProbeView extends CockpitView<number> {
@@ -21,6 +22,29 @@ class ProbeView extends CockpitView<number> {
 }
 
 customElements.define('pb-probe-view', ProbeView)
+
+/** A page with one block that loads apart from it. */
+class BlockView extends ProbeView {
+  readonly block = new KeyedRead<number>(this)
+  readonly signals: AbortSignal[] = []
+  answers: (() => Promise<number>)[] = []
+
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    this.block.follow('key', (signal) => {
+      this.signals.push(signal)
+      return this.answers.shift()?.() ?? Promise.reject(new Error('no answer'))
+    })
+  }
+
+  protected override content() {
+    const { state } = this.block
+    return html`<p id="count">0</p>
+      <p id="block">${state.kind === 'loaded' ? state.value : state.kind}</p>`
+  }
+}
+
+customElements.define('pb-block-view', BlockView)
 
 const overview = JSON.stringify({
   heartbeat: { completed_at: null, stale: true },
@@ -214,4 +238,49 @@ test('announces when the running interval started, anew after every read', async
   view.setRefreshInterval(0)
   await vi.waitFor(() => expect(starts.at(-1)).toBeUndefined())
   document.removeEventListener('refresh-state', record)
+})
+
+async function mountBlock(answers: BlockView['answers']) {
+  const view = new BlockView()
+  view.answers = answers
+  document.body.append(view)
+  const text = () => view.shadowRoot!.textContent
+  const block = () => view.shadowRoot!.querySelector('#block')?.textContent
+  await vi.waitFor(() => expect(block()).toBe('1'))
+  return { view, block, text }
+}
+
+// @verifies REQ-0020.
+test('reads a block again with the page and keeps its data until the new one arrives', async () => {
+  let arrive: (value: number) => void = () => undefined
+  const { view, block } = await mountBlock([
+    async () => 1,
+    () =>
+      new Promise((resolve) => {
+        arrive = resolve
+      }),
+    async () => 3,
+  ])
+  await vi.advanceTimersByTimeAsync(minutes(5))
+  await vi.waitFor(() => expect(view.signals).toHaveLength(2))
+  expect(block()).toBe('1')
+  arrive(2)
+  await vi.waitFor(() => expect(block()).toBe('2'))
+  view.refresh()
+  await vi.waitFor(() => expect(block()).toBe('3'))
+})
+
+// @verifies REQ-0020.
+test('keeps the data of a block whose refresh fails and says so', async () => {
+  const { view, block, text } = await mountBlock([
+    async () => 1,
+    () => Promise.reject(new Error('failed')),
+    async () => 2,
+  ])
+  view.refresh()
+  await vi.waitFor(() => expect(text()).toContain('could not be refreshed'))
+  expect(block()).toBe('1')
+  view.refresh()
+  await vi.waitFor(() => expect(block()).toBe('2'))
+  expect(text()).not.toContain('could not be refreshed')
 })

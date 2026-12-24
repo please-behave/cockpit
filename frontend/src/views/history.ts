@@ -559,7 +559,7 @@ export class HistoryView extends CockpitView<RunsRead> {
     )
     const overview = this.overview
     const days = periodOf(new URLSearchParams(this.search ?? '').get('period'))
-    return html`<pb-evidence-tabs current="history"></pb-evidence-tabs>
+    return html`<pb-evidence-tabs current="history" .readAt=${this.retrievedAt}></pb-evidence-tabs>
       ${
         repository === undefined && overview
           ? html`<pb-scope-switch .scope=${effectiveScope(overview)}
