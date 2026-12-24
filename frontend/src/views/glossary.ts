@@ -1,5 +1,11 @@
 import { type CSSResult, css, html, nothing } from 'lit'
-import { anchorOf, type GlossaryEntry, glossary, notHeld } from '../glossary'
+import {
+  anchorOf,
+  type GlossaryEntry,
+  glossary,
+  notHeld,
+  recordWorth,
+} from '../glossary'
 import { compareText } from '../repository-health'
 import { timeZone } from '../time-zone'
 import { CockpitView } from './cockpit-view'
@@ -8,7 +14,8 @@ const entries = [...glossary].sort((left, right) =>
   compareText(left.term, right.term),
 )
 
-const notHeldAnchor = anchorOf(notHeld.heading)
+/** The sections below the entries, which the filter does not hide. */
+const sections = [notHeld, recordWorth]
 
 function words(entry: GlossaryEntry) {
   return [entry.term, entry.product, entry.previously, entry.meaning]
@@ -93,7 +100,7 @@ class GlossaryView extends CockpitView {
   /** The content is in a shadow tree, where the browser does not find a fragment on its own. */
   private readonly followFragment = () => {
     const anchor = decodeURIComponent(window.location.hash.slice(1))
-    if (anchor === notHeldAnchor) {
+    if (sections.some(({ heading }) => anchorOf(heading) === anchor)) {
       this.marked = undefined
       void this.updateComplete.then(() =>
         this.reach(anchor, (target) => target),
@@ -158,11 +165,14 @@ class GlossaryView extends CockpitView {
       </p>
       <p role="status">${shown.length === 0 ? 'No term matches the filter.' : nothing}</p>
       <dl class="entries definitions">${shown.map((entry) => this.entry(entry))}</dl>
-      <section aria-labelledby=${notHeldAnchor}>
-        <h2 id=${notHeldAnchor} tabindex="-1">${notHeld.heading}</h2>
-        <p>${notHeld.sentence}</p>
-        <ul>${notHeld.items.map((item) => html`<li>${item}</li>`)}</ul>
-      </section>
+      ${sections.map(({ heading, sentence, items }) => {
+        const anchor = anchorOf(heading)
+        return html`<section aria-labelledby=${anchor}>
+          <h2 id=${anchor} tabindex="-1">${heading}</h2>
+          <p>${sentence}</p>
+          <ul>${items.map((item) => html`<li>${item}</li>`)}</ul>
+        </section>`
+      })}
     `
   }
 }

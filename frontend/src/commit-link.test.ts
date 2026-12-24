@@ -3,6 +3,7 @@ import {
   commitUrl,
   compareUrl,
   githubRepositoryUrl,
+  githubTarget,
   ownershipFileUrl,
   ruleSourceLinks,
 } from './commit-link'
@@ -144,4 +145,47 @@ test.each([
   ['github.com/acme/..', 'CODEOWNERS'],
 ])('builds no ownership file target for %j and path %j', (repository, path) => {
   expect(ownershipFileUrl(repository, 'main', path)).toBeUndefined()
+})
+
+const pastedCommit = '0123456789abcdef0123456789abcdef01234567'
+
+// @verifies REQ-0080.
+test.each([
+  [
+    `https://github.com/acme/widget/commit/${pastedCommit.toUpperCase()}`,
+    { repository: 'github.com/acme/widget', commit: pastedCommit },
+  ],
+  [
+    `https://github.com/acme/widget/pull/7/commits/${pastedCommit}#diff`,
+    { repository: 'github.com/acme/widget', commit: pastedCommit },
+  ],
+  [
+    ' https://github.com/acme/widget/releases/tag/app%2Fv1.2.0 ',
+    { repository: 'github.com/acme/widget', tag: 'app/v1.2.0' },
+  ],
+  [
+    'https://github.com/acme/widget.git',
+    { repository: 'github.com/acme/widget' },
+  ],
+  [
+    'https://github.com/acme/widget/?tab=readme',
+    { repository: 'github.com/acme/widget' },
+  ],
+])('reads what the address %s names', (address, target) => {
+  expect(githubTarget(address)).toEqual(target)
+})
+
+// @verifies REQ-0080.
+test.each([
+  `https://gitlab.com/acme/widget/commit/${pastedCommit}`,
+  `https://github.com.evil.example/acme/widget/commit/${pastedCommit}`,
+  `https://github.com:8443/acme/widget/commit/${pastedCommit}`,
+  `http://github.com/acme/widget/commit/${pastedCommit}`,
+  'https://github.com/acme/widget/issues/3',
+  'https://github.com/acme/widget/commit/main',
+  'https://github.com/acme/widget/releases/tag/%E0%A4%A',
+  'https://github.com/acme',
+  'widget v1.2.0',
+])('reads nothing from %s', (address) => {
+  expect(githubTarget(address)).toBeUndefined()
 })

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { anchorOf, glossary, notHeld } from '../glossary'
+import { anchorOf, glossary, notHeld, recordWorth } from '../glossary'
 import { compareText } from '../repository-health'
 import './glossary'
 
@@ -112,8 +112,8 @@ test('shows the whole list without a mark for an unknown fragment', async () => 
   expect(root.activeElement).toBe(root.querySelector('h1'))
 })
 
-const section = (root: ShadowRoot) =>
-  root.querySelector('#what-the-cockpit-does-not-hold')!.closest('section')!
+const section = (root: ShadowRoot, id = 'what-the-cockpit-does-not-hold') =>
+  root.querySelector(`#${id}`)!.closest('section')!
 
 // @verifies REQ-0064.
 test('says below the entries what the cockpit does not hold, whatever the filter holds', async () => {
@@ -144,6 +144,22 @@ test('opens at the section of the fragment with the focus on its heading', async
   )
   expect(scrolled).toEqual([root.activeElement])
   expect(root.querySelector('.marked')).toBeNull()
+})
+
+// @verifies REQ-0064.
+test('says beside it what a record is worth, with an address of its own', async () => {
+  const { root } = await open('/glossary#what-a-record-is-worth')
+  await vi.waitFor(() =>
+    expect(root.activeElement?.id).toBe('what-a-record-is-worth'),
+  )
+  const worth = section(root, 'what-a-record-is-worth')
+  expect(section(root).nextElementSibling).toBe(worth)
+  expect([...worth.querySelectorAll('li')].map(text)).toEqual(recordWorth.items)
+  const said = text(worth)
+  expect(said).toContain('No request to the ledger changes or deletes one')
+  expect(said).toContain('No retention period applies')
+  expect(said).toContain('Established:')
+  expect(said).toContain('Self-asserted:')
 })
 
 // @verifies REQ-0084.

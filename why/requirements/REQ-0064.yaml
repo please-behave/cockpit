@@ -3,46 +3,52 @@ name: Glossary
 area: cockpit
 description: >-
   The glossary at /glossary names every word the cockpit uses for a concept
-  that the command line, the ledger or the documentation name differently,
-  side by side. One module holds the entries; later pages link to them. An
-  entry has a display term, one or two sentences of meaning, the product term
-  where it differs from the display term, the word the cockpit used before
-  where it differs from both, and an anchor derived from the display term in
-  lower case with every run of other characters as one hyphen. The entries
-  cover the words of the cockpit for its
-  concepts, the four states of a repository
-  (In order, To fix, Not checked, Exempt), the reason Never set up of
-  REQ-0065 and the three kinds of monitoring (Full, Lenient, Ignored), of which only Ignored
-  is Exempt and Lenient is a monitoring mode that never makes a state of its
-  own (DEC-0034); "Run" names "attestation" and "Checkpoint" names
-  "execution point" as product terms. No meaning contradicts the explanations
-  of single values elsewhere in the cockpit. The page shows the headline
-  "Glossary", one sentence that the cockpit uses these words and names the
-  product term where it differs, a labeled filter field and the entries in
-  alphabetical order of the display term as a description list: the term,
-  then "Product term: …" and "Previously in the cockpit: …" where they exist,
-  then the meaning. An earlier word is named only while a page still shows
-  it, such as "Policy" or "Completed Rule Sets", or names a former report on
-  "Where things moved" of REQ-0081. The filter keeps the entries that contain every word typed,
-  in any of their texts and ignoring case, as the viewer types; when none
-  remains, a status line says that no term matches. Each entry has the address
+  that the command line, the ledger or the documentation name differently, side
+  by side. One module holds the entries; later pages link to them. An entry has
+  a display term, one or two sentences of meaning, the product term where it
+  differs from the display term, the word the cockpit used before where it
+  differs from both, and an anchor derived from the display term in lower case
+  with every run of other characters as one hyphen. The entries cover the words
+  of the cockpit for its concepts, the four states of a repository (In order,
+  To fix, Not checked, Exempt), the reason Never set up of REQ-0065 and the
+  three kinds of monitoring (Full, Lenient, Ignored), of which only Ignored is
+  Exempt and Lenient is a monitoring mode that never makes a state of its own
+  (DEC-0034); "Run" names "attestation" and "Checkpoint" names "execution
+  point" as product terms. No meaning contradicts the explanations of single
+  values elsewhere in the cockpit. The page shows the headline "Glossary", one
+  sentence that the cockpit uses these words and names the product term where
+  it differs, a labeled filter field and the entries in alphabetical order of
+  the display term as a description list: the term, then "Product term: …" and
+  "Previously in the cockpit: …" where they exist, then the meaning. An earlier
+  word is named only while a page still shows it, such as "Policy" or
+  "Completed Rule Sets", or names a former report on "Where things moved" of
+  REQ-0081. The filter keeps the entries that contain every word typed, in any
+  of their texts and ignoring case, as the viewer types; when none remains, a
+  status line says that no term matches. Each entry has the address
   /glossary#<anchor>, and its term is a link to that address. Because the page
-  lives in a shadow tree, the view follows the fragment itself after
-  rendering and on every change of the fragment: it clears the filter,
-  scrolls the named entry into view, moves focus to its term and marks the
-  entry with the accent surface, outlined in forced colors. An unknown
-  fragment shows the whole list without a mark.
-  Below the entries stands a section with the heading "What the cockpit does
-  not hold" and the anchor what-the-cockpit-does-not-hold: "The cockpit shows
-  what was reported to the ledger. It does not hold:" with the output of
-  rules, test reports and coverage, approvals and sign-offs of a release or a
-  change, teams and who is responsible, whether a release may ship, and the
-  version of a Rule Set a repository used on a past day. It is not an entry:
-  the filter does not hide it and it is not part of the alphabetical list. Its
-  address scrolls to it and moves the focus to its heading.
-  The footer of every view
-  links the glossary. No header segment is current on it; it uses the detail
-  width, reads no data and has no refresh status.
+  lives in a shadow tree, the view follows the fragment itself after rendering
+  and on every change of the fragment: it clears the filter, scrolls the named
+  entry into view, moves focus to its term and marks the entry with the accent
+  surface, outlined in forced colors. An unknown fragment shows the whole list
+  without a mark. Below the entries stands a section with the heading "What the
+  cockpit does not hold" and the anchor what-the-cockpit-does-not-hold: "The
+  cockpit shows what was reported to the ledger. It does not hold:" with the
+  output of rules, test reports and coverage, approvals and sign-offs of a
+  release or a change, teams and who is responsible, whether a release may
+  ship, and the version of a Rule Set a repository used on a past day. A second
+  section follows with the heading "What a record is worth" and the anchor
+  what-a-record-is-worth. It states that a record carries the time the ledger
+  received it, that runs are only added and no request changes or deletes one,
+  that no retention period applies and records do not expire, what is
+  established (the sender and, for a verified result, that the files that ran
+  match the registered rule), what is self-asserted (the outcome, the commit,
+  the agent and, with an API key, the repository) and that a gap in the record
+  does not say why. It states only what the decisions of the ledger and the
+  gateway establish and cites none. The two sections are no entries: the filter
+  does not hide them and they are not part of the alphabetical list. The
+  address of each scrolls to it and moves the focus to its heading. The footer
+  of every view links the glossary. No header segment is current on it; it uses
+  the detail width, reads no data and has no refresh status.
 rationale: >-
   An auditor needs a precise definition of every state and term that can be
   cited (P4-W34). The glossary is the one place where the display term, the

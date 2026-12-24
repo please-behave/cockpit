@@ -140,10 +140,66 @@ test('says in one sentence that nothing matches, and where a tag is looked for',
   expect(
     root.querySelector('.list')!.textContent!.replace(/\s+/gu, ' ').trim(),
   ).toBe(
-    'Nothing found for 9.9.9. A release tag is found only among the latest release of each repository.',
+    'Nothing found for 9.9.9. Alone, a release tag is found only among the latest release of each repository. For an older one, type the repository and the tag.',
   )
   await type('v1.4.2')
-  expect(root.querySelector('.list')!.textContent).toContain('A release tag')
+  expect(root.querySelector('.list')!.textContent).toContain('a release tag')
+})
+
+const found = (root: ShadowRoot) =>
+  groups(root).map(({ kind, links }) => ({
+    kind,
+    pages: links.map((link) => {
+      const { pathname, search } = new URL(link.href)
+      return pathname + search
+    }),
+  }))
+
+test('leads from a pasted GitHub address to its page and requests nothing for it', async () => {
+  const { root, type, fetch } = await goTo()
+  await type('return-navigation')
+  const reads = fetch.mock.calls.length
+  const commit = '0123456789abcdef0123456789abcdef01234567'
+  await type(`https://github.com/Acme/Return-Navigation/commit/${commit}`)
+  const [commits, ...others] = found(root)
+  expect(others).toEqual([])
+  expect(commits!.kind).toBe('Commits')
+  const page = new URL(commits!.pages[0]!, window.location.origin)
+  expect(page.pathname).toBe('/commits/detail')
+  expect(page.searchParams.get('repository')).toBe(
+    'github.com/acme/return-navigation',
+  )
+  expect(page.searchParams.get('commit')).toBe(commit)
+
+  await type(
+    'https://github.com/acme/return-navigation/releases/tag/app%2Fv1.0.0',
+  )
+  expect(found(root)).toEqual([
+    {
+      kind: 'Releases',
+      pages: ['/releases/acme/return-navigation/app%2Fv1.0.0?host=github.com'],
+    },
+  ])
+  await type('https://github.com/acme/return-navigation')
+  expect(found(root)).toEqual([
+    { kind: 'Repositories', pages: ['/repositories/acme/return-navigation'] },
+  ])
+  await type(`https://gitlab.com/acme/return-navigation/commit/${commit}`)
+  expect(found(root)).toEqual([])
+  expect(fetch.mock.calls).toHaveLength(reads)
+})
+
+test('leads from a repository and a version to that release, also an older one', async () => {
+  const { root, type } = await goTo()
+  await type('return-navigation 0.9.1')
+  expect(found(root)).toEqual([
+    {
+      kind: 'Releases',
+      pages: ['/releases/acme/return-navigation/0.9.1?host=github.com'],
+    },
+  ])
+  await type('no-such-repository 0.9.1')
+  expect(found(root)).toEqual([])
 })
 
 test('escapes stored names in the suggestions', async () => {

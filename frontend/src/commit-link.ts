@@ -45,6 +45,45 @@ export function compareUrl(
     : undefined
 }
 
+const addressedCommit =
+  /^(?:commit|pull\/\d+\/(?:commits|changes))\/(?<commit>[0-9a-f]{40})$/iu
+const addressedTag = /^releases\/tag\/(?<tag>.+)$/u
+
+function decoded(value: string) {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return
+  }
+}
+
+/** What an address on GitHub names: a commit, a release tag or a repository; undefined for any other address. */
+export function githubTarget(
+  text: string,
+): { repository: string; commit?: string; tag?: string } | undefined {
+  const url = URL.parse(text.trim())
+  if (url?.protocol !== 'https:' || url.host !== 'github.com') {
+    return undefined
+  }
+  const [, owner = '', name = '', ...rest] = url.pathname
+    .replace(/\/$/u, '')
+    .split('/')
+  const repositoryValue = `github.com/${owner}/${name.replace(/\.git$/u, '')}`
+  if (!githubRepositoryUrl(repositoryValue)) {
+    return undefined
+  }
+  const path = rest.join('/')
+  const commit = addressedCommit.exec(path)?.groups?.commit?.toLowerCase()
+  if (commit) {
+    return { repository: repositoryValue, commit }
+  }
+  const tag = decoded(addressedTag.exec(path)?.groups?.tag ?? '')
+  if (tag) {
+    return { repository: repositoryValue, tag }
+  }
+  return path === '' ? { repository: repositoryValue } : undefined
+}
+
 const ownershipFiles = new Set([
   '.github/CODEOWNERS',
   'CODEOWNERS',

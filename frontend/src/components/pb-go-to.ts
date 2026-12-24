@@ -6,11 +6,17 @@ import {
   releases,
   repositoryOverview,
 } from '../api/client'
+import { githubTarget } from '../commit-link'
 import { scoped } from '../scope'
 import { controlStyles } from '../styles/controls'
 import { textStyles } from '../styles/text'
 import { releasePath } from '../views/evidence-address'
-import { repositoryPath, rulePath, ruleSetPath } from '../views/router'
+import {
+  commitPath,
+  repositoryPath,
+  rulePath,
+  ruleSetPath,
+} from '../views/router'
 
 /** One page "Go to" can open: what it is called and where it is. */
 interface GoToEntry {
@@ -54,6 +60,81 @@ function goToMatches(index: GoToIndex, text: string): GoToGroup[] {
       .slice(0, perKind)
     return matching.length > 0 ? [{ kind, entries: matching }] : []
   })
+}
+
+/** The spelling of a repository that the overview holds, or the given one. */
+function knownRepository(index: GoToIndex, repository: string) {
+  const name = repository.toLowerCase()
+  return (
+    index
+      .find(({ kind }) => kind === 'Repositories')
+      ?.entries.find(({ label }) => label.toLowerCase() === name)?.label ??
+    repository
+  )
+}
+
+const releaseEntry = (repository: string, version: string): GoToEntry => ({
+  label: `${version} of ${repository}`,
+  terms: [version],
+  href: releasePath(repository, version, true),
+})
+
+/** The page of the cockpit for a pasted GitHub address of a commit, a release or a repository. */
+function addressedPage(index: GoToIndex, text: string): GoToGroup[] {
+  const target = githubTarget(text)
+  if (!target) {
+    return []
+  }
+  const repository = knownRepository(index, target.repository)
+  const { commit, tag } = target
+  if (commit !== undefined) {
+    return [
+      {
+        kind: 'Commits',
+        entries: [
+          {
+            label: `${commit.slice(0, 7)} of ${repository}`,
+            terms: [],
+            href: commitPath(repository, commit),
+          },
+        ],
+      },
+    ]
+  }
+  if (tag !== undefined) {
+    return [{ kind: 'Releases', entries: [releaseEntry(repository, tag)] }]
+  }
+  return goToMatches(index, repository).filter(
+    ({ kind }) => kind === 'Repositories',
+  )
+}
+
+const namedVersion = /^(?<name>\S+)\s+(?<version>\S*\d\S*)$/u
+
+/** The releases that "repository version" names, also those that are not the latest of their repository. */
+function namedReleases(index: GoToIndex, text: string): GoToEntry[] {
+  const { name, version } = namedVersion.exec(text.trim())?.groups ?? {}
+  if (!(name && version)) {
+    return []
+  }
+  const wanted = `/${name.toLowerCase()}`
+  return (index.find(({ kind }) => kind === 'Repositories')?.entries ?? [])
+    .filter(({ label }) => `/${label.toLowerCase()}`.endsWith(wanted))
+    .slice(0, perKind)
+    .map(({ label }) => releaseEntry(label, version))
+}
+
+/** What the field suggests for a text: the page of a pasted address, else the matches by name. */
+function suggestionsFor(index: GoToIndex, text: string): GoToGroup[] {
+  const addressed = addressedPage(index, text)
+  if (addressed.length > 0) {
+    return addressed
+  }
+  const named = namedReleases(index, text)
+  return [
+    ...goToMatches(index, text),
+    ...(named.length > 0 ? [{ kind: 'Releases', entries: named }] : []),
+  ]
 }
 
 const uniqueBy = <T>(values: readonly T[], key: (value: T) => string) => [
@@ -106,11 +187,9 @@ async function readGoToIndex(signal: AbortSignal): Promise<GoToIndex> {
     },
     {
       kind: 'Releases',
-      entries: (latest ?? []).map(({ repository, version }) => ({
-        label: `${version} of ${repository}`,
-        terms: [version],
-        href: releasePath(repository, version, true),
-      })),
+      entries: (latest ?? []).map(({ repository, version }) =>
+        releaseEntry(repository, version),
+      ),
     },
   ]
 }
@@ -119,7 +198,8 @@ let nextId = 0
 
 /**
  * The field "Go to" of the header: suggests repositories, rules, Rule Sets and release tags as the
- * viewer types, grouped by kind; Enter opens the chosen or the first match.
+ * viewer types, grouped by kind; Enter opens the chosen or the first match. A pasted GitHub address
+ * leads to its page here and is requested from nowhere.
  */
 export class GoTo extends LitElement {
   static override properties = {
@@ -225,7 +305,7 @@ export class GoTo extends LitElement {
   }
 
   private get suggestions() {
-    return goToMatches(this.index ?? [], this.text)
+    return suggestionsFor(this.index ?? [], this.text)
   }
 
   private get links() {
@@ -292,7 +372,7 @@ export class GoTo extends LitElement {
         <p>Nothing found for ${this.text.trim()}.</p>
         ${
           looksLikeTag(this.text)
-            ? html`<p class="muted">A release tag is found only among the latest release of each repository.</p>`
+            ? html`<p class="muted">Alone, a release tag is found only among the latest release of each repository. For an older one, type the repository and the tag.</p>`
             : nothing
         }
       </div>`

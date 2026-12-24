@@ -32,6 +32,21 @@ export const notHeld = {
   ],
 } as const
 
+/** What the records of the ledger establish and what they leave open. */
+export const recordWorth = {
+  heading: 'What a record is worth',
+  sentence:
+    'What the records behind every page establish, and what they do not:',
+  items: [
+    'A record carries the time at which the ledger received it, never a time the sender names.',
+    'Runs are only added. No request to the ledger changes or deletes one; a new report is a new run.',
+    'No retention period applies: records do not expire. Whoever operates the database can still remove them.',
+    'Established: who sent the record, by API key or GitHub OIDC, and, for a verified result, that the files that ran match the registered rule.',
+    'Self-asserted: the outcome, the commit and the agent. With an API key also the repository.',
+    'A run that was never sent is a gap in the record. The gap does not say why.',
+  ],
+} as const
+
 export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'State',
