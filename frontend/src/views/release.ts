@@ -20,7 +20,6 @@ import { compareUrl } from '../commit-link'
 import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-external-link'
 import '../components/pb-fact-strip'
-import '../components/pb-next-steps'
 import { countingNotes, glossaryLink } from '../components/counting-notes'
 import { shortName } from '../components/pb-short-name'
 import '../components/pb-status-pill'
@@ -49,6 +48,7 @@ import { commitPath } from './router'
 import { releasePath } from './evidence-address'
 import { trustLine, trustLineStyles } from './trust-line'
 import { unverifiedAdvice } from './unverified-advice'
+import { withoutCiRun } from './without-ci-run'
 import { dayOf } from '../time-zone'
 
 /** A read the page stands without; absent when it failed. */
@@ -64,6 +64,8 @@ interface Release {
   report: Optional<PointInTimeReport>
   previous: ReleaseSummary | undefined
   previousReport: Optional<PointInTimeReport>
+  /** The previous release with its own verdict; absent without one or when it could not be read. */
+  before: Optional<ReleaseDetail>
   running: Optional<Deployment[]>
   runs: Optional<CommitAttestation[]>
 }
@@ -124,14 +126,6 @@ function unreadEvidence(
   }
   return html`<p>${recorded} It is not among the ${counted(runs.length, 'run', 'runs')} of this commit
     that the ledger returns, newest first, so its results are not shown.</p>`
-}
-
-/** Why a release has no CI run, what follows and the step that sends one. */
-function withoutCiRun() {
-  return html`<p>No CI run is recorded for this commit. The usual causes: CI did not run for this
-      commit, the run did not send its result, or the result names another commit. Once a CI run of
-      this commit arrives, the verdict follows on the next read.</p>
-    <pb-next-steps level="3" .steps=${['publish']}></pb-next-steps>`
 }
 
 export class ReleaseView extends CockpitView<ReleaseData> {
@@ -199,12 +193,20 @@ export class ReleaseView extends CockpitView<ReleaseData> {
         entry.version !== release.version &&
         entry.received_at < release.received_at,
     )
-    let previousReport = report
-    if (previous && dayOf(previous.received_at) !== day) {
-      previousReport = await optional(
-        pointInTimeReport(repository, dayOf(previous.received_at), signal),
-      )
-    }
+    const [previousReport, before] = previous
+      ? await Promise.all([
+          dayOf(previous.received_at) === day
+            ? report
+            : optional(
+                pointInTimeReport(
+                  repository,
+                  dayOf(previous.received_at),
+                  signal,
+                ),
+              ),
+          optional(getRelease(repository, previous.version, signal)),
+        ])
+      : [report, undefined]
     return {
       kind: 'release',
       release,
@@ -215,6 +217,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
       report,
       previous,
       previousReport,
+      before,
       running,
       runs,
     }
@@ -334,7 +337,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     ]}></pb-fact-strip>`
   }
 
-  private required({ release, day, report, entry }: Release) {
+  private required({ release, day, report, entry, before }: Release) {
     const { sets } = release.verdict
     let body: TemplateResult
     if (sets === null) {
@@ -342,7 +345,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     } else if (sets.length === 0) {
       body = html`<p>No Rule Set was required on ${reportDateMarkup(day)}.</p>`
     } else {
-      body = requirementTable(sets)
+      body = requirementTable(sets, before)
     }
     return html`<section aria-labelledby="required">
       <h2 id="required">Required on the day</h2>

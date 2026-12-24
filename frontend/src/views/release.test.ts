@@ -403,12 +403,23 @@ test('explains the verdict with the Rule Sets it lists, naming each outcome from
   expect(
     outcomeCells(table).map((cell) => cell?.replaceAll('\u00a0', ' ')),
   ).toEqual([
-    'Waived: The move to the new baseline waits for the next build image. Until .',
-    'Met: used 2.0',
-    'Version too old: used 1.0, needed 2.0 or newer',
+    'Waived: The move to the new baseline waits for the next build image. Until .1.11: Not passed in full',
+    'Met: used 2.01.11: Not passed in full',
+    'Version too old: used 1.0, needed 2.0 or newer1.11: Not adopted',
+    // The previous release had the same outcome, so it is not repeated.
     'Not adopted',
-    'Not passed in full: used 1.0.',
+    'Not passed in full: used 1.0.1.11: Not adopted',
   ])
+  const met = [...table.shadowRoot!.querySelectorAll('tbody tr')].find((row) =>
+    textOf(row)?.includes('Met'),
+  )!
+  const used = met.querySelector('td a')!
+  expect(textOf(used)).toBe('2.0')
+  expect(
+    new URL(used.getAttribute('href')!, location.origin).searchParams.get(
+      'version',
+    ),
+  ).toBe('2.0')
   expect(root.textContent).not.toContain('could not be matched')
 })
 
@@ -620,6 +631,24 @@ test('links the comparison of the commits of the previous release and this one',
   expect(link?.href).toBe(
     `https://github.com/acme/return-navigation/compare/${previous.commit}...${released.commit}`,
   )
+})
+
+// @verifies REQ-0032.
+test('leaves the previous outcomes out when the previous verdict is not knowable', async () => {
+  let details = 0
+  const root = await open(releasePath(repository, '2.0'), {
+    [detailPath]: {
+      toJSON() {
+        details += 1
+        return details === 1
+          ? released
+          : { ...released, verdict: { state: 'not_knowable', sets: null } }
+      },
+    },
+  })
+  const table = root.querySelector<DataTable>('#required ~ pb-data-table')!
+  await table.updateComplete
+  expect(outcomeCells(table).join()).not.toContain('1.11:')
 })
 
 // @verifies REQ-0032.

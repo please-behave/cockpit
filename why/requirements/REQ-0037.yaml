@@ -3,95 +3,93 @@ name: Commit Page
 area: attestations
 description: >-
   The commit page at /commits/detail takes one repository and one commit; the
-  address and its parameters stay as the command line prints them. Every
-  table and detail that shows a commit with its repository links its hash to
-  this page by DEC-0011. The page reads the runs of the commit through
-  CON-0015, its push records through CON-0022, the releases and deployments
-  of its repository through CON-0011 and CON-0013 and the verdict of the
-  commit through CON-0038, and answers in this order.
-  Where: the breadcrumb of REQ-0068 reads Repositories, the organization,
-  the short name and the first seven characters of the commit as the current
-  page; the title reads "Commit <seven characters>". No link returns to where
-  the viewer came from.
-  Verdict (REQ-0067): "<n> runs at <k> checkpoints, <m> did not pass. Its CI
-  run: <result>." with the result linked to the newest run at the check
-  checkpoint, "Its latest CI run" when there are several, "it passed" or
-  "all passed" when none failed, and "No run is recorded at the CI check, the checkpoint that decides; the runs below are from other checkpoints." without
-  one. When the read returns its limit of 100 runs, a sentence says that
-  only the newest 100 runs of a commit are counted. Without runs the verdict
-  reads "Nothing is reported for this commit." The trust line of REQ-0078
-  follows once, for that CI run.
-  If released today: a framed block with that heading and the address
+  address and its parameters stay as the command line prints them. Every table
+  and detail that shows a commit with its repository links its hash to this
+  page by DEC-0011. The page reads the runs of the commit through CON-0015, its
+  push records through CON-0022, the releases and deployments of its repository
+  through CON-0011 and CON-0013 and the verdict of the commit through CON-0038,
+  and answers in this order. Where: the breadcrumb of REQ-0068 reads
+  Repositories, the organization, the short name and the first seven characters
+  of the commit as the current page; the title reads "Commit <seven
+  characters>". No link returns to where the viewer came from. Verdict
+  (REQ-0067): "<n> runs at <k> checkpoints, <m> did not pass. Its CI run:
+  <result>." with the result linked to the newest run at the check checkpoint,
+  "Its latest CI run" when there are several, "it passed" or "all passed" when
+  none failed, and "No run is recorded at the CI check, the checkpoint that
+  decides; the runs below are from other checkpoints." without one. When the
+  read returns its limit of 100 runs, a sentence says that only the newest 100
+  runs of a commit are counted. Without runs the verdict reads "Nothing is
+  reported for this commit." The trust line of REQ-0078 follows once, for that
+  CI run. If released today: a framed block with that heading and the address
   fragment released-today, which opens with one sentence on the verdict that a
   release of exactly this commit would get today, as CON-0038 states it (the
   browser computes no verdict): "Evidenced in full: all N required Rule Sets
   are met by the CI run of this commit." ("the 1 required Rule Set is met",
   followed by ", K of them by a waiver" when waivers count); "Not evidenced in
   full: M of N required Rule Sets are not met." with M the required less the
-  met and the waived, followed by "; K is waived" or "; K are waived";
-  "Nothing is required of this repository."; or "Not knowable: no CI run of
-  this commit is recorded.". Below it stands the table Required on the day of
+  met and the waived, followed by "; K is waived" or "; K are waived"; "Nothing
+  is required of this repository."; or "Not knowable: no CI run of this commit
+  is recorded.", followed by the usual causes and the step that sends a CI run
+  in the words of REQ-0032. Below it stands the table Required on the day of
   REQ-0032 from the same component, where a Rule Set that did not pass in full
-  also links each rule that did not pass, with its result, without the
-  sentence of that page on approval, because the block states a hypothesis.
-  When a release of this commit is
-  recorded, the block names it with a link to its page and states no verdict,
-  so that one commit has one verdict. A read that fails says in the block what
-  could not be read.
-  Runs by checkpoint: one table grouped by the reported checkpoints, a row
-  per run with its time linked to the run page of REQ-0010, the variant as
-  escaped plain text, in a column that is left out when no run names one, the
-  result, the number of its results that neither
-  passed nor passed with a warning, and Reported by. Results: every result
-  of every run, grouped by run, in the columns and words of REQ-0010, so
-  unverified results can be found on this page.
-  A choice "Show" in Results offers this list, "By run", which is the
-  default, and "By rule and checkpoint". The parameter results of the address
-  is matrix for the second and absent for the first; any other value counts as
-  absent. Choosing writes the address with a history entry and reads nothing
-  again. Without results, the section says so and offers no choice.
-  By rule and checkpoint: one table of REQ-0018 with a row per rule and a
-  column per checkpoint that a run of the commit reported, in the order
-  pre-commit, pre-push, CI, then the others by name, then "No checkpoint" for
-  runs without one; a run at several checkpoints counts for each. Results with
-  the same rule source, path, ID and version are one row, a result without
-  rule metadata is its own row by its result ID, and the first column names
-  the rule as the list does. A cell shows the result of the newest run at the
-  checkpoint that reports the rule, in the words and symbols of REQ-0016 and
-  linked to that run (a result that did not pass, when the run reports the
-  rule more than once), "Unverified" with its reason under REQ-0024, and "of
-  N runs" when more than one run there reports the rule; without such a run it
-  reads "Not reported". Rows with a result that neither passed nor passed with
-  a warning come first, then by rule name, and every column sorts. A sentence
-  under the table says: "Not reported does not mean skipped." The limit of 100
-  runs stated
-  by the verdict applies to both views.
+  also links each rule that did not pass, with its result, without the sentence
+  of that page on approval, because the block states a hypothesis. When a
+  release of this commit is recorded, the block names it with a link to its
+  page and states no verdict, so that one commit has one verdict. For a commit
+  that is not released, the block ends with the latest release of its
+  repository, linked, and the external link "Compare <version>…<seven
+  characters>" to the comparison of the two commits on GitHub under DEC-0011;
+  both are absent when the repository has no release. A read that fails says in
+  the block what could not be read. Runs by checkpoint: one table grouped by
+  the reported checkpoints, a row per run with its time linked to the run page
+  of REQ-0010, the variant as escaped plain text, in a column that is left out
+  when no run names one, the result, the number of its results that neither
+  passed nor passed with a warning, and Reported by. Results: every result of
+  every run, grouped by run, in the columns and words of REQ-0010, so
+  unverified results can be found on this page. A choice "Show" in Results
+  offers this list, "By run", which is the default, and "By rule and
+  checkpoint". The parameter results of the address is matrix for the second
+  and absent for the first; any other value counts as absent. Choosing writes
+  the address with a history entry and reads nothing again. Without results,
+  the section says so and offers no choice. By rule and checkpoint: one table
+  of REQ-0018 with a row per rule and a column per checkpoint that a run of the
+  commit reported, in the order pre-commit, pre-push, CI, then the others by
+  name, then "No checkpoint" for runs without one; a run at several checkpoints
+  counts for each. Results with the same rule source, path, ID and version are
+  one row, a result without rule metadata is its own row by its result ID, and
+  the first column names the rule as the list does. A cell shows the result of
+  the newest run at the checkpoint that reports the rule, in the words and
+  symbols of REQ-0016 and linked to that run (a result that did not pass, when
+  the run reports the rule more than once), "Unverified" with its reason under
+  REQ-0024, and "of N runs" when more than one run there reports the rule;
+  without such a run it reads "Not reported". Rows with a result that neither
+  passed nor passed with a warning come first, then by rule name, and every
+  column sorts. A sentence under the table says: "Not reported does not mean
+  skipped." The limit of 100 runs stated by the verdict applies to both views.
   When results are unverified, a sentence above "Results" counts every
   unverified result of the commit's runs, as this read carries no Rule Set
   bindings: "N results are unverified and do not count for a requirement." ("1
-  result is unverified and does not count for a requirement."), followed
-  by the advice of REQ-0024.
-  Pushes: for each push record of CON-0022, newest first, a section names the
-  sender and the received time and labels its commits as the outgoing
-  commits of a pre-push run, without stating that the remote accepted them.
-  It lists the outgoing commits in push order, marks the current commit and
-  links each other commit by DEC-0011, with the run count per execution
-  point and how many did not pass. It links the pre-push run or notes that
-  none was reported, shows each reference update with its new tip and the
-  check at the tip linked to its run or "no check yet", and notes a record
-  that was truncated. Without a push record the section is absent.
-  Delivery: each release of the repository whose commit is this commit, with
-  its version linked to the release page of REQ-0032, its release time and
-  the targets that run it, naming three and counting the rest, or "not
-  deployed"; deployments that report this commit without a release are named
-  in one sentence. With neither, one sentence says that no release was built
-  from the commit and no deployment runs it; when the releases or
-  deployments cannot be read, the runs stay and one sentence says so.
-  Record: the full commit and the repository; links to the repository page
-  and to the GitHub commit require the validated GitHub repository identifier
-  and hexadecimal commit under DEC-0011 and a run that reported or linked the
-  commit. A run with neither a reported nor a linked commit has no commit
-  page link. The page belongs to the Evidence tab.
+  result is unverified and does not count for a requirement."), followed by the
+  advice of REQ-0024. Pushes: for each push record of CON-0022, newest first, a
+  section names the sender and the received time and labels its commits as the
+  outgoing commits of a pre-push run, without stating that the remote accepted
+  them. It lists the outgoing commits in push order, marks the current commit
+  and links each other commit by DEC-0011, with the run count per execution
+  point and how many did not pass. It links the pre-push run or notes that none
+  was reported, shows each reference update with its new tip and the check at
+  the tip linked to its run or "no check yet", and notes a record that was
+  truncated. Without a push record the section is absent. Delivery: each
+  release of the repository whose commit is this commit, with its version
+  linked to the release page of REQ-0032, its release time and the targets that
+  run it, naming three and counting the rest, or "not deployed"; deployments
+  that report this commit without a release are named in one sentence. With
+  neither, one sentence says that no release was built from the commit and no
+  deployment runs it; when the releases or deployments cannot be read, the runs
+  stay and one sentence says so. Record: the full commit and the repository;
+  links to the repository page and to the GitHub commit require the validated
+  GitHub repository identifier and hexadecimal commit under DEC-0011 and a run
+  that reported or linked the commit. A run with neither a reported nor a
+  linked commit has no commit page link. The page belongs to the Evidence tab.
 rationale: >-
   A developer goes from a commit to each of its runs and sees at once how its
   CI run went (P2-W04, P2-W07, P2-W20); a release manager sees from the

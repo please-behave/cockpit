@@ -34,6 +34,7 @@ files:
   - frontend/src/views/release.ts
   - frontend/src/views/release-history-table.ts
   - frontend/src/views/release-requirements.ts
+  - frontend/src/views/without-ci-run.ts
   - frontend/src/views/release-verdict.ts
   - frontend/src/views/repository-address.ts
   - frontend/src/views/releases.ts

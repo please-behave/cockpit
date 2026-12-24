@@ -76,20 +76,26 @@ function failingRules({ non_passing_members }: CommitRequiredRuleSet) {
   )}.`
 }
 
+/** The version the run used, linked to the page of exactly that version. */
+const usedVersion = ({ set, bound }: RequiredRuleSet) =>
+  bound
+    ? html`: used <a data-route href=${scoped(ruleSetPath(set, bound.version))}>${bound.version}</a>`
+    : nothing
+
 /** What the outcome rests on, after its word. */
 function reason(entry: CommitRequiredRuleSet, outcome: CommitOutcome) {
-  const { bound, waiver, minimum_version } = entry
+  const { waiver, minimum_version } = entry
   switch (outcome) {
     case 'waived':
       return waiver ? html`: ${waiverText(waiver)}` : nothing
     case 'missing':
       return nothing
     case 'outdated':
-      return `: used ${bound?.version}, needed ${counted(minimum_version, 'or newer')}`
+      return html`${usedVersion(entry)}, needed ${counted(minimum_version, 'or newer')}`
     case 'met':
-      return `: used ${bound?.version}`
+      return usedVersion(entry)
     default:
-      return html`: used ${bound?.version}.${failingRules(entry)}`
+      return html`${usedVersion(entry)}.${failingRules(entry)}`
   }
 }
 
@@ -144,13 +150,30 @@ export const evidenceOnly = () =>
   html`<p class="records muted">Evidence, not an approval.
     <a data-route href=${scoped(`${routePatterns.glossary}#${anchorOf(notHeld.heading)}`)}>${notHeld.heading}</a></p>`
 
-/** The table of the Rule Sets required on the release day, as the ledger's verdict lists them. */
+/** What the previous release had for the Rule Set, where it differs. */
+function formerly(
+  { set }: RequiredRuleSet,
+  outcome: CommitOutcome,
+  previous: ReleaseDetail | undefined,
+) {
+  const entry = previous?.verdict.sets?.find((other) => sameSet(other.set, set))
+  if (!(previous && entry) || outcomeOf(entry) === outcome) {
+    return nothing
+  }
+  return html`<br><span class="muted">${previous.version}: ${outcomeLabels[outcomeOf(entry)][0]}</span>`
+}
+
+/**
+ * The table of the Rule Sets required on the release day, as the ledger's verdict lists them, each
+ * with the outcome of the previous release where that differs.
+ */
 export function requirementTable(
   sets: readonly CommitRequiredRuleSet[],
+  previous?: ReleaseDetail,
 ): TemplateResult {
   return table(sets, (entry) => {
     const outcome = outcomeOf(entry)
-    return html`${outcomeLabels[outcome][0]}<span class="muted">${reason(entry, outcome)}</span>`
+    return html`${outcomeLabels[outcome][0]}<span class="muted">${reason(entry, outcome)}</span>${formerly(entry, outcome, previous)}`
   })
 }
 

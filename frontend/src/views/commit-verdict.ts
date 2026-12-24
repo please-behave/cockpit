@@ -2,10 +2,13 @@ import { html, nothing, type TemplateResult } from 'lit'
 import type { ReleaseSummary } from '../api/client'
 import type { CommitVerdict } from '../api/commit-verdict'
 import { counted as unbroken } from '../line-breaks'
+import { compareUrl } from '../commit-link'
+import '../components/pb-external-link'
 import { scoped } from '../scope'
 import { releasePath } from './evidence-address'
 import { requirementTable } from './release-requirements'
 import { commitPath } from './router'
+import { withoutCiRun } from './without-ci-run'
 
 /** The place of the block on the commit page. */
 const releasedTodayAnchor = 'released-today'
@@ -39,7 +42,27 @@ function sentence(verdict: CommitVerdict): TemplateResult {
 const body = (
   verdict: CommitVerdict,
 ) => html`<p class="released">${sentence(verdict)}</p>
+  ${verdict.state === 'not_knowable' ? withoutCiRun(true) : nothing}
   ${verdict.sets?.length ? requirementTable(verdict.sets) : nothing}`
+
+/** The latest release and the comparison of its code with the commit, which is not released. */
+function sinceRelease(
+  repository: string,
+  commit: string,
+  latest: ReleaseSummary | undefined,
+) {
+  if (!latest) {
+    return nothing
+  }
+  const href = compareUrl(repository, latest.commit, commit)
+  const label = `Compare ${latest.version}…${commit.slice(0, 7)}`
+  return html`<p class="latest">Latest release:
+    <a data-route href=${scoped(releasePath(repository, latest.version))}>${latest.version}</a>${
+      href
+        ? html` · <pb-external-link .href=${href} .text=${label} .description=${label}></pb-external-link>`
+        : nothing
+    }</p>`
+}
 
 /**
  * Whether a release of the commit would be evidenced in full today. A recorded release has its
@@ -47,9 +70,11 @@ const body = (
  */
 export function releasedToday(
   repository: string,
+  commit: string,
   verdict: CommitVerdict | undefined,
-  built: readonly ReleaseSummary[] | undefined,
+  history: readonly ReleaseSummary[] | undefined,
 ): TemplateResult {
+  const built = history?.filter((release) => release.commit === commit)
   let content: TemplateResult
   if (!built) {
     content = html`<p>Whether a release of this commit is recorded could not be read.</p>`
@@ -64,5 +89,6 @@ export function releasedToday(
   } else {
     content = html`<p>Whether this commit would be evidenced in full could not be read.</p>`
   }
-  return html`<pb-widget id=${releasedTodayAnchor} heading="If released today">${content}</pb-widget>`
+  return html`<pb-widget id=${releasedTodayAnchor} heading="If released today">${content}
+    ${built?.length === 0 ? sinceRelease(repository, commit, history?.[0]) : nothing}</pb-widget>`
 }

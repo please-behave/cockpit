@@ -3,113 +3,105 @@ name: Release Page
 area: releases
 description: >-
   The page of a release lives at /releases/<organization>/<name>/<tag>, with
-  the tag URL-encoded so that a tag with a slash works and with the host as
-  the parameter host only where the organization and name alone are not
-  enough; the address resolves to a repository like the repository page of
-  REQ-0033 and lists the candidates when several hosts hold the name. It
-  reads the release through CON-0012, the point in time report of its
-  repository for the release day, the calendar day of its receipt,
-  through CON-0027 for what was required when the verdict is not knowable and
-  for the comparison with the previous release, its overview entry through
-  CON-0014, the release history through CON-0011, the deployments
-  through CON-0013 and the runs of its commit through CON-0015, and answers
-  in this order.
-  Where: the breadcrumb of REQ-0068 reads Repositories, the organization,
-  the short name and the tag; the title reads "Release <tag>". No link
-  returns to where the viewer came from.
-  Verdict (REQ-0067), as the release read states it (state, required, met,
-  waived); the browser computes no verdict. "Evidenced in full: all N Rule
-  Sets required on <day> were met for commit <c>." ("the 1 Rule Set … was
-  met", followed by ", K of them by a waiver" when waivers count); "Not
-  evidenced in full: M of N Rule Sets required on <day> was/were not met for
-  commit <c>." with M the required less the met and the waived; "Nothing was
-  required of <repository> on <day>." when nothing was required; for the
-  state not_knowable "Not knowable: no CI run is recorded for commit <c>."
-  when the release has no evidence, else "Not knowable: no state of
-  <repository> is recorded by the end of <day>." The commit links to the
-  commit page of REQ-0037. One closed disclosure "How is this counted?" at the
-  end of the page states the two limits: a requirement that
-  started later on that day counts as required, and "verified" is judged
-  against the rules as they are registered today; and that the next
-  requirement is judged on the latest CI run of the repository, not on the
-  release. The page states evidence, never whether a release may ship: one
-  muted sentence "Evidence, not an approval." follows the verdict, with the
-  link "What the cockpit does not hold" to
-  that section of the glossary.
-  The trust line of REQ-0078 follows with the sender, the authentication the
-  release read returns ("authenticated by GitHub OIDC", or "API key,
-  self-asserted and not bound to the repository") and the verified results
-  of the CI run that evidences the release; then a fact strip with Released,
-  the full commit, where it runs (the targets whose deployment reports this
-  release, naming three and counting the rest, or "Not deployed") and the
-  previous release, the next older release of the history, linked, with ",
-  same requirements" when the same Rule Sets were required in the same
-  versions or ", its requirements are not recorded" when no report tells, or
-  "None recorded", followed by the external link "Compare <previous
-  version>…<version>" to the
-  comparison of the two commits on GitHub under DEC-0011. It is built from the
-  commits, because a version need not be a tag, and is absent without a
-  previous release, for another repository form and when both releases name
-  the same commit.
-  Required on the day explains the verdict from the list of required Rule
-  Sets that the release read returns with it, its single source: a table
-  with a row per listed Rule Set, with the Rule Set and its minimum version,
-  the outcome for this commit with its reason in words, and the policy with
-  its state (REQ-0046). When all rows rest on the same policy state, it stands
-  once above the table and the column is left out. The ledger decides whether
-  a Rule Set was met; the page only
-  names the facts it returns: Met with the version used; Waived with the
-  reason and end of the waiver; Not adopted when the run used nothing; Version
-  too old with the version used and the one needed; Not passed in full
-  otherwise. When nothing was required, one sentence names the day.
+  the tag URL-encoded so that a tag with a slash works and with the host as the
+  parameter host only where the organization and name alone are not enough; the
+  address resolves to a repository like the repository page of REQ-0033 and
+  lists the candidates when several hosts hold the name. It reads the release
+  through CON-0012, the point in time report of its repository for the release
+  day, the calendar day of its receipt, through CON-0027 for what was required
+  when the verdict is not knowable and for the comparison with the previous
+  release, its overview entry through CON-0014, the release history through
+  CON-0011, the deployments through CON-0013 and the runs of its commit through
+  CON-0015, and answers in this order. Where: the breadcrumb of REQ-0068 reads
+  Repositories, the organization, the short name and the tag; the title reads
+  "Release <tag>". No link returns to where the viewer came from. Verdict
+  (REQ-0067), as the release read states it (state, required, met, waived); the
+  browser computes no verdict. "Evidenced in full: all N Rule Sets required on
+  <day> were met for commit <c>." ("the 1 Rule Set … was met", followed by ", K
+  of them by a waiver" when waivers count); "Not evidenced in full: M of N Rule
+  Sets required on <day> was/were not met for commit <c>." with M the required
+  less the met and the waived; "Nothing was required of <repository> on <day>."
+  when nothing was required; for the state not_knowable "Not knowable: no CI
+  run is recorded for commit <c>." when the release has no evidence, else "Not
+  knowable: no state of <repository> is recorded by the end of <day>." The
+  commit links to the commit page of REQ-0037. One closed disclosure "How is
+  this counted?" at the end of the page states the two limits: a requirement
+  that started later on that day counts as required, and "verified" is judged
+  against the rules as they are registered today; and that the next requirement
+  is judged on the latest CI run of the repository, not on the release. The
+  page states evidence, never whether a release may ship: one muted sentence
+  "Evidence, not an approval." follows the verdict, with the link "What the
+  cockpit does not hold" to that section of the glossary. The trust line of
+  REQ-0078 follows with the sender, the authentication the release read returns
+  ("authenticated by GitHub OIDC", or "API key, self-asserted and not bound to
+  the repository") and the verified results of the CI run that evidences the
+  release; then a fact strip with Released, the full commit, where it runs (the
+  targets whose deployment reports this release, naming three and counting the
+  rest, or "Not deployed") and the previous release, the next older release of
+  the history, linked, with ", same requirements" when the same Rule Sets were
+  required in the same versions or ", its requirements are not recorded" when
+  no report tells, or "None recorded", followed by the external link "Compare
+  <previous version>…<version>" to the comparison of the two commits on GitHub
+  under DEC-0011. It is built from the commits, because a version need not be a
+  tag, and is absent without a previous release, for another repository form
+  and when both releases name the same commit. Required on the day explains the
+  verdict from the list of required Rule Sets that the release read returns
+  with it, its single source: a table with a row per listed Rule Set, with the
+  Rule Set and its minimum version, the outcome for this commit with its reason
+  in words, and the policy with its state (REQ-0046). When all rows rest on the
+  same policy state, it stands once above the table and the column is left out.
+  The ledger decides whether a Rule Set was met; the page only names the facts
+  it returns: Met with the version used, which links to the Rule Set page of
+  that version wherever the outcome names it; Waived with the reason and end of
+  the waiver; Not adopted when the run used nothing; Version too old with the
+  version used and the one needed; Not passed in full otherwise. Below it
+  stands the outcome of the same Rule Set for the previous release, "<previous
+  version>: <outcome>", only where it differs and the verdict of that release
+  lists the Rule Set. When nothing was required, one sentence names the day.
   For the state not_knowable the release read lists nothing, and the section
   reads the point in time report of the release day. Without a CI run and with
   a recorded state, "N Rule Sets were required of <repository> on <day>.
-  Whether this release met them cannot be said." ("1 Rule Set was required
-  … met it") stands above the same table of the Rule Sets of the report whose
+  Whether this release met them cannot be said." ("1 Rule Set was required …
+  met it") stands above the same table of the Rule Sets of the report whose
   outcome is not not_required: the outcome reads "Waived" with the reason and
   end of a waiver, else "Not knowable"; the outcome the report records belongs
-  to the CI run of the
-  repository on that day and is never shown. With no such Rule Set, "Nothing
-  was required of <repository> on <day>." Without a recorded state by the end
-  of the day, with or without a CI run, one sentence: "What was required is
-  not knowable: no state of <repository> is recorded by the end of <day>."
-  When the report cannot be read: "What was required on <day> could not be
-  read." Then, only when the verdict is knowable and a CI run is recorded,
-  "Used without being required", the Rule Sets the CI run bound that the list
-  does not name, each with whether it passed in full, or the sentence "No Rule
-  Set was used without being required.", so that a viewer sees that nothing
-  was. The section ends with the next change of the repository's requirements
-  from
-  policy_next of its overview entry, absent without one and when the overview
-  does not hold the repository: "Next requirement <date>:" or "Waiver ends
-  <date>:", then "repository ready." or "repository not ready (<first unmet
-  Rule Set> <outcome> and N more)." in the words of the hint of REQ-0042.
-  Against the previous release: the Rule Sets with their needed version
-  required for one release and not for the other, read from the point in time
-  report of the previous release day. Without a difference the section is left
-  out, as the fact strip says so.
-  Whether a CI run is recorded comes from the evidence of the release read
-  alone; the commit read adds only the runs and the results of that run. When
-  the release names a CI run that the commit read does not return, because it
-  failed or because the run is older than the newest runs it returns, the trust
-  line reads "results not read" and Evidence says that the ledger records that
-  run with its result and why its results are not shown, never that no run is
-  recorded.
-  Without a CI run, Evidence says "No CI run is recorded for this commit. The
-  usual causes: CI did not run for this commit, the run did not send its
-  result, or the result names another commit. Once a CI run of this commit
-  arrives, the verdict follows on the next read." and shows the next steps of
-  REQ-0015 with the step that runs the rules in CI alone. Runs of other
-  checkpoints stay listed below.
+  to the CI run of the repository on that day and is never shown. With no such
+  Rule Set, "Nothing was required of <repository> on <day>." Without a recorded
+  state by the end of the day, with or without a CI run, one sentence: "What
+  was required is not knowable: no state of <repository> is recorded by the end
+  of <day>." When the report cannot be read: "What was required on <day> could
+  not be read." Then, only when the verdict is knowable and a CI run is
+  recorded, "Used without being required", the Rule Sets the CI run bound that
+  the list does not name, each with whether it passed in full, or the sentence
+  "No Rule Set was used without being required.", so that a viewer sees that
+  nothing was. The section ends with the next change of the repository's
+  requirements from policy_next of its overview entry, absent without one and
+  when the overview does not hold the repository: "Next requirement <date>:" or
+  "Waiver ends <date>:", then "repository ready." or "repository not ready
+  (<first unmet Rule Set> <outcome> and N more)." in the words of the hint of
+  REQ-0042. Against the previous release: the Rule Sets with their needed
+  version required for one release and not for the other, read from the point
+  in time report of the previous release day. Without a difference the section
+  is left out, as the fact strip says so. Whether a CI run is recorded comes
+  from the evidence of the release read alone; the commit read adds only the
+  runs and the results of that run. When the release names a CI run that the
+  commit read does not return, because it failed or because the run is older
+  than the newest runs it returns, the trust line reads "results not read" and
+  Evidence says that the ledger records that run with its result and why its
+  results are not shown, never that no run is recorded. Without a CI run,
+  Evidence says "No CI run is recorded for this commit. The usual causes: CI
+  did not run for this commit, the run did not send its result, or the result
+  names another commit. Once a CI run of this commit arrives, the verdict
+  follows on the next read." and shows the next steps of REQ-0015 with the step
+  that runs the rules in CI alone. Runs of other checkpoints stay listed below.
   Evidence: the runs of the commit, each linked to the run page of REQ-0010
   with its checkpoint and result; for the CI run of the release the number of
-  checks and of AI reviews and, only when there are any, the unverified
-  results by name, followed by the advice of REQ-0024 for their reasons; a
-  link to every run and result on the commit
-  page. A read the page stands without (the point in time reports, history,
-  deployments, runs) says so in place when it fails. An unknown release or repository
-  shows "Release not found". Stored text is escaped plain text under REQ-0004.
+  checks and of AI reviews and, only when there are any, the unverified results
+  by name, followed by the advice of REQ-0024 for their reasons; a link to
+  every run and result on the commit page. A read the page stands without (the
+  point in time reports, history, deployments, runs) says so in place when it
+  fails. An unknown release or repository shows "Release not found". Stored
+  text is escaped plain text under REQ-0004.
 rationale: >-
   A release manager and an auditor learn whether a release was evidenced in
   full against what applied on its day, and why, without the page claiming

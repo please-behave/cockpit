@@ -87,6 +87,56 @@ test.each([
   expect(textOf(block.querySelector('.released'))).toBe(stated)
 })
 
+test('names the usual causes and the step that sends a run when no CI run is recorded', async () => {
+  const { block } = await open(
+    verdictAnswer({
+      day: fixture.day,
+      state: 'not_knowable',
+      required: null,
+      met: null,
+      waived: null,
+      sets: null,
+    }),
+  )
+  expect(textOf(block)).toContain(
+    'The usual causes: CI did not run for this commit',
+  )
+  expect(block.querySelector('pb-next-steps')).not.toBeNull()
+
+  document.body.replaceChildren()
+  const { block: judged } = await open(verdictAnswer(full(5, 0)))
+  expect(judged.querySelector('pb-next-steps')).toBeNull()
+})
+
+test('compares an unreleased commit with the latest release', async () => {
+  const latest = {
+    repository,
+    commit: 'c'.repeat(40),
+    version: '7.0',
+    received_at: '2026-10-06T10:00:00Z',
+  }
+  const { block } = await open((url) =>
+    url.startsWith('/v1/releases?') ? Response.json([latest]) : undefined,
+  )
+  expect(block.querySelector('.latest a')?.getAttribute('href')).toBe(
+    releasePath(repository, '7.0'),
+  )
+  expect(
+    block.querySelector<HTMLElement & { href: string; text: string }>(
+      '.latest pb-external-link',
+    ),
+  ).toMatchObject({
+    href: `https://${repository}/compare/${latest.commit}...${commit}`,
+    text: `Compare 7.0…${commit.slice(0, 7)}`,
+  })
+
+  document.body.replaceChildren()
+  const { block: first } = await open((url) =>
+    url.startsWith('/v1/releases?') ? Response.json([]) : undefined,
+  )
+  expect(first.querySelector('.latest')).toBeNull()
+})
+
 test('lists the required Rule Sets and links the rules that did not pass', async () => {
   const { block } = await open(() => undefined)
   const table = block.querySelector<DataTable>('pb-data-table')!

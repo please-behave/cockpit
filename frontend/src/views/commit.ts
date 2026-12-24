@@ -290,11 +290,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
             })
           : nothing
       }
-      ${releasedToday(
-        this.repository,
-        today,
-        delivery?.releases.filter(({ commit }) => commit === this.commit),
-      )}
+      ${releasedToday(this.repository, this.commit, today, delivery?.releases)}
       ${runs.length > 0 ? this.runs(runs) : nothing}
       ${unverifiedNotice(runs)}
       ${runs.length > 0 ? this.results(runs) : nothing}
