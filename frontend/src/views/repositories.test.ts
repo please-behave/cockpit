@@ -376,6 +376,12 @@ test('names the organization of a repository only while the scope holds several'
 test('shows the delivery view, newest release first, with none yet for a missing value', async () => {
   const { table, rows, headers, entryOf } = await mounted('?view=delivery')
   expect(table().name).toBe('repositories-delivery')
+  // A version and its age keep the room to stand beside each other on a narrow screen.
+  expect(
+    table()
+      .columns.filter(({ holds }) => holds === 'stamp')
+      .map(({ label }) => label),
+  ).toEqual(['Latest release', 'Latest deployment'])
   expect(headers().map(text)).toEqual([
     'Repository',
     'Latest release',

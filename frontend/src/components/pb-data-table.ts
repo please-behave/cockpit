@@ -62,6 +62,7 @@ export type ColumnContent =
   | 'share'
   | 'run'
   | 'state'
+  | 'stamp'
 
 const contentMinimumWidths: Record<ColumnContent, number> = {
   date: 160,
@@ -74,6 +75,8 @@ const contentMinimumWidths: Record<ColumnContent, number> = {
   share: 120,
   run: 264,
   state: 144,
+  /** A short value with its age beside it. */
+  stamp: 200,
 }
 
 /** About nine characters of text plus the cell padding, so a cut value still reads as a word. */
