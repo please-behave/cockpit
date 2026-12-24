@@ -144,20 +144,23 @@ description: >-
   by the exact canonical name. Its table shows one row per target owner and
   name, with the target in the shortened form of REQ-0017 and its full name in
   a popup, using the reference, release link when recorded, receipt time, the
-  outcome of the CI run in the column CI run, Reported by with its
-  authentication method only when that is not GitHub OIDC, and the Rule Set
-  summary of REQ-0034. The ledger judges no deployment against the
-  requirements, so the table names no verdict. Rows needing attention appear
-  first and healthy rows are muted. The part shows the first five rows; when
-  more exist, a link "All N deployments" in the heading row opens the
-  Deployments tab filtered to it. For a repository that was never set up
-  (REQ-0065, reason never), the next steps of REQ-0015 stand below the facts;
-  the last step links the policies page of its owner under REQ-0046. Parts
-  without records have no tile: one muted line per section names them, as in
-  "No releases or deployments reported." The page uses the wide measure of the
-  lists. Long names wrap within the available width or show their full value
-  in a tooltip. All sections follow REQ-0004, REQ-0015 and REQ-0016. The run
-  tables keep the time, commit and status on one line and follow REQ-0018 for
+  outcome of the CI run in the column CI run, the verdict of the ledger on
+  the deployment as REQ-0034 words it in the column Requirements, Reported by
+  with its authentication method only when that is not GitHub OIDC, and the
+  Rule Set summary of REQ-0034. The verdicts come from a second read of
+  CON-0013 with verdict=true, apart from the page like those of the releases.
+  Rows needing attention appear first, by the CI run and then by the verdict,
+  and rows whose CI run passed are muted unless the verdict is read and not in
+  full. The part shows the first five rows; when more exist, a link "All N
+  deployments" in the heading row opens the Deployments tab filtered to it.
+  For a repository that was never set up (REQ-0065, reason never), the next
+  steps of REQ-0015 stand below the facts; the last step links the policies
+  page of its owner under REQ-0046. Parts without records have no tile: one
+  muted line per section names them, as in "No releases or deployments
+  reported." The page uses the wide measure of the lists. Long names wrap
+  within the available width or show their full value in a tooltip. All
+  sections follow REQ-0004, REQ-0015 and REQ-0016. The run tables keep the
+  time, commit and status on one line and follow REQ-0018 for
   scrolling. Every table can be sorted by every column under REQ-0018; in
   Latest run per checkpoint sorting orders the rows within each group and
   keeps the order of the groups, and Latest runs keeps ledger order until a

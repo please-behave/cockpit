@@ -240,6 +240,7 @@ pub enum Report {
     HookFriction,
     HookCoverage,
     Releases,
+    Deployments,
     StateChanges,
     RuleSetVersions,
 }
@@ -280,6 +281,7 @@ enum Endpoint<'a> {
     HookFrictionReport,
     HookCoverageReport,
     ReleasesReport,
+    DeploymentsReport,
     StateChangesReport,
     RuleSetVersionsReport,
     RuleFailures,
@@ -324,6 +326,7 @@ impl Endpoint<'_> {
             Self::HookFrictionReport => "CON-0047",
             Self::HookCoverageReport => "CON-0048",
             Self::ReleasesReport => "CON-0051",
+            Self::DeploymentsReport => "CON-0058",
             Self::StateChangesReport => "CON-0052",
             Self::RuleSetVersionsReport => "CON-0054",
             Self::RuleFailures => "CON-0050",
@@ -449,6 +452,7 @@ impl LedgerClient {
             Report::HookFriction => Endpoint::HookFrictionReport,
             Report::HookCoverage => Endpoint::HookCoverageReport,
             Report::Releases => Endpoint::ReleasesReport,
+            Report::Deployments => Endpoint::DeploymentsReport,
             Report::StateChanges => Endpoint::StateChangesReport,
             Report::RuleSetVersions => Endpoint::RuleSetVersionsReport,
         };
@@ -752,6 +756,7 @@ impl LedgerClient {
             Endpoint::HookFrictionReport => "/v1/reports/hook-friction",
             Endpoint::HookCoverageReport => "/v1/reports/hook-coverage",
             Endpoint::ReleasesReport => "/v1/reports/releases",
+            Endpoint::DeploymentsReport => "/v1/reports/deployments",
             Endpoint::StateChangesReport => "/v1/reports/state-changes",
             Endpoint::RuleSetVersionsReport => "/v1/reports/rule-set-versions",
             Endpoint::RuleFailures => "/v1/rules/failures",
@@ -823,6 +828,7 @@ impl LedgerClient {
                 | Endpoint::HookFrictionReport
                 | Endpoint::HookCoverageReport
                 | Endpoint::ReleasesReport
+                | Endpoint::DeploymentsReport
                 | Endpoint::StateChangesReport
                 | Endpoint::RuleSetVersionsReport
                 | Endpoint::RuleFailures

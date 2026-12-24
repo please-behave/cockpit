@@ -2,6 +2,7 @@ import { history } from './attestations.mjs'
 import { code, expectedError, json, markup, now, sha, uuid } from './base.mjs'
 import { classScope, policySource, requiredSetFixtures } from './policies.mjs'
 import {
+  deploymentEvents,
   releaseDayRequirements,
   releaseFacts,
   releaseRepository,
@@ -997,7 +998,14 @@ export const reportRoutes = new Map([
     ({ searchParams }) =>
       withCheckInForce(pointInTime(searchParams), searchParams),
   ],
-  ['/v1/reports/releases', ({ searchParams }) => releasesReport(searchParams)],
+  [
+    '/v1/reports/releases',
+    ({ searchParams }) => receivedReport(searchParams, releaseFacts),
+  ],
+  [
+    '/v1/reports/deployments',
+    ({ searchParams }) => receivedReport(searchParams, deploymentEvents),
+  ],
   [
     '/v1/reports/state-changes',
     ({ searchParams }) => {
@@ -1009,23 +1017,19 @@ export const reportRoutes = new Map([
   ],
 ])
 
-const releaseRepositories = [
-  ...new Set(releaseFacts.map((fact) => fact.repository)),
-]
-
-/** The repositories with releases in a scope of the releases read; a policy or Rule Set scope is rejected. */
-function releaseScope(params) {
+/** The repositories of a scope of the releases and deployments reads; a policy or Rule Set scope is rejected. */
+function receivedScope(params, reported) {
   const scope = reportScope(params, ['from', 'to'])
   if (scope === undefined || scope.partial) {
     return
   }
   const repository = params.get('repository')
   if (repository !== null) {
-    return releaseRepositories.filter(
+    return reported.filter(
       (candidate) => candidate.toLowerCase() === repository.toLowerCase(),
     )
   }
-  let repositories = releaseRepositories
+  let repositories = reported
   if (params.has('owner')) {
     const prefix = `${params.get('host')}/${params.get('owner')}/`
     repositories = repositories.filter((candidate) =>
@@ -1037,14 +1041,16 @@ function releaseScope(params) {
     : repositories
 }
 
-/** The releases the scope received in the period, newest first, at most 500, each with its verdict. */
-function releasesReport(params) {
-  const repositories = releaseScope(params)
+/** The releases or deployments the scope received in the period, newest first, at most 500, each with its verdict. */
+function receivedReport(params, facts) {
+  const repositories = receivedScope(params, [
+    ...new Set(facts.map((fact) => fact.repository)),
+  ])
   const period = reportPeriod(params)
   if (repositories === undefined || period === undefined) {
     return code(400, 'invalid_query')
   }
-  const received = releaseFacts.filter((fact) => {
+  const received = facts.filter((fact) => {
     const date = fact.received_at.slice(0, 10)
     return (
       repositories.includes(fact.repository) &&
@@ -1056,7 +1062,7 @@ function releasesReport(params) {
     total: received.length,
     entries: received.slice(0, 500).map(({ evidence: _evidence, ...fact }) => ({
       ...fact,
-      verdict: verdictOf(fact),
+      verdict: fact.verdict ?? verdictOf(fact),
     })),
   })
 }

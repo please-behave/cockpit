@@ -543,6 +543,64 @@ export const deploymentFixtures = [
     name: `history-${String(index + 1).padStart(2, '0')}`,
     fact: latestReleaseOf(longHistoryRepository),
   })),
+  // A commit that was never released and met everything required of it.
+  {
+    name: 'integration',
+    fact: {
+      ...latestReleaseOf(releaseRepository),
+      commit: '8'.repeat(40),
+    },
+    commitOnly: true,
+    verdict: { state: 'full', required: 2, met: 1, waived: 1 },
+  },
+]
+
+const daysBefore = (days) => runsUpTo - days * 86_400_000
+
+const releaseOf = (repository, version) =>
+  releaseFacts.find(
+    (fact) => fact.repository === repository && fact.version === version,
+  )
+
+/** Deployments that another one replaced since, newest first; each verdict is that of its release unless given. */
+const replacedFixtures = [
+  // Rolled back to 1.11 since.
+  {
+    name: 'rollback',
+    fact: releaseOf(releaseRepository, '2.0'),
+    received: daysBefore(1),
+  },
+  {
+    name: 'production',
+    fact: releaseOf(releaseRepository, '1.11'),
+    received: daysBefore(2),
+  },
+  {
+    name: 'staging',
+    fact: {
+      ...releaseOf(releaseRepository, '2.0'),
+      commit: '7'.repeat(40),
+    },
+    commitOnly: true,
+    verdict: { state: 'full', required: 2, met: 2, waived: 0 },
+    received: daysBefore(9),
+  },
+  {
+    name: 'production',
+    fact: releaseOf('github.com/acme/failing-evidence', '1.0'),
+    unrecorded: '0.9',
+    received: daysBefore(12),
+  },
+  {
+    name: 'production',
+    fact: releaseOf(releaseRepository, '1.9'),
+    received: daysBefore(20),
+  },
+  {
+    name: 'production',
+    fact: releaseOf(releaseRepository, '1.8'),
+    received: daysBefore(45),
+  },
 ]
 
 function deploymentState(unrecorded, fact) {
@@ -552,31 +610,74 @@ function deploymentState(unrecorded, fact) {
   return fact.evidence ? 'evidence' : 'no_evidence'
 }
 
-export const currentDeployments = deploymentFixtures.map(
-  ({ name, owner = deployOwner, fact, commitOnly, unrecorded }, index) => ({
-    id: String(deploymentFixtures.length - index),
-    target: { owner, name },
-    repository: fact.repository,
-    version: commitOnly ? null : (unrecorded ?? fact.version),
-    reported_commit: commitOnly ? fact.commit : null,
-    commit: unrecorded ? null : fact.commit,
-    sender: owner,
-    auth_method: owner === markup ? 'api_key' : 'github_oidc',
-    received_at: new Date(runsUpTo - index * 60_000).toISOString(),
-    state: deploymentState(unrecorded, fact),
-    evidence: unrecorded ? null : fact.evidence,
-  }),
+const deployed = (
+  { name, owner = deployOwner, fact, commitOnly, unrecorded },
+  id,
+  received,
+) => ({
+  id: String(id),
+  target: { owner, name },
+  repository: fact.repository,
+  version: commitOnly ? null : (unrecorded ?? fact.version),
+  reported_commit: commitOnly ? fact.commit : null,
+  commit: unrecorded ? null : fact.commit,
+  sender: owner,
+  auth_method: owner === markup ? 'api_key' : 'github_oidc',
+  received_at: new Date(received).toISOString(),
+  state: deploymentState(unrecorded, fact),
+  evidence: unrecorded ? null : fact.evidence,
+})
+
+export const currentDeployments = deploymentFixtures.map((fixture, index) =>
+  deployed(
+    fixture,
+    replacedFixtures.length + deploymentFixtures.length - index,
+    runsUpTo - index * 60_000,
+  ),
 )
+
+const replacedDeployments = replacedFixtures.map((fixture, index) =>
+  deployed(fixture, replacedFixtures.length - index, fixture.received),
+)
+
+const givenVerdicts = new Map(
+  [
+    [deploymentFixtures, currentDeployments],
+    [replacedFixtures, replacedDeployments],
+  ].flatMap(([fixtures, entries]) =>
+    fixtures.flatMap(({ verdict }, index) =>
+      verdict ? [[entries[index].id, verdict]] : [],
+    ),
+  ),
+)
+
+/** The verdict of what a deployment runs: the one given, that of its release, or not knowable. */
+function deploymentVerdict({ id, repository, commit }) {
+  const released = releaseFacts.find(
+    (fact) => fact.repository === repository && fact.commit === commit,
+  )
+  return givenVerdicts.get(id) ?? (released ? verdictOf(released) : notKnowable)
+}
+
+/** Every deployment event the ledger received, newest first, as the report of a period returns it. */
+export const deploymentEvents = [
+  ...currentDeployments.map((entry) => ({ ...entry, current: true })),
+  ...replacedDeployments.map((entry) => ({ ...entry, current: false })),
+].map(({ state: _state, evidence: _evidence, ...event }) => ({
+  ...event,
+  verdict: deploymentVerdict(event),
+}))
 
 export function deploymentPage(params, deployments = currentDeployments) {
   const limit = limitFrom(params)
   const repository = params.get('repository')
   const before = params.get('before')
-  const allowed = ['limit', 'before', 'repository']
+  const allowed = ['limit', 'before', 'repository', 'verdict']
   if (
     limit === undefined ||
     repository === '' ||
     repository?.includes('\0') ||
+    (params.has('verdict') && params.get('verdict') !== 'true') ||
     [...params.keys()].some(
       (key) => !allowed.includes(key) || params.getAll(key).length !== 1,
     )
@@ -591,7 +692,13 @@ export function deploymentPage(params, deployments = currentDeployments) {
   if (before !== null && index === -1) {
     return code(400, 'invalid_query')
   }
-  return json(200, entries.slice(index + 1, index + 1 + limit))
+  const page = entries.slice(index + 1, index + 1 + limit)
+  return json(
+    200,
+    params.has('verdict')
+      ? page.map((entry) => ({ ...entry, verdict: deploymentVerdict(entry) }))
+      : page,
+  )
 }
 
 /**

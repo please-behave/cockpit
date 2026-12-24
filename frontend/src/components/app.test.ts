@@ -716,8 +716,8 @@ test('applies a chosen interval to the next view and to a reloaded page', async 
   await vi.waitFor(() => expect(select(reloaded.shell).value).toBe('10000'))
   const reads = vi.mocked(deployments).mock.calls.length
   await vi.advanceTimersByTimeAsync(10_000)
-  // The view and the counts of the Evidence tabs each read the deployments again.
-  await vi.waitFor(() => expect(deployments).toHaveBeenCalledTimes(reads + 2))
+  // The view, its verdicts and the counts of the Evidence tabs each read the deployments again.
+  await vi.waitFor(() => expect(deployments).toHaveBeenCalledTimes(reads + 3))
 })
 
 // @verifies REQ-0020.

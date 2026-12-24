@@ -368,17 +368,17 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Evidenced in full',
     meaning:
-      'The verdict of a release when every Rule Set required on the day of the release was met for exactly its commit. It states what was shown, never that a release may ship.',
+      'The verdict of a release or a deployment when every Rule Set required on its day was met for exactly its commit. It states what was shown, never that a release may ship.',
   },
   {
     term: 'Not evidenced in full',
     meaning:
-      'The verdict of a release when a Rule Set required on the day of the release was not met for its commit.',
+      'The verdict of a release or a deployment when a Rule Set required on its day was not met for its commit.',
   },
   {
     term: 'Not knowable',
     meaning:
-      'The verdict of a release when the records do not say whether its commit met what was required on the day of the release.',
+      'The verdict of a release or a deployment when the records do not say whether its commit met what was required on its day.',
   },
   {
     term: 'Statement for a period',

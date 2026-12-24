@@ -62,22 +62,24 @@ test.each([
   ],
   [
     'deployment repository',
-    deploymentsTable([deployment], 'none', undefined),
+    deploymentsTable([deployment], 'now', 'none', undefined),
     1,
     repository,
   ],
   [
     'deployment version link',
-    repositoryDeploymentTable([deployment]),
-    3,
+    repositoryDeploymentTable([deployment], 1, { kind: 'loading' }),
+    4,
     release.version,
   ],
   [
     'unrecorded deployment version',
-    repositoryDeploymentTable([
-      { ...deployment, state: 'release_not_recorded', commit: null },
-    ]),
-    3,
+    repositoryDeploymentTable(
+      [{ ...deployment, state: 'release_not_recorded', commit: null }],
+      1,
+      { kind: 'loading' },
+    ),
+    4,
     release.version,
   ],
 ] as const)(
@@ -138,7 +140,7 @@ test.each([
 
 test('shows the full repository when only the organization is clipped', async () => {
   const { tooltip, trigger, popup } = await valueIn(
-    deploymentsTable([deployment], 'none', undefined),
+    deploymentsTable([deployment], 'now', 'none', undefined),
     1,
   )
   const owner = tooltip.parentElement!.querySelector('.repository-owner')!
@@ -155,7 +157,7 @@ test('shows the full repository when only the organization is clipped', async ()
 // @verifies REQ-0017, REQ-0033, REQ-0034.
 test('shows a deployment target in the shortened form with the full name in a popup', async () => {
   const { tooltip, trigger, popup } = await valueIn(
-    repositoryDeploymentTable([deployment]),
+    repositoryDeploymentTable([deployment], 1, { kind: 'loading' }),
     0,
   )
   expect(tooltip.textContent?.trim()).toBe('production · infra')

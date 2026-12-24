@@ -1,6 +1,6 @@
 # Reports
 
-Ten session-protected reads return HTTP 200 and the JSON object of the
+Eleven session-protected reads return HTTP 200 and the JSON object of the
 ledger's report read unchanged (why:DEC-0067):
 
 | Read | Ledger contract | Response schema |
@@ -13,6 +13,7 @@ ledger's report read unchanged (why:DEC-0067):
 | `GET /v1/reports/hook-coverage` | `ledger:CON-0048` | [hook-coverage-report.schema.json](hook-coverage-report.schema.json) |
 | `GET /v1/reports/point-in-time` | `ledger:CON-0045` | [point-in-time-report.schema.json](point-in-time-report.schema.json) |
 | `GET /v1/reports/releases` | `ledger:CON-0051` | [releases-report.schema.json](releases-report.schema.json) |
+| `GET /v1/reports/deployments` | `ledger:CON-0058` | [deployments-report.schema.json](deployments-report.schema.json) |
 | `GET /v1/reports/state-changes` | `ledger:CON-0052` | [state-changes-report.schema.json](state-changes-report.schema.json) |
 | `GET /v1/reports/rule-set-versions` | `ledger:CON-0054` | [rule-set-versions-report.schema.json](rule-set-versions-report.schema.json) |
 
@@ -52,7 +53,10 @@ check attestation in force at the end of the day (`id`, `commit`, `overall`,
 the scope and period of the compliance read, but no policy or Rule Set
 scope, and lists the releases received in the period newest first, at most
 500, with `total` stating how many there are; each entry has the release
-metadata without `evidence` and its `verdict`. The state changes read takes
+metadata without `evidence` and its `verdict`. The deployments read takes the
+same query and lists the deployments received in the period in the same way,
+also those replaced since, each with `current`, false once another one replaced
+it on its target, and its `verdict`. The state changes read takes
 the same scope as the releases read and compares the two days `from` and `to`
 alone: it states in `total` how many repositories in scope have another
 state at the end of `to` than at the end of `from` (`in_order`, `to_fix`,
@@ -67,7 +71,7 @@ of the period how many visible repositories used it. A repository counts as
 using a version on every day from the first to the last check that bound it,
 so it counts throughout a pause and for two versions on the day it moved.
 
-Every response but the releases and Rule Set versions reads states in `repositories` how many repositories in scope the
+Every response but the releases, deployments and Rule Set versions reads states in `repositories` how many repositories in scope the
 viewer can see, and the compliance, violation, exemption and rule
 effectiveness reports state in `recorded_since` the first day recorded for
 them, for rule effectiveness the earliest first run of a rule in them, null

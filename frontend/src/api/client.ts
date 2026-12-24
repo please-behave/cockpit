@@ -15,6 +15,7 @@ import type {
   PolicySummary,
 } from './policy-types'
 import type {
+  DeploymentsReport,
   ReleaseDetail,
   ReleaseFilters,
   ReleasesReport,
@@ -160,6 +161,8 @@ export type Deployment = Pick<
 > & {
   id: string
   target: DeploymentTarget
+  /** Present only when the list was read with the verdict. */
+  verdict?: ReleaseVerdict
 } & (
     | ((
         | { version: string; reported_commit: null }
@@ -751,8 +754,12 @@ export function repositoryReleases(
 export function deployments(
   signal: AbortSignal,
   repository?: string,
+  { verdict = false } = {},
 ): Promise<Deployment[]> {
   const query = new URLSearchParams({ limit: String(pageSize) })
+  if (verdict) {
+    query.set('verdict', 'true')
+  }
   if (repository !== undefined) {
     query.set('repository', repository)
   }
@@ -1029,6 +1036,8 @@ export type {
   RepositoryOverviewEntry,
 } from './overview-types'
 export type {
+  DeploymentEvent,
+  DeploymentsReport,
   ReleaseDetail,
   ReleaseFilters,
   RequiredRuleSet,
@@ -1044,6 +1053,7 @@ interface ReportResponses {
   'hook-friction': HookFrictionReport
   'hook-coverage': HookCoverageReport
   releases: ReleasesReport
+  deployments: DeploymentsReport
   'state-changes': StateChangesReport
   'rule-set-versions': RuleSetVersionsReport
 }

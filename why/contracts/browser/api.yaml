@@ -202,3 +202,8 @@ contracts:
     document: policy-registrations.md
     schema: policy-registrations.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0046]
+  - id: CON-0042
+    name: Deployments Report
+    document: reports.md
+    schema: deployments-report.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0034, REQ-0079]

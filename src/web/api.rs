@@ -96,6 +96,10 @@ pub(super) fn router(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) ->
             get(|ledger, viewer, query| report(Report::Releases, ledger, viewer, query)),
         )
         .route(
+            "/v1/reports/deployments",
+            get(|ledger, viewer, query| report(Report::Deployments, ledger, viewer, query)),
+        )
+        .route(
             "/v1/reports/state-changes",
             get(|ledger, viewer, query| report(Report::StateChanges, ledger, viewer, query)),
         )

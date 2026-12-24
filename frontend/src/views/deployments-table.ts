@@ -1,5 +1,5 @@
 import { html } from 'lit'
-import type { Deployment, ReleaseVerdict } from '../api/client'
+import type { Deployment, DeploymentEvent, ReleaseVerdict } from '../api/client'
 import type {
   ColumnContent,
   DataTableColumn,
@@ -14,58 +14,100 @@ import { repositoryReference } from '../components/repository-reference'
 import { counted } from '../line-breaks'
 import {
   compareEvidence,
+  compareStatus,
   compareTargetNames,
   deploymentReference,
+  deploymentVerdictCell,
   evidenceStatus,
   targetCell,
   targetKey,
   targetLabel,
   textWithPreview,
+  verdictOrder,
 } from './deployment-table'
-import { verdictCell, verdictStates } from './release-verdict'
 import { authMethodLabels, compareAuthMethods, senderCell } from './sender'
 
-/** The verdicts of the releases the latest releases read returned, by repository and version. */
-export type Verdicts = ReadonlyMap<string, ReleaseVerdict>
+/** What a deployment of a period became: it still runs, or another one replaced it, named where the read holds it. */
+type Outcome = 'runs' | 'replaced' | DeploymentEvent
 
-export const releaseKey = ({
-  repository,
-  version,
-}: Pick<Deployment, 'repository' | 'version'>) => `${repository} ${version}`
+/** A deployment of the list; the read of a period returns no check, the current deployments no verdict until it is read. */
+export interface ListedDeployment
+  extends Omit<DeploymentEvent, 'current' | 'verdict'> {
+  evidence: Deployment['evidence']
+  verdict?: ReleaseVerdict | undefined
+  outcome?: Outcome
+}
 
 /** The result of the CI run of the deployed commit; none when no run is recorded or the commit is unknown. */
 export type Check = 'FAIL' | 'ERROR' | 'PASS' | 'none'
 
-export const checkOf = ({ evidence }: Deployment): Check =>
+export const checkOf = ({ evidence }: ListedDeployment): Check =>
   evidence?.overall ?? 'none'
 
 export type Grouping = 'target' | 'repository' | 'none'
 
-type DeploymentRow = DataTableRow & {
-  entry: Deployment
-  verdict: ReleaseVerdict | undefined
+type DeploymentRow = DataTableRow & { entry: ListedDeployment }
+
+/** What the list shows: what runs now, with its verdict once it is read, or the deployments of a period. */
+export type Shown = 'now' | 'now-with-verdict' | 'period'
+
+/**
+ * The deployments of a period with what each became. The read names every deployment that followed
+ * inside the period, so the next newer one on the same target and repository replaced it.
+ */
+export function periodDeployments(
+  events: readonly DeploymentEvent[],
+): ListedDeployment[] {
+  const newer = new Map<string, DeploymentEvent>()
+  return events.map((event) => {
+    const key = placeKey(event)
+    const next = newer.get(key)
+    newer.set(key, event)
+    return {
+      ...event,
+      evidence: null,
+      outcome: event.current ? 'runs' : (next ?? 'replaced'),
+    }
+  })
 }
 
-function stateOf(entry: Deployment) {
-  if (entry.state === 'release_not_recorded') {
-    return entry.state
+const placeKey = ({
+  target,
+  repository,
+}: Pick<DeploymentEvent, 'target' | 'repository'>) =>
+  `${targetKey(target)} ${repository}`
+
+function stateOf({ version, commit }: ListedDeployment) {
+  if (commit === null) {
+    return 'Release not recorded'
   }
-  return entry.version === null ? 'commit' : 'release'
+  return version === null ? 'Commit only' : 'Release recorded'
 }
 
-const stateLabels: Record<ReturnType<typeof stateOf>, string> = {
-  release: 'Release recorded',
-  commit: 'Commit only',
-  release_not_recorded: 'Release not recorded',
-}
+type ColumnKey =
+  | 'target'
+  | 'repository'
+  | 'release'
+  | 'check'
+  | 'evidenced'
+  | 'deployed'
+  | 'outcome'
+  | 'reported-by'
+  | 'state'
+
+type DeploymentColumn = DataTableColumn<DeploymentRow> & { key: ColumnKey }
 
 function column(
-  key: string,
+  key: ColumnKey,
   label: string,
   share: number,
-  compare: (a: Deployment, b: Deployment) => number,
-  { filterKey, holds }: { filterKey?: string; holds?: ColumnContent } = {},
-): DataTableColumn<DeploymentRow> {
+  compare: (a: ListedDeployment, b: ListedDeployment) => number,
+  {
+    filterKey,
+    holds,
+    overflow,
+  }: { filterKey?: string; holds?: ColumnContent; overflow?: 'wrap' } = {},
+): DeploymentColumn {
   return {
     key,
     label,
@@ -73,10 +115,11 @@ function column(
     compare: (a, b) => compare(a.entry, b.entry),
     ...(filterKey ? { filterKey } : {}),
     ...(holds ? { holds } : {}),
+    ...(overflow ? { overflow } : {}),
   }
 }
 
-export const deploymentColumns: DataTableColumn<DeploymentRow>[] = [
+const deploymentColumns: DeploymentColumn[] = [
   column(
     'target',
     'Target',
@@ -104,37 +147,55 @@ export const deploymentColumns: DataTableColumn<DeploymentRow>[] = [
       ),
     { holds: 'identifier' },
   ),
-  column('check', 'Check', 11, compareEvidence, { holds: 'status' }),
-  {
-    key: 'evidenced',
-    label: 'Evidenced',
-    share: 11,
-    compare: (a, b) =>
-      (a.verdict ? verdictStates.indexOf(a.verdict.state) : 3) -
-      (b.verdict ? verdictStates.indexOf(b.verdict.state) : 3),
-  },
+  column('check', 'Check', 13, compareEvidence, { holds: 'status' }),
+  column(
+    'evidenced',
+    'Evidenced',
+    18,
+    (a, b) => verdictOrder(a.verdict) - verdictOrder(b.verdict),
+    { overflow: 'wrap' },
+  ),
   column(
     'deployed',
     'Deployed',
     11,
     (a, b) => Date.parse(a.received_at) - Date.parse(b.received_at),
   ),
+  column('outcome', 'Now', 16, (a, b) =>
+    outcomeText(a).localeCompare(outcomeText(b)),
+  ),
   column(
     'reported-by',
     'Reported by',
-    18,
+    16,
     (a, b) =>
       a.sender.localeCompare(b.sender) ||
       compareAuthMethods(a.auth_method, b.auth_method),
     { filterKey: 'reported-by' },
   ),
-  column('state', 'State', 14, (a, b) =>
-    stateLabels[stateOf(a)].localeCompare(stateLabels[stateOf(b)]),
-  ),
+  column('state', 'State', 14, (a, b) => stateOf(a).localeCompare(stateOf(b))),
 ]
 
-function checkCell(entry: Deployment) {
-  if (entry.state === 'release_not_recorded') {
+const hiddenColumns: Record<Shown, readonly ColumnKey[]> = {
+  now: ['evidenced', 'outcome'],
+  'now-with-verdict': ['outcome'],
+  period: ['check', 'state'],
+}
+
+/** The columns of a list, their shares scaled to the whole width. */
+export function shownColumns(shown: Shown) {
+  const columns = deploymentColumns.filter(
+    ({ key }) => !hiddenColumns[shown].includes(key),
+  )
+  const total = columns.reduce((sum, { share }) => sum + share, 0)
+  return columns.map((entry) => ({
+    ...entry,
+    share: (entry.share * 100) / total,
+  }))
+}
+
+function checkCell(entry: ListedDeployment) {
+  if (entry.commit === null) {
     return html`<span class="muted">Commit unknown</span>`
   }
   return entry.evidence
@@ -142,25 +203,40 @@ function checkCell(entry: Deployment) {
     : html`<span class="muted">Not recorded</span>`
 }
 
-/** The verdict of the release a deployment runs, where the read of the latest releases gives it. */
-function evidencedCell(entry: Deployment, verdict: ReleaseVerdict | undefined) {
-  if (entry.version === null || entry.state === 'release_not_recorded') {
-    return html`<span class="muted">No release</span>`
+function outcomeText({ outcome }: ListedDeployment) {
+  if (outcome === 'runs') {
+    return 'Runs'
   }
-  return verdict
-    ? verdictCell(verdict)
-    : html`<span class="muted">Not the latest release</span>`
+  return typeof outcome === 'object'
+    ? `Replaced by ${outcome.version ?? outcome.reported_commit}`
+    : 'Replaced since'
 }
 
-function deploymentRow(
-  entry: Deployment,
-  verdicts: Verdicts | undefined,
-): DeploymentRow {
-  const verdict = verdicts?.get(releaseKey(entry))
+function outcomeCell(entry: ListedDeployment) {
+  const { outcome } = entry
+  return typeof outcome === 'object'
+    ? html`<span class="muted">Replaced by</span> ${deploymentReference(outcome)}`
+    : outcomeText(entry)
+}
+
+function deploymentRow(entry: ListedDeployment, shown: Shown): DeploymentRow {
+  const cells: Record<ColumnKey, DataTableRow['cells'][number]> = {
+    target: targetCell(entry.target),
+    repository: repositoryReference(entry.repository),
+    release: deploymentReference(entry),
+    check: checkCell(entry),
+    evidenced: deploymentVerdictCell(entry.verdict, {
+      // Beside the column State the reason would repeat.
+      unrecorded: shown === 'period' && entry.commit === null,
+    }),
+    deployed: html`<pb-relative-time .value=${entry.received_at}></pb-relative-time>`,
+    outcome: outcomeCell(entry),
+    'reported-by': senderCell(entry.sender, entry.auth_method),
+    state: stateOf(entry),
+  }
   return {
-    key: `${targetKey(entry.target)} ${entry.repository}`,
+    key: shown === 'period' ? entry.id : placeKey(entry),
     entry,
-    verdict,
     filters: {
       target: {
         value: targetKey(entry.target),
@@ -173,27 +249,20 @@ function deploymentRow(
         label: authMethodLabels[entry.auth_method],
       },
     },
-    cells: [
-      targetCell(entry.target),
-      repositoryReference(entry.repository),
-      deploymentReference(entry),
-      checkCell(entry),
-      ...(verdicts ? [evidencedCell(entry, verdict)] : []),
-      html`<pb-relative-time .value=${entry.received_at}></pb-relative-time>`,
-      senderCell(entry.sender, entry.auth_method),
-      stateLabels[stateOf(entry)],
-    ],
+    cells: shownColumns(shown).map(({ key }) => cells[key]),
   }
 }
 
 /** One group of the table: the worst status, how many share it, and the target or repository. */
 function groupOf(
   grouping: Exclude<Grouping, 'none'>,
-  rows: [Deployment, ...Deployment[]],
-  verdicts: Verdicts | undefined,
+  rows: [ListedDeployment, ...ListedDeployment[]],
+  shown: Shown,
 ): DataTableGroup {
   const [first] = rows
-  const status = evidenceStatus(first)
+  const status = rows
+    .map(evidenceStatus)
+    .reduce((worst, other) => (compareStatus(other, worst) < 0 ? other : worst))
   const count = rows.filter((row) => evidenceStatus(row) === status).length
   const name =
     grouping === 'repository'
@@ -201,7 +270,7 @@ function groupOf(
       : textWithPreview(targetLabel(first.target))
   const group = {
     key: grouping === 'repository' ? first.repository : targetKey(first.target),
-    rows: rows.map((row) => deploymentRow(row, verdicts)),
+    rows: rows.map((row) => deploymentRow(row, shown)),
   }
   // A heading over a single row would only repeat what the row says.
   if (rows.length === 1) {
@@ -219,11 +288,11 @@ function groupOf(
 }
 
 function grouped(
-  entries: readonly Deployment[],
+  entries: readonly ListedDeployment[],
   grouping: Exclude<Grouping, 'none'>,
-  verdicts: Verdicts | undefined,
+  shown: Shown,
 ) {
-  const groups = new Map<string, [Deployment, ...Deployment[]]>()
+  const groups = new Map<string, [ListedDeployment, ...ListedDeployment[]]>()
   for (const entry of entries) {
     const key =
       grouping === 'repository' ? entry.repository : targetKey(entry.target)
@@ -234,28 +303,24 @@ function grouped(
       groups.set(key, [entry])
     }
   }
-  return [...groups.values()].map((rows) => groupOf(grouping, rows, verdicts))
+  return [...groups.values()].map((rows) => groupOf(grouping, rows, shown))
 }
 
 /**
- * The deployments of the Evidence page, in the order given (worst check first), grouped by target,
- * by repository or not at all; the table sorts within each group by the order of the address. The
- * column Evidenced shows once the verdicts are read.
+ * The deployments of the Evidence page, in the order given, grouped by target, by repository or not
+ * at all; the table sorts within each group by the order of the address.
  */
 export function deploymentsTable(
-  entries: readonly Deployment[],
+  entries: readonly ListedDeployment[],
+  shown: Shown,
   grouping: Grouping,
   order: DataTableOrder | undefined,
-  verdicts?: Verdicts,
 ) {
   const rows =
     grouping === 'none'
-      ? { rows: entries.map((entry) => deploymentRow(entry, verdicts)) }
-      : { groups: grouped(entries, grouping, verdicts) }
-  const columns = verdicts
-    ? deploymentColumns
-    : deploymentColumns.filter(({ key }) => key !== 'evidenced')
-  return html`<pb-data-table label="Deployments" name="deployments" hide-caption addressed-order
-    .columns=${columns} .order=${order} .rows=${rows.rows ?? []} .groups=${rows.groups}
+      ? { rows: entries.map((entry) => deploymentRow(entry, shown)) }
+      : { groups: grouped(entries, grouping, shown) }
+  return html`<pb-data-table label="Deployments" name=${shown === 'period' ? 'deployments-period' : 'deployments'} hide-caption addressed-order
+    .columns=${shownColumns(shown)} .order=${order} .rows=${rows.rows ?? []} .groups=${rows.groups}
     row-header-column="0"></pb-data-table>`
 }

@@ -881,6 +881,20 @@ async fn browser_monitoring_history_preserves_the_ledger_response_and_maps_error
     }
 }
 
+fn deployments_report_example() -> Value {
+    json!({
+        "total": 1,
+        "entries": [{
+            "id": "42", "target": {"owner": "ops <b>", "name": "production"},
+            "repository": "github.com/acme/widget", "version": null,
+            "reported_commit": "a".repeat(40), "commit": "a".repeat(40),
+            "sender": "ci", "auth_method": "github_oidc",
+            "received_at": "2026-12-01T10:00:00Z", "current": false,
+            "verdict": {"state": "not_full", "required": 2, "met": 1, "waived": 0}
+        }]
+    })
+}
+
 /// One example response of each report read and of where a rule failed, with its route and query.
 fn report_examples() -> Vec<(&'static str, &'static str, Value)> {
     const QUERY: &str = "repository=github.com%2Facme%2Fwidget&from=2026-12-01&to=2026-12-01";
@@ -986,6 +1000,11 @@ fn report_examples() -> Vec<(&'static str, &'static str, Value)> {
                     "verdict": {"state": "not_knowable", "required": null, "met": null, "waived": null}
                 }]
             }),
+        ),
+        (
+            "/v1/reports/deployments",
+            QUERY,
+            deployments_report_example(),
         ),
         (
             "/v1/reports/state-changes",
@@ -2401,6 +2420,8 @@ async fn browser_deployment_reads_require_session_and_preserve_ledger_pages() {
     unresolved["state"] = json!("release_not_recorded");
     unresolved["commit"] = Value::Null;
     unresolved["evidence"] = Value::Null;
+    unresolved["verdict"] =
+        json!({"state": "not_knowable", "required": null, "met": null, "waived": null});
     let body = json!([with_evidence, commit_only, unresolved]).to_string();
     let upstream = body.clone();
 

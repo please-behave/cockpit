@@ -3,7 +3,7 @@ name: Release, Deployment and Repository Views
 purpose: "Shows repositories, releases and current deployments."
 scope:
   - "Lists the latest release of each repository with its check and where it runs, and shows one release."
-  - "Lists current deployments with the check of their commit, grouped by target, by repository or not at all."
+  - "Lists current deployments with the check and the verdict of their commit, grouped by target, by repository or not at all, and the deployments of a period."
   - "Lists repositories and shows one repository with its completed rule sets and releases."
   - "Lists the organizations of the viewer and links their policies pages."
   - "Shows and maintains organization policy bindings and their history."

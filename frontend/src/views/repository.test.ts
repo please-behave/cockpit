@@ -322,11 +322,33 @@ test.each([repositoryPath(repository)])(
           `/v1/rule-sets/detail?${new URLSearchParams({ source: 'github.com/please-behave/rules', path: `sets/${id}`, id })}`,
       ),
       '/v1/releases?limit=5&repository=github.com%2Facme%2Freturn-navigation&verdict=true',
+      `${judgedDeployments}&repository=${encodeURIComponent(repository)}`,
       `/v1/attestations/count?${new URLSearchParams({ repository, ...periodRange(400, currentDay()) })}`,
       `/v1/attestations/${policyOf(repository).latest_check!.id}`,
+      `${judgedDeployments}&repository=${encodeURIComponent(repository)}&before=${firstPage.at(-1)!.id}`,
     ])
   },
 )
+
+const judgedDeployments = '/v1/deployments?limit=100&verdict=true'
+
+// @verifies REQ-0033.
+test('states the verdict of each deployment and mutes only what passed and was evidenced in full', async () => {
+  const { root } = await open(repositoryPath(repository))
+  const table = root.querySelector<DataTable>('#deployments pb-data-table')!
+  const requirements = () =>
+    table.rows.map(({ cells }) => {
+      const cell = document.createElement('div')
+      render(cells[2], cell)
+      return cell.textContent?.replaceAll('\u00a0', ' ').trim()
+    })
+  await vi.waitFor(() => expect(requirements()).not.toContain('Loading…'))
+  expect(table.columns[2]!.label).toBe('Requirements')
+  const [rollback] = requirements()
+  expect(rollback).toBe('Not in full, 5 of 5 not met')
+  expect(requirements()).toContain('Not knowable')
+  expect(table.rows.some(({ muted }) => muted)).toBe(false)
+})
 
 test('lists only this repository’s completed sets with links to their bound versions', async () => {
   const { root } = await open(repositoryPath(repository))
@@ -391,24 +413,19 @@ test('shows each current target with its release or commit and reported evidence
     (row) => row.querySelector<StatusPill>('pb-status-pill')?.status !== 'PASS',
   )
   expect(exceptions.every((row) => !row.classList.contains('muted'))).toBe(true)
-  expect(
-    rows
-      .filter((row) => !exceptions.includes(row))
-      .every((row) => row.classList.contains('muted')),
-  ).toBe(true)
 
   const [, missingRelease] = rows
-  expect(missingRelease!.cells[3]!.textContent?.trim()).toMatch(
+  expect(missingRelease!.cells[4]!.textContent?.trim()).toMatch(
     /^unrecorded-<img/u,
   )
-  expect(missingRelease!.cells[3]!.querySelector('a, img')).toBeNull()
+  expect(missingRelease!.cells[4]!.querySelector('a, img')).toBeNull()
   expect(missingRelease!.querySelector('pb-rule-set-summary')).toHaveProperty(
     'sets',
     [],
   )
   const [, , missingEvidence] = rows
   const commit =
-    missingEvidence!.cells[3]!.querySelector<CommitLink>('pb-commit-link')!
+    missingEvidence!.cells[4]!.querySelector<CommitLink>('pb-commit-link')!
   await commit.updateComplete
   expect(commit.commit).toBe('9'.repeat(40))
   expect(commit.shadowRoot?.querySelector('code')?.textContent).toBe('9999999')

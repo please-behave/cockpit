@@ -23,7 +23,8 @@
       "auth_method": { "$ref": "releases.schema.json#/items/properties/auth_method" },
       "received_at": { "$ref": "releases.schema.json#/items/properties/received_at" },
       "state": { "enum": ["evidence", "no_evidence", "release_not_recorded"] },
-      "evidence": { "$ref": "releases.schema.json#/items/properties/evidence" }
+      "evidence": { "$ref": "releases.schema.json#/items/properties/evidence" },
+      "verdict": { "$ref": "releases.schema.json#/$defs/verdict", "description": "Present only when the read was requested with verdict=true." }
     },
     "allOf": [
       {

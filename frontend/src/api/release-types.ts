@@ -1,6 +1,7 @@
 import type {
   AuthMethod,
   CompletedRuleSet,
+  DeploymentTarget,
   PointInTimeReport,
   ReleaseSummary,
   RuleSetCompliance,
@@ -22,6 +23,28 @@ export interface ReleasesReport {
   entries: (Omit<ReleaseSummary, 'evidence' | 'verdict'> & {
     verdict: ReleaseVerdict
   })[]
+}
+
+/** A deployment the ledger received; `commit` is null while the release of its version is not recorded. */
+export interface DeploymentEvent
+  extends Pick<
+    ReleaseSummary,
+    'repository' | 'sender' | 'auth_method' | 'received_at'
+  > {
+  id: string
+  target: DeploymentTarget
+  version: string | null
+  reported_commit: string | null
+  commit: string | null
+  /** Whether it still runs; false once another one replaced it on its target. */
+  current: boolean
+  verdict: ReleaseVerdict
+}
+
+/** The deployments of a scope in a period, newest first; `total` counts them all, `entries` at most 500. */
+export interface DeploymentsReport {
+  total: number
+  entries: DeploymentEvent[]
 }
 
 export interface ReleaseFilters {

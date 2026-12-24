@@ -1,7 +1,11 @@
 // @verifies REQ-0004, REQ-0015, REQ-0016, REQ-0034.
 import { afterEach, expect, test, vi } from 'vitest'
 import { respond } from '../../../tools/preview/fixtures.mjs'
-import type { Deployment, ReleaseSummary } from '../api/client'
+import type {
+  Deployment,
+  DeploymentsReport,
+  ReleaseSummary,
+} from '../api/client'
 import { CockpitApp } from '../components/app'
 import type { DataTable } from '../components/pb-data-table'
 import type { Presets } from '../components/pb-presets'
@@ -58,6 +62,19 @@ function allPages<T>(
 
 const current = () =>
   allPages<Deployment>('/v1/deployments', (entry) => entry.id)
+const judged = () =>
+  allPages<Required<Deployment>>('/v1/deployments', (entry) => entry.id, {
+    verdict: 'true',
+  })
+const words = {
+  full: 'Evidenced in full',
+  not_full: 'Not in full',
+  not_knowable: 'Not knowable',
+}
+const verdictWords = ({ verdict }: Pick<Required<Deployment>, 'verdict'>) =>
+  verdict.state === 'not_full'
+    ? `Not in full, ${verdict.required - verdict.met - verdict.waived} of ${verdict.required} not met`
+    : words[verdict.state]
 const checkOf = (entry: Deployment) => entry.evidence?.overall ?? 'none'
 const countOf = (entries: Deployment[], check: string) =>
   entries.filter((entry) => checkOf(entry) === check).length
@@ -70,7 +87,9 @@ async function open(path: string) {
   const view = app.shadowRoot!.querySelector<DeploymentsView>('pb-deployments')!
   await vi.waitFor(() =>
     expect(
-      view.shadowRoot!.querySelector('pb-data-table, pb-empty-state'),
+      view.shadowRoot!.querySelector(
+        'pb-data-table, pb-empty-state, pb-error-state',
+      ),
     ).not.toBeNull(),
   )
   return { app, view, root: view.shadowRoot! }
@@ -97,7 +116,7 @@ function groupHeadings(root: ShadowRoot) {
   ].map((heading) => text(heading))
 }
 
-test('lists every current deployment grouped by target with the worst check first', async () => {
+test('lists every current deployment grouped by target with those not in full first', async () => {
   const fetch = mockPreview()
   const { root } = await open('/evidence?tab=deployments')
   expect(root.querySelector('h1.assistive')?.textContent).toBe('Deployments')
@@ -122,15 +141,22 @@ test('lists every current deployment grouped by target with the worst check firs
   expect(rows).toHaveLength(entries.length)
   expect(groupHeadings(root).length).toBeGreaterThan(1)
 
-  const productionRows = rows.slice(0, 4)
+  const productionRows = rows.slice(1, 5)
   expect(
-    productionRows.map(
-      (row) =>
-        row.querySelector<StatusPill>('pb-status-pill')?.status ??
+    productionRows.map((row) => [
+      text(row.cells[4])!.split(',')[0],
+      row.querySelector<StatusPill>('pb-status-pill')?.status ??
         text(row.cells[3]),
-    ),
-  ).toEqual(['ERROR', 'FAIL', 'Not recorded', 'PASS'])
-  const release = rows
+    ]),
+  ).toEqual([
+    ['Not in full', 'PASS'],
+    ['Not knowable', 'ERROR'],
+    ['Not knowable', 'FAIL'],
+    ['Not knowable', 'Not recorded'],
+  ])
+  // The heading names the worst check of the group, whatever its first row.
+  expect(groupHeadings(root)[0]).toContain('1 of 4 deployments')
+  const release = productionRows
     .find((row) => row.querySelector('a[aria-label$="return-navigation"]'))!
     .querySelector<HTMLAnchorElement>('td a[href^="/releases/"]')!
   expect(release.getAttribute('href')).toBe(
@@ -144,7 +170,7 @@ test('lists every current deployment grouped by target with the worst check firs
     (row) => text(row.cells[7]) === 'Release not recorded',
   )!
   expect(text(unknown.cells[3])).toBe('Commit unknown')
-  expect(text(unknown.cells[4])).toBe('No release')
+  expect(text(unknown.cells[4])).toBe('Not knowable')
 
   const paths = fetch.mock.calls.map(
     ([path]) => new URL(path, window.location.origin).pathname,
@@ -155,41 +181,21 @@ test('lists every current deployment grouped by target with the worst check firs
 })
 
 // @verifies REQ-0034.
-test('states the verdict of the release a deployment runs where the latest releases give it', async () => {
+test('states the verdict of what runs, also after a rollback and for a commit without a release', async () => {
   mockPreview()
   const { root } = await open('/evidence?tab=deployments&group=none')
   const rows = await rowsOf(root)
-  const latest = allPages<Required<ReleaseSummary>>(
-    '/v1/releases/latest',
-    (entry) =>
-      JSON.stringify({ repository: entry.repository, version: entry.version }),
-    { verdict: 'true' },
+  expect(rows.map((row) => text(row.cells[4])).sort()).toEqual(
+    judged().map(verdictWords).sort(),
   )
-  const verdictOf = (deployment: Deployment) =>
-    latest.find(
-      (entry) =>
-        entry.repository === deployment.repository &&
-        entry.version === deployment.version,
-    )?.verdict.state
-  const words = {
-    full: 'Evidenced in full',
-    not_full: 'Not in full',
-    not_knowable: 'Not knowable',
-  }
-  const expected = current().map((deployment) => {
-    if (
-      deployment.version === null ||
-      deployment.state === 'release_not_recorded'
-    ) {
-      return 'No release'
-    }
-    const state = verdictOf(deployment)
-    return state ? words[state] : 'Not the latest release'
-  })
-  const cells = rows.map((row) => text(row.cells[4])!)
-  expect([...cells].sort()).toEqual([...expected].sort())
-  expect(cells).toContain('No release')
-  expect(cells.some((cell) => Object.values(words).includes(cell))).toBe(true)
+  const of = (target: string) =>
+    text(
+      rows.find((row) => text(row.cells[0])?.startsWith(`${target} `))!
+        .cells[4],
+    )
+  expect(of('rollback')).toBe('Not in full, 5 of 5 not met')
+  expect(of('integration')).toBe('Evidenced in full')
+  expect(of('canary')).toBe('Not knowable')
 })
 
 // @verifies REQ-0034.
@@ -207,6 +213,9 @@ test('shows the deployments without the column Evidenced when the verdicts canno
       text(cell),
     ),
   ).not.toContain('Evidenced')
+  expect(text(root.querySelector('[role="note"]'))).toBe(
+    'Whether the deployments were evidenced in full could not be read.',
+  )
 })
 
 // @verifies REQ-0034, REQ-0067.
@@ -269,7 +278,7 @@ test('says in one sentence that every deployment runs a passed commit', async ()
 })
 
 // @verifies REQ-0034, REQ-0036.
-test('offers the presets All, CI run failed and No CI run recorded with counts and filters without a read', async () => {
+test('offers the presets by verdict and by CI run with counts and filters without a read', async () => {
   const fetch = mockPreview()
   const { app, root } = await open('/evidence?tab=deployments&check=FAIL')
   const entries = current()
@@ -283,6 +292,12 @@ test('offers the presets All, CI run failed and No CI run recorded with counts a
     ]),
   ).toEqual([
     ['All', '/evidence?tab=deployments', entries.length, false],
+    ...(['full', 'not_full', 'not_knowable'] as const).map((state) => [
+      words[state],
+      `/evidence?tab=deployments&verdict=${state}`,
+      judged().filter(({ verdict }) => verdict.state === state).length,
+      false,
+    ]),
     [
       'CI run failed',
       '/evidence?tab=deployments&check=FAIL',
@@ -299,10 +314,19 @@ test('offers the presets All, CI run failed and No CI run recorded with counts a
   expect(await rowsOf(root)).toHaveLength(countOf(entries, 'FAIL'))
   const reads = fetch.mock.calls.length
   await presets.updateComplete
-  presets.shadowRoot!.querySelectorAll<HTMLAnchorElement>('a')[2]!.click()
+  presets.shadowRoot!.querySelectorAll<HTMLAnchorElement>('a')[5]!.click()
   await app.updateComplete
   await vi.waitFor(async () =>
     expect(await rowsOf(root)).toHaveLength(countOf(entries, 'none')),
+  )
+  presets.shadowRoot!.querySelectorAll<HTMLAnchorElement>('a')[2]!.click()
+  await vi.waitFor(async () =>
+    expect((await rowsOf(root)).map((row) => text(row.cells[4]))).toEqual(
+      expect.arrayContaining(['Not in full, 5 of 5 not met']),
+    ),
+  )
+  expect(await rowsOf(root)).toHaveLength(
+    judged().filter(({ verdict }) => verdict.state === 'not_full').length,
   )
   expect(fetch.mock.calls).toHaveLength(reads)
 })
@@ -418,6 +442,127 @@ test('labels the tabs Releases and Deployments with their counts in the scope', 
           .shadowRoot!.querySelectorAll('nav[aria-label="Evidence"] a'),
       ].map((link) => text(link)),
     ).toEqual(['Runs', `Releases ${releases}`, `Deployments ${deployments}`]),
+  )
+})
+
+const reportOf = (query: string) =>
+  respond(`/v1/reports/deployments?${query}`)!.body as DeploymentsReport
+
+// @verifies REQ-0034, REQ-0084.
+test('lists every deployment of a period, newest first, with its verdict and what replaced it', async () => {
+  const fetch = mockPreview()
+  const { app, root } = await open('/evidence?tab=deployments')
+  const link = [...root.querySelectorAll<HTMLAnchorElement>('.choices p a')][0]!
+  expect(text(link)).toBe('Every deployment of the last 30 days')
+  expect(link.getAttribute('href')).toBe(
+    '/evidence?tab=deployments&period=30&mine=0',
+  )
+  link.click()
+  await app.updateComplete
+  await vi.waitFor(() =>
+    expect(root.querySelector('pb-period-control')).toHaveProperty('value', 30),
+  )
+  const read = await vi.waitFor(() => {
+    const found = fetch.mock.calls
+      .map(([path]) => new URL(path, window.location.origin))
+      .find((url) => url.pathname === '/v1/reports/deployments')
+    expect(found).toBeDefined()
+    return found!
+  })
+  expect(read.searchParams.get('all')).toBe('true')
+  const { entries } = reportOf(read.searchParams.toString())
+  await vi.waitFor(async () =>
+    expect(await rowsOf(root)).toHaveLength(entries.length),
+  )
+  const table = root.querySelector<DataTable>('pb-data-table')!
+  expect(
+    [...table.shadowRoot!.querySelectorAll('thead th')].map((cell) =>
+      text(cell),
+    ),
+  ).toEqual([
+    'Target',
+    'Repository',
+    'Release',
+    'Evidenced',
+    'Deployed',
+    'Now',
+    'Reported by',
+  ])
+  const rows = await rowsOf(root)
+  expect(groupHeadings(root)).toEqual([])
+  for (const [index, entry] of entries.entries()) {
+    expect(text(rows[index]!.cells[3])).toBe(
+      entry.verdict.state === 'not_knowable' && entry.commit === null
+        ? 'Not knowable, release not recorded'
+        : verdictWords(entry),
+    )
+    expect(text(rows[index]!.cells[5]) === 'Runs').toBe(entry.current)
+  }
+  const rolledBack = rows.find(
+    (row) =>
+      text(row.cells[0])?.startsWith('rollback ') &&
+      text(row.cells[5]) !== 'Runs',
+  )!
+  expect(text(rolledBack.cells[5])).toBe('Replaced by 1.11')
+  const back = [...root.querySelectorAll<HTMLAnchorElement>('.choices p a')][0]!
+  expect(text(back)).toBe('What runs now')
+  expect(back.getAttribute('href')).toBe('/evidence?tab=deployments&mine=0')
+})
+
+// @verifies REQ-0034.
+test('filters the two dates of another page by verdict and says when what replaced a deployment came later', async () => {
+  const fetch = mockPreview()
+  const day = (days: number) =>
+    new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+  const repository = 'github.com/acme/return-navigation'
+  const period = { from: day(80), to: day(40) }
+  const { root } = await open(
+    `/evidence?${new URLSearchParams({ tab: 'deployments', ...period, verdict: 'not_full', repository, mine: '0' })}`,
+  )
+  const { entries } = reportOf(
+    `${new URLSearchParams({ repository, ...period })}`,
+  )
+  const expected = entries.filter(({ verdict }) => verdict.state === 'not_full')
+  expect(expected.length).toBeGreaterThan(0)
+  expect(expected.length).toBeLessThan(entries.length)
+  const rows = await rowsOf(root)
+  expect(rows).toHaveLength(expected.length)
+  expect(text(rows[0]!.cells[5])).toBe('Replaced since')
+  expect(
+    fetch.mock.calls.some(
+      ([path]) =>
+        path ===
+        `/v1/reports/deployments?${new URLSearchParams({ repository, ...period })}`,
+    ),
+  ).toBe(true)
+  expect(root.querySelectorAll('.choices p pb-date')).toHaveLength(2)
+})
+
+// @verifies REQ-0034.
+test('states the limit of the read of a period and offers a retry when it fails', async () => {
+  mockPreview((path) =>
+    path.pathname === '/v1/reports/deployments'
+      ? { ...reportOf(path.searchParams.toString()), total: 900 }
+      : undefined,
+  )
+  const cut = await open('/evidence?tab=deployments&period=90')
+  expect(text(cut.root.querySelector('[role="note"]'))).toMatch(
+    /^The ledger returns the newest \d+ of 900 deployments in the period; older ones are not listed\.$/u,
+  )
+
+  document.body.replaceChildren()
+  mockPreview((path) =>
+    path.pathname === '/v1/reports/deployments'
+      ? new Error('unavailable')
+      : undefined,
+  )
+  const { root } = await open('/evidence?tab=deployments&period=90')
+  const error = root.querySelector('pb-error-state')!
+  expect(error).toHaveProperty('heading', 'Deployments unavailable')
+  mockPreview()
+  error.dispatchEvent(new CustomEvent('retry'))
+  await vi.waitFor(() =>
+    expect(root.querySelector('pb-data-table')).not.toBeNull(),
   )
 })
 

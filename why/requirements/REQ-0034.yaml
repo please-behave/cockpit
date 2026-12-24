@@ -3,8 +3,9 @@ name: Deployments Tab
 area: deployments
 description: >-
   The tab Deployments of the Evidence page (REQ-0077) at
-  /evidence?tab=deployments answers what runs on each target now and whether
-  the CI run of what runs passed. It reads all
+  /evidence?tab=deployments answers what runs on each target now, whether the
+  CI run of what runs passed and whether it was evidenced in full, and what
+  was deployed in a period. It reads all
   pages of the current deployments (CON-0013), one per target owner, target
   name and canonical subject repository, and the repository overview
   (CON-0014), and applies the scope of REQ-0062 with the scope switch.
@@ -14,45 +15,69 @@ description: >-
   It counts the deployments of the scope that match the filter bar, before
   the check preset, and the number links to its list under REQ-0067, those
   whose check is FAIL, ERROR or none.
-  Presets offer All, CI run failed and No CI run recorded with their counts,
-  through the parameter check (FAIL, ERROR, PASS or none, which may repeat).
+  Presets offer All, Evidenced in full, Not in full and Not knowable through
+  the parameter verdict of REQ-0030 once the verdicts are read, and CI run
+  failed and No CI run recorded through the parameter check (FAIL, ERROR, PASS
+  or none, which may repeat), each with its count; a preset replaces the
+  selection of the other parameter.
   The shared filter bar of REQ-0036 offers the filters target (owner and
   name), repository, reported-by and authentication, and searches target,
   repository, version, commit, sender and outcome text; the corresponding
   cells offer filter buttons. A status line reports the number of matching
-  deployments. The check, the filters, the grouping and the order apply to
-  the deployments already read.
-  The table has the columns Target, in the shortened form of REQ-0017 with
-  the full name and owner in a popup, Repository under REQ-0017, Release,
-  which links a recorded version to the release page of REQ-0032, shows an
-  unrecorded version as plain text and a commit-only deployment as the first
-  seven characters of the reported commit, Check, the overall status of the
-  CI run the ledger selected for the deployed commit under REQ-0016, "Not
-  recorded" without one or "Commit unknown" when the version has no recorded
-  release, Evidenced, the verdict of the release that runs in the words of
-  REQ-0030 where the latest releases read with verdict=true (CON-0010)
-  gives it, "Not the latest release" for an older release and "No release"
-  for a commit-only deployment or an unrecorded release, shown once that
-  read, made apart from the deployments, has loaded and left out when it
-  fails, Deployed, the relative ledger receipt time with the exact local
-  time in a popup, Reported by, the sender as plain text, followed by its
-  authentication only when that is not GitHub OIDC, as the API key
-  presentation of REQ-0032 or "authentication not recorded", and State:
-  "Release recorded", "Commit only" or "Release not
-  recorded". Deployments whose CI run did not pass or is not recorded come
-  first, then by repository and target. Viewers sort by every column under
-  REQ-0018 with the order in the address as sort and dir, and group the
-  table by target (the default), by repository or not at all with the
-  control Group by, kept in the address as group=repository or group=none.
-  A group with one deployment has no heading, its row stands where the group
-  would. A group heading shows the worst status of its rows and its count as "N of M
-  deployments" before the target or repository on one line; on narrow
-  screens the count shows "N of M" visually and keeps the unit for assistive
-  technology.
+  deployments. The check, the verdict, the filters, the grouping and the order
+  apply to the deployments already read. The table has the columns Target, in
+  the shortened form of REQ-0017 with the full name and owner in a popup,
+  Repository under REQ-0017, Release, which links a recorded version to the
+  release page of REQ-0032, shows an unrecorded version as plain text and a
+  commit-only deployment as the first seven characters of the reported commit,
+  Check, the overall status of the CI run the ledger selected for the deployed
+  commit under REQ-0016, "Not recorded" without one or "Commit unknown" when
+  the version has no recorded release, Evidenced, the verdict of the ledger on
+  what runs, for the deployed commit and the day of the deployment, in the
+  words of REQ-0030, also for an older release after a rollback and for a
+  commit without a release, followed by how many of the required Rule Sets
+  were not met when it is not in full, and "Unknown" for a deployment the read
+  does not judge. It comes from a read of CON-0013 with verdict=true, made
+  apart from the deployments; the column shows once that read has loaded, and
+  when it fails a note says that the verdicts could not be read, Deployed, the
+  relative ledger receipt time with the exact local time in a popup, Reported
+  by, the sender as plain text, followed by its authentication only when that
+  is not GitHub OIDC, as the API key presentation of REQ-0032 or
+  "authentication not recorded", and State: "Release recorded", "Commit only"
+  or "Release not recorded". Deployments not evidenced in full come first,
+  then those not knowable, once the verdicts are read, then those whose CI run
+  did not pass or is not recorded, then by repository and target. Viewers sort
+  by every column under REQ-0018 with the order in the address as sort and
+  dir, and group the table by target (the default), by repository or not at
+  all with the control Group by, kept in the address as group=repository or
+  group=none. A group with one deployment has no heading, its row stands where
+  the group would. A group heading shows the worst status of its rows and its
+  count as "N of M deployments" before the target or repository on one line;
+  on narrow screens the count shows "N of M" visually and keeps the unit for
+  assistive technology. At the end of the row of presets the link "Every
+  deployment of the last 30 days" leads to the deployments of a period. With
+  period=30, 90 or 400 in the address, or with the two dates from and to that
+  another page links, both included, the tab lists every deployment the ledger
+  received in the period through the deployments report (CON-0042), newest
+  first and not grouped, also those another one replaced since. An invalid
+  period counts as absent. The report is read for the scope of the address, or
+  for the one repository the filter names. The table has the columns Target,
+  Repository, Release, Evidenced, which adds "release not recorded" to a
+  verdict not knowable for that reason, Deployed, Now and Reported by. Now
+  says "Runs", or "Replaced by" with the release or commit of the next newer
+  deployment of the same target and repository the report lists, or "Replaced
+  since" when that one came after the period. The presets by verdict, the
+  filters and the order apply as before; the check, which this read does not
+  carry, does not. The headline row holds the period control of REQ-0072, and
+  the row of presets says "Every deployment in the period, newest first.", or
+  names the two dates, with the link "What runs now". When the ledger returns
+  fewer than the report's total, a note names both numbers. A report that
+  cannot be read shows its error with a retry in place of the list, and an
+  organization on several hosts says that a history is kept per host.
   One closed disclosure "How is this counted?" ends the tab and states that
   Check is the CI run of the
-  deployed commit, that Evidenced is the verdict of the release a target
-  runs where it is the latest release of its repository, and that the list
+  deployed commit, that Evidenced is judged by the Rule Sets required on the
+  day of the deployment for exactly the commit it runs, and that the list
   holds what runs on each target now. An
   empty filtered result invites the viewer to change the filters; an empty
   ledger says that no deployment has been recorded yet, and an empty scope
@@ -60,8 +85,10 @@ description: >-
   under REQ-0016. The tab follows REQ-0004, REQ-0015 and REQ-0016.
 rationale: >-
   A developer or release manager sees what runs where and whether each
-  deployed commit passed its CI run, and reaches the ones that did not in one
-  click (P2-W47).
+  deployed commit passed its CI run and was evidenced in full, and
+  reaches the ones that did not in one click (P2-W47); an auditor finds what
+  reached a target without complete evidence in a period, also when it was
+  replaced since.
 decisions:
   - DEC-0001
   - DEC-0002

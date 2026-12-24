@@ -2,8 +2,9 @@ import { type CSSResult, css, html, nothing } from 'lit'
 import {
   type Deployment,
   deployments,
+  type DeploymentsReport,
   type ReleaseVerdict,
-  releases,
+  report,
   type RepositoryOverviewEntry,
   repositoryOverview,
 } from '../api/client'
@@ -17,9 +18,12 @@ import {
   searchTerms,
 } from '../components/filter-state'
 import type { DataTableOrder } from '../components/pb-data-table'
+import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-empty-state'
+import '../components/pb-error-state'
 import '../components/pb-evidence-tabs'
 import '../components/pb-filter-bar'
+import '../components/pb-period-control'
 import '../components/pb-presets'
 import '../components/pb-scope-switch'
 import type { Preset } from '../components/pb-presets'
@@ -28,6 +32,7 @@ import { outcomeLabel } from '../components/pb-status-pill'
 import { countingNotes, glossaryLink } from '../components/counting-notes'
 import { KeyedRead } from '../keyed-read'
 import { counted } from '../line-breaks'
+import { defaultPeriod, type PeriodDays, periodRange, periods } from '../period'
 import {
   applyDefaultScope,
   effectiveScope,
@@ -36,6 +41,8 @@ import {
   watchScope,
 } from '../scope'
 import { disclosureStyles } from '../styles/controls'
+import { currentDay } from '../time-zone'
+import { type Period, periodProblem } from './calendar-period'
 import { CockpitView } from './cockpit-view'
 import { statementLink } from './evidence-page'
 import {
@@ -44,16 +51,25 @@ import {
   compareTargetNames,
   targetKey,
   targetLabel,
+  verdictOrder,
 } from './deployment-table'
 import {
   type Check,
   checkOf,
-  deploymentColumns,
   deploymentsTable,
   type Grouping,
-  releaseKey,
+  type ListedDeployment,
+  periodDeployments,
+  type Shown,
+  shownColumns,
 } from './deployments-table'
 import { evidencePath } from './evidence-address'
+import { hostList, trendSelection } from './overview-trend'
+import {
+  selectedVerdicts,
+  verdictCounts,
+  verdictLabels,
+} from './release-verdict'
 import { authMethodLabels } from './sender'
 
 interface DeploymentResults {
@@ -74,8 +90,8 @@ function selectedChecks(search: string): Check[] {
 const deploymentNotes = [
   html`The list holds what runs on each target now.`,
   html`Check is the CI run of the deployed commit, the run the ledger selects at the CI checkpoint for that commit.`,
-  html`${glossaryLink('Evidenced in full', 'Evidenced')} is the verdict of the release a target runs, where it is the
-    latest release of its repository.`,
+  html`${glossaryLink('Evidenced in full', 'Evidenced')} is the ledger's judgment of the Rule Sets required on the day of the
+    deployment for exactly the commit it runs, also for an older release and for a commit without one.`,
 ]
 
 const groupings: Record<Grouping, string> = {
@@ -92,12 +108,15 @@ function groupingOf(search: string): Grouping {
 
 const directions = { asc: 'ascending', desc: 'descending' } as const
 
-function addressedOrder(search: string): DataTableOrder | undefined {
+function addressedOrder(
+  search: string,
+  shown: Shown,
+): DataTableOrder | undefined {
   const params = new URLSearchParams(search)
   const key = params.get('sort')
   const dir = params.get('dir') ?? 'asc'
   return key !== null &&
-    deploymentColumns.some((candidate) => candidate.key === key) &&
+    shownColumns(shown).some((candidate) => candidate.key === key) &&
     Object.hasOwn(directions, dir)
     ? { key, direction: directions[dir as keyof typeof directions] }
     : undefined
@@ -110,17 +129,52 @@ function tabPath(search: string, change: (params: URLSearchParams) => void) {
   return evidencePath('deployments', params)
 }
 
-function checkPath(search: string, selected: readonly Check[]) {
+/** The address with the values of one preset parameter, or none; the other one is dropped. */
+function presetPath(
+  search: string,
+  key: 'check' | 'verdict',
+  values: readonly string[],
+) {
   return tabPath(search, (params) => {
     params.delete('check')
-    for (const check of selected) {
-      params.append('check', check)
+    params.delete('verdict')
+    for (const value of values) {
+      params.append(key, value)
     }
   })
 }
 
-function filterFields(entries: readonly Deployment[]): FilterField[] {
-  const values = (pick: (entry: Deployment) => string) =>
+/** A period of the address: the days up to today of the period control, or the two dates of another page. */
+interface ListedPeriod extends Period {
+  days?: PeriodDays
+}
+
+/** The period the address names, or undefined for what runs now; an invalid one counts as absent. */
+function addressedPeriod(search: string): ListedPeriod | undefined {
+  const params = new URLSearchParams(search)
+  const today = currentDay()
+  const days = periods.find((value) => String(value) === params.get('period'))
+  if (days !== undefined) {
+    return { days, ...periodRange(days, today) }
+  }
+  const dates = { from: params.get('from') ?? '', to: params.get('to') ?? '' }
+  return periodProblem(dates, today) ? undefined : dates
+}
+
+/** The list of a period, or without one what runs now. A check has no meaning in a period, the verdict is kept. */
+const listPath = (search: string, days?: PeriodDays) =>
+  tabPath(search, (params) => {
+    for (const key of ['period', 'from', 'to']) {
+      params.delete(key)
+    }
+    if (days !== undefined) {
+      params.delete('check')
+      params.set('period', String(days))
+    }
+  })
+
+function filterFields(entries: readonly ListedDeployment[]): FilterField[] {
+  const values = (pick: (entry: ListedDeployment) => string) =>
     [...new Set(entries.map(pick))].sort((a, b) => a.localeCompare(b))
   return [
     {
@@ -158,7 +212,11 @@ function targetFilterLabel(value: string) {
   return value
 }
 
-function matchesDeployment(terms: string[], entry: Deployment) {
+function matchesDeployment(
+  terms: string[],
+  entry: ListedDeployment,
+  checked: boolean,
+) {
   const fields = [
     targetLabel(entry.target),
     entry.repository,
@@ -166,14 +224,15 @@ function matchesDeployment(terms: string[], entry: Deployment) {
     entry.commit,
     entry.reported_commit,
     entry.sender,
-    outcomeLabel(evidenceStatus(entry)),
+    checked ? outcomeLabel(evidenceStatus(entry)) : undefined,
   ].map((field) => field?.toLowerCase())
   return terms.every((term) => fields.some((field) => field?.includes(term)))
 }
 
-/** Deployments whose CI run did not pass or is not recorded first, then by repository and target. */
-function attentionFirst(a: Deployment, b: Deployment) {
+/** By verdict once it is read, those not evidenced in full first, then by check, repository and target. */
+function attentionFirst(a: ListedDeployment, b: ListedDeployment) {
   return (
+    verdictOrder(a.verdict) - verdictOrder(b.verdict) ||
     compareEvidence(a, b) ||
     a.repository.localeCompare(b.repository) ||
     compareTargetNames(a.target, b.target)
@@ -195,6 +254,7 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
       .verdict { margin-block: var(--space-2); }
 
       .choices { margin-block-end: var(--space-2); }
+      .choices p { margin-block: 0; }
 
       label {
         display: flex;
@@ -212,20 +272,47 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
   protected override readonly refreshable = true
   private unwatchScope?: () => void
   private fields: FilterField[] = []
-  /** The verdicts of the latest releases, read apart so the deployments show at once. */
+  private overview: RepositoryOverviewEntry[] | undefined
+  /** The verdicts of the current deployments by event, read apart so the deployments show at once. */
   private readonly verdicts = new KeyedRead<Map<string, ReleaseVerdict>>(this)
+  /** The deployments of the period the address names. */
+  private readonly past = new KeyedRead<DeploymentsReport>(this)
 
   protected override willUpdate() {
-    this.verdicts.follow('latest', async (signal) => {
-      const latest = await releases(null, signal, { verdict: 'true' })
+    const period = addressedPeriod(this.search ?? '')
+    this.verdicts.follow(period ? undefined : 'now', async (signal) => {
+      const judged = await deployments(signal, undefined, { verdict: true })
       return new Map(
-        latest.flatMap(({ repository, version, verdict }) =>
-          verdict
-            ? [[releaseKey({ repository, version }), verdict] as const]
-            : [],
+        judged.flatMap(({ id, verdict }) =>
+          verdict ? [[id, verdict] as const] : [],
         ),
       )
     })
+    const selection = period && this.periodSelection()
+    const params =
+      selection && 'query' in selection
+        ? new URLSearchParams([
+            ...new URLSearchParams(selection.query),
+            ['from', period?.from ?? ''],
+            ['to', period?.to ?? ''],
+          ])
+        : undefined
+    this.past.follow(params?.toString(), (signal) =>
+      report('deployments', params ?? new URLSearchParams(), signal),
+    )
+  }
+
+  /** What the read of a period selects: one repository the filter names, else the scope of the address. */
+  private periodSelection() {
+    const { chips } = readFilters(this.search ?? '', [{ key: 'repository' }])
+    const [repository, ...others] = filterValues(chips, 'repository')
+    if (repository !== undefined && others.length === 0) {
+      return { query: `${new URLSearchParams({ repository })}` }
+    }
+    return (
+      this.overview &&
+      trendSelection(this.overview, effectiveScope(this.overview))
+    )
   }
 
   constructor() {
@@ -268,15 +355,19 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
       repositoryOverview(signal),
     ])
     applyDefaultScope(this, overview.repositories)
+    this.overview = overview.repositories
     return { entries, overview: overview.repositories }
   }
 
-  private changeAddress(change: (params: URLSearchParams) => void) {
+  private changeAddress(
+    change: (params: URLSearchParams) => void,
+    history: FilterChange['history'] = 'replace',
+  ) {
     const params = new URLSearchParams(this.search ?? '')
     change(params)
     this.dispatchEvent(
       new CustomEvent<FilterChange>('filter-change', {
-        detail: { search: `?${params}`, history: 'replace' },
+        detail: { search: `?${params}`, history },
         bubbles: true,
         composed: true,
       }),
@@ -294,26 +385,64 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
     })
   }
 
-  /** The deployments of the scope that match the filter bar, before the check of the preset. */
-  private matching({ entries, overview }: DeploymentResults) {
+  private readonly choosePeriod = (event: Event) => {
+    const { detail } = event as CustomEvent<PeriodDays>
+    this.changeAddress((params) => {
+      params.delete('from')
+      params.delete('to')
+      params.set('period', String(detail))
+    }, 'push')
+  }
+
+  /** What the list holds, or undefined while the deployments of a period are not read. */
+  private listed({
+    entries,
+  }: DeploymentResults):
+    | { entries: ListedDeployment[]; shown: Shown }
+    | undefined {
+    if (addressedPeriod(this.search ?? '')) {
+      const { state } = this.past
+      return state.kind === 'loaded'
+        ? { entries: periodDeployments(state.value.entries), shown: 'period' }
+        : undefined
+    }
+    const { state } = this.verdicts
+    if (state.kind !== 'loaded') {
+      return { entries, shown: 'now' }
+    }
+    return {
+      entries: entries.map((entry) => ({
+        ...entry,
+        verdict: state.value.get(entry.id),
+      })),
+      shown: 'now-with-verdict',
+    }
+  }
+
+  /** The deployments of the scope that match the filter bar, before the presets; a period keeps its order, newest first. */
+  private matching(
+    entries: readonly ListedDeployment[],
+    overview: RepositoryOverviewEntry[],
+    shown: Shown,
+  ) {
     const { chips, query } = readFilters(this.search ?? '', this.fields)
     const included = repositoryInScope(overview)
     const values = (key: string) => filterValues(chips, key)
     const terms = searchTerms(query)
-    return entries
-      .filter(
-        (entry) =>
-          included(entry.repository) &&
-          matchesFilter(values('target'), targetKey(entry.target)) &&
-          matchesFilter(values('repository'), entry.repository) &&
-          matchesFilter(values('reported-by'), entry.sender) &&
-          matchesFilter(values('authentication'), entry.auth_method) &&
-          (terms.length === 0 || matchesDeployment(terms, entry)),
-      )
-      .sort(attentionFirst)
+    const matching = entries.filter(
+      (entry) =>
+        included(entry.repository) &&
+        matchesFilter(values('target'), targetKey(entry.target)) &&
+        matchesFilter(values('repository'), entry.repository) &&
+        matchesFilter(values('reported-by'), entry.sender) &&
+        matchesFilter(values('authentication'), entry.auth_method) &&
+        (terms.length === 0 ||
+          matchesDeployment(terms, entry, shown !== 'period')),
+    )
+    return shown === 'period' ? matching : matching.sort(attentionFirst)
   }
 
-  private verdict(rows: readonly Deployment[]) {
+  private verdict(rows: readonly ListedDeployment[]) {
     const search = this.search ?? ''
     const count = rows.filter((entry) =>
       unchecked.includes(checkOf(entry)),
@@ -322,37 +451,81 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
       return html`<p id="verdict" class="verdict">Every deployment runs something whose CI run passed.</p>`
     }
     return html`<p id="verdict" class="verdict"><a data-route
-        href=${scoped(checkPath(search, unchecked))}>${counted(count, count === 1 ? 'deployment' : 'deployments')}</a>
+        href=${scoped(presetPath(search, 'check', unchecked))}>${counted(count, count === 1 ? 'deployment' : 'deployments')}</a>
       ${count === 1 ? 'runs' : 'run'} something whose CI run did not pass or is not recorded.</p>`
   }
 
-  private presets(rows: readonly Deployment[]): Preset[] {
+  /** The checks and verdicts the address selects among those the list shows. */
+  private selection(shown: Shown) {
     const search = this.search ?? ''
-    const selected = selectedChecks(search)
-    const count = (check: Check) =>
-      rows.filter((entry) => checkOf(entry) === check).length
-    const only = (check: Check) =>
-      selected.length === 1 && selected[0] === check
+    return {
+      checks: shown === 'period' ? [] : selectedChecks(search),
+      verdicts: shown === 'now' ? [] : selectedVerdicts(search),
+    }
+  }
+
+  private presets(rows: readonly ListedDeployment[], shown: Shown): Preset[] {
+    const search = this.search ?? ''
+    const { checks: check, verdicts: verdict } = this.selection(shown)
+    const selected = [...check, ...verdict]
+    const preset = (
+      label: string,
+      key: 'check' | 'verdict',
+      value: string,
+      count: number,
+    ) => ({
+      label,
+      href: presetPath(search, key, [value]),
+      count,
+      current: selected.length === 1 && selected[0] === value,
+    })
+    const counts = verdictCounts(
+      rows.flatMap((entry) => (entry.verdict ? [entry.verdict] : [])),
+    )
+    const checked = (value: Check) =>
+      rows.filter((entry) => checkOf(entry) === value).length
     return [
       {
         label: 'All',
-        href: checkPath(search, []),
+        href: presetPath(search, 'check', []),
         count: rows.length,
         current: selected.length === 0,
       },
-      {
-        label: 'CI run failed',
-        href: checkPath(search, ['FAIL']),
-        count: count('FAIL'),
-        current: only('FAIL'),
-      },
-      {
-        label: 'No CI run recorded',
-        href: checkPath(search, ['none']),
-        count: count('none'),
-        current: only('none'),
-      },
+      ...(shown === 'now'
+        ? []
+        : (['full', 'not_full', 'not_knowable'] as const).map((state) =>
+            preset(verdictLabels[state], 'verdict', state, counts[state]),
+          )),
+      ...(shown === 'period'
+        ? []
+        : [
+            preset('CI run failed', 'check', 'FAIL', checked('FAIL')),
+            preset('No CI run recorded', 'check', 'none', checked('none')),
+          ]),
     ]
+  }
+
+  /** What the list holds, with the way to the other one. */
+  private sourceNote() {
+    const search = this.search ?? ''
+    const period = addressedPeriod(search)
+    if (period === undefined) {
+      return html`<p><a data-route href=${scoped(listPath(search, defaultPeriod))}>Every deployment of the last ${defaultPeriod}\u00a0days</a></p>`
+    }
+    const range = period.days
+      ? 'in the period'
+      : html`from ${reportDateMarkup(period.from)} to ${reportDateMarkup(period.to)}`
+    return html`<p>Every deployment ${range}, newest first.
+      <a data-route href=${scoped(listPath(search))}>What runs now</a></p>`
+  }
+
+  /** A note where the ledger returns only a part of the deployments of the period. */
+  private cutNote() {
+    const { state } = this.past
+    return state.kind === 'loaded' &&
+      state.value.total > state.value.entries.length
+      ? html`<p role="note">The ledger returns the newest ${state.value.entries.length} of ${state.value.total} deployments in the period; older ones are not listed.</p>`
+      : nothing
   }
 
   private groupingControl(search: string) {
@@ -368,11 +541,17 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
   }
 
   protected override headingExtra(results?: DeploymentResults) {
+    const period = results && addressedPeriod(this.search ?? '')
     return html`<pb-evidence-tabs current="deployments" .readAt=${this.retrievedAt}></pb-evidence-tabs>
       ${
         results
           ? html`<pb-scope-switch .scope=${effectiveScope(results.overview)}
               .organizations=${organizationsIn(results.overview)}></pb-scope-switch>`
+          : nothing
+      }
+      ${
+        period
+          ? html`<pb-period-control .value=${period.days} @period-select=${this.choosePeriod}></pb-period-control>`
           : nothing
       }
       ${this.refreshControl()}`
@@ -382,6 +561,9 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
     if (filtered) {
       return html`<pb-empty-state heading="No matching deployments" message="Try changing the filters."></pb-empty-state>`
     }
+    if (addressedPeriod(this.search ?? '')) {
+      return html`<pb-empty-state heading="No deployments" message="No deployment was received in this period."></pb-empty-state>`
+    }
     return scopeEmptyState(
       this,
       effectiveScope(results.overview),
@@ -390,42 +572,82 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
     )
   }
 
+  /** What stands in place of the list of a period that is not read. */
+  private unread() {
+    const selection = this.periodSelection()
+    if (selection && 'hosts' in selection) {
+      return html`<p>A history is kept per host, and this organization has owners on ${hostList.format(selection.hosts)}.</p>`
+    }
+    if (selection === undefined) {
+      return html`<p>Nothing is recorded for this scope.</p>`
+    }
+    return this.past.state.kind === 'failed'
+      ? html`<pb-error-state heading="Deployments unavailable"
+          message="Cockpit could not read the deployments of this period." retryable
+          @retry=${this.past.retry}></pb-error-state>`
+      : html`<p role="status">Loading…</p>`
+  }
+
   protected override content(results?: DeploymentResults) {
     if (!results) {
       return html``
     }
+    const listed = this.listed(results)
+    if (!listed) {
+      return html`<div class="choices">${this.sourceNote()}</div>${this.unread()}`
+    }
+    return this.list(results, listed)
+  }
+
+  private list(
+    results: DeploymentResults,
+    { entries, shown }: { entries: ListedDeployment[]; shown: Shown },
+  ) {
     const search = this.search ?? ''
-    this.fields = filterFields(results.entries)
+    this.fields = filterFields(entries)
     const { chips, query } = readFilters(search, this.fields)
-    const rows = this.matching(results)
-    const selected = selectedChecks(search)
-    const shown = rows.filter(
-      (entry) => selected.length === 0 || selected.includes(checkOf(entry)),
+    const rows = this.matching(entries, results.overview, shown)
+    const { checks: check, verdicts: verdict } = this.selection(shown)
+    const selected = rows.filter(
+      (entry) =>
+        (check.length === 0 || check.includes(checkOf(entry))) &&
+        (verdict.length === 0 ||
+          (entry.verdict !== undefined &&
+            verdict.includes(entry.verdict.state))),
     )
     const filtered =
-      chips.length > 0 || searchTerms(query).length > 0 || selected.length > 0
+      chips.length > 0 ||
+      searchTerms(query).length > 0 ||
+      check.length + verdict.length > 0
+    const past = shown === 'period'
     return html`
-      ${rows.length > 0 ? this.verdict(rows) : nothing}
+      ${rows.length > 0 && !past ? this.verdict(rows) : nothing}
       <div class="choices">
-        <pb-presets label="Deployments by the CI run of their commit" .items=${this.presets(rows)}></pb-presets>
-        ${this.groupingControl(search)}
+        <pb-presets label=${shown === 'now' ? 'Deployments by the CI run of their commit' : 'Deployments by whether they were evidenced in full'}
+          .items=${this.presets(rows, shown)}></pb-presets>
+        ${past ? nothing : this.groupingControl(search)}
+        ${this.sourceNote()}
         ${statementLink()}
       </div>
-      <pb-filter-bar label="Search and filter deployments" .fields=${this.fields} .search=${search}></pb-filter-bar>
-      <p class="assistive" role="status">${shown.length} matching ${shown.length === 1 ? 'deployment' : 'deployments'}</p>
+      ${past ? this.cutNote() : nothing}
       ${
-        shown.length > 0
+        this.verdicts.state.kind === 'failed'
+          ? html`<p role="note">Whether the deployments were evidenced in full could not be read.</p>`
+          : nothing
+      }
+      <pb-filter-bar label="Search and filter deployments" .fields=${this.fields} .search=${search}></pb-filter-bar>
+      <p class="assistive" role="status">${selected.length} matching ${selected.length === 1 ? 'deployment' : 'deployments'}</p>
+      ${
+        selected.length > 0
           ? deploymentsTable(
+              selected,
               shown,
-              groupingOf(search),
-              addressedOrder(search),
-              this.verdicts.state.kind === 'loaded'
-                ? this.verdicts.state.value
-                : undefined,
+              past ? 'none' : groupingOf(search),
+              addressedOrder(search, shown),
             )
           : this.empty(results, filtered)
       }
-      ${countingNotes(deploymentNotes)}
+      ${countingNotes(past ? deploymentNotes.slice(2) : deploymentNotes)}
     `
   }
 }

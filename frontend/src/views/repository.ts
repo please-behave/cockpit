@@ -69,12 +69,7 @@ import { OpenLists } from '../open-lists'
 import { chosenDay, dayForm, dayFormStyles, pastDays } from './day-form'
 import { CockpitView } from './cockpit-view'
 import { addressedRepository } from './repository-address'
-import {
-  compareEvidence,
-  evidenceStatus,
-  repositoryDeploymentTable,
-  compareTargetNames,
-} from './deployment-table'
+import { repositoryDeploymentTable } from './deployment-table'
 import { evidencePath } from './evidence-address'
 import { releaseHistoryTable } from './release-history-table'
 import {
@@ -286,6 +281,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   /** The local checks' own read, so that a failure leaves the rest of the page. */
   private readonly localChecks = new KeyedRead<HookCoverageReport>(this)
   private readonly latestCommit = new KeyedRead<CommitVerdict>(this)
+  private readonly deploymentVerdicts = new KeyedRead<
+    ReadonlyMap<string, ReleaseVerdict>
+  >(this)
   private readonly releaseVerdicts = new KeyedRead<
     ReadonlyMap<string, ReleaseVerdict>
   >(this)
@@ -475,6 +473,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     policy,
     recent,
     releases,
+    deployments: current,
   }: RepositoryRecords) {
     const versions = releases.slice(0, shownRows).map(({ version }) => version)
     this.releaseVerdicts.follow(
@@ -488,6 +487,19 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         return new Map(
           judged.flatMap(({ version, verdict }) =>
             verdict ? [[version, verdict] as const] : [],
+          ),
+        )
+      },
+    )
+    this.deploymentVerdicts.follow(
+      current.length > 0
+        ? JSON.stringify([repository, current.map(({ id }) => id)])
+        : undefined,
+      async (signal) => {
+        const judged = await deployments(signal, repository, { verdict: true })
+        return new Map(
+          judged.flatMap(({ id, verdict }) =>
+            verdict ? [[id, verdict] as const] : [],
           ),
         )
       },
@@ -566,9 +578,6 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       this.pagingError = false
     }
     const own = entries.find((candidate) => candidate.repository === repository)
-    current.sort(
-      (a, b) => compareEvidence(a, b) || compareTargetNames(a.target, b.target),
-    )
     return {
       repository,
       entry: own,
@@ -852,8 +861,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
               'deployments',
               'Deployments',
               repositoryDeploymentTable(
-                current.slice(0, shownRows),
-                (entry) => evidenceStatus(entry) === 'PASS',
+                current,
+                shownRows,
+                this.deploymentVerdicts.state,
               ),
               current.length > shownRows
                 ? allOf(
