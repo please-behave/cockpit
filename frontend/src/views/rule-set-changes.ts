@@ -141,13 +141,13 @@ function summary(found: readonly Difference[]) {
     const count = found.filter((entry) => entry.kind === kind).length
     return count > 0 ? [{ count, words }] : []
   })
-  return `${parts
+  return parts
     .map(({ count, words }, index) =>
       index === 0
         ? `${counted(count, count === 1 ? 'rule' : 'rules')} ${words}`
-        : `${count} ${words}`,
+        : counted(count, words),
     )
-    .join(', ')}`
+    .join(', ')
 }
 
 const columns: DataTableColumn[] = [

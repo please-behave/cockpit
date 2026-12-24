@@ -546,6 +546,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
       h4 { margin-block: 0 var(--space-1); }
       #changes-since p { margin-block: var(--space-3) 0; }
       .registrations { margin-block: var(--space-3) 0; padding: 0; list-style: none; }
+      .hold, .hold li { min-inline-size: 0; max-inline-size: 100%; }
       .hold ul {
         display: flex;
         flex-wrap: wrap;
