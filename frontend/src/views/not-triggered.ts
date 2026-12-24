@@ -3,9 +3,32 @@ import type { Attestation, RegisteredRuleSetVersion } from '../api/client'
 import { glossaryLink } from '../components/counting-notes'
 import { versionedMarkup } from '../line-breaks'
 import { scoped } from '../scope'
+import { ciCheckpoint } from './evidence-page'
 import { rulePath } from './router'
 
 type Member = RegisteredRuleSetVersion['members'][number]
+
+/** Whether a member is enabled and registered to run at one of the checkpoints; undefined when its registration does not say where. */
+function runsAt(member: Member, points: readonly string[]) {
+  return (
+    member.enabled &&
+    member.execution_points?.some((point) => points.includes(point))
+  )
+}
+
+/**
+ * The members on which a Rule Set depends in this run (why:DEC-0055): in a CI run those that run in CI,
+ * in a local run those of its checkpoints. A member registered without its checkpoints counts.
+ */
+export function countingMembers(
+  { members }: RegisteredRuleSetVersion,
+  { execution_points }: Attestation,
+): Member[] {
+  const points = execution_points.includes(ciCheckpoint)
+    ? [ciCheckpoint]
+    : execution_points
+  return members.filter((member) => runsAt(member, points) ?? true)
+}
 
 /**
  * The members of a bound version that this run left out because no changed file matched their
@@ -20,11 +43,8 @@ export function notTriggered(
   }
   return registration.members.filter(
     (member) =>
-      member.enabled &&
       member.file_change_triggers === true &&
-      member.execution_points?.some((point) =>
-        execution_points.includes(point),
-      ) &&
+      runsAt(member, execution_points) &&
       !results.some(
         ({ rule }) =>
           rule?.source === member.source &&

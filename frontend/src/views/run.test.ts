@@ -808,16 +808,10 @@ describe('rules that were not triggered', () => {
   test.each([
     ['has no triggers', { execution_points: ['check'] }, undefined],
     [
-      'does not run at this checkpoint',
-      { ...triggered, execution_points: ['pre-push'] },
-      undefined,
-    ],
-    [
       'was registered without its checkpoints',
       { file_change_triggers: true },
       undefined,
     ],
-    ['is disabled', { ...triggered, enabled: false }, undefined],
     [
       'was selected and not started',
       triggered,
@@ -832,4 +826,23 @@ describe('rules that were not triggered', () => {
     expect(root.querySelector('#not-triggered')).toBeNull()
     expect(root.querySelector('.passed')).toBeNull()
   })
+
+  // @verifies REQ-0010.
+  test.each([
+    ['runs at another checkpoint', { execution_points: ['pre-push'] }],
+    [
+      'would be triggered at another checkpoint',
+      { ...triggered, execution_points: ['pre-push'] },
+    ],
+    ['is disabled', { ...triggered, enabled: false }],
+  ])(
+    'and a Rule Set passes in full without a member that %s',
+    async (_, extra) => {
+      const root = await mounted(extra)
+      expect(root.querySelector('#not-triggered')).toBeNull()
+      expect(text(root.querySelector('.passed summary'))).toBe(
+        'Baseline · 1.0 · Passed in full · 1 rule',
+      )
+    },
+  )
 })

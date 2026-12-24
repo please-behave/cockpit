@@ -51,7 +51,11 @@ import {
   rulesNotPassed,
 } from './last-passes'
 import { localCommand } from './local-command'
-import { notTriggered, notTriggeredList } from './not-triggered'
+import {
+  countingMembers,
+  notTriggered,
+  notTriggeredList,
+} from './not-triggered'
 import { commitPath, ruleSetPath } from './router'
 import { runResultColumns, runResultRow } from './run-results'
 import { trustLine, trustLineStyles } from './trust-line'
@@ -104,7 +108,7 @@ function versionKey({
 const passedVerified = (result: Result) =>
   result.status === 'PASS' && result.verification.status === 'verified'
 
-/** A Rule Set passed in full when every member has a verified pass in the run or was not triggered. */
+/** A Rule Set passed in full when every member that counts has a verified pass in the run or was not triggered. */
 function passedInFull(
   registration: RegisteredRuleSetVersion | undefined,
   rows: readonly ResultRow[],
@@ -114,7 +118,7 @@ function passedInFull(
     return rows.length > 0 && rows.every(({ result }) => passedVerified(result))
   }
   const waiting = new Set(notTriggered(registration, attestation))
-  return registration.members.every(
+  return countingMembers(registration, attestation).every(
     (member) =>
       waiting.has(member) ||
       attestation.results.some(
