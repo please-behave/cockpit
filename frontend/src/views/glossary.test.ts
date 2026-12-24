@@ -1,12 +1,15 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { anchorOf, glossary, notHeld, recordWorth } from '../glossary'
 import { compareText } from '../repository-health'
+import { readTimeZone } from '../time-zone'
 import './glossary'
 
 afterEach(() => {
   document.body.replaceChildren()
   window.history.replaceState(null, '', '/')
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 const text = (element: Element | ShadowRoot) =>
@@ -167,3 +170,25 @@ test('names the time zone of the calendar days', async () => {
   const { root } = await open('/glossary')
   expect(text(root)).toContain('Calendar days are days in the time zone UTC')
 })
+
+// @verifies REQ-0064.
+test.each([
+  ['4.22.0', '3.4.0', 'Cockpit 4.22.0 · Ledger 3.4.0'],
+  ['4.22.0', undefined, 'Cockpit 4.22.0'],
+  ['', '3.4.0', 'Ledger 3.4.0'],
+  ['', undefined, undefined],
+])(
+  'ends with the known versions of cockpit %s and ledger %s',
+  async (cockpit, ledger, line) => {
+    vi.stubEnv('VITE_COCKPIT_VERSION', cockpit)
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(
+        Response.json({ eligible: true, ledger_version: ledger }),
+      ),
+    )
+    await readTimeZone(new AbortController().signal)
+    const { root } = await open('/glossary')
+    const versions = root.querySelector('#versions')
+    expect(versions ? text(versions) : undefined).toBe(line)
+  },
+)

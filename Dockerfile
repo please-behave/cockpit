@@ -3,7 +3,9 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit
 COPY frontend/ ./
-RUN npm run build
+# The release version, which the release workflow passes; other builds have none.
+ARG COCKPIT_VERSION
+RUN VITE_COCKPIT_VERSION="$COCKPIT_VERSION" npm run build
 
 FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS ledger-schemas
 WORKDIR /src

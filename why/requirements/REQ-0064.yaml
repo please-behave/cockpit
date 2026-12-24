@@ -46,10 +46,17 @@ description: >-
   does not say why. It states only what the decisions of the ledger and the
   gateway establish and cites none. The two sections are no entries: the filter
   does not hide them and they are not part of the alphabetical list. The
-  address of each scrolls to it and moves the focus to its heading. The footer
+  address of each scrolls to it and moves the focus to its heading. One muted
+  line ends the page with the release versions that are known, as in "Cockpit
+  4.22.0 · Ledger 3.4.0": the cockpit's is set when the release image is built,
+  the ledger's is ledger_version of viewer access. A build that is no release
+  and a ledger that states none are left out, and without either the line is
+  absent. The footer
   of every view links the glossary. No header segment is current on it; it uses
   the detail width, reads no data and has no refresh status.
 rationale: >-
   An auditor needs a precise definition of every state and term that can be
   cited (P4-W34). The glossary is the one place where the display term, the
-  product term and the earlier word of the cockpit are found together.
+  product term and the earlier word of the cockpit are found together. Whoever
+  reports a finding can name the version they look at, and nobody else is
+  distracted by it.

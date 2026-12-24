@@ -7,7 +7,7 @@ import {
   recordWorth,
 } from '../glossary'
 import { compareText } from '../repository-health'
-import { timeZone } from '../time-zone'
+import { ledgerVersion, timeZone } from '../time-zone'
 import { CockpitView } from './cockpit-view'
 
 const entries = [...glossary].sort((left, right) =>
@@ -29,6 +29,17 @@ function matches(entry: GlossaryEntry, filter: string) {
     .toLowerCase()
     .split(/\s+/u)
     .every((word) => text.includes(word))
+}
+
+/** The release versions that are known, in one line; a build that is no release has none. */
+function versions() {
+  const known = [
+    ['Cockpit', import.meta.env.VITE_COCKPIT_VERSION],
+    ['Ledger', ledgerVersion()],
+  ].filter(([, version]) => version)
+  return known.length > 0
+    ? html`<p id="versions" class="muted">${known.map((pair) => pair.join(' ')).join(' · ')}</p>`
+    : nothing
 }
 
 class GlossaryView extends CockpitView {
@@ -173,6 +184,7 @@ class GlossaryView extends CockpitView {
           <ul>${items.map((item) => html`<li>${item}</li>`)}</ul>
         </section>`
       })}
+      ${versions()}
     `
   }
 }

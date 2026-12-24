@@ -3,6 +3,8 @@ import { read } from './api/client'
 interface ViewerAccess {
   /** The IANA name of the zone; a ledger before 3.2.0 does not state it and counts days in UTC. */
   time_zone?: string
+  /** Absent for a build that is no release and before the ledger stated it. */
+  ledger_version?: string
 }
 
 const dayFormat = (name: string) =>
@@ -16,19 +18,23 @@ const dayFormat = (name: string) =>
 const undated = 'UTC'
 let zone = { name: undated, format: dayFormat(undated) }
 let missing = false
+let release: string | undefined
 
 /** The time zone of every calendar day (why:DEC-0027); absent after a failed read. */
 export const timeZone = () => (missing ? undefined : zone.name)
 
-/** Reads the time zone of the ledger, which holds until the page loads again. */
+/** The release version of the ledger that answered, where it states one. */
+export const ledgerVersion = () => release
+
+/** Reads the time zone and the version of the ledger, which hold until the page loads again. */
 export async function readTimeZone(signal: AbortSignal): Promise<void> {
   missing = true
-  const { time_zone: name = undated } = await read<ViewerAccess>(
-    '/v1/viewer/access',
-    signal,
-  )
+  release = undefined
+  const { time_zone: name = undated, ledger_version: version } =
+    await read<ViewerAccess>('/v1/viewer/access', signal)
   zone = { name, format: dayFormat(name) }
   missing = false
+  release = version
 }
 
 /** The calendar day of an instant, as YYYY-MM-DD. */

@@ -347,7 +347,12 @@ const routes = new Map([
   ['/v1/rules/detail', ({ searchParams }) => ruleDetail(searchParams)],
   [
     '/v1/viewer/access',
-    () => json(200, { eligible: true, time_zone: 'Europe/Berlin' }),
+    () =>
+      json(200, {
+        eligible: true,
+        time_zone: 'Europe/Berlin',
+        ledger_version: '3.4.0',
+      }),
   ],
   ['/v1/rules/usage', ({ searchParams }) => ruleUsage(searchParams)],
   [
