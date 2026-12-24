@@ -83,8 +83,37 @@ description: >-
   requires it.
 
 
+  Repositories lists every current binding of CON-0008, whichever version is
+  selected, and every repository that has not adopted the Rule Set although a
+  requirement in force asks for it: the repository reference of REQ-0017, the
+  version in use (with Unregistered for a version that is not registered) or
+  None, "Passed in full" or "Not passed in full" with each non-passing rule,
+  its status and a link labeled "Name · version" to the registered rule
+  version, and the latest CI run of the repository from CON-0014 as a link to
+  its attestation with its age, or "Not in your repository list". A passing
+  member that is unverified (why:DEC-0055) also carries the Unverified label of
+  REQ-0024 with its reason, unregistered or mismatch. A repository without the
+  Rule Set reads "Not adopted". The list holds its complete data set: it sorts
+  on every column with the order in the address (sort and dir, REQ-0018), by
+  default the repositories that did not pass in full first, and offers the
+  shared filter bar of REQ-0036 with a repository search and the version in use
+  (bound) and Passed in full or Not passed in full (passed) as filter keys.
+  While a requirement is in force, who lags behind it is a filter of this list
+  (lags): two links show all repositories or the lagging ones, each with its
+  number. Lagging are the repositories of CON-0014 with the assignment filter
+  of each requirement in force and the outcomes outdated and missing. A version
+  that is too old says "too old", or "needs 2.0 or newer" when the requirements
+  in force need different versions. Filters narrow this list only and show
+  every match. Without a filter the list shows every repository that lags
+  behind or did not pass in full, filled up to five rows with the others, and
+  the button "All N repositories" (REQ-0083).
+
+
   Every block of the page is a framed region with its heading and takes the
-  full width (REQ-0083). A period control of REQ-0072 with 30, 90 and 400 days stands in the
+  full width (REQ-0083), except that Met over time and Versions in use lie
+  together in one disclosure "Met over time and versions in use", closed at
+  first and opened by an address that names one of them; it repeats the period
+  control. A period control of REQ-0072 with 30, 90 and 400 days stands in the
   heading row of Rules in this version; its value is the period parameter of
   the address and applies to Rules in this version, Met over time and Versions
   in use.
@@ -126,42 +155,17 @@ description: >-
   minimum.
 
 
-  Repositories lists every current binding of CON-0008, whichever version is
-  selected, and every repository that has not adopted the Rule Set although a
-  requirement in force asks for it: the repository reference of REQ-0017, the
-  version in use (with Unregistered for a version that is not registered) or
-  None, "Passed in full" or "Not passed in full" with each non-passing rule,
-  its status and a link labeled "Name · version" to the registered rule
-  version, and the latest CI run of the repository from CON-0014 as a link to
-  its attestation with its age, or "Not in your repository list". A passing
-  member that is unverified (why:DEC-0055) also carries the Unverified label of
-  REQ-0024 with its reason, unregistered or mismatch. A repository without the
-  Rule Set reads "Not adopted". The list holds its complete data set: it sorts
-  on every column with the order in the address (sort and dir, REQ-0018), by
-  default the repositories that did not pass in full first, and offers the
-  shared filter bar of REQ-0036 with a repository search and the version in use
-  (bound) and Passed in full or Not passed in full (passed) as filter keys.
-  While a requirement is in force, who lags behind it is a filter of this list
-  (lags): two links show all repositories or the lagging ones, each with its
-  number. Lagging are the repositories of CON-0014 with the assignment filter
-  of each requirement in force and the outcomes outdated and missing. A version
-  that is too old says "too old", or "needs 2.0 or newer" when the requirements
-  in force need different versions. Filters narrow this list only and show
-  every match. Without a filter the list shows every repository that lags
-  behind or did not pass in full, filled up to five rows with the others, and
-  the button "All N repositories" (REQ-0083).
-
-
-  Met over time reads the compliance report of CON-0024 with the Rule Set scope
-  over the period, through the cache of REQ-0066 and apart from the rest of the
-  page, and shows the outcomes of the requirement per day as the trend of
-  REQ-0019 draws them, with its movement line, the outcomes not met in the
-  stacked time series of REQ-0051 and all six in its folded table, from the
-  first recorded day (History starts), with numbered markers on the days on
-  which a requirement in force started, and while fewer than seven days are
-  recorded the numbers of today instead. A Rule Set that was never required of a
-  visible repository (the report counts no repository) shows one sentence saying
-  so instead of a chart. A failed read offers a retry.
+  Met over time comes after Changes since an earlier version. It reads the
+  compliance report of CON-0024 with the Rule Set scope over the period,
+  through the cache of REQ-0066 and apart from the rest of the page, and shows
+  the outcomes of the requirement per day as the trend of REQ-0019 draws them,
+  with its movement line, the outcomes not met in the stacked time series of
+  REQ-0051 and all six in its folded table, from the first recorded day
+  (History starts), with numbered markers on the days on which a requirement in
+  force started, and while fewer than seven days are recorded the numbers of
+  today instead. A Rule Set that was never required of a visible repository
+  (the report counts no repository) shows one sentence saying so instead of a
+  chart. A failed read offers a retry.
 
   Versions in use follows Met over time. It reads the Rule Set versions report
   of CON-0036 with the Rule Set scope over the period, through the cache and

@@ -249,9 +249,9 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
   ).toEqual([
     'Adoption by version',
     'Required by',
+    'Repositories',
     'Rules in this version',
     'Changes since an earlier version',
-    'Repositories',
     'Met over time',
     'Versions in use',
   ])
@@ -1342,4 +1342,26 @@ test('links the changes only from a version in use to a newer one needed, where 
       [null, '1.10'],
     ].map(([used, needed]) => changesPath(identity, registered, used, needed!)),
   ).toEqual([undefined, undefined, undefined, undefined])
+})
+
+// @verifies REQ-0029.
+test('keeps the two histories closed with a period of their own until they are opened or addressed', async () => {
+  const { view } = await openSet(withReports({}))
+  const fold = view.querySelector<HTMLDetailsElement>('details#history')!
+  expect(fold.open).toBe(false)
+  expect(
+    [...fold.querySelectorAll<Widget>('pb-widget')].map(({ id }) => id),
+  ).toEqual(['met-over-time', 'versions-in-use'])
+  fold
+    .querySelector('pb-period-control')!
+    .dispatchEvent(new CustomEvent('period-select', { detail: 90 }))
+  expect(new URLSearchParams(window.location.search).get('period')).toBe('90')
+  document.body.replaceChildren()
+
+  const addressed = await openSet(withReports({}), '', '#met-over-time')
+  await vi.waitFor(() =>
+    expect(
+      addressed.view.querySelector<HTMLDetailsElement>('#history')!.open,
+    ).toBe(true),
+  )
 })

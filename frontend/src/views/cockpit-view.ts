@@ -437,8 +437,12 @@ export abstract class CockpitView<T = never> extends LitElement {
     }
   }
 
-  /** Scrolls to a block of the page and moves the focus to its heading. */
+  /** Opens the fold around a block of the page, scrolls to the block and moves the focus to its heading. */
   protected showBlock(target: Element) {
+    const fold = target.closest('details')
+    if (fold) {
+      fold.open = true
+    }
     keepInView(this, target)
     const heading = target.querySelector<HTMLElement>(':scope > h2[tabindex]')
     const block = target.matches('pb-widget')

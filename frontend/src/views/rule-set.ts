@@ -482,7 +482,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     @layer components {
       .plain-text { white-space: pre-wrap; }
       :host { overflow-wrap: anywhere; }
-      section, pb-widget, #counting { margin-block-start: var(--space-4); }
+      section, pb-widget, #counting, #history { margin-block-start: var(--space-4); }
       .verdict { margin-block: var(--space-3); }
       h2 { margin-block: 0 var(--space-2); }
       h3 { margin-block: 0; }
@@ -813,6 +813,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
         ${adoptionSection(data, selected, this.requirementState, this.repositoryList(all))}
         ${notReadyBlock(this.requirementState, this.stages.state, data.bindings, this.lists)}
         ${requiredByBlock(this.requirementState, registeredOf(data))}
+        ${this.repositories(data, all)}
         ${rulesBlock(
           memberRows(selected, data, this.effect.state),
           this.effect.state,
@@ -826,9 +827,12 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
           new URLSearchParams(this.query ?? '').get('compare'),
           data.rules,
         )}
-        ${this.repositories(data, all)}
-        ${metOverTimeBlock(this.history.state, this.markers(), this.history.retry)}
-        ${versionsInUseBlock(this.versionsInUse.state, new Set(data.bindings.map(({ repository }) => repository)).size, this.versionsInUse.retry)}
+        <details id="history">
+          <summary>Met over time and versions in use</summary>
+          <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+          ${metOverTimeBlock(this.history.state, this.markers(), this.history.retry)}
+          ${versionsInUseBlock(this.versionsInUse.state, new Set(data.bindings.map(({ repository }) => repository)).size, this.versionsInUse.retry)}
+        </details>
         <section aria-labelledby="published">
           <h2 id="published">Why it exists and published versions</h2>
           ${this.version(data, selected)}

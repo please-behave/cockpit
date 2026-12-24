@@ -106,7 +106,7 @@ export const registryCases = [
     'Rule Set detail (never required)',
     reviewTargets.ruleSetUnrequired.slice(3),
     'pb-rule-set',
-    '#verdict, #met-over-time ~ p',
-    'Verdict of a Rule Set that is not required and the sentence in place of its history',
+    '#verdict, #history > summary',
+    'Verdict of a Rule Set that is not required and its closed histories',
   ],
 ]
