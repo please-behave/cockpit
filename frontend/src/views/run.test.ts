@@ -3,6 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   ApiError,
   type Attestation,
+  attestationPage,
   getAttestation,
   type RegisteredRuleSetVersion,
   type RepositoryPolicy,
@@ -19,11 +20,13 @@ import { repositoryPath, ruleSetPath } from './router'
 
 vi.mock(import('../api/client'), async (original) => ({
   ...(await original()),
+  attestationPage: vi.fn(),
   getAttestation: vi.fn(),
   registeredRuleSetVersions: vi.fn(),
   repositoryPolicy: vi.fn(),
 }))
 
+const runs = vi.mocked(attestationPage)
 const detail = vi.mocked(getAttestation)
 const setVersions = vi.mocked(registeredRuleSetVersions)
 const policy = vi.mocked(repositoryPolicy)
@@ -160,6 +163,7 @@ function serve(
   requirements: RepositoryPolicy | Error = deciding(),
 ) {
   detail.mockResolvedValue(value)
+  runs.mockResolvedValue([])
   setVersions.mockImplementation(async (query) => {
     switch (query.get('id')) {
       case 'baseline':
@@ -601,3 +605,144 @@ test('says nothing about unverified results that are only local rules or unassig
   )
   expect(root.querySelector('.unverified, .advice')).toBeNull()
 })
+
+const earlierId = '00000000-0000-4000-8000-000000000000'
+
+/** The lines under the names of the rules that did not pass. */
+const passLines = (root: ShadowRoot) =>
+  [...root.querySelectorAll<DataTable>('pb-data-table')]
+    .flatMap((table) => [...table.shadowRoot!.querySelectorAll('th .meta')])
+    .map(text)
+
+// @verifies REQ-0010.
+test('says when each rule that did not pass last passed, linked to that run, and whether its version changed since', async () => {
+  const value = run()
+  const earlier = run({
+    id: earlierId,
+    execution_points: ['pre-push'],
+    results: [
+      result('Build', 'PASS', { ...member('build'), version: '0.9' }),
+      result('Lint', 'PASS', member('lint')),
+    ],
+  })
+  const view = new DetailView()
+  serve(value)
+  detail.mockImplementation(async (id) => (id === earlierId ? earlier : value))
+  runs.mockResolvedValue([earlier])
+  view.attestationId = value.id
+  document.body.append(view)
+  const root = view.shadowRoot!
+  await vi.waitFor(() =>
+    expect(passLines(root)).toEqual([
+      'Last passed at pre-push with version 0.9; the version changed since',
+      'Last passed at pre-push with the same version',
+    ]),
+  )
+  const time = root
+    .querySelector('pb-data-table')!
+    .shadowRoot!.querySelector('th .meta pb-relative-time') as HTMLElement & {
+    href: string
+  }
+  expect(time.href).toBe(`/runs/${earlierId}`)
+  expect(runs.mock.calls.map(([options]) => options)).toEqual(
+    ['build', 'lint'].map((id) => ({
+      repository,
+      rule_source: catalog,
+      rule_path: `rules/${id}`,
+      rule_id: id,
+      rule_status: 'PASS',
+      before: runId,
+      limit: 1,
+    })),
+  )
+  // One read of the run shown and one of the earlier run both rules passed in.
+  expect(detail).toHaveBeenCalledTimes(2)
+})
+
+// @verifies REQ-0010.
+test('says that no earlier pass is recorded, and reads nothing for a run that passed', async () => {
+  const root = await mount()
+  await vi.waitFor(() =>
+    expect(passLines(root)).toEqual([
+      'No earlier pass recorded',
+      'No earlier pass recorded',
+    ]),
+  )
+  document.body.replaceChildren()
+  runs.mockClear()
+  await mount(run({ overall: 'PASS', results: [result('a', 'PASS')] }))
+  expect(runs).not.toHaveBeenCalled()
+})
+
+// @verifies REQ-0010.
+test('keeps the results when the last passes cannot be read', async () => {
+  serve(run())
+  runs.mockRejectedValue(new ApiError('ledger_unavailable'))
+  const view = new DetailView()
+  view.attestationId = runId
+  document.body.append(view)
+  const root = view.shadowRoot!
+  await vi.waitFor(() =>
+    expect(root.textContent).toContain(
+      'When the failed rules last passed could not be read.',
+    ),
+  )
+  expect(passLines(root)).toEqual([])
+  expect(root.querySelector('pb-data-table')).not.toBeNull()
+})
+
+// @verifies REQ-0010.
+test('bounds the reads of the last passes and says so', async () => {
+  const root = await mount(
+    run({
+      results: Array.from({ length: 12 }, (_, index) =>
+        result(`r${index}`, 'FAIL', member(`r${index}`)),
+      ),
+    }),
+  )
+  await vi.waitFor(() => expect(passLines(root)).toHaveLength(10))
+  expect(runs).toHaveBeenCalledTimes(10)
+  expect(root.textContent).toContain(
+    'The last pass is shown for 10 of 12 rules that did not pass.',
+  )
+})
+
+// @verifies REQ-0010.
+test.each([
+  ['a check beside AI reviews', {}, 'please run --at check --checks-only'],
+  ['checks only', { results: [result('a', 'FAIL')] }, 'please run --at check'],
+  [
+    'an AI review before a push',
+    {
+      execution_points: ['pre-push'],
+      results: [result('a', 'FAIL', undefined, undefined, 'review')],
+    },
+    'please run --at pre-push',
+  ],
+  [
+    'an AI review in CI, which needs a commit to compare with',
+    { results: [result('a', 'FAIL', undefined, undefined, 'review')] },
+    undefined,
+  ],
+  [
+    'a commit message',
+    { execution_points: ['commit-msg'], results: [result('a', 'FAIL')] },
+    undefined,
+  ],
+  [
+    'several checkpoints',
+    { execution_points: ['pre-push', 'check'], results: [result('a', 'FAIL')] },
+    undefined,
+  ],
+  [
+    'a passed run',
+    { overall: 'PASS', results: [result('a', 'PASS')] },
+    undefined,
+  ],
+] as const)(
+  'gives the exact command to repeat %s',
+  async (_, value, command) => {
+    const root = await mount(run(value as Partial<Attestation>))
+    expect(root.querySelector('#run-locally code')?.textContent).toBe(command)
+  },
+)

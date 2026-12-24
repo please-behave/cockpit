@@ -2,70 +2,76 @@ id: REQ-0010
 name: Run Page
 area: attestations
 description: >-
-  The page of one run lives at /runs/<attestation id> and reads the
-  attestation through CON-0002, the registered versions of its bound Rule
-  Sets through CON-0009 and the requirements of its repository through
-  CON-0020. It answers in this order.
-  Where: the breadcrumb of REQ-0068 reads Repositories, the organization
-  (the repository list scoped to it), the short name (the repository page of
-  REQ-0033), the first seven characters of the commit (the commit page) when
-  the run reported one, and Run as the current page. The title reads "Run of
-  <local date and time> · <checkpoints>", followed by " · <variant>" when the
-  run reported one; every reported text is escaped. No link returns to where
-  the viewer came from.
-  Verdict (REQ-0067): the overall outcome with the numbers of the results,
-  "Failed: 1 of 9 rules failed, 1 could not run.", naming in that order the
-  results that failed, could not run, passed with a warning and did not run;
-  "Passed: all N rules passed." when none of these occurred, "the 1 rule" for a
-  single one, and "the run reported no rule results." without results. A
-  second sentence says whether the run decides a requirement: "It decides
-  <Rule Sets>." when the repository policy names it
-  as its latest_check, listing the Rule Sets with a minimum version by their
-  registered name; "It is the latest CI run, and no policy requires a Rule
-  Set." when it is the latest_check without one;
-  "A local run; it decides no requirement." when every checkpoint is a Git
-  hook (pre-commit, commit-msg, pre-push); "It decides no requirement; the
-  requirements rest on the latest CI run." with a link
-  to that run for another run at the CI checkpoint; "It decides no
-  requirement." otherwise; and "Whether it decides a requirement is unknown:
-  the requirements could not be read." when the policy read fails.
-  The trust line of REQ-0078 follows. Output: one line above the results links
-  the CI log, the address the run read returns as `ci_run_url`, in a new tab.
-  Without that address it links the checks of the commit on GitHub in a new
-  tab for a github.com repository under DEC-0011, otherwise it names the CI
-  job or the developer's terminal, not the cockpit, as the place to read it.
-  When results of bound Rule Sets are unverified, one sentence stands above
-  "Results by Rule Set": "N results are unverified and do not count for a
-  requirement." ("1 result is unverified and does not count for a
-  requirement."),
-  followed by the advice of REQ-0024 for their reasons. Unverified results
-  under Local rules and Unassigned are not counted and alone show no sentence.
-  Results by Rule Set: the bound Rule Sets that did not pass in full come
-  first in one table, each group heading linking the bound version as "Name ·
-  version" with "Not passed in full". A Rule Set passed in full when every
-  member of its registered version has a verified PASS in the run, or, for
-  an unregistered version, when every matched result is a verified PASS.
+  The page of one run lives at /runs/<attestation id> and reads the attestation
+  through CON-0002, the registered versions of its bound Rule Sets through
+  CON-0009 and the requirements of its repository through CON-0020. It answers
+  in this order. Where: the breadcrumb of REQ-0068 reads Repositories, the
+  organization (the repository list scoped to it), the short name (the
+  repository page of REQ-0033), the first seven characters of the commit (the
+  commit page) when the run reported one, and Run as the current page. The
+  title reads "Run of <local date and time> · <checkpoints>", followed by " ·
+  <variant>" when the run reported one; every reported text is escaped. No link
+  returns to where the viewer came from. Verdict (REQ-0067): the overall
+  outcome with the numbers of the results, "Failed: 1 of 9 rules failed, 1
+  could not run.", naming in that order the results that failed, could not run,
+  passed with a warning and did not run; "Passed: all N rules passed." when
+  none of these occurred, "the 1 rule" for a single one, and "the run reported
+  no rule results." without results. A second sentence says whether the run
+  decides a requirement: "It decides <Rule Sets>." when the repository policy
+  names it as its latest_check, listing the Rule Sets with a minimum version by
+  their registered name; "It is the latest CI run, and no policy requires a
+  Rule Set." when it is the latest_check without one; "A local run; it decides
+  no requirement." when every checkpoint is a Git hook (pre-commit, commit-msg,
+  pre-push); "It decides no requirement; the requirements rest on the latest CI
+  run." with a link to that run for another run at the CI checkpoint; "It
+  decides no requirement." otherwise; and "Whether it decides a requirement is
+  unknown: the requirements could not be read." when the policy read fails. The
+  trust line of REQ-0078 follows. Output: one line above the results links the
+  CI log, the address the run read returns as `ci_run_url`, in a new tab.
+  Without that address it links the checks of the commit on GitHub in a new tab
+  for a github.com repository under DEC-0011, otherwise it names the CI job or
+  the developer's terminal, not the cockpit, as the place to read it. Below it,
+  a run at one checkpoint that has a rule that failed or could not run names
+  the command that repeats it, "Run it locally: please run --at check", at
+  pre-commit, pre-push and CI, with "--checks-only" when AI reviews ran beside
+  failed checks. The line is absent where one command cannot say it exactly: at
+  commit-msg, at custom checkpoints and for an AI review at CI, which needs the
+  commit to compare with. When results of bound Rule Sets are unverified, one
+  sentence stands above "Results by Rule Set": "N results are unverified and do
+  not count for a requirement." ("1 result is unverified and does not count for
+  a requirement."), followed by the advice of REQ-0024 for their reasons.
+  Unverified results under Local rules and Unassigned are not counted and alone
+  show no sentence. Results by Rule Set: the bound Rule Sets that did not pass
+  in full come first in one table, each group heading linking the bound version
+  as "Name · version" with "Not passed in full". A Rule Set passed in full when
+  every member of its registered version has a verified PASS in the run, or,
+  for an unregistered version, when every matched result is a verified PASS.
   Each Rule Set that passed in full collapses to one line "Name · version ·
   Passed in full · N rules" that opens its results. Then the sentence "These
   results do not count for a requirement." stands above one table with the
-  groups Local rules and Unassigned. Results match a bound
-  version by source, path, rule ID and version and appear in every matching
-  group in reported order; with bindings, unmatched rules from the
-  attestation repository are Local rules, other unmatched results, and all
-  when bindings are absent or empty, are Unassigned. Each result shows the
-  rule (REQ-0027, with a teaser of its description in a popup), the kind as a
-  badge, "check" or "AI review", the result, and Verified or "Unverified: "
-  with the reason, "not registered" or "files differ"; kind, result and
-  verification carry the explanations of
-  REQ-0016. Viewers sort the results within each group under REQ-0018.
-  Record: a fact strip with the attestation ID, Received with the relative
-  time and the exact local time in a popup, the full commit and the commit
-  linked by the sender's local hook when reported, and the repository
-  reference of REQ-0017.
-  A malformed identifier says so; an unknown run and a run of a repository
-  the viewer cannot see share one state, since the ledger answers both
-  alike: "There is no run with that attestation identifier, or it belongs to
-  a repository you cannot see."
+  groups Local rules and Unassigned. Results match a bound version by source,
+  path, rule ID and version and appear in every matching group in reported
+  order; with bindings, unmatched rules from the attestation repository are
+  Local rules, other unmatched results, and all when bindings are absent or
+  empty, are Unassigned. Each result shows the rule (REQ-0027, with a teaser of
+  its description in a popup), the kind as a badge, "check" or "AI review", the
+  result, and Verified or "Unverified: " with the reason, "not registered" or
+  "files differ"; kind, result and verification carry the explanations of
+  REQ-0016. Viewers sort the results within each group under REQ-0018. Under a
+  rule that failed or could not run stands when it last passed in the
+  repository before this run, at any checkpoint, linked to that run, with the
+  checkpoint when it is another one: "Last passed 3 days ago with version 1.0;
+  the version changed since", "with the same version", or "No earlier pass
+  recorded". It reads CON-0002 filtered by the rule, one run per rule for the
+  first ten rules, and each distinct run found once for its version, apart from
+  the page; with more rules a sentence says how many of them are shown, and a
+  failed read says so and leaves the results. Record: a fact strip with the
+  attestation ID, Received with the relative time and the exact local time in a
+  popup, the full commit and the commit linked by the sender's local hook when
+  reported, and the repository reference of REQ-0017. A malformed identifier
+  says so; an unknown run and a run of a repository the viewer cannot see share
+  one state, since the ledger answers both alike: "There is no run with that
+  attestation identifier, or it belongs to a repository you cannot see."
 rationale: >-
   A developer goes from a failure to the rule, commit and run (P2-W07,
   P2-W12) and sees whether the run counts for a requirement; an auditor sees

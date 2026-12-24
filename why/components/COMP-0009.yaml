@@ -39,6 +39,8 @@ files:
   - frontend/src/views/evidence-page.ts
   - frontend/src/views/history.ts
   - frontend/src/views/run-results.ts
+  - frontend/src/views/last-passes.ts
+  - frontend/src/views/local-command.ts
   - frontend/src/views/trust-line.ts
   - frontend/src/views/unverified-advice.ts
   - frontend/src/views/overview.ts

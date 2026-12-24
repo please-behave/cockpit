@@ -1,4 +1,11 @@
-import { type CSSResult, css, html, nothing, type TemplateResult } from 'lit'
+import {
+  type CSSResult,
+  css,
+  html,
+  nothing,
+  type PropertyValues,
+  type TemplateResult,
+} from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import {
   ApiError,
@@ -23,6 +30,7 @@ import {
   repositoryReference,
   repositoryReferenceStyles,
 } from '../components/repository-reference'
+import { KeyedRead } from '../keyed-read'
 import { versionedMarkup } from '../line-breaks'
 import { reportedCheckpoints } from '../reported-attestation'
 import { scoped } from '../scope'
@@ -35,6 +43,14 @@ import {
   repositoryCrumbs,
 } from './evidence-page'
 import { runPath } from './evidence-address'
+import {
+  lastPassLine,
+  type LastPasses,
+  passLimit,
+  readLastPasses,
+  rulesNotPassed,
+} from './last-passes'
+import { localCommand } from './local-command'
 import { commitPath, ruleSetPath } from './router'
 import { runResultColumns, runResultRow } from './run-results'
 import { trustLine, trustLineStyles } from './trust-line'
@@ -106,7 +122,11 @@ function passedInFull(
   )
 }
 
-function resultGroups({ attestation, sets }: Detail) {
+/** Groups the results by Rule Set; `note` adds a line under the name of a rule. */
+function resultGroups(
+  { attestation, sets }: Detail,
+  note: (result: Result) => TemplateResult | typeof nothing,
+) {
   const byMember = new Map<string, Set<ResultRow[]>>()
   const groups = sets.map(({ binding, registration }) => {
     const rows: ResultRow[] = []
@@ -124,7 +144,9 @@ function resultGroups({ attestation, sets }: Detail) {
       sets.length > 0 && result.rule?.source === attestation.repository
         ? local
         : unassigned
-    const row = runResultRow(result, index)
+    const { cells, ...rest } = runResultRow(result, index)
+    const [name = '', ...others] = cells
+    const row = { ...rest, cells: [html`${name}${note(result)}`, ...others] }
     for (const rows of memberships ?? [fallback]) {
       rows.push(row)
     }
@@ -253,6 +275,21 @@ function decisionSentence({ attestation, sets, policy }: Detail) {
   return html`It decides ${listed}.`
 }
 
+/** The command that repeats a run that did not pass; none where one line cannot say it exactly. */
+function repeatCommand({ execution_points, overall, results }: Attestation) {
+  const [checkpoint, ...others] = execution_points
+  if (overall === 'PASS' || checkpoint === undefined || others.length > 0) {
+    return
+  }
+  const isReview = ({ kind }: Result) => kind === 'review'
+  const notPassed = rulesNotPassed({ results })
+  if (notPassed.length === 0) {
+    return
+  }
+  const beside = results.some(isReview) ? 'beside' : 'none'
+  return localCommand(checkpoint, notPassed.some(isReview) ? 'asked' : beside)
+}
+
 export class DetailView extends CockpitView<Detail> {
   static override properties = {
     attestationId: { attribute: false },
@@ -287,6 +324,8 @@ export class DetailView extends CockpitView<Detail> {
   ]
 
   declare attestationId: string
+  private attestation: Attestation | undefined
+  private readonly passes = new KeyedRead<LastPasses>(this)
 
   protected override async read(signal: AbortSignal): Promise<Detail> {
     const attestation = await getAttestation(this.attestationId, signal)
@@ -333,7 +372,21 @@ export class DetailView extends CockpitView<Detail> {
         },
       ),
     ])
+    this.attestation = attestation
     return { attestation, sets, policy: policy ?? undefined }
+  }
+
+  /** Reads the last passes once the run is read, so that the page does not wait for them. */
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    const { attestation } = this
+    this.passes.follow(
+      attestation && rulesNotPassed(attestation).length > 0
+        ? attestation.id
+        : undefined,
+      (signal) =>
+        attestation ? readLastPasses(attestation, signal) : Promise.reject(),
+    )
   }
 
   protected override heading(detail?: Detail) {
@@ -383,7 +436,12 @@ export class DetailView extends CockpitView<Detail> {
   }
 
   private results(detail: Detail) {
-    const { setGroups, local, unassigned } = resultGroups(detail)
+    const { attestation } = detail
+    const passes = this.passes.state
+    const { setGroups, local, unassigned } = resultGroups(detail, (result) =>
+      lastPassLine(result, attestation, passes),
+    )
+    const notPassed = rulesNotPassed(attestation).length
     const open = setGroups.filter((group) => !group.passedInFull)
     const passed = setGroups.filter((group) => group.passedInFull)
     const outside = [
@@ -392,6 +450,8 @@ export class DetailView extends CockpitView<Detail> {
     ].filter(({ rows }) => rows.length > 0)
     return html`${unverifiedNotice(setGroups)}<section aria-labelledby="results">
       <h2 id="results">Results by Rule Set</h2>
+      ${passes.kind === 'failed' ? html`<p>When the failed rules last passed could not be read.</p>` : nothing}
+      ${notPassed > passLimit ? html`<p>The last pass is shown for ${passLimit} of ${notPassed} rules that did not pass.</p>` : nothing}
       ${
         open.length > 0
           ? html`<pb-data-table label="Rule Sets not passed in full" name="run-results" hide-caption row-header-column="0"
@@ -426,7 +486,9 @@ export class DetailView extends CockpitView<Detail> {
   }
 
   /** Where to read what the rules wrote, which the ledger does not receive. */
-  private output({ repository, commit, ci_run_url }: Attestation) {
+  private output(attestation: Attestation) {
+    const { repository, commit, ci_run_url } = attestation
+    const command = repeatCommand(attestation)
     const checks = commit && commitUrl(repository, commit)
     const external = (href: string, label: string) =>
       html`<a href=${href} target="_blank" rel="noopener noreferrer">${label}<span
@@ -438,7 +500,11 @@ export class DetailView extends CockpitView<Detail> {
     } else if (checks) {
       where = external(`${checks}/checks`, 'checks of the commit on GitHub')
     }
-    return html`<p id="output">Output: ${where}</p>`
+    return html`<p id="output">Output: ${where}</p>${
+      command
+        ? html`<p id="run-locally">Run it locally: <code>${command}</code></p>`
+        : nothing
+    }`
   }
 
   private record(attestation: Attestation) {
