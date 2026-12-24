@@ -214,14 +214,10 @@ export class CockpitAppShell extends LitElement {
 
       .toolbar, main, footer {
         box-sizing: border-box;
-        max-inline-size: var(--content-width-detail);
+        max-inline-size: var(--content-width);
         inline-size: 100%;
         margin-inline: auto;
         padding-inline: var(--space-4);
-      }
-
-      .toolbar, .wide {
-        max-inline-size: var(--content-width-wide);
       }
 
       .toolbar {
@@ -407,19 +403,6 @@ export class CockpitAppShell extends LitElement {
     const refresh = this.refreshState?.view.isConnected
       ? this.refreshState
       : undefined
-    const wide = [
-      'overview',
-      'repositories',
-      'organizations',
-      'history',
-      'releases',
-      'deployments',
-      'rules',
-      'repository',
-      'local-checks',
-      'policies',
-      'rule-set',
-    ].includes(this.currentView)
     return html`
       <a class="skip-link" href="#main-content" @click=${this.skipToMain}>Skip to content</a>
       <header tabindex="-1">
@@ -455,10 +438,10 @@ export class CockpitAppShell extends LitElement {
               ${this.refreshStatus(refresh)}
             </div>`
       }
-      <main id="main-content" class=${wide ? 'wide' : nothing} tabindex="-1">${
+      <main id="main-content" tabindex="-1">${
         this.printed ? html`<p class="printed">${this.printed}</p>` : nothing
       }<slot></slot></main>
-      <footer role="contentinfo" class=${wide ? 'wide' : nothing}>
+      <footer role="contentinfo">
         <a data-route href=${scoped('/glossary')}>Glossary</a>
         <a href=${setupGuideUrl} target="_blank" rel="noopener noreferrer"
           aria-label="Setup guide (opens in a new tab)">Setup guide</a>
