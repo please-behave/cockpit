@@ -46,7 +46,8 @@ export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
  * digits, a status pill with its icon such as "Not recorded", a short identifier such as a commit
  * of seven characters or a version, or a repository reference with the start of its organization,
  * the end of its name and a filter button, a bar whose length can be compared, with its number, or a
- * count with its share bar.
+ * count with its share bar, a run as its verdict, commit and age,
+ * or the state of a repository with a filter button.
  */
 export type ColumnContent =
   | 'date'
@@ -57,6 +58,8 @@ export type ColumnContent =
   | 'repository'
   | 'bar'
   | 'share'
+  | 'run'
+  | 'state'
 
 const contentMinimumWidths: Record<ColumnContent, number> = {
   date: 160,
@@ -67,6 +70,8 @@ const contentMinimumWidths: Record<ColumnContent, number> = {
   repository: 176,
   bar: 160,
   share: 120,
+  run: 264,
+  state: 144,
 }
 
 /** About nine characters of text plus the cell padding, so a cut value still reads as a word. */

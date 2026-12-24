@@ -19,7 +19,9 @@ description: >-
   not-synced, "The repository list is out of date", when the state is
   unknown; Not checked with the reason unchecked, "Latest commit not checked
   for " and the waiting time of the head, when the state is overdue and
-  monitoring is not lenient; and In order otherwise, without a reason, also
+  monitoring is not lenient, then "(at least 3 newer commits)" from
+  observed_heads_since_evidence when it is more than the latest commit, a
+  lower bound because the ledger samples the heads; and In order otherwise, without a reason, also
   when the state is overdue and monitoring is lenient: Lenient is a
   monitoring mode that never makes a state of its own, and only Ignored is
   Exempt (DEC-0034).

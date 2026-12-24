@@ -40,8 +40,16 @@ import { counted } from '../line-breaks'
 import { shortName } from '../components/pb-short-name'
 import '../components/pb-status-pill'
 import { repositoryReference } from '../components/repository-reference'
-import { compareText, waiverExpiryHint, waiverNote } from '../repository-health'
 import {
+  compareText,
+  hasWaiver,
+  waitingNote,
+  waiverExpiryHint,
+  waiverList,
+  waiverNote,
+} from '../repository-health'
+import {
+  compareSince,
   reasonLabels,
   reasonStates,
   repositoryState,
@@ -49,6 +57,7 @@ import {
   repositoryStates,
   stateCounts,
   stateRank,
+  unmetSentence,
   type RepositoryState,
   type StateReason,
 } from '../repository-state'
@@ -67,7 +76,7 @@ import { CockpitView } from './cockpit-view'
 import { reportDateText } from './report-format'
 import { outcomeLabels, policyLabel } from './policy-source'
 import { localChecksPath, parseAssignment, routePatterns } from './router'
-import { releasePath } from './evidence-address'
+import { releasePath, runPath } from './evidence-address'
 import { ScopeClasses } from './scope-classes'
 import { nothingRequired, parseSetKey, unmetSetKeys } from '../unmet-sets'
 import { soleOwnerPoliciesLink } from './policy-link'
@@ -83,15 +92,21 @@ interface RepositoryRow extends DataTableRow {
   ready: 'yes' | 'no' | undefined
   /** "none" while no policy requires anything of the repository. */
   required: 'none' | ''
+  /** "yes" while a waiver is in force for the repository. */
+  waived: 'yes' | ''
   /** The required Rule Sets the repository does not meet, waived ones left out. */
   unmet: readonly string[]
   /** The reason cell while the list is filtered to a date of a next change. */
   upcoming: string | TemplateResult
+  /** The reason cell while the list is filtered to repositories with a waiver. */
+  waivers: string | TemplateResult
   monitoring: RepositoryOverviewEntry['monitoring']
   organization: string
   archived: boolean
   mine: boolean
   stateRank: number
+  /** Since when the state holds, where the overview carries it. */
+  since: string | undefined
   evidenceAt: number
   releasedAt: number
   deployedAt: number
@@ -103,9 +118,13 @@ function compareNames(left: RepositoryRow, right: RepositoryRow) {
   return compareText(left.name, right.name) || compareText(left.key, right.key)
 }
 
-/** The rank of the state, then the name: the default order of the list. */
+/** The rank of the state, then the longest in it first, then the name: the default order of the list. */
 function compareStates(left: RepositoryRow, right: RepositoryRow) {
-  return left.stateRank - right.stateRank || compareNames(left, right)
+  return (
+    left.stateRank - right.stateRank ||
+    compareSince(left.since, right.since) ||
+    compareNames(left, right)
+  )
 }
 
 /** The newest release first, then the name: the default order of the delivery view. */
@@ -123,7 +142,7 @@ const listViews = [
 const nameColumn: DataTableColumn<RepositoryRow> = {
   key: 'name',
   label: 'Repository',
-  share: 24,
+  share: 22,
   holds: 'repository',
   compare: compareNames,
 }
@@ -131,7 +150,8 @@ const nameColumn: DataTableColumn<RepositoryRow> = {
 const stateColumn: DataTableColumn<RepositoryRow> = {
   key: 'state',
   label: 'State',
-  share: 16,
+  share: 13,
+  holds: 'state',
   compare: compareStates,
   filterKey: 's',
 }
@@ -147,7 +167,7 @@ const views = {
       {
         key: 'reason',
         label: 'Reason',
-        share: 30,
+        share: 35,
         holds: 'date',
         overflow: 'wrap',
         compare: (a, b) =>
@@ -157,13 +177,14 @@ const views = {
       {
         key: 'check',
         label: 'Latest CI run',
-        share: 16,
+        share: 19,
+        holds: 'run',
         compare: (a, b) => a.evidenceAt - b.evidenceAt,
       },
       {
         key: 'monitoring',
         label: 'Monitoring',
-        share: 14,
+        share: 11,
         compare: (a, b) =>
           compareText(a.monitoring, b.monitoring) || compareNames(a, b),
         filterKey: 'mon',
@@ -287,6 +308,7 @@ const filterFields: FilterField[] = [
   },
   { key: 'unmet', label: setName },
   { key: 'required', fixed: ['none'], max: 1, label: () => 'Nothing' },
+  { key: 'waived', fixed: ['yes'], max: 1, label: () => 'Yes' },
   {
     key: 'assignment',
     max: 1,
@@ -333,6 +355,7 @@ function filterRows(rows: RepositoryRow[], search: string) {
   const ready = filterValues(chips, 'ready')
   const unmet = filterValues(chips, 'unmet')
   const required = filterValues(chips, 'required')
+  const waived = filterValues(chips, 'waived')
   const terms = searchTerms(query)
   return rows.filter(
     (row) =>
@@ -343,6 +366,7 @@ function filterRows(rows: RepositoryRow[], search: string) {
       matchesFilter(due, row.due ?? '') &&
       matchesFilter(ready, row.ready ?? '') &&
       matchesFilter(required, row.required) &&
+      matchesFilter(waived, row.waived) &&
       (unmet.length === 0 || row.unmet.some((set) => unmet.includes(set))) &&
       terms.every((term) => row.key.toLowerCase().includes(term)),
   )
@@ -355,6 +379,7 @@ const presets: readonly {
   reason?: StateReason
   archived?: true
   required?: 'none'
+  waived?: 'yes'
 }[] = [
   { label: 'All' },
   { label: 'To fix', s: 'to-fix' },
@@ -362,6 +387,7 @@ const presets: readonly {
   { label: 'Never set up', s: 'not-checked', reason: 'never' },
   { label: 'Nothing required', required: 'none' },
   { label: 'In order', s: 'in-order' },
+  { label: 'Waived', waived: 'yes' },
   { label: 'Exempt', s: 'exempt' },
   { label: 'Archived', archived: true },
 ]
@@ -374,6 +400,10 @@ function presetSearch(search: string, preset: PresetChoice) {
   params.delete('reason')
   params.delete('archived')
   params.delete('required')
+  params.delete('waived')
+  if (preset.waived) {
+    params.set('waived', preset.waived)
+  }
   if (preset.required) {
     params.set('required', preset.required)
   }
@@ -397,18 +427,22 @@ function isCurrentPreset(search: string, preset: PresetChoice) {
     values('s') === (preset.s ?? '') &&
     values('reason') === (preset.reason ?? '') &&
     archived === (preset.archived ? 'true' : 'false') &&
-    values('required') === (preset.required ?? '')
+    values('required') === (preset.required ?? '') &&
+    values('waived') === (preset.waived ?? '')
   )
 }
 
 function presetItems(rows: readonly RepositoryRow[], search: string): Preset[] {
   const counts = stateCounts(rows.map(({ entry }) => entry))
-  const count = ({ s, reason, archived, required }: PresetChoice) => {
+  const count = ({ s, reason, archived, required, waived }: PresetChoice) => {
     if (archived) {
       return rows.filter((row) => row.archived).length
     }
     if (required !== undefined) {
       return rows.filter((row) => row.required === required).length
+    }
+    if (waived !== undefined) {
+      return rows.filter((row) => row.waived === waived).length
     }
     if (reason !== undefined) {
       return rows.filter((row) => row.reason === reason).length
@@ -433,19 +467,27 @@ function onlyArchived(search: string) {
   return values.length === 1 && values[0] === 'true'
 }
 
+/** The reason of a state; for requirements it names every one that is not met. */
+function reasonSentence(
+  entry: RepositoryOverviewEntry,
+  state: ReturnType<typeof repositoryState>,
+) {
+  return state?.reason === 'requirement'
+    ? unmetSentence(entry)
+    : (state?.sentence ?? '')
+}
+
 /** The reason of a state with since when it holds, where the overview carries it. */
-function reasonMarkup(state: ReturnType<typeof repositoryState>) {
-  if (!state?.sentence) {
-    return ''
-  }
-  return state.since
-    ? html`${state.sentence}<span class="muted"> · since <pb-relative-time .value=${state.since}></pb-relative-time></span>`
-    : state.sentence
+function reasonMarkup(sentence: string, since: string | undefined) {
+  return since
+    ? html`${sentence}<span class="muted"> · since <pb-relative-time .value=${since}></pb-relative-time></span>`
+    : sentence
 }
 
 /**
- * The reason cell of a row: the reason of its state, or, for an In order row, what a waiver excuses
- * in muted text, as a hint in the allowed color when the waiver ends within 30 days and the repository is not ready.
+ * The reason cell of a row: the reason of its state, or, for an In order row, since when its latest commit
+ * waits for a CI run and what a waiver excuses, in muted text, the waiver as a hint in the allowed color when
+ * it ends within 30 days and the repository is not ready.
  */
 function reasonCell(
   entry: RepositoryOverviewEntry,
@@ -453,14 +495,21 @@ function reasonCell(
   now: Date,
 ) {
   if (state?.state !== 'in-order') {
-    return reasonMarkup(state)
+    return reasonMarkup(reasonSentence(entry, state), state?.since)
   }
   const hint = waiverExpiryHint(entry, now)
-  if (hint) {
-    return html`<span class="hint">${hint}</span>`
-  }
-  const note = waiverNote(entry)
-  return note ? html`<span class="muted">${note}</span>` : ''
+  const waiver = hint ?? waiverNote(entry)
+  const waiting = waitingNote(entry)
+  return html`${waiver ? html`<div class=${hint ? 'hint' : 'muted'}>${waiver}</div>` : nothing}${
+    waiting ? html`<div class="muted">${waiting}</div>` : nothing
+  }`
+}
+
+/** The verdict of the latest CI run, its commit as the link to the run, then its age. */
+function checkCell(check: RepositoryOverviewEntry['latest_check']) {
+  return check
+    ? html`<pb-status-pill .status=${check.overall}></pb-status-pill> <a data-route aria-label=${`CI run of ${check.commit.slice(0, 7)}`} href=${scoped(runPath(check.id))}><code>${check.commit.slice(0, 7)}</code></a> <span class="muted">· <pb-relative-time .value=${check.received_at}></pb-relative-time></span>`
+    : noneYet
 }
 
 function receiptTime(fact: { received_at: string } | null) {
@@ -507,14 +556,16 @@ function repositoryRow(
     name: shortName(repository),
     state: state?.state,
     reason: state?.reason,
-    sentence: state?.sentence ?? '',
+    sentence: reasonSentence(entry, state),
     due: change?.date,
     ready: change && (change.ready ? 'yes' : 'no'),
     required: nothingRequired(entry) ? 'none' : '',
+    waived: hasWaiver(entry) ? 'yes' : '',
     unmet: unmetSetKeys(entry),
     upcoming: change
       ? html`${changeKind({ requirementStarts: !change.waiverEnds, waiverEnds: change.waiverEnds })} ${dateMarkup(change.date)}${changeOutcome(change)}`
       : '',
+    waivers: hasWaiver(entry) ? waiverList(entry, now) : '',
     monitoring: entry.monitoring,
     organization: organizationOf(entry),
     archived: entry.archived,
@@ -541,9 +592,8 @@ function repositoryRow(
           }),
     },
     stateRank: state ? stateRank(state.state) : repositoryStates.length,
-    evidenceAt: receiptTime(
-      entry.last_evidence_at ? { received_at: entry.last_evidence_at } : null,
-    ),
+    since: state?.since,
+    evidenceAt: receiptTime(entry.latest_check),
     releasedAt: receiptTime(release),
     deployedAt: receiptTime(deployment),
     cells: [],
@@ -552,9 +602,7 @@ function repositoryRow(
         reference,
         stateCell,
         reasonCell(entry, state, now),
-        entry.last_evidence_at
-          ? html`<pb-relative-time .value=${entry.last_evidence_at}></pb-relative-time>`
-          : noneYet,
+        checkCell(entry.latest_check),
         entry.monitoring === 'full' ? '' : monitoringLabels[entry.monitoring],
       ],
       delivery: [
@@ -587,12 +635,38 @@ interface RepositoryList {
 /** The position of the Reason column in the State view. */
 const reasonColumn = 2
 
-/** The cells of a row in a view; filtered to a date of a next change, the reason states that change. */
-function cellsOf(row: RepositoryRow, view: ListView, upcoming: boolean) {
+/** What the filter asks about: the next change on a date, or the waivers. */
+function askedReason(search: string) {
+  const params = new URLSearchParams(search)
+  if (params.has('due')) {
+    return 'upcoming'
+  }
+  return params.has('waived') ? 'waivers' : undefined
+}
+
+/** The cells of a row in a view; the reason states what the filter asks about. */
+function cellsOf(
+  row: RepositoryRow,
+  view: ListView,
+  asked: ReturnType<typeof askedReason>,
+) {
   const cells = row.views[view]
-  return upcoming && view === 'state'
-    ? cells.map((cell, index) => (index === reasonColumn ? row.upcoming : cell))
+  return asked && view === 'state'
+    ? cells.map((cell, index) => (index === reasonColumn ? row[asked] : cell))
     : cells
+}
+
+/** The row named with its organization, which tells apart what several organizations call the same. */
+function withOwner(row: RepositoryRow): RepositoryRow {
+  const reference = repositoryReference(row.key)
+  return {
+    ...row,
+    name: `${row.organization}/${row.name}`,
+    views: {
+      state: row.views.state.with(0, reference),
+      delivery: row.views.delivery.with(0, reference),
+    },
+  }
 }
 
 function rowInScope(row: RepositoryRow, scope: Scope) {
@@ -742,9 +816,9 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
       return html`<pb-empty-state heading="No matching repositories"
         message="Try changing the filters."></pb-empty-state>`
     }
-    const upcoming = new URLSearchParams(search).has('due')
+    const asked = askedReason(search)
     const rows = matching
-      .map((row) => ({ ...row, cells: cellsOf(row, view, upcoming) }))
+      .map((row) => ({ ...row, cells: cellsOf(row, view, asked) }))
       .sort(compare)
     return html`<pb-data-table label="Repositories" hide-caption addressed-order
       name=${table} .columns=${columns} .rows=${rows} .order=${addressedOrder(search, view)}
@@ -813,7 +887,10 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     organizations: readonly string[],
   ) {
     const search = this.search ?? ''
-    const inScopeRows = rows.filter((row) => rowInScope(row, scope))
+    const scopedRows = rows.filter((row) => rowInScope(row, scope))
+    const several =
+      new Set(scopedRows.map(({ organization }) => organization)).size > 1
+    const inScopeRows = several ? scopedRows.map(withOwner) : scopedRows
     const matching = filterRows(inScopeRows, search)
     const table = this.table(scope, organizations, inScopeRows.length, matching)
     return html`

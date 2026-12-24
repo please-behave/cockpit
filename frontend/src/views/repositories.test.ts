@@ -6,7 +6,11 @@ import {
   respond,
   reviewTargets,
 } from '../../../tools/preview/fixtures.mjs'
-import type { PolicySummary, RepositoryOverview } from '../api/client'
+import type {
+  PolicySummary,
+  RepositoryOverview,
+  RepositoryOverviewEntry,
+} from '../api/client'
 import type { DataTable } from '../components/pb-data-table'
 import type { CalendarDate } from '../components/pb-date'
 import type { FilterChange } from '../components/filter-state'
@@ -21,15 +25,18 @@ import {
   repositoryStateLabels,
   repositoryStates,
   stateCounts,
+  unmetSentence,
 } from '../repository-state'
 import { classValue, withoutScope } from '../scope'
+import { now } from '../../../tools/preview/clock.mjs'
 import { comingUp } from '../coming-up'
+import { hasWaiver } from '../repository-health'
 import { nothingRequired } from '../unmet-sets'
 import { unmetItems } from './overview-unmet'
 import { RepositoriesView } from './repositories'
 import type { ScopeSwitch } from '../components/pb-scope-switch'
 import { replacedListParameters, repositoryPath, Router } from './router'
-import { releasePath } from './evidence-address'
+import { releasePath, runPath } from './evidence-address'
 import { fullDateIn } from '../../../tools/preview/fixture-days.mjs'
 
 afterEach(() => {
@@ -43,8 +50,18 @@ const fullOverview = () =>
     .body as RepositoryOverview
 
 /** Mounts the list with the given query and follows the address changes the list asks for. */
-async function mounted(search = '') {
-  const overview = fullOverview()
+async function mounted(
+  search = '',
+  changes: Record<string, Partial<RepositoryOverviewEntry>> = {},
+) {
+  const full = fullOverview()
+  const overview = {
+    ...full,
+    repositories: full.repositories.map((entry) => ({
+      ...entry,
+      ...changes[entry.repository],
+    })),
+  }
   const fetch = vi.fn(async (target: string) =>
     Response.json(
       target.startsWith('/v1/policy-bindings/summary')
@@ -55,10 +72,10 @@ async function mounted(search = '') {
   vi.stubGlobal('fetch', fetch)
   const view = new RepositoriesView()
   view.search = search
-  const changes: FilterChange[] = []
+  const requested: FilterChange[] = []
   view.addEventListener('filter-change', (event) => {
     const change = (event as CustomEvent<FilterChange>).detail
-    changes.push(change)
+    requested.push(change)
     view.search = change.search
   })
   document.body.append(view)
@@ -93,7 +110,7 @@ async function mounted(search = '') {
     names,
     headers,
     entryOf,
-    changes,
+    changes: requested,
     overview,
   }
 }
@@ -102,7 +119,7 @@ const text = (element: Element) =>
   element.textContent!.replace(/\s+/gu, ' ').trim()
 
 // @verifies REQ-0039, REQ-0065.
-test('shows the state view by state, then name, with reason, latest CI run and monitoring', async () => {
+test('shows the state view by state, the longest first, then name, with reason, latest CI run and monitoring', async () => {
   const { fetch, table, rows, headers, entryOf, overview } = await mounted()
   expect(fetch).toHaveBeenCalledExactlyOnceWith(
     '/v1/repositories/overview?include_archived=true',
@@ -130,10 +147,22 @@ test('shows the state view by state, then name, with reason, latest CI run and m
   })
   expect(ranks).toEqual(ranks.toSorted((a, b) => a - b))
   for (const state of repositoryStates) {
-    const named = rows()
-      .filter((row) => repositoryState(entryOf(row))!.state === state)
-      .map((row) => row.querySelector('th a')!.textContent!)
-    expect(named).toEqual(named.toSorted((a, b) => a.localeCompare(b)))
+    const inState = rows()
+      .map(entryOf)
+      .filter((entry) => repositoryState(entry)!.state === state)
+      .map((entry) => ({
+        name: entry.repository.slice(entry.repository.indexOf('/') + 1),
+        since: repositoryState(entry)!.since,
+      }))
+    const since = inState.flatMap((entry) => entry.since ?? [])
+    expect(since).toEqual(
+      since.toSorted((a, b) => Date.parse(a) - Date.parse(b)),
+    )
+    expect(inState.slice(0, since.length).every((entry) => entry.since)).toBe(
+      true,
+    )
+    const undated = inState.slice(since.length).map(({ name }) => name)
+    expect(undated).toEqual(undated.toSorted((a, b) => a.localeCompare(b)))
   }
   for (const row of rows()) {
     const entry = entryOf(row)
@@ -145,19 +174,40 @@ test('shows the state view by state, then name, with reason, latest CI run and m
       repositoryStateLabels[state.state],
     )
     const reason = text(row.cells[2]!).replaceAll('\u00a0', ' ')
-    expect(
-      reason.startsWith(state.sentence?.replaceAll('\u00a0', ' ') ?? ''),
-    ).toBe(true)
+    const sentence =
+      state.reason === 'requirement' ? unmetSentence(entry) : state.sentence
+    expect(reason.startsWith(sentence?.replaceAll('\u00a0', ' ') ?? '')).toBe(
+      true,
+    )
     expect(Boolean(state.sentence)).toBe(state.state !== 'in-order')
     expect(
       row.cells[2]!.querySelector<RelativeTime>('pb-relative-time')?.value,
-    ).toBe(state.since)
-    const check = row.cells[3]!
+    ).toBe(
+      state.state === 'in-order'
+        ? (entry.pending_since ?? undefined)
+        : state.since,
+    )
+    const cell = row.cells[3]!
+    const check = entry.latest_check
     expect(
-      entry.last_evidence_at
-        ? check.querySelector<RelativeTime>('pb-relative-time')?.value
-        : text(check),
-    ).toBe(entry.last_evidence_at ?? 'none yet')
+      check
+        ? [
+            cell.querySelector('a')!.getAttribute('href'),
+            text(cell.querySelector('code')!),
+            cell.querySelector<StatusPill>('pb-status-pill')!.status,
+            cell.querySelector<RelativeTime>('pb-relative-time')!.value,
+          ]
+        : text(cell),
+    ).toEqual(
+      check
+        ? [
+            runPath(check.id),
+            check.commit.slice(0, 7),
+            check.overall,
+            check.received_at,
+          ]
+        : 'none yet',
+    )
     expect(text(row.cells[4]!)).toBe(
       { full: '', lenient: 'Lenient', ignored: 'Ignored' }[entry.monitoring],
     )
@@ -206,8 +256,10 @@ test('lists a lenient repository with an unchecked head as In order and Exempt o
 })
 
 /** The reason cell of a repository, with its calendar dates written out. */
-async function reasonOf(name: string) {
-  const { rows } = await mounted()
+async function reasonOf(name: string, search = '', change = {}) {
+  const { rows } = await mounted(search, {
+    [`github.com/acme/${name}`]: change,
+  })
   const row = rows().find(
     (candidate) =>
       candidate.querySelector('th a')!.getAttribute('aria-label') ===
@@ -253,6 +305,71 @@ test('keeps a waiver that ends soon for a ready repository muted', async () => {
   expect(hint).toBe(false)
   expect(muted).toBe(true)
   expect(reason).toBe(`Waived: security until ${plainDate(15)}`)
+})
+
+// @verifies REQ-0039.
+test('says since when the latest commit of an In order row waits for a CI run', async () => {
+  const { muted, text: reason, cell } = await reasonOf('pending')
+  expect(muted).toBe(true)
+  expect(reason).toBe('Latest commit waits for a CI run · since')
+  expect(cell.querySelector<RelativeTime>('pb-relative-time')!.value).toBe(
+    fullOverview().repositories.find(({ repository }) =>
+      repository.endsWith('acme/pending'),
+    )!.pending_since,
+  )
+})
+
+const waiver = (id: string, days: number) => ({
+  set: { source: 's', path: `sets/${id}`, id },
+  outcome: 'waived' as const,
+  reason: `Reason of ${id}`,
+  expires: new Date(now + days * 86_400_000).toISOString().slice(0, 10),
+})
+
+// @verifies REQ-0039.
+test('lists under Waived every waiver with its end and reason, also of a repository to fix', async () => {
+  const outdated = {
+    set: { source: 's', path: 'sets/release', id: 'release' },
+    outcome: 'outdated' as const,
+  }
+  const [later, soon] = [waiver('privacy', 60), waiver('security', 20)]
+  const { text: reason, hint } = await reasonOf(
+    'policy-outdated',
+    '?waived=yes',
+    {
+      policy: { outcome: 'outdated', reasons: [outdated, later, soon] },
+      policy_next: {
+        date: soon.expires,
+        outcome: 'outdated',
+        reasons: [outdated, { set: soon.set, outcome: 'missing' }, later],
+      },
+    },
+  )
+  expect(reason).toBe(
+    `security until ${plainDate(20)}: Reason of security. Not ready: not adopted.privacy until ${plainDate(60)}: Reason of privacy.`,
+  )
+  expect(hint).toBe(true)
+})
+
+// @verifies REQ-0039.
+test('says under Waived when a repository is ready for the end, and marks an end beyond 30 days with no hint', async () => {
+  const ready = await reasonOf('policy-waiver-ready', '?waived=yes')
+  expect(ready.text).toMatch(/ Ready\.$/u)
+  const later = await reasonOf('policy-waived', '?waived=yes')
+  expect(later.text).toContain('Not ready: version too old.')
+  expect(later.hint).toBe(false)
+})
+
+// @verifies REQ-0039.
+test('names the organization of a repository only while the scope holds several', async () => {
+  const several = await mounted()
+  const owners = () =>
+    several.rows().map((row) => row.querySelector('.repository-owner'))
+  expect(owners().every(Boolean)).toBe(true)
+  window.history.replaceState(null, '', '/repositories?org=acme')
+  several.view.requestUpdate()
+  await several.settled()
+  expect(owners().some(Boolean)).toBe(false)
 })
 
 // @verifies REQ-0039.
@@ -332,7 +449,10 @@ test('takes the order from the address and writes a chosen order in place', asyn
   expect(new URLSearchParams(view.search).get('sort')).toBe('name')
   expect(new URLSearchParams(view.search).get('dir')).toBe('asc')
   expect(changes.at(-1)?.history).toBe('replace')
-  const names = rows().map((row) => row.querySelector('th a')!.textContent!)
+  const names = rows().map((row) => {
+    const name = row.querySelector('th a')!.getAttribute('aria-label')!
+    return name.slice(name.indexOf('/') + 1)
+  })
   expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b)))
 })
 
@@ -419,7 +539,7 @@ test('lists exactly the archived repositories under the archived preset and coun
   for (const row of view
     .shadowRoot!.querySelector<DataTable>('pb-data-table')!
     .shadowRoot!.querySelectorAll('tbody tr')) {
-    expect(row.querySelector('pb-status-pill')).toBeNull()
+    expect(row.querySelector('td:first-of-type pb-status-pill')).toBeNull()
   }
 })
 
@@ -644,6 +764,7 @@ test.each(['', '?preview=dashboard-clear', '?org=acme'])(
       ],
       ['Nothing required', unarchived.filter(nothingRequired).length],
       ['In order', counts['in-order']],
+      ['Waived', unarchived.filter(hasWaiver).length],
       ['Exempt', counts.exempt],
       ['Archived', inScope.filter(({ archived }) => archived).length],
     ])

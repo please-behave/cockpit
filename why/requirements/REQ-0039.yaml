@@ -13,10 +13,16 @@ description: >-
   Delivery view shows Repository, Latest release, Latest deployment and
   State. Each view is a table of its own name, so it keeps its own column
   widths under REQ-0018. Repository links the shortened name under REQ-0017
-  to the repository page under REQ-0033; a long name is cut in the middle so
+  to the repository page under REQ-0033, with its organization before it, also
+  for the order, while the scope holds more than one organization; a long name is cut in the middle so
   that its end stays visible. State shows the state of REQ-0065. Reason wraps
   and shows its reason sentence and, where the state carries one, "since"
-  with the relative time. An In order row whose policy summary holds a waived
+  with the relative time; for unmet requirements it names every Rule Set
+  that is not met, those with the same outcome together, as in "security,
+  licensing: version too old; release: not passed in full". An In order row
+  whose latest commit has no CI run yet (pending_since of CON-0014), also under
+  Lenient, says in muted text "Latest commit waits for a CI run" and "since"
+  with the relative time, after what follows about its waivers. An In order row whose policy summary holds a waived
   Rule Set (policy.reasons with the outcome waived and its expires, CON-0014)
   shows a muted reason in the form "Waived: security until 9 January 2027",
   the date in the display form of calendar dates; with several waivers it
@@ -27,9 +33,10 @@ description: >-
   more", in the color status-allowed, its text carrying the meaning; the
   outcome uses the words of the state reasons (not adopted, version too old,
   not passed in full). A hint is no finding and changes no state (DEC-0034).
-  Latest CI run shows the relative time at
-  which the ledger received the repository's newest attestation at check
-  across all commits, with the exact local time in an accessible popup.
+  Latest CI run shows the verdict and the short commit of the repository's
+  newest attestation at check across all commits (latest_check of CON-0014), the
+  commit as the link to that run, then the relative time at which the ledger received it,
+  with the exact local time in an accessible popup.
   Monitoring names the mode where it is not Full and stays empty for Full.
   Latest release shows the reported version, linked to that release, and
   Latest deployment its target name with the owner and full name in a
@@ -43,12 +50,13 @@ description: >-
   asc or desc, ascending when absent. Activating a header writes both and
   replaces the history entry instead of adding one. Without an order, an
   unknown key or an unknown direction the view keeps its default: the rank
-  of the state of REQ-0065, then the displayed name with the canonical name
+  of the state of REQ-0065, then the longest in that state first, an unknown
+  since last, then the displayed name with the canonical name
   breaking ties, in the State view, and the newest release first, then the
   name, in the Delivery view. The view requests the overview with archived
   repositories included. Above the filter bar a row of presets answers the
   frequent questions, each a link with its count: All, To fix, Not checked,
-  Never set up (Not checked for the reason never), In order, Exempt and
+  Never set up (Not checked for the reason never), In order, Waived, Exempt and
   Archived. A count covers the repositories of the scope of REQ-0062,
   independent of the other filters. All and the state presets count no
   archived repository, so To fix, Not checked, In order and Exempt add up to
@@ -90,7 +98,14 @@ description: >-
   the states and not part of their sum. While it is set one line above the
   table says "No policy requires anything of these repositories, now or on an
   announced date.", with a link to the policies page when the scope is one
-  organization (P1-W07). The unmet filter, with the identity of a Rule Set, keeps the repositories
+  organization (P1-W07). The waived filter with the value yes keeps the repositories that are
+  not archived and have a waiver in force, whatever their state; the preset
+  Waived sets it, overlapping the states and not part of their sum. While it is
+  set, the Reason column lists every waiver of the row, the one that ends first
+  leading: "security until 9 January 2027: ", the reason of the waiver and,
+  where the policy_next of the repository is that end, "Ready." or "Not ready: "
+  with the outcome in the words of the state reasons, in the color
+  status-allowed through the 30th day before the end. The unmet filter, with the identity of a Rule Set, keeps the repositories
   that do not meet it today, a waived one left out, and combines with the other
   filters; Most often not met of REQ-0019 links it (P1-W05). The due filter names the date of a repository's
   next policy change (policy_next of CON-0014) and the ready filter, Ready
