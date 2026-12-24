@@ -18,9 +18,9 @@ import {
 } from '../components/filter-state'
 import '../components/pb-filter-bar'
 import '../components/pb-presets'
+import '../components/pb-relative-time'
 import '../components/pb-share-bar'
 import { outcomeLabel } from '../components/pb-status-pill'
-import '../components/pb-time'
 import '../components/pb-widget'
 import { isPlainClick } from '../components/plain-click'
 import { repositoryReference } from '../components/repository-reference'
@@ -160,7 +160,7 @@ const row = (entry: RuleUsageEntry): Row => ({
       entry.status,
     ),
     verificationCell(entry),
-    html`<pb-time .href=${runPath(entry.attestation)} .value=${entry.received_at}></pb-time>`,
+    html`<pb-relative-time .href=${runPath(entry.attestation)} .value=${entry.received_at}></pb-relative-time>`,
   ],
 })
 
