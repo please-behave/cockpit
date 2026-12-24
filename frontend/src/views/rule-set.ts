@@ -1,4 +1,11 @@
-import { css, html, nothing, type CSSResult, type PropertyValues } from 'lit'
+import {
+  css,
+  html,
+  nothing,
+  type CSSResult,
+  type PropertyValues,
+  type TemplateResult,
+} from 'lit'
 import {
   ApiError,
   readRegistryPages,
@@ -41,12 +48,14 @@ import { KeyedRead, type ReadState } from '../keyed-read'
 import { OpenLists } from '../open-lists'
 import { defaultPeriod, type PeriodDays, periodOf } from '../period'
 import { compareVersions, newestVersion } from '../version-order'
+import { orderedAddress } from './list-order'
 import { CockpitView } from './cockpit-view'
 import { knowledgeDocument, knowledgeStyles } from './knowledge'
 import { changesBlock } from './rule-set-changes'
 import { ownersInScope, readClasses } from './overview-blocks'
 import {
   isRequired,
+  type LagOutcome,
   type Lagging,
   notAdopted,
   readLagging,
@@ -59,12 +68,16 @@ import {
   versionStance,
 } from './rule-set-requirement'
 import {
+  chooseRepositories,
+  closedRepositories,
   failedCell,
   holdingBackNow,
   lagPresets,
   type MemberRow,
   metOverTimeBlock,
-  orderedAddress,
+  narrowsRepositories,
+  repositoriesAddress,
+  type RepositoryRow,
   repositoryColumns,
   repositoryFilters,
   repositoryOrder,
@@ -266,10 +279,21 @@ function holdingCell(holding: Holding | undefined) {
     : 'None'
 }
 
+/** How the numbers and words of another block lead to the repositories behind them. */
+interface RepositoryList {
+  link: (
+    filters: Record<string, string>,
+    text: string | number,
+  ) => TemplateResult
+  /** How many repositories of the list lag in this way with the version. */
+  lagging: (version: string, outcome: LagOutcome) => number
+}
+
 function adoptionRows(
   detail: RuleSetDetail,
   selected: RegisteredRuleSetVersion,
   requirements: ReadState<SetRequirement[]>,
+  list: RepositoryList,
 ): AdoptionRow[] {
   const registered = new Map(
     detail.versions.map((version) => [version.version, version]),
@@ -286,6 +310,7 @@ function adoptionRows(
       )
       const meeting = bindings.filter((binding) => binding.complete).length
       const holding = holdingBack(bindings)
+      const stance = versionStance(version, requirements)
       const known = registered.get(version)
       const label = wrappingVersionedMarkup(
         known?.name || known?.id || newest?.name || newest?.id || '',
@@ -307,9 +332,11 @@ function adoptionRows(
               ? html` <pb-badge>Selected</pb-badge>`
               : nothing
           }`,
-          `${bindings.length} · ${shareOf(bindings.length, total)}`,
+          html`${list.link({ bound: version }, bindings.length)} · ${shareOf(bindings.length, total)}`,
           String(meeting),
-          versionStance(version, requirements),
+          list.lagging(version, 'outdated') > 0
+            ? list.link({ bound: version, lags: 'outdated' }, stance)
+            : stance,
           holdingCell(holding),
         ],
       }
@@ -322,7 +349,11 @@ function adoptionRows(
       meeting: 0,
       cells: [
         'None',
-        `${none} · ${shareOf(none, total)}`,
+        html`${
+          list.lagging('', 'missing') === none
+            ? list.link({ lags: 'missing' }, none)
+            : none
+        } · ${shareOf(none, total)}`,
         'Not used',
         'Not adopted',
         'Not used',
@@ -408,8 +439,9 @@ function adoptionSection(
   data: RuleSetDetail,
   selected: RegisteredRuleSetVersion,
   requirements: ReadState<SetRequirement[]>,
+  list: RepositoryList,
 ) {
-  const rows = adoptionRows(data, selected, requirements)
+  const rows = adoptionRows(data, selected, requirements, list)
   return html`
     <pb-widget id="adoption" heading="Adoption by version">
       ${
@@ -656,13 +688,27 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     )
   }
 
-  private repositories(
+  /** Links to the list of repositories below, which opens in place with the filter in its bar. */
+  private repositoryList(rows: readonly RepositoryRow[]): RepositoryList {
+    const choose = (event: MouseEvent) => {
+      const target = this.renderRoot.querySelector('#repositories')
+      if (chooseRepositories(event) && target) {
+        this.showBlock(target)
+      }
+    }
+    return {
+      link: (filters, label) =>
+        html`<a href=${scoped(repositoriesAddress(this.query, filters))} @click=${choose}>${label}</a>`,
+      lagging: (version, outcome) =>
+        rows.filter((row) => row.version === version && row.lags === outcome)
+          .length,
+    }
+  }
+
+  private allRepositories(
     data: RuleSetDetail,
     selected: RegisteredRuleSetVersion,
   ) {
-    const bound = [
-      ...new Set(data.bindings.map(({ version }) => version)),
-    ].sort((a, b) => compareVersions(b, a))
     const overview = this.overview.state
     const checks: ReadState<ReadonlyMap<string, LatestCheck>> =
       overview.kind === 'loaded'
@@ -677,14 +723,25 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
           }
         : overview
     const lagging = this.lagging.state
-    const all = repositoryRows(
+    return repositoryRows(
       selected,
       data.bindings,
       lagging.kind === 'loaded' ? lagging.value : [],
       registeredOf(data),
       checks,
     )
-    const rows = shownRepositories(all, this.query)
+  }
+
+  private repositories(data: RuleSetDetail, all: RepositoryRow[]) {
+    const bound = [
+      ...new Set(data.bindings.map(({ version }) => version)),
+    ].sort((a, b) => compareVersions(b, a))
+    const lagging = this.lagging.state
+    const matching = shownRepositories(all, this.query)
+    const closed = narrowsRepositories(this.query)
+      ? matching
+      : closedRepositories(matching)
+    const rows = this.lists.isOpen('repositories') ? matching : closed
     const required = isRequired(this.requirementState)
     const [bindingFilter, passedFilter, lagsFilter] = repositoryFilters
     return html`
@@ -704,7 +761,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
                     .columns=${repositoryColumns} .rows=${rows} row-header-column="0"></pb-data-table>`
                   : html`<pb-empty-state heading="No matching repositories"
                     message="Try changing the filters."></pb-empty-state>`
-              }`
+              }${this.lists.button('repositories', matching.length, 'repositories', matching.length, closed.length)}`
         }
       </pb-widget>`
   }
@@ -740,6 +797,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
 
   protected override content(data?: RuleSetDetail) {
     const selected = selectedVersion(data?.versions, this.requestedVersion)
+    const all = data && selected ? this.allRepositories(data, selected) : []
     return html`
       ${selected?.description ? html`<p class="plain-text">${selected.description}</p>` : nothing}
       ${
@@ -752,7 +810,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
             : nothing
         }
         ${this.verdict(data, selected)}
-        ${adoptionSection(data, selected, this.requirementState)}
+        ${adoptionSection(data, selected, this.requirementState, this.repositoryList(all))}
         ${notReadyBlock(this.requirementState, this.stages.state, data.bindings, this.lists)}
         ${requiredByBlock(this.requirementState, registeredOf(data))}
         ${rulesBlock(
@@ -768,7 +826,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
           new URLSearchParams(this.query ?? '').get('compare'),
           data.rules,
         )}
-        ${this.repositories(data, selected)}
+        ${this.repositories(data, all)}
         ${metOverTimeBlock(this.history.state, this.markers(), this.history.retry)}
         ${versionsInUseBlock(this.versionsInUse.state, new Set(data.bindings.map(({ repository }) => repository)).size, this.versionsInUse.retry)}
         <section aria-labelledby="published">

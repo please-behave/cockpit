@@ -7,6 +7,7 @@ import {
   reviewTargets,
 } from './fixtures.mjs'
 import { classCases } from './review-class-cases.mjs'
+import { registryCases } from './review-registry-cases.mjs'
 import { runsCases } from './review-runs-cases.mjs'
 import { monitoringCases } from './review-monitoring-cases.mjs'
 import { policyCases } from './review-policy-cases.mjs'
@@ -881,90 +882,7 @@ const cases = [
     'pb-empty-state',
     'Empty state',
   ],
-  [
-    'Rule detail',
-    reviewTargets.rule.slice(3),
-    'pb-rule',
-    'article dl > div:has(> dt)',
-    'Version facts',
-  ],
-  [
-    'Rule detail (long values)',
-    reviewTargets.ruleLong.slice(3),
-    'pb-rule',
-    'article dl > div:has(> dt)',
-    'Version facts with long values',
-  ],
-  [
-    'Rule detail (three-part versions)',
-    reviewTargets.ruleVersions.slice(3),
-    'pb-rule',
-    'article dl > div:has(> dt)',
-    'Version facts of a rule registered without file coverage',
-  ],
-  [
-    'Rule detail (registered files)',
-    reviewTargets.ruleFiles.slice(3),
-    'pb-rule',
-    'article dl > div:has(> dt)',
-    'Version facts with definition and file manifest',
-  ],
-  [
-    'Rule detail (failing results)',
-    reviewTargets.ruleFailing.slice(3),
-    'pb-rule',
-    'pb-data-table[name="rule-checkpoints"]',
-    'Verdict, effectiveness per checkpoint and where a rule fails that fails and could not run at several checkpoints',
-  ],
-  [
-    'Rule detail (never failed)',
-    reviewTargets.ruleNeverFailed.slice(3),
-    'pb-rule',
-    '#verdict',
-    'Verdict of a rule that ran in the period and never failed',
-  ],
-  [
-    'Rule detail (older version)',
-    reviewTargets.ruleOlder.slice(3),
-    'pb-rule',
-    '#verdict',
-    'Verdict of an older version with a link to the newest',
-  ],
-  [
-    'Rule detail (archived)',
-    reviewTargets.ruleArchived.slice(3),
-    'pb-rule',
-    '#verdict',
-    'Verdict of an archived rule',
-  ],
-  [
-    'Rule detail (not registered)',
-    reviewTargets.ruleMissing.slice(3),
-    'pb-rule',
-    '#verdict',
-    'Verdict of an identifier that is not registered',
-  ],
-  [
-    'Rule Set detail',
-    reviewTargets.ruleSet.slice(3),
-    'pb-rule-set',
-    `#verdict, ${tableRows}`,
-    'Verdict, adoption, requirements, members with their numbers, repositories and the history',
-  ],
-  [
-    'Rule Set detail (lagging repositories)',
-    reviewTargets.ruleSetLagging.slice(3),
-    'pb-rule-set',
-    `#verdict, ${tableRows}`,
-    'The repositories behind a requirement in force, with a version too old or none',
-  ],
-  [
-    'Rule Set detail (never required)',
-    reviewTargets.ruleSetUnrequired.slice(3),
-    'pb-rule-set',
-    '#verdict, #met-over-time ~ p',
-    'Verdict of a Rule Set that is not required and the sentence in place of its history',
-  ],
+  ...registryCases,
   ['Sign in', '/sign-in', '.sign-in-card', '.sign-in-link', 'Sign-in action'],
   ['Status pills', '/preview/status-pill', 'main', tableRows, 'Status labels'],
   ['Charts', '/preview/charts', 'main', 'h2 ~ *', 'Charts with their tables'],

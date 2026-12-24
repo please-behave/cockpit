@@ -23,6 +23,7 @@ import { countingNotes, glossaryLink } from '../components/counting-notes'
 import '../components/pb-badge'
 import '../components/pb-breadcrumb'
 import '../components/pb-commit-link'
+import type { DataTableOrder } from '../components/pb-data-table'
 import '../components/pb-external-link'
 import '../components/pb-fact-strip'
 import type { Fact } from '../components/pb-fact-strip'
@@ -38,9 +39,11 @@ import {
   explainValue,
 } from '../components/value-explanations'
 import { KeyedRead } from '../keyed-read'
+import { OpenLists } from '../open-lists'
 import { defaultPeriod, type PeriodDays, periodOf } from '../period'
 import { disclosureStyles } from '../styles/controls'
 import { newestVersion } from '../version-order'
+import { orderedAddress } from './list-order'
 import { CockpitView } from './cockpit-view'
 import { knowledgeDocument, knowledgeStyles } from './knowledge'
 import { periodQuery } from './overview-trend'
@@ -375,6 +378,15 @@ export class RuleView extends CockpitView<RuleDetail> {
   private readonly places = new KeyedRead<RuleFailures>(this)
   private readonly usage = new KeyedRead<RuleUsage>(this)
   private readonly unregistered = new KeyedRead<RuleReads>(this)
+  private readonly lists = new OpenLists(this)
+
+  constructor() {
+    super()
+    this.addEventListener('order-change', (event) => {
+      const order = (event as CustomEvent<DataTableOrder>).detail
+      dispatchAddressChange(this, orderedAddress(this.query ?? '', order))
+    })
+  }
 
   protected override async read(signal: AbortSignal) {
     const identity = new URLSearchParams(this.search)
@@ -529,7 +541,7 @@ export class RuleView extends CockpitView<RuleDetail> {
         <h2 id="effectiveness">Effectiveness of version ${selected.version}</h2>
         ${effectivenessBlock(this.effect.state, { from, to })}
       </section>
-      ${whoRunsItBlock(this.usage.state, selected.version, this.query, this.usage.retry)}
+      ${whoRunsItBlock(this.usage.state, selected.version, this.query, this.lists, this.usage.retry)}
       <section aria-labelledby="where">
         <h2 id="where">Where it fails</h2>
         ${whereItFailsBlock(this.places.state, this.period, selected)}

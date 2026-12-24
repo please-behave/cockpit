@@ -339,11 +339,11 @@ function requiredByRows(
         html`required since ${dateMarkup(assignment.stage.date)}`,
         policyCell(requirement),
         appliesTo(requirement),
-        html`In force${(['outdated', 'missing'] as const)
+        html`In force${(['outdated', 'missing', 'waived'] as const)
           .filter((outcome) => (assignment.outcomes?.[outcome] ?? 0) > 0)
           .map(
             (outcome) =>
-              html`, ${outcomeCount(requirement, outcome, lagLabels[outcome].toLowerCase())}`,
+              html`, ${outcomeCount(requirement, outcome, outcome === 'waived' ? 'waived' : lagLabels[outcome].toLowerCase())}`,
           )}`,
       ],
     })

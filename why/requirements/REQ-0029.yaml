@@ -29,21 +29,24 @@ description: >-
   of the requirements says that whether it is required could not be read.
 
 
-  Adoption by version follows. It reads the bindings of CON-0008, which
-  reports one entry per repository and bound version for the newest attestation
-  at check. A table has one row per bound version, newest first: the version
-  as "Name · version" linked to that version of the page, the number of
+  Adoption by version follows. It reads the bindings of CON-0008, which reports
+  one entry per repository and bound version for the newest attestation at
+  check. A table has one row per bound version, newest first: the version as
+  "Name · version" linked to that version of the page, the number of
   repositories using it, its share of all rows, the number passing it in full,
   its standing against the requirement ("meets X or newer", "too old" or "Not
   required"), and the rule that blocks most of them with the number of
   repositories it blocks, linked as "Name · version" to that registered rule
   version, or None. A repository passes a version in full when its entry is
-  complete; a rule blocks a repository when it is among the entry's
-  non-passing members. A row None counts the required repositories that have
-  not adopted the Rule Set, the outcome missing of the requirements in force.
-  A bound version that is not registered says so and is not linked. The row of
-  the selected version is marked. The read has no history, so the table
-  describes the current bindings only.
+  complete; a rule blocks a repository when it is among the entry's non-passing
+  members. A row None counts the required repositories that have not adopted
+  the Rule Set, the outcome missing of the requirements in force. A bound
+  version that is not registered says so and is not linked. The row of the
+  selected version is marked. The number of repositories of a version, "too
+  old" and the number of the row None lead to Repositories on the same page
+  with exactly these as a filter in its bar; the number of the row None is
+  plain text when the list holds another number. The read has no history, so
+  the table describes the current bindings only.
 
 
   Who is not ready follows while a requirement has an announced
@@ -68,15 +71,16 @@ description: >-
 
 
   Required by lists one row per requirement: a stage in force with "required
-  since" and an upcoming stage with "required from" and its date, each with
-  the Rule Set and its minimum version, the policy as its shortened
-  repository with the full path in a popup, linked to the policies page of
-  its organization, the classes it applies to with the count of their
-  repositories linked to the list of exactly them, for an upcoming stage its
-  readiness "N ready · M not ready" and for one in force "In force" with the
-  numbers whose version is too old and that have not adopted it, each linked to
-  the repository list filtered to that assignment and outcome. Without a requirement the block says
-  that no policy of the visible organizations requires it.
+  since" and an upcoming stage with "required from" and its date, each with the
+  Rule Set and its minimum version, the policy as its shortened repository with
+  the full path in a popup, linked to the policies page of its organization,
+  the classes it applies to with the count of their repositories linked to the
+  list of exactly them, for an upcoming stage its readiness "N ready · M not
+  ready" and for one in force "In force" with the numbers whose version is too
+  old, that have not adopted it and that are waived, each linked to the
+  repository list filtered to that assignment and outcome. Without a
+  requirement the block says that no policy of the visible organizations
+  requires it.
 
 
   Every block of the page is a framed region with its heading and takes the
@@ -126,25 +130,26 @@ description: >-
   selected, and every repository that has not adopted the Rule Set although a
   requirement in force asks for it: the repository reference of REQ-0017, the
   version in use (with Unregistered for a version that is not registered) or
-  None, "Passed in
-  full" or "Not passed in full" with each non-passing rule, its status and a
-  link labeled "Name · version" to the registered rule version, and the latest
-  CI run of the repository from CON-0014 as a link to its attestation with
-  its age, or "Not in your repository list". A passing member that is
-  unverified (why:DEC-0055) also carries the Unverified label of REQ-0024 with
-  its reason, unregistered or mismatch. A repository without the Rule Set reads
-  "Not adopted". The list holds its complete data set:
-  it sorts on every column with the order in the address (sort and dir,
-  REQ-0018), by default the repositories that did not pass in full first, and
-  offers the shared filter bar of REQ-0036 with a repository search and the
-  version in use (bound) and Passed in full or Not passed in full (passed) as
-  filter keys. While a requirement is in force, who lags behind it is a filter
-  of this list (lags): two links show all repositories or the lagging ones,
-  each with its number. Lagging are the repositories of CON-0014 with the
-  assignment filter of each requirement in force and the outcomes outdated and
-  missing. A version that is too old says "too old", or "needs 2.0 or newer"
-  when the requirements in force need different versions. Filters narrow this
-  list only.
+  None, "Passed in full" or "Not passed in full" with each non-passing rule,
+  its status and a link labeled "Name · version" to the registered rule
+  version, and the latest CI run of the repository from CON-0014 as a link to
+  its attestation with its age, or "Not in your repository list". A passing
+  member that is unverified (why:DEC-0055) also carries the Unverified label of
+  REQ-0024 with its reason, unregistered or mismatch. A repository without the
+  Rule Set reads "Not adopted". The list holds its complete data set: it sorts
+  on every column with the order in the address (sort and dir, REQ-0018), by
+  default the repositories that did not pass in full first, and offers the
+  shared filter bar of REQ-0036 with a repository search and the version in use
+  (bound) and Passed in full or Not passed in full (passed) as filter keys.
+  While a requirement is in force, who lags behind it is a filter of this list
+  (lags): two links show all repositories or the lagging ones, each with its
+  number. Lagging are the repositories of CON-0014 with the assignment filter
+  of each requirement in force and the outcomes outdated and missing. A version
+  that is too old says "too old", or "needs 2.0 or newer" when the requirements
+  in force need different versions. Filters narrow this list only and show
+  every match. Without a filter the list shows every repository that lags
+  behind or did not pass in full, filled up to five rows with the others, and
+  the button "All N repositories" (REQ-0083).
 
 
   Met over time reads the compliance report of CON-0024 with the Rule Set scope

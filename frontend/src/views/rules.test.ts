@@ -1137,6 +1137,17 @@ test('answers each preset with the count it shows, in its own order, and keeps t
       expect(values).toEqual([...values].sort((a, b) => b - a))
       expect(values.every((value) => value > 0)).toBe(true)
     }
+    if (label !== 'Not registered') {
+      expect(
+        rows.every(
+          (row) =>
+            row.querySelector('a')?.hash === '#who-runs' &&
+            new URL(row.querySelector('a')!.href).searchParams.get(
+              'verified',
+            ) === 'no',
+        ),
+      ).toBe(label === 'Unverified')
+    }
     if (label === 'Never fail') {
       for (const heading of ['Failed', 'Could not run']) {
         expect(

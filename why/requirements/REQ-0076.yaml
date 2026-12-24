@@ -5,10 +5,11 @@ description: >-
   The rule page at /rules/detail answers what a rule does to the repositories
   that run it. Its address and parameters (source, path, id, version) stay as
   they are, so addresses in existing CI logs open it; it adds period of
-  REQ-0072 and ran, verified and q of Who runs it, none of which is sent to
-  the registry read. The page has no scope: it counts every repository the
-  viewer can see. It answers in the order Where, Verdict, Effectiveness, Who
-  runs it, Where it fails, Why this rule exists and Definition.
+  REQ-0072 and ran, result, verified, q, sort and dir of Who runs it, none of
+  which is sent to the registry read. The page has no scope: it counts every
+  repository the viewer can see. It answers in the order Where, Verdict,
+  Effectiveness, Who runs it, Where it fails, Why this rule exists and
+  Definition.
 
   Where: the breadcrumb of REQ-0068 is Rules, linking the rules page, followed
   by the rule, the same whatever page linked here; no return link exists.
@@ -74,15 +75,22 @@ description: >-
   Who runs it: a framed block with one read of CON-0039 for the rule in every
   version, independent of the period: "N repositories ran this rule in their
   latest CI run, M of them in version <selected>." ("At least N" when entries
-  are not listed). A share bar per version states its number of repositories,
-  which sets the version filter. A table lists Repository, Version, Result,
-  Verification with the reason of REQ-0024 and Latest CI run linked to the
-  run, older versions first, and sorts on every column, under the shared
-  filter bar with the keys version and verified, which the address holds as
-  ran and verified. Above 500 entries the block says how many are not listed.
-  Without an entry one line without a frame says that no repository the viewer
-  can see ran the rule in its latest CI run; a failed read offers a retry and
-  leaves the rest of the page.
+  are not listed). "It failed in N repositories and could not run in N
+  repositories." follows, over every version, each number linked to the list
+  filtered by that result; without either it says that it failed in none of
+  them, and while entries are not listed the numbers are a lower bound. A share
+  bar per version states its number of repositories, which sets the version
+  filter. Two presets show all entries or the Unverified ones, each with its
+  number; Unverified has none while entries are not listed. A table lists
+  Repository, Version, Result, Verification with the reason of REQ-0024 and
+  Latest CI run linked to the run, older versions first, and sorts on every
+  column with the order in the address, under the shared filter bar with the
+  keys version, result and verified, which the address holds as ran, result and
+  verified. It shows the first five rows of its order and the button "All N"
+  (REQ-0083); a filter shows every match. Above 500 entries the block says how
+  many are not listed. Without an entry one line without a frame says that no
+  repository the viewer can see ran the rule in its latest CI run; a failed
+  read offers a retry and leaves the rest of the page.
 
   Where it fails: one read of CON-0032 for the selected version and period
   over every visible repository gives one row per repository in which the

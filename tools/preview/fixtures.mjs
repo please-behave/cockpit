@@ -568,6 +568,7 @@ export const reviewTargets = {
   ruleMissing: `/v1/rules/detail?${new URLSearchParams(missingRule)}`,
   ruleSet: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/baseline', 'baseline'))}`,
   ruleSetLagging: `/v1/rule-sets/detail?${new URLSearchParams([...Object.entries(identity('sets/baseline', 'baseline')), ['lags', 'outdated'], ['lags', 'missing']])}`,
+  ruleSetMany: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/retired', 'retired'))}`,
   ruleSetUnrequired: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/markup', 'markup'))}`,
 }
 

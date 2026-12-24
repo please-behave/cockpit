@@ -379,7 +379,7 @@ function ruleRoute(path: string, search: string): Route | undefined {
   const version = identity.get('version')
   identity.delete('version')
   if (path === routePatterns.rule) {
-    for (const key of ['period', ...ruleFilterKeys]) {
+    for (const key of ['period', 'sort', 'dir', ...ruleFilterKeys]) {
       identity.delete(key)
     }
     return { view: 'rule', search: identity.toString(), version, query: search }
@@ -534,7 +534,7 @@ export const ruleSetFilterKeys = [
 export const ruleVersionFilter = 'ran'
 
 /** The page filters of the rule detail; they are not part of its identity. */
-export const ruleFilterKeys = [ruleVersionFilter, 'verified', 'q']
+export const ruleFilterKeys = [ruleVersionFilter, 'result', 'verified', 'q']
 
 export function rulePath(identity: RuleIdentity, version?: string): string {
   return registryPath('/rules/detail', identity, version)

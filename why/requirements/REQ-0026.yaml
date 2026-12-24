@@ -86,17 +86,18 @@ description: >-
   above 0, ordered by Failed), Never fail (runs without a failure or an error,
   ordered by Runs), Could not run (ordered by it), Cause most local reruns
   (ordered by Local reruns), Unverified (rules with a pass that is not
-  verified, unregistered or mismatched, in the latest CI run of a repository
-  in scope under CON-0008) and Not registered (the identifiers that ran
-  without a registration, under the key unregistered). The
-    preset is the preset parameter of the address. A preset without a row says
-  that no rule in this scope and period answers the question. When the report
-  a preset rests on holds more entries than the 100 it returns, a sentence
-  under the table states how many rules it shows and how many of how many
-  entries the report names. Both tables show all matching rows and support
-  sorting by every column under REQ-0018; the order of the Rules table is kept
-  as rule-sort and rule-dir, and without one a preset uses its own order.
-  Registered text is escaped. Table cell text and links use regular weight.
+  verified, unregistered or mismatched, in the latest CI run of a repository in
+  scope under CON-0008, each linked to Who runs it of REQ-0076 with the filter
+  verified set to no) and Not registered (the identifiers that ran without a
+  registration, under the key unregistered). The preset is the preset parameter
+  of the address. A preset without a row says that no rule in this scope and
+  period answers the question. When the report a preset rests on holds more
+  entries than the 100 it returns, a sentence under the table states how many
+  rules it shows and how many of how many entries the report names. Both tables
+  show all matching rows and support sorting by every column under REQ-0018;
+  the order of the Rules table is kept as rule-sort and rule-dir, and without
+  one a preset uses its own order. Registered text is escaped. Table cell text
+  and links use regular weight.
 
   Case-insensitive search matches rule names, IDs and descriptions, set names and IDs,
   and source or bound repositories. A matching set can make its member rules

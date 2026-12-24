@@ -241,13 +241,15 @@ function ruleRow(
   rule: RegisteredRule,
   shown: RegisteredRule,
   context: NumberContext,
+  unverifiedOnly: boolean,
 ): NumberedRuleRow {
-  const href = rulePath(shown, shown === rule ? undefined : shown.version)
+  const page = rulePath(shown, shown === rule ? undefined : shown.version)
+  const href = unverifiedOnly ? `${page}&verified=no#who-runs` : page
   const sets = rule.rule_sets ?? []
   const identity = identityKey(rule)
   return withNumberCells(
     {
-      key: href,
+      key: page,
       name: shown.name || shown.id,
       version: shown.version,
       kind: shown.kind,
@@ -410,7 +412,9 @@ function matchingRows(data: Registry, search: string, context: NumberContext) {
     }
     const shown = matchSetMember(rule, termSearch, setTerms, matchingSets)
     if (shown && matchesFilter(archived, String(rule.archived))) {
-      rules.push(ruleRow(rule, shown, context))
+      rules.push(
+        ruleRow(rule, shown, context, presetOf(search) === 'unverified'),
+      )
     }
   }
   const { reads } = context.state

@@ -1,6 +1,10 @@
 import { html, nothing, type TemplateResult } from 'lit'
 import type { RuleUsage, RuleUsageEntry } from '../api/rule-usage'
-import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
+import type {
+  DataTableColumn,
+  DataTableOrder,
+  DataTableRow,
+} from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-error-state'
@@ -13,8 +17,9 @@ import {
   searchTerms,
 } from '../components/filter-state'
 import '../components/pb-filter-bar'
+import '../components/pb-presets'
 import '../components/pb-share-bar'
-import '../components/pb-status-pill'
+import { outcomeLabel } from '../components/pb-status-pill'
 import '../components/pb-time'
 import '../components/pb-widget'
 import { isPlainClick } from '../components/plain-click'
@@ -25,13 +30,20 @@ import {
 } from '../components/value-explanations'
 import type { ReadState } from '../keyed-read'
 import { counted } from '../line-breaks'
+import type { OpenLists } from '../open-lists'
 import { compareVersions } from '../version-order'
+import { listOrder, comparisonOf } from './list-order'
 import { runPath } from './evidence-address'
 import { ruleFilterKeys, ruleVersionFilter } from './router'
 import { verificationCell } from './run-results'
 
 const fields = (versions: readonly string[]): FilterField[] => [
   { key: 'version', values: versions },
+  {
+    key: 'result',
+    fixed: ['PASS', 'WARN', 'FAIL', 'ERROR', 'NOT_RUN'],
+    label: outcomeLabel,
+  },
   { key: 'verified', fixed: ['yes', 'no'] },
 ]
 
@@ -42,7 +54,7 @@ function barSearch(query: string) {
   for (const value of address.getAll(ruleVersionFilter)) {
     bar.append('version', value)
   }
-  for (const key of ['verified', 'q']) {
+  for (const key of ['result', 'verified', 'q']) {
     for (const value of address.getAll(key)) {
       bar.append(key, value)
     }
@@ -72,10 +84,32 @@ function changeAddress(target: EventTarget, change: FilterChange) {
   )
 }
 
+/** The address of the page with one filter of the list set to these values, the others kept. */
+function filterSearch(query: string, key: string, values: readonly string[]) {
+  const params = new URLSearchParams(barSearch(query))
+  params.delete(key)
+  for (const value of values) {
+    params.append(key, value)
+  }
+  return pageSearch(query, `?${params}`)
+}
+
+/** Follows a link to a filter of the list in place, so that the page keeps its scroll position. */
+function chooseFilter(event: MouseEvent) {
+  const link = event
+    .composedPath()
+    .find((node) => node instanceof HTMLAnchorElement)
+  if (link && isPlainClick(event)) {
+    event.preventDefault()
+    changeAddress(link, { search: new URL(link.href).search, history: 'push' })
+  }
+}
+
 type Row = DataTableRow & { entry: RuleUsageEntry }
 
 const columns: DataTableColumn<Row>[] = [
   {
+    key: 'repository',
     label: 'Repository',
     share: 30,
     overflow: 'wrap',
@@ -83,19 +117,21 @@ const columns: DataTableColumn<Row>[] = [
     compare: (a, b) => a.entry.repository.localeCompare(b.entry.repository),
   },
   {
+    key: 'version',
     label: 'Version',
     share: 11,
     holds: 'status',
-    sorted: 'ascending',
     compare: (a, b) => compareVersions(a.entry.version, b.entry.version),
   },
   {
+    key: 'result',
     label: 'Result',
     share: 14,
     holds: 'status',
     compare: (a, b) => a.entry.status.localeCompare(b.entry.status),
   },
   {
+    key: 'verification',
     label: 'Verification',
     share: 27,
     holds: 'status',
@@ -104,6 +140,7 @@ const columns: DataTableColumn<Row>[] = [
       a.entry.verification.status.localeCompare(b.entry.verification.status),
   },
   {
+    key: 'run',
     label: 'Latest CI run',
     share: 18,
     holds: 'date',
@@ -127,26 +164,75 @@ const row = (entry: RuleUsageEntry): Row => ({
   ],
 })
 
-/** The listed entries the filters of the address leave, older versions first. */
-function filtered(entries: readonly RuleUsageEntry[], query: string) {
+/** The order the address names, or the default: older versions first. */
+const usageOrder = (query: string): DataTableOrder =>
+  listOrder(columns, query, { key: 'version', direction: 'ascending' })
+
+const isUnverified = ({ verification }: RuleUsageEntry) =>
+  verification.status !== 'verified'
+
+/** The listed rows the filters of the address leave, in its order, and whether it names a filter. */
+function shownRowsOf(entries: readonly RuleUsageEntry[], query: string) {
   const { query: text, chips } = readFilters(barSearch(query), fields([]))
   const versions = filterValues(chips, 'version')
+  const results = filterValues(chips, 'result')
   const verified = filterValues(chips, 'verified')
   const terms = searchTerms(text)
-  return entries.filter(
-    (entry) =>
-      matchesFilter(versions, entry.version) &&
-      matchesFilter(
-        verified,
-        entry.verification.status === 'verified' ? 'yes' : 'no',
-      ) &&
-      terms.every((term) => entry.repository.toLowerCase().includes(term)),
+  const compare = comparisonOf(columns, usageOrder(query))
+  const rows = entries
+    .filter(
+      (entry) =>
+        matchesFilter(versions, entry.version) &&
+        matchesFilter(results, entry.status) &&
+        matchesFilter(verified, isUnverified(entry) ? 'no' : 'yes') &&
+        terms.every((term) => entry.repository.toLowerCase().includes(term)),
+    )
+    .map(row)
+    .sort(
+      (a, b) =>
+        compare(a, b) || a.entry.repository.localeCompare(b.entry.repository),
+    )
+  return { rows, filtered: chips.length > 0 || terms.length > 0 }
+}
+
+const repositoryCount = (count: number) =>
+  counted(count, count === 1 ? 'repository' : 'repositories')
+
+const repositoriesIn = (entries: readonly RuleUsageEntry[]) =>
+  new Set(entries.map(({ repository }) => repository)).size
+
+/** In how many repositories the latest CI run failed the rule or could not run it, each leading to them. */
+function failedNow({ entries, total }: RuleUsage, query: string) {
+  const parts = (
+    [
+      ['FAIL', 'failed in'],
+      ['ERROR', 'could not run in'],
+    ] as const
   )
+    .map(([status, verb]) => ({
+      status,
+      verb,
+      count: repositoriesIn(entries.filter((entry) => entry.status === status)),
+    }))
+    .filter(({ count }) => count > 0)
+  const cut = total > entries.length
+  if (parts.length === 0) {
+    if (total === 1) {
+      return 'It did not fail there.'
+    }
+    return `It failed in none of ${cut ? 'those listed' : 'them'}.`
+  }
+  return html`It ${parts.map(
+    ({ status, verb, count }, index) =>
+      html`${index > 0 ? ' and ' : ''}${verb}${cut ? ' at least' : ''}
+        <a href=${filterSearch(query, 'result', [status])} @click=${chooseFilter}>${repositoryCount(count)}</a>`,
+  )}.`
 }
 
 /** How many repositories ran the rule; with entries left out, at least that many. */
-function sentence({ entries, total, versions }: RuleUsage, shown: string) {
-  const distinct = new Set(entries.map(({ repository }) => repository)).size
+function sentence(usage: RuleUsage, shown: string, query: string) {
+  const { entries, total, versions } = usage
+  const distinct = repositoriesIn(entries)
   const inShown =
     versions.find(({ version }) => compareVersions(version, shown) === 0)
       ?.repositories ?? 0
@@ -155,7 +241,7 @@ function sentence({ entries, total, versions }: RuleUsage, shown: string) {
     ? `${inShown === 1 ? '' : 'not '}in version ${shown}`
     : `${inShown === 0 ? 'none' : inShown} of them in version ${shown}`
   return html`${total > entries.length ? 'At least ' : ''}${counted(distinct, one ? 'repository' : 'repositories')}
-    ran this rule in ${one ? 'its' : 'their'} latest CI run, ${share}.`
+    ran this rule in ${one ? 'its' : 'their'} latest CI run, ${share}. ${failedNow(usage, query)}`
 }
 
 /** A share bar per version; its number sets the version filter. */
@@ -163,38 +249,51 @@ function shares(usage: RuleUsage, query: string) {
   const total = usage.versions.reduce((sum, v) => sum + v.repositories, 0)
   return html`<ul class="shares">${usage.versions.map(
     ({ version, repositories }) => {
-      const params = new URLSearchParams(barSearch(query))
-      params.delete('version')
-      if (version) {
-        params.append('version', version)
-      }
-      const search = pageSearch(query, `?${params}`)
-      const choose = (event: MouseEvent) => {
-        if (isPlainClick(event)) {
-          event.preventDefault()
-          changeAddress(event.currentTarget as Element, {
-            search,
-            history: 'push',
-          })
-        }
-      }
+      const label = repositoryCount(repositories)
       const number = version
-        ? html`<a href=${search} @click=${choose}>${counted(repositories, repositories === 1 ? 'repository' : 'repositories')}</a>`
-        : counted(
-            repositories,
-            repositories === 1 ? 'repository' : 'repositories',
-          )
+        ? html`<a href=${filterSearch(query, 'version', [version])} @click=${chooseFilter}>${label}</a>`
+        : label
       return html`<li><span>${version ? `Version ${version}` : 'No version'}</span>
         <pb-share-bar .value=${repositories} .total=${total}>${number}</pb-share-bar></li>`
     },
   )}</ul>`
 }
 
-function list(usage: RuleUsage, query: string) {
-  const rows = filtered(usage.entries, query).map(row)
+/** All entries or only the unverified ones; how many are unverified is not known while entries are not listed. */
+function verificationPresets({ entries, total }: RuleUsage, query: string) {
+  const chosen = new URLSearchParams(query).getAll('verified').filter(Boolean)
+  const address = (values: readonly string[]) =>
+    `/rules/detail${filterSearch(query, 'verified', values)}`
+  return html`<pb-presets label="Repositories shown" @click=${chooseFilter} .items=${[
+    {
+      label: 'All',
+      count: total,
+      href: address([]),
+      current: chosen.length === 0,
+    },
+    {
+      label: 'Unverified',
+      ...(total > entries.length
+        ? {}
+        : { count: entries.filter(isUnverified).length }),
+      href: address(['no']),
+      current: chosen.length === 1 && chosen[0] === 'no',
+    },
+  ]}></pb-presets>`
+}
+
+const usageList = 'who-runs-it'
+
+function list(usage: RuleUsage, query: string, lists: OpenLists) {
+  const { rows, filtered } = shownRowsOf(usage.entries, query)
   const unlisted = usage.total - usage.entries.length
+  const noun =
+    repositoriesIn(usage.entries) === usage.entries.length
+      ? 'repositories'
+      : 'entries'
   return html`
     ${shares(usage, query)}
+    ${verificationPresets(usage, query)}
     <pb-filter-bar label="Search and filter repositories"
       .fields=${fields(usage.versions.map(({ version }) => version).filter(Boolean))}
       .search=${barSearch(query)}
@@ -209,10 +308,12 @@ function list(usage: RuleUsage, query: string) {
     ${
       rows.length > 0
         ? html`<pb-data-table label="Who runs it" hide-caption name="rule-usage"
-            .columns=${columns} .rows=${rows} row-header-column="0"></pb-data-table>`
+            addressed-order .order=${usageOrder(query)} .columns=${columns}
+            .rows=${filtered ? rows : rows.slice(0, lists.rowsOf(usageList))} row-header-column="0"></pb-data-table>`
         : html`<pb-empty-state heading="No matching repositories"
             message="Try changing the filters."></pb-empty-state>`
     }
+    ${filtered ? nothing : lists.button(usageList, rows.length, noun, usage.total)}
     ${
       unlisted > 0
         ? html`<p class="muted unlisted">${counted(unlisted, unlisted === 1 ? 'entry is' : 'entries are')} not listed: the
@@ -227,6 +328,7 @@ export function whoRunsItBlock(
   state: ReadState<RuleUsage>,
   shown: string,
   query: string,
+  lists: OpenLists,
   retry: () => void,
 ): TemplateResult {
   let content: TemplateResult
@@ -238,7 +340,7 @@ export function whoRunsItBlock(
   } else if (state.value.entries.length === 0) {
     return html`<p id="who-runs">No repository you can see ran this rule in its latest CI run.</p>`
   } else {
-    content = html`<p class="runs-it">${sentence(state.value, shown)}</p>${list(state.value, query)}`
+    content = html`<p class="runs-it">${sentence(state.value, shown, query)}</p>${list(state.value, query, lists)}`
   }
   return html`<pb-widget id="who-runs" heading="Who runs it">${content}</pb-widget>`
 }

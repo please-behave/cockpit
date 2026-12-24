@@ -276,7 +276,7 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
   expect(
     adoption.map(
       ({ row }) =>
-        row.querySelector('a')?.getAttribute('href')?.replace(unscope, '') ??
+        row.querySelector('th a')?.getAttribute('href')?.replace(unscope, '') ??
         null,
     ),
   ).toEqual([null, ruleSetPath(identity, '1.10'), ruleSetPath(identity, '1.2')])
@@ -286,7 +286,7 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
   expect(adoption[2]!.cells[4]).toBe('syntax · 1.1 · 2')
   expect(
     adoption[2]!.row
-      .querySelectorAll('a')[1]!
+      .querySelector('td:last-child a')!
       .getAttribute('href')!
       .replace(unscope, ''),
   ).toBe(rulePath(member, '1.1'))
@@ -566,6 +566,111 @@ test('shows each version in use against the requirement and a row for the reposi
     [`2 · ${share(2)}`, 'too old'],
     [`2 · ${share(2)}`, 'Not adopted'],
   ])
+})
+
+// @verifies REQ-0029.
+test('leads from the numbers of a version to exactly its repositories', async () => {
+  const { view } = await openSet(required(), '', '&passed=yes&sort=repository')
+  await vi.waitFor(() =>
+    expect(
+      rows(view, 'rule-set-adoption')[2]?.row.querySelectorAll('td a'),
+    ).toHaveLength(3),
+  )
+  const links = rows(view, 'rule-set-adoption').map(({ row }) =>
+    [...row.querySelectorAll<HTMLAnchorElement>('td a')]
+      .filter((link) => link.hash === '#repositories')
+      .map((link) => {
+        const params = new URL(link.href).searchParams
+        return [
+          link.textContent,
+          params.getAll('bound').join(),
+          params.getAll('lags').join(),
+          params.get('passed'),
+          params.get('sort'),
+        ]
+      }),
+  )
+  expect(links).toEqual([
+    [['1', '2.0', '', null, 'repository']],
+    [['1', '1.10', '', null, 'repository']],
+    [
+      ['2', '1.2', '', null, 'repository'],
+      ['too old', '1.2', 'outdated', null, 'repository'],
+    ],
+    // The summary counts two, the list holds one, so the number leads nowhere.
+    [],
+  ])
+  const scroll = vi.fn()
+  view.querySelector('#repositories')!.scrollIntoView = scroll
+  rows(view, 'rule-set-adoption')[2]!
+    .row.querySelector<HTMLAnchorElement>('td a')!
+    .click()
+  await vi.waitFor(() =>
+    expect(rows(view, 'rule-set-repositories')).toHaveLength(2),
+  )
+  expect(new URLSearchParams(window.location.search).get('bound')).toBe('1.2')
+  expect(scroll).toHaveBeenCalled()
+})
+
+// @verifies REQ-0029, REQ-0083.
+test('folds only repositories that pass in full and do not lag', async () => {
+  const passing = Array.from({ length: 9 }, (_, index) => ({
+    ...compliance[0]!,
+    repository: `github.com/team/service-${index}`,
+  }))
+  const answer = (bindings: RuleSetCompliance[]) => (url: string) =>
+    url.startsWith('/v1/rule-sets/compliance?') ? bindings : required()(url)
+  const { view } = await openSet(answer([...compliance, ...passing]))
+  const button = () =>
+    view.querySelector<HTMLButtonElement>('#all-repositories')
+  // Four that lag or did not pass in full, filled up to five.
+  await vi.waitFor(() =>
+    expect(rows(view, 'rule-set-repositories')).toHaveLength(5),
+  )
+  expect(button()!.textContent).toContain('All 14\u00a0repositories')
+  button()!.click()
+  await vi.waitFor(() =>
+    expect(rows(view, 'rule-set-repositories')).toHaveLength(14),
+  )
+  expect(button()!.textContent).toBe('First 5 repositories')
+  const all = view.querySelector('#repositories')!
+  expect(all.textContent).not.toContain('No matching')
+})
+
+// @verifies REQ-0029, REQ-0083.
+test('keeps every repository that did not pass in full however many there are', async () => {
+  const failingOnes = Array.from({ length: 8 }, (_, index) => ({
+    ...compliance[1]!,
+    repository: `github.com/team/broken-${index}`,
+  }))
+  const { view } = await openSet((url) =>
+    url.startsWith('/v1/rule-sets/compliance?')
+      ? [compliance[0], ...failingOnes]
+      : undefined,
+  )
+  expect(rows(view, 'rule-set-repositories')).toHaveLength(8)
+  expect(view.querySelector('#all-repositories')!.textContent).toContain(
+    'All 9\u00a0repositories',
+  )
+})
+
+// @verifies REQ-0029.
+test('names the waived repositories of a requirement and links their list', async () => {
+  const { view } = await openSet(
+    required({
+      ...requirement,
+      outcomes: { ...requirement.outcomes, outdated: 0, waived: 3 },
+    }),
+  )
+  await vi.waitFor(() =>
+    expect(
+      view.querySelector('pb-data-table[name="rule-set-required-by"]'),
+    ).not.toBeNull(),
+  )
+  const cell = rows(view, 'rule-set-required-by')[0]!
+  expect(cell.cells[4]).toBe('In force, 2 not adopted, 3 waived')
+  const link = [...cell.row.querySelectorAll<HTMLAnchorElement>('a')].at(-1)!
+  expect(new URL(link.href).searchParams.get('outcome')).toBe('waived')
 })
 
 // @verifies REQ-0029.

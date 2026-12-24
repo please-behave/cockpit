@@ -417,10 +417,13 @@ export abstract class CockpitView<T = never> extends LitElement {
    */
   private showFragment(activated = false) {
     const fragment = decodeURIComponent(window.location.hash.slice(1))
+    if (!fragment) {
+      this.shownFragment = undefined
+    }
     if (
       !fragment ||
       this.followsFragment ||
-      this.shownFragment === window.location.href ||
+      this.shownFragment === fragment ||
       !(activated || this.fragmentReady(fragment))
     ) {
       return
@@ -429,17 +432,22 @@ export abstract class CockpitView<T = never> extends LitElement {
       fragment,
     )
     if (target) {
-      this.shownFragment = window.location.href
-      keepInView(this, target)
-      const heading = target.querySelector<HTMLElement>(':scope > h2[tabindex]')
-      const block = target.matches('pb-widget')
-        ? (target as Widget)
-        : target.querySelector<Widget>(':scope > pb-widget')
-      if (heading) {
-        this.focusOn(heading)
-      } else if (block) {
-        void block.focusHeading()
-      }
+      this.shownFragment = fragment
+      this.showBlock(target)
+    }
+  }
+
+  /** Scrolls to a block of the page and moves the focus to its heading. */
+  protected showBlock(target: Element) {
+    keepInView(this, target)
+    const heading = target.querySelector<HTMLElement>(':scope > h2[tabindex]')
+    const block = target.matches('pb-widget')
+      ? (target as Widget)
+      : target.querySelector<Widget>(':scope > pb-widget')
+    if (heading) {
+      this.focusOn(heading)
+    } else if (block) {
+      void block.focusHeading()
     }
   }
 

@@ -28,23 +28,30 @@ export class OpenLists {
 
   /**
    * The button that shows all rows of a list in place, or its first ones again. `total` is how many
-   * there are where the list holds only some of them.
+   * there are where the list holds only some of them, `first` how many it shows when closed.
    */
-  button(list: string, count: number, label: string, total = count) {
-    return this.jointButton(list, [{ count, label, total }])
+  button(
+    list: string,
+    count: number,
+    label: string,
+    total = count,
+    first: number = shownRows,
+  ) {
+    return this.jointButton(list, [{ count, label, total }], first)
   }
 
   /** One button for lists that open and close together under one name. */
   jointButton(
     list: string,
     lists: readonly { count: number; label: string; total: number }[],
+    first: number = shownRows,
   ) {
-    const longer = lists.filter(({ count }) => count > shownRows)
+    const longer = lists.filter(({ count }) => count > first)
     if (longer.length === 0) {
       return nothing
     }
     const text = this.isOpen(list)
-      ? `First ${shownRows} ${longer.map(({ label }) => label).join(' and ')}`
+      ? `First ${first} ${longer.map(({ label }) => label).join(' and ')}`
       : longer
           .map(({ count, label, total }) =>
             total > count

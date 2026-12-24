@@ -533,6 +533,23 @@ function registryList(params, summaries, listScan) {
   return json(200, summaries.slice(start, start + limit))
 }
 
+/** Many repositories that still use the archived Rule Set, which no list ranks, all but the last two passing it in full. */
+const retiredBindings = Array.from({ length: 32 }, (_, index) => {
+  const complete = index < 30
+  const { source, path, id, version } = rules
+    .find(([first]) => first.id === 'retired-check')
+    .at(-1)
+  return {
+    repository: `github.com/acme/service-${String(index + 1).padStart(2, '0')}`,
+    version: '1.0',
+    registered: true,
+    complete,
+    non_passing_members: complete
+      ? []
+      : [{ source, path, id, version, status: 'FAIL' }],
+  }
+})
+
 export function setCompliance(params, adoptionPreview) {
   const [source, path, id] = ['source', 'path', 'id'].map((name) =>
     params.get(name),
@@ -567,6 +584,9 @@ export function setCompliance(params, adoptionPreview) {
         repository: 'github.com/acme/return-navigation',
       })
     }
+  }
+  if (matchesIdentity(identity('sets/retired', 'retired'), source, path, id)) {
+    bindings.push(...retiredBindings)
   }
   return json(
     200,

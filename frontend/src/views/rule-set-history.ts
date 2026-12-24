@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit'
+import { listOrder, comparisonOf } from './list-order'
 import { runPath } from './evidence-address'
 import type {
   NonPassingMember,
@@ -36,6 +37,7 @@ import { memberVerification } from '../components/value-explanations'
 import type { ReadState } from '../keyed-read'
 import { wrappingVersionedMarkup } from '../line-breaks'
 import { scoped } from '../scope'
+import { shownRows } from '../tile-layout'
 import { compareVersions } from '../version-order'
 import { type TrendRead, trendContent } from './overview-trend'
 import { rulePath } from './router'
@@ -294,6 +296,57 @@ export function repositoryRows(
   return [...bound, ...unbound]
 }
 
+/** Follows a link to a filter of the list in place, like the filter bar, and reports whether it did. */
+export function chooseRepositories(event: MouseEvent) {
+  const link = event
+    .composedPath()
+    .find((node) => node instanceof HTMLAnchorElement)
+  if (!(link && isPlainClick(event))) {
+    return false
+  }
+  event.preventDefault()
+  dispatchAddressChange(link, new URL(link.href).search)
+  return true
+}
+
+/** The address of the list with exactly these filters, in the order and period of the page. */
+export function repositoriesAddress(
+  query: string,
+  filters: Record<string, string>,
+) {
+  const params = new URLSearchParams(query)
+  for (const key of ['q', ...repositoryFilters.map(({ key: name }) => name)]) {
+    params.delete(key)
+  }
+  for (const [key, value] of Object.entries(filters)) {
+    params.set(key, value)
+  }
+  return `/rule-sets/detail?${params}#repositories`
+}
+
+/** Whether the address narrows the list, which then shows every match. */
+export function narrowsRepositories(search: string) {
+  const { query, chips } = readFilters(search, repositoryFilters)
+  return chips.length > 0 || searchTerms(query).length > 0
+}
+
+/**
+ * The rows of the closed list: every repository that lags behind or did not pass in full, filled up
+ * with the others to the number of rows a list shows.
+ */
+export function closedRepositories(rows: readonly RepositoryRow[]) {
+  const needsAction = ({ lags, outcome }: RepositoryRow) =>
+    lags !== undefined || outcome !== 'met'
+  let room = shownRows - rows.filter(needsAction).length
+  return rows.filter((row) => {
+    if (needsAction(row)) {
+      return true
+    }
+    room -= 1
+    return room >= 0
+  })
+}
+
 /** All repositories or only those behind a requirement in force, each with its number. */
 export function lagPresets(rows: readonly RepositoryRow[], query: string) {
   const { chips } = readFilters(query, repositoryFilters)
@@ -307,17 +360,7 @@ export function lagPresets(rows: readonly RepositoryRow[], query: string) {
     }
     return `/rule-sets/detail?${params}`
   }
-  // The list stands far down the page, so choosing keeps the scroll position like the filter bar.
-  const choose = (event: MouseEvent) => {
-    const link = event
-      .composedPath()
-      .find((node) => node instanceof HTMLAnchorElement)
-    if (link && isPlainClick(event)) {
-      event.preventDefault()
-      dispatchAddressChange(link, new URL(link.href).search)
-    }
-  }
-  return html`<pb-presets label="Repositories shown" @click=${choose} .items=${[
+  return html`<pb-presets label="Repositories shown" @click=${chooseRepositories} .items=${[
     {
       label: 'All',
       count: rows.length,
@@ -366,18 +409,12 @@ export const repositoryColumns: DataTableColumn<RepositoryRow>[] = [
   },
 ]
 
-const directions = { asc: 'ascending', desc: 'descending' } as const
-
 /** The order the address names, or the default: the repositories that did not pass in full first. */
 export function repositoryOrder(search: string): DataTableOrder {
-  const params = new URLSearchParams(search)
-  const key = params.get('sort')
-  const dir = params.get('dir') ?? 'asc'
-  return key !== null &&
-    repositoryColumns.some((column) => column.key === key) &&
-    Object.hasOwn(directions, dir)
-    ? { key, direction: directions[dir as keyof typeof directions] }
-    : { key: 'outcome', direction: 'ascending' }
+  return listOrder(repositoryColumns, search, {
+    key: 'outcome',
+    direction: 'ascending',
+  })
 }
 
 /** The rows that match the filters of the address, in its order. */
@@ -387,11 +424,7 @@ export function shownRepositories(rows: RepositoryRow[], search: string) {
   const passed = filterValues(chips, 'passed')
   const lags = filterValues(chips, 'lags')
   const terms = searchTerms(query)
-  const order = repositoryOrder(search)
-  const compare = repositoryColumns.find(
-    (column) => column.key === order.key,
-  )?.compare
-  const sign = order.direction === 'descending' ? -1 : 1
+  const compare = comparisonOf(repositoryColumns, repositoryOrder(search))
   return rows
     .filter(
       (row) =>
@@ -402,18 +435,10 @@ export function shownRepositories(rows: RepositoryRow[], search: string) {
     )
     .sort(
       (a, b) =>
-        sign * (compare?.(a, b) ?? 0) ||
+        compare(a, b) ||
         a.repository.localeCompare(b.repository) ||
         compareVersions(b.version, a.version),
     )
-}
-
-/** The address with the order of the repositories list. */
-export function orderedAddress(query: string, order: DataTableOrder) {
-  const params = new URLSearchParams(query)
-  params.set('sort', order.key)
-  params.set('dir', order.direction === 'descending' ? 'desc' : 'asc')
-  return `?${params}`
 }
 
 /** Met over time: the outcomes of the requirement per day, with the days on which one started marked. */
