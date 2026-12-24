@@ -44,7 +44,9 @@ description: >-
   the latest CI run. The reason is "Version too old: uses 1.2, needs 2.0 or
   newer", linked to the changes between them where both are registered; "Not
   passed in full" with up to three of the rules that did not pass, linked with
-  their status, and the number of the others; "Not adopted"; or "No CI run". The
+  their status, and the number of the others; "Not adopted"; or "No CI run". For
+  an ignored repository, which the policy summaries count and the overview does
+  not, it adds "Ignored, so the Overview does not count it". The
   age of CON-0014 belongs to all Rule Sets a repository does not meet, so it is
   stated only when this is the only one, else "not known", and the column is
   absent when the ledger states none. The oldest stands first, those of unknown

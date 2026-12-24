@@ -141,6 +141,19 @@ test('lists what holds each repository back, the oldest first, all of at most ei
 })
 
 // @verifies REQ-0029.
+test('says of an ignored repository that the Overview does not count it', async () => {
+  const target = reviewTargets.ruleSetBehind
+    .replace('&preview=rule-set-behind', '')
+    .replaceAll('quality', 'security')
+  const page = await mount(target)
+  await vi.waitFor(() =>
+    expect(notMetRows(page).map(([, reason]) => reason)).toContain(
+      'Not adopted · Ignored, so the Overview does not count it',
+    ),
+  )
+})
+
+// @verifies REQ-0029.
 test.each([
   ['#adoption', 'adopted'],
   ['#rules-in-version', 'rules'],

@@ -83,6 +83,8 @@ function unmetSince(entry: RepositoryOverviewEntry) {
   return since === undefined || unmetReasons(entry).length === 1 ? since : null
 }
 
+const ignoredNote = html` <span class="muted">· Ignored, so the Overview does not count it</span>`
+
 /** What the rows are read from. */
 interface NotMetReads {
   entries: readonly RepositoryOverviewEntry[]
@@ -130,9 +132,11 @@ export function notMetRows(
           since,
           cells: [
             repositoryReference(repository),
-            outcome === 'outdated' || outcome === 'failing'
-              ? reasons[outcome]()
-              : outcomeLabels[outcome][0],
+            html`${
+              outcome === 'outdated' || outcome === 'failing'
+                ? reasons[outcome]()
+                : outcomeLabels[outcome][0]
+            }${entry.monitoring === 'ignored' ? ignoredNote : nothing}`,
             inUseSince(since),
             runCell(repository, checks),
           ],
