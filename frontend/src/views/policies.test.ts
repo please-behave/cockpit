@@ -587,6 +587,7 @@ test('lists one row per requirement in force with its counts linked to the list 
     expect(row[0]).toBe(
       `${assignment.set.id} Needs ${assignment.stage!.minimum_version} or newer`,
     )
+    expect(rows[index]!.cells[0]!.querySelector('a')!.hash).toBe('#not-met')
     expect(row[2]).toBe(
       `${assignment.classes.join(', ')} · ${assignment.repositories} repositories`,
     )

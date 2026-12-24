@@ -201,7 +201,7 @@ function stageMarkup(
   </section>`
 }
 
-/** Who is not ready: per announced stage the repositories that are not, absent without a stage. */
+/** Coming up: per announced stage the repositories that are not, absent without a stage. */
 export function notReadyBlock(
   requirements: ReadState<SetRequirement[]>,
   stages: ReadState<Stage[]>,
@@ -221,7 +221,7 @@ export function notReadyBlock(
         policyRepository(requirement.policy),
       ),
     ).size > 1
-  return html`<pb-widget id=${notReadyFragment} heading="Who is not ready">
+  return html`<pb-widget id=${notReadyFragment} heading="Coming up">
     ${
       stages.kind === 'loaded'
         ? stages.value.map((stage) =>

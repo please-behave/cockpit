@@ -23,6 +23,8 @@ files:
   - frontend/src/views/rules.ts
   - frontend/src/views/rule-set-adoption.ts
   - frontend/src/views/rule-set-requirement.ts
+  - frontend/src/views/rule-set-not-met.ts
+  - frontend/src/views/fold.ts
   - frontend/src/views/rule-set-readiness.ts
   - frontend/src/views/rule-set-changes.ts
   - frontend/src/views/rule-set-history.ts

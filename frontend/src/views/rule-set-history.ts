@@ -19,6 +19,7 @@ import {
   searchTerms,
 } from '../components/filter-state'
 import '../components/pb-widget'
+import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-badge'
 import type {
   DataTableColumn,
@@ -29,6 +30,7 @@ import '../components/pb-data-table'
 import '../components/pb-empty-state'
 import '../components/pb-error-state'
 import '../components/pb-filter-bar'
+import '../components/pb-period-control'
 import '../components/pb-presets'
 import '../components/pb-relative-time'
 import '../components/pb-status-pill'
@@ -36,7 +38,8 @@ import { isPlainClick } from '../components/plain-click'
 import { repositoryReference } from '../components/repository-reference'
 import { memberVerification } from '../components/value-explanations'
 import type { ReadState } from '../keyed-read'
-import { wrappingVersionedMarkup } from '../line-breaks'
+import { counted, wrappingVersionedMarkup } from '../line-breaks'
+import type { PeriodDays } from '../period'
 import { scoped } from '../scope'
 import { shownRows } from '../tile-layout'
 import { compareVersions } from '../version-order'
@@ -103,7 +106,7 @@ export interface MemberRow extends DataTableRow {
   owner: string
 }
 
-const memberColumns: DataTableColumn<MemberRow>[] = [
+const memberColumns = (period: PeriodDays): DataTableColumn<MemberRow>[] => [
   {
     label: 'Rule',
     share: 30,
@@ -117,8 +120,9 @@ const memberColumns: DataTableColumn<MemberRow>[] = [
     compare: (a, b) => a.role.localeCompare(b.role),
   },
   {
-    label: 'Failed',
-    share: 12,
+    key: 'failed',
+    label: `Failed in ${counted(period, 'days')}`,
+    share: 16,
     overflow: 'wrap',
     compare: (a, b) => a.failed - b.failed,
   },
@@ -131,7 +135,7 @@ const memberColumns: DataTableColumn<MemberRow>[] = [
   },
   {
     label: 'Owner',
-    share: 20,
+    share: 16,
     overflow: 'wrap',
     compare: (a, b) => a.owner.localeCompare(b.owner),
   },
@@ -141,14 +145,16 @@ const memberColumns: DataTableColumn<MemberRow>[] = [
 export function rulesBlock(
   rows: readonly MemberRow[],
   effect: ReadState<RuleEffectivenessReport>,
-  control: TemplateResult,
+  period: PeriodDays,
+  choosePeriod: (event: Event) => void,
 ) {
   return html`<pb-widget id="rules-in-version" heading="Rules in this version">
-    ${control}
+    <span slot="metadata">Failed in the last
+      <pb-period-control .value=${period} @period-select=${choosePeriod}></pb-period-control></span>
     ${
       rows.length > 0
         ? html`<pb-data-table label="Rules in this version" hide-caption name="rule-set-members"
-            .columns=${memberColumns} .rows=${rows} row-header-column="0"></pb-data-table>${
+            .columns=${memberColumns(period)} .rows=${rows} row-header-column="0"></pb-data-table>${
               effect.kind === 'failed'
                 ? html`<p>How often each rule failed could not be read.</p>`
                 : nothing
@@ -193,19 +199,24 @@ export interface RepositoryRow extends DataTableRow {
   since?: string | null | undefined
 }
 
-function notPassed(members: readonly NonPassingMember[]) {
-  return members.map(
+/** The rules that did not pass, each linked with its result, and how many more there are than shown. */
+export function notPassed(
+  members: readonly NonPassingMember[],
+  shown = members.length,
+) {
+  const rest = members.length - shown
+  return html`${members.slice(0, shown).map(
     (rule) => html`<div>
       <a data-route href=${scoped(rulePath(rule, rule.version))}>${wrappingVersionedMarkup(rule.id, rule.version)}</a>
       <pb-status-pill .status=${rule.status}></pb-status-pill>
       ${memberVerification(rule)}
     </div>`,
-  )
+  )}${rest > 0 ? html`<div>and ${counted(rest, 'more')}</div>` : nothing}`
 }
 
-function runCell(
+export function runCell(
   repository: string,
-  checks: ReadState<ReadonlyMap<string, LatestCheck>>,
+  checks: Checks,
 ): TemplateResult | string {
   if (checks.kind === 'failed') {
     return 'Not known'
@@ -214,13 +225,16 @@ function runCell(
     return 'Loading…'
   }
   const check = checks.value.get(repository)
+  if (check === null) {
+    return 'No CI run'
+  }
   return check
     ? html`<a data-route href=${scoped(runPath(check.id))}>CI run</a>,
       <pb-relative-time .value=${check.received_at}></pb-relative-time>`
     : 'Not in your repository list'
 }
 
-type Checks = ReadState<ReadonlyMap<string, LatestCheck>>
+export type Checks = ReadState<ReadonlyMap<string, LatestCheck>>
 
 const receivedAt = (repository: string, checks: Checks) =>
   checks.kind === 'loaded'
@@ -488,6 +502,22 @@ export function shownRepositories(rows: RepositoryRow[], search: string) {
         a.repository.localeCompare(b.repository) ||
         compareVersions(b.version, a.version),
     )
+}
+
+/** How many repositories meet the Rule Set today and on the first recorded day of the period. */
+export function metDetail(history: ReadState<TrendRead>) {
+  if (history.kind !== 'loaded' || history.value.report.repositories === 0) {
+    return
+  }
+  const { days, recorded_since: since } = history.value.report
+  const recorded = days.filter(({ date }) => since && date >= since)
+  const [first] = recorded
+  const last = recorded.at(-1)
+  if (!(first && last) || first === last) {
+    return
+  }
+  return html`met by ${formatValue(last.outcomes.met)} today, by
+    ${formatValue(first.outcomes.met)} on ${reportDateMarkup(first.date)}`
 }
 
 /** Met over time: the outcomes of the requirement per day, with the days on which one started marked. */

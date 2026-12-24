@@ -14,7 +14,12 @@ import { counted, keepTogether } from '../line-breaks'
 import { scoped } from '../scope'
 import { policyRepositoryLink } from './policy-source'
 import { outcomeLabels } from './repository-history'
-import { assignmentListPath, repositoryListPath, ruleSetPath } from './router'
+import {
+  assignmentListPath,
+  notMetPath,
+  repositoryListPath,
+  ruleSetPath,
+} from './router'
 
 /** One requirement of one policy: an assignment, never merged with that of another policy. */
 interface Requirement {
@@ -153,9 +158,10 @@ export function needs(
   { assignment }: Requirement,
   version: string,
   changes?: string,
+  path = ruleSetPath(assignment.set),
 ) {
   const stated = keepTogether(`Needs ${version} or newer`)
-  return html`<a data-route href=${scoped(ruleSetPath(assignment.set))}>${assignment.set.id}</a>
+  return html`<a data-route href=${scoped(path)}>${assignment.set.id}</a>
     ${changes ? html`<a data-route href=${scoped(changes)}>${stated}</a>` : stated}`
 }
 
@@ -247,7 +253,12 @@ function requiredRow(requirement: InForce, met: boolean) {
   return {
     key: requirementKey(requirement),
     cells: [
-      needs(requirement, stage.minimum_version),
+      needs(
+        requirement,
+        stage.minimum_version,
+        undefined,
+        met ? undefined : notMetPath(requirement.assignment.set),
+      ),
       policyRepositoryLink(requirement.policy),
       appliesTo(requirement),
       dateMarkup(stage.date),

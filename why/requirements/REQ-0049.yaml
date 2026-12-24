@@ -40,7 +40,8 @@ description: >-
   the same count; a zero is the digit as text. Rows with something not met or
   waived come first; the rows that every repository meets collapse into one
   disclosure that names their number and leaves out the column of the outcomes
-  not met.
+  not met. In a row with something not met the Rule Set links to the block Not
+  met of its page (REQ-0029).
 
   Coming up has one row per assignment with a stage not yet in force, earliest
   first: the Rule Set with "Needs <version> or newer", the policy, the classes

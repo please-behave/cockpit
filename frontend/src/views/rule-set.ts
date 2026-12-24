@@ -6,6 +6,7 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
 import {
   ApiError,
   readRegistryPages,
@@ -28,6 +29,7 @@ import {
   dispatchAddressChange,
 } from '../components/filter-state'
 import '../components/pb-badge'
+import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-breadcrumb'
 import type {
   DataTableColumn,
@@ -40,6 +42,8 @@ import '../components/pb-fact-strip'
 import '../components/pb-filter-bar'
 import { versionedName } from '../components/pb-rule-set-chip'
 import '../components/pb-section'
+import '../components/pb-section-nav'
+import type { SectionItem } from '../components/pb-section-nav'
 import '../components/pb-period-control'
 import '../components/pb-time'
 import '../components/pb-widget'
@@ -69,12 +73,14 @@ import {
   versionStance,
 } from './rule-set-requirement'
 import {
+  type Checks,
   chooseRepositories,
   closedRepositories,
   failedCell,
   holdingBackNow,
   lagPresets,
   type MemberRow,
+  metDetail,
   metOverTimeBlock,
   narrowsRepositories,
   repositoriesAddress,
@@ -86,6 +92,8 @@ import {
   rulesBlock,
   shownRepositories,
 } from './rule-set-history'
+import { fold } from './fold'
+import { notMetBlock, notMetRows } from './rule-set-not-met'
 import { versionsInUseBlock } from './rule-set-versions'
 import {
   notReadyBlock,
@@ -108,9 +116,11 @@ import {
   versionSelectorStyles,
 } from './registry-version'
 import { contentFacts, sourceFacts } from './registry-source'
-import { rulePath, ruleSetPath } from './router'
+import { notMetFragment, rulePath, ruleSetPath } from './router'
 import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { scoped } from '../scope'
+import { dayOf } from '../time-zone'
+import { shownRows } from '../tile-layout'
 
 interface RuleSetDetail {
   versions: RegisteredRuleSetVersion[]
@@ -187,8 +197,6 @@ function ruleSetKnowledge(knowledge: Record<string, unknown> = {}) {
   ])
 }
 
-type LatestCheck = RepositoryOverviewEntry['latest_check']
-
 const ruleKey = ({ source, path, id }: RuleIdentity) =>
   JSON.stringify([source, path, id])
 
@@ -207,38 +215,42 @@ function memberRows(
       roles.set(id, role)
     }
   }
-  return version.members.flatMap((member) => {
-    const shown = data.rules
-      .get(ruleKey(member))
-      ?.find((rule) => rule.version === member.version)
-    if (!shown) {
-      return []
-    }
-    const name = versionedName(shown.name || shown.id, shown.version)
-    const role = roles.get(member.id) ?? 'Not stated'
-    const owner = shown.owner ?? 'Not stated'
-    const failed = failedCell(effect, member)
-    const holding = holdingBackNow(data.bindings, member)
-    return [
-      {
-        key: JSON.stringify([...JSON.parse(ruleKey(member)), member.version]),
-        name,
-        role,
-        failed: failed.value,
-        holding,
-        owner,
-        cells: [
-          html`<a data-route href=${scoped(rulePath(member, member.version))}>${wrappingVersionedMarkup(shown.name || shown.id, member.version)}</a>${
-            member.enabled ? nothing : html` <span class="meta">Disabled</span>`
-          }<div>${kindLabel(shown.kind)}</div>`,
+  return version.members
+    .flatMap((member) => {
+      const shown = data.rules
+        .get(ruleKey(member))
+        ?.find((rule) => rule.version === member.version)
+      if (!shown) {
+        return []
+      }
+      const name = versionedName(shown.name || shown.id, shown.version)
+      const role = roles.get(member.id) ?? 'Not stated'
+      const owner = shown.owner ?? 'Not stated'
+      const failed = failedCell(effect, member)
+      const holding = holdingBackNow(data.bindings, member)
+      return [
+        {
+          key: JSON.stringify([...JSON.parse(ruleKey(member)), member.version]),
+          name,
           role,
-          failed.text,
-          formatValue(holding),
+          failed: failed.value,
+          holding,
           owner,
-        ],
-      },
-    ]
-  })
+          cells: [
+            html`<a data-route href=${scoped(rulePath(member, member.version))}>${wrappingVersionedMarkup(shown.name || shown.id, member.version)}</a>${
+              member.enabled
+                ? nothing
+                : html` <span class="meta">Disabled</span>`
+            }<div>${kindLabel(shown.kind)}</div>`,
+            role,
+            failed.text,
+            formatValue(holding),
+            owner,
+          ],
+        },
+      ]
+    })
+    .sort((a, b) => b.holding - a.holding)
 }
 
 /** What the links to the changes between a version in use and one needed rest on. */
@@ -455,16 +467,54 @@ function adoptionSection(
     </pb-widget>`
 }
 
+/** The versions in use and how many repositories use the newest registered one. */
+function adoptionDetail({ versions, bindings }: RuleSetDetail, using: number) {
+  if (using === 0) {
+    return 'no version in use'
+  }
+  const inUse = new Set(bindings.map(({ version }) => version)).size
+  const newest = newestVersion(versions)?.version
+  const adopted = new Set(
+    bindings
+      .filter(({ version }) => version === newest)
+      .map(({ repository }) => repository),
+  ).size
+  return `${counted(inUse, inUse === 1 ? 'version' : 'versions')}, newest used by ${adopted} of ${using}`
+}
+
 const ruleSetNotes = (period: PeriodDays) => [
   html`Adoption by version: the share is of the repositories that use the Rule Set or of which it is required.
     ${glossaryLink('Blocked most by')} compares the repositories of one version.`,
-  html`Who is not ready: a repository held by several rules is listed under each of them.`,
-  html`Rules in this version: Failed counts ${glossaryLink('Failed')} and ${glossaryLink('Could not run')} together,
+  html`Coming up: a repository held by several rules is listed under each of them.`,
+  html`Rules in this version: Failed in the period counts ${glossaryLink('Failed')} and ${glossaryLink('Could not run')} together,
     for every version of the rule in the repositories that use this Rule Set, in the last ${counted(period, 'days')}.
     ${glossaryLink('Holds back now')} counts repositories by their latest CI run.`,
   html`Versions in use: a repository counts for a version on every day from the first to the last CI run that
     bound it, so one that stopped and later resumed a version counts throughout, and one that moved counts for
     both versions on that day.`,
+]
+
+/** The order of the blocks: what does not meet the requirement first. */
+const blockOrder = [
+  'not-met',
+  'coming-up',
+  'required-by',
+  'repositories',
+  'adoption',
+  'rules',
+  'changes',
+  'history',
+  'published',
+] as const
+
+const unnamedOrder: readonly (typeof blockOrder)[number][] = [
+  'repositories',
+  'adoption',
+  'required-by',
+  'rules',
+  'changes',
+  'history',
+  'published',
 ]
 
 export class RuleSetView extends CockpitView<RuleSetDetail> {
@@ -484,7 +534,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     @layer components {
       .plain-text { white-space: pre-wrap; }
       :host { overflow-wrap: anywhere; }
-      section, pb-widget, #counting, #history { margin-block-start: var(--space-4); }
+      section, pb-widget, pb-section-nav, #counting, .fold { margin-block-start: var(--space-4); }
       .verdict { margin-block: var(--space-3); }
       h2 { margin-block: 0 var(--space-2); }
       h3 { margin-block: 0; }
@@ -516,6 +566,8 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
   private readonly overview = new KeyedRead<RepositoryOverviewEntry[]>(this)
   private readonly requirements = new KeyedRead<SetRequirement[]>(this)
   private readonly lists = new OpenLists(this)
+  /** Whether the address asked for a comparison, which then stays open. */
+  private compared = false
   private readonly lagging = new KeyedRead<Lagging[]>(this)
   private readonly stages = new KeyedRead<Stage[]>(this)
   private readonly effect = new KeyedRead<RuleEffectivenessReport>(this)
@@ -595,6 +647,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     const { detail, period } = this
+    this.compared ||= new URLSearchParams(this.query ?? '').has('compare')
     const [first] = detail?.versions ?? []
     this.overview.follow(
       first ? this.search : undefined,
@@ -653,9 +706,12 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     )
   }
 
-  /** The block on who is not ready opens once its repositories are read. */
+  /** The order of the blocks follows the requirements; the block on who is not ready also needs its repositories. */
   protected override fragmentReady(fragment: string) {
-    return fragment !== notReadyFragment || this.stages.state.kind === 'loaded'
+    return (
+      ['loaded', 'failed'].includes(this.requirementState.kind) &&
+      (fragment !== notReadyFragment || this.stages.state.kind === 'loaded')
+    )
   }
 
   protected override breadcrumb(data?: RuleSetDetail) {
@@ -708,30 +764,48 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     }
   }
 
+  /** The latest CI run of every repository the viewer sees. */
+  private get checks(): Checks {
+    const overview = this.overview.state
+    return overview.kind === 'loaded'
+      ? {
+          kind: 'loaded',
+          value: new Map(
+            overview.value.map((entry) => [
+              entry.repository,
+              entry.latest_check,
+            ]),
+          ),
+        }
+      : overview
+  }
+
+  private notMet(data: RuleSetDetail, selected: RegisteredRuleSetVersion) {
+    const overview = this.overview.state
+    const requirements = this.requirements.state
+    return overview.kind === 'loaded'
+      ? notMetRows(selected, {
+          entries: overview.value,
+          bindings: data.bindings,
+          requirements:
+            requirements.kind === 'loaded' ? requirements.value : [],
+          registered: registeredOf(data),
+          checks: this.checks,
+        })
+      : []
+  }
+
   private allRepositories(
     data: RuleSetDetail,
     selected: RegisteredRuleSetVersion,
   ) {
-    const overview = this.overview.state
-    const checks: ReadState<ReadonlyMap<string, LatestCheck>> =
-      overview.kind === 'loaded'
-        ? {
-            kind: 'loaded',
-            value: new Map(
-              overview.value.map((entry) => [
-                entry.repository,
-                entry.latest_check,
-              ]),
-            ),
-          }
-        : overview
     const lagging = this.lagging.state
     return repositoryRows(
       selected,
       data.bindings,
       lagging.kind === 'loaded' ? lagging.value : [],
       registeredOf(data),
-      checks,
+      this.checks,
     )
   }
 
@@ -741,12 +815,14 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     ].sort((a, b) => compareVersions(b, a))
     const lagging = this.lagging.state
     const matching = shownRepositories(all, this.query)
-    const closed = narrowsRepositories(this.query)
-      ? matching
+    const required = isRequired(this.requirementState)
+    // What does not meet a requirement stands under Not met, else this list is where to find it.
+    const first = required
+      ? matching.slice(0, shownRows)
       : closedRepositories(matching)
+    const closed = narrowsRepositories(this.query) ? matching : first
     const rows = this.lists.isOpen('repositories') ? matching : closed
     const table = repositoryTable(all, rows)
-    const required = isRequired(this.requirementState)
     const [bindingFilter, passedFilter, lagsFilter] = repositoryFilters
     return html`
       <pb-widget id="repositories" heading="Repositories">
@@ -802,9 +878,121 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
       </pb-widget>`
   }
 
+  /** The jump line of the page; a part without entries is left out. */
+  private sections(notMet: number, repositories: number): SectionItem[] {
+    return [
+      ...(notMet > 0
+        ? [
+            {
+              label: 'Not met',
+              section: notMetFragment,
+              detail: String(notMet),
+            },
+          ]
+        : []),
+      {
+        label: 'Repositories',
+        section: 'repositories',
+        detail: String(repositories),
+      },
+      { label: 'Rules', section: 'rules-in-version' },
+      { label: 'Versions', section: 'adoption' },
+      { label: 'History', section: 'met-over-time' },
+    ]
+  }
+
+  private rules(data: RuleSetDetail, selected: RegisteredRuleSetVersion) {
+    const rows = memberRows(selected, data, this.effect.state)
+    const holding = rows.filter((row) => row.holding > 0).length
+    return fold(
+      'rules',
+      'Rules in this version',
+      `${rows.length}, ${holding === 0 ? 'none holds' : counted(holding, holding === 1 ? 'holds' : 'hold')} back now`,
+      rulesBlock(rows, this.effect.state, this.period, this.choosePeriod),
+    )
+  }
+
+  private histories(using: number) {
+    return fold(
+      'history',
+      'Met over time and versions in use',
+      metDetail(this.history.state),
+      html`<pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
+        ${metOverTimeBlock(this.history.state, this.markers(), this.history.retry)}
+        ${versionsInUseBlock(this.versionsInUse.state, using, this.versionsInUse.retry)}`,
+    )
+  }
+
+  private published(data: RuleSetDetail, selected: RegisteredRuleSetVersion) {
+    const newest = newestVersion(data.versions)
+    return fold(
+      'why',
+      'Why it exists and published versions',
+      html`${counted(data.versions.length, data.versions.length === 1 ? 'version' : 'versions')}${
+        newest
+          ? html`, newest ${newest.version} registered on ${reportDateMarkup(dayOf(newest.registered_at))}`
+          : nothing
+      }`,
+      html`<section aria-labelledby="published">
+        <h2 id="published">Why it exists and published versions</h2>
+        ${this.version(data, selected)}
+      </section>`,
+    )
+  }
+
+  /** What does not meet the requirement first; without a requirement the repositories and their versions. */
+  private blocks(data: RuleSetDetail, selected: RegisteredRuleSetVersion) {
+    const all = this.allRepositories(data, selected)
+    const using = new Set(data.bindings.map(({ repository }) => repository))
+    const notMet = this.notMet(data, selected)
+    const { requirementState: requirements, compared } = this
+    const listed = new Set(all.map(({ repository }) => repository))
+    const unrequired =
+      requirements.kind === 'loaded' && !isRequired(requirements)
+    const unnamed = unrequired && requirements.value.length === 0
+    const blocks: Record<(typeof blockOrder)[number], unknown> = {
+      'not-met': notMetBlock(notMet, this.lists),
+      'coming-up': notReadyBlock(
+        requirements,
+        this.stages.state,
+        data.bindings,
+        this.lists,
+      ),
+      'required-by': requiredByBlock(requirements, registeredOf(data)),
+      repositories: this.repositories(data, all),
+      adoption: fold(
+        'adopted',
+        'Adoption by version',
+        adoptionDetail(data, using.size),
+        adoptionSection(data, selected, requirements, this.repositoryList(all)),
+        unrequired,
+      ),
+      rules: this.rules(data, selected),
+      changes: changesBlock(
+        this,
+        data.versions,
+        selected,
+        {
+          requested: new URLSearchParams(this.query ?? '').get('compare'),
+          open: compared,
+        },
+        data.rules,
+      ),
+      history: this.histories(using.size),
+      published: this.published(data, selected),
+    }
+    // Without a policy that names it the verdict says so, and the block only repeats it.
+    const order = unnamed ? unnamedOrder : blockOrder
+    return html`<pb-section-nav .items=${this.sections(notMet.length, listed.size)}></pb-section-nav>
+      ${repeat(
+        order,
+        (key) => key,
+        (key) => blocks[key],
+      )}`
+  }
+
   protected override content(data?: RuleSetDetail) {
     const selected = selectedVersion(data?.versions, this.requestedVersion)
-    const all = data && selected ? this.allRepositories(data, selected) : []
     return html`
       ${selected?.description ? html`<p class="plain-text">${selected.description}</p>` : nothing}
       ${
@@ -817,33 +1005,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
             : nothing
         }
         ${this.verdict(data, selected)}
-        ${adoptionSection(data, selected, this.requirementState, this.repositoryList(all))}
-        ${notReadyBlock(this.requirementState, this.stages.state, data.bindings, this.lists)}
-        ${requiredByBlock(this.requirementState, registeredOf(data))}
-        ${this.repositories(data, all)}
-        ${rulesBlock(
-          memberRows(selected, data, this.effect.state),
-          this.effect.state,
-          html`<pb-period-control slot="metadata" .value=${this.period}
-            @period-select=${this.choosePeriod}></pb-period-control>`,
-        )}
-        ${changesBlock(
-          this,
-          data.versions,
-          selected,
-          new URLSearchParams(this.query ?? '').get('compare'),
-          data.rules,
-        )}
-        <details id="history">
-          <summary>Met over time and versions in use</summary>
-          <pb-period-control .value=${this.period} @period-select=${this.choosePeriod}></pb-period-control>
-          ${metOverTimeBlock(this.history.state, this.markers(), this.history.retry)}
-          ${versionsInUseBlock(this.versionsInUse.state, new Set(data.bindings.map(({ repository }) => repository)).size, this.versionsInUse.retry)}
-        </details>
-        <section aria-labelledby="published">
-          <h2 id="published">Why it exists and published versions</h2>
-          ${this.version(data, selected)}
-        </section>
+        ${this.blocks(data, selected)}
         ${countingNotes(ruleSetNotes(this.period))}
       `
           : nothing

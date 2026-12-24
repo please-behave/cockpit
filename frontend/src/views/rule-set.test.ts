@@ -217,7 +217,7 @@ function rows(view: ParentNode, name: string) {
 }
 
 // @verifies REQ-0004, REQ-0015, REQ-0025, REQ-0029.
-test('opens a Rule Set from Rules, escapes registered text, and leads with adoption by version', async () => {
+test('opens a Rule Set from Rules, escapes registered text, and leads with its repositories and versions', async () => {
   const { app, fetch } = open('/rules')
   const link = () =>
     app.shadowRoot
@@ -249,9 +249,9 @@ test('opens a Rule Set from Rules, escapes registered text, and leads with adopt
       (block) => block.heading,
     ),
   ).toEqual([
+    'Repositories',
     'Adoption by version',
     'Required by',
-    'Repositories',
     'Rules in this version',
     'Changes since an earlier version',
     'Met over time',
@@ -533,7 +533,7 @@ async function openSet(
 test('says of whom the Rule Set is required, in which version, since when, how many meet it and why the rest do not', async () => {
   const { view } = await openSet(required())
   expect(verdictOf(view)).toBe(
-    'Required of 5 repositories in version 1.10 or newer since . 1 meet it. Of the rest, 2 have not adopted it.',
+    '1 of 5 repositories meets the requirement: version 1.10 or newer since . 2 have not adopted it, 2 use a version that is too old.',
   )
   expect(
     (view.querySelector('#verdict pb-date') as HTMLElement & { value: string })
@@ -807,7 +807,7 @@ test.each([
     'used by some',
     () => undefined,
     '',
-    'Not required yet. Used by 4 repositories, 1 pass it in full.',
+    'Not required yet. Used by 4 repositories, 1 passes it in full.',
   ],
   [
     'used by none',
@@ -832,13 +832,13 @@ test.each([
           ]
         : undefined,
     '',
-    'This Rule Set is archived and left out of every count and list. Not required yet. Used by 4 repositories, 1 pass it in full.',
+    'This Rule Set is archived and left out of every count and list. Not required yet. Used by 4 repositories, 1 passes it in full.',
   ],
   [
     'an older version',
     () => undefined,
     '1.2',
-    'This is version 1.2; the newest is 1.10. Not required yet. Used by 4 repositories, 1 pass it in full.',
+    'This is version 1.2; the newest is 1.10. Not required yet. Used by 4 repositories, 1 passes it in full.',
   ],
   [
     'unknown',

@@ -148,7 +148,7 @@ description: >-
   After Coming up the block "Most often not met" counts, over the repositories of the scope that are
   neither archived nor ignored, how many do not meet each required Rule Set
   today, waived ones left out. Ranked bars of REQ-0051 list them,
-  most repositories first, then by name, each Rule Set linked to its page and
+  most repositories first, then by name, each Rule Set linked to the block Not met of its page (REQ-0029) and
   its number to the repository list of exactly these repositories
   (REQ-0039), with the outcomes and their counts in the last column, such as "4
   Version too old, 2 Not adopted".

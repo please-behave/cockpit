@@ -544,6 +544,13 @@ export function ruleSetPath(identity: RuleIdentity, version?: string): string {
   return registryPath('/rule-sets/detail', identity, version)
 }
 
+/** The fragment of the repositories that do not meet a Rule Set on its page. */
+export const notMetFragment = 'not-met'
+
+/** The page of a Rule Set at the repositories that do not meet it. */
+export const notMetPath = (identity: RuleIdentity) =>
+  `${ruleSetPath(identity)}#${notMetFragment}`
+
 function registryPath(
   route: string,
   { source, path, id }: RuleIdentity,

@@ -16,20 +16,54 @@ description: >-
   The verdict comes first. The requirements are the assignments that name the
   Rule Set in the policy summaries of CON-0021, read through the cache of
   REQ-0066, of the organizations whose repositories the viewer sees in
-  CON-0014. When a stage of one of them is in force, it reads "Required of N
-  repositories in version X or newer since <date>. M meet it.", where N sums
-  the repositories of the requirements in force ("at least" when there are
-  several), X is the lowest minimum version and the date the earliest stage
-  in force, and M sums their outcome met; the largest other outcome follows
-  in the terms of the target vocabulary, for example "Of the rest, 2 have not
-  adopted it." Otherwise it reads "Not required yet. Used by N repositories, M
+  CON-0014. When a stage of one of them is in force, it reads "M of N
+  repositories meet the requirement: version X or newer since <date>.", or
+  "All N repositories meet …", where N sums the repositories of the
+  requirements in force ("at least" when there are several), X is the lowest
+  minimum version and the date the earliest stage in force, and M sums their
+  outcome met; every other outcome follows with its number, the largest first,
+  for example "2 have not adopted it, 1 has no CI run." The measure is the
+  required version: a repository that uses it or a newer one is nowhere called
+  old or lagging because a still newer version exists.
+  Otherwise it reads "Not required yet. Used by N repositories, M
   pass it in full." from the bindings of CON-0008, or "Not required yet. No
   repository uses it." An archived Rule Set (CON-0007) and a selected version
   older than the newest, linked, are named before the numbers. A failed read
   of the requirements says that whether it is required could not be read.
 
 
-  Adoption by version follows. It reads the bindings of CON-0008, which reports
+  A jump line follows in the form of REQ-0048: Not met and Repositories with
+  their numbers, Rules, Versions and History. Each leads to its block and opens
+  the disclosure around it.
+
+
+  Not met lists every repository that does not meet the requirement in force,
+  from the policy outcome of CON-0014 without archived repositories, and is
+  absent when there is none. It names the repository, the reason, since when and
+  the latest CI run. The reason is "Version too old: uses 1.2, needs 2.0 or
+  newer", linked to the changes between them where both are registered; "Not
+  passed in full" with up to three of the rules that did not pass, linked with
+  their status, and the number of the others; "Not adopted"; or "No CI run". The
+  age of CON-0014 belongs to all Rule Sets a repository does not meet, so it is
+  stated only when this is the only one, else "not known", and the column is
+  absent when the ledger states none. The oldest stands first, those of unknown
+  age last; five rows show with the button "All N repositories" (REQ-0083). The
+  address fragment not-met leads to it, and the overview, the statement and the
+  policies view link a Rule Set that is not met there.
+
+
+  The order of the page is Not met, Coming up, Required by, Repositories and
+  then, each in a disclosure closed at first, Adoption by version, Rules in this
+  version, Changes since an earlier version, Met over time and versions in use,
+  and Why it exists and published versions. Each summary line names the most
+  important number of its content, such as "Adoption by version · 4 versions,
+  newest used by 1 of 6". An address that names a block inside, or a version to
+  compare with, opens its disclosure. When no requirement is in force, Adoption
+  by version is open at first; when no policy names the Rule Set at all,
+  Repositories and Adoption by version come first and Required by follows them.
+
+
+  Adoption by version reads the bindings of CON-0008, which reports
   one entry per repository and bound version for the newest attestation at
   check. A table has one row per bound version, newest first: the version as
   "Name · version" linked to that version of the page, the number of
@@ -49,7 +83,7 @@ description: >-
   the table describes the current bindings only.
 
 
-  Who is not ready follows while a requirement has an announced
+  Coming up follows while a requirement has an announced
   stage and is absent otherwise. It has one part per announced stage, the
   earliest first, headed "Version X from <date> · N ready · M not ready" with
   the numbers of the policy summary, and with the policy when stages of several
@@ -105,26 +139,26 @@ description: >-
   of each requirement in force and the outcomes outdated and missing. A version
   that is too old says "too old", or "needs 2.0 or newer" when the requirements
   in force need different versions. Filters narrow this list only and show
-  every match. Without a filter the list shows every repository that lags
-  behind or did not pass in full, filled up to five rows with the others, and
-  the button "All N repositories" (REQ-0083).
+  every match. Without a filter the list shows five rows and
+  the button "All N repositories" (REQ-0083); while no requirement is in force,
+  and so no block Not met exists, it shows every repository that did not pass in
+  full, filled up to five rows with the others.
 
 
   Every block of the page is a framed region with its heading and takes the
-  full width (REQ-0083), except that Met over time and Versions in use lie
-  together in one disclosure "Met over time and versions in use", closed at
-  first and opened by an address that names one of them; it repeats the period
-  control. A period control of REQ-0072 with 30, 90 and 400 days stands in the
-  heading row of Rules in this version; its value is the period parameter of
-  the address and applies to Rules in this version, Met over time and Versions
-  in use.
+  full width (REQ-0083). A period control of REQ-0072 with 30, 90 and 400 days
+  stands in the heading row of Rules in this version behind the words "Failed in
+  the last", since it changes only that column, and again above Met over time;
+  its value is the period parameter of the address and applies to the column
+  Failed, Met over time and Versions in use.
 
 
   Rules in this version lists the members of the selected version: the rule
   as "Name · version" linked to that registered rule version (marked Disabled
   when disabled), its kind ("check" or "AI review"), its role from the
   knowledge or "Not stated",
-  Failed, Holds back now and its owner or "Not stated". Failed sums the
+  Failed in the period, such as "Failed in 30 days", Holds back now and its
+  owner or "Not stated". Failed sums the
   failures (FAIL or ERROR) of every version of the rule in the rule
   effectiveness report of CON-0028 with the Rule Set scope over the period;
   it reads 0 for a rule that ran and never failed, "No run" for one that did

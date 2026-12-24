@@ -85,6 +85,10 @@ import {
   unreleasedSets,
 } from './fixtures/releases.mjs'
 import { identity, rules, scan } from './fixtures/rules.mjs'
+import {
+  requiredSetQuery,
+  requiredSetResponse,
+} from './fixtures/required-sets.mjs'
 import { ruleUsage } from './fixtures/rule-usage.mjs'
 import {
   propertyHolders,
@@ -126,6 +130,7 @@ export {
   acmeRepositories,
   propertyFixture,
 } from './fixtures/reports.mjs'
+export { requiredSetResponse } from './fixtures/required-sets.mjs'
 export { policySource } from './fixtures/policies.mjs'
 export { isOverviewVariant } from './fixtures/overview-scopes.mjs'
 export { unsteadyRerunsRepository } from './fixtures/report-hooks.mjs'
@@ -147,7 +152,8 @@ export function respond(target) {
   if (slow) {
     url.searchParams.delete('preview')
   }
-  const response = policyFixture(url) ?? fixtureResponse(url)
+  const response =
+    requiredSetResponse(url) ?? policyFixture(url) ?? fixtureResponse(url)
   return slow && response ? { ...response, delay: 750 } : response
 }
 
@@ -577,6 +583,9 @@ export const reviewTargets = {
   ruleSet: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/baseline', 'baseline'))}`,
   ruleSetLagging: `/v1/rule-sets/detail?${new URLSearchParams([...Object.entries(identity('sets/baseline', 'baseline')), ['lags', 'outdated'], ['lags', 'missing']])}`,
   ruleSetMany: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/retired', 'retired'))}`,
+  ruleSetBehind: `/v1/rule-sets/detail?${requiredSetQuery('rule-set-behind')}`,
+  ruleSetMet: `/v1/rule-sets/detail?${requiredSetQuery('rule-set-met')}`,
+  ruleSetManyBehind: `/v1/rule-sets/detail?${requiredSetQuery('rule-set-many')}`,
   ruleSetUnrequired: `/v1/rule-sets/detail?${new URLSearchParams(identity('sets/markup', 'markup'))}`,
 }
 

@@ -7,7 +7,7 @@ import '../components/pb-widget'
 import { counted } from '../line-breaks'
 import { setKey, unmetReasons } from '../unmet-sets'
 import { outcomeLabels } from './repository-history'
-import { repositoryListPath, ruleSetPath } from './router'
+import { notMetPath, repositoryListPath } from './router'
 
 /** Every repository that is not ignored is in one of these states, so the list holds what was counted. */
 const listedStates = ['to-fix', 'not-checked', 'in-order'] as const
@@ -25,7 +25,7 @@ export function unmetItems(
   const sets = new Map<
     string,
     {
-      set: Parameters<typeof ruleSetPath>[0]
+      set: Parameters<typeof notMetPath>[0]
       count: number
       outcomes: Map<PolicyOutcome, number>
     }
@@ -42,7 +42,7 @@ export function unmetItems(
   return [...sets].map(([key, { set, count, outcomes }]) => ({
     key,
     label: set.id,
-    href: ruleSetPath(set),
+    href: notMetPath(set),
     value: count,
     valueHref: repositoryListPath({ s: listedStates, unmet: key }),
     note: [...outcomes]

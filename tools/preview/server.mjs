@@ -30,7 +30,7 @@ async function fixtures() {
   if (loaded?.version !== version) {
     const current = version
     const [
-      { createPolicyFixture, isOverviewVariant, respond },
+      { createPolicyFixture, isOverviewVariant, requiredSetResponse, respond },
       { viewManifest },
     ] = await Promise.all([
       import('./fixtures.mjs'),
@@ -40,6 +40,7 @@ async function fixtures() {
       version: current,
       policyFixture: createPolicyFixture(),
       isOverviewVariant,
+      requiredSetResponse,
       respond,
       viewManifest,
     }
@@ -124,9 +125,16 @@ function forwardsVariant(pathname, page, preview, isOverviewVariant) {
     preview === 'rules-organizations' &&
     pathname === '/v1/policy-bindings/summary'
   const runs = page === '/evidence' && preview === 'overview-hosts' && reads
+  const requiredSet =
+    page === '/rule-sets/detail' &&
+    (reads || pathname === '/v1/policy-bindings/summary')
   return (
     Boolean(preview) &&
-    (overview || runs || policies || (repositoryList && preview !== 'volume'))
+    (requiredSet ||
+      overview ||
+      runs ||
+      policies ||
+      (repositoryList && preview !== 'volume'))
   )
 }
 
@@ -209,8 +217,13 @@ async function servePolicyWrite(request, response, url, policyFixture) {
 async function serve(request, response) {
   const url = new URL(request.url, `http://${host}`)
   const { pathname } = url
-  const { isOverviewVariant, policyFixture, respond, viewManifest } =
-    await fixtures()
+  const {
+    isOverviewVariant,
+    policyFixture,
+    requiredSetResponse,
+    respond,
+    viewManifest,
+  } = await fixtures()
   if (pathname === '/preview/review-cases.json') {
     return send(response, 200, 'application/json', JSON.stringify(viewManifest))
   }
@@ -245,7 +258,7 @@ async function serve(request, response) {
 
   // The views use real API addresses. Their preview pages choose the fixtures.
   selectPreviewFixture(url, request.headers.referer, isOverviewVariant)
-  const fixture = policyFixture(url) ?? respond(url)
+  const fixture = requiredSetResponse(url) ?? policyFixture(url) ?? respond(url)
   if (fixture) {
     if (fixture.delay) {
       await setTimeout(fixture.delay)

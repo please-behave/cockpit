@@ -1077,6 +1077,7 @@ test('names the Rule Sets most often not met only for a period that reaches toda
   expect(textOf(line.querySelectorAll('a')[1])).toBe(
     `${first!.value} repositories`,
   )
+  expect(line.querySelector('a')!.hash).toBe('#not-met')
   document.body.replaceChildren()
   const past = await open(
     `/statement?org=acme&mine=0&from=${daysBefore(30)}&to=${daysBefore(1)}`,

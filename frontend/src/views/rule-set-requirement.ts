@@ -43,7 +43,7 @@ type InForce = SetRequirement & {
   stage: NonNullable<PolicyAssignment['stage']>
 }
 
-const sameSet = (a: RuleIdentity, b: RuleIdentity) =>
+export const sameSet = (a: RuleIdentity, b: RuleIdentity) =>
   a.source === b.source && a.path === b.path && a.id === b.id
 
 /** Every assignment of the Rule Set in the policy summaries of the organizations. */
@@ -88,39 +88,35 @@ function outcomeSum(
 const repositoriesOf = (count: number) =>
   counted(formatValue(count), count === 1 ? 'repository' : 'repositories')
 
-/** The reason that holds back the most repositories that do not meet the requirement, in the display terms. */
-const reasonSentences: [PolicyOutcome, (count: number) => string][] = [
-  [
-    'missing',
-    (count) => `${counted(formatValue(count), 'have')} not adopted it.`,
-  ],
+const verb = (count: number, one: string, many: string) =>
+  counted(formatValue(count), count === 1 ? one : many)
+
+/** Why repositories do not meet the requirement, in the display terms. */
+const shortfallWords: [PolicyOutcome, (count: number) => string][] = [
+  ['missing', (count) => `${verb(count, 'has', 'have')} not adopted it`],
   [
     'outdated',
-    (count) =>
-      `${counted(formatValue(count), 'use')} a version that is too old.`,
+    (count) => `${verb(count, 'uses', 'use')} a version that is too old`,
   ],
-  [
-    'failing',
-    (count) => `${counted(formatValue(count), 'have')} not passed it in full.`,
-  ],
-  [
-    'no_evidence',
-    (count) => `${counted(formatValue(count), 'have')} no CI run.`,
-  ],
-  ['waived', (count) => `${counted(formatValue(count), 'are')} waived.`],
+  ['failing', (count) => `${verb(count, 'has', 'have')} not passed it in full`],
+  ['no_evidence', (count) => `${verb(count, 'has', 'have')} no CI run`],
+  ['waived', (count) => `${verb(count, 'is', 'are')} waived`],
 ]
 
-function largestReason(inForce: readonly InForce[]) {
-  const [largest] = reasonSentences
-    .map(([outcome, sentence]) => ({
+/** Every reason with its number, the largest first. */
+function shortfalls(inForce: readonly InForce[]) {
+  const reasons = shortfallWords
+    .map(([outcome, words]) => ({
       count: outcomeSum(inForce, outcome),
-      sentence,
+      words,
     }))
     .filter(({ count }) => count > 0)
     .sort((a, b) => b.count - a.count)
-  return largest ? ` Of the rest, ${largest.sentence(largest.count)}` : ''
+    .map(({ count, words }) => words(count))
+  return reasons.length > 0 ? ` ${reasons.join(', ')}.` : ''
 }
 
+/** How many of the repositories meet the required version, which may be older than the newest one. */
 function requiredSentence(inForce: readonly InForce[]) {
   const repositories = inForce.reduce(
     (sum, { assignment }) => sum + assignment.repositories,
@@ -131,10 +127,13 @@ function requiredSentence(inForce: readonly InForce[]) {
     .sort()
     .at(0)
   const met = outcomeSum(inForce, 'met')
-  return html`Required of ${inForce.length > 1 ? 'at least ' : ''}${repositoriesOf(
-    repositories,
-  )} in version ${minimumOf(inForce)} or newer since ${dateMarkup(since ?? '')}.
-    ${counted(formatValue(met), 'meet')} it.${largestReason(inForce)}`
+  const total = `${inForce.length > 1 ? 'at least ' : ''}${repositoriesOf(repositories)}`
+  const who =
+    met === repositories && met > 1
+      ? `All ${total} meet`
+      : `${formatValue(met)} of ${total} ${met === 1 ? 'meets' : 'meet'}`
+  return html`${who} the requirement: version ${minimumOf(inForce)} or newer
+    since ${dateMarkup(since ?? '')}.${shortfalls(inForce)}`
 }
 
 function usedSentence(bindings: readonly RuleSetCompliance[]) {
@@ -147,7 +146,7 @@ function usedSentence(bindings: readonly RuleSetCompliance[]) {
       .filter(({ complete }) => complete)
       .map(({ repository }) => repository),
   )
-  return `Not required yet. Used by ${repositoriesOf(used.size)}, ${counted(formatValue(passed.size), 'pass')} it in full.`
+  return `Not required yet. Used by ${repositoriesOf(used.size)}, ${verb(passed.size, 'passes', 'pass')} it in full.`
 }
 
 /** What the verdict names before the numbers: an archived Rule Set and an older version. */

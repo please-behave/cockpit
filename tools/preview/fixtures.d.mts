@@ -21,6 +21,9 @@ export function createPolicyFixture(): (
   method?: string,
   body?: unknown,
 ) => { status: number; body: unknown } | undefined
+export function requiredSetResponse(
+  url: URL,
+): { status: number; body: unknown } | undefined
 export const policyRegistrationFixture: PolicyRegistration
 export const policyWaivers: readonly PolicyWaiver[]
 export const policyDays: { beforeBindings: string; replaced: string }
@@ -181,6 +184,9 @@ export const reviewTargets: {
   ruleSet: string
   ruleSetLagging: string
   ruleSetUnrequired: string
+  ruleSetBehind: string
+  ruleSetMet: string
+  ruleSetManyBehind: string
 }
 
 export const fixtureTargets: {

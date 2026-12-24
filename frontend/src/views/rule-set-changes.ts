@@ -14,11 +14,13 @@ import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { compareText } from '../repository-health'
 import { scoped } from '../scope'
 import { compareVersions } from '../version-order'
+import { fold } from './fold'
 import { rulePath, ruleSetPath } from './router'
 import { dayOf } from '../time-zone'
 
 /** The fragment under which the block is linked. */
 const changesFragment = 'changes-since'
+const foldId = 'changes'
 
 /** The comparison of the version needed with the version in use, only where both are registered. */
 export function changesPath(
@@ -128,9 +130,6 @@ function differences(
 }
 
 function summary(found: readonly Difference[]) {
-  if (found.length === 0) {
-    return 'The members are the same.'
-  }
   const parts = (
     [
       ['added', 'added'],
@@ -148,7 +147,7 @@ function summary(found: readonly Difference[]) {
         ? `${counted(count, count === 1 ? 'rule' : 'rules')} ${words}`
         : `${count} ${words}`,
     )
-    .join(', ')}.`
+    .join(', ')}`
 }
 
 const columns: DataTableColumn[] = [
@@ -188,7 +187,7 @@ export function changesBlock(
   host: HTMLElement,
   versions: readonly RegisteredRuleSetVersion[],
   selected: RegisteredRuleSetVersion,
-  compare: string | null,
+  compare: { requested: string | null; open: boolean },
   rules: ReadonlyMap<string, readonly RegisteredVersion[]>,
 ) {
   if (versions.length < 2) {
@@ -197,11 +196,17 @@ export function changesBlock(
   const earlier = versions
     .filter(({ version }) => compareVersions(version, selected.version) < 0)
     .sort((a, b) => compareVersions(b.version, a.version))
-  const older = earlier.find(({ version }) => version === compare) ?? earlier[0]
+  const older =
+    earlier.find(({ version }) => version === compare.requested) ?? earlier[0]
   if (!older) {
-    return html`<pb-widget id=${changesFragment} heading="Changes since an earlier version">
-      <p>Version ${selected.version} is the oldest registered version.</p>
-    </pb-widget>`
+    return fold(
+      foldId,
+      'Changes since an earlier version',
+      `none before ${selected.version}`,
+      html`<pb-widget id=${changesFragment} heading="Changes since an earlier version">
+        <p>Version ${selected.version} is the oldest registered version.</p>
+      </pb-widget>`,
+    )
   }
   const found = differences(older, selected)
   const choose = (event: Event) => {
@@ -212,14 +217,14 @@ export function changesBlock(
       }),
     )
   }
-  return html`<pb-widget id=${changesFragment} heading="Changes since an earlier version">
+  const block = html`<pb-widget id=${changesFragment} heading="Changes since an earlier version">
     <label slot="metadata">Compare with
       <select @change=${choose}>${earlier.map(
         (version) =>
           html`<option value=${version.version} .selected=${live(version === older)}>${version.version}</option>`,
       )}</select>
     </label>
-    <p>${summary(found)}</p>
+    <p>${found.length > 0 ? `${summary(found)}.` : 'The members are the same.'}</p>
     ${
       found.length > 0
         ? html`<pb-data-table label="Changes since an earlier version" hide-caption name="rule-set-changes"
@@ -228,4 +233,11 @@ export function changesBlock(
     }
     <ul class="registrations muted">${registration(selected)}${registration(older)}</ul>
   </pb-widget>`
+  return fold(
+    foldId,
+    `Changes since ${older.version}`,
+    found.length > 0 ? summary(found) : 'none',
+    block,
+    compare.open,
+  )
 }
