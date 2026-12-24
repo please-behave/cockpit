@@ -405,10 +405,10 @@ test('explains the verdict with the Rule Sets it lists, naming each outcome from
   ).toEqual([
     'Waived: The move to the new baseline waits for the next build image. Until .1.11: Not passed in full',
     'Met: used 2.01.11: Not passed in full',
-    'Version too old: used 1.0, needed 2.0 or newer1.11: Not adopted',
+    'Version too old: needed 2.0 or newer, used 1.01.11: Not adopted',
     // The previous release had the same outcome, so it is not repeated.
     'Not adopted',
-    'Not passed in full: used 1.0.1.11: Not adopted',
+    'Not passed in full: used 1.01.11: Not adopted',
   ])
   const met = [...table.shadowRoot!.querySelectorAll('tbody tr')].find((row) =>
     textOf(row)?.includes('Met'),

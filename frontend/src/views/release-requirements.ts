@@ -70,7 +70,7 @@ function failingRules({ non_passing_members }: CommitRequiredRuleSet) {
   if (!non_passing_members?.length) {
     return nothing
   }
-  return html` Not passed: ${non_passing_members.map(
+  return html` · Not passed: ${non_passing_members.map(
     (member, index) =>
       html`${index > 0 ? ', ' : ''}<a data-route href=${scoped(rulePath(member, member.version))}>${member.id} ${member.version}</a> ${member.status}${memberVerificationText(member)}`,
   )}.`
@@ -79,7 +79,7 @@ function failingRules({ non_passing_members }: CommitRequiredRuleSet) {
 /** The version the run used, linked to the page of exactly that version. */
 const usedVersion = ({ set, bound }: RequiredRuleSet) =>
   bound
-    ? html`: used <a data-route href=${scoped(ruleSetPath(set, bound.version))}>${bound.version}</a>`
+    ? html`used <a data-route href=${scoped(ruleSetPath(set, bound.version))}>${bound.version}</a>`
     : nothing
 
 /** What the outcome rests on, after its word. */
@@ -91,11 +91,11 @@ function reason(entry: CommitRequiredRuleSet, outcome: CommitOutcome) {
     case 'missing':
       return nothing
     case 'outdated':
-      return html`${usedVersion(entry)}, needed ${counted(minimum_version, 'or newer')}`
+      return html`: needed ${counted(minimum_version, 'or newer')}, ${usedVersion(entry)}`
     case 'met':
-      return usedVersion(entry)
+      return html`: ${usedVersion(entry)}`
     default:
-      return html`${usedVersion(entry)}.${failingRules(entry)}`
+      return html`: ${usedVersion(entry)}${failingRules(entry)}`
   }
 }
 

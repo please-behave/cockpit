@@ -1,19 +1,28 @@
-import { type CSSResult, css, html, nothing } from 'lit'
+import { type CSSResult, css, html, nothing, type PropertyValues } from 'lit'
 import {
+  type ExemptionReport,
+  type PolicyCompliance,
   type PolicyOwner,
   policySummary,
   readAge,
   type RepositoryOverviewEntry,
+  report,
   repositoryOverview,
 } from '../api/client'
 import type { DataTableColumn, DataTableRow } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import '../components/pb-empty-state'
+import '../components/pb-error-state'
+import '../components/pb-widget'
 import { countingNotes, glossaryLink } from '../components/counting-notes'
 import { disclosureStyles } from '../styles/controls'
+import { KeyedRead } from '../keyed-read'
 import { counted, keepTogether } from '../line-breaks'
+import { OpenLists } from '../open-lists'
 import { compareText } from '../repository-health'
+import { currentDay } from '../time-zone'
 import { CockpitView } from './cockpit-view'
+import { comingUpAcross, exemptionsAcross } from './organizations-blocks'
 import { unmetRequirements } from './policy-requirements'
 import { policiesPath, repositoryOwner } from './router'
 import { scoped } from '../scope'
@@ -24,7 +33,9 @@ interface Organization {
 }
 
 /** What the policy summary of an organization says: its registered bound policies and what is not met. */
-type Summary = { policies: number; unmet: number } | 'failed'
+type Summary =
+  | { registered: PolicyCompliance[]; policies: number; unmet: number }
+  | 'failed'
 
 interface Listing {
   organizations: Organization[]
@@ -73,7 +84,11 @@ async function readSummary(
 ): Promise<Summary> {
   try {
     const { policies } = await policySummary(owner, signal)
-    return { policies: policies.length, unmet: unmetRequirements(policies) }
+    return {
+      registered: policies,
+      policies: policies.length,
+      unmet: unmetRequirements(policies),
+    }
   } catch {
     return 'failed'
   }
@@ -146,14 +161,25 @@ function summaryCells(summary: Summary | undefined, href: string) {
   ] as const
 }
 
-function organizationRows({ organizations, summaries }: Listing) {
+/** The organizations with the name and address the page shows, which hold the host where a name repeats. */
+function named({ organizations, summaries }: Listing) {
   const names = organizations.map(({ owner }) => owner.owner)
-  return organizations.map(({ owner, repositories }): OrganizationRow => {
+  return organizations.map(({ owner, repositories }) => {
     const shared = names.filter((other) => other === owner.owner).length > 1
-    const name = shared ? `${owner.owner} (${owner.host})` : owner.owner
-    const href = policiesPath(owner, shared)
     const key = keyOf(owner)
-    const summary = summaries.get(key)
+    return {
+      key,
+      name: shared ? `${owner.owner} (${owner.host})` : owner.owner,
+      href: policiesPath(owner, shared),
+      repositories,
+      summary: summaries.get(key),
+    }
+  })
+}
+
+function organizationRows(listing: Listing) {
+  return named(listing).map((organization): OrganizationRow => {
+    const { key, name, href, repositories, summary } = organization
     const known = typeof summary === 'object' ? summary : undefined
     return {
       key,
@@ -207,12 +233,19 @@ export class OrganizationsView extends CockpitView<Listing> {
       @layer components {
         .verdict { display: grid; gap: var(--space-1); }
         .verdict p { margin-block: 0; }
-        pb-data-table { margin-block-start: var(--space-3); }
+        section + pb-data-table { margin-block-start: var(--space-3); }
+        pb-widget { margin-block-start: var(--space-4); }
+        .see-all { margin-block: var(--space-3) 0; }
       }
     `,
   ]
 
   protected override readonly refreshable = true
+
+  private readonly open = new OpenLists(this)
+  private readonly exemptions = new KeyedRead<ExemptionReport>(this)
+  /** Whether more than one organization is listed, which the exemptions of all of them wait for. */
+  private several = false
 
   /** The reads of the summaries that go on after the table is shown. */
   private summaryRequest: AbortController | undefined
@@ -235,10 +268,28 @@ export class OrganizationsView extends CockpitView<Listing> {
     super.disconnectedCallback()
   }
 
+  /** Reads the exemptions apart from the page once more than one organization is known. */
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    const today = this.several ? currentDay() : undefined
+    this.exemptions.follow(today, (signal) =>
+      report(
+        'exemptions',
+        new URLSearchParams({
+          all: 'true',
+          from: currentDay(),
+          to: currentDay(),
+        }),
+        signal,
+      ),
+    )
+  }
+
   protected override async read(signal: AbortSignal, refresh: boolean) {
     const { repositories } = await repositoryOverview(signal)
     const organizations = organizationsOf(repositories)
     const listing: Listing = { organizations, summaries: new Map() }
+    this.several = organizations.length > 1
     const [only] = organizations
     if (organizations.length === 1 && only) {
       this.dispatchEvent(
@@ -297,7 +348,42 @@ export class OrganizationsView extends CockpitView<Listing> {
       ${countingNotes([
         html`Policies leaves out a bound policy that is not registered yet, which requires nothing.`,
         html`Requirements not met counts each ${glossaryLink('Requirements', 'requirement')} once per repository.`,
-      ])}`
+      ])}
+      ${this.across(listing)}`
+  }
+
+  /** What starts next and what is exempt over all listed organizations. */
+  private across(listing: Listing) {
+    const organizations = named(listing)
+    const read = organizations.flatMap(({ name, href, summary }) =>
+      typeof summary === 'object'
+        ? [{ name, href, policies: summary.registered }]
+        : [],
+    )
+    const unread = organizations
+      .filter(({ summary }) => summary === 'failed')
+      .map(({ name }) => name)
+    return html`${comingUpAcross(
+      read,
+      unread,
+      listing.summaries.size === organizations.length,
+      this.open,
+    )}
+      <pb-widget id="exemptions" heading="Exemptions">${this.exemptionsBlock()}</pb-widget>`
+  }
+
+  private exemptionsBlock() {
+    const { state } = this.exemptions
+    switch (state.kind) {
+      case 'loaded':
+        return exemptionsAcross(state.value, this.open)
+      case 'failed':
+        return html`<pb-error-state heading="Exemptions unavailable"
+          message="Cockpit could not load the exemptions of the organizations." retryable
+          @retry=${this.exemptions.retry}></pb-error-state>`
+      default:
+        return html`<p>Loading the exemptions…</p>`
+    }
   }
 }
 

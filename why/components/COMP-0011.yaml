@@ -18,6 +18,7 @@ must_not:
   - "Show an unrecorded release as linked."
   - "Infer a deployment that the ledger did not report."
 files:
+  - frontend/src/views/organizations-blocks.ts
   - frontend/src/views/organizations.ts
   - frontend/src/views/policies.ts
   - frontend/src/views/policies-as-of.ts

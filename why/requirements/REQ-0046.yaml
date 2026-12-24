@@ -3,118 +3,119 @@ name: Organization Policies and Binding History
 area: operations
 description: >-
   The policies page of an organization lives at /policies/<organization> and
-  answers which policies apply to an owner, who bound them and when, the
-  policy state registered last, and how the bindings changed. The page resolves
-  the organization by the distinct owners of the overview of CON-0014 that
-  carry its name: one owner opens its page, several list one link per host to
-  choose from, and none says that the ledger knows no such organization or the
-  viewer cannot see a repository of it. The parameters platform and host,
-  given together, name the owner in full, also one the overview does not
-  hold; a link names them only where the organization's name alone does not
-  decide the owner. The title is the organization, below the breadcrumb
-  Policies › organization of REQ-0068. Every block of the page is a framed
-  region with its heading, and a table names a repository by its name alone on
-  one line, with the canonical name in a popup, because the title names the
-  organization. Every viewer who can see
-  a repository of the owner may read the page, which shows the bindings and
-  their history from CON-0018; only binding and unbinding need the viewer to
-  administer the owner (REQ-0047). Views link the page for an owner when at
-  least one repository of that owner in the overview of CON-0014 has a policy
-  or policy_next, or when the viewer administers the owner (the
-  viewer_administers_owner of any of its entries), so an administrator can
-  still bind the first policy. Otherwise they show no link; the page stays
-  readable at its address. The Policies segment of the header (REQ-0015) opens
-  the organizations list at /policies. It reads the overview of CON-0014 and
-  lists the distinct owners (platform, host and owner) of the entries that have
-  a platform, sorted by name, each with the number of its visible repositories
-  and a link to its policies page; the host follows the name where two listed
-  organizations share it. The columns Policies and Requirements not met come
-  from the policy summary of CON-0021, read once per listed organization with
-  at most six reads in flight after the table is shown, through the cache of
-  REQ-0066; a row fills when its read returns and says "Could not be read" when
-  it fails. Policies is the number of the summary's policies, the bound policies
-  that have a registered state, or a muted "None". Requirements not met is
-  the number of requirements that the verdict of the organization's policies
-  page states (REQ-0049): a muted 0, or a number that links that page, and
-  empty without a registered policy. Both columns sort; the rows stay ordered
-  by name until the viewer sorts. One closed disclosure "How is this counted?"
-  below the table says that a bound policy that is not registered yet requires
-  nothing and is not counted. Above the table, once every read has returned,
-  the verdict says how
-  many of the organizations that could be read have a policy and, when
-  requirements are not met, how many and in how many organizations, and names
-  how many organizations could not be read, as in "2 of 4 organizations have a
-  policy. 6 requirements are not met in 1 of them."; a failed read is never
-  counted as no policy. With exactly one organization the list opens that
-  organization's policies page in place of its own history entry, so Back does
-  not return to the list. With none it says that no organization is visible.
-  Loading, a failed read and refresh behave as on the other views (REQ-0012,
-  REQ-0013, REQ-0020), and a refresh reads the summaries again. The block
-  Policies and classes is last on the page.
-  Policies is a table with one row per binding: the repository, shortened
-  with its full path in a popup and linked to policy.toml on the code host at
-  the bound branch, the directory, the branch, in the column Registration the
-  state registered last as "commit abc1234 registered 2 days ago" or "Not
-  registered yet", and who bound it when. A policy state is named this way
-  wherever the cockpit names one, never by a version (why:DEC-0065): the
-  commit is the one that first registered the content in force, shortened and
-  linked to that commit on the code host, so a later commit that leaves the
-  policy unchanged is not shown. The registration time is relative to now
-  (DEC-0022); the statement of REQ-0079, which is read later, gives the time
-  itself;
-  while a policy is not registered yet, a sentence below the table says that
-  it applies once a CI run of its repository registers it from the bound
-  branch. Classes lists each class of each registered policy of CON-0021 with
-  its definition from the registered state of CON-0031 (every
-  repository except forks, the property and its values, or the listed
-  repositories; when that state cannot be read the definition names the type
-  of the class and says so), its
-  repositories as a count linked to the repository list with org and class,
-  or 0 as plain text, and, when that occurs, a note for a class whose
-  properties are unknown for some repositories. Binding history is
-  folded, newest first, with the number of changes shown in its summary, the
-  actor and time of each bound and unbound event, and Load older changes.
-  Each part says so in one sentence when it is empty. For an organization
-  without a bound policy, the block holds only the binding history when it has
-  events and, where History is left out (REQ-0075), "Show as of"; without
-  either it is left out, and "Bind policy" sits in the part of REQ-0049.
-  Under History, "Statement for a period" opens the statement of REQ-0079 for
-  the
-  organization, all of its repositories and the last 90 days.
-
-  The parameter on, a calendar date before today, shows the page as of
+  answers which policies apply to an owner, who bound them and when, the policy
+  state registered last, and how the bindings changed. The page resolves the
+  organization by the distinct owners of the overview of CON-0014 that carry
+  its name: one owner opens its page, several list one link per host to choose
+  from, and none says that the ledger knows no such organization or the viewer
+  cannot see a repository of it. The parameters platform and host, given
+  together, name the owner in full, also one the overview does not hold; a link
+  names them only where the organization's name alone does not decide the
+  owner. The title is the organization, below the breadcrumb Policies ›
+  organization of REQ-0068. Every block of the page is a framed region with its
+  heading, and a table names a repository by its name alone on one line, with
+  the canonical name in a popup, because the title names the organization.
+  Every viewer who can see a repository of the owner may read the page, which
+  shows the bindings and their history from CON-0018; only binding and
+  unbinding need the viewer to administer the owner (REQ-0047). Views link the
+  page for an owner when at least one repository of that owner in the overview
+  of CON-0014 has a policy or policy_next, or when the viewer administers the
+  owner (the viewer_administers_owner of any of its entries), so an
+  administrator can still bind the first policy. Otherwise they show no link;
+  the page stays readable at its address. The Policies segment of the header
+  (REQ-0015) opens the organizations list at /policies. It reads the overview
+  of CON-0014 and lists the distinct owners (platform, host and owner) of the
+  entries that have a platform, sorted by name, each with the number of its
+  visible repositories and a link to its policies page; the host follows the
+  name where two listed organizations share it. The columns Policies and
+  Requirements not met come from the policy summary of CON-0021, read once per
+  listed organization with at most six reads in flight after the table is
+  shown, through the cache of REQ-0066; a row fills when its read returns and
+  says "Could not be read" when it fails. Policies is the number of the
+  summary's policies, the bound policies that have a registered state, or a
+  muted "None". Requirements not met is the number of requirements that the
+  verdict of the organization's policies page states (REQ-0049): a muted 0, or
+  a number that links that page, and empty without a registered policy. Both
+  columns sort; the rows stay ordered by name until the viewer sorts. One
+  closed disclosure "How is this counted?" below the table says that a bound
+  policy that is not registered yet requires nothing and is not counted. Above
+  the table, once every read has returned, the verdict says how many of the
+  organizations that could be read have a policy and, when requirements are not
+  met, how many and in how many organizations, and names how many organizations
+  could not be read, as in "2 of 4 organizations have a policy. 6 requirements
+  are not met in 1 of them."; a failed read is never counted as no policy.
+  Below the list stand two blocks over all listed organizations, each of which
+  shows five rows and a button for all. Coming up lists the next stage of every
+  requirement, the earliest date first: the date, the Rule Set with the version
+  it will need and the organization, both linked, and how many repositories are
+  not ready and ready; it fills from the same summaries and names the
+  organizations whose summary could not be read. Exemptions lists what is in
+  effect today from the exemptions report of CON-0026 over every visible
+  repository, read apart from the page: the repository, the waived Rule Set,
+  linked, or the monitoring mode, the end of the waiver or "No end date", and
+  the reason; waivers come first by their end. When that read fails, the block
+  says so and offers to retry. With exactly one organization the list opens
+  that organization's policies page in place of its own history entry, so Back
+  does not return to the list. With none it says that no organization is
+  visible. Loading, a failed read and refresh behave as on the other views
+  (REQ-0012, REQ-0013, REQ-0020), and a refresh reads the summaries again. The
+  block Policies and classes is last on the page. Policies is a table with one
+  row per binding: the repository, shortened with its full path in a popup and
+  linked to policy.toml on the code host at the bound branch, the directory,
+  the branch, in the column Registration the state registered last as "commit
+  abc1234 registered 2 days ago" or "Not registered yet", and who bound it
+  when. A policy state is named this way wherever the cockpit names one, never
+  by a version (why:DEC-0065): the commit is the one that first registered the
+  content in force, shortened and linked to that commit on the code host, so a
+  later commit that leaves the policy unchanged is not shown. The registration
+  time is relative to now (DEC-0022); the statement of REQ-0079, which is read
+  later, gives the time itself; while a policy is not registered yet, a
+  sentence below the table says that it applies once a CI run of its repository
+  registers it from the bound branch. Classes lists each class of each
+  registered policy of CON-0021 with its definition from the registered state
+  of CON-0031 (every repository except forks, the property and its values, or
+  the listed repositories; when that state cannot be read the definition names
+  the type of the class and says so), its repositories as a count linked to the
+  repository list with org and class, or 0 as plain text, and, when that
+  occurs, a note for a class whose properties are unknown for some
+  repositories. Binding history is folded, newest first, with the number of
+  changes shown in its summary, the actor and time of each bound and unbound
+  event, and Load older changes. Each part says so in one sentence when it is
+  empty. For an organization without a bound policy, the block holds only the
+  binding history when it has events and, where History is left out (REQ-0075),
+  "Show as of"; without either it is left out, and "Bind policy" sits in the
+  part of REQ-0049. Under History, "Statement for a period" opens the statement
+  of REQ-0079 for the organization, all of its repositories and the last 90
+  days. The parameter on, a calendar date before today, shows the page as of
   the end of that day from CON-0035. Under History, beside the period control
   on today's page and alone in that section on the page as of a day, the date
   field "Show as of" of the repository page (REQ-0070), with the same words,
-  validation and look, offers the days from the owner's first recorded
-  binding event (bindings_recorded_since of CON-0035) to yesterday and opens
-  the page as of the chosen day; without a recorded binding it is not
-  offered; today, an invalid date and no date show
-  today's page, so for today's date the policies and requirements are those
-  of the page without it. Under the breadcrumb the bar of REQ-0071 names the
-  day with a link back to today. The verdict says how many policies were
-  bound for the organization at the end of that day and how many of their
-  requirements were in force, or that nothing was required: without a
-  recorded binding, on a day before the first one (naming the day the
+  validation and look, offers the days from the owner's first recorded binding
+  event (bindings_recorded_since of CON-0035) to yesterday and opens the page
+  as of the chosen day; without a recorded binding it is not offered; today, an
+  invalid date and no date show today's page, so for today's date the policies
+  and requirements are those of the page without it. Under the breadcrumb the
+  bar of REQ-0071 names the day with a link back to today. The verdict says how
+  many policies were bound for the organization at the end of that day and how
+  many of their requirements were in force, or that nothing was required:
+  without a recorded binding, on a day before the first one (naming the day the
   bindings are recorded from), or with no registered policy bound. A sentence
   below it says that who meets each requirement is counted for today only and
-  links the statement of REQ-0079 for the organization and the
-  90 days up to that day. Required on that day lists each requirement in
-  force with the Rule Set and "Needs <version> or newer", the policy with its
-  state then, its classes and the date in Required since; Not started
-  by that day lists each stage of those policies that had not started, with
-  the date in Required from. A table without a row is left out, and one
-  sentence says when every requirement had started. Policies, classes and
-  waivers has one part per
+  links the statement of REQ-0079 for the organization and the 90 days up to
+  that day. Required on that day lists each requirement in force with the Rule
+  Set and "Needs <version> or newer", the policy with its state then, its
+  classes and the date in Required since; Not started by that day lists each
+  stage of those policies that had not started, with the date in Required from.
+  A table without a row is left out, and one sentence says when every
+  requirement had started. Policies, classes and waivers has one part per
   policy under its file and state, with its classes (class and definition) and
-  the waivers that state declares (repository, Rule Set,
-  reason, expiry and whether it was in force or expired on that day). The
-  page as of a day is read-only: it offers no binding or unbinding and has no
-  counts, exemptions, chart of the history or binding history.
-  The verdict adds how many repositories of the organization no policy
-  reaches, as "3 repositories have nothing required.", the
-  number linked to the repository list with required=none (REQ-0039), and
-  leaves the sentence out for zero (P1-W07).
+  the waivers that state declares (repository, Rule Set, reason, expiry and
+  whether it was in force or expired on that day). The page as of a day is
+  read-only: it offers no binding or unbinding and has no counts, exemptions,
+  chart of the history or binding history. The verdict adds how many
+  repositories of the organization no policy reaches, as "3 repositories have
+  nothing required.", the number linked to the repository list with
+  required=none (REQ-0039), and leaves the sentence out for zero (P1-W07).
 rationale: >-
   A viewer can see which policy sources the owner follows, what each class
   covers and trace changes to those bindings (P2-W32, P4-W17, P4-W21).

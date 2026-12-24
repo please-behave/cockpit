@@ -53,7 +53,7 @@ function decoded(value: string) {
   try {
     return decodeURIComponent(value)
   } catch {
-    return
+    return null
   }
 }
 

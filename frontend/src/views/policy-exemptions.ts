@@ -156,7 +156,19 @@ function waiverEnd(
   ]
 }
 
-/** The waivers in effect, the earliest end first and those without a stored waiver last. */
+/** The earliest end first and the waivers without a stored end last. */
+const byEnd = (left: Waived, right: Waived) =>
+  Number(left.waiver === null) - Number(right.waiver === null) ||
+  compareText(left.waiver?.expires ?? '', right.waiver?.expires ?? '') ||
+  compareText(left.repository, right.repository) ||
+  compareText(left.set.id, right.set.id)
+
+/** The oldest first. */
+const byStart = (left: Monitored, right: Monitored) =>
+  Date.parse(left.start) - Date.parse(right.start) ||
+  compareText(left.repository, right.repository)
+
+/** The waivers in effect. */
 function endingRows(
   waived: readonly Waived[],
   overview: readonly RepositoryOverviewEntry[],
@@ -165,44 +177,64 @@ function endingRows(
   const entries = new Map(
     overview.map((entry) => [entry.repository.toLowerCase(), entry]),
   )
-  return waived
-    .toSorted(
-      (left, right) =>
-        Number(left.waiver === null) - Number(right.waiver === null) ||
-        compareText(left.waiver?.expires ?? '', right.waiver?.expires ?? '') ||
-        compareText(left.repository, right.repository) ||
-        compareText(left.set.id, right.set.id),
-    )
-    .map((entry) => ({
-      key: keyOf(entry),
-      cells: [
-        repositoryName(entry.repository),
-        html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${entry.set.id}</a>`,
-        reasonOf(entry),
-        grantedBy(entry),
-        ...waiverEnd(entry, entries.get(entry.repository.toLowerCase()), now),
-      ],
-    }))
+  return waived.toSorted(byEnd).map((entry) => ({
+    key: keyOf(entry),
+    cells: [
+      repositoryName(entry.repository),
+      html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${entry.set.id}</a>`,
+      reasonOf(entry),
+      grantedBy(entry),
+      ...waiverEnd(entry, entries.get(entry.repository.toLowerCase()), now),
+    ],
+  }))
 }
 
-/** The monitoring modes in effect, the oldest first. */
+/** The monitoring modes in effect. */
 function standingRows(monitored: readonly Monitored[]): DataTableRow[] {
-  return monitored
-    .toSorted(
-      (left, right) =>
-        Date.parse(left.start) - Date.parse(right.start) ||
-        compareText(left.repository, right.repository),
-    )
-    .map((entry) => ({
+  return monitored.toSorted(byStart).map((entry) => ({
+    key: keyOf(entry),
+    cells: [
+      repositoryName(entry.repository),
+      monitoringLabels[entry.kind],
+      reasonOf(entry),
+      grantedBy(entry),
+      dateMarkup(dayOf(entry.start)),
+    ],
+  }))
+}
+
+/** The columns of the exemptions in effect over all organizations. */
+export const acrossColumns: DataTableColumn[] = [
+  { label: 'Repository', share: 28, holds: 'repository' },
+  { label: 'Exemption', share: 22, overflow: 'wrap' },
+  { label: 'Ends', share: 18, overflow: 'wrap', holds: 'date' },
+  { label: 'Reason', share: 32, overflow: 'wrap' },
+]
+
+/** The exemptions in effect over all organizations: the waivers by their end, then the monitoring modes. */
+export function acrossRows({ exemptions }: ExemptionReport): DataTableRow[] {
+  const current = exemptions.filter(({ end }) => end === null)
+  const waived = current.filter((entry) => entry.kind === 'waived')
+  const monitored = current.filter((entry) => entry.kind !== 'waived')
+  const ends = (entry: Exemption) => {
+    if (entry.kind !== 'waived') {
+      return 'No end date'
+    }
+    return entry.waiver ? dateMarkup(entry.waiver.expires) : notRecorded
+  }
+  return [...waived.toSorted(byEnd), ...monitored.toSorted(byStart)].map(
+    (entry) => ({
       key: keyOf(entry),
       cells: [
-        repositoryName(entry.repository),
-        monitoringLabels[entry.kind],
+        repositoryReference(entry.repository),
+        entry.kind === 'waived'
+          ? html`Waiver for <a data-route href=${scoped(ruleSetPath(entry.set))}>${entry.set.id}</a>`
+          : exemptionName(entry),
+        ends(entry),
         reasonOf(entry),
-        grantedBy(entry),
-        dateMarkup(dayOf(entry.start)),
       ],
-    }))
+    }),
+  )
 }
 
 function endedRow(entry: Exemption & { end: string }): DataTableRow {
