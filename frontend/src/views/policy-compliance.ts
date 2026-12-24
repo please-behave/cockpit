@@ -48,11 +48,26 @@ function classNote({ type, unknown = 0 }: PolicyClass) {
     : ''
 }
 
+/** The note, linked to the repositories it counts where the repository list finds exactly as many. */
+function noteCell(entry: PolicyClass, organization: string, listed: number) {
+  const note = classNote(entry)
+  return note && entry.unknown === listed
+    ? html`<a data-route href=${scoped(
+        `${routePatterns.repositories}?${new URLSearchParams({
+          org: organization,
+          mine: '0',
+          properties: 'unknown',
+        })}`,
+      )}>${note}</a>`
+    : note
+}
+
 function classRow(
   organization: string,
   policy: PolicyCompliance,
   definitions: PolicyRegistration['document']['classes'] | undefined,
   noted: boolean,
+  unknownListed: number,
 ) {
   const definitionOf = (entry: PolicyClass) => {
     const definition = definitions?.[entry.id]
@@ -73,16 +88,20 @@ function classRow(
             })}`,
           )}>${entry.members}</a>`
         : '0',
-      ...(noted ? [classNote(entry)] : []),
+      ...(noted ? [noteCell(entry, organization, unknownListed)] : []),
     ],
   })
 }
 
-/** The classes of each registered policy, under the policy and the state the summary evaluates. */
+/**
+ * The classes of each registered policy, under the policy and the state the summary evaluates.
+ * `unknownListed` counts the repositories of the owner that the repository list marks with unknown properties.
+ */
 export function classesSection(
   organization: string,
   policies: readonly PolicyCompliance[],
   registrations: readonly PolicyRegistration[] | undefined,
+  unknownListed: number,
 ) {
   return policies.map((policy, index) => {
     const noted = policy.classes.some((entry) => classNote(entry) !== '')
@@ -97,6 +116,7 @@ export function classesSection(
                   policy,
                   registrationOf(policy, registrations)?.document.classes,
                   noted,
+                  unknownListed,
                 ),
               )}
             row-header-column="0"></pb-data-table>`

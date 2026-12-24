@@ -730,6 +730,17 @@ test('the Delivery view states what a release of each latest commit would be onc
 })
 
 // @verifies REQ-0039.
+test('properties=unknown lists the repositories whose properties could not be read', async () => {
+  const { cells } = await detailed('?properties=unknown&org=acme&mine=0')
+  await vi.waitFor(() =>
+    expect(cells().map(([repository]) => repository)).toEqual([
+      'github.com/acme/widget',
+      'github.com/acme/pending',
+    ]),
+  )
+})
+
+// @verifies REQ-0039.
 test('reads no verdicts for the State view', async () => {
   const { cells, line, asked } = await detailed('?mine=0')
   await vi.waitFor(() => expect(cells()).not.toHaveLength(0))

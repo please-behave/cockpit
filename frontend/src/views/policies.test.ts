@@ -751,6 +751,44 @@ test('resolves the organization by the repository overview, and asks for the hos
   )
 })
 
+// @verifies REQ-0046, REQ-0039.
+test('links the note on unknown properties only where the repository list finds as many', async () => {
+  const noteLinks = async (preview?: string, missing = false) => {
+    const { app } = await open(
+      reviewTargets.policies,
+      undefined,
+      preview,
+      (url, result) =>
+        missing && url.pathname === '/v1/repositories/overview' && result
+          ? {
+              ...result,
+              body: {
+                ...(result.body as RepositoryOverview),
+                repositories: (
+                  result.body as RepositoryOverview
+                ).repositories.filter(
+                  ({ repository }) => repository !== 'github.com/acme/widget',
+                ),
+              },
+            }
+          : result,
+    )
+    const rows = await tableRows(await policies(app), 'policy-classes')
+    const links = rows.flatMap((row) =>
+      [...row.querySelectorAll('a')]
+        .filter((link) => link.textContent!.startsWith('Properties unknown'))
+        .map((link) => link.getAttribute('href')),
+    )
+    app.remove()
+    return links
+  }
+  expect(new Set(await noteLinks('overview-details'))).toEqual(
+    new Set(['/repositories?properties=unknown&org=acme&mine=0']),
+  )
+  expect(await noteLinks('overview-details', true)).toEqual([])
+  expect(await noteLinks()).toEqual([])
+})
+
 // @verifies REQ-0046.
 test('defines each class, links its repositories by the same count and flags unknown properties', async () => {
   const { app } = await open(reviewTargets.policies)

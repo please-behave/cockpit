@@ -317,6 +317,8 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   declare private problem: DialogProblem | undefined
   /** The names of the organization's repositories the viewer sees, suggested when binding. */
   private repositories: string[] = []
+  /** The repositories of the owner whose custom properties the overview states as unknown. */
+  private unknownListed = 0
   /** The control that opened the dialog, which gets the focus back. */
   private opener: HTMLElement | undefined
   declare private status: string | undefined
@@ -371,11 +373,15 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       return { kind: 'unknown' } as const
     }
     const prefix = `${owner.host}/${owner.owner}/`.toLowerCase()
-    this.repositories = repositories.flatMap(({ repository }) =>
-      repository.toLowerCase().startsWith(prefix)
-        ? [repository.slice(prefix.length)]
-        : [],
+    const owned = repositories.filter(({ repository }) =>
+      repository.toLowerCase().startsWith(prefix),
     )
+    this.repositories = owned.map(({ repository }) =>
+      repository.slice(prefix.length),
+    )
+    this.unknownListed = owned.filter(
+      ({ properties_coverage: coverage }) => coverage === 'unknown',
+    ).length
     return { kind: 'owner', owner, repositories } as const
   }
 
@@ -643,6 +649,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
                     this.organization,
                     data.compliance,
                     data.registrations,
+                    this.unknownListed,
                   )
                 : html`<p>No registered policy defines classes for this organization yet.</p>`
             }`

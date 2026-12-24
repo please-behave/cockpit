@@ -269,6 +269,12 @@ const filterFields: FilterField[] = [
   },
   { key: 'unmet', label: setName },
   {
+    key: 'properties',
+    fixed: ['unknown'],
+    max: 1,
+    label: () => 'Unknown',
+  },
+  {
     key: 'commit',
     fixed: Object.keys(commitLabels),
     max: 1,
@@ -294,8 +300,10 @@ const filterFields: FilterField[] = [
   },
 ]
 
-/** The filters for a ledger that does not state the verdict of the latest commits. */
-const olderFields = filterFields.filter(({ key }) => key !== 'commit')
+/** The filters for a ledger that states neither the verdict of the latest commits nor unknown properties. */
+const olderFields = filterFields.filter(
+  ({ key }) => key !== 'commit' && key !== 'properties',
+)
 
 /** The assignment filter that the ledger applies when it reads the overview. */
 function assignmentFilter(search: string): AssignmentFilter | undefined {
@@ -327,6 +335,7 @@ function filterRows(rows: RepositoryRow[], search: string) {
   const required = filterValues(chips, 'required')
   const waived = filterValues(chips, 'waived')
   const commit = filterValues(chips, 'commit')
+  const properties = filterValues(chips, 'properties')
   const terms = searchTerms(query)
   return rows.filter(
     (row) =>
@@ -339,6 +348,7 @@ function filterRows(rows: RepositoryRow[], search: string) {
       matchesFilter(required, row.required) &&
       matchesFilter(waived, row.waived) &&
       matchesFilter(commit, row.commit ?? '') &&
+      matchesFilter(properties, row.entry.properties_coverage ?? '') &&
       (unmet.length === 0 || row.unmet.some((set) => unmet.includes(set))) &&
       terms.every((term) => row.key.toLowerCase().includes(term)),
   )

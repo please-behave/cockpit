@@ -129,7 +129,10 @@ description: >-
   starts" or, when a waived Rule Set of the current summary expires on that
   date, "Waiver ends", then the date in the display form of calendar dates
   and either ": ready" or a colon, the first unmet Rule Set in the words of
-  the state reasons and "and N more". Archived is preset to false, so archived
+  the state reasons and "and N more". The properties filter (unknown) keeps the
+  repositories whose custom properties the collector could not read
+  (properties_coverage of CON-0014); an older ledger does not state them and the
+  filter is left out. Archived is preset to false, so archived
   repositories are hidden until the viewer removes that chip or chooses the
   Archived preset, which the URL restores on reload. Repositories with
   monitoring ignored stay in the list. The table has no column for the

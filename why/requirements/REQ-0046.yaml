@@ -78,7 +78,8 @@ description: >-
   the type of the class and says so), its repositories as a count linked to the
   repository list with org and class, or 0 as plain text, and, when that
   occurs, a note for a class whose properties are unknown for some
-  repositories. Binding history is folded, newest first, with the number of
+  repositories, linked to exactly these in the repository list with org and
+  properties when the list finds as many as the note counts. Binding history is folded, newest first, with the number of
   changes shown in its summary, the actor and time of each bound and unbound
   event, and Load older changes. Registered policy states follows, folded
   behind their number: the states of every bound policy that has one from
