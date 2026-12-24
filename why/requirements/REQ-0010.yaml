@@ -48,7 +48,7 @@ description: >-
   no result of it in the run is FAIL, ERROR or WARN and every member of its
   registered version that counts has a verified PASS in the run or was not
   triggered, so that no such result is ever folded away. A member counts when it is enabled and runs at CI,
-  or in a local run at a checkpoint of the run (why:DEC-0055); one registered
+  or in a local run at a checkpoint of the run (why:DEC-0073); one registered
   without its checkpoints counts. An unregistered version passed in full when
   every matched result is a verified PASS. Each Rule Set that passed in full collapses to one line
   "Name · version · Passed in full · N rules" that opens its results. Below
@@ -96,4 +96,4 @@ decisions:
   - why:DEC-0029
   - why:DEC-0068
   - why:DEC-0034
-  - why:DEC-0055
+  - why:DEC-0073

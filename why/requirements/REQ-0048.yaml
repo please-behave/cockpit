@@ -39,7 +39,7 @@ description: >-
   gives the full path of the file in its popup. The state names the versions:
   "Version too old: uses 1.2, needs 1.5 or newer"; "Not passed in full: " and
   the non-passing members with version and status, a passing member that is
-  unverified (why:DEC-0055) adding "unverified" and its reason, unregistered
+  unverified (why:DEC-0073) adding "unverified" and its reason, unregistered
   or mismatch, with the advice of REQ-0024 for that reason in the popup of the
   word, each member linked to its rule at that version, followed by a
   link to the CI run and, where the run names its log (CON-0002), a link "CI
@@ -86,5 +86,5 @@ decisions:
   - why:DEC-0069
   - why:DEC-0046
   - why:DEC-0072
-  - why:DEC-0055
+  - why:DEC-0073
   - why:DEC-0065

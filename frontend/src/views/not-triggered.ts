@@ -17,7 +17,7 @@ function runsAt(member: Member, points: readonly string[]) {
 }
 
 /**
- * The members on which a Rule Set depends in this run (why:DEC-0055): in a CI run those that run in CI,
+ * The members on which a Rule Set depends in this run (why:DEC-0073): in a CI run those that run in CI,
  * in a local run those of its checkpoints. A member registered without its checkpoints counts.
  */
 export function countingMembers(
