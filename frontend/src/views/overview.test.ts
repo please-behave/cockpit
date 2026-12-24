@@ -708,6 +708,70 @@ test('lists each date of a next change with what happens, the ready counts and t
   ])
 })
 
+/** Answers the overview of a newer ledger, and `later` for the read that asks for every later change. */
+function detailed(later: () => Promise<RepositoryOverview>) {
+  overview.mockImplementation(async (_signal, { detail } = {}) =>
+    detail === 'policy_changes' ? later() : fixture('overview-details'),
+  )
+}
+
+const detailReads = () =>
+  overview.mock.calls.filter(([, options]) => options?.detail !== undefined)
+
+// @verifies REQ-0019.
+test('lists every later change once it is read, after the next ones, with the Rule Sets that start', async () => {
+  let arrive!: (data: RepositoryOverview) => void
+  detailed(
+    () =>
+      new Promise((resolve) => {
+        arrive = resolve
+      }),
+  )
+  const view = await mount()
+  const next = await comingRows(view)
+  expect(next.map(([, change]) => text(change)).join()).not.toContain(':')
+  arrive(
+    respond(
+      `${fixtureTargets.repositoryOverview}?preview=overview-details&policy_changes=true`,
+    )!.body as RepositoryOverview,
+  )
+  await vi.waitFor(async () =>
+    expect(
+      (await comingRows(view)).map(([, change]) => text(change)).join(),
+    ).toContain('Requirement starts: '),
+  )
+  const opened = section(view, 'coming-up')
+  opened.querySelector<HTMLButtonElement>('button')?.click()
+  await view.updateComplete
+  const sentences = (await comingRows(view)).map(([, change]) => text(change))
+  expect(
+    sentences.map((sentence) => sentence!.replaceAll(/\s/gu, ' ')),
+  ).toContainEqual(
+    expect.stringMatching(/^Requirement starts: documentation · 1\.0/u),
+  )
+  expect(detailReads()).toHaveLength(1)
+})
+
+// @verifies REQ-0019.
+test('keeps the next changes and says so when the later ones cannot be read', async () => {
+  detailed(() => Promise.reject(new Error('unavailable')))
+  const view = await mount()
+  await vi.waitFor(() =>
+    expect(section(view, 'coming-up').textContent).toContain(
+      'the later ones could not be read',
+    ),
+  )
+  expect(await comingRows(view)).not.toHaveLength(0)
+})
+
+// @verifies REQ-0019.
+test('asks an older ledger for no later changes', async () => {
+  overview.mockResolvedValue(fixture('coming-up'))
+  const view = await mount()
+  expect(await comingRows(view)).not.toHaveLength(0)
+  expect(detailReads()).toHaveLength(0)
+})
+
 // @verifies REQ-0019.
 test('names a Rule Set once where the row already names it as waived', async () => {
   overview.mockResolvedValue(

@@ -111,7 +111,9 @@ description: >-
   filters; Most often not met of REQ-0019 links it (P1-W05). The due filter names the date of a repository's
   next policy change (policy_next of CON-0014) and the ready filter, Ready
   (yes) or Not ready (no), whether the repository is ready for it: it is when
-  the outcome of that change is met or waived. Both apply in the browser to
+  the outcome of that change is met or waived. Where the ledger names every
+  later change, due finds the repositories by each of them, read apart and only
+  while due is set. Both apply in the browser to
   the loaded overview, and the Coming up block of REQ-0019 links the list with
   them. While due is set, the Reason column states the next change: "Requirement
   starts" or, when a waived Rule Set of the current summary expires on that

@@ -655,6 +655,42 @@ test('due and ready list exactly the repositories each Coming up count names, wi
   }
 })
 
+// @verifies REQ-0019, REQ-0039.
+test('due lists the repositories of a later change that is not their next one', async () => {
+  const target = `${fixtureTargets.repositoryOverview}?preview=overview-details`
+  const changes = respond(`${target}&policy_changes=true`)!
+    .body as RepositoryOverview
+  const dates = comingUp(changes.repositories, new Date())
+  const day = dates.find(({ starting }) =>
+    starting.some(({ set }) => set.id === 'documentation'),
+  )!
+  const fetch = vi.fn(async (requested: string) =>
+    Response.json(
+      requested.startsWith('/v1/policy-bindings/summary')
+        ? respond(requested)!.body
+        : respond(
+            `${target}&${new URL(requested, 'http://test.invalid').searchParams}`,
+          )!.body,
+    ),
+  )
+  vi.stubGlobal('fetch', fetch)
+  const search = `?due=${day.date}&ready=no&mine=0`
+  window.history.replaceState(null, '', `/repositories${search}`)
+  const view = new RepositoriesView()
+  view.search = withoutScope(search)
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(
+      view
+        .shadowRoot!.querySelector('pb-data-table')
+        ?.shadowRoot?.querySelectorAll('tbody tr'),
+    ).toHaveLength(day.notReady),
+  )
+  expect(
+    fetch.mock.calls.filter(([url]) => url.includes('policy_changes=true')),
+  ).toHaveLength(1)
+})
+
 /** The names the list shows for a query of the new filter keys, derived from the states. */
 function expectedNames(overview: RepositoryOverview, search: string): string[] {
   const params = new URLSearchParams(search)

@@ -44,6 +44,7 @@ files:
   - frontend/src/views/repositories.ts
   - frontend/src/views/state-reason.ts
   - frontend/src/coming-up.ts
+  - frontend/src/overview-details.ts
   - frontend/src/repository-state.ts
   - frontend/src/unmet-sets.ts
   - frontend/src/views/repository.ts

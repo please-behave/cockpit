@@ -61,6 +61,7 @@ import {
 import { OpenLists } from '../open-lists'
 import { shownRows } from '../tile-layout'
 import { KeyedRead } from '../keyed-read'
+import { offersDetails, withDetails } from '../overview-details'
 import './overview-trend'
 import { ScopeClasses } from './scope-classes'
 import { stateReason } from './state-reason'
@@ -267,6 +268,8 @@ export class OverviewView extends CockpitView<OverviewData> {
   private readonly changedRead = new KeyedRead<StateChangesReport>(this)
   private readonly exemptionsRead = new KeyedRead<ExemptionReport>(this)
   private readonly localChecks = new KeyedRead<HookCoverageReport>(this)
+  /** Every later change of the requirements, which the ledger computes apart from the overview. */
+  private readonly changes = new KeyedRead<RepositoryOverviewEntry[]>(this)
   private readonly classes = new ScopeClasses(this)
   private readonly lists = new OpenLists(this)
   /** The class of the last read; another one reads the members again. */
@@ -401,6 +404,14 @@ export class OverviewView extends CockpitView<OverviewData> {
     this.localChecks.follow(key, (signal) =>
       readLocalChecks(query, period, signal),
     )
+    this.changes.follow(
+      offersDetails(entries) && entries.some((entry) => entry.policy_next)
+        ? today
+        : undefined,
+      async (signal) =>
+        (await repositoryOverview(signal, { detail: 'policy_changes' }))
+          .repositories,
+    )
     this.classes.follow(entries, scope)
   }
 
@@ -518,11 +529,12 @@ export class OverviewView extends CockpitView<OverviewData> {
 
   /** Coming up and Most often not met. */
   private outlook(entries: readonly RepositoryOverviewEntry[], now: Date) {
-    const dates = comingUp(entries, now)
+    const { state } = this.changes
+    const dates = comingUp(withDetails(entries, state), now)
     const unmet = unmetItems(entries)
     return html`${
       dates.length > 0
-        ? upcomingDates(dates, this.lists)
+        ? upcomingDates(dates, this.lists, state.kind === 'failed')
         : html`<p id="coming-up" class="muted">No requirement starts and no waiver ends in the next ${counted(comingUpDays, 'days')}.</p>`
     }
     ${unmet.length > 0 ? mostNotMet(unmet) : nothing}`

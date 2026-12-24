@@ -171,7 +171,15 @@ description: >-
   ready repositories with their counts, as "security (3)", most frequent
   first, at most three and "and K more", without counts for a single
   repository and left out when the row already names them as waived. A repository is not ready when the
-  outcome of its next change is neither met nor waived. Without a date, one muted line says that
+  outcome of its next change is neither met nor waived. A ledger that names
+  every later change of a repository is asked for them apart from the first
+  view, once per read of the page: until they arrive the table shows the next
+  changes, then each date with every repository that changes on it. A row then
+  names the Rule Sets whose requirement starts, as in "Requirement starts:
+  baseline · 3.0", each linked, at most three and "and N more", and a
+  repository is ready for a date when it is for each Rule Set that changes on
+  it. If that read fails, the next changes stay and one line says that the
+  later ones could not be read. Without a date, one muted line says that
   no requirement starts and no waiver ends in the next 90 days.
 
   The block Trend follows Not checked, with its view and period controls in the

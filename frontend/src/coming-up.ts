@@ -7,6 +7,7 @@ import { counted } from './line-breaks'
 import { compareText, hintWindowDays } from './repository-health'
 import { findingOutcomes } from './repository-state'
 import { currentDay } from './time-zone'
+import { setKey } from './unmet-sets'
 
 /** How far ahead the overview looks for a requirement that starts or a waiver that ends, in days. */
 export const comingUpDays = 90
@@ -19,11 +20,19 @@ const unmetOutcomes = {
   no_evidence: 'no evidence',
 } satisfies Partial<Record<PolicyOutcome, string>>
 
-/** The next change of a repository's policy, as the overview carries it. */
+interface StartingSet {
+  set: PolicyReason['set']
+  version: string
+}
+
+/** A change of a repository's policy on one date. */
 export interface NextChange {
   date: string
   /** The outcome of the change is met or waived. */
   ready: boolean
+  requirementStarts: boolean
+  /** The Rule Sets whose requirement starts; empty where the ledger names none. */
+  starting: StartingSet[]
   /** A waived Rule Set of the current summary expires on the date of the change. */
   waiverEnds: boolean
   /** The waived Rule Sets that expire on the date of the change. */
@@ -47,10 +56,45 @@ export function nextChange(
   return {
     date: next.date,
     ready: next.outcome === 'met' || next.outcome === 'waived',
+    requirementStarts: endingWaivers.length === 0,
+    starting: [],
     waiverEnds: endingWaivers.length > 0,
     endingWaivers,
     unmet: next.reasons.filter(({ outcome }) => outcome !== 'waived'),
   }
+}
+
+/**
+ * Every later change of a repository's policy, by date, where the ledger names them, else its next one.
+ * A repository is ready for a date when it is for each Rule Set that changes on it.
+ */
+export function laterChanges(entry: RepositoryOverviewEntry): NextChange[] {
+  const changes = entry.policy_changes
+  if (!changes) {
+    const next = nextChange(entry)
+    return next ? [next] : []
+  }
+  return [...Map.groupBy(changes, ({ date }) => date)].map(([date, sets]) => {
+    const starting = sets.filter(({ kind }) => kind === 'stage')
+    const ending = sets.filter(({ kind }) => kind === 'waiver_end')
+    const missed = sets.flatMap(({ set, outcome, ready }) =>
+      ready || outcome === 'met'
+        ? []
+        : [[setKey(set), { set, outcome }] as const],
+    )
+    return {
+      date,
+      ready: sets.every(({ ready }) => ready),
+      requirementStarts: starting.length > 0,
+      starting: starting.map(({ set, minimum_version: version }) => ({
+        set,
+        version,
+      })),
+      waiverEnds: ending.length > 0,
+      endingWaivers: ending.map(({ set }) => set.id),
+      unmet: [...new Map(missed).values()],
+    }
+  })
 }
 
 /** Whether a calendar date lies from today through the last day of the window, in the time zone of the ledger. */
@@ -108,6 +152,8 @@ interface EndingWaiver {
 export interface ComingUpDate {
   date: string
   requirementStarts: boolean
+  /** The Rule Sets whose requirement starts, required of the most repositories first; empty where the ledger names none. */
+  starting: StartingSet[]
   waiverEnds: boolean
   /** The repositories whose next change is the end of a waiver on the date, by name. */
   waivers: EndingWaiver[]
@@ -117,28 +163,45 @@ export interface ComingUpDate {
   unmet: UnmetSet[]
 }
 
-/** The dates of the window on which a repository's next change falls, earliest first. */
+/** Each Rule Set in one version once, the most frequent first. */
+function mostFrequent(sets: readonly StartingSet[]): StartingSet[] {
+  const groups = Map.groupBy(sets, ({ set, version }) =>
+    JSON.stringify([setKey(set), version]),
+  )
+  return [...groups.values()]
+    .sort(
+      (left, right) =>
+        right.length - left.length ||
+        compareText(left[0]?.set.id ?? '', right[0]?.set.id ?? ''),
+    )
+    .flatMap(([first]) => first ?? [])
+}
+
+/** The dates of the window on which a change of a repository falls, earliest first. */
 export function comingUp(
   entries: readonly RepositoryOverviewEntry[],
   now: Date,
 ): ComingUpDate[] {
   const dates = new Map<string, ComingUpDate>()
   const unmet = new Map<string, Map<string, number>>()
-  for (const entry of entries) {
-    const change = nextChange(entry)
-    if (change === undefined || !isComingUp(change.date, now)) {
-      continue
-    }
+  const changes = entries.flatMap((entry) =>
+    laterChanges(entry)
+      .filter(({ date }) => isComingUp(date, now))
+      .map((change) => ({ entry, change })),
+  )
+  for (const { entry, change } of changes) {
     const day = dates.get(change.date) ?? {
       date: change.date,
       requirementStarts: false,
+      starting: [],
       waiverEnds: false,
       waivers: [],
       ready: 0,
       notReady: 0,
       unmet: [],
     }
-    day.requirementStarts ||= !change.waiverEnds
+    day.requirementStarts ||= change.requirementStarts
+    day.starting.push(...change.starting)
     if (change.waiverEnds) {
       day.waiverEnds = true
       day.waivers.push({
@@ -161,6 +224,7 @@ export function comingUp(
   return [...dates.values()]
     .map((day) => ({
       ...day,
+      starting: mostFrequent(day.starting),
       waivers: day.waivers.sort((left, right) =>
         compareText(left.repository, right.repository),
       ),

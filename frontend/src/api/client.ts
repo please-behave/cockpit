@@ -469,12 +469,15 @@ export function repositoryOverview(
     assignment,
     policyClass,
     property,
+    detail,
   }: {
     includeArchived?: boolean
     assignment?: AssignmentFilter | undefined
     policyClass?: ClassFilter | undefined
     /** A custom property value of the code host, which the ledger applies as it is today. */
     property?: { name: string; value: string } | undefined
+    /** Asks for the later policy changes or the head verdicts, which cost the ledger more than the read. */
+    detail?: 'policy_changes' | 'verdict' | undefined
   } = {},
 ): Promise<RepositoryOverview> {
   const query = new URLSearchParams()
@@ -490,6 +493,9 @@ export function repositoryOverview(
   }
   if (includeArchived) {
     query.set('include_archived', 'true')
+  }
+  if (detail) {
+    query.set(detail, 'true')
   }
   if (assignment) {
     const { policy, position, outcome } = assignment

@@ -34,9 +34,18 @@ import type { Preset } from '../components/pb-presets'
 import '../components/pb-presets'
 import '../components/pb-relative-time'
 import { organizationsIn, scopeEmptyState } from '../components/pb-scope-switch'
-import { changeKind, changeOutcome, nextChange } from '../coming-up'
+import {
+  changeKind,
+  changeOutcome,
+  laterChanges,
+  type NextChange,
+  nextChange,
+} from '../coming-up'
 import { dateMarkup } from '../components/pb-date'
+import { KeyedRead } from '../keyed-read'
 import { counted } from '../line-breaks'
+import { offersDetails, withDetails } from '../overview-details'
+import { currentDay } from '../time-zone'
 import { shortName } from '../components/pb-short-name'
 import '../components/pb-status-pill'
 import { repositoryReference } from '../components/repository-reference'
@@ -544,6 +553,19 @@ function deploymentCell(
   )
 }
 
+/** What a row says about a change of its requirements. */
+function changeFields(
+  change: NextChange | undefined,
+): Pick<RepositoryRow, 'due' | 'ready' | 'upcoming'> {
+  return {
+    due: change?.date,
+    ready: change && (change.ready ? 'yes' : 'no'),
+    upcoming: change
+      ? html`${changeKind(change)} ${dateMarkup(change.date)}${changeOutcome(change)}`
+      : '',
+  }
+}
+
 function repositoryRow(
   entry: RepositoryOverviewEntry,
   now = new Date(),
@@ -566,14 +588,10 @@ function repositoryRow(
     state: state?.state,
     reason: state?.reason,
     sentence: reasonSentence(entry, state),
-    due: change?.date,
-    ready: change && (change.ready ? 'yes' : 'no'),
+    ...changeFields(change),
     required: nothingRequired(entry) ? 'none' : '',
     waived: hasWaiver(entry) ? 'yes' : '',
     unmet: unmetSetKeys(entry),
-    upcoming: change
-      ? html`${changeKind({ requirementStarts: !change.waiverEnds, waiverEnds: change.waiverEnds })} ${dateMarkup(change.date)}${changeOutcome(change)}`
-      : '',
     waivers: hasWaiver(entry) ? waiverList(entry, now) : '',
     monitoring: entry.monitoring,
     organization: organizationOf(entry),
@@ -641,6 +659,9 @@ interface RepositoryList {
   policyClass: string | undefined
 }
 
+const dueDate = (search: string) =>
+  new URLSearchParams(search).get('due') || undefined
+
 /** The position of the Reason column in the State view. */
 const reasonColumn = 2
 
@@ -703,6 +724,8 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
 
   protected override readonly refreshable = true
   private unwatchScope?: () => void
+  /** Every later change, read only for a list of one date, and apart from it. */
+  private readonly changes = new KeyedRead<RepositoryOverviewEntry[]>(this)
   private readonly classes = new ScopeClasses(this)
   private entries: readonly RepositoryOverviewEntry[] | undefined
   /** The class of the last read; another one reads the list again. */
@@ -775,6 +798,14 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
         void this.load()
       }
       this.classes.follow(this.entries, scope)
+      this.changes.follow(
+        dueDate(this.search ?? '') && offersDetails(this.entries)
+          ? currentDay()
+          : undefined,
+        async (signal) =>
+          (await repositoryOverview(signal, { detail: 'policy_changes' }))
+            .repositories,
+      )
     }
   }
 
@@ -890,13 +921,36 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     }</p>`
   }
 
+  /** The rows with their change on the date of the filter, which need not be their next one. */
+  private onDueDate(rows: readonly RepositoryRow[]) {
+    const { state } = this.changes
+    const due = dueDate(this.search ?? '')
+    if (due === undefined || state.kind !== 'loaded') {
+      return rows
+    }
+    const entries = withDetails(
+      rows.map(({ entry }) => entry),
+      state,
+    )
+    return rows.map((row, index) => ({
+      ...row,
+      ...changeFields(
+        laterChanges(entries[index] ?? row.entry).find(
+          ({ date }) => date === due,
+        ),
+      ),
+    }))
+  }
+
   private list(
     rows: readonly RepositoryRow[],
     scope: Scope,
     organizations: readonly string[],
   ) {
     const search = this.search ?? ''
-    const scopedRows = rows.filter((row) => rowInScope(row, scope))
+    const scopedRows = this.onDueDate(rows).filter((row) =>
+      rowInScope(row, scope),
+    )
     const several =
       new Set(scopedRows.map(({ organization }) => organization)).size > 1
     const inScopeRows = several ? scopedRows.map(withOwner) : scopedRows
