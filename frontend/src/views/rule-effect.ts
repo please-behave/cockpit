@@ -621,6 +621,5 @@ export function versionComparison(
   }
   const rate = ({ runs, notPassed }: typeof now) =>
     html`<span class="nowrap">${percent(notPassed / runs)}</span> of ${counted(formatValue(runs), 'runs')}`
-  return html`<p id="version-before">Since it was registered, ${rate(now)} failed or could not run; version
-    <a data-route href=${scoped(rulePath(before, before.version))}>${before.version}</a>: ${rate(then)}.</p>`
+  return html`<p id="version-before">Since it was registered, ${rate(now)} failed or could not run; <a data-route href=${scoped(rulePath(before, before.version))}>version ${before.version}</a>: ${rate(then)}.</p>`
 }

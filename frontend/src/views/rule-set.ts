@@ -488,6 +488,7 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
       .verdict { margin-block: var(--space-3); }
       h2 { margin-block: 0 var(--space-2); }
       h3 { margin-block: 0; }
+      article h3 { margin-block-start: var(--space-3); }
       pb-data-table, pb-filter-bar { margin-block-start: var(--space-3); }
       .stage + .stage { margin-block-start: var(--space-4); }
       .stage > p { margin-block: var(--space-1) 0; }

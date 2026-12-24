@@ -16,25 +16,26 @@ description: >-
   title is the selected version's registered name or local ID with its version
   in the same form, followed by its description as an introduction when present
   and a fact strip with Kind, Blocking for reviews, Owner, Registered,
-  Repository, Path, Definition, Rule ID, Commit, Digest and Run it locally, in
-  that order. Owner is escaped plain text, omitted when absent; for a source
-  that is a validated GitHub repository it carries the link "Report a problem"
-  to the issues of that repository, under the term Contact when no owner is
-  registered. Run it locally names the command for the first of CI, pre-push
-  and pre-commit at which the version ran and that one command can repeat, such
-  as "please run --at check --checks-only" for a check; it is absent for a
-  version without such a checkpoint and for an AI review that ran only at CI,
-  which needs the commit to compare with. Kind reads "check" or "AI review".
-  Repository is the shared repository reference of REQ-0017; Path and Rule ID
-  are plain text. Commit and Digest belong to the selected version: the commit
-  is shortened to seven characters with the full value per the display forms,
-  and the digest is shortened with its full value in a popup. For a source that
-  is a validated GitHub repository with a hexadecimal commit, DEC-0011 applies:
-  the repository, the rule directory at the commit and the rule's rule.toml in
-  that directory at the commit link to GitHub, and the commit links to its
-  GitHub commit page. Each path segment is encoded; a path that is not a plain
-  repository-relative path, a source outside GitHub or an invalid commit shows
-  plain text without a link. The period control of REQ-0072 follows.
+  Repository, Path, Definition, Rule ID, Commit and Digest, in that order.
+  Owner is escaped plain text, omitted when absent; for a source that is a
+  validated GitHub repository it carries the link "Report a problem" to the
+  issues of that repository, under the term Contact when no owner is
+  registered. The line "Run it locally" below the strip names the command for
+  the first of CI, pre-push and pre-commit at which the version ran and that
+  one command can repeat, such as "please run --at check --checks-only" for a
+  check; it is absent for a version without such a checkpoint and for an AI
+  review that ran only at CI, which needs the commit to compare with. Kind
+  reads "check" or "AI review". Repository is the shared repository reference
+  of REQ-0017; Path and Rule ID are plain text. Commit and Digest belong to the
+  selected version: the commit is shortened to seven characters with the full
+  value per the display forms, and the digest is shortened with its full value
+  in a popup. For a source that is a validated GitHub repository with a
+  hexadecimal commit, DEC-0011 applies: the repository, the rule directory at
+  the commit and the rule's rule.toml in that directory at the commit link to
+  GitHub, and the commit links to its GitHub commit page. Each path segment is
+  encoded; a path that is not a plain repository-relative path, a source
+  outside GitHub or an invalid commit shows plain text without a link. The
+  period control of REQ-0072 follows.
 
   Verdict: one sentence for the selected version and period, computed from
   the same reads as the Effectiveness block, with the number of repositories

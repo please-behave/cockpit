@@ -292,7 +292,7 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(root.querySelector('h1')?.classList.contains('assistive')).toBe(false)
   expect(
     [...root.children].slice(0, 6).map((element) => element.localName),
-  ).toEqual(['pb-breadcrumb', 'h1', 'p', 'pb-fact-strip', 'div', 'p'])
+  ).toEqual(['pb-breadcrumb', 'h1', 'p', 'pb-fact-strip', 'p', 'div'])
   expect(crumbsOf(root)).toEqual([
     ['Rules', '/rules'],
     [`${markup}\u00a0·\u00a01.10`, null],
@@ -313,7 +313,6 @@ test('opens a registered rule and shows the newest version and switches to an ol
     'Rule ID',
     'Commit',
     'Digest',
-    'Run it locally',
   ])
   expect(
     [...facts.querySelectorAll('pb-badge')].map((badge) => [
@@ -327,7 +326,7 @@ test('opens a registered rule and shows the newest version and switches to an ol
   expect(
     facts.querySelector('pb-time')?.shadowRoot?.querySelector('time')?.dateTime,
   ).toBe('2026-11-22T09:00:00Z')
-  expect(root.querySelector('.identity, code')).toBeNull()
+  expect(root.querySelector('.identity, dl code')).toBeNull()
   const fact = (term: string) =>
     [...facts.querySelectorAll('dt')].find((dt) => dt.textContent === term)!
       .nextElementSibling!
@@ -542,11 +541,13 @@ test('shows an escaped notice and defaults to the newest when the requested vers
   await app.updateComplete
   const root = app.shadowRoot!.querySelector<RuleView>('pb-rule')!.shadowRoot!
   await vi.waitFor(() =>
-    expect(root.querySelector('p > code')?.textContent).toBe(markup),
+    expect(root.querySelector('p:not(#run-locally) > code')?.textContent).toBe(
+      markup,
+    ),
   )
-  expect(root.querySelector('p:has(> code)')?.textContent).toBe(
-    `Version ${markup} is unavailable.`,
-  )
+  expect(
+    root.querySelector('p:not(#run-locally):has(> code)')?.textContent,
+  ).toBe(`Version ${markup} is unavailable.`)
   expect(root.querySelector('select')?.value).toBe('1.10')
   expect(root.querySelectorAll('article')).toHaveLength(1)
   expect(root.querySelector('img, [onerror]')).toBeNull()
@@ -1386,11 +1387,13 @@ test('names the owner and the command that runs a check again in the head', asyn
   const { root, facts } = await rulePage([withRuns(check, 1, 0)])
   expect(facts).toMatchObject({
     Owner: 'github.com/team/registrations',
-    'Run it locally': 'please run --at check --checks-only',
   })
+  expect(root.querySelector('#run-locally')?.textContent).toBe(
+    'Run it locally: please run --at check --checks-only',
+  )
   expect(root.querySelector('b')).toBeNull()
   document.body.replaceChildren()
   const reviewed = await rulePage([withRuns(review, 1, 0)])
   expect(reviewed.facts.Owner).toBe(ownerMarkup)
-  expect(reviewed.facts).not.toHaveProperty('Run it locally')
+  expect(reviewed.root.querySelector('#run-locally')).toBeNull()
 })

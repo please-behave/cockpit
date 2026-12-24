@@ -526,17 +526,11 @@ export class RuleView extends CockpitView<RuleDetail> {
       { term: 'Rule ID', description: version.id },
       ...contentFacts(version),
     )
+
     const command = ruleCommand(
       version.kind,
       version.results.map(({ execution_point }) => execution_point),
     )
-    if (command) {
-      facts.push({
-        term: 'Run it locally',
-        description: html`<code>${command}</code>`,
-      })
-    }
-
     return html`
       ${
         version.description
@@ -544,6 +538,7 @@ export class RuleView extends CockpitView<RuleDetail> {
           : nothing
       }
       <pb-fact-strip .items=${facts}></pb-fact-strip>
+      ${command ? html`<p id="run-locally">Run it locally: <code>${command}</code></p>` : nothing}
     `
   }
 
