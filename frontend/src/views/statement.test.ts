@@ -12,6 +12,7 @@ import {
 import type { CommitLink } from '../components/pb-commit-link'
 import type {
   ComplianceReport,
+  DeploymentsReport,
   PoliciesAsOf,
   PointInTimeReport,
   ReleasesReport,
@@ -210,7 +211,7 @@ test.each([
   },
 )
 
-test('numbers its nine sections in the fixed order of the target, each with its definition line', async () => {
+test('numbers its ten sections in the fixed order of the target, each with its definition line', async () => {
   const { root } = await open('/statement?org=acme&mine=0')
   await settled(root)
   const sections = [...root.querySelectorAll('section[id]')]
@@ -222,6 +223,7 @@ test('numbers its nine sections in the fixed order of the target, each with its 
     'not-judged',
     'exemptions',
     'releases',
+    'deployments',
     'rules',
     'left-out',
   ])
@@ -235,8 +237,9 @@ test('numbers its nine sections in the fixed order of the target, each with its 
     '5. What could not be judged',
     '6. Exemptions',
     '7. Releases',
-    '8. The rules that ran',
-    '9. What this statement does not contain',
+    '8. Deployments',
+    '9. The rules that ran',
+    '10. What this statement does not contain',
   ])
   for (const section of sections) {
     expect(section.querySelector('.definition')?.textContent).toBeTruthy()
@@ -881,6 +884,57 @@ test('lists every release of the scope in the period with its verdict and the co
   )
 })
 
+// @verifies REQ-0079.
+test('lists every deployment of the period with its verdict and links the number without complete evidence to its list', async () => {
+  const period = { from: daysBefore(89), to: today() }
+  const report = respond(
+    `/v1/reports/deployments?${new URLSearchParams({ repository, ...period })}`,
+  )!.body as DeploymentsReport
+  const { root } = await open(
+    `/statement?${new URLSearchParams({ repository })}`,
+  )
+  await settled(root)
+  expect(tableIn(root, '#deployments').rows).toHaveLength(report.entries.length)
+  const count = (state: string) =>
+    report.entries.filter(({ verdict }) => verdict.state === state).length
+  const without = count('not_full') + count('not_knowable')
+  expect(without).toBeGreaterThan(0)
+  const sentence = root.querySelector('#deployments p:not(.definition)')!
+  expect(textOf(sentence)).toBe(
+    `${report.total} deployments were received in this period: ${count('full')} evidenced in full and ${without} without complete evidence, ${count('not_full')} not in full and ${count('not_knowable')} not knowable.`,
+  )
+  const list = new URL(
+    sentence.querySelector('a')!.getAttribute('href')!,
+    location.origin,
+  )
+  expect(list.pathname).toBe('/evidence')
+  expect([...list.searchParams]).toEqual([
+    ['tab', 'deployments'],
+    ['from', period.from],
+    ['to', period.to],
+    ['verdict', 'not_full'],
+    ['verdict', 'not_knowable'],
+    ['repository', repository],
+    ['mine', '0'],
+  ])
+})
+
+// @verifies REQ-0079.
+test.each(['prop=team%3Acore', 'archived=1'])(
+  'links no list of deployments the Evidence page cannot select, with %s',
+  async (extra) => {
+    const { root } = await open(`/statement?mine=0&org=acme&${extra}`, {
+      '/v1/reports/deployments': respond(
+        `/v1/reports/deployments?${ownerQuery()}`,
+      )!.body,
+    })
+    await settled(root)
+    const sentence = root.querySelector('#deployments p:not(.definition)')!
+    expect(textOf(sentence)).toContain('without complete evidence')
+    expect(sentence.querySelector('a')).toBeNull()
+  },
+)
+
 test('counts the rules that ran, failed and could not run', async () => {
   const { root } = await open('/statement?org=acme&mine=0')
   await settled(root)
@@ -956,6 +1010,7 @@ test('prints the page and exports every section with its daily values, without n
     'what_could_not_be_judged',
     'exemptions',
     'releases',
+    'deployments',
     'rules_that_ran',
   ])
   expect(document.sections.how_it_developed).toHaveLength(
@@ -965,6 +1020,9 @@ test('prints the page and exports every section with its daily values, without n
     .violations
   expect(stretches.length).toBeGreaterThan(0)
   expect(stretches.every(({ outcome }) => outcome !== undefined)).toBe(true)
+  const deployments = document.sections.deployments as DeploymentsReport
+  expect(deployments.entries.length).toBeGreaterThan(0)
+  expect(deployments.entries.every((entry) => !('sender' in entry))).toBe(true)
   const text = JSON.stringify(document)
   for (const name of exemptionNames()) {
     expect(text).not.toContain(JSON.stringify(name).slice(1, -1))

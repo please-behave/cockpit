@@ -1,5 +1,6 @@
 import type {
   ComplianceReport,
+  DeploymentsReport,
   ExemptionReport,
   RepositoryOverviewEntry,
   RuleEffectivenessReport,
@@ -21,6 +22,7 @@ export interface StatementParts {
   notChecked: { reason: string; repositories: string[] }[] | undefined
   exemptions: ExemptionReport | undefined
   releases: StatementReleases | undefined
+  deployments: DeploymentsReport | undefined
   rules: RuleEffectivenessReport | undefined
 }
 
@@ -43,12 +45,14 @@ function withoutNames(report: ExemptionReport): ExemptionReport {
   }
 }
 
-/** The releases without who reported them, unless names were asked for. */
-function releasesWithout(releases: StatementReleases): StatementReleases {
+/** The releases or deployments without who reported them, unless names were asked for. */
+function withoutSenders<T extends { entries: { sender: string }[] }>(
+  report: T,
+): T {
   return {
-    ...releases,
-    entries: releases.entries.map(({ sender: _sender, ...kept }) => kept),
-  } as StatementReleases
+    ...report,
+    entries: report.entries.map(({ sender: _sender, ...kept }) => kept),
+  } as T
 }
 
 /** A part as read, or without names unless they were asked for; null when it is missing. */
@@ -105,7 +109,8 @@ export function statementExport(
         : null,
       what_could_not_be_judged: parts.notChecked ?? null,
       exemptions: shared(parts.exemptions, names, withoutNames),
-      releases: shared(parts.releases, names, releasesWithout),
+      releases: shared(parts.releases, names, withoutSenders),
+      deployments: shared(parts.deployments, names, withoutSenders),
       rules_that_ran: parts.rules ?? null,
     },
   }

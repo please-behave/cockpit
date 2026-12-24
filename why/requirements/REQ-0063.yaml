@@ -55,11 +55,11 @@ description: >-
   rule_id) leads to that rule's page in the selected version; with an owner,
   every visible or own scope or none to /rules of REQ-0026 with org, mine=0
   or mine=1; with one Rule Set to its page at Rules in version X
-  (#rules-in-version); with a class or property to /statement at section 8
+  (#rules-in-version); with a class or property to /statement at section 9
   (#rules). /reports/hook-coverage and /reports/hook-friction with an owner,
   every visible, own or no scope, or one repository lead to /local-checks of
   REQ-0074 with org, mine or repository; with a class or property to
-  /statement at section 8. /reports/point-in-time with one repository leads
+  /statement at section 9. /reports/point-in-time with one repository leads
   to the repository page as of that day (REQ-0071), or today for today's or
   an invalid date. Any other report address, a policy or Rule Set scope
   without a page of its own, rule numbers for one repository, local checks

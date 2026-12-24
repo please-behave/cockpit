@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit'
 import type {
   ComplianceReport,
+  DeploymentsReport,
   Exemption,
   ExemptionReport,
   ReleasesReport,
@@ -21,11 +22,17 @@ import {
   type StateReason,
 } from '../repository-state'
 import { scoped } from '../scope'
-import { releasePath } from './evidence-address'
+import {
+  deploymentReference,
+  deploymentVerdictCell,
+  targetLabel,
+} from './deployment-table'
+import { evidencePath, releasePath } from './evidence-address'
 import { verdictCell, verdictCounts } from './release-verdict'
 import { dayOf } from '../time-zone'
 import type { Period } from './calendar-period'
 import { repositoryPath, ruleSetPath } from './router'
+import type { StatementScope } from './statement-scope'
 
 const repositoryLink = (repository: string) =>
   html`<a data-route class="repository-reference" href=${scoped(repositoryPath(repository))}>${repository}</a>`
@@ -211,7 +218,90 @@ const ruleColumns: DataTableColumn[] = [
   { label: 'Could not run', share: 18, holds: 'number' },
 ]
 
-/** Section 8: the rules with runs, those that failed and those that could not run, with the limit of the ranking. */
+const deploymentColumns: DataTableColumn[] = [
+  { label: 'Target', share: 22, overflow: 'wrap' },
+  { label: 'Repository', share: 24, overflow: 'wrap', holds: 'repository' },
+  { label: 'Release', share: 14, overflow: 'wrap' },
+  { label: 'Deployed', share: 18, overflow: 'wrap', holds: 'date' },
+  { label: 'Evidenced', share: 22, overflow: 'wrap' },
+]
+
+/**
+ * The deployments of the statement without complete evidence on the Evidence page, or undefined for a
+ * set the page cannot select: a class, a custom property or archived repositories.
+ */
+export function unevidencedPath(
+  scope: StatementScope,
+  mine: boolean | undefined,
+  { from, to }: Period,
+) {
+  if (scope.kind === 'set' && (scope.policyClass || scope.property)) {
+    return
+  }
+  const scoping: [string, string][] = []
+  if (scope.kind === 'repository') {
+    scoping.push(['repository', scope.repository])
+  } else if (scope.org !== undefined) {
+    scoping.push(['org', scope.org])
+  }
+  return evidencePath(
+    'deployments',
+    new URLSearchParams([
+      ['from', from],
+      ['to', to],
+      ['verdict', 'not_full'],
+      ['verdict', 'not_knowable'],
+      ...scoping,
+      // The page would else start on the viewer's own repositories.
+      ['mine', scope.kind === 'set' && mine ? '1' : '0'],
+    ]),
+  )
+}
+
+function deploymentRow(
+  entry: DeploymentsReport['entries'][number],
+): DataTableRow {
+  return {
+    key: entry.id,
+    cells: [
+      targetLabel(entry.target),
+      repositoryReference(entry.repository),
+      deploymentReference(entry),
+      reportDateMarkup(dayOf(entry.received_at)),
+      deploymentVerdictCell(entry.verdict, {
+        unrecorded: entry.commit === null,
+      }),
+    ],
+  }
+}
+
+/** Section 8: every deployment of the scope in the period with its verdict, and how many lack complete evidence. */
+export function deploymentsContent(
+  { total, entries }: DeploymentsReport,
+  path: string | undefined,
+): TemplateResult {
+  if (total === 0) {
+    return html`<p>No deployment was received in this period.</p>`
+  }
+  const counts = verdictCounts(entries.map(({ verdict }) => verdict))
+  const without = counts.not_full + counts.not_knowable
+  const words = `${without} without complete evidence`
+  const cut =
+    entries.length < total
+      ? html`<p role="note">The ledger returns the newest ${entries.length} of ${total} deployments; the counts and the list hold only those.</p>`
+      : nothing
+  return html`<p>${counted(total, total === 1 ? 'deployment was' : 'deployments were')} received in this period:
+      ${counts.full} evidenced in full and ${
+        path && without > 0
+          ? html`<a data-route href=${scoped(path)}>${words}</a>`
+          : words
+      }${without > 0 ? `, ${counts.not_full} not in full and ${counts.not_knowable} not knowable` : ''}.</p>
+    ${cut}
+    <pb-data-table label="Deployments" hide-caption name="statement-deployments"
+      .columns=${deploymentColumns} .rows=${entries.map(deploymentRow)} row-header-column="0"></pb-data-table>`
+}
+
+/** Section 9: the rules with runs, those that failed and those that could not run, with the limit of the ranking. */
 export function rulesContent(report: RuleEffectivenessReport, period: Period) {
   const { failed, never_failed: passed } = report
   const couldNotRun = failed.entries.filter(({ errors }) => (errors ?? 0) > 0)
@@ -243,7 +333,7 @@ export function rulesContent(report: RuleEffectivenessReport, period: Period) {
     ${historyStarts(report, period)}`
 }
 
-/** Section 9: what the statement does not contain, the same for every scope. */
+/** Section 10: what the statement does not contain, the same for every scope. */
 export const leftOut = html`<ul>
   <li>Local runs count for no requirement; only CI runs do.</li>
   <li>The output of rules is not held.</li>

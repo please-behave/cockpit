@@ -152,7 +152,7 @@ const formerReports: {
   {
     id: 'rule-effectiveness',
     report: 'Rule effectiveness',
-    answer: 'The Rules page and each rule, and the statement, section 8.',
+    answer: 'The Rules page and each rule, and the statement, section 9.',
     href: '/rules',
   },
   {

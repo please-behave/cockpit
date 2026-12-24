@@ -93,18 +93,28 @@ description: >-
   the ledger returns fewer releases than the total, a note names both numbers.
   Its definition line states when a release is evidenced in full. An
   organization the ledger keeps on several hosts states this instead, as for
-  the other sections built from a report. 8 The rules that ran: how many rule
+  the other sections built from a report. 8 Deployments: every
+  deployment of the scope received in the period from the deployments report
+  (CON-0042), newest first, also those replaced since, each with its target,
+  repository, release or commit, date and verdict in the words of REQ-0034,
+  and one sentence with the total, the number evidenced in full and the number
+  without complete evidence, split into not in full and not knowable. That
+  number links to the same deployments on the tab of REQ-0034, unless a class,
+  a custom property or archived repositories are asked for, which the tab
+  cannot select. A note names both numbers when the ledger returns fewer than
+  the total. 9 The rules that ran: how many rule
   versions ran, how many failed at least once and how many could not run at
   least once, from the rule effectiveness report (CON-0028), with the table of
   the rule versions that failed and the note that the ledger ranks only the
-  versions with the most failures. 9 What this statement does not contain:
+  versions with the most failures. 10 What this statement does not contain:
   local runs count for no requirement; the output of rules is not held; the
   repositories are those of today, also for a past day; the version a
   repository used on a past day is not recorded; "verified" is judged against
   the rules as registered today; names of people are left out unless asked for.
   Names: without names=1 no person is named on the page or in its export. The
   control "Include names" sets names=1; then section 6 shows who set each
-  exemption and the head says that the statement contains names. Archived
+  exemption and the head says that the statement contains names; without it
+  the export leaves out who reported a release or a deployment. Archived
   repositories: every report read of the statement leaves out the repositories
   archived today, and a sentence under the head says "Repositories archived
   today are left out." The control "Include archived repositories" beside

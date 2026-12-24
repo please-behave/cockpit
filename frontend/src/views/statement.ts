@@ -13,6 +13,7 @@ import {
   pointInTimeReport,
   policiesAsOf,
   report,
+  type DeploymentsReport,
   type ExemptionReport,
   type RepositoryOverviewEntry,
   repositoryOverview,
@@ -67,6 +68,7 @@ import {
 } from './statement-scope'
 import { downloadStatement, statementExport } from './statement-export'
 import {
+  deploymentsContent,
   exemptionsContent,
   leftOut,
   notCheckedGroups,
@@ -74,6 +76,7 @@ import {
   releasesContent,
   rulesContent,
   type StatementReleases,
+  unevidencedPath,
 } from './statement-later'
 
 interface StatementReads {
@@ -204,16 +207,23 @@ const sections = {
     definition:
       'A release is evidenced in full when every Rule Set required on its day was met for exactly its commit; a requirement that started later that day counts as required.',
   },
+  deployments: {
+    id: 'deployments',
+    number: 8,
+    title: 'Deployments',
+    definition:
+      'A deployment is judged like a release: by the Rule Sets required on its day for exactly the commit it runs, also when another one replaced it since.',
+  },
   rules: {
     id: 'rules',
-    number: 8,
+    number: 9,
     title: 'The rules that ran',
     definition:
       'A rule failed when a result of it was Failed, and could not run when a result was Error.',
   },
   leftOut: {
     id: 'left-out',
-    number: 9,
+    number: 10,
     title: 'What this statement does not contain',
     definition: 'These limits hold for every statement.',
   },
@@ -288,6 +298,7 @@ export class StatementView extends CockpitView<StatementReads> {
   private readonly exemptions = new KeyedRead<ExemptionReport>(this)
   private readonly rules = new KeyedRead<RuleEffectivenessReport>(this)
   private readonly releaseList = new KeyedRead<StatementReleases>(this)
+  private readonly deploymentList = new KeyedRead<DeploymentsReport>(this)
   /** The classes offered with an organization; one the address names stays, whoever binds its policy. */
   private readonly classes = new ScopeClasses(this)
   /** The path the application shows; its query names the scope and the period. */
@@ -384,6 +395,9 @@ export class StatementView extends CockpitView<StatementReads> {
     )
     this.releaseList.follow(key, (signal) =>
       report('releases', params(), signal),
+    )
+    this.deploymentList.follow(key, (signal) =>
+      report('deployments', params(), signal),
     )
   }
 
@@ -577,6 +591,16 @@ export class StatementView extends CockpitView<StatementReads> {
         ),
       )}
       ${frame(
+        sections.deployments,
+        this.reportBody(
+          selection,
+          this.deploymentList,
+          'deployments',
+          (value) =>
+            deploymentsContent(value, this.unevidenced(scope, period, data)),
+        ),
+      )}
+      ${frame(
         sections.rules,
         this.reportBody(selection, this.rules, 'rules', (value) =>
           rulesContent(value, period),
@@ -584,6 +608,21 @@ export class StatementView extends CockpitView<StatementReads> {
       )}
       ${frame(sections.leftOut, leftOut)}
     `
+  }
+
+  /** The list of the deployments without complete evidence; it holds no archived repositories. */
+  private unevidenced(
+    scope: StatementScope,
+    period: Period,
+    { entries }: StatementData,
+  ) {
+    return this.flag('archived')
+      ? undefined
+      : unevidencedPath(
+          scope,
+          scope.kind === 'set' && setScope(scope, entries).mine,
+          period,
+        )
   }
 
   /** Whether the address asks for the names of people (`names`) or for archived repositories (`archived`). */
@@ -619,6 +658,7 @@ export class StatementView extends CockpitView<StatementReads> {
           notChecked: members && notCheckedGroups(members),
           exemptions: this.loaded(this.exemptions),
           releases: this.loaded(this.releaseList),
+          deployments: this.loaded(this.deploymentList),
           rules: this.loaded(this.rules),
         },
         {
