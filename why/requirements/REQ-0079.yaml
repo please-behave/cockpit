@@ -6,19 +6,25 @@ description: >-
   five areas. Scope: one repository (repository), or a set of repositories
   chosen by the parameters of REQ-0062 combined with AND: the organization
   (org), the viewer's own (mine, with its default where the address names
-  none), a class of a policy (class, as on the repository list of REQ-0019)
-  and a custom property of the code host (prop, as name:value); a set without
-  a further filter is every repository the viewer can see. A policy or a
-  Rule Set is no scope. Without any of these parameters the page asks for a
-  scope with the scope control and a field for one repository. "Choose other
-  repositories" in the head of a statement leads there and keeps the period.
-  Period: the
+  none), a class of a policy (class, as on the repository list of REQ-0019) and
+  a custom property of the code host (prop, as name:value); a set without a
+  further filter is every repository the viewer can see. A policy or a Rule Set
+  is no scope. Without any of these parameters the page asks for a scope with
+  the scope control and a field for one repository. "Choose other repositories"
+  in the head of a statement leads there and keeps the period. Period: the
   dates from and to of the address, both included, at most 400 days and not
-  after today; without them the last 90 days. A period the ledger would
-  reject states why and shows no section. The head names the scope, the
-  period, the time the statement was produced (its date in the long form of
-  the period's dates, with the time), the time zone of its days (REQ-0084)
-  and the number of repositories it covers, and offers the two dates.
+  after today; without them the last 90 days, which the page writes into the
+  address in place of the entry, so that a copied link keeps its days. A period
+  the ledger would reject states why and shows no section. The head names the
+  scope, the period, the time the statement was produced (its date in the long
+  form of the period's dates, with the time), the time zone of its days
+  (REQ-0084) and the number of repositories it covers, and offers the two dates
+  and, for a set with an organization, the classes of its policies (REQ-0062),
+  which narrow the statement to one. It says when the repository list was
+  synchronized, from the overview (CON-0014): the newest time of an
+  organization, for several the oldest of these with "or later", and how many
+  have none; "not recorded" without any. For a set a closed fold "Repositories
+  covered" lists every repository in scope by its full name, each linked.
   Frame: numbered sections in a fixed order, each with its definition line of
   REQ-0069 and "History starts" where its history begins inside the period.
   Each section is built from the reads of the pages through the cache of
@@ -26,85 +32,89 @@ description: >-
   the others. The compliance report (CON-0024) serves sections 1 and 3 and the
   violation report (CON-0025) section 4, both for the scope and period. An
   organization the ledger keeps on several hosts states this instead of the
-  sections built from a report, like the trend of REQ-0019.
-  1 Summary: the four states of REQ-0065 of the repositories with history on
-  the first and the last recorded day of the period, from the compliance
-  report, and one sentence on the direction: how To fix and In order rose,
-  fell or stayed. For a period that ends today the last day equals the
-  Overview, whose line on the ignored repositories gives the number of Exempt.
-  2 What was required: for one repository, the policies it was bound to with
-  their states (REQ-0046) and classes, the CI run in force at the end of the period
-  with its time and commit linked as on the repository page as of a day
-  (REQ-0071), or that none had been recorded by then, and the required Rule
-  Sets with their minimum version, policy and the date they are required
-  since, from its point in time report at the end of the period (CON-0027);
-  for a set, one part per
+  sections built from a report, like the trend of REQ-0019. 1 Summary: the four
+  states of REQ-0065 of the repositories with history on the first and the last
+  recorded day of the period, from the compliance report, and one sentence on
+  the direction: how To fix and In order rose, fell or stayed. While
+  repositories have no history on either day, a row "No history yet" gives
+  their number on both. For a set and a period that ends today one line names
+  the three Rule Sets that the most repositories do not meet today, each with
+  the number of repositories, linked to their list unless a custom property
+  selects the set, which the list cannot filter by. For a period that ends
+  today the last day equals the Overview, whose line on the ignored
+  repositories gives the number of Exempt. 2 What was required: for one
+  repository, the policies it was bound to with their states (REQ-0046) and
+  classes, the CI run in force at the end of the period with its time and
+  commit linked as on the repository page as of a day (REQ-0071), or that none
+  had been recorded by then, and the required Rule Sets with their minimum
+  version, policy and the date they are required since, from its point in time
+  report at the end of the period (CON-0027); for a set, one part per
   organization of the repositories in scope, each with the policies bound at
   the end of the period, each in the state (REQ-0046) that was current then,
-  and the
-  requirements in force on that day with the date of their stage, from the
-  policies of the organization as of that day (CON-0035), and a link
+  and the requirements in force on that day with the date of their stage, from
+  the policies of the organization as of that day (CON-0035), and a link
   "Policies of <host>/<organization> as of <date>" to its policies page as of
-  that day (REQ-0046).
-  3 How it developed: the required Rule Sets per day as the trend of REQ-0019
-  draws them, with its movement line, the outcomes not met in the time series of
-  REQ-0051 under its title, all six outcomes in the folded table, and a numbered
-  marker on each day in the period on which a requirement of section 2 started.4 What was not met, and for how long: the stretches of every outcome other
-  than met, the longest first, each with repository, Rule Set, the outcome in
-  the words of the cockpit, from (with "or earlier" where the history starts
-  inside it), to or "Still open", and what followed ("Nothing yet" while
-  open, "Ended; the ledger does not state what followed" where the read
-  does not say). For a set bounded by an organization (the organization alone
-  or with mine, a class or a property) the section lists the stretches of
-  every unmet outcome (outcomes=unmet of CON-0025), and a line counts them by
-  outcome. For every other set the ledger returns only the stretches in which
-  a required Rule Set was not passed in full, and the section says so. The
-  table holds the 100 longest, and a note says how many are shown of how
-  many. The export carries the outcome of every stretch.
-  5 What could not be judged: the repositories in scope that are Not checked
-  today, grouped by the reason of REQ-0019, each named and linked, from the
-  repository overview (CON-0014). For a period that ends before today the
-  section gives the number of Not checked repositories on the last day from
-  the compliance report and says that the repositories behind it are named
-  only for today. A set chosen by a class or a custom property takes its
-  repositories from the overview read with the same filter, and a set chosen
-  by a custom property says that its repositories are taken as they are today,
+  that day (REQ-0046). 3 How it developed: the required Rule Sets per day as
+  the trend of REQ-0019 draws them, with its movement line, the outcomes not
+  met in the time series of REQ-0051 under its title, all six outcomes in the
+  folded table, and a numbered marker on each day in the period on which a
+  requirement of section 2 started.4 What was not met, and for how long: the
+  stretches of every outcome other than met, the longest first, each with
+  repository, Rule Set, the outcome in the words of the cockpit, from (with "or
+  earlier" where the history starts inside it), to or "Still open", the
+  calendar days between them, up to today while open and "<1" within one day,
+  and what followed ("Nothing yet" while open, "Ended; the ledger does not
+  state what followed" where the read does not say). For a set bounded by an
+  organization (the organization alone or with mine, a class or a property) the
+  section lists the stretches of every unmet outcome (outcomes=unmet of
+  CON-0025), and a line counts them by outcome. For every other set the ledger
+  returns only the stretches in which a required Rule Set was not passed in
+  full, and the section says so. One line says how many stretches ended and the
+  median of their days, leaving out of the median those that began before the
+  history and saying so, and for a set names up to five repositories with
+  several stretches and their number. The table holds the 100 longest, and a
+  note says how many are shown of how many. The export carries the outcome of
+  every stretch. 5 What could not be judged: the repositories in scope that are
+  Not checked today, grouped by the reason of REQ-0019, each named and linked,
+  from the repository overview (CON-0014). For a period that ends before today
+  the section gives the number of Not checked repositories on the last day from
+  the compliance report and says that the repositories behind it are named only
+  for today. A set chosen by a class or a custom property takes its
+  repositories from the overview read with the same filter, and a set chosen by
+  a custom property says that its repositories are taken as they are today,
   because the ledger keeps no history of custom properties. A failed overview
-  read affects only this section.
-  6 Exemptions: the waivers and monitoring modes in effect during the period
-  from the exemption report (CON-0026): repository, kind (with the Rule Set
-  of a waiver), from, until or "Still in effect", and the reason.
-  7 Releases: every release of the scope received in the period from the
-  releases report (CON-0033), newest first, each with the date and the
-  verdict of the ledger in the words of REQ-0030, linked to its release
-  page, and one sentence with the total and the count by verdict. When the
-  ledger returns fewer releases than the total, a note names both numbers.
+  read affects only this section. 6 Exemptions: the waivers and monitoring
+  modes in effect during the period from the exemption report (CON-0026):
+  repository, kind (with the Rule Set of a waiver), from, until or "Still in
+  effect", and the reason. 7 Releases: every release of the scope received in
+  the period from the releases report (CON-0033), newest first, each with the
+  date and the verdict of the ledger in the words of REQ-0030, linked to its
+  release page, and one sentence with the total and the count by verdict. When
+  the ledger returns fewer releases than the total, a note names both numbers.
   Its definition line states when a release is evidenced in full. An
-  organization the ledger keeps on several hosts states this instead, as
-  for the other sections built from a report.
-  8 The rules that ran: how many rule versions ran, how many failed at least
-  once and how many could not run at least once, from the rule effectiveness
-  report (CON-0028), with the table of the rule versions that failed and the
-  note that the ledger ranks only the versions with the most failures.
-  9 What this statement does not contain: local runs count for no
-  requirement; the output of rules is not held; the version a repository used
-  on a past day is not recorded; "verified" is judged against the rules as
-  registered today; names of people are left out unless asked for.
-  Names: without names=1 no person is named on the page or in its export.
-  The control "Include names" sets names=1; then section 6 shows who set each
+  organization the ledger keeps on several hosts states this instead, as for
+  the other sections built from a report. 8 The rules that ran: how many rule
+  versions ran, how many failed at least once and how many could not run at
+  least once, from the rule effectiveness report (CON-0028), with the table of
+  the rule versions that failed and the note that the ledger ranks only the
+  versions with the most failures. 9 What this statement does not contain:
+  local runs count for no requirement; the output of rules is not held; the
+  repositories are those of today, also for a past day; the version a
+  repository used on a past day is not recorded; "verified" is judged against
+  the rules as registered today; names of people are left out unless asked for.
+  Names: without names=1 no person is named on the page or in its export. The
+  control "Include names" sets names=1; then section 6 shows who set each
   exemption and the head says that the statement contains names. Archived
-  repositories: every report read of the statement leaves out the
-  repositories archived today, and a sentence under the head says "Repositories
-  archived today are left out." The control "Include archived repositories"
-  beside "Include names" sets archived=1, off by default; then the reads ask
-  for include_archived=true and the sentence says "Repositories archived today
-  are included." A repository that is no longer archived counts again with its
-  whole recorded history. Print and
-  export follow REQ-0058 and REQ-0057. "Statement for a period" on the
-  Evidence page, the policies page, the Overview and the repository page opens
-  the statement for the scope of that page and the last 90 days. Stored text
-  is escaped
-  plain text under REQ-0004.
+  repositories: every report read of the statement leaves out the repositories
+  archived today, and a sentence under the head says "Repositories archived
+  today are left out." The control "Include archived repositories" beside
+  "Include names" sets archived=1, off by default; then the reads ask for
+  include_archived=true and the sentence says "Repositories archived today are
+  included." A repository that is no longer archived counts again with its
+  whole recorded history. Print and export follow REQ-0058 and REQ-0057.
+  "Statement for a period" on the Evidence page, the policies page, the
+  Overview and the repository page opens the statement for the scope of that
+  page and the last 90 days. Stored text is escaped plain text under REQ-0004.
 rationale: >-
   An auditor and a governance lead read what applied to a scope over a
   period, how it developed and every stretch in which a requirement was not

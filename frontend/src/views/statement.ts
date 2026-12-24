@@ -28,11 +28,24 @@ import '../components/pb-scope-switch'
 import '../components/pb-time'
 import { repositoryReferenceStyles } from '../components/repository-reference'
 import { KeyedRead, type ReadState } from '../keyed-read'
+import { disclosureStyles } from '../styles/controls'
 import { counted } from '../line-breaks'
-import { inScope, withoutScope } from '../scope'
+import {
+  classValue,
+  currentScope,
+  inScope,
+  requestScope,
+  withoutScope,
+} from '../scope'
 import { CockpitView } from './cockpit-view'
 import type { TrendSelection } from './overview-trend'
 import { type Period, periodProblem } from './calendar-period'
+import { ScopeClasses } from './scope-classes'
+import {
+  coveredList,
+  listSynced,
+  mostNotMetToday,
+} from './statement-population'
 import { currentDay, timeZone } from '../time-zone'
 import {
   developmentContent,
@@ -63,12 +76,16 @@ import {
   type StatementReleases,
 } from './statement-later'
 
-interface StatementData {
+interface StatementReads {
   entries: RepositoryOverviewEntry[]
-  scope: StatementScope | undefined
-  period: Period
   /** When the statement was produced, as an ISO time. */
   produced: string
+}
+
+/** What was read, with the scope and the period of the address. */
+interface StatementData extends StatementReads {
+  scope: StatementScope | undefined
+  period: Period
 }
 
 const hostList = new Intl.ListFormat('en', { type: 'conjunction' })
@@ -107,16 +124,25 @@ async function membersOf(
   scope: StatementScope,
   entries: RepositoryOverviewEntry[],
   signal: AbortSignal,
+  includeArchived = false,
 ): Promise<RepositoryOverviewEntry[]> {
-  if (scope.kind === 'repository') {
+  if (scope.kind === 'repository' && !includeArchived) {
     return entries.filter((entry) => entry.repository === scope.repository)
   }
-  const { policyClass, property } = scope
+  const { policyClass, property } = scope.kind === 'set' ? scope : {}
   const listed =
-    policyClass || property
-      ? (await repositoryOverview(signal, { policyClass, property }))
-          .repositories
+    policyClass || property || includeArchived
+      ? (
+          await repositoryOverview(signal, {
+            policyClass,
+            property,
+            includeArchived,
+          })
+        ).repositories
       : entries
+  if (scope.kind === 'repository') {
+    return listed.filter((entry) => entry.repository === scope.repository)
+  }
   const chosen = setScope(scope, entries)
   return listed.filter((entry) => inScope(entry, chosen))
 }
@@ -201,10 +227,15 @@ function frame(section: SectionFrame, body: TemplateResult | typeof nothing) {
   </section>`
 }
 
-export class StatementView extends CockpitView<StatementData> {
+export class StatementView extends CockpitView<StatementReads> {
+  static override properties = {
+    address: { attribute: false },
+  }
+
   static override styles = [
     repositoryReferenceStyles,
     CockpitView.styles as CSSResult,
+    disclosureStyles,
     css`
       @layer components {
         :host { overflow-wrap: anywhere; }
@@ -228,7 +259,10 @@ export class StatementView extends CockpitView<StatementData> {
           gap: var(--space-1);
         }
         .actions { align-items: center; }
-        input { min-inline-size: 0; }
+        input, select { min-inline-size: 0; }
+        select { max-inline-size: 20rem; }
+        .controls { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); }
+        #covered ul { columns: 20rem; margin-block: var(--space-2) 0; }
         h4 { margin-block: var(--space-3) var(--space-1); }
         .reasons, .reasons ul { padding-inline-start: var(--space-4); }
         .reasons h3 { margin-block: var(--space-2) var(--space-1); }
@@ -240,6 +274,7 @@ export class StatementView extends CockpitView<StatementData> {
 
         @media print {
           form, .actions { display: none; }
+          #covered::details-content { content-visibility: visible; }
         }
       }
     `,
@@ -253,26 +288,59 @@ export class StatementView extends CockpitView<StatementData> {
   private readonly exemptions = new KeyedRead<ExemptionReport>(this)
   private readonly rules = new KeyedRead<RuleEffectivenessReport>(this)
   private readonly releaseList = new KeyedRead<StatementReleases>(this)
-  /** The scope, period and repositories once the page read them. */
-  private known: StatementData | undefined
+  /** The classes offered with an organization; one the address names stays, whoever binds its policy. */
+  private readonly classes = new ScopeClasses(this)
+  /** The path the application shows; its query names the scope and the period. */
+  declare address: string | undefined
+  private known: StatementReads | undefined
 
-  protected override async read(signal: AbortSignal): Promise<StatementData> {
-    const overview = await repositoryOverview(signal)
-    const { search } = window.location
-    const data = {
-      entries: overview.repositories,
-      scope: statementScope(search),
-      period: statementPeriod(search, currentDay()),
-      produced: new Date().toISOString(),
+  private get search() {
+    return window.location.search
+  }
+
+  protected override async read(signal: AbortSignal): Promise<StatementReads> {
+    const { repositories: entries } = await repositoryOverview(signal)
+    this.known = { entries, produced: new Date().toISOString() }
+    return this.known
+  }
+
+  private addressed(reads: StatementReads): StatementData {
+    return {
+      ...reads,
+      scope: statementScope(this.search),
+      period: statementPeriod(this.search, currentDay()),
     }
-    this.known = data
-    return data
+  }
+
+  /** Writes the days of a default period into the address, so that a copied link keeps showing them. */
+  private fixPeriod({ scope, period }: StatementData) {
+    const params = new URLSearchParams(this.search)
+    if (scope === undefined || params.has('from') || params.has('to')) {
+      return
+    }
+    params.set('from', period.from)
+    params.set('to', period.to)
+    dispatchAddressChange(this, `?${params}`, 'replace')
+  }
+
+  protected override updated() {
+    super.updated()
+    if (this.known && this.isConnected) {
+      this.fixPeriod(this.addressed(this.known))
+    }
   }
 
   /** Starts the read of each section once scope and period are known and valid. */
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
+    if (changed.has('address') && this.known) {
+      this.known = { ...this.known, produced: new Date().toISOString() }
+    }
     const known = this.readable()
+    this.classes.follow(
+      this.known?.entries ?? [],
+      known?.scope.kind === 'set' ? { org: known.scope.org } : {},
+    )
     const query = known?.query
     const { from, to } = known?.period ?? { from: '', to: '' }
     const archived = this.flag('archived')
@@ -304,11 +372,11 @@ export class StatementView extends CockpitView<StatementData> {
       report('rule-effectiveness', params(), signal),
     )
     const scopeKey = known && JSON.stringify(known.scope)
-    const members = (signal: AbortSignal) =>
+    this.members.follow(scopeKey && `${scopeKey} ${archived}`, (signal) =>
       known
-        ? membersOf(known.scope, known.entries, signal)
-        : Promise.reject(new Error('no scope'))
-    this.members.follow(scopeKey, members)
+        ? membersOf(known.scope, known.entries, signal, archived)
+        : Promise.reject(new Error('no scope')),
+    )
     this.requirements.follow(scopeKey && `${scopeKey} ${to}`, (signal) =>
       known
         ? this.readRequired(known.scope, to, signal)
@@ -321,7 +389,7 @@ export class StatementView extends CockpitView<StatementData> {
 
   /** The scope and period once known and valid, with the report query of the scope where it has one. */
   private readable() {
-    const known = this.known
+    const known = this.known && this.addressed(this.known)
     if (
       known?.scope === undefined ||
       periodProblem(known.period, currentDay()) !== undefined
@@ -370,10 +438,11 @@ export class StatementView extends CockpitView<StatementData> {
     return 'Statement for a period'
   }
 
-  protected override content(data?: StatementData) {
-    if (!data) {
+  protected override content(reads?: StatementReads) {
+    if (!reads) {
       return html``
     }
+    const data = this.addressed(this.known ?? reads)
     const { scope, period } = data
     if (scope === undefined) {
       return this.chooseScope(data)
@@ -393,8 +462,9 @@ export class StatementView extends CockpitView<StatementData> {
           this.flag('archived')
             ? 'Repositories archived today are included.'
             : 'Repositories archived today are left out.'
-        }</p>
-        ${this.periodForm(period)}
+        }${this.synced()}</p>
+        ${scope.kind === 'set' ? coveredList(this.loaded(this.members)) : nothing}
+        <div class="controls">${this.periodForm(period)}${this.classForm(scope)}</div>
         <div class="actions">
           <label class="option"><input type="checkbox" .checked=${this.flag('names')}
             @change=${() => this.toggle('names')}> Include names</label>
@@ -420,6 +490,12 @@ export class StatementView extends CockpitView<StatementData> {
     return `, ${counted(count, count === 1 ? 'repository' : 'repositories')}`
   }
 
+  /** When the code host last listed the repositories, once they are read. */
+  private synced() {
+    const members = this.loaded(this.members)
+    return members ? listSynced(members) : nothing
+  }
+
   private sections(data: StatementData, scope: StatementScope) {
     const selection = statementSelection(scope, data.entries)
     const { period } = data
@@ -429,8 +505,16 @@ export class StatementView extends CockpitView<StatementData> {
     return html`
       ${frame(
         sections.summary,
-        this.reportBody(selection, this.compliance, 'summary', (value) =>
-          summaryContent(value, period),
+        this.reportBody(
+          selection,
+          this.compliance,
+          'summary',
+          (value) =>
+            html`${summaryContent(value, period)}${
+              scope.kind === 'set' && period.to === currentDay()
+                ? mostNotMetToday(this.loaded(this.members) ?? [], scope)
+                : nothing
+            }`,
         ),
       )}
       ${frame(
@@ -504,11 +588,11 @@ export class StatementView extends CockpitView<StatementData> {
 
   /** Whether the address asks for the names of people (`names`) or for archived repositories (`archived`). */
   private flag(name: 'names' | 'archived') {
-    return new URLSearchParams(window.location.search).get(name) === '1'
+    return new URLSearchParams(this.search).get(name) === '1'
   }
 
   private toggle(name: 'names' | 'archived') {
-    const params = new URLSearchParams(window.location.search)
+    const params = new URLSearchParams(this.search)
     if (this.flag(name)) {
       params.delete(name)
     } else {
@@ -531,6 +615,7 @@ export class StatementView extends CockpitView<StatementData> {
           compliance: this.loaded(this.compliance),
           required: this.loaded(this.requirements),
           violations: this.loaded(this.violations),
+          members,
           notChecked: members && notCheckedGroups(members),
           exemptions: this.loaded(this.exemptions),
           releases: this.loaded(this.releaseList),
@@ -591,10 +676,41 @@ export class StatementView extends CockpitView<StatementData> {
   private readonly changePeriod = (event: SubmitEvent) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget as HTMLFormElement)
-    const params = new URLSearchParams(window.location.search)
+    const params = new URLSearchParams(this.search)
     params.set('from', `${form.get('from') ?? ''}`)
     params.set('to', `${form.get('to') ?? ''}`)
     dispatchAddressChange(this, `?${params}`)
+  }
+
+  /** The classes of the policies of the chosen organization, to narrow the statement to one. */
+  private classForm(scope: StatementScope) {
+    const { choices } = this.classes
+    if (scope.kind !== 'set' || scope.org === undefined) {
+      return nothing
+    }
+    const { policyClass } = scope
+    const chosen = policyClass
+      ? classValue(policyClass.policy, policyClass.id)
+      : ''
+    const offered =
+      policyClass && !choices.some(({ value }) => value === chosen)
+        ? [...choices, { value: chosen, label: policyClass.id }]
+        : choices
+    return offered.length === 0
+      ? nothing
+      : html`<form class="class"><label>Class
+          <select name="class" @change=${this.chooseClass}>
+            <option value="" ?selected=${chosen === ''}>All classes</option>
+            ${offered.map(
+              ({ value, label }) =>
+                html`<option value=${value} ?selected=${value === chosen}>${label}</option>`,
+            )}
+          </select></label></form>`
+  }
+
+  private readonly chooseClass = (event: Event) => {
+    const { value } = event.target as HTMLSelectElement
+    requestScope(this, { ...currentScope(), class: value || undefined }, 'push')
   }
 
   private readonly chooseRepository = (event: SubmitEvent) => {
@@ -602,7 +718,7 @@ export class StatementView extends CockpitView<StatementData> {
     const form = new FormData(event.currentTarget as HTMLFormElement)
     const repository = `${form.get('repository') ?? ''}`.trim()
     if (repository) {
-      const params = new URLSearchParams(window.location.search)
+      const params = new URLSearchParams(this.search)
       params.set('repository', repository)
       dispatchAddressChange(this, `?${params}`)
     }
@@ -610,7 +726,7 @@ export class StatementView extends CockpitView<StatementData> {
 
   /** The address of this statement without its scope, where the page asks for one. */
   private otherScope() {
-    const params = new URLSearchParams(withoutScope(window.location.search))
+    const params = new URLSearchParams(withoutScope(this.search))
     params.delete('repository')
     params.delete('prop')
     return statementPath(Object.fromEntries(params))

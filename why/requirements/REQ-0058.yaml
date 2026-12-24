@@ -5,11 +5,11 @@ description: >-
   The statement of REQ-0079 offers "Print", which opens the browser's print
   dialog, from which it can also be saved as PDF. The print stylesheet leaves
   out the header, the navigation, the footer, the forms and the buttons, and
-  prints the head with scope, period and time of production and every
-  section in order, the charts and their tables at the full width of the
-  page. Every chart table prints in full, open or not, without its summary
-  and without the line about weekly rows, and the table of a time series
-  prints one row per day.
+  prints the head with scope, period and time of production and every section
+  in order, the charts and their tables at the full width of the page. The list
+  of the repositories covered and every chart table print in full, open or not,
+  the tables without its summary and without the line about weekly rows, and
+  the table of a time series prints one row per day.
 rationale: >-
   A statement can be handed on as paper or PDF without the controls of the
   page (P4-W24).

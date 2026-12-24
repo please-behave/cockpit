@@ -3,14 +3,15 @@ name: Statement JSON Export
 area: reports
 description: >-
   The statement of REQ-0079 offers "Export JSON", which saves a file named
-  statement-<from>-to-<to>.json without a further request. The file holds
-  the title, the scope as the ledger's query parameters and in words, the
-  period, the time of production, whether it contains names, the number of
-  repositories covered and the data of every section as the reads returned
-  it, a section that is still loading or failed as null. A time series keeps
-  its value for every day, while its table on the page shows one row per
-  week. Without names=1 the people who set an exemption and the senders of
-  releases are left out.
+  statement-<from>-to-<to>.json without a further request. The file holds the
+  title, the scope as the ledger's query parameters and in words, the period,
+  the time of production, whether it contains names, the number of repositories
+  covered, their full names, the time their list was synchronized as the page
+  states it, and the data of every section as the reads returned it, a section
+  that is still loading or failed as null. A time series keeps its value for
+  every day, while its table on the page shows one row per week. Without
+  names=1 the people who set an exemption and the senders of releases are left
+  out.
 rationale: >-
   A statement can be archived and processed outside the cockpit with all its
   entries (P4-W24, P1-W46).

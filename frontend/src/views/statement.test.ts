@@ -16,6 +16,7 @@ import type {
   PointInTimeReport,
   ReleasesReport,
   RepositoryOverview,
+  RepositoryOverviewEntry,
   Violation,
   ViolationReport,
 } from '../api/client'
@@ -29,10 +30,12 @@ import {
 } from '../repository-state'
 import { inScope } from '../scope'
 import { runPath } from './evidence-address'
+import { unmetItems } from './overview-unmet'
 import { requiredOn } from './release-requirements'
 import { outcomeLabels } from './repository-history'
 import { routeFor } from './router'
 import type { StatementView } from './statement'
+import { syncOf } from './statement-population'
 import {
   statementPeriod,
   statementScope,
@@ -256,7 +259,7 @@ test('ends the summary of a period ending today on the states of the Overview', 
     ),
   )
   const rows = tableIn(root, '#summary').rows
-  expect(rows.map(({ cells }) => [cells[0], cells[2]])).toEqual(
+  expect(rows.slice(0, 4).map(({ cells }) => [cells[0], cells[2]])).toEqual(
     (['in-order', 'to-fix', 'not-checked', 'exempt'] as const).map((state) => [
       repositoryStateLabels[state],
       `${counts[state]}`,
@@ -699,7 +702,7 @@ test('leaves repositories archived today out by default and includes them with a
   ).repositories.find((entry) => entry.archived)!.repository
   const without = await open('/statement?org=acme&mine=0')
   await settled(without.root)
-  expect(textOf(without.root.querySelector('#archived-note'))).toBe(
+  expect(textOf(without.root.querySelector('#archived-note'))).toContain(
     'Repositories archived today are left out.',
   )
   for (const path of ['/v1/reports/compliance', '/v1/reports/violations']) {
@@ -721,7 +724,7 @@ test('leaves repositories archived today out by default and includes them with a
   document.body.replaceChildren()
   const included = await open('/statement?org=acme&mine=0&archived=1')
   await settled(included.root)
-  expect(textOf(included.root.querySelector('#archived-note'))).toBe(
+  expect(textOf(included.root.querySelector('#archived-note'))).toContain(
     'Repositories archived today are included.',
   )
   for (const path of [
@@ -892,7 +895,7 @@ test('counts the rules that ran, failed and could not run', async () => {
   expect(textOf(root.querySelector('#rules > p:not(.definition)'))).toBe(
     `${data.failed.total + data.never_failed.total} rule versions ran, ${data.failed.total} failed at least once and ${couldNotRun} could not run at least once.`,
   )
-  expect(root.querySelectorAll('#left-out li')).toHaveLength(5)
+  expect(root.querySelectorAll('#left-out li')).toHaveLength(6)
 })
 
 // @verifies REQ-0057, REQ-0058, REQ-0079.
@@ -929,6 +932,9 @@ test('prints the page and exports every section with its daily values, without n
   exportButton!.click()
   expect(downloads).toEqual([`statement-${daysBefore(89)}-to-${today()}.json`])
   const document = JSON.parse(await blobs[0]!.text()) as {
+    repositories: number
+    repositories_covered: string[]
+    repository_list_synced_at: string
     scope: Record<string, string>
     period: { from: string; to: string }
     time_zone: string
@@ -939,6 +945,8 @@ test('prints the page and exports every section with its daily values, without n
   expect(document.scope).toEqual({ ...reportOwner })
   expect(document.period).toEqual({ from: daysBefore(89), to: today() })
   expect(document.time_zone).toBe('UTC')
+  expect(document.repositories_covered).toHaveLength(document.repositories)
+  expect(document.repository_list_synced_at).toBe(acmeSync())
   expect(document.contains_names).toBe(false)
   expect(Object.keys(document.sections)).toEqual([
     'summary',
@@ -972,6 +980,162 @@ test('leads from a statement to the page that chooses its repositories, keeping 
   expect(link.getAttribute('href')).toBe(
     '/statement?from=2026-10-01&to=2026-10-31',
   )
+})
+
+const acme = overview.repositories.filter(
+  (entry) => inScope(entry, { org: 'acme' }) && !entry.archived,
+)
+
+const acmeSync = () =>
+  acme
+    .flatMap(({ heartbeat_completed_at: at }) => at ?? [])
+    .toSorted()
+    .at(-1)
+
+// @verifies REQ-0079.
+test('writes the days of a default period into the address, so that a copied link keeps them', async () => {
+  const { root, fetch } = await open('/statement?org=acme&mine=0#rules')
+  const entries = window.history.length
+  await settled(root)
+  expect(
+    Object.fromEntries(new URLSearchParams(window.location.search)),
+  ).toEqual({ org: 'acme', mine: '0', from: daysBefore(89), to: today() })
+  expect(window.location.hash).toBe('#rules')
+  expect(window.history.length).toBe(entries)
+  expect(reads(fetch, '/v1/reports/compliance')).toHaveLength(1)
+  expect(reads(fetch, '/v1/repositories/overview')).toHaveLength(1)
+})
+
+// @verifies REQ-0079.
+test('counts the repositories without history at the start and the end of the period', async () => {
+  const data = fixtureCompliance(ownerQuery())
+  const { root } = await open('/statement?org=acme&mine=0')
+  await settled(root)
+  const stated = data.days.filter(
+    (day) => day.states && day.without_history < data.repositories,
+  )
+  expect(stated[0]!.without_history).toBeGreaterThan(0)
+  expect(tableIn(root, '#summary').rows[4]!.cells).toEqual([
+    'No history yet',
+    `${stated[0]!.without_history}`,
+    `${stated.at(-1)!.without_history}`,
+  ])
+  document.body.replaceChildren()
+  const known = await open('/statement?org=acme&mine=0', {
+    '/v1/reports/compliance': withStates(
+      { in_order: 1, to_fix: 1 },
+      { in_order: 2, to_fix: 0 },
+    ),
+  })
+  await settled(known.root)
+  expect(tableIn(known.root, '#summary').rows).toHaveLength(4)
+})
+
+// @verifies REQ-0079.
+test('lists the repositories it covers in a fold and says when their list was synced', async () => {
+  const { root } = await open('/statement?org=acme&mine=0')
+  await settled(root)
+  const fold = root.querySelector<HTMLDetailsElement>('#covered')!
+  expect(fold.open).toBe(false)
+  expect(textOf(fold.querySelector('summary'))).toBe('Repositories covered')
+  expect(fold.querySelectorAll('li')).toHaveLength(acme.length)
+  const note = root.querySelector('#archived-note')!
+  expect(textOf(note)).toContain('The repository list was synced')
+  expect(textOf(note)).not.toContain('or later')
+  expect(
+    note.querySelector<HTMLElement & { value: string }>('pb-time')!.value,
+  ).toBe(acmeSync())
+})
+
+const synced = (name: string, at: string | null): RepositoryOverviewEntry => ({
+  ...overview.repositories[0]!,
+  repository: name,
+  heartbeat_completed_at: at,
+})
+
+// @verifies REQ-0079.
+test('names the oldest sync of several organizations and those without one', () => {
+  expect(
+    syncOf([
+      synced('github.com/a/x', '2026-12-20T10:00:00Z'),
+      synced('github.com/a/y', '2026-12-20T09:00:00Z'),
+      synced('github.com/b/x', '2026-12-19T10:00:00Z'),
+      synced('github.com/c/x', null),
+    ]),
+  ).toEqual({ at: '2026-12-19T10:00:00Z', organizations: 3, unknown: 1 })
+})
+
+// @verifies REQ-0079.
+test('names the Rule Sets most often not met only for a period that reaches today', async () => {
+  const { root } = await open('/statement?org=acme&mine=0')
+  await settled(root)
+  const [first] = unmetItems(acme).toSorted(
+    (left, right) => right.value - left.value,
+  )
+  const line = root.querySelector('#most-not-met')!
+  expect(textOf(line)).toMatch(/^Most often not met today: /u)
+  expect(textOf(line.querySelectorAll('a')[1])).toBe(
+    `${first!.value} repositories`,
+  )
+  document.body.replaceChildren()
+  const past = await open(
+    `/statement?org=acme&mine=0&from=${daysBefore(30)}&to=${daysBefore(1)}`,
+  )
+  await settled(past.root)
+  expect(past.root.querySelector('#most-not-met')).toBeNull()
+})
+
+// @verifies REQ-0079.
+test('states the days of each stretch, how many ended after which median and who has several', async () => {
+  const other = 'github.com/acme/widget'
+  const report: ViolationReport = {
+    repositories: 2,
+    recorded_since: daysBefore(200),
+    violations: [
+      stretch(9, `${daysBefore(1)}T00:00:00Z`),
+      stretch(5, `${daysBefore(1)}T00:00:00Z`),
+      { ...stretch(80, `${daysBefore(1)}T00:00:00Z`), history_start: true },
+      stretch(20, null),
+      { ...stretch(1, `${daysBefore(1)}T09:00:00Z`), repository: other },
+    ],
+  }
+  const { root } = await open('/statement?org=acme&mine=0', {
+    '/v1/reports/violations': report,
+  })
+  await settled(root)
+  expect(tableIn(root, '#not-met').rows.map(({ cells }) => cells[5])).toEqual([
+    '79',
+    '20',
+    '8',
+    '4',
+    '<1',
+  ])
+  expect(textOf(root.querySelector('#stretch-days'))).toBe(
+    '4 ended; the 3 with a recorded start took a median of 4 days. Several stretches: acme/return-navigation 4.',
+  )
+})
+
+// @verifies REQ-0079.
+test('offers the classes of the organization and narrows the statement to the chosen one', async () => {
+  const { root } = await open('/statement?org=acme&mine=0')
+  await settled(root)
+  const choice = () =>
+    root.querySelector<HTMLSelectElement>('select[name="class"]')!
+  await vi.waitFor(() => expect(choice()).not.toBeNull())
+  const critical = [...choice().options].find((option) =>
+    option.label.startsWith('critical'),
+  )!
+  choice().value = critical.value
+  choice().dispatchEvent(new Event('change'))
+  await vi.waitFor(() =>
+    expect(textOf(root.querySelector('#verdict'))).toContain(
+      'in acme of the class critical',
+    ),
+  )
+  expect(new URLSearchParams(window.location.search).get('class')).toBe(
+    critical.value,
+  )
+  expect(choice().value).toBe(critical.value)
 })
 
 // @verifies REQ-0019, REQ-0033, REQ-0046, REQ-0077.

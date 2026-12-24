@@ -247,6 +247,7 @@ export function rulesContent(report: RuleEffectivenessReport, period: Period) {
 export const leftOut = html`<ul>
   <li>Local runs count for no requirement; only CI runs do.</li>
   <li>The output of rules is not held.</li>
+  <li>The repositories are those of today, also for a past day.</li>
   <li>The version of a Rule Set a repository used on a past day is not recorded.</li>
   <li>“Verified” is judged against the rules as they are registered today.</li>
   <li>Names of people are left out unless they are asked for.</li>

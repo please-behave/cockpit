@@ -22,7 +22,9 @@ files:
   - frontend/src/views/statement-export.ts
   - frontend/src/views/statement-later.ts
   - frontend/src/views/statement-scope.ts
+  - frontend/src/views/statement-population.ts
   - frontend/src/views/statement-sections.ts
+  - frontend/src/views/statement-stretches.ts
 depends_on:
   - COMP-0005
   - COMP-0006

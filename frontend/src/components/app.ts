@@ -148,7 +148,7 @@ export class CockpitApp extends LitElement {
       case 'moved':
         return html`<pb-moved></pb-moved>`
       case 'statement':
-        return html`<pb-statement></pb-statement>`
+        return html`<pb-statement .address=${this.path}></pb-statement>`
       case 'policies':
         return html`<pb-policies .organization=${route.organization}
           .host=${route.host} .platform=${route.platform}
@@ -221,7 +221,8 @@ export class CockpitApp extends LitElement {
       route.view === 'releases' ||
       route.view === 'repositories' ||
       route.view === 'rules' ||
-      route.view === 'deployments'
+      route.view === 'deployments' ||
+      route.view === 'statement'
     ) {
       key = route.view
     }

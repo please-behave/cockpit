@@ -29,6 +29,7 @@ import { dayOf } from '../time-zone'
 import { durationOf, reportDateText } from './report-format'
 import type { Period } from './calendar-period'
 import { outcomeLabels } from './repository-history'
+import { dayLabel, stretchDays, stretchSummary } from './statement-stretches'
 import { policyLabel, policyState } from './policy-source'
 import { policiesPath, ruleSetPath } from './router'
 
@@ -112,6 +113,16 @@ export function summaryContent(report: ComplianceReport, period: Period) {
       `${last.states[field]}`,
     ],
   }))
+  if (first.without_history > 0 || last.without_history > 0) {
+    rows.push({
+      key: 'no-history',
+      cells: [
+        'No history yet',
+        `${first.without_history}`,
+        `${last.without_history}`,
+      ],
+    })
+  }
   return html`<p id="direction">${direction(first, last)}</p>
     <pb-data-table label="States of the repositories" hide-caption name="statement-states"
       .columns=${columns} .rows=${rows} row-header-column="0"></pb-data-table>
@@ -271,12 +282,13 @@ export function requiredContent(required: Required, period: Period) {
 const stretchLimit = 100
 
 const stretchColumns: DataTableColumn[] = [
-  { label: 'Repository', share: 22, overflow: 'wrap', holds: 'repository' },
+  { label: 'Repository', share: 21, overflow: 'wrap', holds: 'repository' },
   { label: 'Rule Set', share: 12, overflow: 'wrap' },
-  { label: 'Outcome', share: 14, overflow: 'wrap' },
-  { label: 'From', share: 20, overflow: 'wrap', holds: 'date' },
+  { label: 'Outcome', share: 13, overflow: 'wrap' },
+  { label: 'From', share: 17, overflow: 'wrap', holds: 'date' },
   { label: 'To', share: 17, overflow: 'wrap', holds: 'date' },
-  { label: 'What followed', share: 15, overflow: 'wrap' },
+  { label: 'Days', share: 6, holds: 'number' },
+  { label: 'What followed', share: 14, overflow: 'wrap' },
 ]
 
 function followed(violation: Violation) {
@@ -290,7 +302,11 @@ function followed(violation: Violation) {
   return next === 'not_required' ? 'No longer required' : outcomeLabels[next][0]
 }
 
-function stretchRow(violation: Violation, index: number): DataTableRow {
+function stretchRow(
+  violation: Violation,
+  index: number,
+  now: Date,
+): DataTableRow {
   return {
     key: `${index}`,
     cells: [
@@ -303,6 +319,7 @@ function stretchRow(violation: Violation, index: number): DataTableRow {
       violation.end === null
         ? html`<span class="muted">Still open</span>`
         : reportDateMarkup(dayOf(violation.end)),
+      dayLabel(stretchDays(violation, now)),
       followed(violation),
     ],
   }
@@ -360,11 +377,11 @@ export function notMetContent(
     repositoryScope || stretches.length === 0
       ? shownNote
       : html`<p>${counted(stretches.length, stretches.length === 1 ? 'stretch' : 'stretches')}: ${byOutcome(stretches)}.</p>${shownNote}`
-  return html`${scopeNote}${count}
+  return html`${scopeNote}${count}${stretchSummary(stretches, repositoryScope, now)}
     ${
       shown.length > 0
         ? html`<pb-data-table label="Stretches not met" hide-caption name="statement-not-met"
-          .columns=${stretchColumns} .rows=${shown.map(stretchRow)} row-header-column="0"></pb-data-table>`
+          .columns=${stretchColumns} .rows=${shown.map((violation, index) => stretchRow(violation, index, now))} row-header-column="0"></pb-data-table>`
         : html`<p>${
             {
               all: 'Every requirement was met throughout this period.',

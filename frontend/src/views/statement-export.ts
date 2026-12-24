@@ -1,18 +1,22 @@
 import type {
   ComplianceReport,
   ExemptionReport,
+  RepositoryOverviewEntry,
   RuleEffectivenessReport,
   ViolationReport,
 } from '../api/client'
 import type { Period } from './calendar-period'
 import type { Required } from './statement-sections'
 import type { StatementReleases } from './statement-later'
+import { syncOf } from './statement-population'
 import { timeZone } from '../time-zone'
 
 /** The data of the sections, each absent while it loads or when its read failed. */
 export interface StatementParts {
   compliance: ComplianceReport | undefined
   required: Required | undefined
+  /** The repositories covered, as the overview holds them today. */
+  members: RepositoryOverviewEntry[] | undefined
   violations: ViolationReport | undefined
   notChecked: { reason: string; repositories: string[] }[] | undefined
   exemptions: ExemptionReport | undefined
@@ -80,6 +84,11 @@ export function statementExport(
     generated_at: context.produced,
     contains_names: names,
     repositories: parts.compliance?.repositories ?? null,
+    repositories_covered:
+      parts.members?.map(({ repository }) => repository) ?? null,
+    repository_list_synced_at: parts.members
+      ? (syncOf(parts.members).at ?? null)
+      : null,
     sections: {
       summary: parts.compliance ?? null,
       what_was_required: parts.required ?? null,

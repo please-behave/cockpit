@@ -151,11 +151,15 @@ export function dispatchAddedFilter(
   }
 }
 
-/** Asks the router to show the query of the page with a history entry; the router adds the scope. */
-export function dispatchAddressChange(target: EventTarget, search: string) {
+/** Asks the router to show the query of the page, with a history entry unless it replaces the address; the router adds the scope. */
+export function dispatchAddressChange(
+  target: EventTarget,
+  search: string,
+  history: FilterChange['history'] = 'push',
+) {
   target.dispatchEvent(
     new CustomEvent<FilterChange>('filter-change', {
-      detail: { search, history: 'push' },
+      detail: { search, history },
       bubbles: true,
       composed: true,
     }),
