@@ -189,6 +189,7 @@ function setVersion(registration, memberRules, description, knowledge) {
         enabled:
           rule.enabled ?? !id.startsWith('rule-with-a-very-long-identifier'),
         execution_points: rule.execution_points ?? ['pre-commit', 'check'],
+        ...(id === nonPassingRule.id && { file_change_triggers: true }),
       }
     }),
   }
@@ -305,6 +306,12 @@ for (const id of [unverifiedRunId, unverifiedLocalRunId]) {
     (binding) => binding.id === securitySet.id,
   )
 }
+// Its review has file-change triggers and no result in this run.
+details
+  .get(unverifiedRunId)
+  .rule_sets.push(
+    fixtureBindings.find((binding) => binding.id === baselineSet.id),
+  )
 
 const ruleVersionKey = ({ source, path, id, version }) =>
   JSON.stringify([source, path, id, version])

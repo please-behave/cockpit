@@ -1,5 +1,5 @@
 // @verifies REQ-0004, REQ-0010, REQ-0016, REQ-0017, REQ-0018, REQ-0024, REQ-0027.
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   ApiError,
   type Attestation,
@@ -16,7 +16,7 @@ import type { ErrorState } from '../components/pb-error-state'
 import type { FactStrip } from '../components/pb-fact-strip'
 import type { Tooltip } from '../components/pb-tooltip'
 import { DetailView } from './detail'
-import { repositoryPath, ruleSetPath } from './router'
+import { repositoryPath, rulePath, ruleSetPath } from './router'
 
 vi.mock(import('../api/client'), async (original) => ({
   ...(await original()),
@@ -746,3 +746,90 @@ test.each([
     expect(root.querySelector('#run-locally code')?.textContent).toBe(command)
   },
 )
+
+// @verifies REQ-0010.
+describe('rules that were not triggered', () => {
+  const triggered = {
+    file_change_triggers: true,
+    execution_points: ['pre-commit', 'check'],
+  }
+
+  function registered(extra: Partial<RegisteredRuleSetVersion['members'][0]>) {
+    const set = registration('baseline', 'Baseline', [
+      member('license'),
+      member('review'),
+    ])
+    return {
+      ...set,
+      members: set.members.map((entry) =>
+        entry.id === 'review' ? { ...entry, ...extra } : entry,
+      ),
+    }
+  }
+
+  async function mounted(
+    extra: Parameters<typeof registered>[0],
+    results = [result('License', 'PASS', member('license'))],
+  ) {
+    const value = run({
+      overall: 'PASS',
+      rule_sets: [binding('baseline')],
+      results,
+    })
+    serve(value)
+    setVersions.mockResolvedValue([registered(extra)])
+    const view = new DetailView()
+    view.attestationId = value.id
+    document.body.append(view)
+    await vi.waitFor(() =>
+      expect(view.shadowRoot!.querySelector('#verdict')).not.toBeNull(),
+    )
+    return view.shadowRoot!
+  }
+
+  test('are named by Rule Set and count as passed', async () => {
+    const root = await mounted(triggered)
+    const block = root.querySelector('#not-triggered')!
+    expect(text(block)).toBe('Not triggered: review · 1.0 (Baseline · 1.0)')
+    expect(
+      [...block.querySelectorAll('a')].map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/glossary#not-triggered',
+      rulePath(member('review'), member('review').version),
+    ])
+    expect(text(root.querySelector('.passed summary'))).toBe(
+      'Baseline · 1.0 · Passed in full · 1 rule',
+    )
+    expect(text(root.querySelector('#verdict'))).toMatch(
+      /^Passed: the 1 rule passed\./u,
+    )
+  })
+
+  test.each([
+    ['has no triggers', { execution_points: ['check'] }, undefined],
+    [
+      'does not run at this checkpoint',
+      { ...triggered, execution_points: ['pre-push'] },
+      undefined,
+    ],
+    [
+      'was registered without its checkpoints',
+      { file_change_triggers: true },
+      undefined,
+    ],
+    ['is disabled', { ...triggered, enabled: false }, undefined],
+    [
+      'was selected and not started',
+      triggered,
+      [
+        result('License', 'PASS', member('license')),
+        result('Review', 'NOT_RUN', member('review')),
+      ],
+    ],
+    ['belongs to a run without results', triggered, []],
+  ])('leave out a rule that %s', async (_, extra, results) => {
+    const root = await mounted(extra, results)
+    expect(root.querySelector('#not-triggered')).toBeNull()
+    expect(root.querySelector('.passed')).toBeNull()
+  })
+})

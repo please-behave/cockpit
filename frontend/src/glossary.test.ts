@@ -45,6 +45,7 @@ const vocabulary = [
   'Unverified',
   'Error',
   'Could not run',
+  'Not triggered',
   'Finding',
   'Local checks before push',
   'Local reruns',

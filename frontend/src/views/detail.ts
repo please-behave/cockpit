@@ -51,6 +51,7 @@ import {
   rulesNotPassed,
 } from './last-passes'
 import { localCommand } from './local-command'
+import { notTriggered, notTriggeredList } from './not-triggered'
 import { commitPath, ruleSetPath } from './router'
 import { runResultColumns, runResultRow } from './run-results'
 import { trustLine, trustLineStyles } from './trust-line'
@@ -103,22 +104,25 @@ function versionKey({
 const passedVerified = (result: Result) =>
   result.status === 'PASS' && result.verification.status === 'verified'
 
-/** A Rule Set passed in full when every member has a verified pass in the run. */
+/** A Rule Set passed in full when every member has a verified pass in the run or was not triggered. */
 function passedInFull(
   registration: RegisteredRuleSetVersion | undefined,
   rows: readonly ResultRow[],
-  results: readonly Result[],
+  attestation: Attestation,
 ) {
   if (!registration) {
     return rows.length > 0 && rows.every(({ result }) => passedVerified(result))
   }
-  return registration.members.every((member) =>
-    results.some(
-      (result) =>
-        result.rule !== undefined &&
-        versionKey(result.rule) === versionKey(member) &&
-        passedVerified(result),
-    ),
+  const waiting = new Set(notTriggered(registration, attestation))
+  return registration.members.every(
+    (member) =>
+      waiting.has(member) ||
+      attestation.results.some(
+        (result) =>
+          result.rule !== undefined &&
+          versionKey(result.rule) === versionKey(member) &&
+          passedVerified(result),
+      ),
   )
 }
 
@@ -154,11 +158,7 @@ function resultGroups(
   const setGroups: SetGroup[] = groups.map((group) => ({
     ...group,
     key: versionKey(group.binding),
-    passedInFull: passedInFull(
-      group.registration,
-      group.rows,
-      attestation.results,
-    ),
+    passedInFull: passedInFull(group.registration, group.rows, attestation),
   }))
   return { setGroups, local, unassigned }
 }
@@ -475,6 +475,12 @@ export class DetailView extends CockpitView<Detail> {
             )}</ul>`
           : nothing
       }
+      ${notTriggeredList(
+        setGroups.map((group) => ({
+          name: versionedMarkup(setName(group), group.binding.version),
+          members: notTriggered(group.registration, attestation),
+        })),
+      )}
       ${
         outside.length > 0
           ? html`<p>These results do not count for a requirement.</p>

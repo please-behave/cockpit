@@ -44,34 +44,40 @@ description: >-
   show no sentence. Results by Rule Set: the bound Rule Sets that did not pass
   in full come first in one table, each group heading linking the bound version
   as "Name · version" with "Not passed in full". A Rule Set passed in full when
-  every member of its registered version has a verified PASS in the run, or,
-  for an unregistered version, when every matched result is a verified PASS.
-  Each Rule Set that passed in full collapses to one line "Name · version ·
-  Passed in full · N rules" that opens its results. Then the sentence "These
-  results do not count for a requirement." stands above one table with the
-  groups Local rules and Unassigned. Results match a bound version by source,
-  path, rule ID and version and appear in every matching group in reported
-  order; with bindings, unmatched rules from the attestation repository are
-  Local rules, other unmatched results, and all when bindings are absent or
-  empty, are Unassigned. Each result shows the rule (REQ-0027, with a teaser of
-  its description in a popup), the kind as a badge, "check" or "AI review", the
-  result, and Verified or "Unverified: " with the reason, "not registered" or
-  "files differ"; kind, result and verification carry the explanations of
-  REQ-0016. Viewers sort the results within each group under REQ-0018. Under a
-  rule that failed or could not run stands when it last passed in the
-  repository before this run, at any checkpoint, linked to that run, with the
-  checkpoint when it is another one: "Last passed 3 days ago with version 1.0;
-  the version changed since", "with the same version", or "No earlier pass
-  recorded". It reads CON-0002 filtered by the rule, one run per rule for the
-  first ten rules, and each distinct run found once for its version, apart from
-  the page; with more rules a sentence says how many of them are shown, and a
-  failed read says so and leaves the results. Record: a fact strip with the
-  attestation ID, Received with the relative time and the exact local time in a
-  popup, the full commit and the commit linked by the sender's local hook when
-  reported, and the repository reference of REQ-0017. A malformed identifier
-  says so; an unknown run and a run of a repository the viewer cannot see share
-  one state, since the ledger answers both alike: "There is no run with that
-  attestation identifier, or it belongs to a repository you cannot see."
+  every member of its registered version has a verified PASS in the run or was
+  not triggered, or, for an unregistered version, when every matched result is
+  a verified PASS. Each Rule Set that passed in full collapses to one line
+  "Name · version · Passed in full · N rules" that opens its results. Below
+  them "Not triggered" names, with its Rule Set, each enabled member registered
+  with file-change triggers and with a checkpoint of the run that has no result
+  in it, linked to its version; it is left out without such a member, for a
+  version registered without these fields and for a run without results. No
+  other sentence, count or list mentions these rules, which count as passed.
+  Then the sentence "These results do not count for a requirement." stands
+  above one table with the groups Local rules and Unassigned. Results match a
+  bound version by source, path, rule ID and version and appear in every
+  matching group in reported order; with bindings, unmatched rules from the
+  attestation repository are Local rules, other unmatched results, and all when
+  bindings are absent or empty, are Unassigned. Each result shows the rule
+  (REQ-0027, with a teaser of its description in a popup), the kind as a badge,
+  "check" or "AI review", the result, and Verified or "Unverified: " with the
+  reason, "not registered" or "files differ"; kind, result and verification
+  carry the explanations of REQ-0016. Viewers sort the results within each
+  group under REQ-0018. Under a rule that failed or could not run stands when
+  it last passed in the repository before this run, at any checkpoint, linked
+  to that run, with the checkpoint when it is another one: "Last passed 3 days
+  ago with version 1.0; the version changed since", "with the same version", or
+  "No earlier pass recorded". It reads CON-0002 filtered by the rule, one run
+  per rule for the first ten rules, and each distinct run found once for its
+  version, apart from the page; with more rules a sentence says how many of
+  them are shown, and a failed read says so and leaves the results. Record: a
+  fact strip with the attestation ID, Received with the relative time and the
+  exact local time in a popup, the full commit and the commit linked by the
+  sender's local hook when reported, and the repository reference of REQ-0017.
+  A malformed identifier says so; an unknown run and a run of a repository the
+  viewer cannot see share one state, since the ledger answers both alike:
+  "There is no run with that attestation identifier, or it belongs to a
+  repository you cannot see."
 rationale: >-
   A developer goes from a failure to the rule, commit and run (P2-W07,
   P2-W12) and sees whether the run counts for a requirement; an auditor sees
@@ -84,3 +90,4 @@ decisions:
   - why:DEC-0029
   - why:DEC-0068
   - why:DEC-0034
+  - why:DEC-0055

@@ -41,6 +41,7 @@ files:
   - frontend/src/views/run-results.ts
   - frontend/src/views/last-passes.ts
   - frontend/src/views/local-command.ts
+  - frontend/src/views/not-triggered.ts
   - frontend/src/views/trust-line.ts
   - frontend/src/views/unverified-advice.ts
   - frontend/src/views/overview.ts

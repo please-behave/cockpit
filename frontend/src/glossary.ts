@@ -263,6 +263,11 @@ export const glossary: readonly GlossaryEntry[] = [
       'The word for errors in counts and filters: results where a problem prevented a verdict.',
   },
   {
+    term: 'Not triggered',
+    meaning:
+      'No changed file matched the triggers of the rule, so the run left it out. It counts as passed.',
+  },
+  {
     term: 'Finding',
     product: 'violation',
     meaning:
