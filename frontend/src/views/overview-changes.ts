@@ -151,7 +151,7 @@ const decisionStateLists: readonly StateList[] = [
   },
 ]
 
-const todayStates = {
+export const todayStates = {
   in_order: 'in-order',
   to_fix: 'to-fix',
   not_checked: 'not-checked',

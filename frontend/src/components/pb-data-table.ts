@@ -29,6 +29,8 @@ export interface DataTableRow {
   >
   /** Shows a healthy row in muted text. */
   muted?: boolean
+  /** The row the viewer asked for, such as the day chosen in the chart above. */
+  chosen?: boolean
 }
 
 export interface DataTableGroup<Row extends DataTableRow = DataTableRow> {
@@ -348,6 +350,13 @@ export class DataTable<
 
       tbody th[scope='row'] { font-weight: normal; }
       tr.muted { color: var(--text-muted); }
+      tr[aria-current] > * { background: var(--accent-surface); }
+      tbody > tr[aria-current] > :first-child { background: var(--accent-surface); }
+      tr[aria-current]:focus { outline: none; }
+      tr[aria-current]:focus-visible {
+        outline: var(--focus-ring);
+        outline-offset: calc(-1 * var(--focus-offset));
+      }
 
       /* Still read out in every row, though only the first one shows it. */
       .repeated { font-size: 0; }
@@ -714,6 +723,14 @@ export class DataTable<
     )
   }
 
+  /** Brings the chosen row into view and moves the focus to it. */
+  async showChosen() {
+    await this.updateComplete
+    const row = this.renderRoot.querySelector<HTMLElement>('tr[aria-current]')
+    row?.focus({ preventScroll: true })
+    row?.scrollIntoView?.({ block: 'center' })
+  }
+
   protected override updated() {
     this.discardStoredBelowMinimum()
   }
@@ -800,19 +817,20 @@ export class DataTable<
           : items,
         (row) => row.key,
         (row, position) =>
-          html`<tr class=${row.muted ? 'muted' : nothing}>${columns.map(
-            (column, index) => {
-              const { part } = column
-              const classes = cellClass(column, index)
-              const content =
-                namedOnce && index === 0 && position > 0
-                  ? html`<span class="repeated">${this.cell(row, column, index)}</span>`
-                  : this.cell(row, column, index)
-              return index === this.rowHeaderColumn
-                ? html`<th scope="row" class=${classes} part=${part ?? nothing}>${content}</th>`
-                : html`<td class=${classes} part=${part ?? nothing}>${content}</td>`
-            },
-          )}</tr>`,
+          html`<tr class=${row.muted ? 'muted' : nothing} aria-current=${row.chosen ? 'true' : nothing}
+            tabindex=${row.chosen ? '-1' : nothing}>${columns.map(
+              (column, index) => {
+                const { part } = column
+                const classes = cellClass(column, index)
+                const content =
+                  namedOnce && index === 0 && position > 0
+                    ? html`<span class="repeated">${this.cell(row, column, index)}</span>`
+                    : this.cell(row, column, index)
+                return index === this.rowHeaderColumn
+                  ? html`<th scope="row" class=${classes} part=${part ?? nothing}>${content}</th>`
+                  : html`<td class=${classes} part=${part ?? nothing}>${content}</td>`
+              },
+            )}</tr>`,
       )
     return html`
       <span id="scroll-note" hidden>scrolls sideways</span>

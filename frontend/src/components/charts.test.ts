@@ -39,14 +39,14 @@ function timeSeries(stacked: boolean, forecastFrom?: string) {
   return chart
 }
 
-// @verifies REQ-0051. The chart has a text title, hides its drawing and comes with a table of the same data.
-test('titles the chart, hides the drawing and tables the same data', async () => {
+// @verifies REQ-0051. The chart has a text title, names its drawing and comes with a table of the same data.
+test('titles the chart, names the drawing and tables the same data', async () => {
   const root = await show(timeSeries(false))
   expect(root.querySelector('figcaption')?.textContent).toBe(
     'Is compliance improving?',
   )
-  expect(root.querySelector('figure > svg')?.getAttribute('aria-hidden')).toBe(
-    'true',
+  expect(root.querySelector('figure > svg')?.getAttribute('aria-label')).toBe(
+    'Is compliance improving? Choose a day',
   )
   expect(root.querySelector('.legend')?.getAttribute('aria-hidden')).toBe(
     'true',
@@ -538,7 +538,10 @@ test('folds the table of every chart under the drawing, closed by default', asyn
       'figure > .foot > details',
     )!
     expect(details.open).toBe(false)
-    expect(details.parentElement!.previousElementSibling?.localName).toBe('svg')
+    expect(
+      details.parentElement!.previousElementSibling?.previousElementSibling
+        ?.localName,
+    ).toBe('svg')
     expect(details.querySelector('summary')?.textContent).toBe('Show as table')
     expect(details.querySelector('pb-data-table')).not.toBeNull()
   }

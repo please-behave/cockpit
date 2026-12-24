@@ -539,6 +539,13 @@ const cases = [
     'Delivery view: latest release and deployment with their receipt times or none yet, then the state, newest release first',
   ],
   [
+    'Repositories (past day)',
+    reviewTargets.repositoriesOnDay,
+    'pb-repositories-day',
+    tableRows,
+    'The state of each repository on a past day beside its state today, with the numbers of the day in the presets',
+  ],
+  [
     'Repositories (delivery, latest commits)',
     reviewTargets.repositoriesDeliveryVerdicts,
     'pb-repositories',

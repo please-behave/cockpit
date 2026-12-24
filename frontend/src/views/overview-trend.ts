@@ -23,8 +23,9 @@ import type { ReadState } from '../keyed-read'
 import { type PeriodDays, periodRange } from '../period'
 import { organizationOf, parseClass, type Scope, setClass } from '../scope'
 import { outcomeLabels } from './repository-history'
-import { repositoryStateLabels } from '../repository-state'
+import { countedStates, repositoryStateLabels } from '../repository-state'
 import { currentDay } from '../time-zone'
+import { repositoriesOnDay } from './router'
 
 /** The views of the trend; the first is the default and stays out of the address. */
 const trendViews = ['requirements', 'repositories'] as const
@@ -103,7 +104,7 @@ const dayLength = 86_400_000
 const addDays = (date: string, days: number) =>
   new Date(Date.parse(date) + days * dayLength).toISOString().slice(0, 10)
 
-const hostList = new Intl.ListFormat('en', { type: 'conjunction' })
+export const hostList = new Intl.ListFormat('en', { type: 'conjunction' })
 
 interface TrendPart {
   key: string
@@ -416,6 +417,16 @@ export function trendContent(
   return drawnTrend(data, { since, from, to }, view, form)
 }
 
+/** The repositories at the end of a day, or those in the state of one series. */
+const repositoriesLink = {
+  label: 'Show repositories',
+  href: (day: string, series?: string) =>
+    repositoriesOnDay(
+      day,
+      countedStates.find((state) => state === series),
+    ),
+}
+
 /** What stands for the chart of a report without repositories or with a history too short to draw. */
 function undrawnTrend(
   data: ComplianceReport,
@@ -468,7 +479,7 @@ function drawnTrend(
   return html`${movementLine(days, view, inDocument)}
     <pb-time-series class="chart" .heading=${trendHeadings[view]}
       .start=${start} .end=${to} stacked .series=${series}
-      .markers=${markers} .valueLabel=${trendUnits[view]}>${history}${footer ?? nothing}</pb-time-series>`
+      .markers=${markers} .dayLink=${view === 'repositories' && !inDocument ? repositoriesLink : undefined} .valueLabel=${trendUnits[view]}>${history}${footer ?? nothing}</pb-time-series>`
 }
 
 customElements.define('pb-overview-trend', OverviewTrend)

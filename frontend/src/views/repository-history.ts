@@ -19,7 +19,7 @@ import { compareText } from '../repository-health'
 import { repositoryStateLabels } from '../repository-state'
 import { latestChanges, type HistoryChange } from './repository-changes'
 import { dayOf } from '../time-zone'
-import { ruleSetPath } from './router'
+import { repositoryPath, ruleSetPath } from './router'
 
 /** Whether the latest commit of a repository was checked on a day, in the words of the overview trend. */
 export const checkingLabels: Record<
@@ -365,6 +365,7 @@ export function historyTimeline(
   reads: HistoryReads,
   marked: string | undefined,
   sets: readonly RequiredSet[],
+  repository: string,
 ): TemplateResult {
   const since = reads.compliance.recorded_since ?? null
   if (since === null) {
@@ -388,6 +389,13 @@ export function historyTimeline(
   ]
   return html`<pb-interval-timeline label-heading="Row" .heading=${'How did the state, the requirements and monitoring change?'}
       .start=${start} .end=${reads.to} .rows=${rows} .marked=${marked}
+      .dayLink=${(day: string) =>
+        day < reads.to && day !== marked
+          ? {
+              label: 'Repository on this day',
+              href: repositoryPath(repository, true, { on: day }),
+            }
+          : undefined}
       markers-label="Requirement started" .markers=${stages.map(
         ({ set, version, date }) => ({
           date,

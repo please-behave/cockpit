@@ -2,7 +2,7 @@
 export const periods = [30, 90, 400] as const
 export type PeriodDays = (typeof periods)[number]
 export const defaultPeriod: PeriodDays = 30
-const longest: PeriodDays = 400
+export const longestPeriod: PeriodDays = 400
 
 const dayLength = 86_400_000
 
@@ -23,6 +23,7 @@ export function periodRange(
 /** The shortest period that reaches back to the given day, or the longest one. */
 export function coveringPeriod(from: string, today: string): PeriodDays {
   return (
-    periods.find((days) => periodRange(days, today).from <= from) ?? longest
+    periods.find((days) => periodRange(days, today).from <= from) ??
+    longestPeriod
   )
 }

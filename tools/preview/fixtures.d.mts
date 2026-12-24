@@ -153,6 +153,7 @@ export const reviewTargets: {
   repositoriesFailingRules: string
   repositoriesNoMatch: string
   repositoriesToFix: string
+  repositoriesOnDay: string
   repositoriesNotChecked: string
   repositoriesNeverSetUp: string
   repositoriesExempt: string

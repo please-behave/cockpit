@@ -42,7 +42,7 @@ test('names the period, the first and last value and the extremes with their fir
   const known = chart.values as number[]
   const [low, high] = [Math.min(...known), Math.max(...known)]
   const root = await show(chart)
-  expect(drawing(root).getAttribute('role')).toBe('img')
+  expect(drawing(root).getAttribute('role')).toBe('slider')
   expect(name(root)).toBe(
     `To fix, ${known.length} days: ${known[0]} to ${known.at(-1)}, lowest ${low} on ${date(known, low)}, highest ${high} on ${date(known, high)}`,
   )

@@ -1,0 +1,34 @@
+id: REQ-0085
+name: Repositories on a Past Day
+area: operations
+description: >-
+  /repositories with on, a calendar date before today, answers which
+  repositories were in which state at the end of that day. Any other value of on
+  counts as absent. The bar of the pages as of a past day names the day and
+  leads back to the list of today with the same search and, where today has it,
+  the same state. The page reads the overview of CON-0014 and, apart from it,
+  the state changes of CON-0034 between the day and today for the scope of
+  REQ-0062, as What changed of REQ-0019 does, so its numbers are those of the
+  charts for the same day. A repository that changed has the state it changed
+  from; one that did not has its state of today. The table has the columns
+  Repository, State on that day and State today and says nothing else about the
+  past. Each repository links to its page as of the day (REQ-0033). Presets
+  count the four states on that day and open them with s, and the filter bar
+  offers s and the search by name.
+
+  Nothing is guessed. A repository without a state on the day is listed as "No
+  state yet". When the ledger names only some of the changes, every repository
+  that may be among the others is listed as "Not known", and one line says how
+  many changed, how many are named and for how many the state is not known.
+  Archived repositories are left out, and one line counts them. A day before
+  the history of the scope shows an empty state, a day the reports no longer
+  reach says so, an organization with owners on several hosts says that a
+  history is kept per host, and a failed read shows the error state with a
+  retry. The page has the refresh control of REQ-0020.
+rationale: >-
+  A viewer who sees a number move in a chart can open the repositories behind
+  the number of that day.
+decisions:
+  - DEC-0008
+  - DEC-0033
+  - why:DEC-0027

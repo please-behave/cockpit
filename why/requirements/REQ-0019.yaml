@@ -78,7 +78,8 @@ description: >-
   name states the count and the state; zero is the muted digit 0 without a
   link. Under the number a sparkline of REQ-0051 beside it draws the state per day over
   the last 30 days of the compliance read of the trend, also when the period of
-  the trend is longer, and one muted line compares the last day with the day
+  the trend is longer; a day above zero leads to the repositories in that state
+  on that day (REQ-0085), today to the list of today. One muted line compares the last day with the day
   seven days before, as in "1 more than a week ago" or "unchanged since a week
   ago". The line is shown once the history reaches back to
   that day and both days carry states. While the read is loading, has failed or
@@ -198,8 +199,9 @@ description: >-
   series of the repositories per day by their state of REQ-0065 at the end of
   the day, from the states of the report: In order, To fix and Not checked, in
   the words and tones of the three numbers, titled "How did the state of the
-  repositories develop?". Repositories without history on a day and ignored
-  repositories are not drawn, as the glossary entry State says. When a day of the drawn period
+  repositories develop?". A day leads to the repositories on that day and each
+  number to those in its state (REQ-0085); in the view requirements a day opens
+  the table. Repositories without history on a day and ignored repositories are not drawn, as the glossary entry State says. When a day of the drawn period
   carries no states, the view says in one sentence that the states of the
   repositories are not available for this period and draws nothing. Above each
   chart one line states how the numbers moved from the first drawn day to the
@@ -241,7 +243,8 @@ description: >-
   requirements not met per day over the last 30 days of the read, also when the
   period of the trend is longer, with no value before the earliest
   recorded_since of the owners of the organization and left out with fewer than
-  seven days; its accessible name names the organization. While the read is
+  seven days; its accessible name names the organization, and a day leads to the
+  trend of that organization. While the read is
   loading or has failed, no sparkline is drawn. A last column "Policies" links
   the Policies page of the organization, with the accessible name "Policies of
   acme"; an organization with owners on several hosts gets one link per host,

@@ -1,8 +1,8 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { required } from '../required'
+import { PopupPosition, popupStyles } from './popup'
 
 const hoverDelay = 100
-const viewportGutter = 8
 
 /** An explanation or the complete value of a shortened or clipped label. */
 export class Tooltip extends LitElement {
@@ -20,7 +20,9 @@ export class Tooltip extends LitElement {
     interactive: { type: Boolean },
   }
 
-  static override styles = css`
+  static override styles = [
+    popupStyles,
+    css`
     @layer components {
       :host {
         display: inline-block;
@@ -70,69 +72,9 @@ export class Tooltip extends LitElement {
         border-block-end: 1px dotted var(--text-muted);
         cursor: help;
       }
-
-      [popover] {
-        position: fixed;
-        inset: auto;
-        top: var(--tooltip-top, 0);
-        left: var(--tooltip-left, 0);
-        box-sizing: border-box;
-        inline-size: max-content;
-        max-inline-size: min(24rem, calc(100% - 16px));
-        margin: 0;
-        padding: var(--space-2) 0 0;
-        border: 0;
-        overflow: visible;
-        background: var(--surface-transparent);
-        color: var(--text);
-        font: var(--type-data) / var(--line-data) var(--font-family);
-        white-space: normal;
-        overflow-wrap: anywhere;
-      }
-
-      [popover][hidden] {
-        display: none;
-      }
-
-      [popover][data-above] {
-        padding: 0 0 var(--space-2);
-      }
-
-      [role="group"] .surface {
-        box-sizing: border-box;
-        max-block-size: calc(100dvh - 16px - var(--space-2));
-        overflow: auto;
-      }
-
-      .surface {
-        display: block;
-        padding: var(--space-2) var(--space-3);
-        border: 1px solid var(--border);
-        border-radius: var(--radius-control);
-        background: var(--surface-raised);
-        box-shadow: var(--elevation-panel);
-      }
-
-      /* The padding on the popover bridges the pointer's path to the surface. */
-      .surface::before {
-        position: absolute;
-        top: var(--space-2);
-        left: var(--tooltip-arrow, 50%);
-        inline-size: var(--space-2);
-        block-size: var(--space-2);
-        transform: translate(-50%, -50%) rotate(45deg);
-        border-block-start: 1px solid var(--border);
-        border-inline-start: 1px solid var(--border);
-        background: var(--surface-raised);
-        content: '';
-      }
-
-      [data-above] .surface::before {
-        top: calc(100% - var(--space-2));
-        transform: translate(-50%, -50%) rotate(225deg);
-      }
     }
-  `
+  `,
+  ]
 
   declare description: string
   declare hint: boolean
@@ -150,7 +92,10 @@ export class Tooltip extends LitElement {
   private detailsAvailable = false
   private timer: ReturnType<typeof setTimeout> | undefined
   private listeners: AbortController | undefined
-  private coordinates?: CSSStyleDeclaration
+  private readonly position = new PopupPosition(
+    () => this.renderRoot as ShadowRoot,
+    '#description',
+  )
   private pointerOverTrigger = false
   private pointerOverPreview = false
   private tapped = false
@@ -590,44 +535,7 @@ export class Tooltip extends LitElement {
   }
 
   private readonly place = () => {
-    const root = this.renderRoot as ShadowRoot
-    if (!root.adoptedStyleSheets) {
-      return
-    }
-    if (!this.coordinates) {
-      // A private adopted rule keeps measured coordinates out of inline styles.
-      const sheet = new CSSStyleSheet()
-      sheet.insertRule('#description {}')
-      this.coordinates = (sheet.cssRules[0] as CSSStyleRule).style
-      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet]
-    }
-
-    const anchor = this.trigger.getBoundingClientRect()
-    const { popup } = this
-    const { width, height } = popup.getBoundingClientRect()
-    const { clientWidth, clientHeight } = this.ownerDocument.documentElement
-    const bottomLimit = clientHeight - viewportGutter
-    const above =
-      anchor.bottom + height > bottomLimit &&
-      anchor.top > clientHeight - anchor.bottom
-    const center = anchor.left + anchor.width / 2
-    const left = Math.max(
-      viewportGutter,
-      Math.min(center - width / 2, clientWidth - width - viewportGutter),
-    )
-    const top = Math.max(
-      viewportGutter,
-      Math.min(
-        above ? anchor.top - height : anchor.bottom,
-        bottomLimit - height,
-      ),
-    )
-    const arrow = Math.max(12, Math.min(center - left, width - 12))
-
-    popup.toggleAttribute('data-above', above)
-    this.coordinates.setProperty('--tooltip-left', `${left}px`)
-    this.coordinates.setProperty('--tooltip-top', `${top}px`)
-    this.coordinates.setProperty('--tooltip-arrow', `${arrow}px`)
+    this.position.place(this.popup, this.trigger.getBoundingClientRect())
   }
 }
 

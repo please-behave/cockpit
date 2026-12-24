@@ -2,6 +2,7 @@ id: REQ-0039
 name: Repository List
 area: operations
 description: >-
+  With a past day in the address REQ-0085 applies instead.
   The Repositories tab opens /repositories and answers which repositories are
   in the overview, which state each is in and why, and what they last
   shipped. The list shows one row per repository returned by CON-0014 and

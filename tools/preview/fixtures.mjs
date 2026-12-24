@@ -476,6 +476,7 @@ export const reviewTargets = {
     '/repositories?mine=0&s=to-fix&preview=overview-details',
   repositoriesNoMatch: '/repositories?mon=ignored&s=in-order',
   repositoriesToFix: '/repositories?s=to-fix',
+  repositoriesOnDay: `/repositories?${new URLSearchParams({ on: policyDays.replaced, mine: '0' })}`,
   repositoriesNotChecked: '/repositories?s=not-checked',
   repositoriesNeverSetUp: '/repositories?s=not-checked&reason=never',
   repositoriesExempt: '/repositories?s=exempt',

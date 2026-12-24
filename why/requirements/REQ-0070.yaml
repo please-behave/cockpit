@@ -10,7 +10,8 @@ description: >-
   the period: the violation report with outcomes=all, the compliance report
   and the exemptions report. Their read is apart from the rest of the page:
   while it runs the section says so, and a failed read shows an error state
-  with a retry inside the section and leaves the other sections. An interval
+  with a retry inside the section and leaves the other sections. A past day
+  of the timeline leads to this page as of that day (REQ-0071). An interval
   timeline of REQ-0051 answers with its first row, State, drawn taller than
   the others: it joins consecutive days of one state of `states` of the
   compliance report into a segment, in the words and tones the four states

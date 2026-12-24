@@ -363,7 +363,10 @@ function notMetCell(
       : html`${change.now}, ${difference(change.now, change.before, 'a week ago')}`
   return html`<div class="trended"><span>${text}</span><pb-sparkline tone="failed"
     .label=${`Requirements not met of ${name}`} .start=${change.start} .end=${change.end}
-    .values=${change.values}></pb-sparkline></div>`
+    .values=${change.values} .link=${() => ({
+      label: `Trend of ${name}`,
+      href: `${routePatterns.overview}?${new URLSearchParams({ org: name })}#trend`,
+    })}></pb-sparkline></div>`
 }
 
 /** One link to the Policies page per host on which the organization has an owner. */

@@ -66,6 +66,8 @@ files:
   - frontend/src/components/pb-time.ts
   - frontend/src/components/pb-time-series.ts
   - frontend/src/components/pb-tooltip.ts
+  - frontend/src/components/day-pointer.ts
+  - frontend/src/components/popup.ts
   - frontend/src/components/pb-widget.ts
   - frontend/src/components/state-panel.ts
   - frontend/src/components/value-explanations.ts

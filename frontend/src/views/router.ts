@@ -42,7 +42,12 @@ import { currentDay } from '../time-zone'
 export type Route =
   | { view: 'overview'; search: string }
   | { view: 'history'; search: string }
-  | { view: 'repositories'; search: string }
+  | {
+      view: 'repositories'
+      search: string
+      /** The past day whose states the list shows, up to yesterday. */
+      on?: string
+    }
   | { view: 'releases'; search: string }
   | { view: 'deployments'; search: string }
   | { view: 'local-checks'; search: string }
@@ -167,6 +172,8 @@ export interface RepositoryListFilter {
   /** A Rule Set the repository does not meet, as `setKey` writes it. */
   unmet?: string
   required?: 'none'
+  /** The past day whose states the list shows. */
+  on?: string
 }
 
 /**
@@ -233,7 +240,7 @@ export function repositoryListPath(
       params.append(key, value)
     }
   }
-  for (const key of ['due', 'ready', 'unmet', 'required'] as const) {
+  for (const key of ['due', 'ready', 'unmet', 'required', 'on'] as const) {
     const value = filter[key]
     if (value !== undefined) {
       params.set(key, value)
@@ -260,6 +267,21 @@ export function repositoryListPath(
     }
   }
   return `${routePatterns.repositories}?${params}`
+}
+
+/** The repositories, or those in one state, at the end of a day; for today the list of today. */
+export function repositoriesOnDay(
+  day: string,
+  state?: RepositoryState,
+  organization?: string,
+) {
+  return repositoryListPath(
+    {
+      ...(state ? { s: [state] } : {}),
+      ...(day < currentDay() ? { on: day } : {}),
+    },
+    organization,
+  )
 }
 
 /** Encodes an assignment as the value of the repository list's assignment filter. */
@@ -504,6 +526,10 @@ export function routeFor(location: string): Route {
     ? withoutScope(full)
     : full
   const searchView = searchViews.get(path)
+  if (searchView === 'repositories') {
+    const on = pastDay(params.get('on'))
+    return { view: searchView, search, ...(on === undefined ? {} : { on }) }
+  }
   if (searchView) {
     return { view: searchView, search }
   }

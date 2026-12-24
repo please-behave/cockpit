@@ -41,8 +41,26 @@ description: >-
   rows under a label each, and days such as a stage coming into force may be
   thin vertical marks across the rows of an interval timeline, which one
   legend entry names and whose rows in the table say what happened to which
-  object. Each of the other charts has a text title that states its question and hides
-  its drawing from assistive technology. Following the chart tables of the
+  object. Each of the other charts has a text title that states its question.
+
+  Pointing at the drawing of a time series, an interval timeline or a sparkline
+  marks the nearest day and shows a popup with the day as a report date and what
+  the chart holds for it: every drawn series in legend order with its swatch and
+  number and what happened on a marked day; the object of the row, its state and
+  from when to when it held; or the one number with its label. A day without a
+  value says so. The drawing is one control and the only tab stop beside the
+  table: Left and Right move by day, Home and End to the first and last day, Up
+  and Down between the rows of a timeline, Enter follows the day and Escape
+  closes the popup, and its value states the day and its numbers in words. A
+  click follows the day too, while a tap shows the popup, whose link leads on.
+  A page may give a day the page behind it, and a number above zero its own
+  list; the popup then links them. A time series without such a page opens its
+  table at the day, which the table then holds and marks also between its weekly
+  rows. Where nothing is behind a day the popup has no link. The popup stays
+  open while the pointer is over it, stays inside the viewport and moves nothing
+  on the page.
+
+  Following the chart tables of the
   interface principles, it gives its data as a table folded in a native
   disclosure directly under the drawing and its legend, closed by default, with
   the summary "Show as table" in the figure named by the title, so that no
@@ -68,7 +86,7 @@ description: >-
   between the lowest and the highest value, so a series without change is
   level; it stays open on a day without a value, nothing is drawn before the
   first value, and the last value is marked with a point. With fewer than seven
-  values it renders nothing. It is an image whose name states the label, the
+  values it renders nothing. Its accessible name states the label, the
   days from the first value through the last date, the first and the last value
   and the lowest and the highest value with the first day of each, as in "To
   fix, 30 days: 9 to 8, lowest 6 on 3 December 2026, highest 10 on 24 November

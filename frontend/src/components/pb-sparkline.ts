@@ -1,7 +1,9 @@
 import { css, html, LitElement, nothing, svg } from 'lit'
 import { type ChartTone, formatValue } from '../charts'
+import { rootFontSize } from './chart-element'
 import { toneStyles } from '../styles/tones'
-import { reportDateText } from './pb-date'
+import { DayPointer, dayPointerStyles } from './day-pointer'
+import { reportDateMarkup, reportDateText } from './pb-date'
 
 const width = 100
 const height = 24
@@ -27,10 +29,12 @@ export class Sparkline extends LitElement {
     end: { type: String },
     label: { type: String },
     tone: { type: String },
+    link: { attribute: false },
   }
 
   static override styles = [
     toneStyles,
+    ...dayPointerStyles,
     css`
       @layer components {
         :host {
@@ -48,7 +52,7 @@ export class Sparkline extends LitElement {
           overflow: visible;
         }
 
-        path {
+        .line, .point {
           fill: none;
           stroke: var(--tone);
           stroke-linecap: round;
@@ -61,7 +65,7 @@ export class Sparkline extends LitElement {
       }
 
       @media (forced-colors: active) {
-        path { stroke: currentColor; }
+        path, .pointed { stroke: currentColor; }
       }
     `,
   ]
@@ -75,6 +79,30 @@ export class Sparkline extends LitElement {
   /** The quantity, such as "To fix". */
   declare label: string
   declare tone: ChartTone
+  /** Where the number of a day leads; nothing for a day that has no page behind its number. */
+  declare link:
+    | ((
+        day: string,
+        value: number,
+      ) => { label: string; href: string } | undefined)
+    | undefined
+  private readonly pointer = new DayPointer(this, {
+    days: () => (this.points().length < minimumValues ? 0 : this.values.length),
+    dayAt: (x, across) =>
+      Math.max(
+        0,
+        Math.min(
+          this.values.length - 1,
+          Math.round(
+            ((x - this.padding) / (across - 2 * this.padding)) *
+              (this.values.length - 1),
+          ),
+        ),
+      ),
+    position: (day, across) =>
+      this.padding +
+      (day / (this.values.length - 1)) * (across - 2 * this.padding),
+  })
 
   constructor() {
     super()
@@ -91,9 +119,37 @@ export class Sparkline extends LitElement {
     )
   }
 
+  /** The space beside the line, in which its last point stays inside the drawing. */
+  private get padding() {
+    return rootFontSize() * 0.25
+  }
+
+  private date(index: number) {
+    return new Date(Date.parse(this.start) + index * 86_400_000)
+      .toISOString()
+      .slice(0, 10)
+  }
+
   private day(index: number) {
-    const day = new Date(Date.parse(this.start) + index * 86_400_000)
-    return reportDateText(day.toISOString().slice(0, 10))
+    return reportDateText(this.date(index))
+  }
+
+  private valueText(index: number) {
+    const value = this.values[index] ?? null
+    return value === null
+      ? 'Nothing recorded'
+      : `${formatValue(value)}\u00a0${this.label}`
+  }
+
+  private answer(index: number) {
+    const value = this.values[index] ?? null
+    const link =
+      value === null ? undefined : this.link?.(this.date(index), value)
+    return {
+      day: reportDateMarkup(this.date(index)),
+      lines: html`<p>${this.valueText(index)}</p>`,
+      ...(link ? { link } : {}),
+    }
   }
 
   /** The days are counted from the first value, because nothing is known before it. */
@@ -141,11 +197,14 @@ export class Sparkline extends LitElement {
       })
       .join('')
     const last = points.at(-1) as Point
-    return html`<svg class="tone-${this.tone}" viewBox="0 0 ${width} ${height}"
-      preserveAspectRatio="none" role="img" aria-label=${this.name(points, lowest, highest)}>
-      ${svg`<path class="line" d=${line}></path>
+    const { day, open } = this.pointer
+    return html`<svg class="days ${this.link ? 'leads' : ''} tone-${this.tone}" viewBox="0 0 ${width} ${height}"
+      preserveAspectRatio="none" role="slider" tabindex="0" aria-label=${this.name(points, lowest, highest)}
+      aria-valuemin="1" aria-valuemax=${this.values.length} aria-valuenow=${day + 1}
+      aria-valuetext=${`${this.day(day)}: ${this.valueText(day)}`}>
+      ${svg`${open ? svg`<line class="pointed" x1=${x(day)} x2=${x(day)} y1="0" y2=${height}></line>` : nothing}<path class="line" d=${line}></path>
         <path class="point" d="M${x(last.index)} ${y(last.value)}h0"></path>`}
-    </svg>`
+    </svg>${this.pointer.popupOf(() => this.answer(day))}`
   }
 }
 

@@ -1,4 +1,4 @@
-import { css, html, svg } from 'lit'
+import { css, html, nothing, svg } from 'lit'
 import { area, line } from 'd3-shape'
 import {
   columnShares,
@@ -15,7 +15,9 @@ import {
   type Series,
 } from '../charts'
 import type { DataTableColumn, DataTableRow } from './pb-data-table'
-import { reportDateMarkup } from './pb-date'
+import { type DayAnswer, DayPointer } from './day-pointer'
+import { reportDateMarkup, reportDateText } from './pb-date'
+import { scoped } from '../scope'
 import {
   ChartElement,
   characterWidth,
@@ -24,6 +26,7 @@ import {
   patternDefs,
   patternFill,
   rootFontSize,
+  swatch,
   tickCount,
   type LegendEntry,
 } from './chart-element'
@@ -72,6 +75,8 @@ export class TimeSeries extends ChartElement {
     forecastFrom: { type: String, attribute: 'forecast-from' },
     valueLabel: { type: String, attribute: 'value-label' },
     markers: { attribute: false },
+    dayLink: { attribute: false },
+    tableDay: { state: true },
   }
 
   static override styles = [
@@ -127,6 +132,29 @@ export class TimeSeries extends ChartElement {
   /** Days that changed what is counted, drawn as numbered vertical marks and listed under the drawing. */
   declare markers: readonly DayMark[]
 
+  /** The page behind a day, or behind the number of one series on it; without one a day opens the table. */
+  declare dayLink:
+    | { label: string; href: (day: string, series?: string) => string }
+    | undefined
+  /** The day the viewer opened the table at. */
+  declare private tableDay: string | undefined
+  private plot: readonly [number, number] = [0, 0]
+  private readonly pointer = new DayPointer(this, {
+    days: () => (this.empty ? 0 : this.days.length),
+    dayAt: (x) => {
+      const [left, right] = this.plot
+      const last = this.days.length - 1
+      return Math.max(
+        0,
+        Math.min(last, Math.round(((x - left) / (right - left)) * last)),
+      )
+    },
+    position: (day) => {
+      const [left, right] = this.plot
+      return left + (day / Math.max(this.days.length - 1, 1)) * (right - left)
+    },
+  })
+
   constructor() {
     super()
     this.start = ''
@@ -163,16 +191,63 @@ export class TimeSeries extends ChartElement {
     return this.days.length === 0 || this.series.length === 0
   }
 
+  private seriesEntries(): LegendEntry[] {
+    return this.drawn.map(({ label, tone, pattern }, index) => ({
+      label,
+      tone,
+      pattern,
+      area: this.stacked,
+      ...(this.bars && index === 0 ? { faint: true } : {}),
+    }))
+  }
+
+  private valueText(series: Series | undefined, day: number) {
+    const value = series?.values[day]
+    return value == null ? 'No value' : formatValue(value)
+  }
+
+  /** What happened on a marked day. */
+  private happened(day: string) {
+    return this.marked.find(({ date }) => date === day)?.labels ?? []
+  }
+
+  private dayText(index: number) {
+    const day = this.days[index] ?? ''
+    return `${reportDateText(day)}: ${[
+      ...this.drawn.map(
+        (series) => `${series.label} ${this.valueText(series, index)}`,
+      ),
+      ...this.happened(day),
+    ].join(', ')}`
+  }
+
+  private answer(index: number): DayAnswer {
+    const day = this.days[index] ?? ''
+    const { dayLink } = this
+    const number = (series: Series | undefined) =>
+      dayLink && series?.values[index]
+        ? html`<a data-route tabindex="-1" href=${scoped(dayLink.href(day, series.key))}>${this.valueText(series, index)}</a>`
+        : html`<span>${this.valueText(series, index)}</span>`
+    const forecast = index >= this.forecastIndex(this.days)
+    return {
+      day: html`${reportDateMarkup(day)}${forecast ? ' (forecast)' : nothing}`,
+      lines: html`<ul>${this.seriesEntries().map(
+        (entry, position) =>
+          html`<li class="tone-${entry.tone}">${swatch(entry)}<span>${entry.label}</span>${number(this.drawn[position])}</li>`,
+      )}</ul>${this.happened(day).map((label) => html`<p>${label}</p>`)}`,
+      link: dayLink
+        ? { label: dayLink.label, href: dayLink.href(day) }
+        : { label: 'Show in table', action: () => this.openTable(day) },
+    }
+  }
+
+  private openTable(day: string) {
+    this.tableDay = day
+    this.showInTable()
+  }
+
   private legendEntries(): LegendEntry[] {
-    const entries: LegendEntry[] = this.drawn.map(
-      ({ label, tone, pattern }, index) => ({
-        label,
-        tone,
-        pattern,
-        area: this.stacked,
-        ...(this.bars && index === 0 ? { faint: true } : {}),
-      }),
-    )
+    const entries: LegendEntry[] = this.seriesEntries()
     if (this.forecastIndex(this.days) < this.days.length) {
       entries.push({ label: 'Forecast', tone: 'not-run', forecast: true })
     }
@@ -206,6 +281,7 @@ export class TimeSeries extends ChartElement {
       0.75
     const left = labelWidth + rem * 0.75
     const right = width - rem
+    this.plot = [left, right]
     const scale = dayScale(this.start, this.end, [left, right])
     const x = (day: string) => scale(utcDay(day))
     const numbers = spreadLabels(
@@ -256,7 +332,10 @@ export class TimeSeries extends ChartElement {
     // The forecast part starts where the recorded part ends, so the mark sits on the last recorded day.
     const forecastDay =
       forecast < days.length ? days[Math.max(forecast - 1, 0)] : undefined
-    const drawing = html`<svg aria-hidden="true" width=${width} height=${height} viewBox="0 0 ${width} ${height}">
+    const { day: pointed, open } = this.pointer
+    const drawing = html`<svg class="days leads" role="slider" tabindex="0" aria-label=${`${this.heading} Choose a day`}
+      aria-valuemin="1" aria-valuemax=${days.length} aria-valuenow=${pointed + 1} aria-valuetext=${this.dayText(pointed)}
+      width=${width} height=${height} viewBox="0 0 ${width} ${height}">
       ${this.stacked ? patternDefs() : ''}
       <text x="0" y=${rem * 0.75}>${this.valueLabel}</text>
       ${valueTicks.map(
@@ -286,7 +365,8 @@ export class TimeSeries extends ChartElement {
       }
       <line class="axis" x1=${left} x2=${right} y1=${bottom} y2=${bottom}></line>
       <text x=${right} y=${bottom + rem * 2.4} text-anchor="end">Day</text>
-    </svg>`
+      ${open ? svg`<line class="pointed" x1=${x(days[pointed] ?? this.start)} x2=${x(days[pointed] ?? this.start)} y1=${top} y2=${bottom}></line>` : nothing}
+    </svg>${this.pointer.popupOf(() => this.answer(pointed))}`
     return html`${legend(this.legendEntries())}${drawing}${
       marked.length > 0
         ? html`<ol class="marks">${marked.map(
@@ -378,7 +458,10 @@ export class TimeSeries extends ChartElement {
     }
     const weekly = days
       .map((_, index) => index)
-      .filter((index) => (days.length - 1 - index) % 7 === 0)
+      .filter(
+        (index) =>
+          (days.length - 1 - index) % 7 === 0 || days[index] === this.tableDay,
+      )
     return html`<p class="sampled">One day per week is shown. Every day is in the export and in print.</p>
       <div class="screen-only">${this.dayTable(weekly)}</div>
       <div class="print-only">${this.dayTable(days.map((_, index) => index))}</div>`
@@ -400,6 +483,7 @@ export class TimeSeries extends ChartElement {
     ]
     const rows: DataTableRow[] = shown.map((index) => ({
       key: days[index] ?? '',
+      ...(days[index] === this.tableDay ? { chosen: true } : {}),
       cells: [
         reportDateMarkup(days[index] ?? ''),
         ...this.series.map((entry) => {

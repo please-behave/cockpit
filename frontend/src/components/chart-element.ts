@@ -7,7 +7,8 @@ import {
   type TemplateResult,
 } from 'lit'
 import type { ChartPattern, ChartTone, DayTick } from '../charts'
-import type { DataTableColumn, DataTableRow } from './pb-data-table'
+import { dayPointerStyles } from './day-pointer'
+import type { DataTable, DataTableColumn, DataTableRow } from './pb-data-table'
 import './pb-data-table'
 import { toneStyles } from '../styles/tones'
 
@@ -42,8 +43,10 @@ export abstract class ChartElement extends LitElement {
     width: { state: true },
   }
 
-  static override styles: CSSResultGroup = css`
-    ${toneStyles}
+  static override styles: CSSResultGroup = [
+    toneStyles,
+    dayPointerStyles,
+    css`
 
     @layer components {
       :host {
@@ -260,7 +263,8 @@ export abstract class ChartElement extends LitElement {
         }
       }
     }
-  `
+  `,
+  ]
 
   declare heading: string
   declare width: number
@@ -306,6 +310,21 @@ export abstract class ChartElement extends LitElement {
     return html`<pb-data-table .label=${this.heading} .name=${name} hide-caption .columns=${columns} .rows=${rows} row-header-column="0"></pb-data-table>`
   }
 
+  /** Opens the table under the drawing at its chosen row. */
+  protected showInTable() {
+    const details = this.renderRoot.querySelector('details')
+    if (details) {
+      details.open = true
+    }
+    void this.updateComplete.then(async () => {
+      const table =
+        this.renderRoot.querySelector<DataTable>(
+          '.screen-only pb-data-table',
+        ) ?? this.renderRoot.querySelector<DataTable>('pb-data-table')
+      await table?.showChosen()
+    })
+  }
+
   override render() {
     if (this.empty) {
       return html`<figure><figcaption>${this.heading}</figcaption><p class="empty">No data in this period.</p></figure>`
@@ -347,7 +366,7 @@ export function patternFill(pattern: ChartPattern) {
 }
 
 /** The swatch of an entry drawn like its series: a pattern as a stroke or a fill, a marked day as a rule. */
-function swatch(entry: LegendEntry) {
+export function swatch(entry: LegendEntry) {
   if (entry.area) {
     return html`<svg class="swatch area" viewBox="0 0 16 16"><rect class="mark" x="0.5" y="0.5" width="15" height="15"></rect>${
       entry.pattern

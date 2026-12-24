@@ -1,16 +1,18 @@
-import { css, html, svg } from 'lit'
+import { css, html, nothing, svg } from 'lit'
 import {
   clipInterval,
   type DayMark,
   dayScale,
   dayTicks,
   nextDay,
+  periodDays,
   utcDay,
   type ClippedInterval,
   type Interval,
 } from '../charts'
 import type { DataTableColumn, DataTableRow } from './pb-data-table'
-import { reportDateMarkup } from './pb-date'
+import { type DayAnswer, DayPointer } from './day-pointer'
+import { reportDateMarkup, reportDateText } from './pb-date'
 import {
   ChartElement,
   dayAxis,
@@ -64,6 +66,7 @@ export class IntervalTimeline extends ChartElement {
     marked: { type: String },
     markers: { attribute: false },
     markersLabel: { type: String, attribute: 'markers-label' },
+    dayLink: { attribute: false },
   }
 
   static override styles = [
@@ -127,6 +130,33 @@ export class IntervalTimeline extends ChartElement {
   /** Named by the legend entry `markersLabel` and one by one in the table. */
   declare markers: readonly TimelineMark[]
   declare markersLabel: string
+  /** The page behind a day, or nothing for a day that has none. */
+  declare dayLink:
+    | ((day: string) => { label: string; href: string } | undefined)
+    | undefined
+  private extent = 0
+  private tops: readonly number[] = []
+  private readonly pointer = new DayPointer(this, {
+    days: () => (this.empty ? 0 : this.days.length),
+    dayAt: (x) =>
+      Math.max(
+        0,
+        Math.min(
+          this.days.length - 1,
+          Math.floor((x / this.extent) * this.days.length),
+        ),
+      ),
+    position: (day) => ((day + 0.5) / this.days.length) * this.extent,
+    rows: () => this.rows.length,
+    rowAt: (y) =>
+      Math.max(
+        0,
+        Math.min(
+          this.rows.length - 1,
+          this.tops.findLastIndex((top) => top <= y),
+        ),
+      ),
+  })
 
   constructor() {
     super()
@@ -136,6 +166,51 @@ export class IntervalTimeline extends ChartElement {
     this.labelHeading = 'Name'
     this.markers = []
     this.markersLabel = 'Marked day'
+  }
+
+  private get days() {
+    return this.start && this.end ? periodDays(this.start, this.end) : []
+  }
+
+  /** The interval of the row pointed at that holds on the day. */
+  private intervalOn(row: TimelineRow | undefined, day: string) {
+    return row?.intervals.find(
+      ({ start, end }) => start <= day && (end === undefined || end > day),
+    )
+  }
+
+  /** What happened on the day to the object of the row, or to any on the row that answers for all. */
+  private happened(day: string) {
+    return this.visibleMarkers.filter(({ date }) => date === day)
+  }
+
+  private dayText(index: number, position: number) {
+    const day = this.days[index] ?? ''
+    const row = this.rows[position]
+    return `${reportDateText(day)}, ${row?.label ?? ''}: ${[
+      this.intervalOn(row, day)?.state ?? 'None',
+      ...this.happened(day).map((mark) => `${mark.row} ${mark.label}`),
+    ].join(', ')}`
+  }
+
+  private answer(index: number, position: number): DayAnswer {
+    const day = this.days[index] ?? ''
+    const row = this.rows[position]
+    const interval = this.intervalOn(row, day)
+    const link = this.dayLink?.(day)
+    return {
+      day: reportDateMarkup(day),
+      lines: html`<p>${row?.label}: ${interval?.state ?? 'None'}${interval?.forecast ? ' (forecast)' : nothing}</p>${
+        interval
+          ? html`<p>From ${reportDateMarkup(interval.start)}${interval.startNote ? ` ${interval.startNote}` : nothing}${
+              interval.end === undefined
+                ? ', still open'
+                : html`, ended ${ended(interval)}`
+            }</p>`
+          : nothing
+      }${this.happened(day).map((mark) => html`<p>${mark.row}: ${mark.label}</p>`)}`,
+      ...(link ? { link } : {}),
+    }
   }
 
   /** The intervals of a row that overlap the period, clipped to it. */
@@ -235,7 +310,14 @@ export class IntervalTimeline extends ChartElement {
     }
     const bottom = tops.at(-1) ?? 0
     const ticks = dayTicks(this.start, this.end, tickCount(right, rem))
-    return html`${this.renderLegend()}<svg aria-hidden="true" width=${width} height=${bottom + rem * 1.5} viewBox="0 0 ${width} ${bottom + rem * 1.5}">
+    this.extent = right
+    this.tops = tops.slice(0, -1)
+    const { day: pointed, row: pointedRow, open } = this.pointer
+    const pointedAt = ((pointed + 0.5) / this.days.length) * right
+    const pointedTop = (tops[pointedRow] ?? 0) + labelHeight
+    return html`${this.renderLegend()}<svg class="days ${this.dayLink ? 'leads' : ''}" role="slider" tabindex="0"
+      aria-label=${`${this.heading} Choose a day and a row`} aria-valuemin="1" aria-valuemax=${this.days.length}
+      aria-valuenow=${pointed + 1} aria-valuetext=${this.dayText(pointed, pointedRow)} width=${width} height=${bottom + rem * 1.5} viewBox="0 0 ${width} ${bottom + rem * 1.5}">
       ${dayAxis({ ticks, x, range: [0, right], top: 0, bottom, rem })}
       ${this.visibleMarkers.map(
         ({ date }) =>
@@ -268,7 +350,14 @@ export class IntervalTimeline extends ChartElement {
           : ''
       }
       <line class="axis" x1="0" x2=${right} y1=${bottom} y2=${bottom}></line>
-    </svg>`
+      ${
+        open
+          ? svg`<line class="pointed" x1=${pointedAt} x2=${pointedAt} y1="0" y2=${bottom}></line>
+            <rect class="pointed" fill="none" x=${pointedAt - rem * 0.25} y=${pointedTop - rem * 0.125} width=${rem * 0.5}
+              height=${barHeight(this.rows[pointedRow] ?? { key: '', label: '', intervals: [] }) + rem * 0.25}></rect>`
+          : nothing
+      }
+    </svg>${this.pointer.popupOf(() => this.answer(pointed, pointedRow))}`
   }
 
   protected override renderTable() {

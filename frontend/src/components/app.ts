@@ -17,6 +17,7 @@ import '../views/policies'
 import '../views/release'
 import '../views/releases'
 import '../views/repositories'
+import '../views/repositories-day'
 import '../views/repository'
 import '../views/rule'
 import '../views/rule-set'
@@ -140,7 +141,9 @@ export class CockpitApp extends LitElement {
       case 'releases':
         return html`<pb-releases .search=${route.search}></pb-releases>`
       case 'repositories':
-        return html`<pb-repositories .search=${route.search}></pb-repositories>`
+        return route.on
+          ? html`<pb-repositories-day .search=${route.search} .on=${route.on}></pb-repositories-day>`
+          : html`<pb-repositories .search=${route.search}></pb-repositories>`
       case 'organizations':
         return html`<pb-organizations></pb-organizations>`
       case 'glossary':
@@ -211,6 +214,8 @@ export class CockpitApp extends LitElement {
         route.host ?? null,
         route.on ?? null,
       ])
+    } else if (route.view === 'repositories') {
+      key = JSON.stringify([route.view, route.on ?? null])
     } else if (route.view === 'commit') {
       // The choice of the results view shows the runs already read.
       key = JSON.stringify([route.view, route.repository, route.commit])
@@ -219,7 +224,6 @@ export class CockpitApp extends LitElement {
       route.view === 'local-checks' ||
       route.view === 'history' ||
       route.view === 'releases' ||
-      route.view === 'repositories' ||
       route.view === 'rules' ||
       route.view === 'deployments' ||
       route.view === 'statement'

@@ -6,6 +6,7 @@ import {
   repositoryStateLabels,
 } from '../repository-state'
 import { scoped } from '../scope'
+import { repositoriesOnDay } from '../views/router'
 import { linkStyles } from '../styles/links'
 import { textStyles } from '../styles/text'
 import './pb-sparkline'
@@ -26,6 +27,12 @@ export interface StateHistory {
   /** Absent while the history does not reach back a week. */
   changes?: Record<CountedState, TemplateResult>
 }
+
+/** The repositories behind the number of a day; a day without any has no list. */
+const dayLink = (state: CountedState) => (day: string, value: number) =>
+  value > 0
+    ? { label: 'Show repositories', href: repositoriesOnDay(day, state) }
+    : undefined
 
 /**
  * One card per state with its word and symbol, the number of repositories in it, a number above zero
@@ -111,7 +118,7 @@ export class StateCounts extends LitElement {
           history
             ? html`<pb-sparkline .label=${label} .tone=${tones[state]}
                 .start=${history.start} .end=${history.end}
-                .values=${history.values[state]}></pb-sparkline>`
+                .values=${history.values[state]} .link=${dayLink(state)}></pb-sparkline>`
             : nothing
         }</div>
       </div>

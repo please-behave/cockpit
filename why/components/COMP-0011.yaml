@@ -42,6 +42,7 @@ files:
   - frontend/src/views/releases.ts
   - frontend/src/views/releases-list.ts
   - frontend/src/views/repositories.ts
+  - frontend/src/views/repositories-day.ts
   - frontend/src/views/repositories-rows.ts
   - frontend/src/views/repositories-delivery.ts
   - frontend/src/views/state-reason.ts
@@ -89,3 +90,4 @@ requirements:
   - REQ-0070
   - REQ-0071
   - REQ-0083
+  - REQ-0085
