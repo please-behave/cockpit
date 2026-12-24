@@ -29,6 +29,7 @@ files:
   - frontend/src/views/policy-requirements.ts
   - frontend/src/views/policy-link.ts
   - frontend/src/views/policy-source.ts
+  - frontend/src/views/policy-states.ts
   - frontend/src/views/deployment-table.ts
   - frontend/src/views/deployments-table.ts
   - frontend/src/views/deployments.ts

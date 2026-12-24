@@ -4,7 +4,7 @@ import logo from '../../brand/logo.svg'
 import logoDark from '../../brand/logo-dark.svg'
 import { controlStyles } from '../styles/controls'
 import { linkStyles } from '../styles/links'
-import type { RefreshState } from '../views/cockpit-view'
+import type { CockpitView, RefreshState } from '../views/cockpit-view'
 import type { Route } from '../views/router'
 import type { IconName } from './icons'
 import './pb-icon'
@@ -12,6 +12,7 @@ import './pb-nav-tab'
 import { setupGuideUrl } from './pb-next-steps'
 import './pb-refresh-status'
 import './pb-theme-toggle'
+import { longTimeText } from './pb-time'
 import { scoped, watchScope } from '../scope'
 
 type View = Route['view']
@@ -284,8 +285,18 @@ export class CockpitAppShell extends LitElement {
         footer span { flex-basis: 100%; }
       }
 
+      .printed { display: none; }
+
       @media print {
         header, .toolbar, footer, .back-to-top { display: none; }
+        .printed {
+          display: block;
+          margin-block: 0 var(--space-3);
+          overflow-wrap: anywhere;
+          color: var(--text-muted);
+          font-size: var(--type-meta);
+        }
+
         main { max-inline-size: none; padding: 0; }
       }
     }
@@ -310,16 +321,30 @@ export class CockpitAppShell extends LitElement {
     currentView: { attribute: false },
     refreshState: { state: true },
     showBackToTop: { state: true },
+    printed: { state: true },
   }
   declare currentView: Route['view']
   declare private refreshState?: RefreshState
   declare private showBackToTop?: boolean
+  /** The address of the page and when its data was read, as the last print names them. */
+  declare private printed?: string
   private unwatchScope?: () => void
 
   private readonly updateBackToTop = () => {
     const viewport = this.ownerDocument.defaultView
     this.showBackToTop =
       viewport !== null && viewport.scrollY >= viewport.innerHeight
+  }
+
+  /** The browser prints right after the event, so the line is rendered within it. */
+  private readonly beforePrint = () => {
+    const view = [...this.children].find(
+      (child): child is CockpitView => 'retrievedAt' in child,
+    )
+    const read = view?.retrievedAt
+    const retrieved = read ? ` · Retrieved ${longTimeText(read)}` : ''
+    this.printed = `${window.location.href}${retrieved}`
+    this.performUpdate()
   }
 
   private backToTop() {
@@ -351,6 +376,7 @@ export class CockpitAppShell extends LitElement {
       passive: true,
     })
     viewport?.addEventListener('resize', this.updateBackToTop)
+    viewport?.addEventListener('beforeprint', this.beforePrint)
     this.updateBackToTop()
     this.unwatchScope = watchScope(() => this.requestUpdate())
   }
@@ -361,6 +387,7 @@ export class CockpitAppShell extends LitElement {
     const viewport = this.ownerDocument.defaultView
     viewport?.removeEventListener('scroll', this.updateBackToTop)
     viewport?.removeEventListener('resize', this.updateBackToTop)
+    viewport?.removeEventListener('beforeprint', this.beforePrint)
     super.disconnectedCallback()
   }
 
@@ -428,7 +455,9 @@ export class CockpitAppShell extends LitElement {
               ${this.refreshStatus(refresh)}
             </div>`
       }
-      <main id="main-content" class=${wide ? 'wide' : nothing} tabindex="-1"><slot></slot></main>
+      <main id="main-content" class=${wide ? 'wide' : nothing} tabindex="-1">${
+        this.printed ? html`<p class="printed">${this.printed}</p>` : nothing
+      }<slot></slot></main>
       <footer role="contentinfo" class=${wide ? 'wide' : nothing}>
         <a data-route href=${scoped('/glossary')}>Glossary</a>
         <a href=${setupGuideUrl} target="_blank" rel="noopener noreferrer"

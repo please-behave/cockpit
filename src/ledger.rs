@@ -269,6 +269,7 @@ enum Endpoint<'a> {
     PolicySummary,
     PoliciesAsOf,
     PolicyRegistration,
+    PolicyRegistrations,
     RepositoryPolicy,
     MonitoringHistory,
     ComplianceReport,
@@ -312,6 +313,7 @@ impl Endpoint<'_> {
             Self::PolicySummary => "CON-0038",
             Self::PoliciesAsOf => "CON-0053",
             Self::PolicyRegistration => "CON-0049",
+            Self::PolicyRegistrations => "CON-0034",
             Self::RepositoryPolicy => "CON-0037",
             Self::MonitoringHistory => "CON-0041",
             Self::ComplianceReport => "CON-0042",
@@ -405,6 +407,15 @@ impl LedgerClient {
         query: Option<&str>,
     ) -> Result<Bytes, ReadError> {
         self.read(Endpoint::PolicyRegistration, query, viewer).await
+    }
+
+    pub async fn policy_registrations_response(
+        &self,
+        viewer: &str,
+        query: Option<&str>,
+    ) -> Result<Bytes, ReadError> {
+        self.read(Endpoint::PolicyRegistrations, query, viewer)
+            .await
     }
 
     pub async fn repository_policy_response(
@@ -730,6 +741,7 @@ impl LedgerClient {
             Endpoint::PolicySummary => "/v1/policy-bindings/summary",
             Endpoint::PoliciesAsOf => "/v1/policy-bindings/as-of",
             Endpoint::PolicyRegistration => "/v1/policy-registrations/detail",
+            Endpoint::PolicyRegistrations => "/v1/policy-registrations",
             Endpoint::RepositoryPolicy => "/v1/repositories/policy",
             Endpoint::MonitoringHistory => "/v1/repositories/monitoring-history",
             Endpoint::ComplianceReport => "/v1/reports/compliance",
@@ -800,6 +812,7 @@ impl LedgerClient {
                 | Endpoint::PolicySummary
                 | Endpoint::PoliciesAsOf
                 | Endpoint::PolicyRegistration
+                | Endpoint::PolicyRegistrations
                 | Endpoint::RepositoryPolicy
                 | Endpoint::MonitoringHistory
                 | Endpoint::ComplianceReport

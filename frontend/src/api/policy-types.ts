@@ -31,6 +31,15 @@ export interface PolicyRegistration extends PolicyState {
   }
 }
 
+/** The registered states of one policy source, the one registered last first. */
+export interface PolicyRegistrationHistory {
+  current: string | null
+  registrations: (Pick<
+    PolicyState,
+    'registration' | 'version' | 'commit' | 'registered_at'
+  > & { digest: string })[]
+}
+
 /** One requirement of a policy as of a day: the stage in force then and every stage of the policy. */
 interface PolicyAssignmentAsOf {
   position: number

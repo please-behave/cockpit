@@ -1342,3 +1342,47 @@ test('names repositories without host and organization, with the full name in th
     expect(cells(row)[0]).not.toContain('/')
   }
 })
+
+// @verifies REQ-0046.
+test('lists the registered states of the policies, each linked to the page as of its day', async () => {
+  const { app } = await open(reviewTargets.policiesViewer)
+  const root = await policies(app)
+  const fold = await vi.waitFor(() => {
+    const found = root.querySelector<HTMLDetailsElement>('.policy-states')
+    expect(found).not.toBeNull()
+    return found!
+  })
+  expect(fold.open).toBe(false)
+  expect(text(fold.querySelector('summary'))).toBe('2 states')
+  const table = fold.querySelector('pb-data-table')!
+  await vi.waitFor(() =>
+    expect(table.shadowRoot!.querySelector('tbody th a')).not.toBeNull(),
+  )
+  const days = [...table.shadowRoot!.querySelectorAll('tbody th a')].map(
+    (link) =>
+      new URL(link.getAttribute('href')!, location.origin).searchParams.get(
+        'on',
+      ),
+  )
+  expect(days).toEqual(['2026-10-05', '2026-10-01'])
+})
+
+// @verifies REQ-0046.
+test('says when the registered states could not be read and keeps the page', async () => {
+  const { app } = await open(
+    reviewTargets.policiesViewer,
+    undefined,
+    undefined,
+    (url, result) =>
+      url.pathname === '/v1/policy-registrations'
+        ? { status: 503, body: { code: 'ledger_unavailable' } }
+        : result,
+  )
+  const root = await policies(app)
+  await vi.waitFor(() =>
+    expect(text(block(root))).toContain(
+      'The registered states of the policies could not be read.',
+    ),
+  )
+  expect(history(root).length).toBeGreaterThan(0)
+})

@@ -9,7 +9,9 @@ description: >-
   in order, the charts and their tables at the full width of the page. The list
   of the repositories covered and every chart table print in full, open or not,
   the tables without their summary and without the line about weekly rows, and
-  the table of a time series prints one row per day.
+  the table of a time series prints one row per day. A print of any page of the
+  cockpit begins with one line that the screen never shows: the address of the
+  page and, when the page read data, when the data shown was retrieved.
 rationale: >-
   A statement can be handed on as paper or PDF without the controls of the
   page (P4-W24).

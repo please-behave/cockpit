@@ -180,6 +180,11 @@ export abstract class CockpitView<T = never> extends LitElement {
     this.addEventListener('section-open', this.followSection)
   }
 
+  /** When the server read the data shown; absent for a page that reads none. */
+  get retrievedAt(): Date | undefined {
+    return this.updatedAt
+  }
+
   /** Top-level views hide the headline visually; it stays exposed and focusable. */
   protected get headingVisible(): boolean {
     return true

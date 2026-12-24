@@ -80,42 +80,48 @@ description: >-
   occurs, a note for a class whose properties are unknown for some
   repositories. Binding history is folded, newest first, with the number of
   changes shown in its summary, the actor and time of each bound and unbound
-  event, and Load older changes. Each part says so in one sentence when it is
-  empty. For an organization without a bound policy, the block holds only the
-  binding history when it has events and, where History is left out (REQ-0075),
-  "Show as of"; without either it is left out, and "Bind policy" sits in the
-  part of REQ-0049. Under History, "Statement for a period" opens the statement
-  of REQ-0079 for the organization, all of its repositories and the last 90
-  days. The parameter on, a calendar date before today, shows the page as of
-  the end of that day from CON-0035. Under History, beside the period control
-  on today's page and alone in that section on the page as of a day, the date
-  field "Show as of" of the repository page (REQ-0070), with the same words,
-  validation and look, offers the days from the owner's first recorded binding
-  event (bindings_recorded_since of CON-0035) to yesterday and opens the page
-  as of the chosen day; without a recorded binding it is not offered; today, an
-  invalid date and no date show today's page, so for today's date the policies
-  and requirements are those of the page without it. Under the breadcrumb the
-  bar of REQ-0071 names the day with a link back to today. The verdict says how
-  many policies were bound for the organization at the end of that day and how
-  many of their requirements were in force, or that nothing was required:
-  without a recorded binding, on a day before the first one (naming the day the
-  bindings are recorded from), or with no registered policy bound. A sentence
-  below it says that who meets each requirement is counted for today only and
-  links the statement of REQ-0079 for the organization and the 90 days up to
-  that day. Required on that day lists each requirement in force with the Rule
-  Set and "Needs <version> or newer", the policy with its state then, its
-  classes and the date in Required since; Not started by that day lists each
-  stage of those policies that had not started, with the date in Required from.
-  A table without a row is left out, and one sentence says when every
-  requirement had started. Policies, classes and waivers has one part per
-  policy under its file and state, with its classes (class and definition) and
-  the waivers that state declares (repository, Rule Set, reason, expiry and
-  whether it was in force or expired on that day). The page as of a day is
-  read-only: it offers no binding or unbinding and has no counts, exemptions,
-  chart of the history or binding history. The verdict adds how many
-  repositories of the organization no policy reaches, as "3 repositories have
-  nothing required.", the number linked to the repository list with
-  required=none (REQ-0039), and leaves the sentence out for zero (P1-W07).
+  event, and Load older changes. Registered policy states follows, folded
+  behind their number: the states of every bound policy that has one from
+  CON-0041, read apart from the page, the one registered last first, each with
+  the day of its registration, linked to the page as of that day (today's page
+  for today), its commit linked to the code host and, with several policies,
+  the policy. When that read fails, one sentence says so. Each part says so in
+  one sentence when it is empty. For an organization without a bound policy,
+  the block holds only the binding history when it has events and, where
+  History is left out (REQ-0075), "Show as of"; without either it is left out,
+  and "Bind policy" sits in the part of REQ-0049. Under History, "Statement for
+  a period" opens the statement of REQ-0079 for the organization, all of its
+  repositories and the last 90 days. The parameter on, a calendar date before
+  today, shows the page as of the end of that day from CON-0035. Under History,
+  beside the period control on today's page and alone in that section on the
+  page as of a day, the date field "Show as of" of the repository page
+  (REQ-0070), with the same words, validation and look, offers the days from
+  the owner's first recorded binding event (bindings_recorded_since of
+  CON-0035) to yesterday and opens the page as of the chosen day; without a
+  recorded binding it is not offered; today, an invalid date and no date show
+  today's page, so for today's date the policies and requirements are those of
+  the page without it. Under the breadcrumb the bar of REQ-0071 names the day
+  with a link back to today. The verdict says how many policies were bound for
+  the organization at the end of that day and how many of their requirements
+  were in force, or that nothing was required: without a recorded binding, on a
+  day before the first one (naming the day the bindings are recorded from), or
+  with no registered policy bound. A sentence below it says that who meets each
+  requirement is counted for today only and links the statement of REQ-0079 for
+  the organization and the 90 days up to that day. Required on that day lists
+  each requirement in force with the Rule Set and "Needs <version> or newer",
+  the policy with its state then, its classes and the date in Required since;
+  Not started by that day lists each stage of those policies that had not
+  started, with the date in Required from. A table without a row is left out,
+  and one sentence says when every requirement had started. Policies, classes
+  and waivers has one part per policy under its file and state, with its
+  classes (class and definition) and the waivers that state declares
+  (repository, Rule Set, reason, expiry and whether it was in force or expired
+  on that day). The page as of a day is read-only: it offers no binding or
+  unbinding and has no counts, exemptions, chart of the history or binding
+  history. The verdict adds how many repositories of the organization no policy
+  reaches, as "3 repositories have nothing required.", the number linked to the
+  repository list with required=none (REQ-0039), and leaves the sentence out
+  for zero (P1-W07).
 rationale: >-
   A viewer can see which policy sources the owner follows, what each class
   covers and trace changes to those bindings (P2-W32, P4-W17, P4-W21).

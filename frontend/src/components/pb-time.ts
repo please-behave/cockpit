@@ -24,6 +24,9 @@ const sourceFraction =
   /T\d{2}:\d{2}:\d{2}(?<fraction>\.\d+)(?:Z|[+-]\d{2}:?\d{2})$/iu
 const isoFraction = /\.\d{3}Z$/u
 
+/** The time as a sentence gives it, for text that no element can render. */
+export const longTimeText = (date: Date) => longLocalTime.format(date)
+
 export function describeTime(date: Date, value?: string) {
   // Date only retains milliseconds. Keep the source's fractional seconds in UTC.
   const fraction = value?.match(sourceFraction)?.groups?.fraction

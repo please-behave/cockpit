@@ -17,6 +17,7 @@ import {
   repositoryOverview,
   writePolicyBinding,
   type PoliciesAsOf,
+  type PolicyBinding,
   type PolicyBindingEvent,
   type PolicyBindings,
   type PolicyCompliance,
@@ -63,6 +64,7 @@ import {
 import { type DialogProblem, formDialog } from '../form-dialog'
 import { counted, keepTogether } from '../line-breaks'
 import { endedDays, exemptionParts } from './policy-exemptions'
+import { policyStates, readPolicyStates } from './policy-states'
 import {
   requirementBlocks,
   unboundVerdict,
@@ -188,7 +190,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
 
         .verdict p { margin-block: 0; }
         .verdict { display: grid; gap: var(--space-1); }
-        details:is(.met, .binding-history) { margin-block-start: var(--space-2); }
+        details:is(.met, .binding-history, .policy-states) { margin-block-start: var(--space-2); }
         ul.rows {
           display: grid;
           gap: var(--space-2);
@@ -215,6 +217,11 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   /** The owner the address resolved to. */
   private owner: PolicyOwner | undefined
   private readonly exemptions = new KeyedRead<ExemptionReport>(this)
+  private readonly states = new KeyedRead<
+    Awaited<ReturnType<typeof readPolicyStates>>
+  >(this)
+  /** The bindings of today's page, whose registered states are read apart from it. */
+  private bound: readonly PolicyBinding[] = []
   private readonly history = new KeyedRead<TrendRead>(this)
 
   constructor() {
@@ -239,7 +246,17 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       params.set('to', to)
       return report('exemptions', params, signal)
     })
-    const { period } = this
+    const { bound, period } = this
+    const registered = bound.map(({ policy, registration }) => [
+      policy,
+      registration?.registration,
+    ])
+    this.states.follow(
+      query && registered.length > 0
+        ? `${query} ${JSON.stringify(registered)}`
+        : undefined,
+      (signal) => readPolicyStates(bound, signal),
+    )
     this.history.follow(query && `${query} ${period} ${today}`, (signal) =>
       readTrend(query ?? '', period, signal),
     )
@@ -256,6 +273,15 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       query.set('period', String(period))
     }
     return query.size > 0 ? `?${query}` : ''
+  }
+
+  /** The page as of a day, or today's page for a day that has not ended. */
+  private dayPath(day: string) {
+    const query = new URLSearchParams(this.todayQuery(defaultPeriod))
+    if (day < currentDay()) {
+      query.set('on', day)
+    }
+    return `${window.location.pathname}${query.size > 0 ? `?${query}` : ''}`
   }
 
   private readonly showDay = (event: SubmitEvent) => {
@@ -389,6 +415,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     )
     if (!signal.aborted) {
       this.owner = owner
+      this.bound = bindings.bindings
       this.older = undefined
       this.paginationError = undefined
     }
@@ -626,6 +653,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
               ${this.bindingHistory(history, next, busy)}`
           : nothing
       }
+      ${policyStates(this.states.state, (on) => this.dayPath(on))}
       ${day}
     </pb-widget>`
   }

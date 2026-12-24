@@ -772,6 +772,33 @@ function policyRegistrationResponse(searchParams) {
     : code(404, 'policy_state_not_found')
 }
 
+/** The states of the governance policy; the other sources have registered none. */
+function policyRegistrationsResponse(searchParams) {
+  const keys = ['source', 'path', 'ref']
+  if (keys.some((key) => !searchParams.get(key))) {
+    return code(400, 'invalid_query')
+  }
+  const { registration, version, commit, digest, registered_at } =
+    policyRegistrationFixture
+  return keys.every(
+    (key) => searchParams.get(key) === policyRegistrationFixture[key],
+  )
+    ? json(200, {
+        current: registration,
+        registrations: [
+          { registration, version, commit, digest, registered_at },
+          {
+            registration: '1',
+            version: '1.0',
+            commit: sha('b'),
+            digest,
+            registered_at: '2026-10-01T10:00:00Z',
+          },
+        ],
+      })
+    : json(200, { current: null, registrations: [] })
+}
+
 function latestPolicyBindings(ownerHistory) {
   const latestByKey = new Map()
   for (const { id: _id, event, ...entry } of ownerHistory) {
@@ -872,6 +899,9 @@ export function createPolicyFixture() {
       url.pathname === '/v1/policy-registrations/detail'
     ) {
       return policyRegistrationResponse(url.searchParams)
+    }
+    if (method === 'GET' && url.pathname === '/v1/policy-registrations') {
+      return policyRegistrationsResponse(url.searchParams)
     }
     if (method === 'GET' && url.pathname === `${policyApi}/as-of`) {
       return policiesAsOfResponse(events, url.searchParams)

@@ -40,6 +40,34 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+// @verifies REQ-0058.
+test('names the address and the time of retrieval for a print of any page', async () => {
+  window.history.replaceState(null, '', '/overview?mine=0')
+  const app = new CockpitApp()
+  document.body.append(app)
+  await app.updateComplete
+  const root = app.shadowRoot!.querySelector('pb-app-shell')!.shadowRoot!
+  expect(root.querySelector('.printed')).toBeNull()
+  const view = app.shadowRoot!.querySelector<OverviewView>('pb-overview')!
+  await vi.waitFor(() => expect(view.retrievedAt).toBeDefined())
+  window.dispatchEvent(new Event('beforeprint'))
+  expect(root.querySelector('main .printed')?.textContent).toMatch(
+    /^http.*\/overview\?mine=0 · Retrieved .*\d{4}/u,
+  )
+
+  document.body.replaceChildren()
+  window.history.replaceState(null, '', '/glossary')
+  const glossary = new CockpitApp()
+  document.body.append(glossary)
+  await glossary.updateComplete
+  window.dispatchEvent(new Event('beforeprint'))
+  expect(
+    glossary
+      .shadowRoot!.querySelector('pb-app-shell')!
+      .shadowRoot!.querySelector('.printed')?.textContent,
+  ).toBe(`${window.location.origin}/glossary`)
+})
+
 // @verifies REQ-0015.
 test('pb-app renders its content in the application shell', async () => {
   const app = document.createElement('pb-app')

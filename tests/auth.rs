@@ -1343,6 +1343,68 @@ async fn browser_policy_registration_preserves_the_ledger_response_and_maps_erro
     }
 }
 
+// @verifies REQ-0046.
+#[tokio::test]
+async fn browser_policy_registrations_preserve_the_ledger_response_and_map_errors() {
+    const QUERY: &str = "source=github.com%2Facme%2Fgovernance&path=.&ref=refs%2Fheads%2Fmain";
+    let body = json!({
+        "current": "7",
+        "registrations": [{
+            "registration": "7", "version": null, "commit": "a".repeat(40),
+            "digest": format!("v2:sha256:{}", "b".repeat(64)),
+            "registered_at": "2026-10-05T10:00:00Z"
+        }]
+    })
+    .to_string();
+    let upstream = body.clone();
+    let site = TestSite::start_with_ledger(Router::new().route(
+        "/v1/policy-registrations",
+        get(
+            move |headers: HeaderMap, RawQuery(query): RawQuery| async move {
+                assert!(headers.contains_key("x-viewer-id"));
+                match query.as_deref() {
+                    Some(QUERY) => (StatusCode::OK, upstream),
+                    Some("broken") => (StatusCode::OK, r#"{"current":null}"#.to_owned()),
+                    _ => (StatusCode::BAD_REQUEST, String::new()),
+                }
+            },
+        ),
+    ))
+    .await;
+    let path = format!("/v1/policy-registrations?{QUERY}");
+    assert_api_error(
+        site.get(&path).send().await.unwrap(),
+        StatusCode::UNAUTHORIZED,
+        "unauthorized",
+    )
+    .await;
+    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+    let read = async |query: &str| {
+        site.get(&format!("/v1/policy-registrations?{query}"))
+            .header(header::COOKIE, &session)
+            .send()
+            .await
+            .unwrap()
+    };
+    // A claimed viewer never reaches the ledger.
+    let response = read(&format!("{QUERY}&viewer=9")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_api_headers(&response);
+    assert_eq!(response.text().await.unwrap(), body);
+    assert_api_error(
+        read("source=x").await,
+        StatusCode::BAD_REQUEST,
+        "invalid_query",
+    )
+    .await;
+    assert_api_error(
+        read("broken").await,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "ledger_unavailable",
+    )
+    .await;
+}
+
 fn stored_knowledge() -> Value {
     json!({
         "purpose": "<b>Stored text</b>", "audience": "Maintainers", "commonality": "Shell",

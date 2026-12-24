@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Policy registration history",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "current",
+    "registrations"
+  ],
+  "properties": {
+    "current": {
+      "anyOf": [
+        {
+          "$ref": "policy-registration.schema.json#/$defs/registration"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "registrations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "registration",
+          "version",
+          "commit",
+          "digest",
+          "registered_at"
+        ],
+        "properties": {
+          "registration": {
+            "$ref": "policy-registration.schema.json#/properties/registration"
+          },
+          "version": {
+            "$ref": "policy-registration.schema.json#/properties/version"
+          },
+          "commit": {
+            "$ref": "policy-registration.schema.json#/properties/commit"
+          },
+          "digest": {
+            "$ref": "policy-registration.schema.json#/properties/digest"
+          },
+          "registered_at": {
+            "$ref": "policy-registration.schema.json#/properties/registered_at"
+          }
+        }
+      }
+    }
+  }
+}

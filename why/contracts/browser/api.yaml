@@ -197,3 +197,8 @@ contracts:
     document: viewer-access.md
     schema: viewer-access.schema.json
     requirements: [REQ-0012, REQ-0013, REQ-0084]
+  - id: CON-0041
+    name: Policy Registration History
+    document: policy-registrations.md
+    schema: policy-registrations.schema.json
+    requirements: [REQ-0012, REQ-0013, REQ-0046]
