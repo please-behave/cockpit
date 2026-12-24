@@ -219,11 +219,11 @@ const ruleColumns: DataTableColumn[] = [
 ]
 
 const deploymentColumns: DataTableColumn[] = [
-  { label: 'Target', share: 22, overflow: 'wrap' },
-  { label: 'Repository', share: 24, overflow: 'wrap', holds: 'repository' },
-  { label: 'Release', share: 14, overflow: 'wrap' },
-  { label: 'Deployed', share: 18, overflow: 'wrap', holds: 'date' },
-  { label: 'Evidenced', share: 22, overflow: 'wrap' },
+  { label: 'Target', share: 32, overflow: 'wrap' },
+  { label: 'Repository', share: 21, overflow: 'wrap', holds: 'repository' },
+  { label: 'Release', share: 11, overflow: 'wrap' },
+  { label: 'Deployed', share: 16, overflow: 'wrap', holds: 'date' },
+  { label: 'Evidenced', share: 20, overflow: 'wrap', holds: 'verdict' },
 ]
 
 /**
@@ -285,7 +285,7 @@ export function deploymentsContent(
   }
   const counts = verdictCounts(entries.map(({ verdict }) => verdict))
   const without = counts.not_full + counts.not_knowable
-  const words = `${without} without complete evidence`
+  const words = `${without}\u00a0without complete evidence`
   const cut =
     entries.length < total
       ? html`<p role="note">The ledger returns the newest ${entries.length} of ${total} deployments; the counts and the list hold only those.</p>`

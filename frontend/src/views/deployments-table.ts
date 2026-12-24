@@ -153,7 +153,7 @@ const deploymentColumns: DeploymentColumn[] = [
     'Evidenced',
     18,
     (a, b) => verdictOrder(a.verdict) - verdictOrder(b.verdict),
-    { overflow: 'wrap' },
+    { overflow: 'wrap', holds: 'verdict' },
   ),
   column(
     'deployed',

@@ -116,6 +116,7 @@ const facts = (
     label: 'Requirements',
     share: 17,
     overflow: 'wrap',
+    holds: 'verdict',
     compare: (a, b) => compareVerdicts(verdicts)(a.entry, b.entry),
   },
   {

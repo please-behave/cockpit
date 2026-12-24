@@ -63,6 +63,7 @@ export type ColumnContent =
   | 'run'
   | 'state'
   | 'stamp'
+  | 'verdict'
 
 const contentMinimumWidths: Record<ColumnContent, number> = {
   date: 160,
@@ -77,6 +78,8 @@ const contentMinimumWidths: Record<ColumnContent, number> = {
   state: 144,
   /** A short value with its age beside it. */
   stamp: 200,
+  /** "Not in full, 3 of 5 not met" on one line. */
+  verdict: 200,
 }
 
 /** About nine characters of text plus the cell padding, so a cut value still reads as a word. */
