@@ -375,10 +375,8 @@ test('shows a past day: bar, verdict, policies, Rule Sets, monitoring and the ma
   expect(text(root.querySelector('#facts'))).toBe(
     `Monitoring: Lenient (${report.monitoring!.note})`,
   )
-  expect(text(root.querySelector('.verdict'))).toContain(
-    'The version in use on that day is not recorded.',
-  )
   expect(report.check).toBeNull()
+  expect(root.querySelector('.verdict .definition')).toBeNull()
   expect(text(root.querySelector('#requirements .deciding-run'))).toBe(
     'No CI run had been recorded by the end of that day.',
   )
@@ -406,6 +404,9 @@ test('names the CI run in force at the end of a past day, linked to its run and 
   expect(check.received_at.slice(0, 10) < day).toBe(true)
   const { view } = await open(`${page}?on=${day}`)
   const root = view().shadowRoot!
+  expect(text(root.querySelector('.verdict .definition'))).toBe(
+    'The CI run in force names the versions in use on that day.',
+  )
   const run = root.querySelector('#requirements .deciding-run')!
   // The time and the commit render in their own shadow roots.
   expect(text(run)).toBe(

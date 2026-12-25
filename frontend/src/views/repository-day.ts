@@ -142,7 +142,7 @@ export function dayVerdictSection(report: PointInTimeReport): TemplateResult {
   return html`<section class="verdict" aria-label="State on that day">
     <p id="verdict">${dayVerdict(report)}</p>
     <p id="facts">${dayMonitoring(report)}</p>
-    <p class="definition muted">The version in use on that day is not recorded.</p>
+    ${report.check ? html`<p class="definition muted">The CI run in force names the versions in use on that day.</p>` : nothing}
   </section>`
 }
 

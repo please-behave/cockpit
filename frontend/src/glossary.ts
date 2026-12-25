@@ -28,7 +28,7 @@ export const notHeld = {
     'Approvals and sign-offs, of a release or of a change.',
     'Teams and who is responsible. It knows the organization of the code host and links the CODEOWNERS file, which it does not read.',
     'Whether a release may ship. It records what was shown and blocks nothing.',
-    'The version of a Rule Set a repository used on a past day.',
+    'The version of a Rule Set a repository used between two CI runs. The CI run in force on a past day names the one it used.',
   ],
 } as const
 
@@ -56,17 +56,17 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'In order',
     meaning:
-      'Nothing that is required is open and the latest CI run did not fail. Without a policy, the latest check passed. A latest commit left unchecked is no finding under Lenient monitoring.',
+      'Nothing that is required is open and the latest CI run neither failed nor ended with an error. Without a policy, the latest check passed. A latest commit left unchecked is no finding under Lenient monitoring.',
   },
   {
     term: 'To fix',
     meaning:
-      'A requirement in force is not met, or the latest CI run failed. The reason is always named.',
+      'A requirement in force is not met, or the latest CI run failed or ended with an error. The reason is always named.',
   },
   {
     term: 'Not checked',
     meaning:
-      'The cockpit cannot say: the repository was never set up, has no CI run, or its latest commit has gone unchecked for too long. It is never counted as in order.',
+      'The cockpit cannot say: the repository was never set up, no commit of it was observed yet, the repository list is out of date, or its latest commit has gone unchecked for too long. It is never counted as in order.',
   },
   {
     term: 'Exempt',
@@ -140,7 +140,7 @@ export const glossary: readonly GlossaryEntry[] = [
     term: 'Upcoming requirement',
     product: 'announced stage',
     meaning:
-      'A version of a Rule Set that becomes mandatory on a date, shown as "required from" that date. Coming up on the Overview counts each repository with its next change only, so later dates can grow.',
+      'A version of a Rule Set that becomes mandatory on a date, shown as "required from" that date. Coming up on the Overview counts a repository on every date on which its requirements change.',
   },
   {
     term: 'Ready',
@@ -166,7 +166,7 @@ export const glossary: readonly GlossaryEntry[] = [
   {
     term: 'Met',
     meaning:
-      'The latest CI run uses a sufficient version of the Rule Set and every rule of it has a verified pass or was not triggered.',
+      'The latest CI run uses a sufficient version of the Rule Set and every enabled rule of it that is registered for CI has a verified pass or was not triggered.',
   },
   {
     term: 'Version too old',
@@ -185,7 +185,7 @@ export const glossary: readonly GlossaryEntry[] = [
     product: 'complete',
     previously: 'Completed',
     meaning:
-      'Every rule of the Rule Set has a verified pass in the run or was not triggered.',
+      'Every enabled rule of the Rule Set that is registered for the checkpoint of the run has a verified pass or was not triggered.',
   },
   {
     term: 'Not adopted',

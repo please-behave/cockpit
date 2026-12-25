@@ -35,7 +35,8 @@ description: >-
   cockpit shows what was reported to the ledger. It does not hold:" with the
   output of rules, test reports and coverage, approvals and sign-offs of a
   release or a change, teams and who is responsible, whether a release may
-  ship, and the version of a Rule Set a repository used on a past day. A second
+  ship, and the version of a Rule Set a repository used between two CI runs,
+  since the run in force on a day names its own. A second
   section follows with the heading "What a record is worth" and the anchor
   what-a-record-is-worth. It states that a record carries the time the ledger
   received it, that runs are only added and no request changes or deletes one,

@@ -10,8 +10,9 @@ description: >-
   (ledger:CON-0045) for the day and shows: the verdict "On that day: " with
   the recorded checking status and the requirements counted by outcome, a
   requirement without a recorded outcome counted as not recorded for this
-  day; the monitoring mode and note of that day; the sentence that the
-  version in use is not recorded; under Requirements the policies in force
+  day; the monitoring mode and note of that day; the sentence that the CI run in
+  force names the versions in use, when there is one; under Requirements the
+  policies in force
   with their state (REQ-0046) and the classes the repository belonged to, as plain
   text because the repository list holds the members of today, then, where
   today's page names the latest CI run, "The CI run in force at the end of
