@@ -1,5 +1,31 @@
 import { css } from 'lit'
 
+/** A button inside a sentence, which reads as a link and keeps the minimum target size. */
+export const moreStyles = css`
+  button.more {
+    display: inline;
+    min-block-size: var(--target-min-size);
+    padding: 0;
+    border: 0;
+    background: var(--surface-transparent);
+    color: var(--accent-link);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  button.more:hover {
+    background: var(--surface-transparent);
+    outline: none;
+    color: var(--accent-link-hover);
+  }
+  button.more:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: 0;
+  }
+`
+
 export const controlStyles = css`
   @layer components {
     label { font-weight: normal; }
@@ -20,6 +46,8 @@ export const controlStyles = css`
 
     button { cursor: pointer; }
     button:hover { background: var(--surface-hover); }
+
+    ${moreStyles}
 
     .panel {
       padding: var(--panel-padding);

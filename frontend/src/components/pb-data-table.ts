@@ -6,6 +6,7 @@ import {
   storedColumnProportions,
   storeColumnProportions,
 } from '../column-widths'
+import { moreStyles } from '../styles/controls'
 import { linkStyles } from '../styles/links'
 import { textStyles } from '../styles/text'
 import type { ColumnDividerDrag, ColumnDividerStep } from './pb-column-divider'
@@ -219,6 +220,10 @@ export class DataTable<
         color: var(--text-muted);
       }
 
+      /* A number with the total it belongs to; both keep their distance whether or not the number is a link. */
+      .out-of { white-space: nowrap; }
+      .out-of :is(a, .zero) { text-align: end; }
+
       thead th { overflow: visible; }
 
       .header-label { overflow-wrap: break-word; }
@@ -413,6 +418,8 @@ export class DataTable<
         outline: 1px solid var(--border);
         outline-offset: -1px;
       }
+
+      ${moreStyles}
 
       /* An action of the row's object, drawn as a control unlike the quiet filter and sort buttons. */
       button.action {

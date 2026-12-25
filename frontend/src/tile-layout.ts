@@ -1,4 +1,10 @@
-import { css, html, type TemplateResult } from 'lit'
+import {
+  css,
+  html,
+  nothing,
+  type ReactiveControllerHost,
+  type TemplateResult,
+} from 'lit'
 import { sortControl, textWidth } from './column-widths'
 import {
   type DataTableColumn,
@@ -137,6 +143,114 @@ export function tileRow(
   stacked = false,
 ) {
   return html`<div class=${stacked ? 'tile-row stacked' : 'tile-row'}>${left}${right}</div>`
+}
+
+/** Two columns of tiles of unequal height, under each other where their cells would not fit. */
+export const columnStyles = css`
+  @layer components {
+    .tile-columns {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3-5);
+      min-inline-size: 0;
+    }
+
+    .tile-column {
+      display: flex;
+      flex-direction: column;
+      min-inline-size: 0;
+    }
+
+    .tile-gap { flex: none; block-size: var(--space-3-5); }
+
+    @media (min-width: 60rem) {
+      .tile-columns.charts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+      }
+    }
+
+    @media (min-width: 80rem) {
+      .tile-columns.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+      /* The shorter column spreads what it has left over its gaps, each up to the limit. */
+      .two > .tile-column > .tile-gap {
+        flex: 1 0 var(--space-3-5);
+        max-block-size: var(--space-12);
+      }
+
+      .two > .tile-column.held > .tile-gap { flex: 0 0 var(--held-gap, var(--space-3-5)); }
+    }
+  }
+`
+
+type Part = TemplateResult | typeof nothing
+
+/** A chart beside another one, both drawn alike; opening the table of one leaves the other as it is. */
+export function chartColumns(left: TemplateResult, right: TemplateResult) {
+  return html`<div class="tile-columns charts">${left}${right}</div>`
+}
+
+/**
+ * Two columns of tiles, the left one first in reading order. A tile that is `nothing` leaves no gap, and
+ * the tiles of one column alone take the full width. `touched` runs before the viewer changes anything
+ * in a tile.
+ */
+export function tileColumns(
+  left: readonly Part[],
+  right: readonly Part[],
+  touched: () => void,
+) {
+  const columns = [left, right]
+    .map((tiles) => tiles.filter((tile) => tile !== nothing))
+    .filter((tiles) => tiles.length > 0)
+  return html`<div class=${columns.length > 1 ? 'tile-columns two' : 'tile-columns'}
+    @pointerdown=${{ handleEvent: touched, capture: true }}
+    @keydown=${{ handleEvent: touched, capture: true }}
+    @click=${{ handleEvent: touched, capture: true }}>${columns.map(
+      (tiles) =>
+        html`<div class="tile-column">${tiles.map(
+          (tile, index) =>
+            html`${index > 0 ? html`<div class="tile-gap"></div>` : nothing}${tile}`,
+        )}</div>`,
+    )}</div>`
+}
+
+/**
+ * Keeps the gaps of the columns as they are. The style sheet spreads them, but only until something opens
+ * or new data arrives: spreading them again would move the tiles of the other column.
+ */
+export class ColumnGaps {
+  constructor(
+    private readonly host: ReactiveControllerHost & {
+      readonly renderRoot: HTMLElement | DocumentFragment
+    },
+  ) {}
+
+  private get columns() {
+    return this.host.renderRoot?.querySelectorAll<HTMLElement>('.tile-column')
+  }
+
+  readonly hold = () => {
+    for (const column of this.columns ?? []) {
+      const gap = column.querySelector(':scope > .tile-gap')
+      if (gap && !column.classList.contains('held')) {
+        column.style.setProperty(
+          '--held-gap',
+          `${gap.getBoundingClientRect().height}px`,
+        )
+      }
+      column.classList.add('held')
+    }
+  }
+
+  /** Spreads the gaps again, for a page that shows something else. */
+  release() {
+    for (const column of this.columns ?? []) {
+      column.classList.remove('held')
+      column.style.removeProperty('--held-gap')
+    }
+  }
 }
 
 /** One line for the empty parts of a section, which get no tile of their own. */

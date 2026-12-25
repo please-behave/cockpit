@@ -476,7 +476,9 @@ export abstract class CockpitView<T = never> extends LitElement {
       fold.open = true
     }
     keepInView(this, target)
-    const heading = target.querySelector<HTMLElement>(':scope > h2[tabindex]')
+    const heading = target.querySelector<HTMLElement>(
+      ':scope > h2[tabindex], :scope > pb-section > h2[tabindex]',
+    )
     const block = target.matches('pb-widget')
       ? (target as Widget)
       : target.querySelector<Widget>(':scope > pb-widget')

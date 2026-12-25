@@ -231,14 +231,17 @@ test('reads the overview and the compliance report of the trend and shows the ve
   ).toEqual([
     'div',
     'numbers',
-    'to-fix',
     'not-checked',
     'pb-overview-trend',
-    'changes',
-    'coming-up',
-    'most-not-met',
-    'local-checks',
-    'organizations',
+    'tile-columns two',
+  ])
+  expect(
+    [...root(view).querySelectorAll('.tile-column')].map((column) =>
+      [...column.querySelectorAll('pb-widget')].map(({ id }) => id),
+    ),
+  ).toEqual([
+    ['to-fix', 'changes', 'local-checks'],
+    ['most-not-met', 'coming-up', 'organizations'],
   ])
   expect(
     [...root(view).querySelector('.headline')!.children].map(
@@ -314,8 +317,10 @@ test('lists five repositories to fix, those with a since first and oldest first 
   expect(text(toFix.querySelector('ul.rows > li .reason'))).toBe(
     'baseline: not passed in full',
   )
-  expect(text(toFix.querySelector('ul.rows > li .nowrap'))).toBe('since')
-  expect(toFix.querySelector('ul.rows > li pb-relative-time')).not.toBeNull()
+  expect(
+    toFix.querySelector<RelativeTime>('ul.rows > li pb-relative-time')!
+      .duration,
+  ).toBe(true)
   expect(toFix.querySelector('a.repository-name')!.getAttribute('href')).toBe(
     '/repositories/acme/beta?mine=0',
   )
@@ -328,7 +333,7 @@ test('lists five repositories to fix, those with a since first and oldest first 
     [...toFix.querySelectorAll('ul.rows > li')]
       .filter((row) => text(row.querySelector('a'))!.includes('no-since'))
       .map((row) => text(row.querySelector('.nowrap'))),
-  ).not.toContainEqual(expect.stringMatching(/since|–|—/u))
+  ).toEqual(['', ''])
 })
 
 // @verifies REQ-0019, REQ-0083.
@@ -668,7 +673,7 @@ async function comingRows(view: OverviewView) {
 }
 
 // @verifies REQ-0019.
-test('lists each date of a next change with what happens, the ready counts and the unmet Rule Sets', async () => {
+test('lists each date of a next change with what happens and how many of its repositories are not ready', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-18T23:30:00Z'))
   overview.mockResolvedValue(
@@ -692,19 +697,19 @@ test('lists each date of a next change with what happens, the ready counts and t
     rows.map(([date]) => date!.querySelector<CalendarDate>('pb-date')!.value),
   ).toEqual(['2026-12-30', '2027-01-10', '2027-02-01'])
   expect(rows.map(([, change]) => text(change))).toEqual([
-    'Requirement starts and waiver ends for acme/d (security)',
+    'Requirement startsWaiver ends: acme/d (security)',
     'Requirement starts',
-    'Waiver ends for acme/f (baseline)',
+    'Waiver ends: acme/f (baseline)',
   ])
   expect(rows.map(([, , notReady]) => text(notReady))).toEqual([
-    '2 baseline (1), security (1)',
-    '2 security (2), audit (1), baseline (1) and 2\u00a0more',
-    '0',
+    '2\u00a0of\u00a02',
+    '2\u00a0of\u00a03',
+    '0\u00a0of\u00a01',
   ])
-  expect(rows.map(([, , , ready]) => text(ready))).toEqual(['0', '1', '1'])
-  expect(rows[1]!.slice(2).flatMap(links)).toEqual([
-    ['2', '/repositories?due=2027-01-10&ready=no&mine=0'],
-    ['1', '/repositories?due=2027-01-10&ready=yes&mine=0'],
+  expect(rows.map(([, , notReady]) => links(notReady!))).toEqual([
+    [['2', '/repositories?due=2026-12-30&ready=no&mine=0']],
+    [['2', '/repositories?due=2027-01-10&ready=no&mine=0']],
+    [],
   ])
 })
 
@@ -729,7 +734,9 @@ test('lists every later change once it is read, after the next ones, with the Ru
   )
   const view = await mount()
   const next = await comingRows(view)
-  expect(next.map(([, change]) => text(change)).join()).not.toContain(':')
+  expect(next.map(([, change]) => text(change)).join()).not.toMatch(
+    /requirements?\sstarts?:/u,
+  )
   arrive(
     respond(
       `${fixtureTargets.repositoryOverview}?preview=overview-details&policy_changes=true`,
@@ -738,16 +745,18 @@ test('lists every later change once it is read, after the next ones, with the Ru
   await vi.waitFor(async () =>
     expect(
       (await comingRows(view)).map(([, change]) => text(change)).join(),
-    ).toContain('Requirement starts: '),
+    ).toMatch(/requirements?\sstarts?:/u),
   )
-  const opened = section(view, 'coming-up')
-  opened.querySelector<HTMLButtonElement>('button')?.click()
+  const several = async () =>
+    (await comingRows(view))
+      .map(([, change]) => change!)
+      .find((change) => /requirements\sstart/u.test(text(change)!))!
+  const closed = text(await several())!.replaceAll(/\s/gu, ' ')
+  expect(closed).toMatch(/^2 requirements start: \S+ · \d\.\d and 1 more/u)
+  ;(await several()).querySelector('button')!.click()
   await view.updateComplete
-  const sentences = (await comingRows(view)).map(([, change]) => text(change))
-  expect(
-    sentences.map((sentence) => sentence!.replaceAll(/\s/gu, ' ')),
-  ).toContainEqual(
-    expect.stringMatching(/^Requirement starts: documentation · 1\.0/u),
+  expect(text(await several())!.replaceAll(/\s/gu, ' ')).toMatch(
+    /^2 requirements start: \S+ · \d\.\d, \S+ · \d\.\d show fewer/u,
   )
   expect(detailReads()).toHaveLength(1)
 })
@@ -773,60 +782,57 @@ test('asks an older ledger for no later changes', async () => {
 })
 
 // @verifies REQ-0019.
-test('names a Rule Set once where the row already names it as waived', async () => {
-  overview.mockResolvedValue(
-    repositories(
-      changing('acme/a', daysAhead(5), ['security'], 'security'),
-      changing('acme/b', daysAhead(6), ['baseline']),
-    ),
+test('names the first repository whose waiver ends with its Rule Sets and opens the others in place', async () => {
+  overview.mockResolvedValue(fixture('coming-up'))
+  const view = await mount()
+  const ends = async () =>
+    (await comingRows(view))
+      .map(([, change]) => change!)
+      .find((change) => change.textContent!.includes('acme/waiver-a'))!
+  expect(text(await ends())).toBe(
+    'Waivers end: acme/waiver-a (licensing) and 4\u00a0more',
   )
-  const rows = await comingRows(await mount())
-  expect(rows.map(([, , notReady]) => text(notReady))).toEqual([
-    '1',
-    '1 baseline',
-  ])
+  ;(await ends()).querySelector('button')!.click()
+  await view.updateComplete
+  expect(text(await ends())).toContain(
+    'acme/waiver-a (licensing), acme/waiver-b (licensing, security), acme/waiver-c (security)',
+  )
+  expect(links(await ends())).toHaveLength(5)
 })
 
-// @verifies REQ-0019.
-test('fills the bar of a date with the ready share of its counts', async () => {
-  const data = fixture('coming-up')
-  overview.mockResolvedValue(data)
-  const view = await mount()
-  const dates = comingUp(
-    data.repositories.filter(({ monitoring }) => monitoring !== 'ignored'),
-    new Date(),
+const headed = (container: Element) =>
+  [...container.querySelectorAll('.tile-column')].map(
+    (column) => column.querySelectorAll('.tile-gap').length,
   )
-  const rows = await comingRows(view)
-  expect(rows).toHaveLength(5)
-  for (const [index, row] of rows.entries()) {
-    const { ready, notReady } = dates[index]!
-    const bar = row[3]!.querySelector('pb-share-bar')!
-    expect(text(bar)).toBe(`${ready}`)
-    const svg = bar.shadowRoot!.querySelector('svg')!
-    expect(
-      Number(svg.querySelector('.filled')!.getAttribute('width')) /
-        Number(svg.getAttribute('viewBox')!.split(' ')[2]),
-    ).toBeCloseTo(ready / (ready + notReady))
-  }
+
+// @verifies REQ-0019, REQ-0083.
+test('gives the left column the full width when the right one would be empty', async () => {
+  overview.mockResolvedValue(repositories(entry('acme/one')))
+  const view = await mount()
+  expect(root(view).querySelector('.tile-columns.two')).toBeNull()
+  expect(headed(root(view).querySelector('.overview')!)).toEqual([1])
 })
 
-// @verifies REQ-0019.
-test('names three repositories whose waiver ends with their waived Rule Sets and counts the others', async () => {
-  const data = fixture('coming-up')
-  overview.mockResolvedValue(data)
+// @verifies REQ-0083.
+test('holds the gaps of the columns before something in them changes and spreads them for another scope', async () => {
+  overview.mockResolvedValue(fixtures)
   const view = await mount()
-  const kind = (await comingRows(view))
-    .map(([, change]) => change!)
-    .find((change) => change.textContent!.includes('acme/waiver-a'))!
-  expect(text(kind)).toBe(
-    'Waiver ends for acme/waiver-a (licensing), acme/waiver-b (licensing, security), acme/waiver-c (security) and 2\u00a0more',
+  const held = () =>
+    [...root(view).querySelectorAll('.tile-column')].map((column) =>
+      column.classList.contains('held'),
+    )
+  expect(held()).toEqual([false, false])
+  section(view, 'changes').dispatchEvent(
+    new MouseEvent('click', { bubbles: true }),
   )
-  expect(links(kind)).toEqual(
-    ['a', 'b', 'c'].map((name) => [
-      `acme/waiver-${name}`,
-      `/repositories/acme/waiver-${name}?mine=0`,
-    ]),
-  )
+  expect(held()).toEqual([true, true])
+  window.history.replaceState(null, '', '/overview?org=acme&mine=0')
+  view.requestUpdate()
+  await view.updateComplete
+  expect(held()).toEqual([false, false])
+  view.search = '?period=90'
+  await view.updateComplete
+  expect(held()).toEqual([true, true])
 })
 
 // @verifies REQ-0019.

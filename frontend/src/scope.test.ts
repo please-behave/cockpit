@@ -376,8 +376,8 @@ async function follow(app: CockpitApp, prefix: string) {
 
 test('a walk through a repository, an attestation and a rule keeps the scope', async () => {
   const app = await open('/?org=acme&mine=0')
-  // A repository with runs, chosen by name: the overview also links repositories without any.
-  await follow(app, '/repositories/acme/widget')
+  // A repository with runs that To fix names: the overview also links repositories without any.
+  await follow(app, '/repositories/acme/gadget')
   // The repository page also links the run its requirements rest on; follow a run it lists.
   const repository = `github.com${window.location.pathname.slice('/repositories'.length)}`
   const [recent] = respond(

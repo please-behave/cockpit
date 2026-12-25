@@ -13,8 +13,9 @@ import {
   type Series,
 } from '../charts'
 import '../components/pb-error-state'
-import '../components/pb-option-group'
 import '../components/pb-period-control'
+import '../components/pb-section'
+import '../components/pb-widget'
 import { reportDateMarkup } from '../components/pb-date'
 import { versioned } from '../line-breaks'
 import '../components/pb-time-series'
@@ -24,17 +25,12 @@ import { type PeriodDays, periodRange } from '../period'
 import { organizationOf, parseClass, type Scope, setClass } from '../scope'
 import { outcomeLabels } from './repository-history'
 import { countedStates, repositoryStateLabels } from '../repository-state'
+import { chartColumns } from '../tile-layout'
 import { currentDay } from '../time-zone'
 import { repositoriesOnDay } from './router'
 
-/** The views of the trend; the first is the default and stays out of the address. */
-const trendViews = ['requirements', 'repositories'] as const
-export type TrendView = (typeof trendViews)[number]
-
-/** The view an address names; an invalid or absent value is the default. */
-export function trendViewOf(value: string | null | undefined): TrendView {
-  return trendViews.find((view) => view === value) ?? 'requirements'
-}
+/** What a trend counts per day: the required Rule Sets not met, or the repositories by state. */
+export type TrendView = 'requirements' | 'repositories'
 
 /**
  * What the trend reads for a scope: the compliance report query, the hosts of an organization
@@ -168,6 +164,12 @@ const trendHeadings: Record<TrendView, string> = {
   repositories: 'How did the state of the repositories develop?',
 }
 
+/** The tiles of the overview, whose headings replace the titles of the charts. */
+const tileHeadings: Record<TrendView, string> = {
+  requirements: 'Requirements not met',
+  repositories: 'Repositories by state',
+}
+
 const trendUnits: Record<TrendView, string> = {
   requirements: 'Rule Sets',
   repositories: 'Repositories',
@@ -208,46 +210,34 @@ export function trendKey(selection: TrendSelection, period: PeriodDays) {
 
 /**
  * The trend of the overview: the compliance report of the scope over the period, drawn from the
- * day its history starts. Choosing a period dispatches `period-select`, a view `trend-select`.
+ * day its history starts, the repositories beside the requirements. Choosing a period dispatches
+ * `period-select`.
  */
 export class OverviewTrend extends LitElement {
   static override properties = {
     selection: { attribute: false },
     period: { attribute: false },
-    view: { attribute: false },
     empty: { attribute: false },
     state: { attribute: false },
     retry: { attribute: false },
-    footer: { attribute: false },
+    action: { attribute: false },
   }
 
   declare selection: TrendSelection
   declare period: PeriodDays
-  declare view: TrendView
   /** The empty state of the scope, shown when the report counts no repository. */
   declare empty: TemplateResult | typeof nothing
   declare state: ReadState<TrendRead>
   declare retry: (() => void) | undefined
-  /** What closes the block, in the row of the table where a chart is drawn. */
-  declare footer: TemplateResult | undefined
+  /** A link beside the control of the period. */
+  declare action: TemplateResult | undefined
 
   constructor() {
     super()
     this.selection = undefined
     this.period = 30
-    this.view = 'requirements'
     this.empty = nothing
     this.state = { kind: 'idle' }
-    this.addEventListener('option-select', (event) => {
-      event.stopPropagation()
-      this.dispatchEvent(
-        new CustomEvent<TrendView>('trend-select', {
-          detail: trendViewOf((event as CustomEvent<string>).detail),
-          bubbles: true,
-          composed: true,
-        }),
-      )
-    })
   }
 
   /** The trend lives in the page's own styles, so its text follows the overview. */
@@ -256,28 +246,50 @@ export class OverviewTrend extends LitElement {
   }
 
   override render() {
-    return html`<pb-widget id="trend" heading="Trend">
-      <div slot="metadata" class="trend-controls">
-        <pb-period-control .value=${this.period}></pb-period-control>
-        <pb-option-group label="Show" .value=${this.view}
-          .options=${[
-            { value: 'requirements', label: 'Requirements' },
-            { value: 'repositories', label: 'Repositories' },
-          ]}></pb-option-group>
-      </div>
+    return html`<section id="trend" aria-labelledby="trend-heading">
+      <pb-section>
+        <h2 slot="heading" id="trend-heading" tabindex="-1">Trend</h2>
+        <div slot="metadata" class="trend-controls">
+          ${this.action ?? nothing}
+          <pb-period-control .value=${this.period}></pb-period-control>
+        </div>
+      </pb-section>
       ${this.body()}
-    </pb-widget>`
+    </section>`
   }
 
   private body() {
     const selection = this.selection
     const state = this.state
     if (selection && 'query' in selection && state.kind === 'loaded') {
-      return trendContent(state.value, this.view, this.empty, {
-        footer: this.footer,
-      })
+      return this.charts(state.value)
     }
-    return html`${this.placeholder()}${this.footer ?? nothing}`
+    return this.placeholder()
+  }
+
+  /**
+   * Both charts side by side, once both can be drawn. A young history has the numbers of the requirements
+   * alone, as the cards above already state today's repositories.
+   */
+  private charts(read: TrendRead) {
+    const { report: data } = read
+    if (data.repositories === 0) {
+      return this.empty
+    }
+    const tile = (view: TrendView) =>
+      html`<pb-widget class=${view} heading-level="3" heading=${tileHeadings[view]}>
+        ${trendContent(read, view, this.empty, { titled: true })}
+      </pb-widget>`
+    if (drawnSince(read) === undefined) {
+      return tile('requirements')
+    }
+    const [repositories, requirements] = [
+      tile('repositories'),
+      tile('requirements'),
+    ]
+    return data.days.some((day) => !day.states)
+      ? html`${repositories}${requirements}`
+      : chartColumns(repositories, requirements)
   }
 
   private placeholder() {
@@ -391,28 +403,31 @@ function movementLine(
 
 interface TrendForm {
   markers?: readonly DayMark[]
-  /** Shares the row of the table under the chart. */
-  footer?: TemplateResult | undefined
+  /** The tile around the chart names it, so its title is only read out. */
+  titled?: boolean
   /** In a document read outside the cockpit, which states its days and its history in any case. */
   inDocument?: boolean
 }
 
+/** The day the history of a report starts, once it is old enough to draw; undefined while it is not. */
+function drawnSince({ report: data, to }: TrendRead) {
+  const since = data.recorded_since ?? null
+  return since !== null && addDays(since, youngDays - 1) <= to
+    ? since
+    : undefined
+}
+
 /** The trend of a report from the day its history starts, or today's numbers while it is young. */
 export function trendContent(
-  { report: data, from, to }: TrendRead,
+  read: TrendRead,
   view: TrendView,
   empty: TemplateResult | typeof nothing,
   form: TrendForm = {},
 ) {
-  const since = data.recorded_since ?? null
-  const drawnFrom = since === null ? undefined : addDays(since, youngDays - 1)
-  if (
-    data.repositories === 0 ||
-    since === null ||
-    drawnFrom === undefined ||
-    drawnFrom > to
-  ) {
-    return html`${undrawnTrend(data, view, empty)}${form.footer ?? nothing}`
+  const { report: data, from, to } = read
+  const since = drawnSince(read)
+  if (data.repositories === 0 || since === undefined) {
+    return undrawnTrend(data, view, empty)
   }
   return drawnTrend(data, { since, from, to }, view, form)
 }
@@ -457,12 +472,12 @@ function drawnTrend(
   data: ComplianceReport,
   { since, from, to }: { since: string; from: string; to: string },
   view: TrendView,
-  { markers = [], footer, inDocument = false }: TrendForm,
+  { markers = [], titled = false, inDocument = false }: TrendForm,
 ) {
   const start = since > from ? since : from
   const days = data.days.filter((day) => day.date >= start)
   if (view === 'repositories' && days.some((day) => !day.states)) {
-    return html`${statesUnavailable}${footer ?? nothing}`
+    return statesUnavailable
   }
   const series: Series[] = trendParts[view].map((part) => ({
     key: part.key,
@@ -477,9 +492,9 @@ function drawnTrend(
       ? html`<span>History starts ${reportDateMarkup(since)}.</span>`
       : nothing
   return html`${movementLine(days, view, inDocument)}
-    <pb-time-series class="chart" .heading=${trendHeadings[view]}
+    <pb-time-series class="chart" .titled=${titled} .heading=${trendHeadings[view]}
       .start=${start} .end=${to} stacked .series=${series}
-      .markers=${markers} .dayLink=${view === 'repositories' && !inDocument ? repositoriesLink : undefined} .valueLabel=${trendUnits[view]}>${history}${footer ?? nothing}</pb-time-series>`
+      .markers=${markers} .dayLink=${view === 'repositories' && !inDocument ? repositoriesLink : undefined} .valueLabel=${trendUnits[view]}>${history}</pb-time-series>`
 }
 
 customElements.define('pb-overview-trend', OverviewTrend)

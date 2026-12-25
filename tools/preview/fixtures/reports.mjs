@@ -11,6 +11,7 @@ import {
 import { createHookReports } from './report-hooks.mjs'
 import {
   archivedRepository,
+  firstWeekRepository,
   shortRankingsOverview,
   unchangedOverview,
   unrecordedWaiverRepository,
@@ -96,6 +97,7 @@ const fleetRepositories = Array.from(
 const pageHistories = {
   [releaseRepository]: 120,
   'github.com/acme/policy-outdated': 4,
+  [firstWeekRepository]: 8,
 }
 /** The repository page with a history of every kind of change. */
 export const historyRepository = releaseRepository

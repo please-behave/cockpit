@@ -40,6 +40,13 @@ export class OpenLists {
     return this.jointButton(list, [{ count, label, total }], first)
   }
 
+  /** The button that ends a sentence of names with how many more there are, and shows them in place. */
+  moreButton(list: string, count: number, label: string) {
+    const text = this.isOpen(list) ? 'show fewer' : `and ${count}\u00a0more`
+    return html`<button type="button" class="more" aria-label=${`${text} ${label}`}
+      @click=${() => this.toggle(list)}>${text}</button>`
+  }
+
   /** One button for lists that open and close together under one name. */
   jointButton(
     list: string,

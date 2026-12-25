@@ -45,10 +45,8 @@ import {
   classSelection,
   readTrend,
   type TrendRead,
-  type TrendView,
   trendKey,
   trendSelection,
-  trendViewOf,
 } from './overview-trend'
 import {
   changesSection,
@@ -59,7 +57,12 @@ import {
   verdictChange,
 } from './overview-blocks'
 import { OpenLists } from '../open-lists'
-import { shownRows } from '../tile-layout'
+import {
+  ColumnGaps,
+  columnStyles,
+  shownRows,
+  tileColumns,
+} from '../tile-layout'
 import { KeyedRead } from '../keyed-read'
 import { offersDetails, withDetails } from '../overview-details'
 import './overview-trend'
@@ -131,6 +134,7 @@ export class OverviewView extends CockpitView<OverviewData> {
   static override styles = [
     CockpitView.styles as CSSResult,
     repositoryReferenceStyles,
+    columnStyles,
     css`
       @layer components {
 
@@ -141,10 +145,12 @@ export class OverviewView extends CockpitView<OverviewData> {
           margin-block-start: var(--space-3);
         }
 
-        pb-overview-trend {
+        pb-overview-trend { display: block; min-inline-size: 0; }
+
+        #trend {
           display: grid;
           grid-template-columns: minmax(0, 1fr);
-          min-inline-size: 0;
+          gap: var(--space-3);
         }
 
         .notes {
@@ -161,10 +167,10 @@ export class OverviewView extends CockpitView<OverviewData> {
           gap: 0 var(--space-4);
         }
 
-        .changes { row-gap: var(--space-2); }
+        .changes { row-gap: var(--space-2); margin: 0; }
 
-        /* A heading in its own column, its names in a row beside it. */
-        @media (min-width: 60rem) {
+        /* What happened in its own column, the names in a row beside it. */
+        @media (min-width: 35rem) {
           .changes { grid-template-columns: max-content minmax(0, 1fr); }
 
           .change-list {
@@ -174,22 +180,19 @@ export class OverviewView extends CockpitView<OverviewData> {
           }
         }
 
-        .names, .names ul {
+        .change-list :is(dd, ul) {
           display: flex;
           flex-wrap: wrap;
           align-items: baseline;
           gap: 0 var(--space-4);
           min-inline-size: 0;
-          overflow-wrap: anywhere;
-        }
-
-        .names ul {
           margin: 0;
           padding: 0;
+          overflow-wrap: anywhere;
           list-style: none;
         }
 
-        .names li { min-inline-size: 0; }
+        .change-list li { min-inline-size: 0; }
 
         .since {
           display: flex;
@@ -202,7 +205,8 @@ export class OverviewView extends CockpitView<OverviewData> {
         .trend-controls {
           display: flex;
           flex-wrap: wrap;
-          gap: var(--space-2);
+          align-items: center;
+          gap: var(--space-2) var(--space-4);
           margin-inline-start: auto;
         }
 
@@ -226,7 +230,7 @@ export class OverviewView extends CockpitView<OverviewData> {
         }
 
         ul.rows.to-fix {
-          grid-template-columns: minmax(0, 11fr) minmax(0, 12fr) auto;
+          grid-template-columns: fit-content(45%) minmax(0, 1fr) auto;
           column-gap: var(--space-3-5);
         }
 
@@ -237,8 +241,11 @@ export class OverviewView extends CockpitView<OverviewData> {
           align-items: baseline;
         }
 
+        ul.rows.to-fix > li > :last-child { justify-self: end; }
+
         @media (max-width: 35rem) {
           ul.rows.to-fix { grid-template-columns: minmax(0, 1fr); }
+          ul.rows.to-fix > li > :last-child { justify-self: start; }
         }
 
         .sync-stale {
@@ -257,7 +264,7 @@ export class OverviewView extends CockpitView<OverviewData> {
     search: { type: String },
   }
 
-  /** The query of the address without the scope: the period and the view of the trend. */
+  /** The query of the address without the scope: the period of the trend and the days of What changed. */
   declare search: string
 
   private unwatchScope?: () => void
@@ -272,6 +279,9 @@ export class OverviewView extends CockpitView<OverviewData> {
   private readonly changes = new KeyedRead<RepositoryOverviewEntry[]>(this)
   private readonly classes = new ScopeClasses(this)
   private readonly lists = new OpenLists(this)
+  private readonly gaps = new ColumnGaps(this)
+  /** The scope the page shows; another one shows other tiles, whose gaps spread anew. */
+  private shownScope: string | undefined
   /** The class of the last read; another one reads the members again. */
   private readClass: string | undefined
 
@@ -288,48 +298,27 @@ export class OverviewView extends CockpitView<OverviewData> {
     return changeDaysOf(new URLSearchParams(this.search).get('since'))
   }
 
-  private readonly chooseSince = (days: ChangeDays) => {
+  /** Writes a choice into the address, omitted at its default; the router adds the scope. */
+  private choose(name: string, value: number, initial: number) {
     const query = new URLSearchParams(this.search)
-    query.delete('since')
-    if (days !== defaultChange) {
-      query.set('since', String(days))
-    }
-    this.changeAddress(query.size > 0 ? `?${query}` : '')
-  }
-
-  private get trend(): TrendView {
-    return trendViewOf(new URLSearchParams(this.search).get('trend'))
-  }
-
-  /** The query with a changed period or trend view, each omitted at its default; the router adds the scope. */
-  private address(period: PeriodDays, trend: TrendView) {
-    const query = new URLSearchParams(this.search)
-    query.delete('period')
+    query.delete(name)
+    // Addresses once named one of two views of the trend, which now shows both.
     query.delete('trend')
-    if (period !== defaultPeriod) {
-      query.set('period', String(period))
+    if (value !== initial) {
+      query.set(name, String(value))
     }
-    if (trend !== 'requirements') {
-      query.set('trend', trend)
-    }
-    return query.size > 0 ? `?${query}` : ''
+    dispatchAddressChange(this, query.size > 0 ? `?${query}` : '')
   }
 
-  private changeAddress(search: string) {
-    dispatchAddressChange(this, search)
-  }
+  private readonly chooseSince = (days: ChangeDays) =>
+    this.choose('since', days, defaultChange)
 
-  private readonly choosePeriod = (event: Event) => {
-    this.changeAddress(
-      this.address((event as CustomEvent<PeriodDays>).detail, this.trend),
+  private readonly choosePeriod = (event: Event) =>
+    this.choose(
+      'period',
+      (event as CustomEvent<PeriodDays>).detail,
+      defaultPeriod,
     )
-  }
-
-  private readonly chooseTrend = (event: Event) => {
-    this.changeAddress(
-      this.address(this.period, (event as CustomEvent<TrendView>).detail),
-    )
-  }
 
   protected override readonly refreshable = true
 
@@ -344,6 +333,7 @@ export class OverviewView extends CockpitView<OverviewData> {
   }
 
   protected override async read(signal: AbortSignal): Promise<OverviewData> {
+    this.gaps.hold()
     const value = currentScope().class
     this.readClass = value
     const policyClass = value === undefined ? undefined : parseClass(value)
@@ -372,6 +362,7 @@ export class OverviewView extends CockpitView<OverviewData> {
       return
     }
     const scope = effectiveScope(entries)
+    this.keepGaps(changed, JSON.stringify(scope))
     if (scope.class !== this.readClass) {
       this.readClass = scope.class
       void this.load()
@@ -415,6 +406,16 @@ export class OverviewView extends CockpitView<OverviewData> {
     this.classes.follow(entries, scope)
   }
 
+  /** The tiles stay where they are for the scope shown, whatever period is chosen or opens. */
+  private keepGaps(changed: PropertyValues<this>, scope: string) {
+    if (scope !== this.shownScope) {
+      this.shownScope = scope
+      this.gaps.release()
+    } else if (changed.has('search')) {
+      this.gaps.hold()
+    }
+  }
+
   protected override headingExtra(data?: OverviewData) {
     return html`${
       data
@@ -450,7 +451,7 @@ export class OverviewView extends CockpitView<OverviewData> {
         ({ entry, state }) => html`<li>
             ${repositoryReference(entry.repository)}
             <span class="reason">${stateReason(entry, state, 1)}</span>
-            <span class="muted nowrap">${state.since ? html`since <pb-relative-time .value=${state.since}></pb-relative-time>` : nothing}</span>
+            <span class="muted nowrap">${state.since ? html`<pb-relative-time duration .value=${state.since}></pb-relative-time>` : nothing}</span>
           </li>`,
       )}</ul>
     </pb-widget>`
@@ -527,19 +528,6 @@ export class OverviewView extends CockpitView<OverviewData> {
     </div>`
   }
 
-  /** Coming up and Most often not met. */
-  private outlook(entries: readonly RepositoryOverviewEntry[], now: Date) {
-    const { state } = this.changes
-    const dates = comingUp(withDetails(entries, state), now)
-    const unmet = unmetItems(entries)
-    return html`${
-      dates.length > 0
-        ? upcomingDates(dates, this.lists, state.kind === 'failed')
-        : html`<p id="coming-up" class="muted">No requirement starts and no waiver ends in the next ${counted(comingUpDays, 'days')}.</p>`
-    }
-    ${unmet.length > 0 ? mostNotMet(unmet) : nothing}`
-  }
-
   protected override content(data?: OverviewData) {
     if (!data) {
       return html``
@@ -582,6 +570,11 @@ export class OverviewView extends CockpitView<OverviewData> {
       scope.class,
     )
     const waivers = unreadyWaiverEnds(countedEntries, now)
+    const later = this.changes.state
+    const dates = comingUp(withDetails(countedEntries, later), now)
+    const unmet = unmetItems(countedEntries)
+    const severalOrganizations =
+      new Set(inScopeEntries.map(organizationOf)).size > 1
     return html`
       <div>
         <p class="verdict lead">${verdict(counts, ignored, toFix[0]?.state.since)}</p>
@@ -595,30 +588,48 @@ export class OverviewView extends CockpitView<OverviewData> {
       </div>
       ${this.nextSteps(judged, repositories)}
       ${this.numbers(counts)}
-      ${this.toFix(toFix)}
       ${this.notChecked(judged)}
-      <pb-overview-trend .selection=${selection}
-        .period=${this.period} .view=${this.trend}
+      <pb-overview-trend .selection=${selection} .period=${this.period}
         .empty=${scopeEmptyState(this, scope, organizations, 'The ledger has no repositories to show.')}
         .state=${this.trendRead.state} .retry=${this.trendRead.retry}
-        .footer=${html`<a data-route class="export" href=${scoped(statementPath())}>Statement for a period</a>`}
-        @period-select=${this.choosePeriod} @trend-select=${this.chooseTrend}></pb-overview-trend>
-      ${changesSection(this.trendRead.state, this.trendRead.retry, this.changedRead.state, this.exemptionsRead.state, { days: this.changeDays, choose: this.chooseSince, open: this.lists })}
-      ${this.outlook(countedEntries, now)}
-      ${localChecksSection(
-        selection && 'query' in selection ? selection.query : undefined,
-        this.period,
-        this.localChecks.state,
-        this.localChecks.retry,
+        .action=${html`<a data-route class="export" href=${scoped(statementPath())}>Statement for a period</a>`}
+        @period-select=${this.choosePeriod}></pb-overview-trend>
+      ${tileColumns(
+        [
+          this.toFix(toFix),
+          changesSection(
+            this.trendRead.state,
+            this.trendRead.retry,
+            this.changedRead.state,
+            this.exemptionsRead.state,
+            {
+              days: this.changeDays,
+              choose: this.chooseSince,
+              open: this.lists,
+            },
+          ),
+          localChecksSection(
+            selection && 'query' in selection ? selection.query : undefined,
+            this.period,
+            this.localChecks.state,
+            this.localChecks.retry,
+          ),
+        ],
+        [
+          unmet.length > 0 ? mostNotMet(unmet) : nothing,
+          dates.length > 0
+            ? upcomingDates(dates, this.lists, later.kind === 'failed')
+            : nothing,
+          severalOrganizations
+            ? organizationsSection(inScopeEntries, this.trendRead.state)
+            : nothing,
+        ],
+        this.gaps.hold,
       )}
       ${
-        new Set(inScopeEntries.map(organizationOf)).size > 1
-          ? organizationsSection(
-              inScopeEntries,
-              repositories,
-              this.trendRead.state,
-            )
-          : nothing
+        dates.length > 0
+          ? nothing
+          : html`<p id="coming-up" class="muted">No requirement starts and no waiver ends in the next ${counted(comingUpDays, 'days')}.</p>`
       }
     `
   }

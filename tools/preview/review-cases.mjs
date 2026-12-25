@@ -203,7 +203,7 @@ const cases = [
     '/overview?mine=0&preview=overview-hosts',
     'pb-overview',
     'pb-data-table[name="overview-organizations"], .change-list',
-    'What changed in the last week, one row per organization with its states, its requirements not met with a sparkline and its Policies links, and the local checks sentence',
+    'What changed in the last week, one row per organization with its states and its requirements not met with their change, and the local checks sentence',
   ],
   [
     'Overview (one organization)',
@@ -213,11 +213,11 @@ const cases = [
     'One organization with the choice of its classes and without the table of organizations',
   ],
   [
-    'Overview (trend, repositories)',
-    '/overview?org=acme&period=90&trend=repositories',
+    'Overview (trend, 90 days)',
+    '/overview?org=acme&period=90',
     'pb-overview',
     '#trend pb-time-series',
-    'The trend of one organization over 90 days in the view of the repositories',
+    'Both charts of the trend of one organization over 90 days',
   ],
   [
     'Overview (young history)',
@@ -227,11 +227,11 @@ const cases = [
     'A history of five days in a scope without a policy: the day from which the trend appears and the sentence that nothing is required',
   ],
   [
-    'Overview (young history, repositories)',
-    '/overview?org=unpolicied&trend=repositories',
+    'Overview (first week)',
+    '/overview?preview=overview-first-week&mine=0',
     'pb-overview',
-    '#trend .rows > li',
-    "A history of five days: today's numbers of the repositories and the day from which the trend appears",
+    '#trend pb-time-series, .tile-columns pb-widget',
+    'One repository with a history of nine days: both charts from the start of the history and one entry in each list',
   ],
   [
     'Overview (trend failed)',

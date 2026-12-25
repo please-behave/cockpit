@@ -19,7 +19,7 @@ const tones = {
   'not-checked': 'not-run',
 } satisfies Record<CountedState, ChartTone>
 
-/** The states of the days of a period, and how each moved against a week ago. */
+/** The states of the last week per day, and how each moved against a week ago. */
 export interface StateHistory {
   start: string
   end: string
@@ -116,7 +116,7 @@ export class StateCounts extends LitElement {
         ${number}
         <div class="figure">${
           history
-            ? html`<pb-sparkline .label=${label} .tone=${tones[state]}
+            ? html`<pb-sparkline compared .label=${label} .tone=${tones[state]}
                 .start=${history.start} .end=${history.end}
                 .values=${history.values[state]} .link=${dayLink(state)}></pb-sparkline>`
             : nothing

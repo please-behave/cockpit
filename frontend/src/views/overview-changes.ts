@@ -5,7 +5,6 @@ import {
   type StateChangesReport,
 } from '../api/client'
 import type { DayState } from '../api/report-types'
-import '../components/pb-section'
 import '../components/pb-status-pill'
 import { anchorOf } from '../glossary'
 import type { ReadState } from '../keyed-read'
@@ -16,7 +15,6 @@ import {
   repositoryStateLabels,
 } from '../repository-state'
 import { scoped } from '../scope'
-import { closedRows } from '../tile-layout'
 import { repositoryListPath, repositoryPath } from './router'
 import { dayOf } from '../time-zone'
 
@@ -77,31 +75,43 @@ export const withoutHost = (repository: string) =>
 export const repositoryLink = (repository: string) =>
   html`<a data-route href=${scoped(repositoryPath(repository))}>${withoutHost(repository)}</a>`
 
-/** A row of names after its heading and count, and what stands for the names no read carries. */
+/** Names a kind of change shows before the reader asks for all of them. */
+const shownNames = 2
+
+/** What happened, as the end of a sentence that starts with a number of one or of several. */
+type Kind = readonly [one: string, several: string]
+
+/** A number with what happened, the first names behind it, and what stands for the names no read carries. */
 function changeList(
   open: OpenLists,
-  heading: string,
+  [one, several]: Kind,
   count: number,
   names: readonly TemplateResult[],
   { note = nothing, all = nothing }: { note?: unknown; all?: unknown } = {},
 ) {
-  const list = anchorOf(heading)
+  const list = anchorOf(several)
+  const kind = count === 1 ? one : several
+  const shown = open.isOpen(list) ? names : names.slice(0, shownNames)
   const unlisted = count - names.length
   return html`<div class="change-list">
-    <pb-section .count=${count}><h3 slot="heading">${heading}</h3></pb-section>
-    <div class="names">
-      ${note}
-      <ul>${names.slice(0, open.rowsOf(list, names.length)).map((name) => html`<li>${name}</li>`)}</ul>
-      ${open.button(list, names.length, 'repositories')}
-      ${unlisted > 0 ? html`<p>and ${counted(unlisted, 'more')} not listed${all}</p>` : nothing}
-    </div>
+    <dt><span class="strong">${count}</span> ${kind}</dt>
+    <dd>
+      <ul>${shown.map((name) => html`<li>${name}</li>`)}</ul>
+      ${names.length > shownNames ? open.moreButton(list, count - shownNames, kind) : nothing}
+      ${open.isOpen(list) || names.length <= shownNames ? nothing : note}
+      ${
+        unlisted > 0 && (open.isOpen(list) || names.length <= shownNames)
+          ? html`<p>and ${counted(unlisted, 'more')} not listed${all}</p>`
+          : nothing
+      }
+    </dd>
   </div>`
 }
 
 type Matches = (from: DayState, to: DayState) => boolean
 
 interface StateList {
-  heading: string
+  kind: Kind
   matches: Matches
   /** The repository list of the state the repositories entered, offered when not all are named. */
   all?: RepositoryState
@@ -110,30 +120,30 @@ interface StateList {
 }
 
 /**
- * The lists from the state changes. A repository appears in one: a new one only under New
- * repositories, and one no longer ignored that is to fix or not checked only under that state.
+ * The lists from the state changes. A repository appears in one: a new one only as
+ * new, and one no longer ignored that is to fix or not checked only under that state.
  */
 const stateLists: readonly StateList[] = [
   {
-    heading: 'Newly to fix',
+    kind: ['newly to fix', 'newly to fix'],
     matches: (from, to) =>
       from !== null && from !== 'to_fix' && to === 'to_fix',
     all: 'to-fix',
   },
   {
-    heading: 'Back in order',
+    kind: ['back in order', 'back in order'],
     matches: (from, to) =>
       (from === 'to_fix' || from === 'not_checked') && to === 'in_order',
     all: 'in-order',
   },
   {
-    heading: 'Newly not checked',
+    kind: ['newly not checked', 'newly not checked'],
     matches: (from, to) =>
       from !== null && from !== 'not_checked' && to === 'not_checked',
     all: 'not-checked',
   },
   {
-    heading: 'New repositories',
+    kind: ['new repository', 'new repositories'],
     matches: (from) => from === null,
     outcomes: true,
   },
@@ -141,12 +151,12 @@ const stateLists: readonly StateList[] = [
 
 const decisionStateLists: readonly StateList[] = [
   {
-    heading: 'Newly ignored',
+    kind: ['newly ignored', 'newly ignored'],
     matches: (from, to) =>
       from !== null && from !== 'exempt' && to === 'exempt',
   },
   {
-    heading: 'No longer ignored',
+    kind: ['no longer ignored', 'no longer ignored'],
     matches: (from, to) => from === 'exempt' && to === 'in_order',
   },
 ]
@@ -171,13 +181,13 @@ function newStates(changes: StateChangesReport) {
       return count > 0 ? [`${count} ${stateLabel(state)}`] : []
     },
   )
-  return html`<p class="muted">${parts.join(', ')}</p>`
+  return html`<span class="muted">${parts.join(', ')}</span>`
 }
 
 function namesOfStates(
   open: OpenLists,
   changes: StateChangesReport,
-  { heading, matches, all, outcomes }: StateList,
+  { kind, matches, all, outcomes }: StateList,
 ) {
   const names = changes.entries.filter(({ from, to }) => matches(from, to))
   if (names.length === 0) {
@@ -186,20 +196,20 @@ function namesOfStates(
   const count = changes.transitions
     .filter(({ from, to }) => matches(from, to))
     .reduce((sum, { repositories }) => sum + repositories, 0)
+  const states =
+    outcomes && (names.length <= shownNames || open.isOpen(anchorOf(kind[1])))
   return [
     changeList(
       open,
-      heading,
+      kind,
       count,
       names.map(({ repository, to }) =>
-        outcomes
+        states
           ? html`${repositoryLink(repository)} <pb-status-pill .status=${stateLabel(to)}></pb-status-pill>`
           : repositoryLink(repository),
       ),
       {
-        ...(outcomes && count > closedRows(count)
-          ? { note: newStates(changes) }
-          : {}),
+        ...(outcomes ? { note: newStates(changes) } : {}),
         ...(all
           ? {
               all: html`. <a data-route href=${scoped(repositoryListPath({ s: [all] }))}>All repositories ${repositoryStateLabels[all].toLowerCase()} today</a>; the list shows today's state, not the change`,
@@ -222,17 +232,13 @@ export function stateChangeLists(
 
 type Waived = Extract<ExemptionReport['exemptions'][number], { kind: 'waived' }>
 
-function waiverList(
-  open: OpenLists,
-  heading: string,
-  waivers: readonly Waived[],
-) {
+function waiverList(open: OpenLists, kind: Kind, waivers: readonly Waived[]) {
   return waivers.length === 0
     ? []
     : [
         changeList(
           open,
-          heading,
+          kind,
           waivers.length,
           waivers.map(
             ({ repository, set }) =>
@@ -258,14 +264,14 @@ function waiverLists(
   return [
     ...waiverList(
       open,
-      'Waiver added',
+      ['waiver added', 'waivers added'],
       waivers.filter(
         ({ start, history_start: begun }) => !begun && changedSince(start),
       ),
     ),
     ...waiverList(
       open,
-      'Waiver ended',
+      ['waiver ended', 'waivers ended'],
       waivers.filter(({ end }) => changedSince(end)),
     ),
   ]

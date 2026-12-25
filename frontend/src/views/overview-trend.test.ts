@@ -69,11 +69,14 @@ const text = (element: Element | null | undefined) =>
 const readQuery = () =>
   new URLSearchParams(vi.mocked(report).mock.calls.at(-1)![1])
 
-async function chartOf(view: OverviewView) {
-  await vi.waitFor(() =>
-    expect(trendOf(view).querySelector('pb-time-series')).not.toBeNull(),
-  )
-  return trendOf(view).querySelector<TimeSeries>('pb-time-series')!
+async function chartOf(
+  view: OverviewView,
+  counted: 'requirements' | 'repositories' = 'requirements',
+) {
+  const chart = () =>
+    trendOf(view).querySelector<TimeSeries>(`.${counted} pb-time-series`)
+  await vi.waitFor(() => expect(chart()).not.toBeNull())
+  return chart()!
 }
 
 // @verifies REQ-0062.
@@ -113,8 +116,14 @@ test('reads nothing for an organization with owners on several hosts and names t
 })
 
 // @verifies REQ-0019.
-test('draws the required Rule Sets by default and the three counted states of the repositories on request', async () => {
-  const requirements = await chartOf(await mount('/overview?mine=0'))
+test('draws the three counted states of the repositories beside the required Rule Sets', async () => {
+  const view = await mount('/overview?mine=0')
+  const requirements = await chartOf(view)
+  expect(
+    [...trendOf(view).querySelectorAll('.tile-columns.charts > pb-widget')].map(
+      (tile) => tile.getAttribute('heading'),
+    ),
+  ).toEqual(['Repositories by state', 'Requirements not met'])
   expect(requirements.heading).toBe(
     'How many required Rule Sets were not met per day?',
   )
@@ -133,10 +142,8 @@ test('draws the required Rule Sets by default and the three counted states of th
     ['Waived', 'allowed', 'table only'],
     ['Met', 'passed', 'table only'],
   ])
-  document.body.replaceChildren()
 
-  const view = await mount('/overview?mine=0&trend=repositories')
-  const repositories = await chartOf(view)
+  const repositories = await chartOf(view, 'repositories')
   expect(repositories.heading).toBe(
     'How did the state of the repositories develop?',
   )
@@ -168,7 +175,7 @@ test.each([
 )
 
 // @verifies REQ-0019, REQ-0072.
-test('writes a chosen period and view into the address with their defaults omitted', async () => {
+test('writes a chosen period into the address with its default omitted, without the view an old address names', async () => {
   const view = await mount('/overview?mine=0')
   await chartOf(view)
   const changes: string[] = []
@@ -184,14 +191,7 @@ test('writes a chosen period and view into the address with their defaults omitt
         composed: true,
       }),
     )
-  trendOf(view).dispatchEvent(
-    new CustomEvent('trend-select', {
-      detail: 'repositories',
-      bubbles: true,
-      composed: true,
-    }),
-  )
-  view.search = '?period=90&trend=repositories'
+  view.search = '?period=90&trend=repositories&since=1'
   trendOf(view)
     .querySelector('pb-period-control')!
     .dispatchEvent(
@@ -201,21 +201,17 @@ test('writes a chosen period and view into the address with their defaults omitt
         composed: true,
       }),
     )
-  expect(changes).toEqual([
-    '?period=90',
-    '?trend=repositories',
-    '?trend=repositories',
-  ])
+  expect(changes).toEqual(['?period=90', '?since=1'])
 })
 
 // @verifies REQ-0019.
 test('draws the trend of an organization as the reload of its address does, today equal to the last row', async () => {
   const address = '/overview?org=acme&mine=0&period=90&trend=repositories'
-  const first = await chartOf(await mount(address))
+  const first = await chartOf(await mount(address), 'repositories')
   const data = fixtureReport(readQuery())
   const firstSeries = first.series
   document.body.replaceChildren()
-  const again = await chartOf(await mount(address))
+  const again = await chartOf(await mount(address), 'repositories')
   expect(again.series).toEqual(firstSeries)
   const last = data.days.at(-1)!
   const counts = stateCounts(
@@ -266,7 +262,7 @@ test('draws the trend of an organization as the reload of its address does, toda
 })
 
 // @verifies REQ-0019.
-test('says that the states are not available and draws nothing for a report without them', async () => {
+test('says that the states are not available for a report without them, above the requirements at full width', async () => {
   vi.mocked(report).mockImplementation(async (kind, query) => {
     if (kind !== 'compliance') {
       return otherReport(kind, query)
@@ -277,13 +273,17 @@ test('says that the states are not available and draws nothing for a report with
       days: data.days.map(({ states: _states, ...day }) => day),
     } as never
   })
-  const view = await mount('/overview?mine=0&trend=repositories')
+  const view = await mount('/overview?mine=0')
   await vi.waitFor(() =>
     expect(text(trendOf(view))).toContain(
       'The states of the repositories are not available for this period.',
     ),
   )
-  expect(trendOf(view).querySelector('pb-time-series')).toBeNull()
+  expect(trendOf(view).querySelector('.repositories pb-time-series')).toBeNull()
+  expect(
+    trendOf(view).querySelector('.requirements pb-time-series'),
+  ).not.toBeNull()
+  expect(trendOf(view).querySelector('.tile-columns')).toBeNull()
   expect(trendOf(view).querySelector('pb-error-state')).toBeNull()
 })
 
@@ -343,21 +343,7 @@ test('lists the numbers of today instead of a history younger than seven days', 
   expect(text(trendOf(view))).toMatch(
     /History starts .*The trend appears from .*; until then today's numbers:/u,
   )
-  document.body.replaceChildren()
-
-  const states = await mount('/overview?mine=0&trend=repositories')
-  await vi.waitFor(() =>
-    expect(trendOf(states).querySelector('.rows')).not.toBeNull(),
-  )
-  expect(
-    [...trendOf(states).querySelectorAll('.rows > li')].map((item) =>
-      text(item),
-    ),
-  ).toEqual([
-    `In order: ${last.states!.in_order}`,
-    `To fix: ${last.states!.to_fix}`,
-    `Not checked: ${last.states!.not_checked}`,
-  ])
+  expect(trendOf(view).querySelector('.repositories')).toBeNull()
 })
 
 // @verifies REQ-0019.
@@ -458,10 +444,10 @@ test.each([
     ],
   ],
 ] as const)(
-  'states above the chart how the numbers of the %s view moved over the drawn days, leaving out what is zero on both',
+  'states above the chart how the numbers of the %s moved over the drawn days, leaving out what is zero on both',
   async (name, parts) => {
-    const view = await mount(`/overview?mine=0&trend=${name}`)
-    const chart = await chartOf(view)
+    const view = await mount('/overview?mine=0')
+    const chart = await chartOf(view, name)
     const { days } = fixtureReport(readQuery())
     const first = days.find((day) => day.date === chart.start)!
     const last = days.at(-1)!
@@ -474,7 +460,7 @@ test.each([
     const spoken = stated.map(
       ([, value]) => `from ${value(first)} to ${value(last)}`,
     )
-    const line = trendOf(view).querySelector('.movement')!
+    const line = trendOf(view).querySelector(`.${name} .movement`)!
     expect(
       [...line.querySelectorAll('.nowrap')].map((part) => {
         const copy = part.cloneNode(true) as HTMLElement

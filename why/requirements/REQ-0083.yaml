@@ -28,8 +28,23 @@ description: >-
   that are not met are always all visible. Parts without entries get no tile:
   one line names all empty parts of a section.
 
-  The rule holds for every page. The shared module of the arrangement is the
-  only place that decides it.
+  The Overview (REQ-0019) is the one page with another arrangement, because its
+  lists are short and it is read as a whole. The two charts of its trend share a
+  row from 60rem on, and opening the table of one leaves the other as it is. Below them its
+  lists stand in two equally wide columns of tiles of unequal height. The
+  shorter column spreads the height it has left evenly over its gaps, so that
+  both end on the same line, but no gap grows beyond 48 CSS pixels; what is left
+  then stays below its last tile. The gaps spread only until the viewer uses
+  something in a column, chooses a period or the page reads its data again. From
+  then on they keep their size until another scope is chosen, so that opening
+  something moves only what is below it in its own column. A tile without
+  entries leaves no gap, and when one column has no tile the other takes the
+  full width. Where the page is narrower than 80rem, where the cells of the
+  widest table no longer fit half the width, the lists stand below each
+  other, the left column first, which is the order of reading and focus at every width.
+
+  The rule holds for every other page. The shared module of the arrangement is
+  the only place that decides it, also for the columns of the Overview.
 rationale: >-
   Tiles of unequal height beside each other leave gaps that look like missing
   content, and a neighbour that moves when something opens loses the reader's

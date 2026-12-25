@@ -12,14 +12,12 @@ import {
 } from '../api/client'
 import type { CalendarDate } from '../components/pb-date'
 import type { DataTable, DataTableRow } from '../components/pb-data-table'
-import type { ShareBar } from '../components/pb-share-bar'
 import {
   dashboardOverviews,
   fixtureTargets,
   reportOwner,
   respond,
 } from '../../../tools/preview/fixtures.mjs'
-import type { Section } from '../components/pb-section'
 import type { Sparkline } from '../components/pb-sparkline'
 import type { StateCounts } from '../components/pb-state-counts'
 import type { StatusPill } from '../components/pb-status-pill'
@@ -198,10 +196,10 @@ const statesMoving = loaded(
 
 const lists = (container: Element) =>
   [...container.querySelectorAll<HTMLElement>('.change-list')].map((list) => ({
-    heading: text(list.querySelector('h3')),
-    count: (list.querySelector('pb-section') as Section).count,
+    kind: text(list.querySelector('dt')),
     names: [...list.querySelectorAll('li')].map(text),
-    rest: text(list.querySelector('p:not(.see-all)')),
+    more: text(list.querySelector('button')),
+    rest: text(list.querySelector('dd > p, dd > .muted')),
   }))
 
 // @verifies REQ-0019.
@@ -218,45 +216,26 @@ test('names the repositories that changed their state in one list each, linked t
       [null, 'not_checked', 1],
     ),
   })
-  expect(lists(container)).toEqual([
-    {
-      heading: 'Newly to fix',
-      count: 7,
-      names: expect.arrayContaining(['acme/to_fix-from-in_order-0']),
-      rest: undefined,
-    },
-    {
-      heading: 'Back in order',
-      count: 4,
-      names: expect.any(Array),
-      rest: undefined,
-    },
-    {
-      heading: 'Newly not checked',
-      count: 2,
-      names: expect.any(Array),
-      rest: undefined,
-    },
-    {
-      heading: 'New repositories',
-      count: 2,
-      names: ['acme/to_fix-from-none-0', 'acme/not_checked-from-none-0'],
-      rest: undefined,
-    },
-    {
-      heading: 'No longer ignored',
-      count: 1,
-      names: ['acme/in_order-from-exempt-0'],
-      rest: undefined,
-    },
+  expect(lists(container).map(({ kind, more }) => [kind, more])).toEqual([
+    ['7 newly to fix', 'and 5 more'],
+    ['4 back in order', 'and 2 more'],
+    ['2 newly not checked', undefined],
+    ['2 new repositories', undefined],
+    ['1 no longer ignored', undefined],
   ])
-  const names = lists(container).flatMap((list) => list.names)
-  expect(new Set(names).size).toBe(names.length)
-  const links = container.querySelectorAll<HTMLAnchorElement>(
-    '.change-list:first-child a',
+  const shown = lists(container)
+  expect(shown.map(({ names }) => names.length)).toEqual([2, 2, 2, 2, 1])
+  expect(shown[3]!.names).toEqual([
+    'acme/to_fix-from-none-0',
+    'acme/not_checked-from-none-0',
+  ])
+  expect(container.querySelectorAll('pb-status-pill')).toHaveLength(2)
+  expect(container.querySelector('button')!.getAttribute('aria-label')).toBe(
+    'and 5\u00a0more newly to fix',
   )
-  expect(links).toHaveLength(7)
-  expect(links[0]?.getAttribute('href')).toBe(
+  const all = shown.flatMap((list) => list.names)
+  expect(new Set(all).size).toBe(all.length)
+  expect(container.querySelector('.change-list a')?.getAttribute('href')).toBe(
     '/repositories/acme/to_fix-from-in_order-0',
   )
   expect(text(container)).not.toMatch(/\d requirements?/u)
@@ -327,31 +306,11 @@ test('names what was decided: repositories ignored or not any more, waivers adde
       },
     },
   )
-  expect(lists(container)).toEqual([
-    {
-      heading: 'Newly ignored',
-      count: 7,
-      names: expect.any(Array),
-      rest: undefined,
-    },
-    {
-      heading: 'No longer ignored',
-      count: 1,
-      names: ['acme/in_order-from-exempt-0'],
-      rest: undefined,
-    },
-    {
-      heading: 'Waiver added',
-      count: 2,
-      names: ['acme/new (security)', 'acme/short (security)'],
-      rest: undefined,
-    },
-    {
-      heading: 'Waiver ended',
-      count: 2,
-      names: ['acme/short (security)', 'acme/old (security)'],
-      rest: undefined,
-    },
+  expect(lists(container).map(({ kind, names }) => [kind, names])).toEqual([
+    ['7 newly ignored', expect.any(Array)],
+    ['1 no longer ignored', ['acme/in_order-from-exempt-0']],
+    ['2 waivers added', ['acme/new (security)', 'acme/short (security)']],
+    ['2 waivers ended', ['acme/short (security)', 'acme/old (security)']],
   ])
   expect(
     container
@@ -361,7 +320,7 @@ test('names what was decided: repositories ignored or not any more, waivers adde
 })
 
 // @verifies REQ-0019.
-test('names five waivers and opens the others in place', async () => {
+test('names two waivers and opens the others in place', async () => {
   vi.mocked(report).mockImplementation(async (kind, query) =>
     kind === 'exemptions'
       ? {
@@ -373,18 +332,18 @@ test('names five waivers and opens the others in place', async () => {
       : (fixtureReport(kind, query) as never),
   )
   const view = await mount('/overview?mine=0')
-  const added = () => {
-    const [button] = [
-      ...section(view, 'changes')!.querySelectorAll('#all-waiver-added'),
-    ] as HTMLButtonElement[]
-    return button && { button, row: button.closest('.change-list')! }
-  }
+  const added = () =>
+    [...section(view, 'changes')!.querySelectorAll('.change-list')].find(
+      (row) => text(row.querySelector('dt')) === '9 waivers added',
+    )
   await vi.waitFor(() => expect(added()).toBeDefined())
-  expect(added()!.row.querySelectorAll('li')).toHaveLength(5)
-  expect(text(added()!.button)).toBe('All 9 repositories')
-  added()!.button.click()
+  expect(added()!.querySelectorAll('li')).toHaveLength(2)
+  const button = added()!.querySelector('button')!
+  expect(text(button)).toBe('and 7 more')
+  button.click()
   await view.updateComplete
-  expect(added()!.row.querySelectorAll('li')).toHaveLength(9)
+  expect(added()!.querySelectorAll('li')).toHaveLength(9)
+  expect(text(added()!.querySelector('button'))).toBe('show fewer')
 })
 
 // @verifies REQ-0019.
@@ -394,10 +353,11 @@ test('counts the states of new repositories only where not all of them are named
     value: moved([null, 'to_fix', 2], [null, 'in_order', 7]),
   })
   expect(lists(container)[0]).toMatchObject({
-    heading: 'New repositories',
-    count: 9,
+    kind: '9 new repositories',
+    more: 'and 7 more',
     rest: '7 In order, 2 To fix',
   })
+  expect(container.querySelector('pb-status-pill')).toBeNull()
 })
 
 // @verifies REQ-0019.
@@ -410,9 +370,7 @@ test('keeps the rest of the block when the waivers cannot be read', () => {
   expect(text(container)).toContain(
     'The waivers that changed could not be read.',
   )
-  expect(lists(container).map(({ heading }) => heading)).toEqual([
-    'Newly ignored',
-  ])
+  expect(lists(container).map(({ kind }) => kind)).toEqual(['1 newly ignored'])
 })
 
 // @verifies REQ-0019.
@@ -436,7 +394,7 @@ test('says how many repositories the read no longer names and links their list',
   const read = moved(['in_order', 'to_fix', 2])
   read.transitions[0]!.repositories = 9
   const container = changes(statesMoving, { kind: 'loaded', value: read })
-  expect(lists(container)[0]?.count).toBe(9)
+  expect(lists(container)[0]?.kind).toBe('9 newly to fix')
   expect(lists(container)[0]?.rest).toBe(
     "and 7 more not listed. All repositories to fix today; the list shows today's state, not the change",
   )
@@ -529,7 +487,7 @@ test.each([
   '/overview?org=acme&mine=0',
   '/overview?mine=0&period=90',
 ])(
-  'ends each sparkline at the number of its card and compares it with a week before, for %s',
+  'draws the last seven days up to the number of each card whatever the period, for %s',
   async (address) => {
     const view = await mount(address)
     await vi.waitFor(async () =>
@@ -548,13 +506,13 @@ test.each([
     for (const [index, [label, field]] of stateFields.entries()) {
       const { number, name, change } = shown[index]!
       expect(number).toBe(now[field])
-      const values = data.days.slice(-30).map((entry) => entry.states![field])
+      const values = data.days.slice(-8).map((entry) => entry.states![field])
       const unchanged = new Set(values).size === 1
       expect(name).toMatch(
         new RegExp(
           unchanged
-            ? `^${label}, 30 days: unchanged at ${number}$`
-            : `^${label}, 30 days: ${values[0]} to ${number}, lowest ${Math.min(...values)} on .+, highest ${Math.max(...values)} on .+$`,
+            ? `^${label}, 7 days: unchanged at ${number}$`
+            : `^${label}, 7 days: ${values[0]} to ${number}, lowest ${Math.min(...values)} on .+, highest ${Math.max(...values)} on .+$`,
           'u',
         ),
       )
@@ -569,7 +527,7 @@ test.each([
 )
 
 // @verifies REQ-0019.
-test('shows the numbers alone without a history that reaches back or a compliance read', async () => {
+test('draws the days that exist of a young history and the numbers alone without a compliance read', async () => {
   const young = await mount('/overview?org=unpolicied')
   await vi.waitFor(() =>
     expect(text(young.shadowRoot!.querySelector('#trend p'))).toContain(
@@ -577,7 +535,7 @@ test('shows the numbers alone without a history that reaches back or a complianc
     ),
   )
   for (const { name, change } of await cards(young)) {
-    expect(name).toBeUndefined()
+    expect(name).toMatch(/, 5 days: /u)
     expect(change).toBe('')
   }
   document.body.replaceChildren()
@@ -606,17 +564,23 @@ test('shows the numbers alone without a history that reaches back or a complianc
 // @verifies REQ-0019.
 test('names the newly ignored repositories and the waivers of the week from the reads of the scope', async () => {
   const view = await mount('/overview?mine=0')
-  const listed = (heading: string) =>
-    lists(section(view, 'changes')!).find((list) => list.heading === heading)
-  await vi.waitFor(() => expect(listed('Waiver ended')).toBeDefined())
+  const listed = (kind: RegExp) =>
+    lists(section(view, 'changes')!).find((list) => kind.test(list.kind!))
+  await vi.waitFor(() => expect(listed(/waivers? ended/u)).toBeDefined())
+  for (const button of section(view, 'changes')!.querySelectorAll<HTMLElement>(
+    'button.more',
+  )) {
+    button.click()
+  }
+  await view.updateComplete
   for (const { repository } of overview.repositories.filter(
     (entry) => entry.monitoring === 'ignored' && !entry.archived,
   )) {
-    expect(listed('Newly ignored')!.names).toContain(
+    expect(listed(/newly ignored/u)!.names).toContain(
       repository.split('/').slice(1).join('/'),
     )
   }
-  expect(listed('Waiver added')!.names).not.toHaveLength(0)
+  expect(listed(/waivers? added/u)!.names).not.toHaveLength(0)
   const [, query] = vi
     .mocked(report)
     .mock.calls.find(([kind]) => kind === 'exemptions')!
@@ -628,7 +592,7 @@ test('names the newly ignored repositories and the waivers of the week from the 
 })
 
 // @verifies REQ-0019.
-test('lists a repository without history a week ago under New repositories only', async () => {
+test('lists a repository without history a week ago as new only', async () => {
   const view = await mount('/overview?mine=0')
   await vi.waitFor(() =>
     expect(
@@ -646,9 +610,16 @@ test('lists a repository without history a week ago under New repositories only'
     .filter(({ from }) => from === null)
     .map(({ repository }) => repository.split('/').slice(1).join('/'))
   expect(fresh).not.toHaveLength(0)
-  for (const list of lists(section(view, 'changes')!)) {
-    const names = list.names.filter((name) => fresh.includes(name!))
-    expect(names).toEqual(list.heading === 'New repositories' ? fresh : [])
+  for (const button of section(view, 'changes')!.querySelectorAll<HTMLElement>(
+    'button.more',
+  )) {
+    button.click()
+  }
+  await view.updateComplete
+  for (const { kind, names } of lists(section(view, 'changes')!)) {
+    expect(
+      names.filter((name) => fresh.some((repository) => name === repository)),
+    ).toEqual(/new repositor/u.test(kind!) ? fresh : [])
   }
 })
 
@@ -665,7 +636,7 @@ test.each(
     (preview) => dashboardOverviews[preview]!.repositories.length > 0,
   ),
 )(
-  'states the same counts in the verdict, the numbers, the trend and What changed for %s',
+  'states the same counts in the verdict, the numbers and the trend for %s',
   async (preview) => {
     const data = respond(
       `${fixtureTargets.repositoryOverview}?preview=${preview}`,
@@ -676,7 +647,7 @@ test.each(
       params.set('preview', preview)
       return fixtureReport(kind, params) as never
     })
-    const view = await mount('/overview?mine=0&trend=repositories')
+    const view = await mount('/overview?mine=0')
     await vi.waitFor(() =>
       expect(view.shadowRoot!.querySelector('pb-time-series')).not.toBeNull(),
     )
@@ -766,13 +737,12 @@ test('lists every organization of the scope with its states linked to its list',
   expect(text(acme.querySelector('td'))).toBe(
     `${counts['in-order']} of ${counted}`,
   )
-  const bar = acme.querySelector<ShareBar>('td pb-share-bar')!
-  expect([bar.value, bar.total]).toEqual([counts['in-order'], counted])
+  expect(acme.querySelector('pb-share-bar, pb-sparkline')).toBeNull()
   expect(acme.querySelector('th a')!.getAttribute('href')).toMatch(
     /^\/overview\?org=acme/u,
   )
-  const links = [...acme.querySelectorAll('td:not(:last-child) a')].map(
-    (link) => link.getAttribute('href'),
+  const links = [...acme.querySelectorAll('td a')].map((link) =>
+    link.getAttribute('href'),
   )
   expect(links).toEqual(
     (['in-order', 'to-fix', 'not-checked'] as const)
@@ -785,8 +755,8 @@ test('lists every organization of the scope with its states linked to its list',
     true,
   )
   await vi.waitFor(() =>
-    expect(text(acme.querySelector('td:nth-last-child(2)'))).toMatch(
-      /^\d+, (unchanged since|\d+ (more|fewer) than) a week ago$/u,
+    expect(text(acme.querySelector('td:last-child'))).toMatch(
+      /^\d+ (±0, unchanged since|\+\d+, \d+ more than|−\d+, \d+ fewer than) a week ago$/u,
     ),
   )
 })
@@ -812,160 +782,64 @@ test('sorts the organizations by their share in order, one that counts nothing l
   ])
 })
 
-async function organizationCells(view: OverviewView) {
-  const table = section(view, 'organizations')!.querySelector<DataTable>(
-    'pb-data-table',
-  )!
-  return Promise.all(
-    (await rowsOf(table)).map(async (row) => {
-      const line = row.querySelector<Sparkline>('pb-sparkline')
-      await line?.updateComplete
-      return {
-        name: text(row.querySelector('th'))!,
-        number: text(row.querySelector('.trended > span'))?.split(',')[0],
-        line,
-        label: line?.shadowRoot
-          ?.querySelector('svg')
-          ?.getAttribute('aria-label'),
-        links: [...row.querySelectorAll('td:last-child a')].map((link) => ({
-          text: text(link),
-          name: link.getAttribute('aria-label'),
-          href: link.getAttribute('href')!,
-        })),
-      }
-    }),
-  )
-}
-
-async function mountSeveralHosts() {
-  const preview = 'overview-hosts'
-  const data = dashboardOverviews[preview]!
-  vi.mocked(repositoryOverview).mockResolvedValue(data)
-  vi.mocked(report).mockImplementation(async (kind, query) => {
-    const params = new URLSearchParams(query)
-    params.set('preview', preview)
-    return fixtureReport(kind, params) as never
-  })
-  const view = await mount('/overview?mine=0')
-  await vi.waitFor(async () =>
-    expect(
-      (await organizationCells(view)).some(({ label }) => label),
-    ).toBeTruthy(),
-  )
-  const params = new URLSearchParams(
-    vi.mocked(report).mock.calls.find(([kind]) => kind === 'compliance')![1],
-  )
-  params.set('preview', preview)
-  return {
-    view,
-    report: fixtureReport('compliance', params) as ComplianceReport,
-  }
-}
-
 // @verifies REQ-0019.
-test('draws the requirements not met per day of each organization, none for a young history', async () => {
-  const { view, report: data } = await mountSeveralHosts()
-  const shown = await organizationCells(view)
-  let young = 0
-  for (const { name, number, line, label } of shown) {
-    const owners = data.owners.filter(({ owner }) => owner === name)
-    const [since] = owners.flatMap((owner) => owner.recorded_since ?? []).sort()
-    const values = data.days.slice(-30).map(({ date }, index) =>
-      date < since!
-        ? null
-        : owners.reduce((total, owner) => {
-            const { outcomes } = owner.days.slice(-30)[index]!
-            return (
-              total + outcomes.outdated + outcomes.failing + outcomes.missing
-            )
-          }, 0),
+test.each([
+  ['a week of history', 7, '14 +4, 4 more than a week ago'],
+  ['a younger history', 6, '14'],
+])(
+  'sums the requirements not met over the owners of an organization, with %s',
+  (_case, since, shown) => {
+    const days = Array.from({ length: 8 }, (_, index) => daysBefore(7 - index))
+    const owner = (host: string, before: number, now: number) => ({
+      platform: 'github',
+      host,
+      owner: 'acme',
+      repositories: 1,
+      recorded_since: daysBefore(since),
+      days: days.map((date, index) =>
+        day(date, { notMet: index === 0 ? before : now }),
+      ),
+    })
+    const entry = overview.repositories.find(
+      (candidate) => organizationOf(candidate) === 'acme',
+    )!
+    const container = document.createElement('div')
+    render(
+      organizationsSection([entry], {
+        kind: 'loaded',
+        value: {
+          report: {
+            repositories: 2,
+            recorded_since: daysBefore(since),
+            days: days.map((date) => day(date, {})),
+            owners: [
+              owner('github.com', 3, 5),
+              owner('github.example.com', 7, 9),
+            ],
+          },
+          from: days[0]!,
+          to: today(),
+        },
+      }),
+      container,
     )
-    expect(line!.values).toEqual(values)
-    expect(String(values.at(-1))).toBe(number)
-    if (values.filter((value) => value !== null).length < 7) {
-      young += 1
-      expect(label).toBeUndefined()
-    } else {
-      expect(label).toMatch(
-        new RegExp(`^Requirements not met of ${name}, \\d+ days: `, 'u'),
-      )
-    }
-  }
-  expect(young).toBeGreaterThan(0)
-})
+    const [row] = container.querySelector<DataTable>('pb-data-table')!.rows
+    render(html`${row!.cells[4]}`, container)
+    expect(text(container)).toBe(shown)
+  },
+)
 
 // @verifies REQ-0019.
-test('sums the sparkline over the owners of an organization from the earliest of their histories', () => {
-  const days = Array.from({ length: 8 }, (_, index) => daysBefore(7 - index))
-  const owner = (host: string, since: number, notMet: number) => ({
-    platform: 'github',
-    host,
-    owner: 'acme',
-    repositories: 1,
-    recorded_since: daysBefore(since),
-    days: days.map((date) => day(date, { notMet })),
-  })
-  const entry = overview.repositories.find(
-    (candidate) => organizationOf(candidate) === 'acme',
-  )!
+test('says that the requirements not met of an organization are unknown when the trend cannot be read', () => {
   const container = document.createElement('div')
   render(
-    organizationsSection([entry], [entry], {
-      kind: 'loaded',
-      value: {
-        report: {
-          repositories: 2,
-          recorded_since: daysBefore(6),
-          days: days.map((date) => day(date, {})),
-          owners: [
-            owner('github.com', 3, 2),
-            owner('github.example.com', 6, 5),
-          ],
-        },
-        from: days[0]!,
-        to: today(),
-      },
-    }),
+    organizationsSection(overview.repositories, { kind: 'failed' }),
     container,
   )
-  const [row] = container.querySelector<DataTable>('pb-data-table')!.rows
-  render(html`${row!.cells[4]}`, container)
-  expect(container.querySelector<Sparkline>('pb-sparkline')!.values).toEqual([
-    null,
-    7,
-    7,
-    7,
-    7,
-    7,
-    7,
-    7,
-  ])
-})
-
-// @verifies REQ-0019.
-test('links each organization to its Policies page, once per host', async () => {
-  const { view } = await mountSeveralHosts()
-  const shown = await organizationCells(view)
-  const acme = shown.find(({ name }) => name === 'acme')!
-  expect(acme.links.map((link) => [link.text, link.name])).toEqual([
-    ['Policies (github.com)', 'Policies (github.com) of acme'],
-    ['Policies (github.example.com)', 'Policies (github.example.com) of acme'],
-  ])
-  expect(
-    acme.links.map(({ href }) =>
-      new URL(href, 'http://cockpit').searchParams.get('host'),
-    ),
-  ).toEqual(['github.com', 'github.example.com'])
-  for (const { name, links } of shown) {
-    if (name !== 'acme') {
-      expect(links.map((link) => [link.text, link.name])).toEqual([
-        ['Policies', `Policies of ${name}`],
-      ])
-    }
-    for (const { href } of links) {
-      expect(routeFor(href).view).toBe('policies')
-    }
-  }
+  const { rows } = container.querySelector<DataTable>('pb-data-table')!
+  expect(new Set(rows.map(({ cells }) => cells[4]))).toEqual(
+    new Set(['Unknown']),
+  )
 })
 
 // @verifies REQ-0019.
@@ -1073,7 +947,9 @@ test('ranks the unmet Rule Sets and links each number to exactly those repositor
     expect(
       read.filter((entry) => unmetSetKeys(entry).includes(unmet)),
     ).toHaveLength(item.value)
-    expect(item.note).toMatch(/^\d+\s/u)
+    expect(item.note).toMatch(
+      /^\d+\s(?:too|not|no)\s(?:old|passed|adopted|CI\srun)/u,
+    )
     expect(item.href).toContain('/rule-sets/detail?')
   }
 })

@@ -11,6 +11,8 @@ const height = 24
 const inset = 3
 /** A sparkline of fewer values shows no trend. */
 const minimumValues = 7
+/** A line that compares two days needs only these two. */
+const comparedValues = 2
 
 interface Point {
   index: number
@@ -20,7 +22,7 @@ interface Point {
 /**
  * One series of a number per day as a small line beside its number. Without axes and table, so its
  * accessible name states the period, the first and last value and the extremes. With fewer than
- * seven values it renders nothing.
+ * seven values it renders nothing, unless it compares its last day with its first.
  */
 export class Sparkline extends LitElement {
   static override properties = {
@@ -29,6 +31,7 @@ export class Sparkline extends LitElement {
     end: { type: String },
     label: { type: String },
     tone: { type: String },
+    compared: { type: Boolean },
     link: { attribute: false },
   }
 
@@ -79,6 +82,8 @@ export class Sparkline extends LitElement {
   /** The quantity, such as "To fix". */
   declare label: string
   declare tone: ChartTone
+  /** The first day is the one the last is compared with, so the days between them count, from two values on. */
+  declare compared: boolean
   /** Where the number of a day leads; nothing for a day that has no page behind its number. */
   declare link:
     | ((
@@ -87,7 +92,7 @@ export class Sparkline extends LitElement {
       ) => { label: string; href: string } | undefined)
     | undefined
   private readonly pointer = new DayPointer(this, {
-    days: () => (this.points().length < minimumValues ? 0 : this.values.length),
+    days: () => (this.points().length < this.minimum ? 0 : this.values.length),
     dayAt: (x, across) =>
       Math.max(
         0,
@@ -111,6 +116,11 @@ export class Sparkline extends LitElement {
     this.end = ''
     this.label = ''
     this.tone = 'neutral'
+    this.compared = false
+  }
+
+  private get minimum() {
+    return this.compared ? comparedValues : minimumValues
   }
 
   private points(): Point[] {
@@ -158,18 +168,18 @@ export class Sparkline extends LitElement {
     const last = points.at(-1) as Point
     const days =
       Math.round((Date.parse(this.end) - Date.parse(this.start)) / 86_400_000) +
-      1 -
+      (this.compared ? 0 : 1) -
       first.index
     const change =
       lowest.value === highest.value
         ? `unchanged at ${formatValue(first.value)}`
         : `${formatValue(first.value)} to ${formatValue(last.value)}, lowest ${formatValue(lowest.value)} on ${this.day(lowest.index)}, highest ${formatValue(highest.value)} on ${this.day(highest.index)}`
-    return `${this.label}, ${days} days: ${change}`
+    return `${this.label}, ${days} ${days === 1 ? 'day' : 'days'}: ${change}`
   }
 
   override render() {
     const points = this.points()
-    if (points.length < minimumValues) {
+    if (points.length < this.minimum) {
       return nothing
     }
     const lowest = points.reduce((low, point) =>

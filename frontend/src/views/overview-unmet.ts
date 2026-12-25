@@ -6,11 +6,18 @@ import '../components/pb-ranked-bars'
 import '../components/pb-widget'
 import { counted } from '../line-breaks'
 import { setKey, unmetReasons } from '../unmet-sets'
-import { outcomeLabels } from './repository-history'
 import { notMetPath, repositoryListPath } from './router'
 
 /** Every repository that is not ignored is in one of these states, so the list holds what was counted. */
 const listedStates = ['to-fix', 'not-checked', 'in-order'] as const
+
+/** Short words after a count, for the outcomes that leave a requirement not met. */
+const shortReasons: Partial<Record<PolicyOutcome, string>> = {
+  outdated: 'too old',
+  failing: 'not passed',
+  missing: 'not adopted',
+  no_evidence: 'no CI run',
+}
 
 const unmetHeadings: RankingHeadings = {
   label: 'Rule Set',
@@ -47,7 +54,9 @@ export function unmetItems(
     valueHref: repositoryListPath({ s: listedStates, unmet: key }),
     note: [...outcomes]
       .sort(([, a], [, b]) => b - a)
-      .map(([outcome, total]) => counted(total, outcomeLabels[outcome][0]))
+      .map(([outcome, total]) =>
+        counted(total, shortReasons[outcome] ?? outcome),
+      )
       .join(', '),
   }))
 }

@@ -86,7 +86,10 @@ description: >-
   between the lowest and the highest value, so a series without change is
   level; it stays open on a day without a value, nothing is drawn before the
   first value, and the last value is marked with a point. With fewer than seven
-  values it renders nothing. Its accessible name states the label, the
+  values it renders nothing. A sparkline that compares its last day with its
+  first, as in the numbers of the Overview, renders from two values on, and its
+  days count from the first to the last, so that eight daily values are seven
+  days. Its accessible name states the label, the
   days from the first value through the last date, the first and the last value
   and the lowest and the highest value with the first day of each, as in "To
   fix, 30 days: 9 to 8, lowest 6 on 3 December 2026, highest 10 on 24 November

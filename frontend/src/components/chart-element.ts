@@ -3,6 +3,7 @@ import {
   type CSSResultGroup,
   html,
   LitElement,
+  nothing,
   svg,
   type TemplateResult,
 } from 'lit'
@@ -40,6 +41,7 @@ export interface LegendEntry {
 export abstract class ChartElement extends LitElement {
   static override properties = {
     heading: { type: String },
+    titled: { type: Boolean },
     width: { state: true },
   }
 
@@ -267,12 +269,15 @@ export abstract class ChartElement extends LitElement {
   ]
 
   declare heading: string
+  /** The tile around the chart carries its title, so the heading is only read out. */
+  declare titled: boolean
   declare width: number
   private resizeObserver?: ResizeObserver
 
   constructor() {
     super()
     this.heading = ''
+    this.titled = false
     this.width = fallbackWidth
   }
 
@@ -326,11 +331,12 @@ export abstract class ChartElement extends LitElement {
   }
 
   override render() {
+    const title = html`<figcaption class=${this.titled ? 'assistive' : nothing}>${this.heading}</figcaption>`
     if (this.empty) {
-      return html`<figure><figcaption>${this.heading}</figcaption><p class="empty">No data in this period.</p></figure>`
+      return html`<figure>${title}<p class="empty">No data in this period.</p></figure>`
     }
     return html`<figure>
-      <figcaption>${this.heading}</figcaption>
+      ${title}
       ${this.renderChart()}
       <div class="foot">
         <details>

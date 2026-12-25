@@ -9,7 +9,7 @@ scope:
   - "Detects shortened and clipped text and reveals its full value on hover, focus and touch."
   - "Edits search and named filters using a shared filter bar."
   - "Names the next steps where nothing has reported yet and links the setup guide."
-  - "Decides from the loaded data whether two tiles of a section share a row."
+  - "Decides from the loaded data whether two tiles of a section share a row, and arranges the two columns of the Overview."
   - "Lays out table columns with declared shares and dividers and keeps headers visible on scroll."
 out_of_scope:
   - description: "Loading data."

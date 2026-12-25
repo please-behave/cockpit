@@ -79,3 +79,20 @@ test('renders nothing with fewer than seven values', async () => {
   const root = await show(chartFixtures.sparkline.short)
   expect(root.querySelector('svg')).toBeNull()
 })
+
+// @verifies REQ-0051.
+test.each([
+  [[3, 3, 4, 4, 5, 5, 6, 8], 'To fix, 7 days: 3 to 8'],
+  [[null, null, null, null, null, null, 6, 8], 'To fix, 1 day: 6 to 8'],
+])(
+  'counts the days back to the one it compares with and draws what exists of them, for %j',
+  async (values, start) => {
+    render(
+      html`<pb-sparkline compared label="To fix" start="2026-12-14" end="2026-12-21" .values=${values}></pb-sparkline>`,
+      document.body,
+    )
+    const element = document.querySelector<Sparkline>('pb-sparkline')!
+    await element.updateComplete
+    expect(name(element.shadowRoot!)).toMatch(new RegExp(`^${start}, `, 'u'))
+  },
+)

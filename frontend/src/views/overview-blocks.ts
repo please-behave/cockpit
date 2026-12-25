@@ -18,7 +18,6 @@ import { reportDateMarkup } from '../components/pb-date'
 import '../components/pb-error-state'
 import '../components/pb-option-group'
 import '../components/pb-share-bar'
-import '../components/pb-sparkline'
 import '../components/pb-widget'
 import type { ReadState } from '../keyed-read'
 import type { OpenLists } from '../open-lists'
@@ -47,7 +46,6 @@ import {
   repositoryListPath,
   repositoryOwner,
   localChecksPath,
-  policiesPath,
   routePatterns,
 } from './router'
 import { currentDay } from '../time-zone'
@@ -117,8 +115,8 @@ export function verdictChange(state: ReadState<TrendRead>) {
   return html` ${counted(now, now === 1 ? 'requirement not met' : 'requirements not met')}, ${difference(now, before, 'a week ago')}.`
 }
 
-/** A sparkline covers at most this many days, whatever the period of the trend. */
-const sparklineDays = 30
+/** The daily values of a sparkline: the day a week before and every day since, whatever the period of the trend. */
+const sparklineDays = changeDays + 1
 
 const stateFields = {
   'in-order': 'in_order',
@@ -177,7 +175,7 @@ function listsOrNone(
   before: string,
 ) {
   if (lists.length > 0) {
-    return html`<div class="changes">${lists}</div>`
+    return html`<dl class="changes">${lists}</dl>`
   }
   return names.kind === 'loaded' && exemptions.kind !== 'loading'
     ? html`<p class="muted">No repository changed its state since ${reportDateMarkup(before)}.</p>`
@@ -272,6 +270,7 @@ function changeBody(
 interface OrganizationRow extends DataTableRow {
   name: string
   counts: Record<CountedState, number>
+  /** Absent while it is loading, could not be read or has no history. */
   notMet: number | undefined
 }
 
@@ -286,44 +285,35 @@ const stateColumn = (
   state: CountedState,
 ): DataTableColumn<OrganizationRow> => ({
   label: repositoryStateLabels[state],
-  share: 11,
+  share: 21,
   compare: (left, right) => left.counts[state] - right.counts[state],
   ...(state === 'in-order'
     ? {
-        share: 19,
-        holds: 'share' as const,
-        overflow: 'wrap' as const,
+        share: 17,
         compare: (left: OrganizationRow, right: OrganizationRow) =>
           inOrderShare(left) - inOrderShare(right),
       }
     : {}),
-  ...(state === 'to-fix' ? { sorted: 'descending' as const } : {}),
+  ...(state === 'to-fix' ? { share: 13, sorted: 'descending' as const } : {}),
 })
 
 const organizationColumns: DataTableColumn<OrganizationRow>[] = [
   {
     label: 'Organization',
-    share: 20,
+    share: 22,
     compare: (left, right) => compareText(left.name, right.name),
   },
   ...countedStates.map(stateColumn),
   {
-    label: 'Requirements not met',
-    share: 25,
-    overflow: 'wrap',
+    label: `Not met, ${counted(changeDays, 'days')}`,
+    share: 27,
     compare: (left, right) => (left.notMet ?? -1) - (right.notMet ?? -1),
-  },
-  {
-    label: 'Policies',
-    share: 14,
-    overflow: 'wrap',
-    compare: (left, right) => compareText(left.name, right.name),
   },
 ]
 
 /**
- * The requirements not met of an organization, summed over its owners: today, a week before and per
- * day of the sparkline, without a value on a day before the history of the organization.
+ * The requirements not met of an organization, summed over its owners: today and, once the history
+ * reaches back that far, a week before.
  */
 function organizationNotMet(data: ComplianceReport, name: string) {
   const owners = data.owners.filter((owner) => owner.owner === name)
@@ -335,75 +325,48 @@ function organizationNotMet(data: ComplianceReport, name: string) {
       const day = owner.days.at(offset)
       return total + (day ? notMet(day) : 0)
     }, 0)
-  const days = data.days.slice(-sparklineDays)
-  const [since] = owners
-    .flatMap(({ recorded_since }) => recorded_since ?? [])
-    .sort()
   return {
     now: sum(-1),
     before: comparedDays(data) ? sum(-1 - changeDays) : undefined,
-    start: days[0]?.date ?? '',
-    end: days.at(-1)?.date ?? '',
-    values: days.map(({ date }, index) =>
-      since === undefined || date < since ? null : sum(index - days.length),
-    ),
   }
 }
 
-function notMetCell(
-  name: string,
-  change: ReturnType<typeof organizationNotMet>,
-) {
+/** Today's number with the change against a week before, which is read out in words. */
+function notMetCell(change: ReturnType<typeof organizationNotMet>) {
   if (change === undefined) {
     return 'No history'
   }
-  const text =
-    change.before === undefined
-      ? String(change.now)
-      : html`${change.now}, ${difference(change.now, change.before, 'a week ago')}`
-  return html`<div class="trended"><span>${text}</span><pb-sparkline tone="failed"
-    .label=${`Requirements not met of ${name}`} .start=${change.start} .end=${change.end}
-    .values=${change.values} .link=${() => ({
-      label: `Trend of ${name}`,
-      href: `${routePatterns.overview}?${new URLSearchParams({ org: name })}#trend`,
-    })}></pb-sparkline></div>`
-}
-
-/** One link to the Policies page per host on which the organization has an owner. */
-function policiesCell(name: string, owners: readonly PolicyOwner[]) {
-  const several = owners.length > 1
-  return html`${owners.map((owner, index) => {
-    const label = several ? `Policies (${owner.host})` : 'Policies'
-    return html`${index > 0 ? ' ' : nothing}<a data-route href=${scoped(policiesPath(owner, several))}
-      aria-label=${`${label} of ${name}`}>${label}</a>`
-  })}`
+  const { now, before } = change
+  if (before === undefined) {
+    return String(now)
+  }
+  const moved = Math.abs(now - before)
+  const sign = now > before ? '+' : '−'
+  return html`<span class="nowrap">${now} <span class="muted" aria-hidden="true">${moved === 0 ? '±0' : `${sign}${moved}`}</span><span class="visually-hidden">, ${difference(now, before, 'a week ago')}</span></span>`
 }
 
 function countCell(organization: string, state: CountedState, count: number) {
   return count === 0
-    ? html`<span class="muted">0</span>`
+    ? html`<span class="zero">0</span>`
     : html`<a data-route href=${scoped(
         repositoryListPath({ s: [state] }, organization),
       )}>${count}</a>`
 }
 
-/** The repositories in order out of those that count, with their share. */
+/** The repositories in order out of those that count. */
 function inOrderCell(organization: string, counts: OrganizationRow['counts']) {
-  const count = counts['in-order']
   const all = countedTotal(counts)
-  const cell = countCell(organization, 'in-order', count)
+  const cell = countCell(organization, 'in-order', counts['in-order'])
   return all === 0
     ? cell
-    : html`<pb-share-bar class="nowrap" tone="passed" .value=${count} .total=${all}>${cell}\u00a0of\u00a0${all}</pb-share-bar>`
+    : html`<span class="out-of">${cell}\u00a0of\u00a0${all}</span>`
 }
 
-/**
- * One row per organization of the scope, with its states, its requirements not met and its Policies
- * pages, which follow from all entries so that a scope never hides a second host.
- */
+const unloaded = { idle: 'No history', loading: '…', failed: 'Unknown' }
+
+/** One row per organization of the scope, with its states and its requirements not met. */
 export function organizationsSection(
   entries: readonly RepositoryOverviewEntry[],
-  all: readonly RepositoryOverviewEntry[],
   trend: ReadState<TrendRead>,
 ) {
   const byOrganization = Map.groupBy(entries, (entry) => organizationOf(entry))
@@ -425,8 +388,7 @@ export function organizationsSection(
             ? inOrderCell(name, counts)
             : countCell(name, state, counts[state]),
         ),
-        trend.kind === 'loaded' ? notMetCell(name, change) : '…',
-        policiesCell(name, organizationOwners(all, name)),
+        trend.kind === 'loaded' ? notMetCell(change) : unloaded[trend.kind],
       ],
     }
   })
@@ -517,6 +479,6 @@ export function localChecksSection(
       ? undefined
       : { href: localChecksPath({ period }), label: 'Local checks' }
   return html`<pb-widget id="local-checks" heading="Local checks" .link=${link}>
-    <div slot="metadata">${line}</div>${problem}
+    ${line === nothing ? nothing : html`<p>${line}</p>`}${problem}
   </pb-widget>`
 }

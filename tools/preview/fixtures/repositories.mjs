@@ -559,6 +559,9 @@ const unchangedRepositories = new Set(
   ].map((name) => `github.com/acme/${name}`),
 )
 
+/** The only repository of its overview, with a history of nine days. */
+export const firstWeekRepository = 'github.com/acme/first-week'
+
 export const dashboardOverviews = {
   'overview-ignored': {
     ...repositoryOverview,
@@ -577,6 +580,12 @@ export const dashboardOverviews = {
     repositories: repositoryOverview.repositories.filter(({ repository }) =>
       shortRankingRepository.test(repository),
     ),
+  },
+  'overview-first-week': {
+    ...repositoryOverview,
+    repositories: repositoryOverview.repositories
+      .filter(({ repository }) => repository.endsWith('/policy-outdated'))
+      .map((entry) => ({ ...entry, repository: firstWeekRepository })),
   },
   'dashboard-large': {
     ...repositoryOverview,
