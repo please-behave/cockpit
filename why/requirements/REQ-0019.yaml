@@ -23,7 +23,7 @@ description: >-
   viewer_permission of the overview (REQ-0062). The blocks follow in this order:
   the verdict with its row, the three numbers, Not checked, Trend, and then To
   fix, What changed, Most often not met, Coming up, Organizations and Local
-  checks, which REQ-0083 splits into two columns by their heights and orders by
+  checks, which REQ-0087 splits into two columns by their heights and orders by
   this priority. The reading and focus order is the order shown, the left column
   before the right one. The state cards sit side by side where there is room. To
   fix, Not checked and Most often not met are left out when they have no entry,

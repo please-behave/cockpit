@@ -614,7 +614,7 @@ test('leads from the numbers of a version to exactly its repositories', async ()
   expect(scroll).toHaveBeenCalled()
 })
 
-// @verifies REQ-0029, REQ-0083.
+// @verifies REQ-0029, REQ-0086.
 test('folds only repositories that pass in full and do not lag', async () => {
   const passing = Array.from({ length: 9 }, (_, index) => ({
     ...compliance[0]!,
@@ -639,7 +639,7 @@ test('folds only repositories that pass in full and do not lag', async () => {
   expect(all.textContent).not.toContain('No matching')
 })
 
-// @verifies REQ-0029, REQ-0083.
+// @verifies REQ-0029, REQ-0086.
 test('keeps every repository that did not pass in full however many there are', async () => {
   const failingOnes = Array.from({ length: 8 }, (_, index) => ({
     ...compliance[1]!,

@@ -1,0 +1,20 @@
+id: REQ-0088
+name: Stability of the Overview Columns
+area: cockpit
+description: >-
+  The split is decided once for a scope, when every read behind the tiles has
+  answered, and stays, also when the page reads its data again. It may differ
+  from visit to visit with the data. The tiles grow only until the viewer uses
+  something in a column, chooses a period or the page reads its data again; from
+  then on each keeps at least its height until another scope is chosen, so that
+  opening something moves only what is below it in its own column. A tile that
+  gets its first entry later joins the shorter column. When one column has no
+  tile the other takes the full width. Where the page is narrower than 80rem,
+  where the cells of the widest table no longer fit half the width, the tiles
+  stand below each other by priority. The order of reading and focus is the
+  order shown at every width, the left column first.
+rationale: >-
+  A neighbour that moves when something opens loses the reader's place.
+decisions:
+  - DEC-0019
+  - why:DEC-0026

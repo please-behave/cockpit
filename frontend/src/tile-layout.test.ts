@@ -1,4 +1,4 @@
-// @verifies REQ-0083.
+// @verifies REQ-0083, REQ-0086, REQ-0087, REQ-0088.
 import { html, nothing, render } from 'lit'
 import { expect, test, vi } from 'vitest'
 import {

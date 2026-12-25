@@ -458,7 +458,7 @@ test('draws a taller row, groups the legend under labels and marks days across t
   ])
 })
 
-// @verifies REQ-0051, REQ-0083. Five rows with the unit after each number, the others in place.
+// @verifies REQ-0051, REQ-0086. Five rows with the unit after each number, the others in place.
 test('shows five items of a ranking and opens the others in place', async () => {
   const chart = new RankedBars()
   chart.heading = 'Which repositories had the highest share?'

@@ -355,7 +355,7 @@ test('lists five repositories to fix, those with a since first and oldest first 
   ).toEqual(['', ''])
 })
 
-// @verifies REQ-0019, REQ-0083.
+// @verifies REQ-0019, REQ-0086.
 test('gives To fix and Not checked no tile while they are empty', async () => {
   const clear = fixture('dashboard-clear')
   overview.mockResolvedValue(clear)
@@ -826,14 +826,14 @@ const columnsOf = (view: OverviewView) =>
     ),
   )
 
-// @verifies REQ-0019, REQ-0083.
+// @verifies REQ-0019, REQ-0086, REQ-0087.
 test('splits the tiles that have entries and leaves out the others', async () => {
   overview.mockResolvedValue(repositories(entry('acme/one')))
   const view = await mount()
   expect(columnsOf(view)).toEqual([['changes'], ['local-checks']])
 })
 
-// @verifies REQ-0083.
+// @verifies REQ-0088.
 test('stacks the tiles by priority in one column on a narrow screen', async () => {
   showPage({ wide: false })
   overview.mockResolvedValue(fixtures)
@@ -850,7 +850,7 @@ test('stacks the tiles by priority in one column on a narrow screen', async () =
   ])
 })
 
-// @verifies REQ-0083.
+// @verifies REQ-0088.
 test('holds the heights of the tiles before something in them changes and lets them grow for another scope', async () => {
   overview.mockResolvedValue(fixtures)
   const view = await mount()
@@ -891,7 +891,7 @@ test('shows a date today and 90 days ahead and none after', () => {
   expect(dates.map(({ date }) => date)).toEqual(['2026-12-18', '2027-03-18'])
 })
 
-// @verifies REQ-0019, REQ-0083.
+// @verifies REQ-0019, REQ-0086.
 test('shows five dates and opens all of them in place', async () => {
   overview.mockResolvedValue(
     repositories(

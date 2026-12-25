@@ -1,0 +1,16 @@
+id: REQ-0086
+name: Lists and Empty Parts in Tiles
+area: cockpit
+description: >-
+  A list in a tile shows five rows and then a link or button "All N". A list
+  that would open in place shows all its rows at once when it has at most eight,
+  without the button, wherever a requirement gives it five rows. The main
+  list of a page is not cut below what a viewer must act on, so requirements
+  that are not met are always all visible. Parts without entries get no tile:
+  one line names all empty parts of a section.
+rationale: >-
+  Short lists keep a page readable, while what a viewer must act on stays in
+  view and an empty part takes no tile of its own.
+decisions:
+  - DEC-0019
+  - why:DEC-0026

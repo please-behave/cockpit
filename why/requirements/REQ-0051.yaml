@@ -32,7 +32,7 @@ description: >-
   item has a page, and the number at the end of the bar, followed by its unit on the same line where the quantity
   has one, in one palette token unless a bar carries an outcome; the number may link
   what it counts and a last column may hold a note. They show five rows and
-  open the others in place (REQ-0083). An
+  open the others in place (REQ-0086). An
   interval timeline gives each object a row and each interval a segment on a
   shared day axis, in the token of its state; an open interval reaches the end
   of the period with a marked end and a forecast interval is drawn distinctly.

@@ -50,7 +50,7 @@ description: >-
   age of CON-0014 belongs to all Rule Sets a repository does not meet, so it is
   stated only when this is the only one, else "not known", and the column is
   absent when the ledger states none. The oldest stands first, those of unknown
-  age last; five rows show with the button "All N repositories" (REQ-0083). The
+  age last; five rows show with the button "All N repositories" (REQ-0086). The
   address fragment not-met leads to it, and the overview, the statement and the
   policies view link a Rule Set that is not met there.
 
@@ -143,7 +143,7 @@ description: >-
   that is too old says "too old", or "needs 2.0 or newer" when the requirements
   in force need different versions. Filters narrow this list only and show
   every match. Without a filter the list shows five rows and
-  the button "All N repositories" (REQ-0083); while no requirement is in force,
+  the button "All N repositories" (REQ-0086); while no requirement is in force,
   and so no block Not met exists, it shows every repository that did not pass in
   full, filled up to five rows with the others.
 

@@ -116,7 +116,7 @@ test('says in one line that every repository meets the requirement', async () =>
   expect(jumps(page)[0]).toEqual(['Repositories', '3'])
 })
 
-// @verifies REQ-0029, REQ-0083.
+// @verifies REQ-0029, REQ-0086.
 test('lists what holds each repository back, the oldest first, all of at most eight at once', async () => {
   const page = await mount(reviewTargets.ruleSetManyBehind)
   await vi.waitFor(() => expect(notMetRows(page)).toHaveLength(7))

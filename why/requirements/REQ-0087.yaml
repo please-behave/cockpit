@@ -1,0 +1,32 @@
+id: REQ-0087
+name: Columns of the Overview
+area: cockpit
+description: >-
+  The Overview (REQ-0019) is the one page with another arrangement, because its
+  lists are short and it is read as a whole. The two charts of its trend share a
+  row from 60rem on, and opening the table of one leaves the other as it is.
+  Below them its lists stand in two equally wide columns that end on the same
+  line, with the same gap between all tiles:
+
+  1. Every tile has a fixed priority, which the page does not show: To fix, What
+  changed, Most often not met, Coming up, Organizations, Local checks, the
+  highest first.
+
+  2. Of all splits of the present tiles into two columns the page takes the one
+  whose heights are closest. The heights are estimated from the loaded data, the
+  rows with their wrapped lines and the headers. Only an exact tie prefers the
+  split that puts the two tiles of highest priority into different columns, then
+  the one whose left column holds the higher priorities.
+
+  3. Each column is ordered by priority, and the one with the highest priority
+  is the left one. So the most important tile is at the top left, and the second
+  one is never below the second place.
+
+  4. The tiles of the shorter column take the difference in proportion to their
+  heights, with their content at the top.
+rationale: >-
+  Short lists read as a whole end on one line, with the most important tile at
+  the top left.
+decisions:
+  - DEC-0019
+  - why:DEC-0026

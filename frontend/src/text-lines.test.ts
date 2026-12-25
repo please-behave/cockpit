@@ -1,4 +1,4 @@
-// @verifies REQ-0083.
+// @verifies REQ-0083, REQ-0087.
 import { html } from 'lit'
 import { expect, test } from 'vitest'
 import { flowHeight, lineWidth, linkLine, textHeight } from './text-lines'

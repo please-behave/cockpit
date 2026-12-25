@@ -132,7 +132,7 @@ test('says where the history starts once and only when that lies in the period',
   expect(text(section(view, 'reruns'))).not.toContain('History starts')
 })
 
-// @verifies REQ-0074, REQ-0083.
+// @verifies REQ-0074, REQ-0083, REQ-0086.
 test('ranks repositories and rules in one row and opens both with one control that says how many there are', async () => {
   const view = await mount('/local-checks?mine=0')
   const coverage = readOf<HookCoverageReport>('hook-coverage')
