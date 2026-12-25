@@ -4,7 +4,7 @@ import { linkStyles } from '../styles/links'
 import './pb-external-link'
 
 export const setupGuideUrl =
-  'https://github.com/please-behave/docs/blob/main/src/getting-started.md'
+  'https://please-behave.github.io/docs/guides/connect-a-repository.html'
 
 export type Step = 'init' | 'hooks' | 'publish' | 'policy'
 
