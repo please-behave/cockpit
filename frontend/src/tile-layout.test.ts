@@ -1,11 +1,14 @@
 // @verifies REQ-0083.
-import { expect, test } from 'vitest'
+import { html, nothing, render } from 'lit'
+import { expect, test, vi } from 'vitest'
 import {
+  type ColumnTile,
   columnWidths,
   emptyParts,
   fittedColumns,
   type Tile,
   TileArrangement,
+  TileColumns,
 } from './tile-layout'
 
 const small: Tile = { rows: 3, width: 400, opens: false }
@@ -102,4 +105,87 @@ test('names the empty parts in one line', () => {
   expect(emptyParts(['releases', 'deployments'])).toBe(
     'No releases or deployments reported.',
   )
+})
+
+/** Tiles named a, b, c … by their priority. */
+const tilesOf = (...heights: number[]): ColumnTile[] =>
+  heights.map((height, index) => ({
+    id: String.fromCharCode(97 + index),
+    height,
+    content: html`${nothing}`,
+  }))
+
+test.each([
+  ['the heights measured for six tiles', [214, 356, 317, 303, 255, 82], 'ade'],
+  ['one tile higher than all others', [100, 100, 900, 100, 100, 100], 'abdef'],
+  ['a first tile higher than all others', [900, 100, 100, 100], 'a'],
+  ['equal tiles, a tie that parts the first two', [100, 100, 100, 100], 'ac'],
+  ['a tie between two others of the same height', [300, 300, 100, 100], 'ac'],
+  ['a split that is closer by one pixel', [101, 100, 100, 100], 'ac'],
+  ['a split that keeps the first two together', [100, 103, 102, 101], 'ab'],
+  ['two tiles of any height', [900, 50], 'a'],
+  ['one tile', [100], 'a'],
+  ['no tile', [], ''],
+] as const)(
+  'puts the split of closest heights left for %s',
+  (_case, heights, left) => {
+    expect(tileColumns().shown(tilesOf(...heights))[0] ?? '').toBe(left)
+  },
+)
+
+function tileColumns(wide = true) {
+  vi.stubGlobal('matchMedia', () => ({ matches: wide }))
+  const host = {
+    renderRoot: document.createElement('div'),
+    addController: vi.fn(),
+    removeController: vi.fn(),
+    requestUpdate: vi.fn(),
+    updateComplete: Promise.resolve(true),
+  }
+  const layout = new TileColumns(host)
+  vi.unstubAllGlobals()
+  return {
+    layout,
+    shown(tiles: readonly ColumnTile[], settled = true) {
+      render(layout.render(tiles, settled), host.renderRoot)
+      return [...host.renderRoot.querySelectorAll('.tile-column')].map(
+        (column) =>
+          [...column.querySelectorAll<HTMLElement>('.tile')]
+            .map(({ dataset }) => dataset.tile)
+            .join(''),
+      )
+    },
+  }
+}
+
+const without = (tiles: readonly ColumnTile[], ...ids: string[]) =>
+  tiles.filter(({ id }) => !ids.includes(id))
+
+test('decides the split once all reads have answered and keeps it until another scope', () => {
+  const { layout, shown } = tileColumns()
+  expect(shown(tilesOf(100, 100, 100, 100), false)).toEqual(['ac', 'bd'])
+  expect(shown(tilesOf(300, 100, 100, 100))).toEqual(['a', 'bcd'])
+  expect(shown(tilesOf(100, 100, 100, 100))).toEqual(['a', 'bcd'])
+  layout.release()
+  expect(shown(tilesOf(100, 100, 100, 100))).toEqual(['ac', 'bd'])
+})
+
+test('keeps the split shown when the viewer uses the columns before all reads answered', () => {
+  const { layout, shown } = tileColumns()
+  shown(tilesOf(100, 100, 100, 100), false)
+  layout.hold()
+  expect(shown(tilesOf(300, 100, 100, 100))).toEqual(['ac', 'bd'])
+})
+
+test('leaves the other tiles in their columns when one goes or comes', () => {
+  const { shown } = tileColumns()
+  const tiles = tilesOf(100, 100, 100, 100)
+  expect(shown(without(tiles, 'd'))).toEqual(['a', 'bc'])
+  expect(shown(tiles)).toEqual(['ad', 'bc'])
+  expect(shown(without(tiles, 'a'))).toEqual(['d', 'bc'])
+  expect(shown(without(tiles, 'b', 'c'))).toEqual(['ad'])
+})
+
+test('stacks all tiles by priority on a narrow page', () => {
+  expect(tileColumns(false).shown(tilesOf(100, 100, 100))).toEqual(['abc'])
 })

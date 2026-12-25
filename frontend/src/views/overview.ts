@@ -58,10 +58,10 @@ import {
 } from './overview-blocks'
 import { OpenLists } from '../open-lists'
 import {
-  ColumnGaps,
   columnStyles,
+  type ColumnTile,
   shownRows,
-  tileColumns,
+  TileColumns,
 } from '../tile-layout'
 import { KeyedRead } from '../keyed-read'
 import { offersDetails, withDetails } from '../overview-details'
@@ -80,6 +80,8 @@ import {
 import { anchorOf } from '../glossary'
 import { counted } from '../line-breaks'
 import { repositoryListPath, routePatterns } from './router'
+import { lineWidth, linkLine, textHeight } from '../text-lines'
+import { contentWidth, lineGap, tileFrame } from '../tile-height'
 import { statementPath } from './statement-scope'
 import { currentDay } from '../time-zone'
 import { nothingRequired } from '../unmet-sets'
@@ -90,6 +92,7 @@ import {
   defaultChange,
   readExemptions,
   readStateChanges,
+  withoutHost,
 } from './overview-changes'
 import { mostNotMet, unmetItems } from './overview-unmet'
 import { upcomingDates } from './overview-upcoming'
@@ -126,6 +129,29 @@ function compareToFix(left: Judged, right: Judged) {
   return (
     compareSince(left.state.since, right.state.since) ||
     compareText(left.entry.repository, right.entry.repository)
+  )
+}
+
+const longestAge = lineWidth('999 days')
+const columnGap = 14
+const largestNameShare = 0.45
+
+/** The height of the rows to fix: the name, the reason in the width that is left, and the age. */
+function toFixHeight(
+  rows: readonly { repository: string; reason: unknown; since: unknown }[],
+) {
+  const width = contentWidth()
+  const name = Math.min(
+    Math.max(
+      ...rows.map(({ repository }) => lineWidth(withoutHost(repository))),
+    ),
+    width * largestNameShare,
+  )
+  const age = rows.some(({ since }) => since) ? longestAge : 0
+  const reason = width - name - age - 2 * columnGap
+  return rows.reduce(
+    (sum, row) => sum + Math.max(linkLine, textHeight(row.reason, reason)),
+    (rows.length - 1) * lineGap,
   )
 }
 
@@ -279,8 +305,8 @@ export class OverviewView extends CockpitView<OverviewData> {
   private readonly changes = new KeyedRead<RepositoryOverviewEntry[]>(this)
   private readonly classes = new ScopeClasses(this)
   private readonly lists = new OpenLists(this)
-  private readonly gaps = new ColumnGaps(this)
-  /** The scope the page shows; another one shows other tiles, whose gaps spread anew. */
+  private readonly columns = new TileColumns(this)
+  /** The scope the page shows; another one shows other tiles, which are split anew. */
   private shownScope: string | undefined
   /** The class of the last read; another one reads the members again. */
   private readClass: string | undefined
@@ -333,7 +359,7 @@ export class OverviewView extends CockpitView<OverviewData> {
   }
 
   protected override async read(signal: AbortSignal): Promise<OverviewData> {
-    this.gaps.hold()
+    this.columns.hold()
     const value = currentScope().class
     this.readClass = value
     const policyClass = value === undefined ? undefined : parseClass(value)
@@ -362,7 +388,7 @@ export class OverviewView extends CockpitView<OverviewData> {
       return
     }
     const scope = effectiveScope(entries)
-    this.keepGaps(changed, JSON.stringify(scope))
+    this.keepColumns(changed, JSON.stringify(scope))
     if (scope.class !== this.readClass) {
       this.readClass = scope.class
       void this.load()
@@ -407,12 +433,12 @@ export class OverviewView extends CockpitView<OverviewData> {
   }
 
   /** The tiles stay where they are for the scope shown, whatever period is chosen or opens. */
-  private keepGaps(changed: PropertyValues<this>, scope: string) {
+  private keepColumns(changed: PropertyValues<this>, scope: string) {
     if (scope !== this.shownScope) {
       this.shownScope = scope
-      this.gaps.release()
+      this.columns.release()
     } else if (changed.has('search')) {
-      this.gaps.hold()
+      this.columns.hold()
     }
   }
 
@@ -440,21 +466,39 @@ export class OverviewView extends CockpitView<OverviewData> {
     </div>`
   }
 
-  private toFix(toFix: readonly Judged[]) {
+  private toFix(toFix: readonly Judged[]): ColumnTile {
     const count = toFix.length
-    if (count === 0) {
-      return nothing
-    }
-    return html`<pb-widget id="to-fix" heading="To fix, oldest first"
+    const rows = toFix.slice(0, shownRows).map(({ entry, state }) => ({
+      repository: entry.repository,
+      reason: stateReason(entry, state, 1),
+      since: state.since,
+    }))
+    const content = html`<pb-widget fill id="to-fix" heading="To fix, oldest first"
       .link=${{ href: stateHref('to-fix'), label: `All ${count} to fix` }}>
-      <ul class="rows to-fix">${toFix.slice(0, shownRows).map(
-        ({ entry, state }) => html`<li>
-            ${repositoryReference(entry.repository)}
-            <span class="reason">${stateReason(entry, state, 1)}</span>
-            <span class="muted nowrap">${state.since ? html`<pb-relative-time duration .value=${state.since}></pb-relative-time>` : nothing}</span>
+      <ul class="rows to-fix">${rows.map(
+        ({ repository, reason, since }) => html`<li>
+            ${repositoryReference(repository)}
+            <span class="reason">${reason}</span>
+            <span class="muted nowrap">${since ? html`<pb-relative-time duration .value=${since}></pb-relative-time>` : nothing}</span>
           </li>`,
       )}</ul>
     </pb-widget>`
+    return {
+      id: 'to-fix',
+      height: tileFrame.link + toFixHeight(rows),
+      content,
+    }
+  }
+
+  /** Whether every read behind the columns has answered, so that their heights are known. */
+  private get settled() {
+    return [
+      this.trendRead,
+      this.changedRead,
+      this.exemptionsRead,
+      this.localChecks,
+      this.changes,
+    ].every(({ state }) => state.kind !== 'loading')
   }
 
   /** The reasons why repositories are not checked, in one line with the number of each. */
@@ -594,9 +638,9 @@ export class OverviewView extends CockpitView<OverviewData> {
         .state=${this.trendRead.state} .retry=${this.trendRead.retry}
         .action=${html`<a data-route class="export" href=${scoped(statementPath())}>Statement for a period</a>`}
         @period-select=${this.choosePeriod}></pb-overview-trend>
-      ${tileColumns(
+      ${this.columns.render(
         [
-          this.toFix(toFix),
+          ...(toFix.length > 0 ? [this.toFix(toFix)] : []),
           changesSection(
             this.trendRead.state,
             this.trendRead.retry,
@@ -608,6 +652,13 @@ export class OverviewView extends CockpitView<OverviewData> {
               open: this.lists,
             },
           ),
+          ...(unmet.length > 0 ? [mostNotMet(unmet)] : []),
+          ...(dates.length > 0
+            ? [upcomingDates(dates, this.lists, later.kind === 'failed')]
+            : []),
+          ...(severalOrganizations
+            ? [organizationsSection(inScopeEntries, this.trendRead.state)]
+            : []),
           localChecksSection(
             selection && 'query' in selection ? selection.query : undefined,
             this.period,
@@ -615,16 +666,7 @@ export class OverviewView extends CockpitView<OverviewData> {
             this.localChecks.retry,
           ),
         ],
-        [
-          unmet.length > 0 ? mostNotMet(unmet) : nothing,
-          dates.length > 0
-            ? upcomingDates(dates, this.lists, later.kind === 'failed')
-            : nothing,
-          severalOrganizations
-            ? organizationsSection(inScopeEntries, this.trendRead.state)
-            : nothing,
-        ],
-        this.gaps.hold,
+        this.settled,
       )}
       ${
         dates.length > 0

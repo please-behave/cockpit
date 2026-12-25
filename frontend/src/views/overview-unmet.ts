@@ -1,10 +1,15 @@
 import { html } from 'lit'
 import type { PolicyOutcome, RepositoryOverviewEntry } from '../api/client'
-import type { RankedItem } from '../charts'
-import type { RankingHeadings } from '../components/pb-ranked-bars'
+import { rankItems, type RankedItem } from '../charts'
+import {
+  type RankingHeadings,
+  shownColumns,
+} from '../components/pb-ranked-bars'
 import '../components/pb-ranked-bars'
 import '../components/pb-widget'
 import { counted } from '../line-breaks'
+import { listButton, tableHeight, tileFrame } from '../tile-height'
+import { closedRows, type ColumnTile } from '../tile-layout'
 import { setKey, unmetReasons } from '../unmet-sets'
 import { notMetPath, repositoryListPath } from './router'
 
@@ -61,9 +66,22 @@ export function unmetItems(
   }))
 }
 
-export function mostNotMet(items: readonly RankedItem[]) {
-  return html`<pb-widget id="most-not-met" heading="Most often not met">
+/** Its height counts the closed list, which the ranking opens by itself. */
+export function mostNotMet(items: readonly RankedItem[]): ColumnTile {
+  const shown = rankItems(items).slice(0, closedRows(items.length))
+  const height =
+    tileFrame.plain +
+    tableHeight(
+      shownColumns(shown, unmetHeadings),
+      shown.map(({ key, label, note }) => ({
+        key,
+        cells: [html`<a>${label}</a>`, '', note ?? ''],
+      })),
+    ) +
+    (items.length > shown.length ? listButton : 0)
+  const content = html`<pb-widget fill id="most-not-met" heading="Most often not met">
     <pb-ranked-bars heading="Which requirement do the most repositories not meet?" .items=${items}
       .headings=${unmetHeadings} noun="Rule Sets"></pb-ranked-bars>
   </pb-widget>`
+  return { id: 'most-not-met', height, content }
 }

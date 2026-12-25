@@ -162,7 +162,7 @@ function changes(
       days: 7,
       choose: () => {},
       open: new OpenLists({ requestUpdate: () => {} }),
-    }),
+    }).content,
     container,
   )
   return container
@@ -820,7 +820,7 @@ test.each([
           from: days[0]!,
           to: today(),
         },
-      }),
+      }).content,
       container,
     )
     const [row] = container.querySelector<DataTable>('pb-data-table')!.rows
@@ -833,7 +833,7 @@ test.each([
 test('says that the requirements not met of an organization are unknown when the trend cannot be read', () => {
   const container = document.createElement('div')
   render(
-    organizationsSection(overview.repositories, { kind: 'failed' }),
+    organizationsSection(overview.repositories, { kind: 'failed' }).content,
     container,
   )
   const { rows } = container.querySelector<DataTable>('pb-data-table')!

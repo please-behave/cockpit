@@ -21,16 +21,16 @@ description: >-
   covers the whole scope as the ledger reports it. Without mine in the address
   it derives the default scope from viewer_administers_owner and
   viewer_permission of the overview (REQ-0062). The blocks follow in this order:
-  the verdict with its row, the three numbers, Not checked, Trend, and then two
-  columns (REQ-0083), on the left To fix, What changed and Local checks, on the
-  right Most often not met, Coming up and Organizations. The reading and focus
-  order is the same, the left column before the right one. The state cards sit
-  side by side where there is room. To fix, Not checked and Most often not met
-  are left out when they have no entry, because the verdict and the cards
-  already say so. Every block below the cards but Trend is a framed region with
-  its heading, built from the shared widget of REQ-0015, and keeps its frame
-  while it loads or has failed; Trend is a heading with its period control above
-  the framed charts.
+  the verdict with its row, the three numbers, Not checked, Trend, and then To
+  fix, What changed, Most often not met, Coming up, Organizations and Local
+  checks, which REQ-0083 splits into two columns by their heights and orders by
+  this priority. The reading and focus order is the order shown, the left column
+  before the right one. The state cards sit side by side where there is room. To
+  fix, Not checked and Most often not met are left out when they have no entry,
+  because the verdict and the cards already say so. Every block below the cards
+  but Trend is a framed region with its heading, built from the shared widget of
+  REQ-0015, and keeps its frame while it loads or has failed; Trend is a heading
+  with its period control above the framed charts.
 
   With a class in the scope of REQ-0062 the page reads the overview with the
   four class parameters of CON-0014, so the verdict, the numbers and the lists
@@ -136,7 +136,7 @@ description: >-
   sentence says that the waivers that changed could not be read. While only
   today is recorded, one line says from which day changes appear.
 
-  To fix, headed "To fix, oldest first", opens the left column and lists up to
+  To fix, headed "To fix, oldest first", lists up to
   five repositories in that state in aligned columns: the repository as a link
   to its page of REQ-0033, on one line, shortened where it does not fit, with
   the full name on hover and keyboard focus; the reason sentence of REQ-0065, which
@@ -151,7 +151,7 @@ description: >-
   Never set up", as a link to the list with s=not-checked and that reason. "All
   N not checked" links to the list with s=not-checked.
 
-  The block "Most often not met" opens the right column and counts, over the
+  The block "Most often not met" counts, over the
   repositories of the scope that are neither archived nor ignored, how many do
   not meet each required Rule Set today, waived ones left out. Ranked bars of
   REQ-0051 list them, most repositories first, then by name, each Rule Set
@@ -234,24 +234,24 @@ description: >-
   hosts reads nothing and says in one sentence that a history is kept per host,
   naming the hosts.
 
-  Local checks closes the left column with one sentence and its share bar from
+  Local checks states in one sentence with its share bar from
   the hook coverage report for the scope and period of the trend, as in "62 % of
   the 1,240 commits checked in the last 30 days had local runs before the
   push.", or one muted line when no commit was checked, and in the heading row a
   link "Local checks" to the page of REQ-0074 with the same scope and period.
 
-  When the scope holds more than one organization, Organizations closes the
-  right column: a table of REQ-0018 with one row per organization, its name
-  linking to the overview of that organization, its three state counts linking
-  to the repository list of that organization and state, In order as "11 of 25"
-  of its repositories that are not ignored and sorted by that share, a zero
-  muted and without a link and three zeros when all its repositories are
-  ignored, and in "Not met, 7 days" its requirements not met today with the
-  change against a week before, as in "7 +7", from owners of the compliance
-  read, summed over its owners. The change is read out in words, as in "7 more
-  than a week ago", and left out while the history does not reach back a week; a
-  failed read says "Unknown". Rows are ordered by To fix, then Not checked, both
-  descending, then by name, and every column sorts.
+  When the scope holds more than one organization, Organizations is a table of
+  REQ-0018 with one row per organization, its name linking to the overview of
+  that organization, its three state counts linking to the repository list of
+  that organization and state, In order as "11 of 25" of its repositories that
+  are not ignored and sorted by that share, a zero muted and without a link and
+  three zeros when all its repositories are ignored, and in "Not met, 7 days"
+  its requirements not met today with the change against a week before, as in "7
+  +7", from owners of the compliance read, summed over its owners. The change is
+  read out in words, as in "7 more than a week ago", and left out while the
+  history does not reach back a week; a failed read says "Unknown". Rows are
+  ordered by To fix, then Not checked, both descending, then by name, and every
+  column sorts.
 
   Without a repository to show, the page shows the scope control and the empty
   states of REQ-0062. A failed read shows the shared error state with a retry,

@@ -16,6 +16,8 @@ import {
 } from '../repository-state'
 import { scoped } from '../scope'
 import { repositoryListPath, repositoryPath } from './router'
+import { flowHeight, lineWidth } from '../text-lines'
+import { contentWidth, lineGap } from '../tile-height'
 import { dayOf } from '../time-zone'
 
 /** How many days What changed may go back, the first choice being yesterday. */
@@ -81,6 +83,26 @@ const shownNames = 2
 /** What happened, as the end of a sentence that starts with a number of one or of several. */
 type Kind = readonly [one: string, several: string]
 
+/** One row of What changed, with its texts for the height it takes. */
+export interface ChangeRow {
+  content: TemplateResult
+  label: string
+  names: readonly TemplateResult[]
+  rest: readonly unknown[]
+}
+
+const partGap = 16
+
+/** The height of the rows, whose names stand beside the widest label. */
+export function changeRowsHeight(rows: readonly ChangeRow[]) {
+  const labels = Math.max(...rows.map(({ label }) => lineWidth(label)))
+  const width = contentWidth() - labels - partGap
+  return rows.reduce(
+    (sum, { names, rest }) => sum + flowHeight(names, rest, width, partGap),
+    (rows.length - 1) * lineGap,
+  )
+}
+
 /** A number with what happened, the first names behind it, and what stands for the names no read carries. */
 function changeList(
   open: OpenLists,
@@ -88,24 +110,36 @@ function changeList(
   count: number,
   names: readonly TemplateResult[],
   { note = nothing, all = nothing }: { note?: unknown; all?: unknown } = {},
-) {
+): ChangeRow {
   const list = anchorOf(several)
   const kind = count === 1 ? one : several
   const shown = open.isOpen(list) ? names : names.slice(0, shownNames)
   const unlisted = count - names.length
-  return html`<div class="change-list">
+  const more =
+    names.length > shownNames
+      ? open.moreButton(list, count - shownNames, kind)
+      : nothing
+  const whole = open.isOpen(list) || names.length <= shownNames
+  const rest = [
+    more,
+    whole ? nothing : note,
+    unlisted > 0 && whole
+      ? html`<p>and ${counted(unlisted, 'more')} not listed${all}</p>`
+      : nothing,
+  ]
+  const content = html`<div class="change-list">
     <dt><span class="strong">${count}</span> ${kind}</dt>
     <dd>
       <ul>${shown.map((name) => html`<li>${name}</li>`)}</ul>
-      ${names.length > shownNames ? open.moreButton(list, count - shownNames, kind) : nothing}
-      ${open.isOpen(list) || names.length <= shownNames ? nothing : note}
-      ${
-        unlisted > 0 && (open.isOpen(list) || names.length <= shownNames)
-          ? html`<p>and ${counted(unlisted, 'more')} not listed${all}</p>`
-          : nothing
-      }
+      ${rest}
     </dd>
   </div>`
+  return {
+    content,
+    label: `${count} ${kind}`,
+    names: shown,
+    rest: rest.filter((part) => part !== nothing),
+  }
 }
 
 type Matches = (from: DayState, to: DayState) => boolean

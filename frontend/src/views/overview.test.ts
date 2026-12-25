@@ -75,7 +75,16 @@ function repositories(
   }
 }
 
+/** A page that is wide enough for two columns of tiles, or not. */
+const showPage = ({ wide }: { wide: boolean }) =>
+  vi.stubGlobal('matchMedia', () => ({
+    matches: wide,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+
 beforeEach(() => {
+  showPage({ wide: true })
   window.history.replaceState(null, '', '/overview?mine=0')
   // Without a recorded history the verdict gains no change; overview-blocks.test.ts covers it.
   vi.mocked(report).mockImplementation(
@@ -90,6 +99,7 @@ beforeEach(() => {
 afterEach(() => {
   document.body.replaceChildren()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
   vi.resetAllMocks()
   vi.restoreAllMocks()
 })
@@ -235,14 +245,23 @@ test('reads the overview and the compliance report of the trend and shows the ve
     'pb-overview-trend',
     'tile-columns two',
   ])
-  expect(
-    [...root(view).querySelectorAll('.tile-column')].map((column) =>
-      [...column.querySelectorAll('pb-widget')].map(({ id }) => id),
-    ),
-  ).toEqual([
-    ['to-fix', 'changes', 'local-checks'],
-    ['most-not-met', 'coming-up', 'organizations'],
-  ])
+  const columns = [...root(view).querySelectorAll('.tile-column')].map(
+    (column) => [...column.querySelectorAll('pb-widget')].map(({ id }) => id),
+  )
+  const priority = [
+    'to-fix',
+    'changes',
+    'most-not-met',
+    'coming-up',
+    'organizations',
+    'local-checks',
+  ]
+  expect(columns).toHaveLength(2)
+  expect(columns[0]![0]).toBe('to-fix')
+  expect(columns).toEqual(
+    columns.map((column) => priority.filter((id) => column.includes(id))),
+  )
+  expect(columns.flat().sort()).toEqual([...priority].sort())
   expect(
     [...root(view).querySelector('.headline')!.children].map(
       (element) => element.localName,
@@ -800,39 +819,61 @@ test('names the first repository whose waiver ends with its Rule Sets and opens 
   expect(links(await ends())).toHaveLength(5)
 })
 
-const headed = (container: Element) =>
-  [...container.querySelectorAll('.tile-column')].map(
-    (column) => column.querySelectorAll('.tile-gap').length,
+const columnsOf = (view: OverviewView) =>
+  [...root(view).querySelectorAll('.tile-column')].map((column) =>
+    [...column.querySelectorAll<HTMLElement>('.tile')].map(
+      ({ dataset }) => dataset.tile,
+    ),
   )
 
 // @verifies REQ-0019, REQ-0083.
-test('gives the left column the full width when the right one would be empty', async () => {
+test('splits the tiles that have entries and leaves out the others', async () => {
   overview.mockResolvedValue(repositories(entry('acme/one')))
   const view = await mount()
-  expect(root(view).querySelector('.tile-columns.two')).toBeNull()
-  expect(headed(root(view).querySelector('.overview')!)).toEqual([1])
+  expect(columnsOf(view)).toEqual([['changes'], ['local-checks']])
 })
 
 // @verifies REQ-0083.
-test('holds the gaps of the columns before something in them changes and spreads them for another scope', async () => {
+test('stacks the tiles by priority in one column on a narrow screen', async () => {
+  showPage({ wide: false })
   overview.mockResolvedValue(fixtures)
   const view = await mount()
-  const held = () =>
-    [...root(view).querySelectorAll('.tile-column')].map((column) =>
-      column.classList.contains('held'),
+  expect(columnsOf(view)).toEqual([
+    [
+      'to-fix',
+      'changes',
+      'most-not-met',
+      'coming-up',
+      'organizations',
+      'local-checks',
+    ],
+  ])
+})
+
+// @verifies REQ-0083.
+test('holds the heights of the tiles before something in them changes and lets them grow for another scope', async () => {
+  overview.mockResolvedValue(fixtures)
+  const view = await mount()
+  const held = () => root(view).querySelector('.tile-columns.held') !== null
+  const heights = () =>
+    [...root(view).querySelectorAll<HTMLElement>('.tile')].map(({ style }) =>
+      style.getPropertyValue('--tile-held'),
     )
-  expect(held()).toEqual([false, false])
+  expect(held()).toBe(false)
+  expect(new Set(heights())).toEqual(new Set(['']))
   section(view, 'changes').dispatchEvent(
     new MouseEvent('click', { bubbles: true }),
   )
-  expect(held()).toEqual([true, true])
+  await view.updateComplete
+  expect(held()).toBe(true)
+  expect(new Set(heights())).toEqual(new Set(['0px']))
   window.history.replaceState(null, '', '/overview?org=acme&mine=0')
   view.requestUpdate()
   await view.updateComplete
-  expect(held()).toEqual([false, false])
+  expect(held()).toBe(false)
   view.search = '?period=90'
   await view.updateComplete
-  expect(held()).toEqual([true, true])
+  expect(held()).toBe(true)
 })
 
 // @verifies REQ-0019.

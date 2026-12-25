@@ -31,10 +31,21 @@ import {
   stateCounts,
 } from '../repository-state'
 import { inScope, organizationOf, type Scope, scoped } from '../scope'
+import { textHeight } from '../text-lines'
+import {
+  contentWidth,
+  errorHeight,
+  lineGap,
+  tableHeight,
+  tileFrame,
+} from '../tile-height'
+import type { ColumnTile } from '../tile-layout'
 import {
   changeChoices,
   type ChangeDays,
   changeDaysOf,
+  type ChangeRow,
+  changeRowsHeight,
   changedFrom,
   changesProblems,
   decisionLists,
@@ -169,13 +180,13 @@ export function stateHistory(
 
 /** One row per list, or the line that no repository changed once both reads answered. */
 function listsOrNone(
-  lists: readonly TemplateResult[],
+  lists: readonly ChangeRow[],
   names: ReadState<StateChangesReport>,
   exemptions: ReadState<ExemptionReport>,
   before: string,
 ) {
   if (lists.length > 0) {
-    return html`<dl class="changes">${lists}</dl>`
+    return html`<dl class="changes">${lists.map(({ content }) => content)}</dl>`
   }
   return names.kind === 'loaded' && exemptions.kind !== 'loading'
     ? html`<p class="muted">No repository changed its state since ${reportDateMarkup(before)}.</p>`
@@ -197,16 +208,19 @@ export function changesSection(
     choose: (days: ChangeDays) => void
     open: OpenLists
   },
-) {
+): ColumnTile {
   const recorded =
     state.kind === 'loaded' ? state.value.report.recorded_since : undefined
   const today = currentDay()
   const before = changedFrom(today, days, recorded)
-  let body: TemplateResult
+  let body: ChangeBody
   if (state.kind === 'failed') {
-    body = html`<pb-error-state heading="Changes unavailable"
-      message="Cockpit could not load what changed in this scope." retryable
-      @retry=${retry}></pb-error-state>`
+    body = {
+      height: errorHeight,
+      content: html`<pb-error-state heading="Changes unavailable"
+        message="Cockpit could not load what changed in this scope." retryable
+        @retry=${retry}></pb-error-state>`,
+    }
   } else if (state.kind === 'loaded') {
     body = changeBody(
       recorded,
@@ -216,11 +230,13 @@ export function changesSection(
       open,
     )
   } else if (state.kind === 'loading') {
-    body = loadingChanges
+    body = sentence(loadingChanges)
   } else {
-    body = html`<p class="muted">Nothing is recorded for this scope.</p>`
+    body = sentence(
+      html`<p class="muted">Nothing is recorded for this scope.</p>`,
+    )
   }
-  return html`<pb-widget id="changes" heading="What changed">
+  const content = html`<pb-widget fill id="changes" heading="What changed">
     <div slot="metadata" class="since">
       ${
         recorded && recorded < today
@@ -234,9 +250,18 @@ export function changesSection(
         }))}
         @option-select=${(event: CustomEvent<string>) => choose(changeDaysOf(event.detail))}></pb-option-group>
     </div>
-    ${body}
+    ${body.content}
   </pb-widget>`
+  return { id: 'changes', height: tileFrame.control + body.height, content }
 }
+
+/** The content of What changed with its height. */
+type ChangeBody = Omit<ColumnTile, 'id'>
+
+const sentence = (content: TemplateResult): ChangeBody => ({
+  content,
+  height: textHeight(content, contentWidth()),
+})
 
 const loadingChanges = html`<p role="status">Loading what changed…</p>`
 
@@ -246,25 +271,40 @@ function changeBody(
   names: ReadState<StateChangesReport>,
   exemptions: ReadState<ExemptionReport>,
   open: OpenLists,
-) {
+): ChangeBody {
   if (!recorded) {
-    return html`<p class="muted">Nothing is recorded for this scope yet.</p>`
+    return sentence(
+      html`<p class="muted">Nothing is recorded for this scope yet.</p>`,
+    )
   }
   if (recorded >= today) {
-    return html`<p>Changes appear from ${reportDateMarkup(addDays(recorded, 1))}.</p>`
+    return sentence(
+      html`<p>Changes appear from ${reportDateMarkup(addDays(recorded, 1))}.</p>`,
+    )
   }
   if (names.kind === 'loading') {
-    return loadingChanges
+    return sentence(loadingChanges)
   }
   const lists = [
     ...stateChangeLists(names, open),
     ...decisionLists(names, exemptions, before, open),
   ]
-  return html`${
+  const lines = [
     before > changedFrom(today, days, undefined)
       ? html`<p class="muted">History exists since ${reportDateMarkup(recorded)}, so the changes count from that day.</p>`
-      : nothing
-  }${listsOrNone(lists, names, exemptions, before)}${changesProblems(names, exemptions)}`
+      : nothing,
+    lists.length > 0 ? nothing : listsOrNone(lists, names, exemptions, before),
+    changesProblems(names, exemptions),
+  ]
+  return {
+    content: html`${lines[0]}${listsOrNone(lists, names, exemptions, before)}${lines[2]}`,
+    height: [
+      lists.length > 0 ? changeRowsHeight(lists) : 0,
+      ...lines.map((line) => textHeight(line, contentWidth())),
+    ]
+      .filter((height) => height > 0)
+      .reduce((sum, height) => sum + height + lineGap, -lineGap),
+  }
 }
 
 interface OrganizationRow extends DataTableRow {
@@ -368,7 +408,7 @@ const unloaded = { idle: 'No history', loading: '…', failed: 'Unknown' }
 export function organizationsSection(
   entries: readonly RepositoryOverviewEntry[],
   trend: ReadState<TrendRead>,
-) {
+): ColumnTile {
   const byOrganization = Map.groupBy(entries, (entry) => organizationOf(entry))
   const data = trend.kind === 'loaded' ? trend.value.report : undefined
   const rows = [...byOrganization].map(([name, members]): OrganizationRow => {
@@ -398,10 +438,15 @@ export function organizationsSection(
       right.counts['not-checked'] - left.counts['not-checked'] ||
       compareText(left.name, right.name),
   )
-  return html`<pb-widget id="organizations" heading="Organizations">
+  const content = html`<pb-widget fill id="organizations" heading="Organizations">
     <pb-data-table label="Organizations" hide-caption name="overview-organizations"
       .columns=${organizationColumns} .rows=${rows} row-header-column="0"></pb-data-table>
   </pb-widget>`
+  return {
+    id: 'organizations',
+    height: tileFrame.plain + tableHeight(organizationColumns, rows),
+    content,
+  }
 }
 
 /** The owners of an organization's overview entries, each a host on which the ledger keeps it. */
@@ -451,13 +496,19 @@ export function readLocalChecks(
 
 const numbers = new Intl.NumberFormat('en')
 
+/** The width of the share bar, which stands in line with its sentence. */
+const shareBar = 72
+
+const lineHeight = (line: TemplateResult) =>
+  textHeight(line, contentWidth() - shareBar)
+
 /** One line on the share of checked commits that had local runs before the push. */
 export function localChecksSection(
   query: string | undefined,
   period: PeriodDays,
   state: ReadState<HookCoverageReport>,
   retry: () => void,
-) {
+): ColumnTile {
   let line: TemplateResult | typeof nothing = nothing
   let problem: TemplateResult | typeof nothing = nothing
   if (state.kind === 'failed') {
@@ -478,7 +529,9 @@ export function localChecksSection(
     query === undefined
       ? undefined
       : { href: localChecksPath({ period }), label: 'Local checks' }
-  return html`<pb-widget id="local-checks" heading="Local checks" .link=${link}>
+  const content = html`<pb-widget fill id="local-checks" heading="Local checks" .link=${link}>
     ${line === nothing ? nothing : html`<p>${line}</p>`}${problem}
   </pb-widget>`
+  const text = line === nothing ? errorHeight : lineHeight(line)
+  return { id: 'local-checks', height: tileFrame.link + text, content }
 }

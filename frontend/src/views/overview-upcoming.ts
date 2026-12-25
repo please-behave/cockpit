@@ -7,10 +7,22 @@ import '../components/pb-widget'
 import { counted, versionedMarkup } from '../line-breaks'
 import type { OpenLists } from '../open-lists'
 import { scoped } from '../scope'
+import { textHeight } from '../text-lines'
+import {
+  contentWidth,
+  lineGap,
+  listButton,
+  tableHeight,
+  tileFrame,
+} from '../tile-height'
+import { closedRows, type ColumnTile } from '../tile-layout'
 import { repositoryLink } from './overview-changes'
 import { repositoryListPath, ruleSetPath } from './router'
 
 const list = 'dates'
+
+const onlyNext =
+  'Only the next change of each repository: the later ones could not be read.'
 
 const columns: DataTableColumn[] = [
   { label: 'Date', share: 28, holds: 'date', sorted: 'ascending' },
@@ -89,12 +101,21 @@ export function upcomingDates(
   dates: readonly ComingUpDate[],
   open: OpenLists,
   partial: boolean,
-) {
-  return html`<pb-widget id="coming-up" heading="Coming up">
+): ColumnTile {
+  const rows = dates
+    .slice(0, open.rowsOf(list, dates.length))
+    .map((day) => row(day, open))
+  const height =
+    tileFrame.plain +
+    tableHeight(columns, rows) +
+    (dates.length > closedRows(dates.length) ? listButton : 0) +
+    (partial ? lineGap + textHeight(onlyNext, contentWidth()) : 0)
+  const content = html`<pb-widget fill id="coming-up" heading="Coming up">
     <pb-data-table label="Coming up" hide-caption name="overview-upcoming" row-header-column="0"
       .columns=${columns}
-      .rows=${dates.slice(0, open.rowsOf(list, dates.length)).map((day) => row(day, open))}></pb-data-table>
+      .rows=${rows}></pb-data-table>
     ${open.button(list, dates.length, 'dates')}
-    ${partial ? html`<p class="muted">Only the next change of each repository: the later ones could not be read.</p>` : nothing}
+    ${partial ? html`<p class="muted">${onlyNext}</p>` : nothing}
   </pb-widget>`
+  return { id: 'coming-up', height, content }
 }

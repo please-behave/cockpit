@@ -43,6 +43,16 @@ function rankingWidths(
 /** The widest a name counts for the shares of the columns, so that a very long one leaves room for the bars. */
 const longestName = 400
 
+/** The columns with their shares for the items shown. */
+export const shownColumns = (
+  items: readonly RankedItem[],
+  headings: RankingHeadings,
+) =>
+  fittedColumns(
+    rankingColumns(headings),
+    rankingWidths(items, headings).map((width) => Math.min(width, longestName)),
+  )
+
 /** What the arrangement of tiles needs to know about a ranking. */
 export function rankingTile(
   items: readonly RankedItem[],
@@ -148,12 +158,7 @@ export class RankedBars extends LitElement {
     const shown = this.open ? items : items.slice(0, rows)
     return html`<pb-data-table .label=${this.heading} hide-caption row-header-column="0"
       .name=${`ranking:${Object.values(headings).join('|')}`}
-      .columns=${fittedColumns(
-        rankingColumns(headings),
-        rankingWidths(shown, headings).map((width) =>
-          Math.min(width, longestName),
-        ),
-      )}
+      .columns=${shownColumns(shown, headings)}
       .rows=${shown.map((item) => ({
         key: item.key,
         cells: this.cells(item, highest),

@@ -1,10 +1,11 @@
 import {
   css,
   html,
-  nothing,
+  type ReactiveController,
   type ReactiveControllerHost,
   type TemplateResult,
 } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
 import { sortControl, textWidth } from './column-widths'
 import {
   type DataTableColumn,
@@ -145,23 +146,23 @@ export function tileRow(
   return html`<div class=${stacked ? 'tile-row stacked' : 'tile-row'}>${left}${right}</div>`
 }
 
-/** Two columns of tiles of unequal height, under each other where their cells would not fit. */
+/** The page is wide enough for the lists of two columns, so that no cell is cut off. */
+const twoColumns = '(min-width: 80rem)'
+const narrowestPage = 1280
+const widestContent = 1376
+const pageMargins = 32
+const tileGap = 14
+
+/** Two charts side by side, and two columns of tiles that end on the same line. */
 export const columnStyles = css`
   @layer components {
-    .tile-columns {
+    .tile-columns, .tile-column, .tile {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-3-5);
       min-inline-size: 0;
     }
 
-    .tile-column {
-      display: flex;
-      flex-direction: column;
-      min-inline-size: 0;
-    }
-
-    .tile-gap { flex: none; block-size: var(--space-3-5); }
+    .tile-columns, .tile-column { gap: var(--space-3-5); }
 
     @media (min-width: 60rem) {
       .tile-columns.charts {
@@ -172,84 +173,184 @@ export const columnStyles = css`
 
     @media (min-width: 80rem) {
       .tile-columns.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two > .tile-column { display: flex; flex-direction: column; }
 
-      /* The shorter column spreads what it has left over its gaps, each up to the limit. */
-      .two > .tile-column > .tile-gap {
-        flex: 1 0 var(--space-3-5);
-        max-block-size: var(--space-12);
+      /* The tiles of the shorter column take what it has left in proportion to their heights. */
+      .two > .tile-column > .tile { flex: var(--tile-height) 0 auto; }
+
+      .two.held > .tile-column > .tile {
+        flex: none;
+        min-block-size: var(--tile-held, 0);
       }
-
-      .two > .tile-column.held > .tile-gap { flex: 0 0 var(--held-gap, var(--space-3-5)); }
     }
   }
 `
-
-type Part = TemplateResult | typeof nothing
 
 /** A chart beside another one, both drawn alike; opening the table of one leaves the other as it is. */
 export function chartColumns(left: TemplateResult, right: TemplateResult) {
   return html`<div class="tile-columns charts">${left}${right}</div>`
 }
 
-/**
- * Two columns of tiles, the left one first in reading order. A tile that is `nothing` leaves no gap, and
- * the tiles of one column alone take the full width. `touched` runs before the viewer changes anything
- * in a tile.
- */
-export function tileColumns(
-  left: readonly Part[],
-  right: readonly Part[],
-  touched: () => void,
-) {
-  const columns = [left, right]
-    .map((tiles) => tiles.filter((tile) => tile !== nothing))
-    .filter((tiles) => tiles.length > 0)
-  return html`<div class=${columns.length > 1 ? 'tile-columns two' : 'tile-columns'}
-    @pointerdown=${{ handleEvent: touched, capture: true }}
-    @keydown=${{ handleEvent: touched, capture: true }}
-    @click=${{ handleEvent: touched, capture: true }}>${columns.map(
-      (tiles) =>
-        html`<div class="tile-column">${tiles.map(
-          (tile, index) =>
-            html`${index > 0 ? html`<div class="tile-gap"></div>` : nothing}${tile}`,
-        )}</div>`,
-    )}</div>`
+/** A tile of the two columns with its height in CSS pixels, estimated from the texts it shows. */
+export interface ColumnTile {
+  id: string
+  height: number
+  content: TemplateResult
+}
+
+/** The width in CSS pixels of a tile in one of the two columns. */
+export const columnWidth = () =>
+  (Math.min(
+    Math.max(window.innerWidth, narrowestPage) - pageMargins,
+    widestContent,
+  ) -
+    tileGap) /
+  2
+
+const stackHeight = (tiles: readonly ColumnTile[]) =>
+  tiles.reduce((sum, { height }) => sum + Math.round(height) + tileGap, 0)
+
+const compareNumbers = (left: readonly number[], right: readonly number[]) => {
+  const index = left.findIndex((part, at) => part !== right[at])
+  return index < 0
+    ? left.length - right.length
+    : (left[index] ?? 0) - (right[index] ?? -1)
 }
 
 /**
- * Keeps the gaps of the columns as they are. The style sheet spreads them, but only until something opens
- * or new data arrives: spreading them again would move the tiles of the other column.
+ * The tiles that stand in the left column: of all splits into two columns the one whose heights are
+ * closest. The tiles come by priority, the highest first, and the first one is always on the left. Only
+ * an exact tie prefers the second one on the right, then the left column with the higher priorities.
  */
-export class ColumnGaps {
+function leftTiles(tiles: readonly ColumnTile[]): ReadonlySet<string> {
+  const [first, ...others] = tiles
+  if (!first) {
+    return new Set()
+  }
+  const splits = Array.from({ length: 2 ** others.length }, (_, chosen) => {
+    // The bits of the number say which of the other tiles join the first one.
+    const joins = (index: number) => Math.floor(chosen / 2 ** index) % 2 === 1
+    const left = [first, ...others.filter((_tile, index) => joins(index))]
+    const right = others.filter((_tile, index) => !joins(index))
+    return {
+      left,
+      rank: [
+        Math.abs(stackHeight(left) - stackHeight(right)),
+        joins(0) ? 1 : 0,
+        ...left.map((tile) => tiles.indexOf(tile)),
+      ],
+    }
+  })
+  const best = splits.reduce((found, split) =>
+    compareNumbers(split.rank, found.rank) < 0 ? split : found,
+  )
+  return new Set(best.left.map(({ id }) => id))
+}
+
+/**
+ * Two columns of tiles for one scope. The split follows from the loaded data and stays once all of it is
+ * there. The shorter column's tiles grow until the viewer uses something in the columns or new data
+ * arrives; from then on every tile keeps at least its height, so that the other column does not move.
+ */
+export class TileColumns implements ReactiveController {
+  private readonly wide = window.matchMedia?.(twoColumns)
+  private left: ReadonlySet<string> = new Set()
+  private known: ReadonlySet<string> = new Set()
+  private decided = false
+  /** The heights the tiles keep, by their name; absent while they may grow. */
+  private held: ReadonlyMap<string, number> | undefined
+
   constructor(
     private readonly host: ReactiveControllerHost & {
       readonly renderRoot: HTMLElement | DocumentFragment
     },
-  ) {}
-
-  private get columns() {
-    return this.host.renderRoot?.querySelectorAll<HTMLElement>('.tile-column')
+  ) {
+    host.addController(this)
   }
 
+  hostConnected() {
+    this.wide?.addEventListener('change', this.update)
+  }
+
+  hostDisconnected() {
+    this.wide?.removeEventListener('change', this.update)
+  }
+
+  private readonly update = () => this.host.requestUpdate()
+
+  /** Keeps the heights and the columns of the tiles shown side by side. */
   readonly hold = () => {
-    for (const column of this.columns ?? []) {
-      const gap = column.querySelector(':scope > .tile-gap')
-      if (gap && !column.classList.contains('held')) {
-        column.style.setProperty(
-          '--held-gap',
-          `${gap.getBoundingClientRect().height}px`,
-        )
+    const tiles = this.host.renderRoot?.querySelectorAll<HTMLElement>(
+      '.two > .tile-column > .tile',
+    )
+    if (this.held || !tiles?.length || this.wide?.matches === false) {
+      return
+    }
+    this.held = new Map(
+      [...tiles].map((tile) => [
+        tile.dataset.tile ?? '',
+        tile.getBoundingClientRect().height,
+      ]),
+    )
+    this.decided = true
+    this.host.requestUpdate()
+  }
+
+  /** Splits the tiles anew, for a page that shows something else. */
+  release() {
+    this.held = undefined
+    this.decided = false
+  }
+
+  /** The tiles by priority, the highest first; `settled` says that no read behind them is still loading. */
+  render(tiles: readonly ColumnTile[], settled: boolean) {
+    this.split(tiles, settled)
+    const stacks =
+      this.wide?.matches === false
+        ? [tiles]
+        : [
+            tiles.filter(({ id }) => this.left.has(id)),
+            tiles.filter(({ id }) => !this.left.has(id)),
+          ].filter((stack) => stack.length > 0)
+    const classes = `tile-columns${stacks.length > 1 ? ' two' : ''}${this.held ? ' held' : ''}`
+    return html`<div class=${classes}
+      @pointerdown=${{ handleEvent: this.hold, capture: true }}
+      @keydown=${{ handleEvent: this.hold, capture: true }}
+      @click=${{ handleEvent: this.hold, capture: true }}>${stacks.map(
+        (stack) =>
+          html`<div class="tile-column">${repeat(
+            stack,
+            ({ id }) => id,
+            (tile) => this.tile(tile),
+          )}</div>`,
+      )}</div>`
+  }
+
+  private split(tiles: readonly ColumnTile[], settled: boolean) {
+    if (!this.decided) {
+      this.left = leftTiles(tiles)
+      this.known = new Set(tiles.map(({ id }) => id))
+      this.decided = settled
+      return
+    }
+    // A tile that gets its first entry later joins the shorter column.
+    for (const { id } of tiles.filter((tile) => !this.known.has(tile.id))) {
+      const others = tiles.filter((tile) => this.known.has(tile.id))
+      const left = others.filter((tile) => this.left.has(tile.id))
+      const right = others.filter((tile) => !this.left.has(tile.id))
+      this.known = new Set([...this.known, id])
+      if (stackHeight(left) <= stackHeight(right)) {
+        this.left = new Set([...this.left, id])
       }
-      column.classList.add('held')
     }
   }
 
-  /** Spreads the gaps again, for a page that shows something else. */
-  release() {
-    for (const column of this.columns ?? []) {
-      column.classList.remove('held')
-      column.style.removeProperty('--held-gap')
-    }
+  private tile({ id, height, content }: ColumnTile) {
+    const held = this.held?.get(id)
+    const style = `--tile-height: ${Math.round(height)};${
+      held === undefined ? '' : ` --tile-held: ${held}px`
+    }`
+    return html`<div class="tile" data-tile=${id} .style=${style}>${content}</div>`
   }
 }
 
