@@ -180,6 +180,12 @@ function propertyResponse(searchParams, overview) {
   })
 }
 
+/** Every read of a page with this variant fails as it does while the ledger cannot be reached. */
+export const outageResponse = ({ pathname, searchParams }) =>
+  pathname.startsWith('/v1/') && searchParams.get('preview') === 'outage'
+    ? expectedError(503, 'ledger_unavailable', 'Ledger outage')
+    : undefined
+
 function overviewFixtureResponse(searchParams) {
   const preview = searchParams.get('preview')
   if (preview === 'repositories-error') {

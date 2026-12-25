@@ -303,7 +303,7 @@ export class OverviewTrend extends LitElement {
     const state = this.state
     if (state.kind === 'failed') {
       return html`<pb-error-state heading="Trend unavailable"
-        message="Cockpit could not load the trend of this scope." retryable
+        message="Cockpit could not load the trend of this scope." retryable ?outage=${state.outage}
         @retry=${this.retry}></pb-error-state>`
     }
     return html`<p role="status">Loading the trend…</p>`

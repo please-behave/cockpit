@@ -98,7 +98,7 @@ export function versionsInUseBlock(
   let body: TemplateResult
   if (state.kind === 'failed') {
     body = html`<pb-error-state heading="Versions unavailable"
-      message="Cockpit could not load which versions of this Rule Set were in use." retryable
+      message="Cockpit could not load which versions of this Rule Set were in use." retryable ?outage=${state.outage}
       @retry=${retry}></pb-error-state>`
   } else if (state.kind === 'loaded') {
     body = versionsContent(state.value, usingToday)

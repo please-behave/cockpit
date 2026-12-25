@@ -130,8 +130,13 @@ fn slow_ledger(delay: Duration) -> (SocketAddr, mpsc::Receiver<()>, JoinHandle<(
     let address = listener.local_addr().expect("ledger address");
     let (sender, asked) = mpsc::channel();
     let ledger = thread::spawn(move || {
-        let (mut stream, _) = listener.accept().expect("accept read");
-        read_head(&stream);
+        // The cockpit asks for the ledger's readiness at its start, apart from the read.
+        let mut stream = loop {
+            let (stream, _) = listener.accept().expect("accept read");
+            if !read_head(&stream)[0].starts_with("GET /readyz ") {
+                break stream;
+            }
+        };
         sender.send(()).expect("report read");
         thread::sleep(delay);
         write!(

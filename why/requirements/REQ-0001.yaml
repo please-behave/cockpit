@@ -9,8 +9,15 @@ description: >-
   0.0.0.0:8080, exposes port 8080 and runs as the numeric user 65532, so that
   Kubernetes accepts runAsNonRoot. GET /healthz returns 200
   while the service is running, and GET /readyz returns 200 once configuration
-  is valid, including while the ledger is unreachable.
+  is valid, including while the ledger is unreachable. The service starts
+  without the ledger, asks its /readyz once after it started to listen and,
+  when the ledger is not ready, logs one warning with the reason
+  ledger_unreachable (no answer) or ledger_not_ready (another answer than 200)
+  and keeps running. No log line contains the address of the ledger.
 rationale: >-
   Operators need to distinguish a healthy process from a dependency outage.
   In a container, loopback is unreachable from outside while the health check
-  succeeds.
+  succeeds. The warning tells an operator at the start why the pages will show
+  no data.
+decisions:
+  - why:DEC-0070

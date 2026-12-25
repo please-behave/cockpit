@@ -2,6 +2,9 @@ import { counted } from './line-breaks'
 
 const storageKey = 'cockpit-refresh-interval'
 
+/** Tells the open page about a new choice, with the interval as its detail. */
+export const intervalChange = 'refresh-interval-change'
+
 /** Milliseconds between two automatic refreshes; 0 means that a view reads on request only. */
 export const refreshIntervals = [
   10_000, 30_000, 60_000, 120_000, 300_000, 0,
@@ -43,4 +46,7 @@ export function storeRefreshInterval(interval: number) {
   } catch {
     // The choice then applies to this view only.
   }
+  window.dispatchEvent(
+    new CustomEvent<number>(intervalChange, { detail: interval }),
+  )
 }

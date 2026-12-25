@@ -151,8 +151,13 @@ const senderColumns: DataTableColumn[] = [
   },
 ]
 
-function failed(heading: string, message: string, retry: () => void) {
-  return html`<pb-error-state heading=${heading} message=${message} retryable
+function failed(
+  heading: string,
+  message: string,
+  retry: () => void,
+  outage: boolean | undefined,
+) {
+  return html`<pb-error-state heading=${heading} message=${message} retryable ?outage=${outage}
     @retry=${retry}></pb-error-state>`
 }
 
@@ -511,6 +516,7 @@ export class LocalChecksView extends CockpitView<RepositoryOverview> {
         heading,
         'Cockpit could not load this part of the local checks.',
         retry,
+        state.outage,
       )
     }
     if (state.kind === 'idle') {

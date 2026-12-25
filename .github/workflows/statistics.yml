@@ -44,7 +44,8 @@ jobs:
       - name: Write lines of code and test count metrics
         run: |
           scc --format json --include-ext rs,ts,css,html --not-match '(\.test|-preview)\.ts$' \
-            src frontend/src frontend/index.html frontend/sign-in.html >target/scc.json
+            src frontend/src frontend/index.html frontend/sign-in.html \
+            frontend/sign-in-unavailable.html >target/scc.json
           python3 .github/scripts/write-count-metrics.py target/scc.json target/test-output.txt \
             target/vitest-results.json target/statistics
       - name: Upload statistics metrics

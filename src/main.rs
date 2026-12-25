@@ -2,11 +2,16 @@ use std::{env, process::ExitCode};
 
 use anyhow::{Context, Result};
 use cockpit::{
-    auth::Auth, healthcheck::healthcheck, ledger::LedgerClient, shutdown::Shutdown, web,
+    auth::Auth,
+    healthcheck::healthcheck,
+    ledger::{self, LedgerClient},
+    shutdown::Shutdown,
+    web,
 };
 use tokio::net::TcpListener;
-use tracing::Subscriber;
+use tracing::{Instrument, Subscriber};
 use tracing_subscriber::{EnvFilter, util::SubscriberInitExt};
+use uuid::Uuid;
 
 const DEFAULT_LOG_FILTER: &str = "info";
 
@@ -88,5 +93,18 @@ async fn run() -> Result<()> {
         .context("Cannot bind COCKPIT_BIND_ADDR")?;
     let shutdown = Shutdown::listen()?;
     tracing::info!(address = %listener.local_addr()?, "cockpit listening");
+    tokio::spawn(report_ledger_readiness(ledger.clone()));
     shutdown.serve(listener, web::router(ledger, &auth)).await
+}
+
+/// An operator sees at the start that the ledger is missing; the cockpit runs without it.
+async fn report_ledger_readiness(ledger: LedgerClient) {
+    let request_id = Uuid::now_v7();
+    async {
+        if let Err(reason) = ledger::with_request_id(request_id, ledger.check_readiness()).await {
+            tracing::warn!(reason, "ledger is not ready");
+        }
+    }
+    .instrument(tracing::info_span!("ledger_readiness", request_id = %request_id))
+    .await;
 }

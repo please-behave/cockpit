@@ -291,10 +291,10 @@ async fn callback(
     };
     let Ok(admitted) = ledger.viewer_may_sign_in(id).await else {
         return (
-            jar.remove(cookie(SESSION_COOKIE, "")),
+            jar,
             (
                 StatusCode::SERVICE_UNAVAILABLE,
-                "Sign-in is temporarily unavailable. Try again later.",
+                Html(include_str!("../frontend/dist/sign-in-unavailable.html")),
             )
                 .into_response(),
         );

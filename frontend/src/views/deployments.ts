@@ -583,7 +583,7 @@ export class DeploymentsView extends CockpitView<DeploymentResults> {
     }
     return this.past.state.kind === 'failed'
       ? html`<pb-error-state heading="Deployments unavailable"
-          message="Cockpit could not read the deployments of this period." retryable
+          message="Cockpit could not read the deployments of this period." retryable ?outage=${this.past.outage}
           @retry=${this.past.retry}></pb-error-state>`
       : html`<p role="status">Loading…</p>`
   }

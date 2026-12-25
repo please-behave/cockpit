@@ -1,6 +1,6 @@
 import { html, type PropertyValues } from 'lit'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { repositoryOverview } from '../api/client'
+import { ApiError, repositoryOverview } from '../api/client'
 import { KeyedRead } from '../keyed-read'
 import { CockpitView, type RefreshState } from './cockpit-view'
 
@@ -238,6 +238,115 @@ test('announces when the running interval started, anew after every read', async
   view.setRefreshInterval(0)
   await vi.waitFor(() => expect(starts.at(-1)).toBeUndefined())
   document.removeEventListener('refresh-state', record)
+})
+
+const outage = () =>
+  new Response('{"code":"ledger_unavailable"}', { status: 503 })
+
+const errorText = (view: ProbeView) =>
+  view.shadowRoot!.querySelector('pb-error-state')?.shadowRoot?.textContent
+
+async function mountDuringOutage(view = new ProbeView()) {
+  fetched.mockImplementation(async () => outage())
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(errorText(view)).toContain('cannot be reached at the moment'),
+  )
+  return view
+}
+
+// @verifies REQ-0003, REQ-0090.
+test('shows the data of a view that opened during an outage once the ledger is back', async () => {
+  const view = await mountDuringOutage()
+  expect(errorText(view)).toContain('This page tries again by itself.')
+  view
+    .shadowRoot!.querySelector('pb-error-state')!
+    .shadowRoot!.querySelector('button')!
+    .focus()
+
+  await vi.advanceTimersByTimeAsync(minutes(5))
+  expect(fetched).toHaveBeenCalledTimes(2)
+  expect(errorText(view)).toContain('cannot be reached at the moment')
+
+  fetched.mockImplementation(async () => answer())
+  setVisibility('hidden')
+  await vi.advanceTimersByTimeAsync(minutes(6))
+  expect(fetched).toHaveBeenCalledTimes(2)
+  setVisibility('visible')
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector('#count')!.textContent).toBe('0'),
+  )
+  expect(errorText(view)).toBeUndefined()
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.activeElement?.localName).toBe('h1'),
+  )
+})
+
+// @verifies REQ-0003, REQ-0090.
+test('reads nothing after an outage with the interval Off until the viewer retries', async () => {
+  localStorage.setItem('cockpit-refresh-interval', '0')
+  const view = await mountDuringOutage()
+  expect(errorText(view)).not.toContain('tries again by itself')
+  fetched.mockImplementation(async () => answer())
+  await vi.advanceTimersByTimeAsync(minutes(60))
+  setVisibility('hidden')
+  await vi.advanceTimersByTimeAsync(minutes(60))
+  setVisibility('visible')
+  expect(fetched).toHaveBeenCalledTimes(1)
+
+  view
+    .shadowRoot!.querySelector('pb-error-state')!
+    .shadowRoot!.querySelector('button')!
+    .click()
+  await vi.waitFor(() =>
+    expect(view.shadowRoot!.querySelector('#count')!.textContent).toBe('0'),
+  )
+})
+
+/** A page of finished evidence, which has no refresh control. */
+class FinishedView extends BlockView {
+  protected override readonly refreshable = false as true
+}
+
+customElements.define('pb-finished-view', FinishedView)
+
+// @verifies REQ-0090.
+test('reads on a page without refresh only what an outage kept from it', async () => {
+  const view = new FinishedView()
+  view.answers = [
+    () => Promise.reject(new ApiError('ledger_unavailable')),
+    async () => 1,
+  ]
+  document.body.append(view)
+  const block = () => view.shadowRoot!.querySelector('#block')?.textContent
+  await vi.waitFor(() => expect(block()).toBe('failed'))
+  await vi.advanceTimersByTimeAsync(minutes(5))
+  await vi.waitFor(() => expect(block()).toBe('1'))
+  await vi.advanceTimersByTimeAsync(minutes(60))
+  expect(view.signals).toHaveLength(2)
+  expect(fetched).toHaveBeenCalledTimes(1)
+})
+
+/** A page that leaves out a part it could not read. */
+class PartialView extends FinishedView {
+  protected override read(signal: AbortSignal) {
+    return super.read(signal).catch(() => -1)
+  }
+}
+
+customElements.define('pb-partial-view', PartialView)
+
+// @verifies REQ-0090.
+test('reads a page again that an outage left incomplete', async () => {
+  fetched.mockImplementation(async () => outage())
+  const view = new PartialView()
+  view.answers = [async () => 1, async () => 2]
+  document.body.append(view)
+  await vi.waitFor(() => expect(view.signals).toHaveLength(1))
+  await vi.advanceTimersByTimeAsync(0)
+  fetched.mockImplementation(async () => answer())
+  await vi.advanceTimersByTimeAsync(minutes(15))
+  expect(fetched).toHaveBeenCalledTimes(2)
 })
 
 async function mountBlock(answers: BlockView['answers']) {

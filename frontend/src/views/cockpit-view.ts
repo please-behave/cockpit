@@ -8,7 +8,7 @@ import {
   type ReactiveController,
   type TemplateResult,
 } from 'lit'
-import { ApiError, readAge, readFresh } from '../api/client'
+import { ApiError, metOutage, readAge, readFresh } from '../api/client'
 import '../components/pb-error-state'
 import type { Widget } from '../components/pb-widget'
 import { KeyedRead } from '../keyed-read'
@@ -171,6 +171,9 @@ export abstract class CockpitView<T = never> extends LitElement {
   private error: ApiError | undefined
   private refreshing = false
   private stale = false
+  /** Whether the ledger was unavailable for the last read of the page, also when only a part of its data is missing. */
+  private outage = false
+  private recovering = false
   private updatedAt?: Date
   private announced: Omit<RefreshState, 'view'> | undefined
   private interval: number = defaultRefreshInterval
@@ -228,8 +231,8 @@ export abstract class CockpitView<T = never> extends LitElement {
     if (this.refreshable) {
       this.announced = undefined
       this.requestUpdate()
-      this.startRefreshing()
     }
+    this.startRefreshing()
     void this.updateComplete.then(() => {
       if (!this.isConnected) {
         return
@@ -279,15 +282,35 @@ export abstract class CockpitView<T = never> extends LitElement {
     this.requestUpdate()
   }
 
-  /** Reads through the server's cache, and only while the viewer can see the view and no read runs. */
+  /**
+   * Reads through the server's cache, and only while the viewer can see the view and no read runs. A view
+   * that does not refresh reads only what an outage of the ledger kept from it.
+   */
   private refreshAutomatically() {
-    if (
-      document.visibilityState === 'visible' &&
-      this.data !== undefined &&
-      !this.reading
-    ) {
-      void this.load(true)
+    if (document.visibilityState !== 'visible' || this.reading) {
+      return
     }
+    if (this.outage || (this.refreshable && this.data !== undefined)) {
+      void this.load(true)
+    } else if (!(this.refreshable || this.request)) {
+      void this.recoverBlocks()
+    }
+  }
+
+  /** Reads the blocks again that the ledger was unavailable for. */
+  private async recoverBlocks() {
+    const blocks = this.apart.filter((block) => block.outage)
+    if (this.recovering || blocks.length === 0) {
+      return
+    }
+    this.recovering = true
+    // The reads may depend on data of the page that is not rendered yet.
+    this.requestUpdate()
+    await this.updateComplete
+    const focused = this.focusedElement()
+    await Promise.all(blocks.map((block) => block.refresh(false)))
+    this.recovering = false
+    await this.restoreFocus(focused)
   }
 
   private readonly visibilityChanged = () => {
@@ -327,7 +350,10 @@ export abstract class CockpitView<T = never> extends LitElement {
     void this.load(true, true)
   }
 
-  /** A refresh keeps the data on screen and reports a failure as a notice; a fresh one bypasses the server's cache. */
+  /**
+   * A refresh keeps what is on screen, reports a failure as a notice beside data and replaces the error of a view
+   * without data only once it has an answer; a fresh one bypasses the server's cache.
+   */
   async load(refresh = false, fresh = false) {
     if (!(this.read && this.isConnected) || (refresh && this.request)) {
       return
@@ -335,19 +361,14 @@ export abstract class CockpitView<T = never> extends LitElement {
     this.dispose()
     const request = this.startRequest(fresh)
     this.refreshing = refresh && this.data !== undefined
-    if (!this.refreshing) {
+    if (!refresh) {
       this.error = undefined
     }
     this.requestUpdate()
     try {
       const data = await this.readInZone(request.signal)
       if (!request.signal.aborted) {
-        if (this.refreshing) {
-          this.keepRefreshFocus()
-        }
-        this.data = data
-        this.stale = false
-        this.updatedAt = new Date(Date.now() - readAge(request.signal) * 1000)
+        this.accept(data, request.signal, refresh)
         await this.refreshBlocks(request.signal, fresh)
       }
     } catch (error) {
@@ -358,6 +379,7 @@ export abstract class CockpitView<T = never> extends LitElement {
         this.stale = true
       } else {
         this.data = undefined
+        this.outage = metOutage(request.signal, error)
         this.error =
           error instanceof ApiError ? error : new ApiError('request_failed')
       }
@@ -370,6 +392,23 @@ export abstract class CockpitView<T = never> extends LitElement {
     }
   }
 
+  private accept(data: T | undefined, signal: AbortSignal, refresh: boolean) {
+    if (refresh) {
+      // Wait for the view and its keyed list to render before restoring a moved control.
+      this.requestUpdate()
+      void this.restoreFocus(this.focusedElement())
+    }
+    const recovered = this.outage && !this.refreshing
+    this.data = data
+    this.error = undefined
+    this.stale = false
+    this.outage = metOutage(signal)
+    this.updatedAt = new Date(Date.now() - readAge(signal) * 1000)
+    if (recovered) {
+      void this.recoverBlocks()
+    }
+  }
+
   /** On a refresh, reads the blocks again once the page is rendered with its new data, on which their reads may depend. */
   private async refreshBlocks(signal: AbortSignal, fresh: boolean) {
     if (!this.refreshing) {
@@ -377,12 +416,14 @@ export abstract class CockpitView<T = never> extends LitElement {
     }
     this.requestUpdate()
     await this.updateComplete
+    const focused = this.focusedElement()
     const read = await Promise.all(
       this.apart.map((block) => block.refresh(fresh)),
     )
     if (!signal.aborted && read.includes(false)) {
       this.stale = true
     }
+    void this.restoreFocus(focused)
   }
 
   /** Reads the time zone first when its earlier read failed, so that no view counts days in an assumed one. */
@@ -409,25 +450,31 @@ export abstract class CockpitView<T = never> extends LitElement {
     return request
   }
 
-  private keepRefreshFocus() {
+  private focusedElement() {
     let focused = this.shadowRoot?.activeElement
     while (focused?.shadowRoot?.activeElement) {
       focused = focused.shadowRoot.activeElement
     }
-    if (!(focused instanceof HTMLElement)) {
+    return focused instanceof HTMLElement ? focused : undefined
+  }
+
+  /** Gives the focus back to a control that a render moved, or to the heading when the render removed it. */
+  private async restoreFocus(target: HTMLElement | undefined) {
+    if (!target) {
       return
     }
-    const target = focused
-    // Wait for the view and its keyed list to render before restoring a moved control.
-    this.requestUpdate()
-    void this.updateComplete.then(() => {
-      if (
-        target.isConnected &&
-        this.ownerDocument.activeElement === this.ownerDocument.body
-      ) {
-        target.focus({ preventScroll: true })
-      }
-    })
+    await this.updateComplete
+    if (
+      !this.isConnected ||
+      this.ownerDocument.activeElement !== this.ownerDocument.body
+    ) {
+      return
+    }
+    if (target.isConnected) {
+      target.focus({ preventScroll: true })
+    } else {
+      this.focusHeading()
+    }
   }
 
   dispose() {
@@ -593,8 +640,7 @@ export abstract class CockpitView<T = never> extends LitElement {
         return html`<pb-error-state heading="Invalid page"
           message="The page cursor is invalid."></pb-error-state>`
       case 'ledger_unavailable':
-        return html`<pb-error-state heading="Ledger unavailable"
-          message="Cockpit could not load data from the ledger." retryable
+        return html`<pb-error-state heading="Ledger unavailable" message="" outage retryable
           @retry=${this.retry}></pb-error-state>`
       case 'unauthorized':
         return html`<p role="status">Redirecting to sign-in…</p>`
@@ -616,7 +662,7 @@ export abstract class CockpitView<T = never> extends LitElement {
       ${this.content(this.data)}
       ${this.error ? this.renderError(this.error) : nothing}
       ${this.stale ? html`<p role="status">The data could not be refreshed. Showing the last data received.</p>` : nothing}
-      ${this.request && !this.refreshing ? html`<p role="status">Loading…</p>` : nothing}
+      ${this.request && !(this.refreshing || this.error) ? html`<p role="status">Loading…</p>` : nothing}
     `
   }
 }

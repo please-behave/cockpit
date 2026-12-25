@@ -5,6 +5,7 @@ scope:
   - "Reads and validates the environment configuration before listening."
   - "Initializes structured JSON logging at the level configured in COCKPIT_LOG."
   - "Wires the sign-in, ledger client and web modules into one running service."
+  - "Logs once after the start when the ledger is not ready."
   - "Shuts the service down gracefully and checks the readiness of a running instance."
 out_of_scope:
   - description: "Handling requests."

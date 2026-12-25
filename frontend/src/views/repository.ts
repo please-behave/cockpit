@@ -928,7 +928,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         }${
           state.kind === 'failed'
             ? html`<pb-error-state heading="History unavailable"
-                message="Cockpit could not load the history of this repository." retryable
+                message="Cockpit could not load the history of this repository." retryable ?outage=${state.outage}
                 @retry=${this.historyReads.retry}></pb-error-state>`
             : nothing
         }${reads ? historyTimeline(reads, this.on, data.policy.sets, data.repository) : nothing}

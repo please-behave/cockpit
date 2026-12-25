@@ -567,7 +567,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       ${blockBody(
         state,
         html`<pb-error-state heading="Exemptions unavailable"
-          message="Cockpit could not load the exemptions of this organization." retryable
+          message="Cockpit could not load the exemptions of this organization." retryable ?outage=${this.exemptions.outage}
           @retry=${this.exemptions.retry}></pb-error-state>`,
         'Loading the exemptions…',
         (value) =>
@@ -614,7 +614,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       ${blockBody(
         state,
         html`<pb-error-state heading="History unavailable"
-          message="Cockpit could not load the history of this organization." retryable
+          message="Cockpit could not load the history of this organization." retryable ?outage=${this.history.outage}
           @retry=${this.history.retry}></pb-error-state>`,
         'Loading the history…',
         (value) =>

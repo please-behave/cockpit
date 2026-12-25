@@ -323,7 +323,7 @@ export class RepositoriesDayView extends CockpitView<DayData> {
     const { state } = this.changes
     if (state.kind === 'failed') {
       return html`<pb-error-state heading="States unavailable"
-        message="Cockpit could not load the states of this day." retryable
+        message="Cockpit could not load the states of this day." retryable ?outage=${state.outage}
         @retry=${this.changes.retry}></pb-error-state>`
     }
     return state.kind === 'loaded'

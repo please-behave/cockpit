@@ -1,8 +1,12 @@
 import { html, render } from 'lit'
 import { afterEach, expect, test, vi } from 'vitest'
+import { storeRefreshInterval } from '../refresh-interval'
 import { ErrorState } from './pb-error-state'
 
-afterEach(() => document.body.replaceChildren())
+afterEach(() => {
+  document.body.replaceChildren()
+  localStorage.clear()
+})
 
 test('shows a user-facing error and makes retry optional', async () => {
   const state = new ErrorState()
@@ -45,4 +49,21 @@ test('the retry button emits a bubbling retry event across shadow roots', async 
     bubbles: true,
     composed: true,
   })
+})
+
+// @verifies REQ-0003.
+test('says for an outage what is missing and follows the interval of the page', async () => {
+  const state = new ErrorState()
+  state.message = 'Cockpit could not load the history.'
+  state.outage = true
+  document.body.append(state)
+  await state.updateComplete
+  const text = () => state.shadowRoot!.textContent
+  expect(text()).toContain('Cockpit could not load the history.')
+  expect(text()).toContain('The ledger, the service that keeps the results')
+  expect(text()).toContain('tries again by itself')
+
+  storeRefreshInterval(0)
+  await state.updateComplete
+  expect(text()).not.toContain('tries again by itself')
 })

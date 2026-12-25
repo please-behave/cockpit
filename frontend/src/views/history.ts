@@ -3,6 +3,7 @@ import {
   attestationCount,
   attestationPage,
   type CountOptions,
+  metOutage,
   type PageOptions,
   type RepositoryOverviewEntry,
   repositoryOverview,
@@ -378,6 +379,7 @@ export class HistoryView extends CockpitView<RunsRead> {
   declare ended: boolean
   declare loadingMore: boolean
   declare moreFailed: boolean
+  private moreOutage = false
   declare search: string | undefined
   private fields: FilterField[] = historyFilters([])
   private reloading = false
@@ -671,10 +673,11 @@ export class HistoryView extends CockpitView<RunsRead> {
       this.loaded = [...this.loaded, ...fresh]
       // A full page without a new row would ask for the same page again.
       this.ended = page.length < pageSize || fresh.length === 0
-    } catch {
+    } catch (error) {
       if (request.signal.aborted) {
         return
       }
+      this.moreOutage = metOutage(request.signal, error)
       this.moreFailed = true
     }
     this.loadingMore = false
@@ -762,7 +765,7 @@ export class HistoryView extends CockpitView<RunsRead> {
       ${
         this.moreFailed
           ? html`<pb-error-state heading="Older runs unavailable"
-          message="Cockpit could not load older runs." retryable
+          message="Cockpit could not load older runs." retryable ?outage=${this.moreOutage}
           @retry=${this.retryMore}></pb-error-state>`
           : nothing
       }

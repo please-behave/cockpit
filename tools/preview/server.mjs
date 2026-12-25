@@ -30,7 +30,13 @@ async function fixtures() {
   if (loaded?.version !== version) {
     const current = version
     const [
-      { createPolicyFixture, isOverviewVariant, requiredSetResponse, respond },
+      {
+        createPolicyFixture,
+        isOverviewVariant,
+        outageResponse,
+        requiredSetResponse,
+        respond,
+      },
       { viewManifest },
     ] = await Promise.all([
       import('./fixtures.mjs'),
@@ -40,6 +46,7 @@ async function fixtures() {
       version: current,
       policyFixture: createPolicyFixture(),
       isOverviewVariant,
+      outageResponse,
       requiredSetResponse,
       respond,
       viewManifest,
@@ -56,6 +63,7 @@ const types = {
 }
 const pages = new Map([
   ['/sign-in', 'sign-in.html'],
+  ['/preview/sign-in-unavailable', 'sign-in-unavailable.html'],
   ['/preview/status-pill', 'status-pill-preview.html'],
   ['/preview/charts', 'charts-preview.html'],
 ])
@@ -184,7 +192,7 @@ function selectPreviewFixture(url, referer, isOverviewVariant) {
     }
     return
   }
-  if (['empty', 'error', 'slow-refresh'].includes(preview)) {
+  if (['empty', 'error', 'outage', 'slow-refresh'].includes(preview)) {
     url.searchParams.set('preview', preview)
   }
 }
@@ -219,6 +227,7 @@ async function serve(request, response) {
   const { pathname } = url
   const {
     isOverviewVariant,
+    outageResponse,
     policyFixture,
     requiredSetResponse,
     respond,
@@ -258,7 +267,11 @@ async function serve(request, response) {
 
   // The views use real API addresses. Their preview pages choose the fixtures.
   selectPreviewFixture(url, request.headers.referer, isOverviewVariant)
-  const fixture = requiredSetResponse(url) ?? policyFixture(url) ?? respond(url)
+  const fixture =
+    outageResponse(url) ??
+    requiredSetResponse(url) ??
+    policyFixture(url) ??
+    respond(url)
   if (fixture) {
     if (fixture.delay) {
       await setTimeout(fixture.delay)

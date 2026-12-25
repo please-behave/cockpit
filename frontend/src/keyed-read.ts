@@ -1,11 +1,11 @@
-import { readFresh } from './api/client'
+import { metOutage, readFresh } from './api/client'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 
 /** The state of one read of a block: nothing to read, loading, failed or its value. */
 export type ReadState<T> =
   | { kind: 'idle' }
   | { kind: 'loading' }
-  | { kind: 'failed' }
+  | { kind: 'failed'; outage?: boolean }
   | { kind: 'loaded'; value: T }
 
 /**
@@ -14,6 +14,8 @@ export type ReadState<T> =
  */
 export class KeyedRead<T> implements ReactiveController {
   state: ReadState<T> = { kind: 'idle' }
+  /** Whether the ledger was unavailable for the last read, also when only a part of its value is missing. */
+  outage = false
   private key: string | undefined
   private reader: ((signal: AbortSignal) => Promise<T>) | undefined
   private request: AbortController | undefined
@@ -56,9 +58,9 @@ export class KeyedRead<T> implements ReactiveController {
       const value = await reader(request.signal)
       this.settle(request, { kind: 'loaded', value })
       return true
-    } catch {
+    } catch (error) {
       if (this.state.kind !== 'loaded') {
-        this.settle(request, { kind: 'failed' })
+        this.fail(request, error)
       }
       return request.signal.aborted
     }
@@ -67,6 +69,7 @@ export class KeyedRead<T> implements ReactiveController {
   hostDisconnected() {
     this.request?.abort()
     this.key = undefined
+    this.outage = false
     this.state = { kind: 'idle' }
   }
 
@@ -82,13 +85,23 @@ export class KeyedRead<T> implements ReactiveController {
     this.state = { kind: 'loading' }
     reader(request.signal).then(
       (value) => this.settle(request, { kind: 'loaded', value }),
-      () => this.settle(request, { kind: 'failed' }),
+      (error: unknown) => this.fail(request, error),
     )
   }
 
-  private settle(request: AbortController, state: ReadState<T>) {
+  private fail(request: AbortController, error: unknown) {
+    const outage = metOutage(request.signal, error)
+    this.settle(request, { kind: 'failed', outage }, outage)
+  }
+
+  private settle(
+    request: AbortController,
+    state: ReadState<T>,
+    outage = metOutage(request.signal),
+  ) {
     if (!request.signal.aborted) {
       this.state = state
+      this.outage = outage
       this.host.requestUpdate()
     }
   }

@@ -530,7 +530,7 @@ export function metOverTimeBlock(
   let body: TemplateResult | typeof nothing
   if (history.kind === 'failed') {
     body = html`<pb-error-state heading="History unavailable"
-      message="Cockpit could not load how this Rule Set was met." retryable
+      message="Cockpit could not load how this Rule Set was met." retryable ?outage=${history.outage}
       @retry=${retry}></pb-error-state>`
   } else if (history.kind === 'loaded') {
     body = trendContent(

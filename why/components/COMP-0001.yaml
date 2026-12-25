@@ -6,7 +6,7 @@ scope:
   - "Decides whether a user ID is admitted: the ledger reports sign-in eligibility for it."
   - "Provides the viewer's immutable user ID and display name from the session."
   - "Issues, validates and ends sealed session cookies with an expiry."
-  - "Serves the sign-in page and the sign-out action."
+  - "Serves the sign-in page, the page that an outage of the ledger puts in its place and the sign-out action."
 out_of_scope:
   - description: "Reading evidence from the ledger."
     owner: COMP-0002
@@ -20,6 +20,7 @@ must_not:
   - "Log session or token values."
 files:
   - frontend/dist/sign-in.html
+  - frontend/dist/sign-in-unavailable.html
   - src/auth.rs
 depends_on:
   - COMP-0002

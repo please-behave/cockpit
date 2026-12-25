@@ -241,6 +241,13 @@ const cases = [
     'A failed trend read: the error state inside the trend block, the rest of the overview usable',
   ],
   [
+    'Overview (ledger outage)',
+    '/overview?preview=outage',
+    'pb-overview',
+    'pb-error-state',
+    'The ledger cannot be reached: the error in the frame of the page, which keeps its navigation',
+  ],
+  [
     'Overview (stale organizations)',
     '/overview?mine=0&preview=overview-stale',
     'pb-overview',
@@ -938,6 +945,13 @@ const cases = [
   ],
   ...registryCases,
   ['Sign in', '/sign-in', '.sign-in-card', '.sign-in-link', 'Sign-in action'],
+  [
+    'Sign in (ledger outage)',
+    '/preview/sign-in-unavailable',
+    '.sign-in-card',
+    '.sign-in-link',
+    'Why sign-in is not possible and the way back to it',
+  ],
   ['Status pills', '/preview/status-pill', 'main', tableRows, 'Status labels'],
   ['Charts', '/preview/charts', 'main', 'h2 ~ *', 'Charts with their tables'],
   [

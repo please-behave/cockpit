@@ -4,6 +4,12 @@ area: operations
 description: >-
   A view that cannot obtain its data because of a ledger connection failure,
   timeout or unexpected response shows a ledger-unavailable error with a retry
-  action. It omits upstream details.
+  action. The error says that the ledger, the service that keeps the results,
+  cannot be reached at the moment and, while a refresh interval is set, that
+  the page tries again by itself, as REQ-0090 defines. A block that loads apart
+  from its page says the same about itself. No message names the address of the
+  ledger or other upstream details. The page frame, the navigation, the theme
+  and sign-out keep working.
 rationale: >-
-  Viewers need a clear explanation when reported evidence cannot be loaded.
+  Viewers need a clear explanation when reported evidence cannot be loaded, and a
+  page left open should return to normal once the ledger is back.

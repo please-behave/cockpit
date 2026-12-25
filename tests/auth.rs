@@ -392,17 +392,63 @@ async fn an_unavailable_ledger_refuses_every_viewer() {
     for account in ["allowed", "derived"] {
         let response = site.sign_in(account).await;
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
-        assert!(cookie(&response, SESSION).is_none());
         assert_eq!(
-            response.text().await.unwrap(),
-            "Sign-in is temporarily unavailable. Try again later."
+            response.headers()[header::CONTENT_TYPE],
+            "text/html; charset=utf-8"
         );
+        assert_browser_headers(&response);
+        assert!(cookie(&response, SESSION).is_none());
+        let page = response.text().await.unwrap();
+        assert_eq!(
+            page,
+            include_str!("../frontend/dist/sign-in-unavailable.html")
+        );
+        assert!(page.contains(r#"href="/sign-in">Back to sign-in</a>"#));
+        assert!(!page.contains(&site.ledger.origin));
     }
 
     let site = TestSite::start().await;
     let response = site.sign_in("unavailable").await;
     assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert!(cookie(&response, SESSION).is_none());
+}
+
+// @verifies REQ-0003, REQ-0007, REQ-0043.
+#[tokio::test]
+async fn an_existing_session_outlasts_an_outage_of_the_ledger() {
+    let mut site = TestSite::start().await;
+    let session = cookie(&site.sign_in("allowed").await, SESSION).unwrap();
+    let ledger = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = ledger.local_addr().unwrap().to_string();
+    drop(ledger);
+    site.cockpit = TestSite::start_cockpit(&site.github, &format!("http://{address}")).await;
+
+    let page = site
+        .get("/overview")
+        .header(header::COOKIE, cookie_header(&session))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(page.status(), StatusCode::OK);
+    let read = site
+        .get(API_NEWEST)
+        .header(header::COOKIE, cookie_header(&session))
+        .send()
+        .await
+        .unwrap();
+    assert_api_error(read, StatusCode::SERVICE_UNAVAILABLE, "ledger_unavailable").await;
+
+    // Another sign-in during the outage neither grants a session nor ends the one the browser holds.
+    let response = site.sign_in("allowed").await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(
+        response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .all(|value| !value.to_str().unwrap().starts_with(SESSION))
+    );
+    assert!(!response.text().await.unwrap().contains(&address));
 }
 
 #[tokio::test]

@@ -264,7 +264,12 @@ the ledger again; plan memory for the bound and expect instances behind a load
 balancer to answer from their own memory.
 
 `GET /healthz` checks liveness. `GET /readyz` confirms the service has loaded
-valid configuration and stays available during ledger outages. Startup errors
+valid configuration and stays available during ledger outages. The Cockpit starts
+without the ledger: it asks the ledger's `/readyz` once after the start and logs a
+warning with the reason `ledger_unreachable` or `ledger_not_ready` when it is not
+ready. Open pages read again at the viewer's refresh interval and recover by
+themselves; signing in needs the ledger and answers with 503 until it is back.
+Startup errors
 and service logs are written as JSON to stderr. Set `COCKPIT_LOG` to a
 [tracing filter directive](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives)
 to change the log level; it defaults to `info`, and an unparsable value stops the start.

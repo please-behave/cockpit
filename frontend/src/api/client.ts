@@ -323,17 +323,36 @@ interface Exchange {
   init?: RequestInit
 }
 
+function failureCode(
+  status: number,
+  { badRequest, notFound, conflict }: Exchange,
+): ApiErrorCode {
+  if (status === 400) {
+    return badRequest
+  }
+  if (status === 403) {
+    return 'forbidden'
+  }
+  if (status === 404 && notFound) {
+    return notFound
+  }
+  if (status === 409 && conflict) {
+    return conflict
+  }
+  return errorCodes[status as keyof typeof errorCodes] ?? 'request_failed'
+}
+
 async function send(
   path: string,
   signal: AbortSignal,
-  { badRequest, notFound, conflict, init }: Exchange,
+  exchange: Exchange,
 ): Promise<Response> {
   const deadline = new AbortController()
   const timeout = window.setTimeout(() => deadline.abort(), requestTimeout)
   try {
     signal.throwIfAborted()
     const response = await fetch(path, {
-      ...init,
+      ...exchange.init,
       credentials: 'same-origin',
       mode: 'same-origin',
       redirect: 'error',
@@ -346,20 +365,11 @@ async function send(
     }
 
     if (!response.ok) {
-      if (response.status === 400) {
-        throw new ApiError(badRequest)
+      const code = failureCode(response.status, exchange)
+      if (code === 'ledger_unavailable') {
+        outageSignals.add(signal)
       }
-      if (response.status === 403) {
-        throw new ApiError('forbidden')
-      }
-      if (response.status === 404 && notFound) {
-        throw new ApiError(notFound)
-      }
-      if (response.status === 409 && conflict) {
-        throw new ApiError(conflict)
-      }
-      const code = errorCodes[response.status as keyof typeof errorCodes]
-      throw new ApiError(code ?? 'request_failed')
+      throw new ApiError(code)
     }
     return response
   } catch (error) {
@@ -374,6 +384,16 @@ async function send(
   } finally {
     window.clearTimeout(timeout)
   }
+}
+
+const outageSignals = new WeakSet<AbortSignal>()
+
+/** Whether the ledger was unavailable for a read made with `signal`, also where the reader left the failed part out. */
+export function metOutage(signal: AbortSignal, error?: unknown): boolean {
+  return (
+    outageSignals.has(signal) ||
+    (error instanceof ApiError && error.code === 'ledger_unavailable')
+  )
 }
 
 const freshSignals = new WeakSet<AbortSignal>()

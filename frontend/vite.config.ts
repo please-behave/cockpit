@@ -12,10 +12,11 @@ export default defineConfig(({ mode }) => ({
           ? [
               'index.html',
               'sign-in.html',
+              'sign-in-unavailable.html',
               'status-pill-preview.html',
               'charts-preview.html',
             ]
-          : ['index.html', 'sign-in.html'],
+          : ['index.html', 'sign-in.html', 'sign-in-unavailable.html'],
     },
   },
   server: { fs: { allow: ['..'] } },

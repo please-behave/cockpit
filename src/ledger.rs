@@ -697,6 +697,18 @@ impl LedgerClient {
         Err(ReadError::Unavailable)
     }
 
+    /// Asks the ledger's readiness once; an error is the reason code of why it is not ready.
+    pub async fn check_readiness(&self) -> Result<(), &'static str> {
+        let mut url = self.base_url.clone();
+        url.set_path("/readyz");
+        let answer = correlated(self.client.get(url)).send().await;
+        match answer {
+            Ok(response) if response.status() == StatusCode::OK => Ok(()),
+            Ok(_) => Err("ledger_not_ready"),
+            Err(_) => Err("ledger_unreachable"),
+        }
+    }
+
     /// Whether the ledger reports derived access for a viewer who may sign in.
     pub async fn viewer_access_response(&self, viewer: &str) -> Result<Bytes, ReadError> {
         self.read(Endpoint::ViewerAccess, None, viewer).await

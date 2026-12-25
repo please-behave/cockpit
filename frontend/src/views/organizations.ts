@@ -379,7 +379,7 @@ export class OrganizationsView extends CockpitView<Listing> {
         return exemptionsAcross(state.value, this.open)
       case 'failed':
         return html`<pb-error-state heading="Exemptions unavailable"
-          message="Cockpit could not load the exemptions of the organizations." retryable
+          message="Cockpit could not load the exemptions of the organizations." retryable ?outage=${state.outage}
           @retry=${this.exemptions.retry}></pb-error-state>`
       default:
         return html`<p>Loading the exemptions…</p>`

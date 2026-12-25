@@ -8,7 +8,9 @@ description: >-
   contract and takes nothing else from GitHub than the user ID. A viewer who
   is not eligible is told that the account has no access and to ask the
   operator, and receives no session. When the ledger cannot answer, the
-  viewer receives a plain HTTP 503 response and no session.
+  viewer receives HTTP 503 with a page in the design of the sign-in page that
+  says so and links back to it, and no session. A session that the browser
+  already holds stays valid until it expires.
 rationale: >-
   Access follows the viewer's real relationships at GitHub without a user
   administration of the product, and a viewer without access data is refused.

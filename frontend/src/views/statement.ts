@@ -697,7 +697,7 @@ export class StatementView extends CockpitView<StatementReads> {
   ) {
     if (state.kind === 'failed') {
       return html`<pb-error-state heading="Section unavailable"
-        message=${`Cockpit could not read the ${subject} of this statement.`} retryable
+        message=${`Cockpit could not read the ${subject} of this statement.`} retryable ?outage=${state.outage}
         @retry=${retry}></pb-error-state>`
     }
     return state.kind === 'loaded'

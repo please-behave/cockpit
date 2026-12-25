@@ -379,7 +379,7 @@ export function whoRunsItBlock(
   let content: TemplateResult
   if (state.kind === 'failed') {
     content = html`<pb-error-state heading="Who runs this rule could not be read"
-      message="Try again in a moment." @retry=${retry}></pb-error-state>`
+      message="Try again in a moment." retryable ?outage=${state.outage} @retry=${retry}></pb-error-state>`
   } else if (state.kind !== 'loaded') {
     content = html`<p role="status">Loading…</p>`
   } else if (state.value.entries.length === 0) {

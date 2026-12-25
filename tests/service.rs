@@ -4,7 +4,7 @@ mod support;
 
 use std::{
     fs,
-    io::{BufRead, BufReader},
+    io::{BufRead, BufReader, Write},
     net::{SocketAddr, TcpListener},
     path::Path,
     process::{Child, Stdio},
@@ -199,6 +199,68 @@ fn startup_ignores_a_leftover_allow_list() {
     );
     std::thread::sleep(Duration::from_secs(2));
     assert!(cockpit.0.try_wait().unwrap().is_none());
+}
+
+/// The address of a ledger that answers its readiness with the given status, or refuses every connection.
+fn ledger_with_readiness(status: Option<&'static str>) -> SocketAddr {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    if let Some(status) = status {
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let head: Vec<_> = BufReader::new(&stream)
+                .lines()
+                .map(Result::unwrap)
+                .take_while(|line| !line.is_empty())
+                .collect();
+            assert_eq!(head[0], "GET /readyz HTTP/1.1");
+            assert!(head.iter().any(|line| line.starts_with("x-request-id: ")));
+            write!(
+                stream,
+                "HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            )
+            .unwrap();
+        });
+    }
+    address
+}
+
+// @verifies REQ-0001, REQ-0005.
+#[test]
+fn a_ledger_that_is_not_ready_is_logged_once_at_the_start() {
+    for (status, reason) in [
+        (None, Some("ledger_unreachable")),
+        (Some("503 Service Unavailable"), Some("ledger_not_ready")),
+        (Some("200 OK"), None),
+    ] {
+        let ledger = ledger_with_readiness(status);
+        let mut cockpit = RunningCockpit(
+            support::command()
+                .envs(support::AUTH_SETTINGS)
+                .env("COCKPIT_LEDGER_URL", format!("http://{ledger}"))
+                .env("COCKPIT_BIND_ADDR", "127.0.0.1:0")
+                .stderr(Stdio::piped())
+                .spawn()
+                .expect("start cockpit"),
+        );
+        let stderr = cockpit.0.stderr.take().unwrap();
+        std::thread::sleep(Duration::from_secs(3));
+        assert!(cockpit.0.try_wait().unwrap().is_none());
+        drop(cockpit);
+
+        let lines: Vec<_> = BufReader::new(stderr).lines().map(Result::unwrap).collect();
+        assert!(lines.iter().all(|line| !line.contains(&ledger.to_string())));
+        let warnings: Vec<Value> = lines[1..]
+            .iter()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(warnings.len(), usize::from(reason.is_some()), "{lines:?}");
+        if let Some(reason) = reason {
+            assert_eq!(warnings[0]["level"], "WARN");
+            assert_eq!(warnings[0]["reason"], reason);
+            assert!(warnings[0]["span"]["request_id"].is_string());
+        }
+    }
 }
 
 #[tokio::test]

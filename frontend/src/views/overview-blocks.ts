@@ -218,7 +218,7 @@ export function changesSection(
     body = {
       height: errorHeight,
       content: html`<pb-error-state heading="Changes unavailable"
-        message="Cockpit could not load what changed in this scope." retryable
+        message="Cockpit could not load what changed in this scope." retryable ?outage=${state.outage}
         @retry=${retry}></pb-error-state>`,
     }
   } else if (state.kind === 'loaded') {
@@ -513,7 +513,7 @@ export function localChecksSection(
   let problem: TemplateResult | typeof nothing = nothing
   if (state.kind === 'failed') {
     problem = html`<pb-error-state heading="Local checks unavailable"
-      message="Cockpit could not load the local checks of this scope." retryable
+      message="Cockpit could not load the local checks of this scope." retryable ?outage=${state.outage}
       @retry=${retry}></pb-error-state>`
   } else if (state.kind === 'loading') {
     line = html`<span role="status">Loading the local checks…</span>`

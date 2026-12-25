@@ -19,6 +19,7 @@ COPY Cargo.toml Cargo.lock build.rs ./
 COPY --from=frontend /src/frontend/dist/assets ./frontend/dist/assets
 COPY --from=frontend /src/frontend/dist/index.html ./frontend/dist/index.html
 COPY --from=frontend /src/frontend/dist/sign-in.html ./frontend/dist/sign-in.html
+COPY --from=frontend /src/frontend/dist/sign-in-unavailable.html ./frontend/dist/sign-in-unavailable.html
 COPY --from=ledger-schemas /src/vendor/ledger-schemas ./vendor/ledger-schemas
 COPY src ./src
 RUN cargo build --release --locked

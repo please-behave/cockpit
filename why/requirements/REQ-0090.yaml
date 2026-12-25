@@ -1,0 +1,17 @@
+id: REQ-0090
+name: Recovery After a Ledger Outage
+area: operations
+description: >-
+  A view or a block of any page whose read failed because the ledger was
+  unavailable (REQ-0003) reads again at the refresh interval of REQ-0020, also
+  when it never had data and also on a page without a refresh control, which
+  reads only what the outage kept from it. The rules of REQ-0020 for hidden
+  tabs, running reads, open dialogs, the scroll position and the interval Off
+  apply. The error stays until the new answer arrives, and when the control in
+  focus disappears with it, the focus moves to the heading of the page. A view
+  or block that has data keeps it, as a failed refresh of REQ-0020 does.
+rationale: >-
+  A page left open returns to normal once the ledger is back, without anyone
+  pressing Retry on it.
+decisions:
+  - DEC-0001
