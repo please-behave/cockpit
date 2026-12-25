@@ -116,6 +116,7 @@ export const policySummaries = {
     ],
   },
   'github.com/acme/policy-met': { outcome: 'met', reasons: [] },
+  'github.com/acme/governance': { outcome: 'met', reasons: [] },
   'github.com/acme/policy-missing': {
     outcome: 'missing',
     reasons: [policyReason('security', 'missing')],
@@ -294,6 +295,7 @@ export const repositoryFixtures = [
   ['github.com/acme/policy-ignored-met', 'current', 'PASS'],
   [unpolicedRepository, 'current', 'PASS'],
   [unpolicedAdministeredRepository, 'current', 'PASS'],
+  ['github.com/acme/governance', 'current', 'PASS'],
 ]
 
 function heartbeatSync(repository, managed, state) {

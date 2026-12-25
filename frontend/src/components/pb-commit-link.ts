@@ -38,7 +38,7 @@ export class CommitLink extends LitElement {
   declare commit: string
   declare full: boolean
   declare githubOnly: boolean
-  /** What the popup says after the full commit ID, on a link to GitHub. */
+  /** What the popup says after the full commit ID, except on a link to the commit page. */
   declare note: string | undefined
 
   constructor() {
@@ -55,10 +55,11 @@ export class CommitLink extends LitElement {
       : Array.from(this.commit).slice(0, 7).join('')
     const shortened = label !== this.commit
     const url = commitUrl(this.repository, this.commit)
+    const description = this.note ? `${this.commit}, ${this.note}` : this.commit
     if (!url) {
       const code = html`<code>${label}</code>`
-      return shortened
-        ? html`<pb-tooltip .description=${this.commit}>${code}</pb-tooltip>`
+      return shortened || this.note
+        ? html`<pb-tooltip .description=${description}>${code}</pb-tooltip>`
         : code
     }
 
@@ -68,7 +69,6 @@ export class CommitLink extends LitElement {
     const link = html`<a href=${url} target="_blank" rel="noopener noreferrer"><code
       aria-hidden=${shortened ? 'true' : nothing}>${label}</code>
       <pb-icon name="external-link"></pb-icon><span class="assistive">${shortened ? `${this.commit} ` : nothing}(opens in a new tab)</span></a>`
-    const description = this.note ? `${this.commit}, ${this.note}` : this.commit
     return shortened || this.note
       ? html`<pb-tooltip external-trigger .description=${description}>${link}</pb-tooltip>`
       : link

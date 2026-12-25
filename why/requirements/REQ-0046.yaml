@@ -72,9 +72,9 @@ description: >-
   later, gives the time itself; while a policy is not registered yet, a
   sentence below the table says that it applies once a CI run of its repository
   registers it from the bound branch. Classes lists each class of each
-  registered policy of CON-0021 with its definition from the registered state
-  of CON-0031 (every repository except forks, the property and its values, or
-  the listed repositories; when that state cannot be read the definition names
+  registered policy of CON-0021 with its definition from CON-0035 for today
+  (every repository except forks, the property and its values, or the listed
+  repositories the viewer can see; when it cannot be read the definition names
   the type of the class and says so), its repositories as a count linked to the
   repository list with org and class, or 0 as plain text, and, when that
   occurs, a note for a class whose properties are unknown for some

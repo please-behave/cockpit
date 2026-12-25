@@ -108,6 +108,7 @@ import '../components/pb-period-control'
 import { defaultPeriod, type PeriodDays, periodRange } from '../period'
 import { dispatchAddressChange } from '../components/filter-state'
 import { currentDay } from '../time-zone'
+import { type VisibleRepositories, visibleRepositories } from './policy-source'
 import { repositoryPath, routePatterns } from './router'
 import { statementPath } from './statement-scope'
 import {
@@ -163,6 +164,7 @@ interface RepositoryRecords {
   repository: string
   entry: RepositoryOverviewEntry | undefined
   policiesLink: SectionLink | undefined
+  visible: VisibleRepositories
   releases: ReleaseSummary[]
   deployments: Deployment[]
   completedSets: CompletedRuleSet[]
@@ -586,6 +588,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
         repository,
         own?.platform ?? null,
       ),
+      visible: visibleRepositories(entries),
       releases: recorded,
       deployments: current,
       recent,
@@ -890,7 +893,7 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     return html`${dayVerdictSection(day)}${navigation}<div class="sections">
         <section id="requirements" aria-labelledby="requirements-heading">
           <h2 id="requirements-heading" class="assistive" tabindex="-1">Requirements</h2>
-          <pb-widget heading="Requirements on that day" heading-level="3">${dayRequirements(data.repository, day)}</pb-widget>
+          <pb-widget heading="Requirements on that day" heading-level="3">${dayRequirements(data.repository, day, data.visible)}</pb-widget>
         </section>
       ${this.historySection(data)}
     </div>`

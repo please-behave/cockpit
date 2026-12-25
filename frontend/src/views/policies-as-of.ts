@@ -8,7 +8,12 @@ import { repositoryReference } from '../components/repository-reference'
 import '../components/pb-widget'
 import { scoped } from '../scope'
 import { definitionText } from './policy-compliance'
-import { policyRepositoryLink, policyState, sourceLink } from './policy-source'
+import {
+  policyRepositoryLink,
+  policyState,
+  sourceLink,
+  type VisibleRepositories,
+} from './policy-source'
 import { ruleSetPath } from './router'
 import { statementPath } from './statement-scope'
 
@@ -57,10 +62,10 @@ function verdict(organization: string, data: PoliciesAsOf, day: string) {
 const setLink = ({ assignment }: StageRow) =>
   html`<a data-route href=${scoped(ruleSetPath(assignment.set))}>${assignment.set.id}</a>`
 
-function stageCells(row: StageRow) {
+function stageCells(row: StageRow, visible: VisibleRepositories) {
   return [
     html`${setLink(row)} ${keepTogether(`Needs ${row.stage.minimum_version} or newer`)}`,
-    html`${policyRepositoryLink(row.policy)} · ${policyState(row.policy)}`,
+    html`${policyRepositoryLink(row.policy, visible)} · ${policyState(row.policy, visible)}`,
     row.assignment.classes.join(', '),
   ] as const
 }
@@ -102,16 +107,19 @@ function stagesOf(policies: readonly PolicyAsOf[], started: boolean) {
   )
 }
 
-function requiredSection(policies: readonly PolicyAsOf[]) {
+function requiredSection(
+  policies: readonly PolicyAsOf[],
+  visible: VisibleRepositories,
+) {
   const rows = stagesOf(policies, true).map((row) => ({
     key: rowKey(row),
-    cells: [...stageCells(row), dateMarkup(row.stage.date)],
+    cells: [...stageCells(row, visible), dateMarkup(row.stage.date)],
   }))
   const ahead = stagesOf(policies, false)
     .sort((left, right) => left.stage.date.localeCompare(right.stage.date))
     .map((row) => ({
       key: rowKey(row),
-      cells: [...stageCells(row), dateMarkup(row.stage.date)],
+      cells: [...stageCells(row, visible), dateMarkup(row.stage.date)],
     }))
   return html`${
     rows.length > 0
@@ -144,7 +152,11 @@ const waiverColumns: DataTableColumn[] = [
   { label: 'On that day', share: 14, overflow: 'wrap' },
 ]
 
-function policyPart(policy: PolicyAsOf, index: number) {
+function policyPart(
+  policy: PolicyAsOf,
+  index: number,
+  visible: VisibleRepositories,
+) {
   const classes = policy.classes.map((entry) => ({
     key: entry.id,
     cells: [entry.id, definitionText(entry)] as const,
@@ -163,7 +175,7 @@ function policyPart(policy: PolicyAsOf, index: number) {
     ] as const,
   }))
   return html`<section class="policy" aria-labelledby=${`policy-on-day-${index}`}>
-    <h3 id=${`policy-on-day-${index}`}>${sourceLink(policy)} · ${policyState(policy)}</h3>
+    <h3 id=${`policy-on-day-${index}`}>${sourceLink(policy, visible)} · ${policyState(policy, visible)}</h3>
     <h4>Classes</h4>
     ${
       classes.length > 0
@@ -176,7 +188,7 @@ function policyPart(policy: PolicyAsOf, index: number) {
         ? html`<h4>Waivers</h4>
           <pb-data-table label="Waivers" hide-caption name="policy-waivers-on-day"
           .columns=${waiverColumns} .rows=${waivers} row-header-column="0"></pb-data-table>`
-        : html`<p>This policy declares no waiver.</p>`
+        : html`<p>This policy declares no waiver for a repository you can see.</p>`
     }
   </section>`
 }
@@ -186,6 +198,7 @@ export function policiesOnDay(
   organization: string,
   data: PoliciesAsOf,
   day: string,
+  visible: VisibleRepositories,
 ) {
   const { policies } = data
   return html`<section class="verdict" aria-label="Verdict">
@@ -197,9 +210,9 @@ export function policiesOnDay(
     </section>
     ${
       policies.length > 0
-        ? html`${requiredSection(policies)}
+        ? html`${requiredSection(policies, visible)}
           <pb-widget id="policies-on-day" heading="Policies, classes and waivers">
-            ${policies.map(policyPart)}
+            ${policies.map((policy, index) => policyPart(policy, index, visible))}
           </pb-widget>`
         : nothing
     }`

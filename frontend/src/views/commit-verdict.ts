@@ -8,6 +8,7 @@ import '../components/pb-external-link'
 import { scoped } from '../scope'
 import { releasePath } from './evidence-address'
 import { requirementTable } from './release-requirements'
+import type { VisibleRepositories } from './policy-source'
 import { commitPath, ruleSetPath } from './router'
 import { withoutCiRun } from './without-ci-run'
 
@@ -57,10 +58,11 @@ function nextChange({ next }: CommitVerdict) {
 
 const body = (
   verdict: CommitVerdict,
+  visible: VisibleRepositories,
 ) => html`<p class="released">${sentence(verdict)}</p>
   ${nextChange(verdict)}
   ${verdict.state === 'not_knowable' ? withoutCiRun(true) : nothing}
-  ${verdict.sets?.length ? requirementTable(verdict.sets) : nothing}`
+  ${verdict.sets?.length ? requirementTable(verdict.sets, visible) : nothing}`
 
 /** The latest release and the comparison of its code with the commit, which is not released. */
 function sinceRelease(
@@ -90,6 +92,7 @@ export function releasedToday(
   commit: string,
   verdict: CommitVerdict | undefined,
   history: readonly ReleaseSummary[] | undefined,
+  visible: VisibleRepositories,
 ): TemplateResult {
   const built = history?.filter((release) => release.commit === commit)
   let content: TemplateResult
@@ -102,7 +105,7 @@ export function releasedToday(
           <a data-route href=${scoped(releasePath(repository, version))}>${version}</a>. The page of the release states its verdict.</p>`,
     )}`
   } else if (verdict) {
-    content = body(verdict)
+    content = body(verdict, visible)
   } else {
     content = html`<p>Whether this commit would be evidenced in full could not be read.</p>`
   }

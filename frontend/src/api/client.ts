@@ -9,11 +9,7 @@ import type {
   RuleSetVersionsReport,
   StateChangesReport,
 } from './report-types'
-import type {
-  PoliciesAsOf,
-  PolicyRegistration,
-  PolicySummary,
-} from './policy-types'
+import type { PoliciesAsOf, PolicySummary } from './policy-types'
 import type {
   DeploymentsReport,
   ReleaseDetail,
@@ -1045,9 +1041,7 @@ export type {
   PolicyAssignment,
   PolicyClass,
   PolicyCompliance,
-  PolicyRegistration,
   PolicySummary,
-  PolicyWaiver,
 } from './policy-types'
 export type {
   NamedRules,
@@ -1102,18 +1096,6 @@ export function pointInTimeReport(
 ): Promise<PointInTimeReport> {
   return read(
     `/v1/reports/point-in-time?${new URLSearchParams({ repository, date })}`,
-    signal,
-    'invalid_query',
-  )
-}
-
-/** Reads one registered policy state whole (CON-0031). */
-export function policyRegistration(
-  { source, path, ref, registration }: PolicySource & { registration: string },
-  signal: AbortSignal,
-): Promise<PolicyRegistration> {
-  return read(
-    `/v1/policy-registrations/detail?${new URLSearchParams({ source, path, ref, registration })}`,
     signal,
     'invalid_query',
   )

@@ -1835,6 +1835,7 @@ const boundPolicy = {
 function appliesThroughOf(
   policies: (typeof boundPolicy)[],
   change: Partial<RepositoryOverviewEntry> = {},
+  visible: string[] = [],
 ) {
   const entry = overviewEntries().find(
     (candidate) => candidate.repository === repository,
@@ -1847,11 +1848,27 @@ function appliesThroughOf(
       policy: { sets: requiredSets(repository), latest_check: null },
       policies,
       policiesLink: undefined,
+      visible: new Set(visible),
     }),
     container,
   )
   return container
 }
+
+// @verifies REQ-0048, REQ-0091.
+test('links a policy to the code host only where the viewer can see its repository', () => {
+  const commitSource = (fact: HTMLElement) =>
+    fact.querySelector<CommitLink>('pb-commit-link')!.repository
+  const seen = appliesThroughOf([boundPolicy], {}, [boundPolicy.source])
+  expect(
+    seen.querySelector(`a[href^="https://${boundPolicy.source}/"]`),
+  ).not.toBeNull()
+  expect(commitSource(seen)).toBe(boundPolicy.source)
+  const hidden = appliesThroughOf([boundPolicy])
+  expect(hidden.querySelector('a[href^="https:"]')).toBeNull()
+  expect(commitSource(hidden)).toBe('')
+  expect(collapse(hidden.textContent)).toContain('acme/governance')
+})
 
 // @verifies REQ-0048.
 test('names each of several policies on its own line', () => {
@@ -1952,6 +1969,7 @@ function stateCells(
         },
         policies: [],
         policiesLink: undefined,
+        visible: new Set(),
       },
       5,
       undefined,

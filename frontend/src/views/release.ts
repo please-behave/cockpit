@@ -44,6 +44,7 @@ import {
   upcoming,
 } from './release-requirements'
 import { addressedRepository } from './repository-address'
+import { type VisibleRepositories, visibleRepositories } from './policy-source'
 import { commitPath } from './router'
 import { releasePath } from './evidence-address'
 import { trustLine, trustLineStyles } from './trust-line'
@@ -57,6 +58,7 @@ type Optional<T> = T | undefined
 interface Release {
   kind: 'release'
   release: ReleaseDetail
+  visible: VisibleRepositories
   /** The overview entry of the repository; absent when the overview does not hold it. */
   entry: RepositoryOverviewEntry | undefined
   /** The calendar day of the release, the day whose requirements apply. */
@@ -210,6 +212,7 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     return {
       kind: 'release',
       release,
+      visible: visibleRepositories(overview.repositories),
       entry: overview.repositories.find(
         (candidate) => candidate.repository === repository,
       ),
@@ -337,15 +340,15 @@ export class ReleaseView extends CockpitView<ReleaseData> {
     ]}></pb-fact-strip>`
   }
 
-  private required({ release, day, report, entry, before }: Release) {
+  private required({ release, day, report, entry, before, visible }: Release) {
     const { sets } = release.verdict
     let body: TemplateResult
     if (sets === null) {
-      body = unjudged(release, day, report)
+      body = unjudged(release, day, report, visible)
     } else if (sets.length === 0) {
       body = html`<p>No Rule Set was required on ${reportDateMarkup(day)}.</p>`
     } else {
-      body = requirementTable(sets, before)
+      body = requirementTable(sets, visible, before)
     }
     return html`<section aria-labelledby="required">
       <h2 id="required">Required on the day</h2>

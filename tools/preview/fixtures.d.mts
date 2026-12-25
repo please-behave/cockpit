@@ -5,11 +5,7 @@ import type {
   Series,
 } from '../../frontend/src/charts'
 import type { TimelineMark } from '../../frontend/src/components/pb-interval-timeline'
-import type {
-  PolicyRegistration,
-  PolicyWaiver,
-  RepositoryOverviewEntry,
-} from '../../frontend/src/api/client'
+import type { RepositoryOverviewEntry } from '../../frontend/src/api/client'
 
 export function respond(
   target: string,
@@ -24,6 +20,27 @@ export function createPolicyFixture(): (
 export function requiredSetResponse(
   url: URL,
 ): { status: number; body: unknown } | undefined
+/** A waiver as the document of a policy declares it. */
+interface PolicyWaiver {
+  repository: string
+  rule_set: { source: string; path: string; id: string }
+  reason: string
+  expires: string
+}
+/** A registered policy state with its document (CON-0031), as far as the tests read it. */
+interface PolicyRegistration {
+  commit: string
+  document: {
+    classes: Record<
+      string,
+      | { type: 'all' }
+      | { type: 'attribute'; name: string; values: string[] }
+      | { type: 'repositories'; repositories: string[] }
+    >
+    assignments: { stages: { date: string; minimum_version: string }[] }[]
+    waivers: PolicyWaiver[]
+  }
+}
 export const policyRegistrationFixture: PolicyRegistration
 export const policyWaivers: readonly PolicyWaiver[]
 export const policyDays: { beforeBindings: string; replaced: string }
@@ -35,6 +52,7 @@ export const policyOwners: {
   pending: string
   met: string
   unbound: string
+  hidden: string
 }
 export const fixtureCounts: {
   readonly latestReleases: number
@@ -76,6 +94,7 @@ export const youngHistoryRepository: string
 export const youngOwner: { platform: string; host: string; owner: string }
 export const acmeRepositories: readonly string[]
 export const propertyFixture: { name: string; value: string }
+export const hiddenPolicy: { source: string; path: string; ref: string }
 export const policySource: { source: string; path: string; ref: string }
 export const historyDays: {
   recorded: string
@@ -87,6 +106,7 @@ export const reviewTargets: {
   policiesViewer: string
   policiesEmpty: string
   policiesUnbound: string
+  policiesHidden: string
   organizationsPolicies: string
   policiesLarge: string
   policiesPending: string

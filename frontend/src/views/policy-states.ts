@@ -2,7 +2,6 @@ import { html, nothing } from 'lit'
 import type { PolicyBinding, PolicySource } from '../api/client'
 import { policyRegistrations } from '../api/policy-registrations'
 import type { PolicyRegistrationHistory } from '../api/policy-types'
-import '../components/pb-commit-link'
 import { reportDateMarkup } from '../components/pb-date'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
@@ -10,7 +9,12 @@ import type { ReadState } from '../keyed-read'
 import { counted } from '../line-breaks'
 import { scoped } from '../scope'
 import { dayOf } from '../time-zone'
-import { policyRepositoryLink } from './policy-source'
+import {
+  policyCommit,
+  policyRepository,
+  policyRepositoryLink,
+  type VisibleRepositories,
+} from './policy-source'
 
 interface PolicyStates {
   policy: PolicySource
@@ -39,10 +43,23 @@ const columns: DataTableColumn[] = [
   { label: 'Policy', share: 40, overflow: 'wrap' },
 ]
 
+/** The ledger answers alike for a repository the viewer cannot see and for one it does not know, and so does this. */
+function withheldSentence(states: readonly PolicyStates[]) {
+  const names = new Set(
+    states
+      .filter(({ registrations }) => registrations.length === 0)
+      .map(({ policy }) => policyRepository(policy)),
+  )
+  return names.size === 0
+    ? nothing
+    : html`<p class="withheld">No registered states are shown of ${[...names].join(', ')}: you have no access to the repository, or it is unknown.</p>`
+}
+
 /** The registered states of the bound policies, folded, the newest first, each with the page as of its day. */
 export function policyStates(
   state: ReadState<PolicyStates[]>,
   dayPath: (day: string) => string,
+  visible: VisibleRepositories,
 ) {
   if (state.kind === 'failed') {
     return html`<p>The registered states of the policies could not be read.</p>`
@@ -71,18 +88,23 @@ export function policyStates(
         ]),
         cells: [
           html`<a data-route href=${scoped(dayPath(day))}>${reportDateMarkup(day)}</a>`,
-          html`<pb-commit-link github-only .repository=${policy.source} .commit=${entry.commit}></pb-commit-link>`,
-          ...(several ? [policyRepositoryLink(policy)] : []),
+          policyCommit({ ...policy, ...entry }, visible),
+          ...(several ? [policyRepositoryLink(policy, visible)] : []),
         ],
       }
     })
-  if (rows.length === 0) {
+  const withheld = withheldSentence(state.value)
+  if (rows.length === 0 && withheld === nothing) {
     return nothing
   }
-  return html`<h3>Registered policy states</h3>
+  return html`<h3>Registered policy states</h3>${withheld}${
+    rows.length === 0
+      ? nothing
+      : html`
     <details class="policy-states">
       <summary>${counted(rows.length, rows.length === 1 ? 'state' : 'states')}</summary>
       <pb-data-table label="Registered policy states" hide-caption name=${several ? 'policy-states-several' : 'policy-states'}
         .columns=${several ? columns : columns.slice(0, 2)} .rows=${rows} row-header-column="0"></pb-data-table>
     </details>`
+  }`
 }

@@ -37,6 +37,13 @@ export const policyCases = [
     'Verdict of a bound policy that its repository has not registered yet, and its row as not registered yet',
   ],
   [
+    'Policies (hidden repository)',
+    reviewTargets.policiesHidden,
+    'pb-policies',
+    `#verdict, ${tableRows}, .withheld`,
+    'A bound policy of another organization whose repository the viewer cannot see: its requirements and classes, no link to the code host, and the sentence instead of its registered states',
+  ],
+  [
     'Policies (all met)',
     reviewTargets.policiesMet,
     'pb-policies',

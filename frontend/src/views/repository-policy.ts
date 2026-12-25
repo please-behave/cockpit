@@ -19,7 +19,9 @@ import { dateMarkup } from '../components/pb-date'
 import { counted, keepTogether, wrappingVersionedMarkup } from '../line-breaks'
 import {
   policyRepository,
+  policyCommit,
   policyRepositoryLink,
+  type VisibleRepositories,
   policyState,
 } from './policy-source'
 import { describeTime } from '../components/pb-time'
@@ -285,11 +287,16 @@ function withSource(columns: readonly DataTableColumn[]): DataTableColumn[] {
   ]
 }
 
+const notedCommit = (policy: PolicyState, visible: VisibleRepositories) =>
+  policyCommit(
+    policy,
+    visible,
+    `registered ${describeTime(new Date(policy.registered_at))}`,
+  )
+
 /** The policy and its commit on one line, the time of the registration in the popup of the commit. */
-function sourceCell(policy: PolicyState) {
-  return html`<span class="nowrap">${policyRepositoryLink(policy)} · <pb-commit-link github-only
-    .repository=${policy.source} .commit=${policy.commit}
-    .note=${`registered ${describeTime(new Date(policy.registered_at))}`}></pb-commit-link></span>`
+function sourceCell(policy: PolicyState, visible: VisibleRepositories) {
+  return html`<span class="nowrap">${policyRepositoryLink(policy, visible)} · ${notedCommit(policy, visible)}</span>`
 }
 
 const stateKey = ({ source, path, ref, commit }: PolicyState) =>
@@ -335,7 +342,9 @@ function requiredRow(
       stateOf(entry, data),
       openSince(entry),
       minimum ? dateMarkup(minimum.date) : '',
-      ...(sourced ? [minimum ? sourceCell(minimum.policy) : ''] : []),
+      ...(sourced
+        ? [minimum ? sourceCell(minimum.policy, data.visible) : '']
+        : []),
     ],
   }
 }
@@ -402,12 +411,15 @@ function classLinks(policy: BoundPolicy, organization: string | undefined) {
 }
 
 /** Through which class each policy bound on a past day applied, one sentence per policy. */
-export function classification(policies: PointInTimeReport['policies']) {
+export function classification(
+  policies: PointInTimeReport['policies'],
+  visible: VisibleRepositories,
+) {
   return policies.map((policy) => {
     const name = policyRepository(policy)
     return html`<p class="classification">${
       policy.classes.length > 0
-        ? html`Applies as member of ${policy.classes.length === 1 ? 'the class' : 'the classes'} ${classLinks(policy, undefined)}${keepTogether(` of ${name}`)} at ${policyState(policy)}.`
+        ? html`Applies as member of ${policy.classes.length === 1 ? 'the class' : 'the classes'} ${classLinks(policy, undefined)}${keepTogether(` of ${name}`)} at ${policyState(policy, visible)}.`
         : keepTogether(`No class of ${name} selects this repository.`)
     }</p>`
   })
@@ -418,6 +430,7 @@ export function appliesThrough({
   repository,
   entry,
   policies,
+  visible,
 }: RequirementsData): TemplateResult {
   if (policies.length === 0) {
     return html`No policy`
@@ -427,9 +440,7 @@ export function appliesThrough({
     ? undefined
     : organizationOf({ repository })
   return html`${policies.map((policy) => {
-    const source = html`${policyRepositoryLink(policy)} at <pb-commit-link github-only
-      .repository=${policy.source} .commit=${policy.commit}
-      .note=${`registered ${describeTime(new Date(policy.registered_at))}`}></pb-commit-link>`
+    const source = html`${policyRepositoryLink(policy, visible)} at ${notedCommit(policy, visible)}`
     return policy.classes.length > 0
       ? html`<div>${classLinks(policy, organization)} of ${source}</div>`
       : html`<div>No class of ${source}</div>`
@@ -450,6 +461,7 @@ export interface RequirementsData {
   policy: RepositoryPolicy
   policies: PointInTimeReport['policies']
   policiesLink: SectionLink | undefined
+  visible: VisibleRepositories
   /** Absent until read, and when they could not be read. */
   versions?: SetVersions | undefined
   /** The address of the log of the latest CI run, where the run names one and it is read. */

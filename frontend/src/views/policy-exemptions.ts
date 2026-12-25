@@ -2,8 +2,7 @@ import { html, nothing, type TemplateResult } from 'lit'
 import type {
   Exemption,
   ExemptionReport,
-  PolicyRegistration,
-  PolicyWaiver,
+  PolicyAsOf,
   RepositoryOverviewEntry,
   RuleIdentity,
 } from '../api/client'
@@ -38,14 +37,14 @@ const sameSet = (left: RuleIdentity, right: RuleIdentity) =>
 const sameRepository = (left: string, right: string) =>
   left.toLowerCase() === right.toLowerCase()
 
-/** The waivers the registered policies declare that have not expired and do not excuse a repository now. */
+/** The waivers the bound policies declare that have not expired and do not excuse a repository now. */
 function declaredWaivers(
-  registrations: readonly PolicyRegistration[],
+  policies: readonly PolicyAsOf[],
   exemptions: readonly Exemption[],
   today: string,
-): (PolicyWaiver & { policy: PolicyRegistration })[] {
-  return registrations.flatMap((policy) =>
-    (policy.document.waivers ?? [])
+): (PolicyAsOf['waivers'][number] & { policy: PolicyAsOf })[] {
+  return policies.flatMap((policy) =>
+    policy.waivers
       .filter(
         (waiver) =>
           waiver.expires >= today &&
@@ -54,7 +53,7 @@ function declaredWaivers(
               entry.kind === 'waived' &&
               entry.end === null &&
               sameRepository(entry.repository, waiver.repository) &&
-              sameSet(entry.set, waiver.rule_set),
+              sameSet(entry.set, waiver.set),
           ),
       )
       .map((waiver) => ({ ...waiver, policy })),
@@ -296,11 +295,11 @@ function declaredPart(waivers: ReturnType<typeof declaredWaivers>): Part {
         waiver.policy.path,
         waiver.policy.ref,
         waiver.repository,
-        waiver.rule_set,
+        waiver.set,
       ]),
       cells: [
         repositoryName(waiver.repository, true),
-        `Waiver for ${waiver.rule_set.id}`,
+        `Waiver for ${waiver.set.id}`,
         waiver.reason,
         dateMarkup(waiver.expires),
       ],
@@ -313,7 +312,7 @@ function declaredPart(waivers: ReturnType<typeof declaredWaivers>): Part {
 /** The exemptions of an organization: in effect now, and folded those that ended and those declared for later. */
 export function exemptionParts(
   report: ExemptionReport,
-  registrations: readonly PolicyRegistration[] | undefined,
+  policies: readonly PolicyAsOf[] | undefined,
   overview: readonly RepositoryOverviewEntry[],
   today: string,
 ) {
@@ -337,8 +336,8 @@ export function exemptionParts(
       empty: 'no standing exemption',
     },
     endedPart(report),
-    ...(registrations
-      ? [declaredPart(declaredWaivers(registrations, report.exemptions, today))]
+    ...(policies
+      ? [declaredPart(declaredWaivers(policies, report.exemptions, today))]
       : []),
   ]
   const empty = parts.filter(({ rows }) => rows.length === 0)
@@ -350,7 +349,7 @@ export function exemptionParts(
         : nothing
     }
     ${
-      registrations
+      policies
         ? nothing
         : html`<p>The registered policies could not be read, so the waivers they declare are not shown.</p>`
     }`

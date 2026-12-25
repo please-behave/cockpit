@@ -12,7 +12,7 @@ import '../components/pb-share-bar'
 import '../components/pb-widget'
 import { counted, keepTogether } from '../line-breaks'
 import { scoped } from '../scope'
-import { policyRepositoryLink } from './policy-source'
+import { policyRepositoryLink, type VisibleRepositories } from './policy-source'
 import { outcomeLabels } from './repository-history'
 import {
   assignmentListPath,
@@ -248,7 +248,11 @@ const upcomingOf = (requirements: readonly Requirement[]): Upcoming[] =>
 const requirementKey = ({ policy, assignment }: Requirement) =>
   JSON.stringify([policy.source, policy.path, policy.ref, assignment.position])
 
-function requiredRow(requirement: InForce, met: boolean) {
+function requiredRow(
+  requirement: InForce,
+  met: boolean,
+  visible: VisibleRepositories,
+) {
   const { stage } = requirement
   return {
     key: requirementKey(requirement),
@@ -259,7 +263,7 @@ function requiredRow(requirement: InForce, met: boolean) {
         undefined,
         met ? undefined : notMetPath(requirement.assignment.set),
       ),
-      policyRepositoryLink(requirement.policy),
+      policyRepositoryLink(requirement.policy, visible),
       appliesTo(requirement),
       dateMarkup(stage.date),
       metCell(requirement),
@@ -268,26 +272,33 @@ function requiredRow(requirement: InForce, met: boolean) {
   }
 }
 
-const requiredTable = (requirements: readonly InForce[], met = false) =>
+const requiredTable = (
+  requirements: readonly InForce[],
+  visible: VisibleRepositories,
+  met = false,
+) =>
   html`<pb-data-table label="Required now" hide-caption
     name=${met ? 'policy-required-met' : 'policy-required'}
     .columns=${met ? metColumns : requiredColumns}
-    .rows=${requirements.map((requirement) => requiredRow(requirement, met))}
+    .rows=${requirements.map((requirement) => requiredRow(requirement, met, visible))}
     row-header-column="0"></pb-data-table>`
 
 const metByAll = ({ assignment }: Requirement) =>
   assignment.outcomes?.met === assignment.repositories
 
 /** The requirements in force, those with something unmet first and the rest collapsed to one line. */
-function requiredNow(inForce: readonly InForce[]) {
+function requiredNow(
+  inForce: readonly InForce[],
+  visible: VisibleRepositories,
+) {
   const open = inForce.filter((requirement) => !metByAll(requirement))
   const met = inForce.filter(metByAll)
-  return html`${open.length > 0 ? requiredTable(open) : nothing}
+  return html`${open.length > 0 ? requiredTable(open, visible) : nothing}
     ${
       met.length > 0
         ? html`<details class="met">
           <summary>${met.length === 1 ? '1 requirement is' : `${met.length} requirements are`} met by every repository</summary>
-          ${requiredTable(met, true)}
+          ${requiredTable(met, visible, true)}
         </details>`
         : nothing
     }`
@@ -302,13 +313,13 @@ const upcomingColumns: DataTableColumn[] = [
 ]
 
 /** One upcoming requirement; its readiness counts are text, as the list's readiness filter follows a repository's next change. */
-function upcomingRow(requirement: Upcoming) {
+function upcomingRow(requirement: Upcoming, visible: VisibleRepositories) {
   const { next } = requirement
   return {
     key: requirementKey(requirement),
     cells: [
       needs(requirement, next.minimum_version),
-      policyRepositoryLink(requirement.policy),
+      policyRepositoryLink(requirement.policy, visible),
       appliesTo(requirement),
       html`${dateMarkup(next.date)}
         <span class="nowrap">(${distanceOf(next.date)})</span>`,
@@ -327,6 +338,7 @@ export function requirementBlocks(
   bindings: PolicyBinding[],
   policies: PolicyCompliance[],
   unreached: number,
+  visible: VisibleRepositories,
 ): TemplateResult {
   const requirements = requirementsOf(policies)
   const inForce = inForceOf(requirements)
@@ -337,7 +349,7 @@ export function requirementBlocks(
     ${
       inForce.length > 0
         ? html`<pb-widget id="required-now" heading="Required now">
-            ${requiredNow(inForce)}
+            ${requiredNow(inForce, visible)}
           </pb-widget>`
         : nothing
     }
@@ -345,7 +357,7 @@ export function requirementBlocks(
       upcoming.length > 0
         ? html`<pb-widget id="coming-up" heading="Coming up">
             <pb-data-table label="Coming up" hide-caption name="policy-upcoming"
-              .columns=${upcomingColumns} .rows=${upcoming.map(upcomingRow)}
+              .columns=${upcomingColumns} .rows=${upcoming.map((requirement) => upcomingRow(requirement, visible))}
               row-header-column="0"></pb-data-table>
           </pb-widget>`
         : nothing

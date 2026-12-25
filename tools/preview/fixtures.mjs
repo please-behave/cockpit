@@ -110,6 +110,7 @@ export {
   createPolicyFixture,
   policyDays,
   policyOwners,
+  hiddenPolicy,
   policyRegistrationFixture,
   policyWaivers,
 } from './fixtures/policies.mjs'
@@ -461,6 +462,7 @@ export const reviewTargets = {
   policiesPending: policiesPage(policyOwners.pending),
   policiesMet: policiesPage(policyOwners.met),
   policiesUnbound: policiesPage(policyOwners.unbound),
+  policiesHidden: policiesPage(policyOwners.hidden),
   policiesOnDay: `${policiesPage(policyOwners.administrator)}?${new URLSearchParams({ on: policyDays.replaced })}`,
   policiesBeforeBindings: `${policiesPage(policyOwners.administrator)}?${new URLSearchParams({ on: policyDays.beforeBindings })}`,
   releaseFilters: `/evidence?${new URLSearchParams([

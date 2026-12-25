@@ -10,8 +10,8 @@ description: >-
   holds no interval, History when the report has no recorded day.
 
   Exemptions reads the exemptions report of CON-0026 for the owner and the 90
-  days that end today, through the cache of REQ-0066, and the current
-  state of each bound policy whole from CON-0031. The link "How to get one" in
+  days that end today, through the cache of REQ-0066, and what the bound
+  policies require today from CON-0035. The link "How to get one" in
   its heading row opens the glossary entry Exemptions, which names the two
   kinds of DEC-0034 and says who grants each and where. Four parts follow at
   the full width, each a table: Ending and Standing, which are in effect, are
@@ -51,8 +51,8 @@ description: >-
   policy states that have not expired and do not excuse their repository and
   Rule Set now, with the repository, the Rule Set, the reason and the date
   until which the waiver holds; a registered state carries no sender, so none
-  is shown. Each row links its repository page. When a registered state
-  cannot be read, this part says that its waivers are not shown.
+  is shown. Each row links its repository page. When CON-0035 cannot be read,
+  this part says that the waivers of the policies are not shown.
 
   History reads the compliance report of CON-0024 for the owner and the period
   of REQ-0072, chosen by the period control and kept as period in the address,

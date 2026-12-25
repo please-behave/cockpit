@@ -10,7 +10,11 @@ import { wrappingVersionedMarkup } from '../line-breaks'
 import { countLabel } from './report-format'
 import { checkingLabels, outcomeLabels } from './repository-history'
 import { classification } from './repository-policy'
-import { policyRepository, policyState } from './policy-source'
+import {
+  policyRepository,
+  policyState,
+  type VisibleRepositories,
+} from './policy-source'
 import { runPath } from './evidence-address'
 import { ruleSetPath } from './router'
 
@@ -57,6 +61,7 @@ function row(
   entry: DaySet,
   index: number,
   shown: { policy: boolean; waiver: boolean },
+  visible: VisibleRepositories,
 ): DataTableRow {
   return {
     key: `${index}`,
@@ -68,7 +73,7 @@ function row(
       reportDateMarkup(entry.stage_date),
       ...(shown.policy
         ? [
-            html`${policyRepository(entry.policy)} · ${policyState(entry.policy)}`,
+            html`${policyRepository(entry.policy)} · ${policyState(entry.policy, visible)}`,
           ]
         : []),
       ...(shown.waiver
@@ -83,7 +88,10 @@ function row(
 }
 
 /** The required Rule Sets; the policy only where the line above the table does not name it for every row. */
-function requirementsOfDay({ sets, policies }: PointInTimeReport) {
+function requirementsOfDay(
+  { sets, policies }: PointInTimeReport,
+  visible: VisibleRepositories,
+) {
   const state = ({ source, path, ref, commit }: DaySet['policy']) =>
     JSON.stringify([source, path, ref, commit])
   const [named] = policies
@@ -100,7 +108,7 @@ function requirementsOfDay({ sets, policies }: PointInTimeReport) {
         ...columns,
         ...(shown.policy ? [policyColumn] : []),
         ...(shown.waiver ? [waiverColumn] : []),
-      ])} .rows=${sets.map((entry, index) => row(entry, index, shown))}
+      ])} .rows=${sets.map((entry, index) => row(entry, index, shown, visible))}
       row-header-column="0"></pb-data-table>`
 }
 
@@ -167,14 +175,15 @@ export function runInForce(
 export function dayRequirements(
   repository: string,
   report: PointInTimeReport,
+  visible: VisibleRepositories,
 ): TemplateResult {
   return html`${
     report.policies.length > 0
-      ? classification(report.policies)
+      ? classification(report.policies, visible)
       : html`<p class="muted">No policy applied on that day.</p>`
   }${runInForce(repository, report, 'that day')}${
     report.sets.length > 0
-      ? requirementsOfDay(report)
+      ? requirementsOfDay(report, visible)
       : html`<p class="muted">No requirement was in force on that day.</p>`
   }`
 }

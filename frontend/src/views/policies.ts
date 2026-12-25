@@ -12,7 +12,6 @@ import {
   ApiError,
   policiesAsOf,
   policyBindings,
-  policyRegistration,
   policySummary,
   report,
   repositoryOverview,
@@ -22,7 +21,7 @@ import {
   type PolicyBindingEvent,
   type PolicyBindings,
   type PolicyCompliance,
-  type PolicyRegistration,
+  type PolicyAsOf,
   type ExemptionReport,
   type RepositoryOverviewEntry,
   type PolicyOwner,
@@ -43,13 +42,7 @@ import { defaultPeriod, type PeriodDays, periodRange } from '../period'
 import { scoped } from '../scope'
 import { disclosureStyles } from '../styles/controls'
 import { dialogStyles } from '../styles/dialog'
-import {
-  chosenDay,
-  dayBefore,
-  dayForm,
-  dayFormStyles,
-  pastDays,
-} from './day-form'
+import { chosenDay, dayForm, dayFormStyles, pastDays } from './day-form'
 import { CockpitView } from './cockpit-view'
 import { organizationOwners } from './overview-blocks'
 import { nothingRequired } from '../unmet-sets'
@@ -58,8 +51,11 @@ import { classesSection } from './policy-compliance'
 import {
   bindContent,
   bindFields,
+  bindSuggestions,
+  enteredSource,
   missingValues,
   policiesTable,
+  samePolicy,
   unbindConsequence,
 } from './policy-bindings'
 import { type DialogProblem, formDialog } from '../form-dialog'
@@ -78,7 +74,12 @@ import {
   trendContent,
 } from './overview-trend'
 import { currentDay } from '../time-zone'
-import { branchPrefix, sourceLink } from './policy-source'
+import {
+  branchPrefix,
+  sourceLink,
+  type VisibleRepositories,
+  visibleRepositories,
+} from './policy-source'
 import { policiesPath, repositoryOwner, routePatterns } from './router'
 import { statementPath } from './statement-scope'
 
@@ -112,9 +113,9 @@ type OrganizationData = { kind: 'organization' } & PolicyBindings & {
     compliance: PolicyCompliance[]
     /** The day of the owner's first binding event, null without one, undefined when it could not be read. */
     bindingsSince: string | null | undefined
-    /** The current states of the bound policies whole, undefined when one could not be read. */
-    registrations: PolicyRegistration[] | undefined
-    /** The repositories of the overview, which carry the next change of each. */
+    /** What the bound policies require today, undefined when it could not be read. */
+    required: PolicyAsOf[] | undefined
+    /** The repositories of the overview that are not archived, which carry the next change of each. */
     overview: RepositoryOverviewEntry[]
   }
 
@@ -323,8 +324,9 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   declare private change: Change | undefined
   declare private saving?: boolean
   declare private problem: DialogProblem | undefined
-  /** The names of the organization's repositories the viewer sees, suggested when binding. */
-  private repositories: string[] = []
+  /** The repositories the viewer sees, suggested when binding. */
+  private suggestions: string[] = []
+  private visible: VisibleRepositories = new Set()
   /** The repositories of the owner whose custom properties the overview states as unknown. */
   private unknownListed = 0
   /** The control that opened the dialog, which gets the focus back. */
@@ -364,7 +366,11 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   /** The owner of the address: the organization on its only host, or the host and platform the address names. */
   private async resolve(signal: AbortSignal) {
     const { host: namedHost, platform: namedPlatform } = this
-    const { repositories } = await repositoryOverview(signal)
+    // An archived repository is only known here to tell that the viewer can see a policy it holds.
+    const overview = await repositoryOverview(signal, { includeArchived: true })
+    const repositories = overview.repositories.filter(
+      ({ archived }) => !archived,
+    )
     const owners = organizationOwners(repositories, this.organization).filter(
       (candidate) =>
         namedHost === undefined ||
@@ -386,9 +392,8 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     const owned = repositories.filter(({ repository }) =>
       repository.toLowerCase().startsWith(prefix),
     )
-    this.repositories = owned.map(({ repository }) =>
-      repository.slice(prefix.length),
-    )
+    this.suggestions = bindSuggestions(owner, repositories)
+    this.visible = visibleRepositories(overview.repositories)
     this.unknownListed = owned.filter(
       ({ properties_coverage: coverage }) => coverage === 'unknown',
     ).length
@@ -408,27 +413,13 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       }
       return { kind: 'past', ...past }
     }
-    const [bindings, summary, since] = await Promise.all([
+    const [bindings, summary, asOf] = await Promise.all([
       policyBindings(owner, signal),
       policySummary(owner, signal),
-      // The day of the first binding does not depend on the day asked for.
-      policiesAsOf(owner, dayBefore(currentDay()), signal).then(
-        ({ bindings_recorded_since }) => bindings_recorded_since,
-        () => undefined,
-      ),
+      // The document of a policy is withheld from a viewer who cannot see its repository; this read is not,
+      // and names only repositories the viewer can see.
+      policiesAsOf(owner, currentDay(), signal).catch(() => undefined),
     ])
-    const registrations = await Promise.all(
-      bindings.bindings.flatMap(({ policy, registration }) =>
-        registration
-          ? [
-              policyRegistration(
-                { ...policy, registration: registration.registration },
-                signal,
-              ).catch(() => undefined),
-            ]
-          : [],
-      ),
-    )
     if (!signal.aborted) {
       this.owner = owner
       this.bound = bindings.bindings
@@ -446,10 +437,8 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       ...bindings,
       overview: resolved.repositories,
       compliance: summary.policies,
-      bindingsSince: since,
-      registrations: registrations.every((entry) => entry !== undefined)
-        ? registrations
-        : undefined,
+      bindingsSince: asOf?.bindings_recorded_since,
+      required: asOf?.policies,
     }
   }
 
@@ -474,7 +463,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       return html`${nothing}`
     }
     if (data.kind === 'past') {
-      return html`${policiesOnDay(this.organization, data, this.on ?? '')}
+      return html`${policiesOnDay(this.organization, data, this.on ?? '', this.visible)}
         <pb-widget id="history" heading="History">
           ${this.dayForm(data.bindings_recorded_since)}
         </pb-widget>`
@@ -492,10 +481,11 @@ export class PoliciesView extends CockpitView<PoliciesData> {
               data.bindings,
               data.compliance,
               this.ownRepositories(data).filter(nothingRequired).length,
+              this.visible,
             )
       }
       ${this.exemptionsSection(data)}
-      ${this.historySection(data.registrations, data.bindingsSince, unbound)}
+      ${this.historySection(data.required, data.bindingsSince, unbound)}
       ${this.bindingsSection(data, unbound)}
       ${
         unbound
@@ -548,7 +538,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
 
   private exemptionsSection({
     bindings,
-    registrations,
+    required,
     overview,
   }: OrganizationData) {
     const { state } = this.exemptions
@@ -571,7 +561,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
           @retry=${this.exemptions.retry}></pb-error-state>`,
         'Loading the exemptions…',
         (value) =>
-          html`<div class="exemption-parts">${exemptionParts(value, registrations, overview, currentDay())}</div>`,
+          html`<div class="exemption-parts">${exemptionParts(value, required, overview, currentDay())}</div>`,
       )}
     </pb-widget>`
   }
@@ -588,7 +578,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
 
   /** The requirements of the organization per day, with the days on which one started marked. */
   private historySection(
-    registrations: PolicyRegistration[] | undefined,
+    required: readonly PolicyAsOf[] | undefined,
     bindingsSince: string | null | undefined,
     unbound: boolean,
   ) {
@@ -596,10 +586,10 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     if (unbound && this.historyIsEmpty) {
       return nothing
     }
-    const markers = (registrations ?? []).flatMap(({ document }) =>
-      document.assignments.flatMap(({ rule_set, stages }) =>
+    const markers = (required ?? []).flatMap(({ assignments }) =>
+      assignments.flatMap(({ set, stages }) =>
         stages.map(({ date, minimum_version }) =>
-          requirementMark(date, rule_set.id, minimum_version),
+          requirementMark(date, set.id, minimum_version),
         ),
       ),
     )
@@ -657,6 +647,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
                     this.open({ action: 'unbind', policy }, event)
                 : undefined,
               busy,
+              this.visible,
             )}
             <h3>Classes</h3>
             ${
@@ -664,8 +655,9 @@ export class PoliciesView extends CockpitView<PoliciesData> {
                 ? classesSection(
                     this.organization,
                     data.compliance,
-                    data.registrations,
+                    data.required,
                     this.unknownListed,
+                    this.visible,
                   )
                 : html`<p>No registered policy defines classes for this organization yet.</p>`
             }`
@@ -676,7 +668,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
               ${this.bindingHistory(history, next, busy)}`
           : nothing
       }
-      ${policyStates(this.states.state, (on) => this.dayPath(on))}
+      ${policyStates(this.states.state, (on) => this.dayPath(on), this.visible)}
       ${day}
     </pb-widget>`
   }
@@ -698,7 +690,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
           (entry) => entry.id,
           (entry) => html`
           <li class="panel">
-            <p>${entry.event === 'bound' ? 'Bound' : 'Unbound'} ${sourceLink(entry.policy)}</p>
+            <p>${entry.event === 'bound' ? 'Bound' : 'Unbound'} ${sourceLink(entry.policy, this.visible)}</p>
             <p>Branch ${entry.policy.ref.slice(branchPrefix.length)} · ${entry.actor_name} ·
               <pb-relative-time .value=${entry.occurred_at}></pb-relative-time></p>
           </li>`,
@@ -768,10 +760,10 @@ export class PoliciesView extends CockpitView<PoliciesData> {
         ? bindContent(
             owner,
             data.bindings.length,
-            this.repositories,
+            this.suggestions,
             this.problem,
           )
-        : html`<p>Unbind ${sourceLink(change.policy)} from ${this.organization}?</p>
+        : html`<p>Unbind ${sourceLink(change.policy, this.visible)} from ${this.organization}?</p>
           ${unbindConsequence(change.policy, this.organization, data.compliance)}`,
       submit: (event) => void this.submit(event, change),
       closed: this.dialogClosed,
@@ -779,7 +771,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
   }
 
   /** The policy the bind form names, or the field to fix first. */
-  private bindRequest(form: FormData) {
+  private bindRequest(owner: PolicyOwner, form: FormData) {
     const value = (key: keyof typeof bindFields) =>
       String(form.get(key) ?? '').trim()
     const missing = (
@@ -793,14 +785,20 @@ export class PoliciesView extends CockpitView<PoliciesData> {
         },
       }
     }
-    const { owner } = this
     return {
       policy: {
-        source: `${owner?.host}/${owner?.owner}/${value('repository')}`,
+        source: enteredSource(owner, value('repository')),
         path: value('directory'),
         ref: `${branchPrefix}${value('branch')}`,
       },
     }
+  }
+
+  /** Whether a bound policy has a registered state; another organization can have bound it before. */
+  private isRegistered(policy: PolicySource) {
+    return this.bound.some(
+      (entry) => samePolicy(entry.policy, policy) && entry.registration,
+    )
   }
 
   private async submit(event: SubmitEvent, change: Change) {
@@ -812,7 +810,10 @@ export class PoliciesView extends CockpitView<PoliciesData> {
     const request =
       change.action === 'unbind'
         ? { policy: change.policy }
-        : this.bindRequest(new FormData(event.currentTarget as HTMLFormElement))
+        : this.bindRequest(
+            owner,
+            new FormData(event.currentTarget as HTMLFormElement),
+          )
     if (!request.policy) {
       this.problem = request.problem
       await this.updateComplete
@@ -838,7 +839,7 @@ export class PoliciesView extends CockpitView<PoliciesData> {
       await this.load(true)
       this.status =
         change.action === 'bind'
-          ? 'Policy bound. It is not registered yet.'
+          ? `Policy bound.${this.isRegistered(request.policy) ? '' : ' It is not registered yet.'}`
           : 'Policy unbound.'
     } catch (error) {
       if (!operation.signal.aborted) {

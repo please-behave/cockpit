@@ -1,5 +1,10 @@
 import { html } from 'lit'
-import type { PolicyOutcome, PolicySource, PolicyState } from '../api/client'
+import type {
+  PolicyOutcome,
+  PolicySource,
+  PolicyState,
+  RepositoryOverviewEntry,
+} from '../api/client'
 import '../components/pb-commit-link'
 import '../components/pb-relative-time'
 import '../components/pb-time'
@@ -18,6 +23,19 @@ export const outcomeLabels: Record<PolicyOutcome, string> = {
   no_evidence: 'No evidence',
   waived: 'Waived',
 }
+
+/** The repositories the viewer can see, in lower case; only the policy of one of them links the code host. */
+export type VisibleRepositories = ReadonlySet<string>
+
+export const visibleRepositories = (
+  entries: readonly RepositoryOverviewEntry[],
+): VisibleRepositories =>
+  new Set(entries.map(({ repository }) => repository.toLowerCase()))
+
+const isVisible = (
+  { source }: Pick<PolicySource, 'source'>,
+  visible: VisibleRepositories,
+) => visible.has(source.toLowerCase())
 
 function policyFile(policy: PolicySource) {
   return `${policy.source}/${policy.path === '.' ? '' : `${policy.path}/`}policy.toml`
@@ -48,8 +66,8 @@ function policyUrl({ source, ref, path }: PolicySource) {
   return `https://${host}/${encodedOwner}/${encodedRepository}/blob/${file.join('/')}/policy.toml`
 }
 
-export function sourceLink(policy: PolicySource) {
-  const href = policyUrl(policy)
+export function sourceLink(policy: PolicySource, visible: VisibleRepositories) {
+  const href = isVisible(policy, visible) ? policyUrl(policy) : undefined
   const file = policyFile(policy)
   return href ? html`<a href=${href}>${file}</a>` : file
 }
@@ -60,9 +78,12 @@ export function policyRepository({ source }: PolicySource) {
   return path.length === 2 ? path.join('/') : source
 }
 
-/** The shortened policy repository linking to policy.toml, with the full path in a popup. */
-export function policyRepositoryLink(policy: PolicySource) {
-  const href = policyUrl(policy)
+/** The shortened policy repository, linking to policy.toml where the viewer can see it, with the full path in a popup. */
+export function policyRepositoryLink(
+  policy: PolicySource,
+  visible: VisibleRepositories,
+) {
+  const href = isVisible(policy, visible) ? policyUrl(policy) : undefined
   const label = policyRepository(policy)
   return html`<pb-tooltip text-value ?external-trigger=${href !== undefined}
     .description=${policyLabel(policy)} .visibleText=${label}>${
@@ -70,18 +91,29 @@ export function policyRepositoryLink(policy: PolicySource) {
     }</pb-tooltip>`
 }
 
+/** The commit of a policy state, linking to the code host where the viewer can see the repository of the policy. */
+export function policyCommit(
+  { source, commit }: Pick<PolicyState, 'source' | 'commit'>,
+  visible: VisibleRepositories,
+  note?: string,
+) {
+  return html`<pb-commit-link github-only .repository=${isVisible({ source }, visible) ? source : ''}
+    .commit=${commit} .note=${note}></pb-commit-link>`
+}
+
 /**
  * A policy state named by its commit and registration time, never by a version (why:DEC-0065). The time is
  * relative to now, except in the statement, which is read later and gives the time itself.
  */
 export function policyState(
-  { source, commit, registered_at }: Omit<PolicyState, 'path' | 'ref'>,
+  state: Omit<PolicyState, 'path' | 'ref'>,
+  visible: VisibleRepositories,
   time: 'relative' | 'dated' | 'long' = 'relative',
 ) {
-  return html`${keepTogether('commit')}\u00a0<pb-commit-link github-only
-    .repository=${source} .commit=${commit}></pb-commit-link> registered ${
-      time === 'relative'
-        ? html`<pb-relative-time .value=${registered_at}></pb-relative-time>`
-        : html`<pb-time ?long=${time === 'long'} .value=${registered_at}></pb-time>`
-    }`
+  const { registered_at } = state
+  return html`${keepTogether('commit')}\u00a0${policyCommit(state, visible)} registered ${
+    time === 'relative'
+      ? html`<pb-relative-time .value=${registered_at}></pb-relative-time>`
+      : html`<pb-time ?long=${time === 'long'} .value=${registered_at}></pb-time>`
+  }`
 }

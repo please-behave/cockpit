@@ -19,7 +19,7 @@ export const dayFormStyles = css`
 const dayProblem = 'Choose a day from the start of the history to yesterday.'
 
 /** The calendar day before `today`. */
-export const dayBefore = (today: string) =>
+const dayBefore = (today: string) =>
   new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10)
 
 /** The days the field offers: from the first recorded day to yesterday; undefined without a history. */

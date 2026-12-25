@@ -139,6 +139,7 @@ export const policyOwners = {
   pending: 'policy-pending',
   met: 'policy-met',
   unbound: 'policy-unbound',
+  hidden: 'policy-hidden',
 }
 
 /** The owners the preview viewer administers. */
@@ -148,6 +149,13 @@ export const policySource = {
   source: 'github.com/acme/governance',
   ref: 'refs/heads/governance/main',
   path: 'policies/release checks',
+}
+
+/** A registered policy of another organization whose repository the viewer cannot see. */
+export const hiddenPolicy = {
+  source: 'github.com/holding/policies',
+  ref: 'refs/heads/main',
+  path: 'baseline',
 }
 
 const pendingPolicy = { ...policySource, ref: 'refs/heads/main', path: '.' }
@@ -189,7 +197,20 @@ const policyHistory = [
   },
 ]
 
+const hiddenPolicyHistory = [
+  {
+    id: '1',
+    event: 'bound',
+    policy: hiddenPolicy,
+    actor: '1001',
+    actor_name: 'Morgan Lee',
+    occurred_at: '2026-10-02T10:00:00Z',
+  },
+]
+
 const policyKey = ({ source, path, ref }) => JSON.stringify([source, path, ref])
+
+const registeredPolicies = [policySource, hiddenPolicy].map(policyKey)
 
 // The state registered last declares no version; an earlier one still does.
 const policyRegistration = {
@@ -549,6 +570,7 @@ const metPolicyFixture = {
 const summaries = new Map([
   [policyOwners.large, largePolicyFixture],
   [policyOwners.met, metPolicyFixture],
+  [policyOwners.hidden, { ...policySummaryFixture, ...hiddenPolicy }],
 ])
 
 function policySummaryResponse(events, searchParams) {
@@ -738,6 +760,16 @@ function policyAsOf(day, end) {
   ]
 }
 
+/** The hidden policy as the ledger returns it when the viewer sees none of the repositories it names. */
+const withoutHiddenNames = (policy) => ({
+  ...policy,
+  ...hiddenPolicy,
+  classes: policy.classes.map((entry) =>
+    entry.type === 'repositories' ? { ...entry, repositories: [] } : entry,
+  ),
+  waivers: [],
+})
+
 function policiesAsOfResponse(events, searchParams) {
   const owner = searchParams.get('owner')
   const day = searchParams.get('date')
@@ -752,11 +784,16 @@ function policiesAsOfResponse(events, searchParams) {
   const ownerHistory = events.get(owner) ?? []
   const bound = latestPolicyBindings(
     ownerHistory.filter((entry) => Date.parse(entry.occurred_at) <= end),
-  ).some((entry) => policyKey(entry.policy) === policyKey(policySource))
+  ).map((entry) => policyKey(entry.policy))
   const first = ownerHistory.at(-1)
   return json(200, {
     bindings_recorded_since: first ? first.occurred_at.slice(0, 10) : null,
-    policies: bound ? policyAsOf(day, end) : [],
+    policies: [
+      ...(bound.includes(policyKey(policySource)) ? policyAsOf(day, end) : []),
+      ...(bound.includes(policyKey(hiddenPolicy))
+        ? policyAsOf(day, end).map(withoutHiddenNames)
+        : []),
+    ],
   })
 }
 
@@ -810,8 +847,9 @@ function latestPolicyBindings(ownerHistory) {
           ? null
           : {
               ...entry,
-              registration:
-                key === policyKey(policySource) ? policyRegistration : null,
+              registration: registeredPolicies.includes(key)
+                ? policyRegistration
+                : null,
             },
       )
     }
@@ -892,6 +930,7 @@ export function createPolicyFixture() {
     [policyOwners.pending, policyHistory.slice(0, 1)],
     [policyOwners.met, policyHistory.slice(2, 3)],
     [policyOwners.unbound, []],
+    [policyOwners.hidden, hiddenPolicyHistory],
   ])
   return (url, method = 'GET', body = null) => {
     if (

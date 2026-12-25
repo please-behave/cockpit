@@ -30,7 +30,11 @@ import { durationOf, reportDateText } from './report-format'
 import type { Period } from './calendar-period'
 import { outcomeLabels } from './repository-history'
 import { dayLabel, stretchDays, stretchSummary } from './statement-stretches'
-import { policyLabel, policyState } from './policy-source'
+import {
+  policyLabel,
+  policyState,
+  type VisibleRepositories,
+} from './policy-source'
 import { policiesPath, ruleSetPath } from './router'
 
 /** The policies of one owner of a set of repositories at the end of the period; absent when they could not be read. */
@@ -167,7 +171,7 @@ const requiredColumns: DataTableColumn[] = [
   { label: 'Required since', share: 30, holds: 'date' },
 ]
 
-function policyPart(policy: PolicyAsOf) {
+function policyPart(policy: PolicyAsOf, visible: VisibleRepositories) {
   const rows: DataTableRow[] = policy.assignments.flatMap(
     ({ position, set, classes, stage }) =>
       stage
@@ -185,7 +189,7 @@ function policyPart(policy: PolicyAsOf) {
           ]
         : [],
   )
-  return html`<h4>${policyLabel(policy)}, ${policyState(policy, 'long')}</h4>
+  return html`<h4>${policyLabel(policy)}, ${policyState(policy, visible, 'long')}</h4>
     ${
       rows.length > 0
         ? html`<pb-data-table label="Requirements" hide-caption name="statement-required"
@@ -208,6 +212,7 @@ function ownerPart(
   { owner, asOf }: OwnerRequirements,
   several: boolean,
   period: Period,
+  visible: VisibleRepositories,
 ) {
   const name = `${owner.host}/${owner.owner}`
   let body: TemplateResult
@@ -216,7 +221,7 @@ function ownerPart(
   } else if (asOf.policies.length === 0) {
     body = html`<p>No registered policy was bound to ${name} at the end of the period.</p>`
   } else {
-    body = html`${asOf.policies.map(policyPart)}`
+    body = html`${asOf.policies.map((policy) => policyPart(policy, visible))}`
   }
   return html`${several ? html`<h3>${name}</h3>` : nothing}${body}${policiesOnLastDay(owner, period)}`
 }
@@ -231,6 +236,7 @@ function repositoryRequired(
   repository: string,
   report: PointInTimeReport,
   period: Period,
+  visible: VisibleRepositories,
 ) {
   if (!report.history) {
     return html`<p>The recorded history of ${shortName(repository)} starts after ${reportDateMarkup(period.to)}.</p>`
@@ -240,7 +246,7 @@ function repositoryRequired(
     key: `${index}`,
     cells: [
       setLink({ ...entry.set }, entry.minimum_version),
-      html`${policyLabel(entry.policy)}, ${policyState(entry.policy, 'dated')}`,
+      html`${policyLabel(entry.policy)}, ${policyState(entry.policy, visible, 'dated')}`,
       reportDateMarkup(entry.stage_date),
     ],
   }))
@@ -250,7 +256,7 @@ function repositoryRequired(
           ? 'was bound to no policy.'
           : html`was bound to ${report.policies.map(
               (policy, index) =>
-                html`${index > 0 ? '; ' : ''}${policyLabel(policy)} at ${policyState(policy, 'long')}${
+                html`${index > 0 ? '; ' : ''}${policyLabel(policy)} at ${policyState(policy, visible, 'long')}${
                   policy.classes.length > 0
                     ? ` as ${policy.classes.join(', ')}`
                     : ''
@@ -267,15 +273,24 @@ function repositoryRequired(
 }
 
 /** Section 2: the policies in force with their states and the requirements with their dates. */
-export function requiredContent(required: Required, period: Period) {
+export function requiredContent(
+  required: Required,
+  period: Period,
+  visible: VisibleRepositories,
+) {
   if (required.kind === 'repository') {
-    return repositoryRequired(required.repository, required.report, period)
+    return repositoryRequired(
+      required.repository,
+      required.report,
+      period,
+      visible,
+    )
   }
   if (required.owners.length === 0) {
     return html`<p>No organization you can see belongs to this scope.</p>`
   }
   const several = required.owners.length > 1
-  return html`${required.owners.map((part) => ownerPart(part, several, period))}`
+  return html`${required.owners.map((part) => ownerPart(part, several, period, visible))}`
 }
 
 /** The table holds this many stretches; the section says how many there are. */

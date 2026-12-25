@@ -19,7 +19,11 @@ import { counted, wrappingVersionedMarkup } from '../line-breaks'
 import { unmetText } from '../repository-health'
 import { scoped } from '../scope'
 import { compareVersions } from '../version-order'
-import { policyRepository, policyState } from './policy-source'
+import {
+  policyRepository,
+  policyState,
+  type VisibleRepositories,
+} from './policy-source'
 import { outcomeLabels } from './repository-history'
 import { routePatterns, rulePath, ruleSetPath } from './router'
 
@@ -115,8 +119,8 @@ const columns: DataTableColumn<DataTableRow>[] = [
 
 type Required = Pick<RequiredRuleSet, 'set' | 'minimum_version' | 'policy'>
 
-const policyText = ({ policy }: Required) =>
-  html`${policyRepository(policy)} · ${policyState(policy)}`
+const policyText = ({ policy }: Required, visible: VisibleRepositories) =>
+  html`${policyRepository(policy)} · ${policyState(policy, visible)}`
 
 const policyKey = ({ policy }: Required) =>
   JSON.stringify([policy.source, policy.path, policy.ref, policy.commit])
@@ -125,6 +129,7 @@ const policyKey = ({ policy }: Required) =>
 function table<Entry extends Required>(
   sets: readonly Entry[],
   outcome: (entry: Entry) => TemplateResult,
+  visible: VisibleRepositories,
 ) {
   const [first] = sets
   const onePolicy =
@@ -135,10 +140,10 @@ function table<Entry extends Required>(
     cells: [
       html`<a data-route href=${scoped(ruleSetPath(entry.set))}>${wrappingVersionedMarkup(entry.set.id, entry.minimum_version)}</a>`,
       outcome(entry),
-      ...(onePolicy ? [] : [policyText(entry)]),
+      ...(onePolicy ? [] : [policyText(entry, visible)]),
     ],
   }))
-  return html`${onePolicy ? html`<p class="policy">Policy: ${policyText(first)}</p>` : nothing}
+  return html`${onePolicy ? html`<p class="policy">Policy: ${policyText(first, visible)}</p>` : nothing}
     <pb-data-table label="Required on the day" name=${onePolicy ? 'release-requirements' : 'release-requirements-policy'} hide-caption
       .columns=${onePolicy ? columns : [...columns.map((column) => ({ ...column, share: column.share * 0.7 })), policyColumn]}
       row-header-column="0" .rows=${rows}></pb-data-table>`
@@ -168,23 +173,31 @@ function formerly(
  */
 export function requirementTable(
   sets: readonly RequiredRuleSet[],
+  visible: VisibleRepositories,
   previous?: ReleaseDetail,
 ): TemplateResult {
-  return table(sets, (entry) => {
-    const outcome = outcomeOf(entry)
-    return html`${outcomeLabels[outcome][0]}<span class="muted">${reason(entry, outcome)}</span>${formerly(entry, outcome, previous)}`
-  })
+  return table(
+    sets,
+    (entry) => {
+      const outcome = outcomeOf(entry)
+      return html`${outcomeLabels[outcome][0]}<span class="muted">${reason(entry, outcome)}</span>${formerly(entry, outcome, previous)}`
+    },
+    visible,
+  )
 }
 
 /**
  * The Rule Sets of the release day for a commit without a CI run. The outcome the report records
  * belongs to the CI run of the repository on that day, so only a waiver is stated.
  */
-function unjudgedTable(sets: readonly DaySet[]) {
-  return table(sets, ({ waiver }) =>
-    waiver
-      ? html`${outcomeLabels.waived[0]}<span class="muted">: ${waiverText(waiver)}</span>`
-      : html`Not knowable`,
+function unjudgedTable(sets: readonly DaySet[], visible: VisibleRepositories) {
+  return table(
+    sets,
+    ({ waiver }) =>
+      waiver
+        ? html`${outcomeLabels.waived[0]}<span class="muted">: ${waiverText(waiver)}</span>`
+        : html`Not knowable`,
+    visible,
   )
 }
 
@@ -196,6 +209,7 @@ export function unjudged(
   release: ReleaseDetail,
   day: string,
   report: PointInTimeReport | undefined,
+  visible: VisibleRepositories,
 ): TemplateResult {
   const date = reportDateMarkup(day)
   const name = shortName(release.repository)
@@ -211,7 +225,7 @@ export function unjudged(
   }
   const one = sets.length === 1
   return html`<p>${counted(sets.length, one ? 'Rule Set was' : 'Rule Sets were')} required of ${name} on ${date}.
-      Whether this release met ${one ? 'it' : 'them'} cannot be said.</p>${unjudgedTable(sets)}`
+      Whether this release met ${one ? 'it' : 'them'} cannot be said.</p>${unjudgedTable(sets, visible)}`
 }
 
 /** The next change of the repository's requirements and whether its latest CI run is ready for it. */

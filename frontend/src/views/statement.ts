@@ -78,6 +78,7 @@ import {
   type StatementReleases,
   unevidencedPath,
 } from './statement-later'
+import { visibleRepositories } from './policy-source'
 
 interface StatementReads {
   entries: RepositoryOverviewEntry[]
@@ -537,7 +538,8 @@ export class StatementView extends CockpitView<StatementReads> {
           required,
           this.requirements.retry,
           'what was required',
-          (value) => requiredContent(value, period),
+          (value) =>
+            requiredContent(value, period, visibleRepositories(data.entries)),
         ),
       )}
       ${frame(

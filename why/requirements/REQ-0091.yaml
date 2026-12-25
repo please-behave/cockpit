@@ -1,0 +1,25 @@
+id: REQ-0091
+name: Policies Whose Repository the Viewer Cannot See
+area: operations
+description: >-
+  A policy can come from another organization and from a repository the viewer
+  cannot see. Wherever the cockpit names the repository of a policy, it names
+  the organization with it. Every view shows what such a policy requires as it
+  does for any other policy, from reads that name only repositories the viewer
+  can see. The definition of a class that lists none of these says "Listed: no
+  repository you can see". The registered document of a policy is not read for
+  a view.
+
+  The file and the commit of a policy link to the code host only when the
+  overview of CON-0014 holds the repository of the policy, on the policies page
+  (REQ-0046), the repository page (REQ-0048), the pages of a commit and a
+  release and the statement (REQ-0079); otherwise they are plain text. In place
+  of the registered states of a policy without any visible one, Registered
+  policy states says in one sentence that the viewer has no access to the
+  repository or that it is unknown, without telling which.
+rationale: >-
+  A viewer bound by the policy of a group can read what it requires, while the
+  code host alone decides which repositories they learn of.
+decisions:
+  - why:DEC-0077
+  - why:DEC-0069

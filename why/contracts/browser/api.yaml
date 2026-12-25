@@ -151,7 +151,7 @@ contracts:
     name: Registered Policy State
     document: policy-registration.md
     schema: policy-registration.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0075]
+    requirements: [REQ-0012, REQ-0013]
   - id: CON-0032
     name: Rule Failures
     document: rule-failures.md
@@ -171,7 +171,7 @@ contracts:
     name: Organization Policies as of a Day
     document: policies-as-of.md
     schema: policies-as-of.schema.json
-    requirements: [REQ-0012, REQ-0013, REQ-0046, REQ-0049, REQ-0079]
+    requirements: [REQ-0012, REQ-0013, REQ-0046, REQ-0049, REQ-0075, REQ-0079, REQ-0091]
   - id: CON-0036
     name: Rule Set Versions Report
     document: reports.md

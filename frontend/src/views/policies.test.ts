@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { TimeSeries } from '../components/pb-time-series'
 import {
   createPolicyFixture,
+  hiddenPolicy,
   policyDays,
   policyOwners,
   policyRegistrationFixture,
@@ -446,6 +447,167 @@ test('binds by repository name after naming each missing field beside it, and li
   expect(root.activeElement).toBe(action(root, '#bind-policy'))
 })
 
+/** Binds the policy of an entered repository and returns the source sent, what the page says and the new row. */
+async function bind(entered: string, directory = '.') {
+  const { app, fetch } = await open(reviewTargets.policies)
+  const root = await policies(app)
+  action(root, '#bind-policy').click()
+  await vi.waitFor(() => expect(dialog(root)).not.toBeNull())
+  field(root, 'bind-repository').value = entered
+  field(root, 'bind-branch').value = 'main'
+  field(root, 'bind-directory').value = directory
+  const content = text(dialog(root))
+  const reads = fetch.mock.calls.length
+  action(root, '#binding-dialog [type="submit"]').click()
+  await vi.waitFor(() => expect(dialog(root)).toBeNull())
+  const status = await vi.waitFor(() => {
+    const shownStatus = text(
+      root.querySelector('#policies-and-classes [role="status"]'),
+    )
+    expect(shownStatus).toContain('Policy bound.')
+    return shownStatus
+  })
+  const [[, init]] = fetch.mock.calls.slice(reads) as [[string, RequestInit]]
+  const { source } = JSON.parse(String(init.body)).policy
+  const label = source.split('/').slice(1).join('/')
+  const row = (await tableRows(root, 'policy-bindings')).find(
+    (candidate) => cells(candidate)[0] === label,
+  )!
+  document.body.replaceChildren()
+  return { source, content, status, row }
+}
+
+// @verifies REQ-0047.
+test('binds a policy of another organization, and does the same for a repository that is hidden, unknown or visible', async () => {
+  const visible = (
+    respond('/v1/repositories/overview')!.body as RepositoryOverview
+  ).repositories.find(({ repository }) =>
+    repository.startsWith('github.com/unpolicied/'),
+  )!.repository
+  const outcomes: unknown[][] = []
+  for (const source of [
+    visible,
+    'github.com/holding/not-registered',
+    'github.com/holding/does-not-exist',
+  ]) {
+    const bound = await bind(source.split('/').slice(1).join('/'))
+    expect(bound.source).toBe(source)
+    const registration = cells(bound.row)[3]
+    outcomes.push([bound.content, bound.status, registration])
+  }
+  expect(outcomes[0]!.slice(1)).toEqual([
+    'Policy bound. It is not registered yet.',
+    'Not registered yet',
+  ])
+  expect(outcomes[1]).toEqual(outcomes[0])
+  expect(outcomes[2]).toEqual(outcomes[0])
+})
+
+// @verifies REQ-0047.
+test('does not call a bound policy unregistered that its repository has registered before', async () => {
+  const { source, status, row } = await bind(
+    hiddenPolicy.source.split('/').slice(1).join('/'),
+    hiddenPolicy.path,
+  )
+  expect(source).toBe(hiddenPolicy.source)
+  expect(status).toBe('Policy bound.')
+  expect(cells(row)[3]).toContain('registered')
+  expect(cells(row)[3]).not.toContain('Not registered')
+  expect(row.querySelector('a')).toBeNull()
+})
+
+// @verifies REQ-0047.
+test('says how to name a repository and suggests every visible one of the host, the own organization first', async () => {
+  const { app } = await open(reviewTargets.policies)
+  const root = await policies(app)
+  action(root, '#bind-policy').click()
+  await vi.waitFor(() => expect(dialog(root)).not.toBeNull())
+  expect(text(root.querySelector('#bind-repository-hint'))).toBe(
+    `A name alone means a repository of ${policyOwners.administrator}. For another organization on github.com, enter organization/repository.`,
+  )
+  const { repositories } = respond('/v1/repositories/overview')!
+    .body as RepositoryOverview
+  const own = `github.com/${policyOwners.administrator}/`
+  const names = repositories
+    .map(({ repository }) => repository)
+    .filter((repository) => /^github\.com\/[^/]+\/[^/]+$/u.test(repository))
+  expect(
+    [
+      ...root.querySelectorAll<HTMLOptionElement>('#bind-repositories option'),
+    ].map((option) => option.getAttribute('value')),
+  ).toEqual([
+    ...names
+      .filter((name) => name.startsWith(own))
+      .map((name) => name.slice(own.length)),
+    ...names
+      .filter((name) => !name.startsWith(own))
+      .map((name) => name.slice('github.com/'.length)),
+  ])
+})
+
+/** Every link and text of an element, through the shadow roots below it. */
+function rendered(node: ParentNode): string {
+  return [...node.querySelectorAll('*')]
+    .map((element) =>
+      [
+        ...[...element.attributes].map(({ value }) => value),
+        ...[...element.childNodes]
+          .filter(({ nodeType }) => nodeType === Node.TEXT_NODE)
+          .map(({ textContent }) => textContent),
+        element.shadowRoot ? rendered(element.shadowRoot) : '',
+      ].join(' '),
+    )
+    .join(' ')
+}
+
+// @verifies REQ-0046, REQ-0091.
+test('shows what a policy requires whose repository the viewer cannot see, without a link to it or a hidden name', async () => {
+  const { app, fetch } = await open(reviewTargets.policiesHidden)
+  const root = await policies(app)
+  const label = hiddenPolicy.source.split('/').slice(1).join('/')
+  await vi.waitFor(() =>
+    expect(text(root.querySelector('.withheld'))).toBe(
+      `No registered states are shown of ${label}: you have no access to the repository, or it is unknown.`,
+    ),
+  )
+  expect(await tableRows(root, 'policy-required')).not.toHaveLength(0)
+  const classes = (await tableRows(root, 'policy-classes')).map(cells)
+  expect(classes.map((row) => row[1])).toContain(
+    'Listed: no repository you can see',
+  )
+  const page = rendered(root)
+  expect(page).toContain(label)
+  expect(page).not.toContain(`https://${hiddenPolicy.source}`)
+  const { classes: definitions } = policyRegistrationFixture.document
+  const named = Object.values(definitions).flatMap((definition) =>
+    definition.type === 'repositories' ? definition.repositories : [],
+  )
+  expect(named.length).toBeGreaterThan(0)
+  for (const repository of [
+    ...named,
+    ...policyWaivers.map((waiver) => waiver.repository),
+  ]) {
+    expect(page).not.toContain(repository)
+  }
+  expect(
+    fetch.mock.calls.filter(([target]) =>
+      target.startsWith('/v1/policy-registrations/detail'),
+    ),
+  ).toEqual([])
+})
+
+// @verifies REQ-0091.
+test('links the policy of another organization where the viewer can see its repository', async () => {
+  const { app } = await open(reviewTargets.policiesViewer)
+  const root = await policies(app)
+  const [row] = await tableRows(root, 'policy-bindings')
+  expect(cells(row!)[0]).toBe('acme/governance')
+  expect(row!.querySelector('a')?.getAttribute('href')).toContain(
+    'https://github.com/acme/governance/blob/',
+  )
+  expect(root.querySelector('.withheld')).toBeNull()
+})
+
 // @verifies REQ-0047, REQ-0073.
 test('states what stops applying before unbinding, cancels without a change and marks the confirming action', async () => {
   const { app, fetch } = await open(reviewTargets.policies)
@@ -850,7 +1012,7 @@ test('defines each class, links its repositories by the same count and flags unk
       }
       return definition.type === 'attribute'
         ? `Property ${definition.name} is ${definition.values.join(' or ')}`
-        : `Listed: ${definition.repositories.join(', ') || 'no repository'}`
+        : `Listed: ${definition.repositories.join(', ') || 'no repository you can see'}`
     }),
   )
   const links = (await tableRows(root, 'policy-classes')).map((row) =>
@@ -1110,16 +1272,22 @@ test('lists the exemptions that ended in the last 90 days with who granted them,
   )
 
   const today = daysFromToday(0)
-  const declared = policyWaivers.filter(
-    (waiver) =>
-      waiver.expires >= today &&
-      !current.some(
-        (entry) =>
-          entry.kind === 'waived' &&
-          entry.repository === waiver.repository &&
-          entry.set.id === waiver.rule_set.id,
-      ),
-  )
+  const declared = policyWaivers
+    .toSorted(
+      (left, right) =>
+        left.repository.localeCompare(right.repository) ||
+        left.rule_set.id.localeCompare(right.rule_set.id),
+    )
+    .filter(
+      (waiver) =>
+        waiver.expires >= today &&
+        !current.some(
+          (entry) =>
+            entry.kind === 'waived' &&
+            entry.repository === waiver.repository &&
+            entry.set.id === waiver.rule_set.id,
+        ),
+    )
   expect(declared.length).toBeGreaterThan(0)
   expect(declared.length).toBeLessThan(policyWaivers.length - 1)
   const declaredRows = await blockRows(root, 'policy-exemptions-declared')
@@ -1152,15 +1320,14 @@ test('says in one line that there is no exemption, and when the registered polic
     undefined,
     undefined,
     (url, result) =>
-      url.pathname === '/v1/policy-registrations/detail'
+      url.pathname === '/v1/policy-bindings/as-of'
         ? {
-            status: 200,
+            ...result,
             body: {
-              ...policyRegistrationFixture,
-              document: {
-                ...policyRegistrationFixture.document,
-                waivers: [],
-              },
+              ...(result.body as PoliciesAsOf),
+              policies: (result.body as PoliciesAsOf).policies.map(
+                (policy) => ({ ...policy, waivers: [] }),
+              ),
             },
           }
         : result,
@@ -1182,7 +1349,7 @@ test('says in one line that there is no exemption, and when the registered polic
     undefined,
     undefined,
     (url, result) =>
-      url.pathname === '/v1/policy-registrations/detail' ? unavailable : result,
+      url.pathname === '/v1/policy-bindings/as-of' ? unavailable : result,
   )
   const root = await policies(failing.app)
   await vi.waitFor(() =>

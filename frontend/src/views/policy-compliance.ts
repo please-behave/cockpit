@@ -1,19 +1,20 @@
 import { html } from 'lit'
-import type {
-  PolicyClass,
-  PolicyCompliance,
-  PolicyRegistration,
-} from '../api/client'
+import type { PolicyAsOf, PolicyClass, PolicyCompliance } from '../api/client'
 import type { DataTableColumn } from '../components/pb-data-table'
 import '../components/pb-data-table'
 import { counted } from '../line-breaks'
 import { scoped, classValue } from '../scope'
-import { registrationOf } from './policy-bindings'
-import { policyState, sourceLink } from './policy-source'
+import { samePolicy } from './policy-bindings'
+import {
+  policyState,
+  sourceLink,
+  type VisibleRepositories,
+} from './policy-source'
 import { routePatterns } from './router'
 
-type ClassDefinition = PolicyRegistration['document']['classes'][string]
+type ClassDefinition = PolicyAsOf['classes'][number]
 
+/** The ledger lists only the repositories the viewer can see, so an empty list does not say that the class lists none. */
 export function definitionText(definition: ClassDefinition) {
   switch (definition.type) {
     case 'all':
@@ -23,7 +24,7 @@ export function definitionText(definition: ClassDefinition) {
     default:
       return definition.repositories.length > 0
         ? `Listed: ${definition.repositories.join(', ')}`
-        : 'Listed: no repository'
+        : 'Listed: no repository you can see'
   }
 }
 
@@ -65,12 +66,12 @@ function noteCell(entry: PolicyClass, organization: string, listed: number) {
 function classRow(
   organization: string,
   policy: PolicyCompliance,
-  definitions: PolicyRegistration['document']['classes'] | undefined,
+  definitions: readonly ClassDefinition[] | undefined,
   noted: boolean,
   unknownListed: number,
 ) {
   const definitionOf = (entry: PolicyClass) => {
-    const definition = definitions?.[entry.id]
+    const definition = definitions?.find(({ id }) => id === entry.id)
     return definition
       ? definitionText(definition)
       : `${classTypes[entry.type]}; the registered policy could not be read`
@@ -100,13 +101,14 @@ function classRow(
 export function classesSection(
   organization: string,
   policies: readonly PolicyCompliance[],
-  registrations: readonly PolicyRegistration[] | undefined,
+  required: readonly PolicyAsOf[] | undefined,
   unknownListed: number,
+  visible: VisibleRepositories,
 ) {
   return policies.map((policy, index) => {
     const noted = policy.classes.some((entry) => classNote(entry) !== '')
     return html`<section class="policy" aria-labelledby=${`policy-${index}`}>
-      <h4 id=${`policy-${index}`}>${sourceLink(policy)} · ${policyState(policy)}</h4>
+      <h4 id=${`policy-${index}`}>${sourceLink(policy, visible)} · ${policyState(policy, visible)}</h4>
       ${
         policy.classes.length > 0
           ? html`<pb-data-table label="Classes" hide-caption name="policy-classes"
@@ -114,7 +116,11 @@ export function classesSection(
                 classRow(
                   organization,
                   policy,
-                  registrationOf(policy, registrations)?.document.classes,
+                  required?.find(
+                    (entry) =>
+                      samePolicy(entry, policy) &&
+                      entry.registration === policy.registration,
+                  )?.classes,
                   noted,
                   unknownListed,
                 ),

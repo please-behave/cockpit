@@ -3,8 +3,8 @@ import type {
   PolicyBinding,
   PolicyCompliance,
   PolicyOwner,
-  PolicyRegistration,
   PolicySource,
+  RepositoryOverviewEntry,
 } from '../api/client'
 import '../components/pb-data-table'
 import type { DataTableColumn } from '../components/pb-data-table'
@@ -15,6 +15,7 @@ import {
   branchPrefix,
   policyRepositoryLink,
   policyState,
+  type VisibleRepositories,
 } from './policy-source'
 
 /** The most policies the ledger binds for one owner (ledger policy binding writes). */
@@ -26,6 +27,34 @@ export const bindFields = {
   directory: 'bind-directory',
 } as const
 
+/** What the viewer can choose without typing: the own repositories by name, then those of the other organizations. */
+export function bindSuggestions(
+  { host, owner }: PolicyOwner,
+  entries: readonly RepositoryOverviewEntry[],
+) {
+  const own: string[] = []
+  const others: string[] = []
+  for (const { repository, archived } of entries) {
+    const [on, organization, name, extra] = repository.split('/')
+    if (archived || !name || extra !== undefined || !same(on, host)) {
+      continue
+    }
+    if (same(organization, owner)) {
+      own.push(name)
+    } else {
+      others.push(`${organization}/${name}`)
+    }
+  }
+  return [...own, ...others]
+}
+
+const same = (left: string | undefined, right: string) =>
+  left?.toLowerCase() === right.toLowerCase()
+
+/** The source a repository entered in the bind dialog names; a name alone means the organization of the page. */
+export const enteredSource = ({ host, owner }: PolicyOwner, entered: string) =>
+  entered.includes('/') ? `${host}/${entered}` : `${host}/${owner}/${entered}`
+
 /** The message beside each field of the bind dialog when it is left empty. */
 export const missingValues: Record<keyof typeof bindFields, string> = {
   repository: 'Enter the name of the repository that holds the policy.',
@@ -33,7 +62,7 @@ export const missingValues: Record<keyof typeof bindFields, string> = {
   directory: 'Enter the directory of the policy, or a dot (.) for the root.',
 }
 
-const samePolicy = (left: PolicySource, right: PolicySource) =>
+export const samePolicy = (left: PolicySource, right: PolicySource) =>
   left.source === right.source &&
   left.path === right.path &&
   left.ref === right.ref
@@ -47,9 +76,12 @@ const bindingColumns = (administers: boolean): DataTableColumn[] => [
   ...(administers ? [{ label: 'Action', share: 12 }] : []),
 ]
 
-function registrationCell({ policy, registration }: PolicyBinding) {
+function registrationCell(
+  { policy, registration }: PolicyBinding,
+  visible: VisibleRepositories,
+) {
   return registration
-    ? policyState({ source: policy.source, ...registration })
+    ? policyState({ source: policy.source, ...registration }, visible)
     : 'Not registered yet'
 }
 
@@ -58,6 +90,7 @@ export function policiesTable(
   bindings: readonly PolicyBinding[],
   unbind: ((policy: PolicySource, event: Event) => void) | undefined,
   disabled: boolean,
+  visible: VisibleRepositories,
 ) {
   if (bindings.length === 0) {
     return html`<p>No policy is bound for this organization.</p>`
@@ -65,10 +98,10 @@ export function policiesTable(
   const rows = bindings.map((entry) => {
     const { policy } = entry
     const cells: (string | TemplateResult)[] = [
-      policyRepositoryLink(policy),
+      policyRepositoryLink(policy, visible),
       policy.path,
       policy.ref.slice(branchPrefix.length),
-      registrationCell(entry),
+      registrationCell(entry, visible),
       html`${entry.actor_name},
         <pb-relative-time .value=${entry.occurred_at}></pb-relative-time>`,
     ]
@@ -93,17 +126,6 @@ export function policiesTable(
           repository registers it from the bound branch.</p>`
         : nothing
     }`
-}
-
-/** The registered state of a policy the summary evaluates, if it could be read. */
-export function registrationOf(
-  policy: PolicyCompliance,
-  registrations: readonly PolicyRegistration[] | undefined,
-) {
-  return registrations?.find(
-    (entry) =>
-      samePolicy(entry, policy) && entry.registration === policy.registration,
-  )
 }
 
 /** The requirements of a bound policy that apply now or later, and its repositories where none is counted twice. */
@@ -149,7 +171,7 @@ export function unbindConsequence(
   )} of this policy stop applying to ${whom}. ${kept}</p>`
 }
 
-/** The fields of the bind dialog: the repository by its name inside the organization, branch and directory. */
+/** The fields of the bind dialog: the repository of any organization on the host, branch and directory. */
 export function bindContent(
   owner: PolicyOwner,
   bound: number,
@@ -179,7 +201,7 @@ export function bindContent(
     ${field(
       'repository',
       'Repository',
-      `The name inside ${owner.host}/${owner.owner}.`,
+      `A name alone means a repository of ${owner.owner}. For another organization on ${owner.host}, enter organization/repository.`,
       { list: 'bind-repositories' },
     )}
     <datalist id="bind-repositories">${repositories.map(

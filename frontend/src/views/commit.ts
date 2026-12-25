@@ -8,6 +8,7 @@ import {
   getCommitPushes,
   type ReleaseSummary,
   releases,
+  repositoryOverview,
 } from '../api/client'
 import { type CommitVerdict, getCommitVerdict } from '../api/commit-verdict'
 import { commitUrl } from '../commit-link'
@@ -42,6 +43,7 @@ import { remainingColumns } from './rule-numbers'
 import { runResultColumns, runResultRow } from './run-results'
 import { trustLine, trustLineStyles } from './trust-line'
 import { unverifiedAdvice } from './unverified-advice'
+import { type VisibleRepositories, visibleRepositories } from './policy-source'
 
 /** The most runs the commit read returns, newest first. */
 const runLimit = 100
@@ -58,6 +60,7 @@ interface CommitEvidence {
   delivery: Delivery | undefined
   /** Absent when the verdict of the commit could not be read. */
   today: CommitVerdict | undefined
+  visible: VisibleRepositories
 }
 
 const resultViews = [
@@ -243,7 +246,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
   }
 
   protected override async read(signal: AbortSignal) {
-    const [runs, pushes, delivery, today] = await Promise.all([
+    const [runs, pushes, delivery, today, overview] = await Promise.all([
       getCommitDetail(this.repository, this.commit, signal),
       getCommitPushes(this.repository, this.commit, signal),
       // The runs stand without their delivery; the page then says it could not be read.
@@ -257,8 +260,15 @@ export class CommitView extends CockpitView<CommitEvidence> {
         })),
       ),
       optional(getCommitVerdict(this.repository, this.commit, signal)),
+      optional(repositoryOverview(signal, { includeArchived: true })),
     ])
-    return { runs, pushes, delivery, today }
+    return {
+      runs,
+      pushes,
+      delivery,
+      today,
+      visible: visibleRepositories(overview?.repositories ?? []),
+    }
   }
 
   protected override heading() {
@@ -276,7 +286,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
     if (!evidence) {
       return html``
     }
-    const { runs, pushes, delivery, today } = evidence
+    const { runs, pushes, delivery, today, visible } = evidence
     const ci = ciRun(runs)
     return html`
       <p id="verdict" class="verdict">${verdict(runs)}</p>
@@ -293,7 +303,7 @@ export class CommitView extends CockpitView<CommitEvidence> {
             })
           : nothing
       }
-      ${releasedToday(this.repository, this.commit, today, delivery?.releases)}
+      ${releasedToday(this.repository, this.commit, today, delivery?.releases, visible)}
       ${runs.length > 0 ? this.runs(runs) : nothing}
       ${unverifiedNotice(runs)}
       ${runs.length > 0 ? this.results(runs) : nothing}
