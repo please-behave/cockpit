@@ -748,7 +748,7 @@ test.each([
   },
 )
 
-// @verifies REQ-0010.
+// @verifies REQ-0010, REQ-0089.
 describe('rules that were not triggered', () => {
   const triggered = {
     file_change_triggers: true,
@@ -806,6 +806,14 @@ describe('rules that were not triggered', () => {
     )
   })
 
+  test('are named and count as passed when registered without their checkpoints', async () => {
+    const root = await mounted({ file_change_triggers: true })
+    expect(text(root.querySelector('#not-triggered'))).toBe(
+      'Not triggered: review · 1.0 (Baseline · 1.0)',
+    )
+    expect(root.querySelector('.passed')).not.toBeNull()
+  })
+
   test('are named and count as passed when the run reports them as not run', async () => {
     const root = await mounted(triggered, [
       result('License', 'PASS', member('license')),
@@ -824,11 +832,6 @@ describe('rules that were not triggered', () => {
 
   test.each([
     ['has no triggers', { execution_points: ['check'] }, undefined],
-    [
-      'was registered without its checkpoints',
-      { file_change_triggers: true },
-      undefined,
-    ],
     [
       'has no triggers and is reported as not run',
       { execution_points: ['check'] },
@@ -851,7 +854,7 @@ describe('rules that were not triggered', () => {
       'would be triggered at another checkpoint',
       { ...triggered, execution_points: ['pre-push'] },
     ],
-    ['is disabled', { ...triggered, enabled: false }],
+    ['is disabled and declares triggers', { ...triggered, enabled: false }],
   ])(
     'and a Rule Set passes in full without a member that %s',
     async (_, extra) => {
@@ -862,6 +865,113 @@ describe('rules that were not triggered', () => {
       )
     },
   )
+})
+
+// @verifies REQ-0010, REQ-0089.
+describe('a Rule Set is judged as the ledger judges it', () => {
+  const heading = async (root: ShadowRoot) => {
+    const table = root.querySelector<DataTable>('pb-data-table')!
+    await table.updateComplete
+    return text(table.shadowRoot!.querySelector('th[scope="rowgroup"]'))
+  }
+
+  async function judged(
+    members: Partial<RegisteredRuleSetVersion['members'][0]>[],
+    results: Result[],
+    registeredVersion = '1.0',
+  ) {
+    const set = registration('baseline', 'Baseline', [
+      member('license'),
+      member('review'),
+    ])
+    const value = run({ rule_sets: [binding('baseline')], results })
+    serve(value)
+    setVersions.mockResolvedValue([
+      {
+        ...set,
+        version: registeredVersion,
+        members: set.members.map((entry, index) => ({
+          ...entry,
+          ...members[index],
+        })),
+      },
+    ])
+    const view = new DetailView()
+    view.attestationId = value.id
+    document.body.append(view)
+    await vi.waitFor(() =>
+      expect(view.shadowRoot!.querySelector('#verdict')).not.toBeNull(),
+    )
+    return view.shadowRoot!
+  }
+
+  const license = result('License', 'PASS', member('license'))
+
+  test.each([
+    ['without a result', []],
+    ['with a failure', [result('Review', 'FAIL', member('review'))]],
+  ])(
+    'a disabled member %s does not keep it from passing in full',
+    async (_, results) => {
+      const root = await judged(
+        [{}, { enabled: false, execution_points: ['check'] }],
+        [license, ...results],
+      )
+      expect(text(root.querySelector('.passed summary'))).toBe(
+        'Baseline · 1.0 · Passed in full · 1 rule',
+      )
+      expect(root.querySelector('#not-triggered')).toBeNull()
+      expect(
+        root.textContent?.includes('do not count for a requirement') ?? false,
+      ).toBe(results.length > 0)
+    },
+  )
+
+  test('a version whose members are all disabled passed in full', async () => {
+    const root = await judged(
+      [{ enabled: false }, { enabled: false }],
+      [result('Local', 'PASS', member('local'))],
+    )
+    expect(root.querySelector('.passed')).not.toBeNull()
+  })
+
+  test('a verified pass of another version of a member counts and stands under its Rule Set', async () => {
+    const root = await judged(
+      [],
+      [
+        license,
+        result('Review', 'PASS', { ...member('review'), version: '1.1' }),
+      ],
+    )
+    expect(text(root.querySelector('.passed summary'))).toBe(
+      'Baseline · 1.0 · Passed in full · 2 rules',
+    )
+    expect(root.textContent).not.toContain('do not count for a requirement')
+  })
+
+  test('every result of a member has to pass', async () => {
+    const root = await judged(
+      [],
+      [
+        license,
+        result('Review', 'PASS', member('review')),
+        result('Review again', 'PASS', member('review'), {
+          status: 'unverified',
+          reason: 'mismatch',
+        }),
+      ],
+    )
+    expect(await heading(root)).toBe('Baseline · 1.0 · Not passed in full')
+  })
+
+  test('a version registered as A.B.0 is the bound version A.B', async () => {
+    const root = await judged(
+      [],
+      [license, result('Review', 'PASS', member('review'))],
+      '1.0.0',
+    )
+    expect(root.querySelector('.passed')).not.toBeNull()
+  })
 })
 
 /** Opens a run of the preview with the Rule Sets its fixtures register. */

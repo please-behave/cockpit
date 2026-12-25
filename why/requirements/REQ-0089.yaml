@@ -1,0 +1,24 @@
+id: REQ-0089
+name: Rule Sets Passed in Full in a Run
+area: attestations
+description: >-
+  The run page (REQ-0010) judges whether a bound Rule Set passed in full in the
+  run as the ledger judges completeness (why:DEC-0073), also for a local run,
+  which the ledger does not judge. It passed in full when every member of its
+  registered version that counts is satisfied and no result of it in the run is
+  FAIL, ERROR or WARN, so that no such result is ever folded away. A member
+  counts when it runs at CI, or in a local run at a checkpoint of the run; one
+  registered without its checkpoints counts. A disabled member never counts, and
+  a result reported for it is listed as one of no Rule Set. A
+  member is satisfied when each of its results is a verified PASS, or when it is
+  registered with file-change triggers and has no result or only NOT_RUN. A
+  member without triggers that has no result or NOT_RUN is not satisfied.
+  Results match a member by source, path and rule ID, whatever their version. A
+  bound version matches its registration with A.B and A.B.0 as the same version,
+  and an unregistered version did not pass in full.
+rationale: >-
+  A viewer who opens the run behind a requirement must find the same verdict
+  there as on the pages that show the judgment of the ledger.
+decisions:
+  - why:DEC-0073
+  - why:DEC-0074

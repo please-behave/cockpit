@@ -35,6 +35,7 @@ import { versionedMarkup } from '../line-breaks'
 import { reportedCheckpoints } from '../reported-attestation'
 import { scoped } from '../scope'
 import { disclosureStyles } from '../styles/controls'
+import { compareVersions } from '../version-order'
 import { type Result, type ResultRow, teaser } from './attestation-results'
 import { CockpitView } from './cockpit-view'
 import {
@@ -52,11 +53,12 @@ import {
 } from './last-passes'
 import { localCommand } from './local-command'
 import {
-  countingMembers,
+  membersSatisfied,
   notTriggered,
   notTriggeredList,
 } from './not-triggered'
 import { commitPath, ruleSetPath } from './router'
+import { identityKey } from './rule-numbers'
 import { runResultColumns, runResultRow } from './run-results'
 import { trustLine, trustLineStyles } from './trust-line'
 import { unverifiedAdvice } from './unverified-advice'
@@ -105,36 +107,21 @@ function versionKey({
   return JSON.stringify([source, path, id, version])
 }
 
-const passedVerified = (result: Result) =>
-  result.status === 'PASS' && result.verification.status === 'verified'
-
 const heldBack: readonly Result['status'][] = ['FAIL', 'ERROR', 'WARN']
 
 /**
- * A Rule Set passed in full when no result of it failed, could not run or warned, and every member that
- * counts has a verified pass in the run or was not triggered.
+ * A registered Rule Set passed in full when no result of it failed, could not run or warned and every member
+ * that counts is satisfied.
  */
 function passedInFull(
   registration: RegisteredRuleSetVersion | undefined,
   rows: readonly ResultRow[],
   attestation: Attestation,
 ) {
-  if (!registration) {
-    return rows.length > 0 && rows.every(({ result }) => passedVerified(result))
-  }
-  if (rows.some(({ result }) => heldBack.includes(result.status))) {
-    return false
-  }
-  const waiting = new Set(notTriggered(registration, attestation))
-  return countingMembers(registration, attestation).every(
-    (member) =>
-      waiting.has(member) ||
-      attestation.results.some(
-        (result) =>
-          result.rule !== undefined &&
-          versionKey(result.rule) === versionKey(member) &&
-          passedVerified(result),
-      ),
+  return (
+    registration !== undefined &&
+    !rows.some(({ result }) => heldBack.includes(result.status)) &&
+    membersSatisfied(registration, attestation)
   )
 }
 
@@ -147,7 +134,10 @@ function resultGroups(
   const groups = sets.map(({ binding, registration }) => {
     const rows: ResultRow[] = []
     for (const member of registration?.members ?? []) {
-      const key = versionKey(member)
+      if (!member.enabled) {
+        continue
+      }
+      const key = identityKey(member)
       byMember.set(key, (byMember.get(key) ?? new Set()).add(rows))
     }
     return { binding, registration, rows }
@@ -155,7 +145,7 @@ function resultGroups(
   const local: ResultRow[] = []
   const unassigned: ResultRow[] = []
   attestation.results.forEach((result, index) => {
-    const memberships = result.rule && byMember.get(versionKey(result.rule))
+    const memberships = result.rule && byMember.get(identityKey(result.rule))
     const fallback =
       sets.length > 0 && result.rule?.source === attestation.repository
         ? local
@@ -375,7 +365,7 @@ export class DetailView extends CockpitView<Detail> {
             histories.set(key, history)
           }
           const registration = (await history).find(
-            (set) => set.version === binding.version,
+            ({ version }) => compareVersions(version, binding.version) === 0,
           )
           return { binding, registration }
         }),

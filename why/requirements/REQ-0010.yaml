@@ -44,26 +44,19 @@ description: >-
   Unverified results under Local rules and Unassigned are not counted and alone
   show no sentence. Results by Rule Set: the bound Rule Sets that did not pass
   in full come first in one table, each group heading linking the bound version
-  as "Name · version" with "Not passed in full". A Rule Set passed in full when
-  no result of it in the run is FAIL, ERROR or WARN and every member of its
-  registered version that counts has a verified PASS in the run or was not
-  triggered, so that no such result is ever folded away. A member counts when it is enabled and runs at CI,
-  or in a local run at a checkpoint of the run (why:DEC-0073); one registered
-  without its checkpoints counts. An unregistered version passed in full when
-  every matched result is a verified PASS. Each Rule Set that passed in full collapses to one line
-  "Name · version · Passed in full · N rules" that opens its results. Below
-  them "Not triggered" names, with its Rule Set, each enabled member registered
-  with file-change triggers and with a checkpoint of the run that has no result
-  in it or only the result NOT_RUN, linked to its version; it is left out without such a member, for a
-  version registered without these fields and for a run without results. These
-  rules count as passed. A result NOT_RUN keeps its row and its word "Not run";
-  a member without triggers that is NOT_RUN keeps its Rule Set from passing in
-  full.
-  Then the sentence "These results do not count for a requirement." stands
-  above one table with the groups Local rules and Unassigned. Results match a
-  bound version by source, path, rule ID and version and appear in every
-  matching group in reported order; with bindings, unmatched rules from the
-  attestation repository are Local rules, other unmatched results, and all when
+  as "Name · version" with "Not passed in full". Which Rule Sets passed in full
+  follows REQ-0089. Each Rule Set that passed in full
+  collapses to one line "Name · version · Passed in full · N rules" that opens
+  its results. Below them "Not triggered" names, with its Rule Set, each enabled
+  member registered with file-change triggers and with a checkpoint of the run
+  that has no result in it or only the result NOT_RUN, linked to its version;
+  one registered without its checkpoints counts. It is left out without such a
+  member and for a run without results. These rules count as passed. A result
+  NOT_RUN keeps its row and its word "Not run". Then the sentence "These results
+  do not count for a requirement." stands above one table with the groups Local
+  rules and Unassigned. Results match a member as in REQ-0089 and appear in
+  every matching group in reported order; with bindings, unmatched rules from
+  the attestation repository are Local rules, other unmatched results, and all when
   bindings are absent or empty, are Unassigned. Each result shows the rule
   (REQ-0027, with a teaser of its description in a popup), the kind as a badge,
   "check" or "AI review", the result, and Verified or "Unverified: " with the

@@ -1,56 +1,74 @@
 import { html, nothing, type TemplateResult } from 'lit'
 import type { Attestation, RegisteredRuleSetVersion } from '../api/client'
 import { glossaryLink } from '../components/counting-notes'
-import { versionedMarkup } from '../line-breaks'
+import { wrappingVersionedMarkup } from '../line-breaks'
 import { scoped } from '../scope'
 import { ciCheckpoint } from './evidence-page'
 import { rulePath } from './router'
+import { identityKey } from './rule-numbers'
 
 type Member = RegisteredRuleSetVersion['members'][number]
 
-/** Whether a member is enabled and registered to run at one of the checkpoints; undefined when its registration does not say where. */
+/** Whether a member is enabled and registered to run at one of the checkpoints; one registered without its checkpoints is. */
 function runsAt(member: Member, points: readonly string[]) {
   return (
     member.enabled &&
-    member.execution_points?.some((point) => points.includes(point))
+    (member.execution_points?.some((point) => points.includes(point)) ?? true)
+  )
+}
+
+function resultsOf(member: Member, { results }: Attestation) {
+  const key = identityKey(member)
+  return results.filter(({ rule }) => rule && identityKey(rule) === key)
+}
+
+/** Whether a member has a verified pass, or declares triggers and did not run (why:DEC-0073). */
+function satisfied(member: Member, attestation: Attestation) {
+  const triggered = member.file_change_triggers === true
+  const results = resultsOf(member, attestation)
+  return (
+    (triggered || results.length > 0) &&
+    results.every(
+      ({ status, verification }) =>
+        (status === 'PASS' && verification.status === 'verified') ||
+        (status === 'NOT_RUN' && triggered),
+    )
   )
 }
 
 /**
- * The members on which a Rule Set depends in this run (why:DEC-0073): in a CI run those that run in CI,
- * in a local run those of its checkpoints. A member registered without its checkpoints counts.
+ * Whether every member that counts is satisfied, judged as the ledger does (why:DEC-0073): in a CI run those
+ * that run in CI count, in a local run those of its checkpoints, and a disabled one never (why:DEC-0074).
  */
-export function countingMembers(
+export function membersSatisfied(
   { members }: RegisteredRuleSetVersion,
-  { execution_points }: Attestation,
-): Member[] {
-  const points = execution_points.includes(ciCheckpoint)
+  attestation: Attestation,
+) {
+  const points = attestation.execution_points.includes(ciCheckpoint)
     ? [ciCheckpoint]
-    : execution_points
-  return members.filter((member) => runsAt(member, points) ?? true)
+    : attestation.execution_points
+  return members.every(
+    (member) => !runsAt(member, points) || satisfied(member, attestation),
+  )
 }
 
 /**
- * The members of a bound version that did not run because no changed file matched their triggers: the
+ * The enabled members of a bound version that did not run because no changed file matched their triggers: the
  * run names no result or reports them as not run. A run without any result says nothing about its triggers.
  */
 export function notTriggered(
   registration: RegisteredRuleSetVersion | undefined,
-  { execution_points, results }: Attestation,
+  attestation: Attestation,
 ): Member[] {
-  if (!registration || results.length === 0) {
+  if (!registration || attestation.results.length === 0) {
     return []
   }
   return registration.members.filter(
     (member) =>
       member.file_change_triggers === true &&
-      runsAt(member, execution_points) &&
-      results.every(
-        ({ rule, status }) =>
-          status === 'NOT_RUN' ||
-          rule?.source !== member.source ||
-          rule.path !== member.path ||
-          rule.id !== member.id,
+      runsAt(member, attestation.execution_points) &&
+      resultsOf(member, attestation).every(
+        ({ status }) => status === 'NOT_RUN',
       ),
   )
 }
@@ -71,7 +89,7 @@ export function notTriggeredList(
       html`${set > 0 ? '; ' : ''}${members.map(
         (member, index) =>
           html`${index > 0 ? ', ' : ''}<a data-route
-            href=${scoped(rulePath(member, member.version))}>${versionedMarkup(member.id, member.version)}</a>`,
+            href=${scoped(rulePath(member, member.version))}>${wrappingVersionedMarkup(member.id, member.version)}</a>`,
       )} (${name})`,
   )}</p>`
 }
