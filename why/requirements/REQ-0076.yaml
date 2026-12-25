@@ -84,7 +84,7 @@ description: >-
   Could not run, Rate, Last problem, local reruns and Verified.
 
   Who runs it: a framed block with one read of CON-0039 for the rule in every
-  version, independent of the period: "N repositories ran this rule in their
+  version, independent of the period: "N repositories included this rule in their
   latest CI run, M of them in version <selected>." ("At least N" when entries
   are not listed). "It failed in N repositories and could not run in N
   repositories." follows, over every version, each number linked to the list
@@ -102,7 +102,7 @@ description: >-
   verified. It shows the first five rows of its order and the button "All N"
   (REQ-0086); a filter shows every match. Above 500 entries the block says how
   many are not listed. Without an entry one line without a frame says that no
-  repository the viewer can see ran the rule in its latest CI run; a failed
+  repository the viewer can see included the rule in its latest CI run; a failed
   read offers a retry and leaves the rest of the page.
 
   Where it fails: one read of CON-0032 for the selected version and period

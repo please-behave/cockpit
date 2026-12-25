@@ -286,7 +286,7 @@ function sentence(usage: RuleUsage, shown: string, query: string) {
     ? `${inShown === 1 ? '' : 'not '}in version ${shown}`
     : `${inShown === 0 ? 'none' : inShown} of them in version ${shown}`
   return html`${total > entries.length ? 'At least ' : ''}${counted(distinct, one ? 'repository' : 'repositories')}
-    ran this rule in ${one ? 'its' : 'their'} latest CI run, ${share}. ${failedNow(usage, query)}`
+    included this rule in ${one ? 'its' : 'their'} latest CI run, ${share}. ${failedNow(usage, query)}`
 }
 
 /** A share bar per version; its number sets the version filter. */
@@ -383,7 +383,7 @@ export function whoRunsItBlock(
   } else if (state.kind !== 'loaded') {
     content = html`<p role="status">Loading…</p>`
   } else if (state.value.entries.length === 0) {
-    return html`<p id="who-runs">No repository you can see ran this rule in its latest CI run.</p>`
+    return html`<p id="who-runs">No repository you can see included this rule in its latest CI run.</p>`
   } else {
     content = html`<p class="runs-it">${sentence(state.value, shown, query)}</p>${list(state.value, query, lists)}`
   }

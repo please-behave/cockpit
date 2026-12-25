@@ -51,7 +51,7 @@ test('counts the repositories by version and lists older versions first', async 
   const { block, fetch } = await open(rule)
   const who = await block('pb-data-table')
   expect(textOf(who.querySelector('.runs-it'))).toBe(
-    '14 repositories ran this rule in their latest CI run, 9 of them in version 2.0. It failed in 1 repository.',
+    '14 repositories included this rule in their latest CI run, 9 of them in version 2.0. It failed in 1 repository.',
   )
   expect(who.querySelectorAll('pb-share-bar')).toHaveLength(3)
   expect(rows(who).map((row) => row.entry.version)).toEqual(
@@ -137,7 +137,7 @@ test('says how many entries are not listed', async () => {
   const { block } = await open(reviewTargets.ruleEncoded.slice(3))
   const who = await block('.unlisted')
   expect(textOf(who.querySelector('.runs-it'))).toMatch(
-    /^At least 500 repositories ran this rule/u,
+    /^At least 500 repositories included this rule/u,
   )
   expect(textOf(who.querySelector('.unlisted'))).toMatch(
     /^12 entries are not listed/u,
@@ -148,7 +148,7 @@ test('says that no visible repository runs a rule', async () => {
   const { root } = await open(reviewTargets.ruleNeverFailed.slice(3))
   await vi.waitFor(() =>
     expect(textOf(root().querySelector('p#who-runs'))).toBe(
-      'No repository you can see ran this rule in its latest CI run.',
+      'No repository you can see included this rule in its latest CI run.',
     ),
   )
 })
@@ -215,31 +215,31 @@ test.each([
     'names failures and errors apart',
     ['FAIL', 'ERROR', 'PASS'],
     3,
-    '3 repositories ran this rule in their latest CI run, 3 of them in version 2.0. It failed in 1 repository and could not run in 1 repository.',
+    '3 repositories included this rule in their latest CI run, 3 of them in version 2.0. It failed in 1 repository and could not run in 1 repository.',
   ],
   [
     'says that it fails nowhere',
     ['PASS', 'WARN'],
     2,
-    '2 repositories ran this rule in their latest CI run, 2 of them in version 2.0. It failed in none of them.',
+    '2 repositories included this rule in their latest CI run, 2 of them in version 2.0. It failed in none of them.',
   ],
   [
     'says that the only repository passed',
     ['PASS'],
     1,
-    '1 repository ran this rule in its latest CI run, in version 2.0. It did not fail there.',
+    '1 repository included this rule in its latest CI run, in version 2.0. It did not fail there.',
   ],
   [
     'gives a lower bound while entries are not listed',
     ['FAIL', 'PASS'],
     9,
-    'At least 2 repositories ran this rule in their latest CI run, 9 of them in version 2.0. It failed in at least 1 repository.',
+    'At least 2 repositories included this rule in their latest CI run, 9 of them in version 2.0. It failed in at least 1 repository.',
   ],
   [
     'claims nothing about entries that are not listed',
     ['PASS', 'PASS'],
     9,
-    'At least 2 repositories ran this rule in their latest CI run, 9 of them in version 2.0. It failed in none of those listed.',
+    'At least 2 repositories included this rule in their latest CI run, 9 of them in version 2.0. It failed in none of those listed.',
   ],
 ])('%s', async (_, statuses, total, sentence) => {
   const { block } = await open(rule, (url) =>
