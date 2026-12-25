@@ -46,6 +46,7 @@ const catalog = [
     failure: 0,
     source: ruleSource,
     path: 'checks/security',
+    notRun: 0.3,
   },
   {
     id: 'design-review',
@@ -72,6 +73,16 @@ const catalog = [
     failure: 0,
     source: ruleSource,
     path: 'checks/style',
+  },
+  // A rule that no change triggered: every result is NOT_RUN.
+  {
+    id: 'markup',
+    version: '1.0',
+    point: 'pre-push',
+    failure: 0,
+    source: ruleSource,
+    path: 'checks/markup',
+    notRun: 1,
   },
   // A result without rule metadata is listed under its result ID.
   {
@@ -432,6 +443,7 @@ function createRuleEffectiveness(
       point: rule.point,
       failure: rule.failure,
       errorShare: rule.errors ?? 0,
+      notRun: rule.notRun ?? 0,
     }))
     const summaries =
       dates.length === 0
@@ -489,6 +501,7 @@ function createRuleEffectiveness(
             return {
               date,
               runs,
+              not_run: known ? Math.round(runs * known.notRun) : 0,
               failures,
               errors: known ? Math.round(failures * known.errorShare) : 0,
             }
@@ -516,6 +529,7 @@ function createRuleEffectiveness(
           rule: entry.rule,
           execution_point: entry.point,
           runs: entry.runs,
+          not_run: Math.round(entry.runs * entry.notRun),
         })),
       },
       series,

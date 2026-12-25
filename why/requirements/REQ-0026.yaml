@@ -58,7 +58,8 @@ description: >-
   added up in the browser. They count every version of a rule at every
   checkpoint the reports name: Failed counts the FAIL results, which are the
   failures less the errors, and Could not run counts the ERROR results apart
-  from them; Rate is Failed per run; Last problem is the
+  from them; Runs leaves out the results NOT_RUN, and what never ran counts as
+  named nowhere; Rate is Failed per run; Last problem is the
   newest last failure the reports name, a day with a FAIL or an ERROR result,
   because the ledger's last failure covers both; Local reruns adds up the runs
   not passed of the hook friction report. A rule the reports name nowhere

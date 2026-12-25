@@ -924,6 +924,16 @@ test.each([
   ],
   ['no run', {}, 'It did not run in the last 30 days.'],
   [
+    'only results that are not run',
+    { points: { check: [{ runs: 4, not_run: 4, failures: 0 }] } },
+    'It did not run in the last 30 days.',
+  ],
+  [
+    'runs beside results that are not run',
+    { points: { 'pre-push': [{ runs: 6, not_run: 2, failures: 2 }] } },
+    'In the last 30 days it ran 4 times in 2 repositories and failed 2 times (50%), last . All 2 failures were caught before the push.',
+  ],
+  [
     'failed only before the push',
     { points: { 'pre-push': [{ runs: 4, failures: 2 }] } },
     'In the last 30 days it ran 4 times in 2 repositories and failed 2 times (50%), last . All 2 failures were caught before the push.',
@@ -1031,7 +1041,7 @@ test.each([
   [
     'holds more rules than it names',
     { ranked: { failed: { total: 140, entries: [] } } },
-    'This identifier is not registered, so the ledger holds no definition of it. It is not among the rules the reports of the last 30 days name.',
+    'This identifier is not registered, so the ledger holds no definition of it. It is not among the rules with runs that the reports of the last 30 days name.',
   ],
 ])(
   'states the verdict for an identifier that is not registered when the report %s',
@@ -1361,7 +1371,7 @@ test('compares how often a version did not pass with the version before it when 
   ])
   const line = root.querySelector('#version-before')!
   expect(line.textContent?.replace(/\s+/gu, ' ')).toBe(
-    'Since it was registered, 12% of 50 runs failed or could not run; version 1.2: 4% of 200 runs.',
+    'Since it was registered, 12% of 50 results failed or could not run; version 1.2: 4% of 200 results.',
   )
   expect(
     new URL(line.querySelector('a')!.href).searchParams.get('version'),

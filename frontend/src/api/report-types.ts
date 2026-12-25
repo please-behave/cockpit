@@ -14,7 +14,10 @@ interface Ranking<Entry> {
 interface RuleEffectivenessEntry {
   rule: ReportedRule
   execution_point: string
+  /** Every result, also those that are NOT_RUN. */
   runs: number
+  /** The runs that are NOT_RUN results, the rule did not run. */
+  not_run?: number
 }
 
 export interface RuleEffectivenessReport {
@@ -35,7 +38,13 @@ export interface RuleEffectivenessReport {
   series: {
     rule: ReportedRule
     execution_point: string
-    days: { date: string; runs: number; failures: number; errors?: number }[]
+    days: {
+      date: string
+      runs: number
+      not_run?: number
+      failures: number
+      errors?: number
+    }[]
   } | null
 }
 

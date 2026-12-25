@@ -18,7 +18,7 @@ import type { FilterBar } from '../components/pb-filter-bar'
 import type { RuleSetChip } from '../components/pb-rule-set-chip'
 import { controlStyles } from '../styles/controls'
 import { ruleSetPath } from './router'
-import type { RuleReads } from './rule-numbers'
+import { type RuleReads, whatRan } from './rule-numbers'
 import { rulesVerdict } from './rule-set-adoption'
 import { RulesView } from './rules'
 
@@ -755,6 +755,48 @@ test('states the registered rules and how they fared in the period, in every for
       }),
     }),
   ).toBe('5 rules in 2 Rule Sets, at least 1 failed in the last 400 days.')
+})
+
+// @verifies REQ-0026.
+test('leaves the results that are not run out of the runs and what never ran out of the rules that never fail', () => {
+  const { effectiveness } = ruleReads([{ rule: 'a', errors: 0 }], ['b', 'c'], {
+    failed: 1,
+    never: 102,
+  })
+  const counted = (entry: { runs: number; not_run?: number }, notRun: number) =>
+    Object.assign(entry, { not_run: notRun })
+  counted(effectiveness.failed.entries[0]!, 1)
+  counted(effectiveness.never_failed.entries[0]!, 2)
+  counted(effectiveness.never_failed.entries[1]!, 3)
+  const ran = whatRan(effectiveness)
+  expect(ran.failed.entries.map(({ runs }) => runs)).toEqual([2])
+  expect(
+    ran.never_failed.entries.map(({ rule, runs }) => [rule.id, runs]),
+  ).toEqual([['b', 1]])
+  expect(ran.never_failed.total).toBe(101)
+})
+
+// @verifies REQ-0026.
+test('shows no numbers for a rule that no change triggered and does not count it as never failing', async () => {
+  const { root } = await fixturePage('/rules?org=acme&mine=0')
+  await vi.waitFor(async () => {
+    const row = (await ruleRows(root)).find((shown) =>
+      shown.querySelector('a')?.href.includes('id=markup'),
+    )
+    expect(row).toBeDefined()
+    expect(cellText(cellIn(root, row!, 'Runs')!)).toMatch(/^No run/u)
+    expect(cellText(cellIn(root, row!, 'Rate')!)).not.toMatch(/%/u)
+  })
+  const { root: never } = await fixturePage(
+    '/rules?org=acme&mine=0&preset=never-fail',
+  )
+  await vi.waitFor(async () => {
+    const shown = (await ruleRows(never)).map((row) =>
+      new URL(row.querySelector('a')!.href).searchParams.get('id'),
+    )
+    expect(shown).toContain('no-secrets')
+    expect(shown).not.toContain('markup')
+  })
 })
 
 /** The rules page in the app, answered by the preview fixtures. */

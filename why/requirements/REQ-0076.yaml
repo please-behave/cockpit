@@ -59,7 +59,8 @@ description: >-
   Effectiveness: for each checkpoint at which the version has results in
   CON-0005 or that the CON-0028 ranking names, one series read of CON-0028 for
   the version at that checkpoint gives exact daily counts; FAIL results are its
-  failures minus its errors. A table lists per checkpoint with at least one run
+  failures minus its errors, and Runs, here and in the verdict, leaves out
+  NOT_RUN. A table lists per checkpoint with at least one run
   in the period Runs, Failed, Rate (Failed per run), Could not run and Last
   problem (the newest day with a failure or an error, "Not in this period"
   without either), with CI for the checkpoint check; one sentence under it
@@ -75,9 +76,10 @@ description: >-
   "5 local reruns did not pass, on 2 commits.", otherwise that it caused none
   when the ranking is complete or that it is not among the rules with the most
   reruns. When this version and the version before it each have at least 20
-  runs in CON-0005, one sentence compares them over all their runs, whatever
-  the period: "Since it was registered, 12% of 50 runs failed or could not run;
-  version 1.2: 4% of 200 runs.", with the earlier version linked. One closed
+  results in CON-0005, which counts NOT_RUN among them, one sentence compares
+  them, whatever the period: "Since it was registered, 12% of 50 results failed
+  or could not run; version 1.2: 4% of 200 results.", with the earlier version
+  linked. One closed
   disclosure "How is this counted?" at the end of the page explains Failed,
   Could not run, Rate, Last problem, local reruns and Verified.
 

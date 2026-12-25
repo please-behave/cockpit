@@ -103,7 +103,7 @@ import {
 } from './rule-set-readiness'
 import { repositoryReferenceStyles } from '../components/repository-reference'
 import { disclosureStyles } from '../styles/controls'
-import { kindLabel } from './rule-numbers'
+import { kindLabel, whatRan } from './rule-numbers'
 import {
   periodQuery,
   readTrend,
@@ -677,7 +677,8 @@ export class RuleSetView extends CockpitView<RuleSetDetail> {
     const { params, to } = periodQuery(scope, period)
     this.effect.follow(
       first ? `${scope} ${period} ${to}` : undefined,
-      (signal) => report('rule-effectiveness', params, signal),
+      async (signal) =>
+        whatRan(await report('rule-effectiveness', params, signal)),
     )
     this.history.follow(
       first ? `${scope} ${period} ${to}` : undefined,

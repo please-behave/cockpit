@@ -21,7 +21,12 @@ import { percent } from './report-format'
 import { ruleRunsPath, runPath } from './evidence-address'
 import { compareVersions, newestVersion } from '../version-order'
 import { rulePath } from './router'
-import { identityKey, type RuleReads, ruleNumbers } from './rule-numbers'
+import {
+  identityKey,
+  type RuleReads,
+  ruleNumbers,
+  whatRan,
+} from './rule-numbers'
 import { checkpointName } from '../reported-attestation'
 import { dayOf } from '../time-zone'
 
@@ -155,20 +160,21 @@ export async function readRuleEffect(
   base: URLSearchParams,
   signal: AbortSignal,
 ): Promise<RuleEffect> {
-  const [ranked, friction] = await Promise.all([
+  const [effectiveness, friction] = await Promise.all([
     report('rule-effectiveness', base, signal),
     report('hook-friction', base, signal),
   ])
+  const ranked = whatRan(effectiveness)
   const points = checkpointsOf(version, ranked)
   const series = await Promise.all(
     points.map(
       async (point) =>
-        (
+        whatRan(
           await report(
             'rule-effectiveness',
             selection(base, version, point),
             signal,
-          )
+          ),
         ).series?.days ?? [],
     ),
   )
@@ -583,15 +589,15 @@ export function unregisteredVerdict(
   if (!numbers) {
     return html`<p id="verdict" class="verdict">${intro}${
       capped(reads.value)
-        ? `It is not among the rules the reports of the last ${counted(period, 'days')} name.`
+        ? `It is not among the rules with runs that the reports of the last ${counted(period, 'days')} name.`
         : `It did not run in the last ${counted(period, 'days')}.`
     }</p>`
   }
   return html`<p id="verdict" class="verdict">${intro}${numbersSentence(period, numbers)}</p>`
 }
 
-/** The fewest runs of each version from which two rates are worth comparing. */
-const comparableRuns = 20
+/** The fewest results of each version from which two rates are worth comparing. */
+const comparableResults = 20
 
 function overallResults({ results }: Pick<RegisteredVersion, 'results'>) {
   const runs = results.reduce((sum, point) => sum + point.runs, 0)
@@ -600,8 +606,8 @@ function overallResults({ results }: Pick<RegisteredVersion, 'results'>) {
 }
 
 /**
- * How often the shown version failed or could not run in all its runs, against the version before
- * it; nothing without enough runs of both.
+ * How often the shown version failed or could not run in all its results, against the version before
+ * it; nothing without enough results of both. The registry does not state how many of them are NOT_RUN.
  */
 export function versionComparison(
   versions: readonly RegisteredVersion[],
@@ -616,10 +622,10 @@ export function versionComparison(
     return nothing
   }
   const [now, then] = [overallResults(shown), overallResults(before)]
-  if (now.runs < comparableRuns || then.runs < comparableRuns) {
+  if (now.runs < comparableResults || then.runs < comparableResults) {
     return nothing
   }
   const rate = ({ runs, notPassed }: typeof now) =>
-    html`<span class="nowrap">${percent(notPassed / runs)}</span> of ${counted(formatValue(runs), 'runs')}`
+    html`<span class="nowrap">${percent(notPassed / runs)}</span> of ${counted(formatValue(runs), 'results')}`
   return html`<p id="version-before">Since it was registered, ${rate(now)} failed or could not run; <a data-route href=${scoped(rulePath(before, before.version))}>version ${before.version}</a>: ${rate(then)}.</p>`
 }

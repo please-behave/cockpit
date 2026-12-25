@@ -935,19 +935,27 @@ test.each(['prop=team%3Acore', 'archived=1'])(
   },
 )
 
+// @verifies REQ-0079.
 test('counts the rules that ran, failed and could not run', async () => {
   const { root } = await open('/statement?org=acme&mine=0')
   await settled(root)
   const data = respond(`/v1/reports/rule-effectiveness?${ownerQuery()}`)!
     .body as {
     failed: { total: number; entries: { errors?: number }[] }
-    never_failed: { total: number }
+    never_failed: {
+      total: number
+      entries: { runs: number; not_run?: number }[]
+    }
   }
+  const neverRan = data.never_failed.entries.filter(
+    ({ runs, not_run }) => runs === not_run,
+  ).length
+  expect(neverRan).toBeGreaterThan(0)
   const couldNotRun = data.failed.entries.filter(
     ({ errors }) => (errors ?? 0) > 0,
   ).length
   expect(textOf(root.querySelector('#rules > p:not(.definition)'))).toBe(
-    `${data.failed.total + data.never_failed.total} rule versions ran, ${data.failed.total} failed at least once and ${couldNotRun} could not run at least once.`,
+    `${data.failed.total + data.never_failed.total - neverRan} rule versions ran, ${data.failed.total} failed at least once and ${couldNotRun} could not run at least once.`,
   )
   expect(root.querySelectorAll('#left-out li')).toHaveLength(6)
 })

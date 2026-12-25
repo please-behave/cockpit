@@ -991,6 +991,17 @@ test.each([
     'No run',
   ],
   [
+    'a member with only results that are not run',
+    {
+      failed: { entries: [], total: 0 },
+      never_failed: {
+        entries: [{ ...reported('1.3', 0), runs: 4, not_run: 4 }],
+        total: 1,
+      },
+    },
+    'No run',
+  ],
+  [
     'a member that ran and never failed',
     {
       failed: { entries: [], total: 0 },

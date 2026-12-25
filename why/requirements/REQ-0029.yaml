@@ -164,8 +164,9 @@ description: >-
   owner or "Not stated". Failed sums the
   failures (FAIL or ERROR) of every version of the rule in the rule
   effectiveness report of CON-0028 with the Rule Set scope over the period;
-  it reads 0 for a rule that ran and never failed, "No run" for one that did
-  not run, and "Not known" when the report names fewer rules than it counts or could
+  it reads 0 for a rule that ran and never failed, "No run" for one that did not
+  run or only with NOT_RUN, and "Not known" when the report names fewer rules
+  than it counts or could
   not be read; the block then says that the read failed. Holds back now
   counts the repositories of CON-0008 whose entry names the rule among its
   non-passing members, which includes an unverified pass. The table is sorted

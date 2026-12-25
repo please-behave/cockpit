@@ -102,14 +102,16 @@ description: >-
   number links to the same deployments on the tab of REQ-0034, unless a class,
   a custom property or archived repositories are asked for, which the tab
   cannot select. A note names both numbers when the ledger returns fewer than
-  the total. 9 The rules that ran: how many rule
-  versions ran, how many failed at least once and how many could not run at
+  the total. 9 The rules that ran: how many rule versions ran, those with only
+  NOT_RUN left out ("At most" when the ledger does not name all that never
+  failed), how many failed at least once and how many could not run at
   least once, from the rule effectiveness report (CON-0028), with the table of
   the rule versions that failed and the note that the ledger ranks only the
   versions with the most failures. 10 What this statement does not contain:
   local runs count for no requirement; the output of rules is not held; the
-  repositories are those of today, also for a past day; the version a
-  repository used on a past day is not recorded; "verified" is judged against
+  repositories are those of today, also for a past day; the version a repository
+  used on a past day is not listed, but the CI run in force names it; "verified"
+  is judged against
   the rules as registered today; names of people are left out unless asked for.
   Names: without names=1 no person is named on the page or in its export. The
   control "Include names" sets names=1; then section 6 shows who set each

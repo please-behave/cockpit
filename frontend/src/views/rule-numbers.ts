@@ -20,6 +20,27 @@ export interface RuleReads {
   friction: HookFrictionReport
 }
 
+const withoutNotRun = <Counted extends { runs: number; not_run?: number }>(
+  results: Counted,
+) => ({ ...results, runs: results.runs - (results.not_run ?? 0) })
+
+/** The report without the results that are NOT_RUN: `runs` counts what ran, and what never ran is left out. */
+export function whatRan(all: RuleEffectivenessReport): RuleEffectivenessReport {
+  const { failed, never_failed: neverFailed, series } = all
+  const passed = neverFailed.entries
+    .map(withoutNotRun)
+    .filter(({ runs }) => runs > 0)
+  return {
+    ...all,
+    failed: { ...failed, entries: failed.entries.map(withoutNotRun) },
+    never_failed: {
+      total: neverFailed.total - (neverFailed.entries.length - passed.length),
+      entries: passed,
+    },
+    series: series && { ...series, days: series.days.map(withoutNotRun) },
+  }
+}
+
 /** Reads the three reports behind the numbers of the rules for a scope and period. */
 export async function readRuleReports(
   params: URLSearchParams,
@@ -32,7 +53,11 @@ export async function readRuleReports(
     report('rule-effectiveness', byErrors, signal),
     report('hook-friction', params, signal),
   ])
-  return { effectiveness, errors, friction }
+  return {
+    effectiveness: whatRan(effectiveness),
+    errors: whatRan(errors),
+    friction,
+  }
 }
 
 /** The numbers of one rule over every version and checkpoint the reports name. */
@@ -279,7 +304,7 @@ const rankings: Partial<
   ],
   'never-fail': [
     (reads) => reads.effectiveness.never_failed,
-    'rule versions at a checkpoint that never failed',
+    'rule versions at a checkpoint without a failure',
   ],
   'could-not-run': [
     (reads) => reads.errors.failed,

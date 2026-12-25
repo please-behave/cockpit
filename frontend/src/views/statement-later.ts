@@ -27,6 +27,7 @@ import {
   deploymentVerdictCell,
   targetLabel,
 } from './deployment-table'
+import { whatRan } from './rule-numbers'
 import { evidencePath, releasePath } from './evidence-address'
 import { verdictCell, verdictCounts } from './release-verdict'
 import { dayOf } from '../time-zone'
@@ -303,7 +304,7 @@ export function deploymentsContent(
 
 /** Section 9: the rules with runs, those that failed and those that could not run, with the limit of the ranking. */
 export function rulesContent(report: RuleEffectivenessReport, period: Period) {
-  const { failed, never_failed: passed } = report
+  const { failed, never_failed: passed } = whatRan(report)
   const couldNotRun = failed.entries.filter(({ errors }) => (errors ?? 0) > 0)
   const ran = failed.total + passed.total
   const rows: DataTableRow[] = failed.entries.map((entry, index) => ({
@@ -320,7 +321,8 @@ export function rulesContent(report: RuleEffectivenessReport, period: Period) {
     failed.entries.length < failed.total
       ? html`<p role="note">The ledger ranks the ${failed.entries.length} rule versions with the most failures of ${failed.total}; the rest are not listed, and could not run counts only those listed.</p>`
       : nothing
-  return html`<p>${counted(ran, ran === 1 ? 'rule version' : 'rule versions')} ran,
+  const cutOff = passed.total > passed.entries.length
+  return html`<p>${cutOff ? 'At most ' : ''}${counted(ran, ran === 1 ? 'rule version' : 'rule versions')} ran,
       ${counted(failed.total, 'failed')} at least once and
       ${counted(couldNotRun.length, 'could not run')} at least once.</p>
     ${limit}
@@ -338,7 +340,7 @@ export const leftOut = html`<ul>
   <li>Local runs count for no requirement; only CI runs do.</li>
   <li>The output of rules is not held.</li>
   <li>The repositories are those of today, also for a past day.</li>
-  <li>The version of a Rule Set a repository used on a past day is not recorded.</li>
+  <li>The version of a Rule Set a repository used on a past day is not listed; the CI run in force on that day names it.</li>
   <li>“Verified” is judged against the rules as they are registered today.</li>
   <li>Names of people are left out unless they are asked for.</li>
 </ul>`
