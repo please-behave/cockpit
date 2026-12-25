@@ -25,5 +25,9 @@ RUN cargo build --release --locked
 
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 COPY --from=build /src/target/release/cockpit /usr/local/bin/cockpit
-USER nonroot
+# Loopback, the default elsewhere, is unreachable from outside the container.
+ENV COCKPIT_BIND_ADDR=0.0.0.0:8080
+EXPOSE 8080
+# The number of nonroot, which Kubernetes needs to check runAsNonRoot.
+USER 65532
 ENTRYPOINT ["/usr/local/bin/cockpit"]

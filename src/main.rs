@@ -5,7 +5,8 @@ use cockpit::{
     auth::Auth, healthcheck::healthcheck, ledger::LedgerClient, shutdown::Shutdown, web,
 };
 use tokio::net::TcpListener;
-use tracing_subscriber::EnvFilter;
+use tracing::Subscriber;
+use tracing_subscriber::{EnvFilter, util::SubscriberInitExt};
 
 const DEFAULT_LOG_FILTER: &str = "info";
 
@@ -30,11 +31,27 @@ async fn main() -> ExitCode {
 }
 
 async fn serve() -> ExitCode {
-    // An invalid filter is reported through the default one, as the start's failure.
-    let (filter, configuration) = match log_filter() {
-        Ok(filter) => (filter, Ok(())),
-        Err(error) => (EnvFilter::new(DEFAULT_LOG_FILTER), Err(error)),
+    let outcome = match log_filter() {
+        Ok(filter) => {
+            json_log(filter).init();
+            run().await
+        }
+        Err(error) => Err(error),
     };
+    match outcome {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            // The configured filter may drop errors, but the reason for a stop is always logged.
+            let default_log = json_log(EnvFilter::new(DEFAULT_LOG_FILTER));
+            tracing::subscriber::with_default(default_log, || {
+                tracing::error!(error = %format_args!("{error:#}"), "cockpit stopped");
+            });
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn json_log(filter: EnvFilter) -> impl Subscriber + Send + Sync {
     tracing_subscriber::fmt()
         .json()
         .flatten_event(true)
@@ -42,19 +59,7 @@ async fn serve() -> ExitCode {
         .with_span_list(false)
         .with_env_filter(filter)
         .with_writer(std::io::stderr)
-        .init();
-
-    let outcome = match configuration {
-        Ok(()) => run().await,
-        Err(error) => Err(error),
-    };
-    match outcome {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            tracing::error!(error = %format_args!("{error:#}"), "cockpit stopped");
-            ExitCode::FAILURE
-        }
-    }
+        .finish()
 }
 
 fn log_filter() -> Result<EnvFilter> {
@@ -63,10 +68,10 @@ fn log_filter() -> Result<EnvFilter> {
             "COCKPIT_LOG must be a tracing filter directive such as info or cockpit=debug"
         )
     };
-    match env::var("COCKPIT_LOG") {
-        Ok(value) => EnvFilter::try_new(value).map_err(|_| error()),
-        Err(env::VarError::NotPresent) => Ok(EnvFilter::new(DEFAULT_LOG_FILTER)),
-        Err(env::VarError::NotUnicode(_)) => Err(error()),
+    match cockpit::optional("COCKPIT_LOG") {
+        Ok(Some(value)) => EnvFilter::try_new(value).map_err(|_| error()),
+        Ok(None) => Ok(EnvFilter::new(DEFAULT_LOG_FILTER)),
+        Err(_) => Err(error()),
     }
 }
 

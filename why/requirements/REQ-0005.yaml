@@ -3,5 +3,9 @@ name: Structured Logs
 area: operations
 description: >-
   The cockpit emits structured JSON logs and never logs token or session values.
+  A failed start is logged as one such error whatever the configured filter
+  says (why:DEC-0038).
 rationale: >-
   Operators need machine-readable diagnostics that protect credentials.
+decisions:
+  - why:DEC-0038

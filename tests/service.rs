@@ -103,7 +103,7 @@ fn startup_requires_valid_github_configuration() {
         ),
         ("COCKPIT_COOKIE_KEY", "bad synthetic-secret"),
     ] {
-        for value in [None, Some(invalid_value)] {
+        for value in [None, Some(""), Some(invalid_value)] {
             let mut command = support::command();
             command
                 .env("COCKPIT_LEDGER_URL", "http://127.0.0.1:8080")
@@ -121,6 +121,63 @@ fn startup_requires_valid_github_configuration() {
             assert!(!stderr.contains("synthetic-secret"));
             assert!(!stderr.contains("syntheticsecret"));
         }
+    }
+}
+
+/// The one line that the cockpit logs before it stops on an unusable ledger URL.
+fn failed_start(log_filter: &str, ledger_url: &str) -> Value {
+    let output = support::command()
+        .envs(support::AUTH_SETTINGS)
+        .env("COCKPIT_LOG", log_filter)
+        .env("COCKPIT_LEDGER_URL", ledger_url)
+        .output()
+        .expect("run cockpit");
+    assert_eq!(output.status.code(), Some(1));
+    serde_json::from_slice(&output.stderr).expect("one JSON startup error")
+}
+
+// @verifies REQ-0001, REQ-0005.
+#[test]
+fn a_failed_start_is_logged_whatever_the_filter_says() {
+    for log_filter in ["", "off", "cockpit=off", "ledger=info"] {
+        for ledger_url in ["", "not a URL"] {
+            let log = failed_start(log_filter, ledger_url);
+            assert_eq!(log["level"], "ERROR");
+            assert_eq!(log["target"], "cockpit");
+            assert_eq!(log["message"], "cockpit stopped");
+            let error = log["error"].as_str().unwrap();
+            assert!(error.contains("COCKPIT_LEDGER_URL"), "{error}");
+        }
+    }
+}
+
+// @verifies REQ-0001.
+#[test]
+fn empty_optional_variables_count_as_unset() {
+    let mut cockpit = RunningCockpit(
+        support::command()
+            .envs(support::AUTH_SETTINGS)
+            .env("COCKPIT_LEDGER_URL", "http://127.0.0.1:1")
+            .env("COCKPIT_BIND_ADDR", "")
+            .env("COCKPIT_LOG", "")
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("start cockpit"),
+    );
+    let mut line = String::new();
+    BufReader::new(cockpit.0.stderr.take().unwrap())
+        .read_line(&mut line)
+        .expect("startup log");
+    let log: Value = serde_json::from_str(&line).expect("JSON startup log");
+    // Another process may hold the default port, which the cockpit then names.
+    match log["address"].as_str() {
+        Some(address) => assert_eq!(address, "127.0.0.1:8080"),
+        None => assert!(
+            log["error"]
+                .as_str()
+                .unwrap()
+                .starts_with("Cannot bind COCKPIT_BIND_ADDR")
+        ),
     }
 }
 

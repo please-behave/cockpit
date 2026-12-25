@@ -3,8 +3,14 @@ name: Configuration and Health
 area: operations
 description: >-
   The service validates its environment configuration before listening and
-  identifies invalid settings in its startup error. GET /healthz returns 200
+  identifies invalid settings in its startup error. An empty optional variable
+  counts as unset; an empty required one is an invalid setting. The service
+  listens on 127.0.0.1:8080 by default, and its container image sets
+  0.0.0.0:8080, exposes port 8080 and runs as the numeric user 65532, so that
+  Kubernetes accepts runAsNonRoot. GET /healthz returns 200
   while the service is running, and GET /readyz returns 200 once configuration
   is valid, including while the ledger is unreachable.
 rationale: >-
   Operators need to distinguish a healthy process from a dependency outage.
+  In a container, loopback is unreachable from outside while the health check
+  succeeds.

@@ -246,8 +246,9 @@ mise exec -- cargo run --locked
 ```
 
 Set `COCKPIT_BIND_ADDR` to an IP address and port to override
-`127.0.0.1:8080`. For a container accepting
-connections from outside its network namespace, set it to `0.0.0.0:8080`.
+`127.0.0.1:8080`. The container image sets it to `0.0.0.0:8080` and exposes
+port 8080. An empty optional variable counts as unset, so an empty
+`COCKPIT_BIND_ADDR` listens on `127.0.0.1:8080` in the container as well.
 
 Open `/sign-in` to sign in with GitHub. See the
 [Cockpit guide](https://github.com/please-behave/docs/blob/main/src/cockpit.md)
@@ -267,6 +268,7 @@ valid configuration and stays available during ledger outages. Startup errors
 and service logs are written as JSON to stderr. Set `COCKPIT_LOG` to a
 [tracing filter directive](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives)
 to change the log level; it defaults to `info`, and an unparsable value stops the start.
+The reason for a failed start is logged whatever the filter says.
 
 On SIGTERM or Ctrl+C the Cockpit accepts no new connections, finishes running
 requests for at most ten seconds and exits successfully.
