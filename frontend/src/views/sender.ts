@@ -8,8 +8,8 @@ export const authMethodLabels: Record<AuthMethod, string> = {
   github_oidc: 'GitHub OIDC',
 }
 
-const selfAsserted =
-  'The sender is self-asserted: an API key is not bound to the repository.'
+const sentWithKey =
+  'Sent with an API key, the usual way outside GitHub Actions. The key proves the sender, but not the repository it names.'
 
 export function compareAuthMethods(a: AuthMethod, b: AuthMethod) {
   return authMethodLabels[a].localeCompare(authMethodLabels[b])
@@ -24,7 +24,7 @@ export function senderCell(
     return identity
   }
   return authMethod === 'api_key'
-    ? html`${identity} <pb-tooltip hint .description=${selfAsserted}>
+    ? html`${identity} <pb-tooltip hint .description=${sentWithKey}>
         <pb-status-pill status="API key"></pb-status-pill>
       </pb-tooltip>`
     : html`${identity} · <span class="muted">authentication not recorded</span>`
