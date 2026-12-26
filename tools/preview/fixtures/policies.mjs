@@ -1,4 +1,4 @@
-import { code, json, now, ruleSource, sha } from './base.mjs'
+import { code, compare, json, now, ruleSource, sha } from './base.mjs'
 import { releaseRepository } from './releases.mjs'
 import { unverifiedMembers, unverifiedRepository } from './rule-sets.mjs'
 import {
@@ -6,6 +6,7 @@ import {
   daysAhead,
   policyNexts,
   policySummaries,
+  requestedAside,
   unrecordedWaiverRepository,
   untrustedSetId,
 } from './repositories.mjs'
@@ -78,7 +79,6 @@ export function classScope(searchParams, repositories) {
 }
 
 export function overviewResponse(searchParams, overview) {
-  const includeArchived = searchParams.get('include_archived')
   const classNamed = classParameters.filter((name) => searchParams.has(name))
   if (classNamed.length > 0) {
     return classNamed.length === classParameters.length &&
@@ -92,8 +92,9 @@ export function overviewResponse(searchParams, overview) {
   const named = assignmentParameters.filter((name) => searchParams.has(name))
   const outcome = searchParams.get('outcome')
   if (
-    (includeArchived !== null &&
-      !['true', 'false'].includes(includeArchived)) ||
+    ['include_archived', 'include_deleted', 'include_unverified'].some(
+      (name) => !['true', 'false', null].includes(searchParams.get(name)),
+    ) ||
     (named.length > 0 && named.length < assignmentParameters.length) ||
     (outcome !== null &&
       (named.length === 0 ||
@@ -114,17 +115,20 @@ export function overviewResponse(searchParams, overview) {
       repositories: assignmentScope(searchParams, overview.repositories),
     })
   }
-  return json(
-    200,
-    includeArchived === 'true'
-      ? overview
-      : {
-          ...overview,
-          repositories: overview.repositories.filter(
-            (entry) => !entry.archived,
-          ),
-        },
-  )
+  const listed =
+    searchParams.get('include_archived') === 'true'
+      ? overview.repositories
+      : overview.repositories.filter((entry) => !entry.archived)
+  const aside = searchParams.has('property') ? [] : requestedAside(searchParams)
+  return json(200, {
+    ...overview,
+    repositories:
+      aside.length > 0
+        ? [...listed, ...aside].sort((left, right) =>
+            compare(left.repository, right.repository),
+          )
+        : listed,
+  })
 }
 
 const policyApi = '/v1/policy-bindings'

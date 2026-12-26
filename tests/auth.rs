@@ -2569,13 +2569,28 @@ async fn browser_repository_overview_requires_session_and_preserves_the_ledger_r
         }]
     });
     add_fields_required_by_pinned_overview_schema(&mut body["repositories"][0]);
+    let mut deleted = body["repositories"][0].clone();
+    deleted["repository_id"] = json!("17");
+    deleted["deleted_at"] = json!("2026-11-20T09:00:00Z");
+    let mut unverified = body["repositories"][0].clone();
+    unverified["repository"] = json!("github.com/acme/widgte");
+    unverified["managed"] = json!(false);
+    unverified["platform"] = Value::Null;
+    unverified["unverified"] = json!(true);
+    body["repositories"]
+        .as_array_mut()
+        .unwrap()
+        .extend([deleted, unverified]);
     let response_body = serde_json::to_string_pretty(&body).unwrap();
     let upstream = response_body.clone();
     let site = TestSite::start_with_ledger(Router::new().route(
         PATH,
         get(move |RawQuery(query): RawQuery| async move {
             match query.as_deref() {
-                None | Some("include_archived=true") => (StatusCode::OK, upstream),
+                None
+                | Some(
+                    "include_archived=true" | "include_deleted=true" | "include_unverified=true",
+                ) => (StatusCode::OK, upstream),
                 Some(_) => (StatusCode::BAD_REQUEST, "synthetic upstream message".into()),
             }
         }),
@@ -2588,9 +2603,14 @@ async fn browser_repository_overview_requires_session_and_preserves_the_ledger_r
     )
     .await;
     let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
-    for path in [PATH, &format!("{PATH}?include_archived=true")] {
+    for query in [
+        "",
+        "?include_archived=true",
+        "?include_deleted=true",
+        "?include_unverified=true",
+    ] {
         let response = site
-            .get(path)
+            .get(&format!("{PATH}{query}"))
             .header(header::COOKIE, &session)
             .send()
             .await

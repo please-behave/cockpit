@@ -70,12 +70,15 @@ export function repositoryReference(
     preview,
     showOwner = true,
     withHost = false,
+    linked = true,
     on,
   }: {
     preview?: TemplateResult
     showOwner?: boolean
     /** For a repository the overview may not hold, so the address has to name it in full. */
     withHost?: boolean
+    /** Off for a deleted repository whose name, and so its address, leads to another one. */
+    linked?: boolean
     /** A past day the page of the repository shows. */
     on?: string
   } = {},
@@ -88,10 +91,15 @@ export function repositoryReference(
     owner
       ? html`<span class="repository-prefix" aria-hidden="true"><span class="repository-owner">${owner}</span>/</span>`
       : nothing
-  }<pb-tooltip
+  }${
+    linked
+      ? html`<pb-tooltip
     external-trigger clipping-selector=".repository-owner" ?text-value=${!preview} ?interactive=${Boolean(preview)} .description=${repository}
     .visibleText=${prefix + name}>
     <a class="repository-name" data-route href=${scoped(repositoryPath(repository, withHost, { on }))} aria-label=${repository}><span class="repository-name-head">${head}</span><span class="repository-name-tail">${tail}</span></a>
     ${preview ?? nothing}
-  </pb-tooltip></span>`
+  </pb-tooltip>`
+      : html`<pb-tooltip text-value .description=${repository}
+          .visibleText=${prefix + name}><pb-short-name .value=${repository}></pb-short-name></pb-tooltip>`
+  }</span>`
 }

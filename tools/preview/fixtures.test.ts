@@ -494,6 +494,35 @@ test('serves archived and monitored repositories only as the overview requests t
   }
 })
 
+test('serves deleted and unverified repositories only as the overview requests them', () => {
+  const read = (query: string) =>
+    body<RepositoryOverview>(
+      `${fixtureTargets.repositoryOverview}?include_archived=true${query}`,
+    ).repositories
+  const plain = read('')
+  const deleted = read('&include_deleted=true').filter(
+    (entry) => !plain.includes(entry),
+  )
+  expect(deleted.every((entry) => entry.deleted_at)).toBe(true)
+  const reused = deleted.filter((entry) => entry.repository_id)
+  expect(reused).toHaveLength(1)
+  expect(
+    plain.some(({ repository }) => repository === reused[0]!.repository),
+  ).toBe(true)
+  const unverified = read('&include_unverified=true').filter(
+    (entry) => !plain.includes(entry),
+  )
+  expect(unverified).toMatchObject([
+    { unverified: true, managed: false, platform: null, state: 'unknown' },
+  ])
+  for (const parameter of ['include_deleted', 'include_unverified']) {
+    expect(read(`&${parameter}=false`)).toEqual(plain)
+    expect(
+      respond(`${fixtureTargets.repositoryOverview}?${parameter}=maybe`),
+    ).toMatchObject({ status: 400, body: { code: 'invalid_query' } })
+  }
+})
+
 test.each([
   fixtureTargets.repositoryOverview,
   fixtureTargets.newestByPoint[0]!,

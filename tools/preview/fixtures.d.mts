@@ -153,6 +153,8 @@ export const reviewTargets: {
   repositoryWaiverExpired: string
   repositoryUnverified: string
   releaseUnverified: string
+  repositoryDeleted: string
+  repositoryUnknown: string
   repositoryArchived: string
   repositoryYoungHistory: string
   repositoryHistoryPaged: string
@@ -182,6 +184,10 @@ export const reviewTargets: {
   repositoriesDelivery: string
   repositoriesDeliveryVerdicts: string
   repositoriesArchived: string
+  repositoriesDeleted: string
+  repositoriesUnverified: string
+  repositoriesReusedName: string
+  repositoriesAsideDelivery: string
   repositoryAssignment: string
   attestation: string
   attestationUnverified: string

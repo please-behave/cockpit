@@ -41,9 +41,15 @@ interface PolicyChange {
 
 export interface RepositoryOverviewEntry {
   repository: string
+  /** Only of a deleted repository whose name leads to another one now, which it tells the two apart from. */
+  repository_id?: string
   platform: string | null
   managed: boolean
   archived: boolean
+  /** Since when the collector no longer finds the repository; only a read that asks for deleted ones has it. */
+  deleted_at?: string
+  /** Reports name the repository, but no collector has found it; only a read that asks for such ones has it. */
+  unverified?: true
   state: 'unknown' | 'never_integrated' | 'current' | 'pending' | 'overdue'
   status_token:
     | 'status-not-run'

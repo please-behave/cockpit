@@ -3,6 +3,7 @@ name: Repository List
 area: operations
 description: >-
   With a past day in the address REQ-0085 applies instead.
+  Deleted and unverified repositories are listed under REQ-0093 and REQ-0094.
   The Repositories tab opens /repositories and answers which repositories are
   in the overview, which state each is in and why, and what they last
   shipped. The list shows one row per repository returned by CON-0014 and

@@ -3,7 +3,7 @@ name: Repository States
 area: operations
 description: >-
   The cockpit gives every repository of the overview of CON-0014 that is not
-  archived exactly one of four states, derived in the browser from its entry
+  archived, deleted or unverified (REQ-0093) exactly one of four states, derived in the browser from its entry
   alone, first match wins: Exempt with the reason ignored when monitoring is
   ignored, the sentence "Ignored: " and the monitoring note; To fix with the
   reason requirement when the policy summary holds a Rule Set with the outcome
@@ -32,13 +32,14 @@ description: >-
   "not passed in full: version not registered". Without these names the
   sentence stands as above.
   A waived Rule Set and the outcome no_evidence are no reason to fix; a
-  pending head is in order; an archived repository has no state. Since when
+  pending head is in order; an archived, deleted or unverified
+  repository has no state. Since when
   a state holds is the entry's since for the reasons ci-failed to unchecked,
   policy.unmet_since of the entry for the reason requirement, and absent for
   ignored, because the overview does not carry it, and wherever the field is
   absent or null; absent is shown as no text, never as a dash. The states rank
   To fix, Not checked, In order, Exempt, and the counts of the four states of
-  a list of entries add up to its entries that are not archived. A state is
+  a list of entries add up to its entries that are not archived, deleted or unverified. A state is
   shown as an outcome with its word and its own symbol in the status tokens
   status-failed (To fix, a cross), status-not-run (Not checked, a circle),
   text-muted (Exempt, sliders) and status-passed (In order, a check), in

@@ -28,8 +28,10 @@ import {
 import {
   archivedRepository,
   dashboardOverviews,
+  deletedRepository,
   organizationOverviews,
   repositoryOverview,
+  unknownRepository,
   unpolicedAdministeredRepository,
   unpolicedRepository,
 } from './fixtures/repositories.mjs'
@@ -494,6 +496,11 @@ export const reviewTargets = {
   repositoriesDeliveryVerdicts:
     '/repositories?mine=0&view=delivery&preview=overview-details',
   repositoriesArchived: '/repositories?archived=true',
+  repositoriesDeleted: '/repositories?mine=0&deleted=true',
+  repositoriesUnverified: '/repositories?mine=0&unverified=true',
+  repositoriesReusedName: '/repositories?mine=0&deleted=&q=widget&sort=name',
+  repositoriesAsideDelivery:
+    '/repositories?mine=0&view=delivery&deleted=&unverified=&q=widg&sort=name',
   repositoryAssignment: `/repositories?${new URLSearchParams({
     assignment: JSON.stringify([
       policySource.source,
@@ -550,6 +557,8 @@ export const reviewTargets = {
   repositoryPending: `?${new URLSearchParams({ repository: 'github.com/acme/pending' })}`,
   repositoryHooksOnly: `?${new URLSearchParams({ repository: hookOnlyRepository })}`,
   repositoryNeverIntegrated: `?${new URLSearchParams({ repository: 'github.com/acme/no-records' })}`,
+  repositoryDeleted: `?${new URLSearchParams({ repository: deletedRepository })}`,
+  repositoryUnknown: `?${new URLSearchParams({ repository: unknownRepository })}`,
   repositoryArchived: `?${new URLSearchParams({ repository: archivedRepository })}`,
   repositoryYoungHistory: `?${new URLSearchParams({ repository: 'github.com/acme/policy-outdated' })}`,
   repositoryHistoryPaged: `?${new URLSearchParams({ repository: pagedHistoryRepository })}`,

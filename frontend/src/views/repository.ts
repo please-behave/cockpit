@@ -69,6 +69,7 @@ import { OpenLists } from '../open-lists'
 import { chosenDay, dayForm, dayFormStyles, pastDays } from './day-form'
 import { CockpitView } from './cockpit-view'
 import { addressedRepository } from './repository-address'
+import { asideEntry, asideMark } from './repositories-aside'
 import { repositoryDeploymentTable } from './deployment-table'
 import { evidencePath } from './evidence-address'
 import { releaseHistoryTable } from './release-history-table'
@@ -163,6 +164,8 @@ interface RepositoryRecords {
   /** The canonical name the address resolves to. */
   repository: string
   entry: RepositoryOverviewEntry | undefined
+  /** The deleted or unverified repository, which the overview holds only on request (REQ-0094). */
+  aside: RepositoryOverviewEntry | undefined
   policiesLink: SectionLink | undefined
   visible: VisibleRepositories
   releases: ReleaseSummary[]
@@ -535,7 +538,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     const past = this.on
     const today = <T>(read: () => Promise<T>, none: T) =>
       past === undefined ? read() : Promise.resolve(none)
+    const own = entries.find((candidate) => candidate.repository === repository)
     const [
+      aside,
       recorded,
       points,
       recent,
@@ -547,6 +552,9 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       history,
       day,
     ] = await Promise.all([
+      own === undefined
+        ? today(() => asideEntry(repository, signal), undefined)
+        : undefined,
       today(() => repositoryReleases(repository, shownRows + 1, signal), []),
       today(() => newestByExecutionPoint(repository, signal), []),
       today(
@@ -579,10 +587,10 @@ export class RepositoryView extends CockpitView<RepositoryData> {
       this.newest = events
       this.pagingError = false
     }
-    const own = entries.find((candidate) => candidate.repository === repository)
     return {
       repository,
       entry: own,
+      aside,
       policiesLink: repositoryPoliciesLink(
         entries,
         repository,
@@ -642,10 +650,15 @@ export class RepositoryView extends CockpitView<RepositoryData> {
   }
 
   private verdictPart(data: RepositoryRecords) {
-    return data.entry
-      ? this.verdict(data.entry, data)
-      : html`<section class="verdict" aria-label="State"><p id="verdict">The repository list
-          does not hold this repository, so it has no state.</p></section>`
+    if (data.entry) {
+      return this.verdict(data.entry, data)
+    }
+    const mark = data.aside && asideMark(data.aside)
+    return html`<section class="verdict" aria-label="State"><p id="verdict">${
+      mark
+        ? html`${mark.badge} ${mark.note}`
+        : 'The repository list does not hold this repository, so it has no state.'
+    }</p></section>`
   }
 
   private unresolved(found: Exclude<RepositoryData, { kind: 'repository' }>) {

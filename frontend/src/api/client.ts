@@ -487,12 +487,17 @@ export function repositoryOverview(
   signal: AbortSignal,
   {
     includeArchived = false,
+    includeDeleted = false,
+    includeUnverified = false,
     assignment,
     policyClass,
     property,
     detail,
   }: {
     includeArchived?: boolean
+    /** A ledger before release 4.0.0 rejects a read with one of these two. */
+    includeDeleted?: boolean
+    includeUnverified?: boolean
     assignment?: AssignmentFilter | undefined
     policyClass?: ClassFilter | undefined
     /** A custom property value of the code host, which the ledger applies as it is today. */
@@ -514,6 +519,12 @@ export function repositoryOverview(
   }
   if (includeArchived) {
     query.set('include_archived', 'true')
+  }
+  if (includeDeleted) {
+    query.set('include_deleted', 'true')
+  }
+  if (includeUnverified) {
+    query.set('include_unverified', 'true')
   }
   if (detail) {
     query.set(detail, 'true')

@@ -138,12 +138,30 @@ function verdict(
     : { state, reason, sentence }
 }
 
-/** The state of a repository, first match wins; an archived repository has none. */
+/** The repositories that take part in no state, count or policy, each hidden in the list until asked for. */
+export const asideKinds = ['archived', 'deleted', 'unverified'] as const
+
+export type AsideKind = (typeof asideKinds)[number]
+
+/** Why a repository takes part in no state, count or policy; a deleted one counts as deleted, also when it was archived. */
+export function setAside(
+  entry: RepositoryOverviewEntry,
+): AsideKind | undefined {
+  if (entry.deleted_at !== undefined) {
+    return 'deleted'
+  }
+  if (entry.unverified) {
+    return 'unverified'
+  }
+  return entry.archived ? 'archived' : undefined
+}
+
+/** The state of a repository, first match wins; one that is set aside has none. */
 export function repositoryState(
   entry: RepositoryOverviewEntry,
   now = new Date(),
 ): StateVerdict | undefined {
-  if (entry.archived) {
+  if (setAside(entry) !== undefined) {
     return undefined
   }
   const { since } = entry
@@ -210,7 +228,7 @@ export function stateRank(state: RepositoryState): number {
   return repositoryStates.indexOf(state)
 }
 
-/** The number of repositories in each state; together they are the repositories that are not archived. */
+/** The number of repositories in each state; together they are the repositories that are not set aside. */
 export function stateCounts(
   entries: readonly RepositoryOverviewEntry[],
 ): Record<RepositoryState, number> {

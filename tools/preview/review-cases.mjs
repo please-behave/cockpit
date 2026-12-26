@@ -566,6 +566,34 @@ const cases = [
     tableRows,
     'Archived preset: only archived repositories without a state and the line that they are left out of every count',
   ],
+  [
+    'Repositories (deleted)',
+    reviewTargets.repositoriesDeleted,
+    'pb-repositories',
+    tableRows,
+    'Deleted preset: the mark Deleted with its time instead of a state, and one repository without links whose name belongs to another one now',
+  ],
+  [
+    'Repositories (unverified)',
+    reviewTargets.repositoriesUnverified,
+    'pb-repositories',
+    tableRows,
+    'Unverified preset: a repository no collector has found, with the mark Unverified instead of a state',
+  ],
+  [
+    'Repositories (reused name)',
+    reviewTargets.repositoriesReusedName,
+    'pb-repositories',
+    tableRows,
+    'A repository beside the deleted one that had its name before',
+  ],
+  [
+    'Repositories (delivery, deleted and unverified)',
+    reviewTargets.repositoriesAsideDelivery,
+    'pb-repositories',
+    tableRows,
+    'Delivery view with the marks and what they say in the State column',
+  ],
   ...[
     [
       'to fix',

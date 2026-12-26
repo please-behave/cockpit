@@ -7,7 +7,7 @@ import type {
   PolicyReason,
   RepositoryOverviewEntry,
 } from './api/client'
-import { findingOutcomes } from './repository-state'
+import { findingOutcomes, setAside } from './repository-state'
 import { currentDay } from './time-zone'
 import { setKey } from './unmet-sets'
 
@@ -146,7 +146,7 @@ export function waiverNote(
 }
 
 export const hasWaiver = (entry: RepositoryOverviewEntry) =>
-  !entry.archived && endingWaivers(entry).length > 0
+  setAside(entry) === undefined && endingWaivers(entry).length > 0
 
 /** A text that ends like a sentence. */
 export const asSentence = (text: string) =>

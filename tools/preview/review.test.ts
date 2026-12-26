@@ -71,6 +71,8 @@ const monitoringOnlyTargets = [
   reviewTargets.repositoryPending,
   reviewTargets.repositoryNeverIntegrated,
   reviewTargets.repositoryArchived,
+  reviewTargets.repositoryDeleted,
+  reviewTargets.repositoryUnknown,
   reviewTargets.repositoryUnpolicedAdministered,
   reviewTargets.repositorySomeSections,
   reviewTargets.repositoryHistoryPaged,

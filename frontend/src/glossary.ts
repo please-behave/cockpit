@@ -257,6 +257,11 @@ export const glossary: readonly GlossaryEntry[] = [
       'The ledger could not match the rule that ran to a registration, so its result does not count for a requirement. To make it count, register the rule version, or run the registered files unchanged; changed files need a version of their own.',
   },
   {
+    term: 'Unverified repository',
+    meaning:
+      'Reports name the repository, but no collector has found it on the code host: the name may be wrong, or the repository is not synchronized yet. It is in no count and no policy. It has nothing to do with the verification of rules.',
+  },
+  {
     term: 'Passed',
     product: 'PASS',
     meaning: 'A rule reached its verdict and the code satisfied it.',

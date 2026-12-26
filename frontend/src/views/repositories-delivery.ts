@@ -11,18 +11,28 @@ import { routePatterns } from './router'
 
 export const noneYet = html`<span class="muted">none yet</span>`
 
+/** A link of a row; plain text where the name of the repository, and so the address, leads to another one. */
+export function entryLink(
+  { repository_id: identity }: RepositoryOverviewEntry,
+  path: string,
+  content: unknown,
+  label?: string,
+) {
+  return identity === undefined
+    ? html`<a data-route aria-label=${label ?? nothing} href=${scoped(path)}>${content}</a>`
+    : html`<span>${content}</span>`
+}
+
 function stamp(value: TemplateResult, receivedAt: string) {
   return html`<span class="stamp"><span class="stamp-value">${value}</span><span class="muted">· <pb-relative-time .value=${receivedAt}></pb-relative-time></span></span>`
 }
 
-export function releaseCell({
-  repository,
-  latest_release: release,
-}: RepositoryOverviewEntry) {
+export function releaseCell(entry: RepositoryOverviewEntry) {
+  const { repository, repository_id: identity, latest_release: release } = entry
   return release
     ? stamp(
-        html`<pb-tooltip text-value external-trigger .description=${release.version}>
-          <a data-route href=${scoped(releasePath(repository, release.version))}>${release.version}</a>
+        html`<pb-tooltip text-value ?external-trigger=${identity === undefined} .description=${release.version}>
+          ${entryLink(entry, releasePath(repository, release.version), release.version)}
         </pb-tooltip>`,
         release.received_at,
       )
@@ -112,7 +122,7 @@ export function commitCell(entry: RepositoryOverviewEntry) {
     commitResult(entry) === 'released'
       ? html`<span class="muted">released as ${release?.version}</span>`
       : head.verdict && verdictText(head.verdict)
-  return html`<a data-route href=${scoped(releasedTodayPath(repository, head.commit))}><code>${head.commit.slice(0, 7)}</code></a>${answer ? html` ${answer}` : nothing}`
+  return html`${entryLink(entry, releasedTodayPath(repository, head.commit), html`<code>${head.commit.slice(0, 7)}</code>`)}${answer ? html` ${answer}` : nothing}`
 }
 
 function countLink(search: string, result: CommitResult, count: number) {

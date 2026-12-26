@@ -1,4 +1,5 @@
 import type { RepositoryOverviewEntry, RuleIdentity } from './api/client'
+import { setAside } from './repository-state'
 
 /** The identity of a Rule Set as the filter `unmet` of the repository list carries it. */
 export const setKey = ({ source, path, id }: RuleIdentity) =>
@@ -19,9 +20,11 @@ export function parseSetKey(value: string): RuleIdentity | undefined {
     : undefined
 }
 
-/** Whether no policy requires anything of a repository that is not archived, now or on an announced date. */
+/** Whether no policy requires anything of a repository that is not set aside, now or on an announced date. */
 export const nothingRequired = (entry: RepositoryOverviewEntry) =>
-  !entry.archived && entry.policy == null && entry.policy_next == null
+  setAside(entry) === undefined &&
+  entry.policy == null &&
+  entry.policy_next == null
 
 /** The required Rule Sets a repository does not meet today; a waived one counts as excused. */
 export function unmetReasons({ policy }: RepositoryOverviewEntry) {

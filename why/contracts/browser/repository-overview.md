@@ -34,6 +34,16 @@ the ledger's history has no interval for it; the Cockpit shows it as given. The
 optional `include_archived` query
 parameter is forwarded unchanged: archived repositories appear only when it is
 `true`, and the ledger rejects a malformed value. The optional
+`include_deleted` and `include_unverified` parameters are forwarded in the same
+way. With the first the ledger adds the deleted repositories the viewer may see,
+each with `deleted_at`, the time since which the collector no longer finds it,
+and with `repository_id` only when its name leads to another repository now, so
+that two entries can have the same `repository`. With the second it adds the
+repositories that reports name and no collector has found, each with
+`unverified: true`. The other fields of both describe no current state. A ledger
+before release 4.0.0 rejects both parameters, so the Cockpit sends them only for
+a viewer who asks for these repositories (REQ-0093) and for the page of a
+repository that the overview does not hold without them (REQ-0094). The optional
 `policy_source`, `policy_path`, `policy_ref`, `assignment` and `outcome`
 parameters of the
 [policy assignment filter](https://github.com/please-behave/ledger/blob/main/why/contracts/read/repository-overview.md#policy-assignment-filter)

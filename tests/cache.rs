@@ -361,6 +361,16 @@ async fn differing_queries_are_kept_apart_and_scope_parameters_do_not_count() {
             .reads(VIEWER, OVERVIEW, Some("include_archived=true")),
         1
     );
+
+    for query in [
+        "include_archived=true&include_deleted=true",
+        "include_archived=true&include_unverified=true",
+        "include_archived=true&include_deleted=true&include_unverified=true",
+    ] {
+        let (age, _) = site.read(VIEWER, &format!("{OVERVIEW}?{query}")).await;
+        assert_eq!(age.as_deref(), Some("0"));
+        assert_eq!(site.ledger.reads(VIEWER, OVERVIEW, Some(query)), 1);
+    }
 }
 
 #[tokio::test]

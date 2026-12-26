@@ -21,21 +21,26 @@ import {
   waiverNote,
 } from '../repository-health'
 import {
+  type AsideKind,
   compareSince,
   reasonLabels,
   repositoryState,
   repositoryStateLabels,
   repositoryStates,
+  setAside,
   stateRank,
   unmetSentence,
   type RepositoryState,
   type StateReason,
 } from '../repository-state'
-import { isMine, organizationOf, scoped } from '../scope'
+import { entryKey } from '../overview-details'
+import { isMine, organizationOf } from '../scope'
 import { runPath } from './evidence-address'
+import { asideMark } from './repositories-aside'
 import {
   type CommitResult,
   deploymentCell,
+  entryLink,
   noneYet,
   releaseCell,
 } from './repositories-delivery'
@@ -63,7 +68,8 @@ export interface RepositoryRow extends DataTableRow {
   waivers: string | TemplateResult
   monitoring: RepositoryOverviewEntry['monitoring']
   organization: string
-  archived: boolean
+  /** Why the repository takes part in no state and no count, if so. */
+  aside: AsideKind | undefined
   mine: boolean
   stateRank: number
   /** Since when the state holds, where the overview carries it. */
@@ -150,9 +156,15 @@ function reasonCell(
 }
 
 /** The verdict of the latest CI run, its commit as the link to the run, then its age. */
-function checkCell(check: RepositoryOverviewEntry['latest_check']) {
+function checkCell(entry: RepositoryOverviewEntry) {
+  const { latest_check: check } = entry
   return check
-    ? html`<pb-status-pill .status=${check.overall}></pb-status-pill> <a data-route aria-label=${`CI run of ${check.commit.slice(0, 7)}`} href=${scoped(runPath(check.id))}><code>${check.commit.slice(0, 7)}</code></a> <span class="muted">· <pb-relative-time .value=${check.received_at}></pb-relative-time></span>`
+    ? html`<pb-status-pill .status=${check.overall}></pb-status-pill>${' '}${entryLink(
+        entry,
+        runPath(check.id),
+        html`<code>${check.commit.slice(0, 7)}</code>`,
+        `CI run of ${check.commit.slice(0, 7)}`,
+      )} <span class="muted">· <pb-relative-time .value=${check.received_at}></pb-relative-time></span>`
     : noneYet
 }
 
@@ -173,6 +185,16 @@ export function changeFields(
   }
 }
 
+/** The name of a repository; the list alone knows a deleted or unverified one, so its address has the host. */
+function nameCell(entry: RepositoryOverviewEntry, showOwner: boolean) {
+  const { repository, repository_id: identity } = entry
+  return repositoryReference(repository, {
+    showOwner,
+    withHost: asideMark(entry) !== undefined,
+    linked: identity === undefined,
+  })
+}
+
 export function repositoryRow(
   entry: RepositoryOverviewEntry,
   now = new Date(),
@@ -180,17 +202,18 @@ export function repositoryRow(
   const { repository } = entry
   const state = repositoryState(entry)
   const change = nextChange(entry)
-  const reference = repositoryReference(repository, { showOwner: false })
+  const reference = nameCell(entry, false)
+  const mark = asideMark(entry)
   const stateCell = state
     ? html`<pb-status-pill .status=${repositoryStateLabels[state.state]}></pb-status-pill>`
-    : ''
+    : (mark?.badge ?? '')
   return {
-    key: repository,
+    key: entryKey(entry),
     entry,
     name: shortName(repository),
     state: state?.state,
     reason: state?.reason,
-    sentence: reasonSentence(entry, state),
+    sentence: mark?.sentence ?? reasonSentence(entry, state),
     ...changeFields(change),
     required: nothingRequired(entry) ? 'none' : '',
     waived: hasWaiver(entry) ? 'yes' : '',
@@ -198,7 +221,7 @@ export function repositoryRow(
     waivers: hasWaiver(entry) ? waiverList(entry, now) : '',
     monitoring: entry.monitoring,
     organization: organizationOf(entry),
-    archived: entry.archived,
+    aside: setAside(entry),
     mine: isMine(entry),
     filters: {
       ...(state
@@ -232,15 +255,17 @@ export function repositoryRow(
       state: [
         reference,
         stateCell,
-        reasonCell(entry, state, now),
-        checkCell(entry.latest_check),
+        mark?.note ?? reasonCell(entry, state, now),
+        checkCell(entry),
         entry.monitoring === 'full' ? '' : monitoringLabels[entry.monitoring],
       ],
       delivery: [
         reference,
         releaseCell(entry),
         deploymentCell(entry),
-        stateCell,
+        mark
+          ? html`<div class="continued">${mark.badge} ${mark.note}</div>`
+          : stateCell,
       ],
     },
   }
@@ -248,7 +273,7 @@ export function repositoryRow(
 
 /** The row named with its organization, which tells apart what several organizations call the same. */
 export function withOwner(row: RepositoryRow): RepositoryRow {
-  const reference = repositoryReference(row.key)
+  const reference = nameCell(row.entry, true)
   return {
     ...row,
     name: `${row.organization}/${row.name}`,

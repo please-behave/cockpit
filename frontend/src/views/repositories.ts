@@ -19,6 +19,7 @@ import type {
   DataTableOrder,
 } from '../components/pb-data-table'
 import '../components/pb-data-table'
+import { glossaryLink } from '../components/counting-notes'
 import '../components/pb-empty-state'
 import '../components/pb-filter-bar'
 import '../components/pb-option-group'
@@ -32,10 +33,13 @@ import { offersDetails, withDetails } from '../overview-details'
 import { currentDay } from '../time-zone'
 import { compareText } from '../repository-health'
 import {
+  type AsideKind,
+  asideKinds,
   reasonLabels,
   reasonStates,
   repositoryStateLabels,
   repositoryStates,
+  setAside,
   stateCounts,
   type RepositoryState,
   type StateReason,
@@ -45,6 +49,7 @@ import {
   currentScope,
   defaultMine,
   parseClass,
+  requestScope,
   type Scope,
   scoped,
   watchScope,
@@ -261,7 +266,12 @@ const filterFields: FilterField[] = [
     fixed: Object.keys(monitoringLabels),
     label: labelOf(monitoringLabels),
   },
-  { key: 'archived', fixed: ['true', 'false'], preset: ['false'], max: 1 },
+  ...asideKinds.map((key) => ({
+    key,
+    fixed: ['true', 'false'],
+    preset: ['false'],
+    max: 1,
+  })),
   { key: 'due', max: 1, label: reportDateText },
   {
     key: 'ready',
@@ -321,16 +331,30 @@ function assignmentFilter(search: string): AssignmentFilter | undefined {
     : assignment
 }
 
-/** The filters of the overview read; a change reads the overview again. */
-const ledgerFilters = (search: string) =>
-  JSON.stringify(assignmentFilter(search))
+/** Whether the list holds the repositories of a kind that takes part in no count. */
+function includes(search: string, kind: AsideKind) {
+  const values = filterValues(readFilters(search, filterFields).chips, kind)
+  return !(values.length === 1 && values[0] === 'false')
+}
+
+/** What the address asks the ledger for; a change reads the overview again. */
+const ledgerFilters = (search: string) => ({
+  assignment: assignmentFilter(search),
+  includeDeleted: includes(search, 'deleted'),
+  includeUnverified: includes(search, 'unverified'),
+})
+
+const ledgerFilterKey = (search: string) =>
+  JSON.stringify(ledgerFilters(search))
 
 function filterRows(rows: RepositoryRow[], search: string) {
   const { chips, query } = readFilters(search, filterFields)
   const states = filterValues(chips, 's')
   const reasons = filterValues(chips, 'reason')
   const monitoring = filterValues(chips, 'mon')
-  const archived = filterValues(chips, 'archived')
+  const aside = asideKinds.map(
+    (kind) => [kind, filterValues(chips, kind)] as const,
+  )
   const due = filterValues(chips, 'due')
   const ready = filterValues(chips, 'ready')
   const unmet = filterValues(chips, 'unmet')
@@ -344,7 +368,9 @@ function filterRows(rows: RepositoryRow[], search: string) {
       matchesFilter(states, row.state ?? '') &&
       matchesFilter(reasons, row.reason ?? '') &&
       matchesFilter(monitoring, row.monitoring) &&
-      matchesFilter(archived, String(row.archived)) &&
+      aside.every(([kind, values]) =>
+        matchesFilter(values, String(row.aside === kind)),
+      ) &&
       matchesFilter(due, row.due ?? '') &&
       matchesFilter(ready, row.ready ?? '') &&
       matchesFilter(required, row.required) &&
@@ -352,7 +378,7 @@ function filterRows(rows: RepositoryRow[], search: string) {
       matchesFilter(commit, row.commit ?? '') &&
       matchesFilter(properties, row.entry.properties_coverage ?? '') &&
       (unmet.length === 0 || row.unmet.some((set) => unmet.includes(set))) &&
-      terms.every((term) => row.key.toLowerCase().includes(term)),
+      terms.every((term) => row.entry.repository.toLowerCase().includes(term)),
   )
 }
 
@@ -361,7 +387,8 @@ const presets: readonly {
   label: string
   s?: RepositoryState
   reason?: StateReason
-  archived?: true
+  /** Only the repositories of a kind that takes part in no count. */
+  aside?: AsideKind
   required?: 'none'
   waived?: 'yes'
 }[] = [
@@ -373,7 +400,9 @@ const presets: readonly {
   { label: 'In order', s: 'in-order' },
   { label: 'Waived', waived: 'yes' },
   { label: 'Exempt', s: 'exempt' },
-  { label: 'Archived', archived: true },
+  { label: 'Archived', aside: 'archived' },
+  { label: 'Deleted', aside: 'deleted' },
+  { label: 'Unverified', aside: 'unverified' },
 ]
 
 type PresetChoice = (typeof presets)[number]
@@ -382,7 +411,9 @@ function presetSearch(search: string, preset: PresetChoice) {
   const params = new URLSearchParams(search)
   params.delete('s')
   params.delete('reason')
-  params.delete('archived')
+  for (const kind of asideKinds) {
+    params.delete(kind)
+  }
   params.delete('required')
   params.delete('waived')
   if (preset.waived) {
@@ -391,8 +422,8 @@ function presetSearch(search: string, preset: PresetChoice) {
   if (preset.required) {
     params.set('required', preset.required)
   }
-  if (preset.archived) {
-    params.set('archived', 'true')
+  if (preset.aside) {
+    params.set(preset.aside, 'true')
   }
   if (preset.s) {
     params.set('s', preset.s)
@@ -406,21 +437,29 @@ function presetSearch(search: string, preset: PresetChoice) {
 function isCurrentPreset(search: string, preset: PresetChoice) {
   const params = new URLSearchParams(search)
   const values = (key: string) => params.getAll(key).filter(Boolean).join()
-  const archived = params.has('archived') ? values('archived') : 'false'
   return (
     values('s') === (preset.s ?? '') &&
     values('reason') === (preset.reason ?? '') &&
-    archived === (preset.archived ? 'true' : 'false') &&
+    asideKinds.every(
+      (kind) =>
+        (params.has(kind) ? values(kind) : 'false') ===
+        String(preset.aside === kind),
+    ) &&
     values('required') === (preset.required ?? '') &&
     values('waived') === (preset.waived ?? '')
   )
 }
 
-function presetItems(rows: readonly RepositoryRow[], search: string): Preset[] {
+/** The presets with their counts; the ledger lists deleted and unverified repositories only when asked, so their number is known only then. */
+function presetItems(
+  rows: readonly RepositoryRow[],
+  search: string,
+  listed: (kind: AsideKind) => boolean,
+): Preset[] {
   const counts = stateCounts(rows.map(({ entry }) => entry))
-  const count = ({ s, reason, archived, required, waived }: PresetChoice) => {
-    if (archived) {
-      return rows.filter((row) => row.archived).length
+  const count = ({ s, reason, aside, required, waived }: PresetChoice) => {
+    if (aside) {
+      return rows.filter((row) => row.aside === aside).length
     }
     if (required !== undefined) {
       return rows.filter((row) => row.required === required).length
@@ -438,17 +477,27 @@ function presetItems(rows: readonly RepositoryRow[], search: string): Preset[] {
   return presets.map((preset) => ({
     label: preset.label,
     href: `${routePatterns.repositories}?${presetSearch(search, preset)}`,
-    count: count(preset),
+    ...(preset.aside && !listed(preset.aside) ? {} : { count: count(preset) }),
     current: isCurrentPreset(search, preset),
   }))
 }
 
-function onlyArchived(search: string) {
-  const values = filterValues(
-    readFilters(search, filterFields).chips,
-    'archived',
-  )
+/** What the list says while it holds only repositories of a kind that takes part in no count. */
+const asideLines = {
+  archived: 'Archived repositories are left out of every count.',
+  deleted:
+    'Deleted repositories are left out of every count. Only administrators of their organization see them.',
+  unverified: html`${glossaryLink('Unverified repository', 'Unverified repositories')} are left out of every count. Only administrators of their organization see them.`,
+} satisfies Record<AsideKind, unknown>
+
+function onlyAside(search: string, kind: AsideKind) {
+  const values = filterValues(readFilters(search, filterFields).chips, kind)
   return values.length === 1 && values[0] === 'true'
+}
+
+function asideLine(search: string) {
+  const only = asideKinds.find((kind) => onlyAside(search, kind))
+  return only ? html`<p class="muted">${asideLines[only]}</p>` : nothing
 }
 
 interface RepositoryList {
@@ -459,6 +508,8 @@ interface RepositoryList {
   entries: readonly RepositoryOverviewEntry[]
   /** The class of the scope the rows were read for. */
   policyClass: string | undefined
+  /** What the rows were read with, as `ledgerFilterKey` writes it. */
+  filters: string
 }
 
 const dueDate = (search: string) =>
@@ -585,8 +636,8 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     if (
       changed.has('search') &&
       changed.get('search') !== undefined &&
-      ledgerFilters(changed.get('search') ?? '') !==
-        ledgerFilters(this.search ?? '')
+      ledgerFilterKey(changed.get('search') ?? '') !==
+        ledgerFilterKey(this.search ?? '')
     ) {
       void this.load()
     }
@@ -622,10 +673,11 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     const value = currentScope().class
     this.readClass = value
     const policyClass = value === undefined ? undefined : parseClass(value)
+    const search = this.search ?? ''
     const [{ repositories }, unfiltered] = await Promise.all([
       repositoryOverview(signal, {
         includeArchived: true,
-        assignment: assignmentFilter(this.search ?? ''),
+        ...ledgerFilters(search),
         policyClass,
       }),
       policyClass
@@ -633,7 +685,7 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
         : undefined,
     ])
     const entries = unfiltered?.repositories ?? repositories
-    const current = entries.filter((entry) => !entry.archived)
+    const current = entries.filter((entry) => setAside(entry) === undefined)
     applyDefaultScope(this, current)
     this.entries = entries
     return {
@@ -641,6 +693,7 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
       mineByDefault: defaultMine(current),
       entries,
       policyClass: value,
+      filters: ledgerFilterKey(search),
     }
   }
 
@@ -670,6 +723,15 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
       )
       if (waiting) {
         return html`<p role="status">Loading…</p>`
+      }
+      const asked = (['deleted', 'unverified'] as const).find((kind) =>
+        onlyAside(search, kind),
+      )
+      if (scope.mine && asked) {
+        return html`<pb-empty-state heading="No matching repositories"
+          message=${`The code host states no access to ${asked} repositories, so none counts as yours.`}>
+          <button type="button" @click=${() => requestScope(this, { ...scope, mine: false }, 'push')}>Show all repositories</button>
+        </pb-empty-state>`
       }
       return html`<pb-empty-state heading="No matching repositories"
         message="Try changing the filters."></pb-empty-state>`
@@ -711,7 +773,7 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     const scope = this.scopeOf(mineByDefault)
     const organizations = organizationsIn(entries)
     return html`
-      ${list.policyClass === scope.class ? this.list(rows, scope, organizations) : nothing}
+      ${list.policyClass === scope.class ? this.list(rows, scope, organizations, list.filters === ledgerFilterKey(search)) : nothing}
     `
   }
 
@@ -729,7 +791,7 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
         ? undefined
         : soleOwnerPoliciesLink(
             this.entries ?? [],
-            rows.map(({ entry }) => entry),
+            rows.flatMap(({ aside, entry }) => (aside ? [] : [entry])),
           )
     return html`<p id="nothing-required">No policy requires anything of these repositories, now or on an announced date.${
       link
@@ -779,6 +841,7 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
     rows: readonly RepositoryRow[],
     scope: Scope,
     organizations: readonly string[],
+    current: boolean,
   ) {
     const search = this.search ?? ''
     const scopedRows = this.withVerdicts(this.onDueDate(rows)).filter((row) =>
@@ -788,26 +851,26 @@ export class RepositoriesView extends CockpitView<RepositoryList> {
       new Set(scopedRows.map(({ organization }) => organization)).size > 1
     const inScopeRows = several ? scopedRows.map(withOwner) : scopedRows
     const matching = filterRows(inScopeRows, search)
-    const table = this.table(scope, organizations, inScopeRows.length, matching)
+    // Until the ledger has answered for the address, an empty list says nothing.
+    const table =
+      current || matching.length > 0
+        ? this.table(scope, organizations, inScopeRows.length, matching)
+        : nothing
     return html`
       <div class="choices">
-        <pb-presets label="Presets" .items=${presetItems(inScopeRows, search)}></pb-presets>
+        <pb-presets label="Presets" .items=${presetItems(inScopeRows, search, (kind) => kind === 'archived' || (current && includes(search, kind)))}></pb-presets>
         <pb-option-group label="View" .options=${listViews}
           .value=${listView(search)}></pb-option-group>
       </div>
       <pb-filter-bar label="Search and filter repositories" .fields=${offersDetails(this.entries ?? []) ? filterFields : olderFields}
         .search=${search}></pb-filter-bar>
-      ${
-        onlyArchived(search)
-          ? html`<p class="muted">Archived repositories are left out of every count.</p>`
-          : nothing
-      }
+      ${asideLine(search)}
       ${
         this.verdicts.state.kind === 'idle'
           ? nothing
           : commitCounts(
               inScopeRows
-                .filter(({ archived }) => !archived)
+                .filter(({ aside }) => aside === undefined)
                 .map(({ entry }) => entry),
               this.verdicts.state.kind,
               search,

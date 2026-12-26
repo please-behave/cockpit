@@ -1,0 +1,33 @@
+id: REQ-0094
+name: Marks of Deleted and Unverified Repositories
+area: operations
+description: >-
+  In the repository list, in place of the state of a deleted or unverified
+  repository (REQ-0093) stands the badge Deleted or Unverified with an
+  explanation on demand: "The last synchronization did not find the repository
+  on the code host. It was deleted, or the collector lost access to it." or
+  "No collector has found a repository of this name. The reports may name a
+  wrong repository or one that is not synchronized yet." The Reason column, or
+  in the Delivery view the State column, says since when a repository is
+  deleted.
+
+  Both kinds link to the repository page with the host in the address, because
+  its overview does not hold them. That page asks the overview once more, with
+  both kinds included, only for a repository its first read does not hold, and
+  shows the badge, its explanation and since when the repository is deleted in
+  place of the verdict. For a repository that neither read holds, and when the
+  second read fails, the page says "The repository list does not hold this
+  repository, so it has no state."
+
+  A deleted repository whose name belongs to another one (repository_id of
+  CON-0014) is a row of its own that says "The name belongs to another
+  repository now". The row has no link, because the name leads to the other
+  repository, and it takes no value read for that one; the page of the name
+  never shows its mark.
+rationale: >-
+  A viewer must not take a repository that is gone, or a name nobody has
+  confirmed, for one that exists, nor read the evidence of one repository as
+  that of another with the same name.
+decisions:
+  - why:DEC-0080
+  - why:DEC-0081

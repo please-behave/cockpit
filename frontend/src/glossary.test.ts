@@ -43,6 +43,7 @@ const vocabulary = [
   'Same rule',
   'New version',
   'Unverified',
+  'Unverified repository',
   'Error',
   'Could not run',
   'Not triggered',

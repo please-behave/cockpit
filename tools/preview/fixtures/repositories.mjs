@@ -465,6 +465,59 @@ export const repositoryOverview = {
     .sort((a, b) => (a.repository < b.repository ? -1 : 1)),
 }
 
+/** A repository that was deleted, and one whose name leads to the repository of the overview that took it. */
+export const deletedRepository = 'github.com/acme/deleted'
+
+export const reusedNameRepository = 'github.com/acme/widget'
+
+/** Reports name it, but no collector has found it. */
+export const unknownRepository = 'github.com/acme/widgte'
+
+const gone = (fixture, index, days, identity) => ({
+  ...repositoryEntry(fixture, repositoryFixtures.length + 400 + index),
+  viewer_administers: false,
+  viewer_permission: null,
+  viewer_administers_owner: true,
+  policy: null,
+  policy_next: null,
+  deleted_at: new Date(now - days * 86_400_000).toISOString(),
+  ...(identity && { repository_id: identity }),
+})
+
+/** What the ledger lists only with `include_deleted`, one of them archived before, and with `include_unverified`. */
+const asideRepositories = [
+  gone([deletedRepository, 'current', 'PASS'], 0, 3),
+  gone([reusedNameRepository, 'current', 'FAIL'], 1, 40, '17'),
+  {
+    ...gone(['github.com/acme/deleted-archived', 'current', 'PASS'], 2, 90),
+    archived: true,
+  },
+  {
+    ...repositoryEntry(
+      [unknownRepository, 'unknown', 'PASS'],
+      repositoryFixtures.length + 410,
+    ),
+    managed: false,
+    platform: null,
+    unverified: true,
+    heartbeat_completed_at: null,
+    head: null,
+    viewer_administers: false,
+    viewer_permission: null,
+    viewer_administers_owner: true,
+  },
+]
+
+/** The deleted and unverified repositories that a read of the overview asks for. */
+export const requestedAside = (searchParams) =>
+  asideRepositories.filter(
+    ({ archived, unverified }) =>
+      searchParams.get(
+        unverified ? 'include_unverified' : 'include_deleted',
+      ) === 'true' &&
+      (!archived || searchParams.get('include_archived') === 'true'),
+  )
+
 const extraRepositories = Array.from({ length: 120 }, (_, index) => {
   const name =
     index === 0

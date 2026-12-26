@@ -8,6 +8,13 @@ import type { ReadState } from './keyed-read'
 export const offersDetails = (entries: readonly RepositoryOverviewEntry[]) =>
   entries.some(({ properties_coverage: coverage }) => coverage !== undefined)
 
+/** Tells entries apart: a deleted repository whose name leads to another one shares its name with that one. */
+export const entryKey = ({
+  repository,
+  repository_id: identity,
+}: Pick<RepositoryOverviewEntry, 'repository' | 'repository_id'>) =>
+  identity === undefined ? repository : `${repository}#${identity}`
+
 /** The entries with the later changes and the head verdicts of a read made apart, once it is there. */
 export function withDetails(
   entries: readonly RepositoryOverviewEntry[],
@@ -17,10 +24,10 @@ export function withDetails(
     return entries
   }
   const read = new Map(
-    details.value.map((entry) => [entry.repository, entry] as const),
+    details.value.map((entry) => [entryKey(entry), entry] as const),
   )
   return entries.map((entry) => {
-    const found = read.get(entry.repository)
+    const found = read.get(entryKey(entry))
     const verdict =
       found?.head?.commit === entry.head?.commit
         ? found?.head?.verdict

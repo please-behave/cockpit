@@ -2726,3 +2726,76 @@ test('keeps the arrangement when the page reads again and a tile has grown', asy
   )
   expect(rowTiles(root)).toHaveLength(1)
 })
+
+const asideOverview =
+  '/v1/repositories/overview?include_archived=true&include_deleted=true&include_unverified=true'
+
+const pageOf = (name: string) => `${repositoryPath(name)}?host=github.com`
+
+const unheld =
+  'The repository list does not hold this repository, so it has no state.'
+
+// @verifies REQ-0094.
+test.each([
+  [
+    reviewTargets.repositoryDeleted,
+    'Deleted',
+    /^Deleted since .+ ago$/u,
+    /^The last synchronization did not find the repository on the code host\./u,
+  ],
+  [
+    reviewTargets.repositoryUnknown,
+    'Unverified',
+    /^Unverified$/u,
+    /^No collector has found a repository of this name\./u,
+  ],
+])(
+  'marks the repository of %s in place of the verdict',
+  async (target, label, sentence, explanation) => {
+    const name = new URLSearchParams(target).get('repository')!
+    const { root, fetch } = await open(pageOf(name))
+    const verdict = root.querySelector('#verdict')!
+    await vi.waitFor(() =>
+      expect(collapse(readText(verdict))).toMatch(sentence),
+    )
+    expect(verdict.querySelector('pb-badge')!.textContent).toBe(label)
+    expect(verdict.querySelector<Tooltip>('pb-tooltip')!.description).toMatch(
+      explanation,
+    )
+    expect(
+      fetch.mock.calls.filter(([url]) => url === asideOverview),
+    ).toHaveLength(1)
+  },
+)
+
+// @verifies REQ-0094.
+test.each([
+  ['neither read holds', () => undefined],
+  [
+    'an older ledger rejects the second read for',
+    () => Response.json({ code: 'invalid_query' }, { status: 400 }),
+  ],
+  [
+    'only a deleted repository of a reused name matches',
+    () => {
+      const body = structuredClone(respond(asideOverview)!.body) as {
+        repositories: RepositoryOverviewEntry[]
+      }
+      const reused = body.repositories.find((entry) => entry.repository_id)!
+      return Response.json({
+        ...body,
+        repositories: [{ ...reused, repository: 'github.com/acme/nowhere' }],
+      })
+    },
+  ],
+])('keeps the sentence for a repository %s', async (_, second) => {
+  const { root } = await open(
+    pageOf('github.com/acme/nowhere'),
+    undefined,
+    undefined,
+    async (target) => (target === asideOverview ? second() : undefined),
+  )
+  expect(collapse(root.querySelector('#verdict')!.textContent)).toBe(unheld)
+  expect(root.querySelector('pb-error-state')).toBeNull()
+  expect(root.querySelector('#requirements')).not.toBeNull()
+})

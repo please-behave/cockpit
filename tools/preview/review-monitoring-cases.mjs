@@ -67,4 +67,18 @@ export const monitoringCases = [
     monitoringEntries,
     'Archived badge next to the heading and a verdict without a state',
   ],
+  [
+    'Repository (deleted)',
+    repositoryPage(reviewTargets.repositoryDeleted),
+    'pb-repository',
+    monitoringEntries,
+    'Deleted badge with its explanation and since when, in place of the verdict',
+  ],
+  [
+    'Repository (unverified)',
+    repositoryPage(reviewTargets.repositoryUnknown),
+    'pb-repository',
+    monitoringEntries,
+    'Unverified badge with its explanation, in place of the verdict',
+  ],
 ]

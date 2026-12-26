@@ -1,0 +1,34 @@
+id: REQ-0093
+name: Choice of Deleted and Unverified Repositories
+area: operations
+description: >-
+  The repository list of REQ-0039 hides deleted repositories (why:DEC-0080)
+  and unverified ones, which reports name and no collector has found
+  (why:DEC-0081), until the viewer asks for them. The filters deleted and
+  unverified match true or false, are preset to false and are kept in the
+  address like archived. The presets Deleted and Unverified after Archived set
+  their filter to true and the other two of the three to their default, and
+  every other preset sets all three to their default. Only while such a filter
+  is not false does the view request the overview of CON-0014 with
+  include_deleted or include_unverified, and it reads it again when that
+  changes. While the filter is false, and until the ledger has answered, its
+  preset shows no count. A ledger that rejects the parameter leads to the
+  error state.
+
+  Neither kind has a state (REQ-0065) or changes the count of another preset
+  or of the latest commits. A deleted repository counts as deleted and not as
+  archived, whatever it was before. REQ-0094 defines their rows. While a
+  preset of the two is set, one line says that these repositories are left out
+  of every count and that only administrators of their organization see them,
+  with Unverified repositories linked to the glossary, whose entry tells them
+  apart from unverified results (REQ-0024). My repositories holds neither
+  kind, because no access to them is stored; the empty list says so and offers
+  all repositories.
+rationale: >-
+  Whoever administers an organization can find what was evidenced for a
+  repository that is gone and notice reports under a wrong name, while the list
+  and its numbers keep to the repositories that exist today.
+decisions:
+  - DEC-0024
+  - why:DEC-0080
+  - why:DEC-0081

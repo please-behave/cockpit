@@ -902,6 +902,8 @@ test.each(['', '?preview=dashboard-clear', '?org=acme'])(
       ['Waived', unarchived.filter(hasWaiver).length],
       ['Exempt', counts.exempt],
       ['Archived', inScope.filter(({ archived }) => archived).length],
+      ['Deleted', undefined],
+      ['Unverified', undefined],
     ])
     expect(
       counts['to-fix'] +
@@ -922,13 +924,17 @@ test.each(['', '?preview=dashboard-clear', '?org=acme'])(
       expect(params.get('q')).toBe('a')
       expect(params.getAll('mon')).toEqual(['full'])
       expect(params.get('org')).toBe(scope)
+      if (item.count === undefined) {
+        expect(link.querySelector('.count')).toBeNull()
+        continue
+      }
       expect(link.querySelector('.count')!.classList.contains('zero')).toBe(
         item.count === 0,
       )
       params.delete('q')
       params.delete('mon')
       const opened = await listed(`?${params}`, overview)
-      expect(opened.names()).toHaveLength(item.count ?? Number.NaN)
+      expect(opened.names()).toHaveLength(item.count)
       opened.view.remove()
     }
     if (address === '?preview=dashboard-clear') {

@@ -203,6 +203,9 @@ export class DataTable<
 
       .plain { white-space: pre-wrap; }
 
+      /* A single value that continues on the next line in a column whose other values stay on one. */
+      .continued { white-space: normal; }
+
       /* A value with its sparkline after it, below it where the cell is narrow. */
       .trended {
         display: flex;
