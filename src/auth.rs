@@ -1,5 +1,4 @@
 use std::{
-    env,
     sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -22,7 +21,7 @@ use oauth2::{
 use reqwest::Url;
 use serde::Deserialize;
 
-use crate::ledger::LedgerClient;
+use crate::{ledger::LedgerClient, settings};
 
 /// Runs with the ID of a viewer who signs out.
 pub(crate) type SignOutHook = Arc<dyn Fn(&str) + Send + Sync>;
@@ -57,10 +56,10 @@ pub struct Auth {
 impl Auth {
     pub fn from_env() -> Result<Self> {
         Self::new(
-            &setting("COCKPIT_GITHUB_CLIENT_ID")?,
-            &setting("COCKPIT_GITHUB_CLIENT_SECRET")?,
-            &setting("COCKPIT_GITHUB_CALLBACK_URL")?,
-            &setting("COCKPIT_COOKIE_KEY")?,
+            &settings::GITHUB_CLIENT_ID.required()?,
+            &settings::GITHUB_CLIENT_SECRET.required()?,
+            &settings::GITHUB_CALLBACK_URL.required()?,
+            &settings::COOKIE_KEY.required()?,
             GitHubEndpoints {
                 authorize: "https://github.com/login/oauth/authorize",
                 token: "https://github.com/login/oauth/access_token",
@@ -212,10 +211,6 @@ impl FromRef<Auth> for Key {
     fn from_ref(auth: &Auth) -> Self {
         auth.key.clone()
     }
-}
-
-fn setting(name: &str) -> Result<String> {
-    env::var(name).map_err(|_| anyhow::anyhow!("{name} must be set"))
 }
 
 fn valid_credential(value: &str) -> bool {

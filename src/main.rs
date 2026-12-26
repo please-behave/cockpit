@@ -13,8 +13,6 @@ use tracing::{Instrument, Subscriber};
 use tracing_subscriber::{EnvFilter, util::SubscriberInitExt};
 use uuid::Uuid;
 
-const DEFAULT_LOG_FILTER: &str = "info";
-
 #[tokio::main]
 async fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
@@ -36,7 +34,7 @@ async fn main() -> ExitCode {
 }
 
 async fn serve() -> ExitCode {
-    let outcome = match log_filter() {
+    let outcome = match cockpit::log_filter() {
         Ok(filter) => {
             json_log(filter).init();
             run().await
@@ -47,7 +45,7 @@ async fn serve() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             // The configured filter may drop errors, but the reason for a stop is always logged.
-            let default_log = json_log(EnvFilter::new(DEFAULT_LOG_FILTER));
+            let default_log = json_log(cockpit::default_log_filter());
             tracing::subscriber::with_default(default_log, || {
                 tracing::error!(error = %format_args!("{error:#}"), "cockpit stopped");
             });
@@ -67,23 +65,9 @@ fn json_log(filter: EnvFilter) -> impl Subscriber + Send + Sync {
         .finish()
 }
 
-fn log_filter() -> Result<EnvFilter> {
-    let error = || {
-        anyhow::anyhow!(
-            "COCKPIT_LOG must be a tracing filter directive such as info or cockpit=debug"
-        )
-    };
-    match cockpit::optional("COCKPIT_LOG") {
-        Ok(Some(value)) => EnvFilter::try_new(value).map_err(|_| error()),
-        Ok(None) => Ok(EnvFilter::new(DEFAULT_LOG_FILTER)),
-        Err(_) => Err(error()),
-    }
-}
-
 async fn run() -> Result<()> {
-    let ledger_url =
-        env::var("COCKPIT_LEDGER_URL").context("COCKPIT_LEDGER_URL must be set to a ledger URL")?;
-    let ledger = LedgerClient::new(&ledger_url).context("Invalid COCKPIT_LEDGER_URL")?;
+    let ledger =
+        LedgerClient::new(&cockpit::ledger_url()?).context("Invalid COCKPIT_LEDGER_URL")?;
 
     let bind_addr = cockpit::bind_addr()?;
 

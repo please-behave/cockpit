@@ -1,29 +1,38 @@
-use std::{env, net::SocketAddr};
+use std::net::SocketAddr;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result};
+use tracing_subscriber::EnvFilter;
 
 pub mod auth;
 pub mod cache;
 pub mod healthcheck;
 pub mod ledger;
+mod settings;
 pub mod shutdown;
 pub mod web;
 
-/// The value of an optional environment variable; an empty one counts as unset.
-pub fn optional(name: &str) -> Result<Option<String>, env::VarError> {
-    match env::var(name) {
-        Ok(value) => Ok(Some(value).filter(|value| !value.is_empty())),
-        Err(env::VarError::NotPresent) => Ok(None),
-        Err(error) => Err(error),
-    }
-}
-
 /// The address of `COCKPIT_BIND_ADDR`, by default port 8080 on loopback.
 pub fn bind_addr() -> Result<SocketAddr> {
-    let invalid = "COCKPIT_BIND_ADDR must be an IP address and port";
-    match optional("COCKPIT_BIND_ADDR") {
-        Ok(Some(value)) => value.parse().map_err(|_| anyhow::anyhow!(invalid)),
-        Ok(None) => Ok(SocketAddr::from(([127, 0, 0, 1], 8080))),
-        Err(_) => bail!(invalid),
-    }
+    settings::BIND_ADDR
+        .text()
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .context("COCKPIT_BIND_ADDR must be an IP address and port")
+}
+
+pub fn ledger_url() -> Result<String> {
+    settings::LEDGER_URL.required()
+}
+
+pub fn log_filter() -> Result<EnvFilter> {
+    settings::LOG
+        .text()
+        .ok()
+        .and_then(|value| EnvFilter::try_new(value).ok())
+        .context("COCKPIT_LOG must be a tracing filter directive such as info or cockpit=debug")
+}
+
+#[must_use]
+pub fn default_log_filter() -> EnvFilter {
+    EnvFilter::new(settings::LOG.default)
 }

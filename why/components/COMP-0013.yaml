@@ -1,0 +1,21 @@
+id: COMP-0013
+name: Settings
+purpose: >-
+  Declares every environment variable of the cockpit in one place and reads its
+  value.
+scope:
+  - >-
+    Holds the name and the default of each setting and whether it is required.
+  - >-
+    Reads the value and names the variable when a required one is missing.
+out_of_scope:
+  - description: Checking the meaning of a value, such as an address or a key.
+    owner: COMP-0004
+must_not:
+  - >-
+    Print the value of a setting.
+files:
+  - src/settings.rs
+depends_on: []
+requirements:
+  - REQ-0092

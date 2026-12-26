@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "settings": [
+    {
+      "name": "COCKPIT_BIND_ADDR",
+      "required": false,
+      "default": "0.0.0.0:8080",
+      "secret": false
+    },
+    {
+      "name": "COCKPIT_COOKIE_KEY",
+      "required": true,
+      "default": null,
+      "secret": true
+    },
+    {
+      "name": "COCKPIT_GITHUB_CALLBACK_URL",
+      "required": true,
+      "default": null,
+      "secret": false
+    },
+    {
+      "name": "COCKPIT_GITHUB_CLIENT_ID",
+      "required": true,
+      "default": null,
+      "secret": false
+    },
+    {
+      "name": "COCKPIT_GITHUB_CLIENT_SECRET",
+      "required": true,
+      "default": null,
+      "secret": true
+    },
+    {
+      "name": "COCKPIT_LEDGER_URL",
+      "required": true,
+      "default": null,
+      "secret": false
+    },
+    {
+      "name": "COCKPIT_LOG",
+      "required": false,
+      "default": "info",
+      "secret": false
+    }
+  ]
+}
