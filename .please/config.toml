@@ -52,7 +52,7 @@ ref = "77c71338ad9044e15f82bdf3e41eceb5179d8641"
 [[imports]]
 git = "https://github.com/christianpflugradt/repository-catalog.git"
 path = "rulesets/typescript"
-ref = "f526ec0c81948f7c4b7e0257bbd72b98b11eadc8"
+ref = "adf4c5cea691c16ff6a3c43c4caec7f725b28b2d"
 
 [[imports]]
 git = "https://github.com/christianpflugradt/repository-catalog.git"
