@@ -637,8 +637,8 @@ export abstract class CockpitView<T = never> extends LitElement {
         return html`<pb-error-state heading="Registered Rule Set not found"
           message="There are no registered versions for this Rule Set."></pb-error-state>`
       case 'invalid_query':
-        return html`<pb-error-state heading="Invalid page"
-          message="The page cursor is invalid."></pb-error-state>`
+        return html`<pb-error-state heading="Address not accepted"
+          message="The address asks for something the ledger does not accept."></pb-error-state>`
       case 'ledger_unavailable':
         return html`<pb-error-state heading="Ledger unavailable" message="" outage retryable
           @retry=${this.retry}></pb-error-state>`

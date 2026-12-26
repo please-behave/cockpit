@@ -255,6 +255,21 @@ async function mountDuringOutage(view = new ProbeView()) {
   return view
 }
 
+test('says for every rejected query that the ledger does not accept the address', async () => {
+  fetched.mockImplementation(async () =>
+    Response.json({ code: 'invalid_query' }, { status: 400 }),
+  )
+  const view = new ProbeView()
+  document.body.append(view)
+  await vi.waitFor(() =>
+    expect(errorText(view)).toContain(
+      'The address asks for something the ledger does not accept.',
+    ),
+  )
+  expect(errorText(view)).toContain('Address not accepted')
+  expect(errorText(view)).not.toContain('cursor')
+})
+
 // @verifies REQ-0003, REQ-0090.
 test('shows the data of a view that opened during an outage once the ledger is back', async () => {
   const view = await mountDuringOutage()
