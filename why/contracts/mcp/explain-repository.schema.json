@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "repository", "url", "state", "reason", "since", "monitoring", "monitoring_note",
+    "unmet_rule_sets", "latest_ci_run", "waivers", "announced_stages"
+  ],
+  "properties": {
+    "repository": { "type": "string" },
+    "url": { "type": "string", "format": "uri" },
+    "state": { "enum": ["in_order", "to_fix", "not_checked", "exempt"] },
+    "reason": {
+      "enum": ["ignored", "requirement", "ci_failed", "ci_error", "never", "no_commit", "not_synced", "unchecked", null]
+    },
+    "since": { "type": ["string", "null"], "format": "date-time" },
+    "monitoring": { "enum": ["full", "lenient", "ignored"] },
+    "monitoring_note": { "type": ["string", "null"] },
+    "unmet_rule_sets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/unmet_rule_set" }
+    },
+    "latest_ci_run": { "anyOf": [{ "$ref": "#/$defs/ci_run" }, { "type": "null" }] },
+    "waivers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "path", "id", "reason", "expires"],
+        "properties": {
+          "source": { "type": "string" },
+          "path": { "type": "string" },
+          "id": { "type": "string" },
+          "reason": { "type": "string" },
+          "expires": { "type": "string", "format": "date" }
+        }
+      }
+    },
+    "announced_stages": {
+      "type": "array",
+      "description": "Announced minimum versions that the repository does not meet yet, earliest first.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "path", "id", "date", "minimum_version"],
+        "properties": {
+          "source": { "type": "string" },
+          "path": { "type": "string" },
+          "id": { "type": "string" },
+          "date": { "type": "string", "format": "date" },
+          "minimum_version": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "unmet_rule_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source", "path", "id", "outcome", "since", "version_in_use", "minimum", "failed_rules"
+      ],
+      "properties": {
+        "source": { "type": "string" },
+        "path": { "type": "string" },
+        "id": { "type": "string" },
+        "outcome": { "enum": ["no_evidence", "missing", "outdated", "failing"] },
+        "since": { "type": ["string", "null"], "format": "date-time" },
+        "version_in_use": { "type": ["string", "null"] },
+        "minimum": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["version", "date", "policy"],
+              "properties": {
+                "version": { "type": "string" },
+                "date": { "type": "string", "format": "date" },
+                "policy": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["source", "path", "ref"],
+                  "properties": {
+                    "source": { "type": "string" },
+                    "path": { "type": "string" },
+                    "ref": { "type": "string" }
+                  }
+                }
+              }
+            },
+            { "type": "null" }
+          ]
+        },
+        "failed_rules": {
+          "type": "array",
+          "description": "The rules of the Rule Set that did not pass in the version in use.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "path", "id", "version", "status"],
+            "properties": {
+              "source": { "type": "string" },
+              "path": { "type": "string" },
+              "id": { "type": "string" },
+              "version": { "type": "string" },
+              "status": { "type": "string" },
+              "verification": { "enum": ["unregistered", "mismatch"] }
+            }
+          }
+        }
+      }
+    },
+    "ci_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit", "result", "received_at", "url", "failed_rules"],
+      "properties": {
+        "commit": { "type": "string" },
+        "result": { "enum": ["PASS", "FAIL", "ERROR"] },
+        "received_at": { "type": "string", "format": "date-time" },
+        "url": { "type": ["string", "null"], "format": "uri" },
+        "failed_rules": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["total", "rules"],
+              "properties": {
+                "total": { "type": "integer", "minimum": 0 },
+                "rules": {
+                  "type": "array",
+                  "description": "The first 10 rules with an error or failure, errors first.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["source", "path", "id", "version", "status"],
+                    "properties": {
+                      "source": { "type": "string" },
+                      "path": { "type": "string" },
+                      "id": { "type": "string" },
+                      "version": { "type": "string" },
+                      "status": { "enum": ["ERROR", "FAIL"] }
+                    }
+                  }
+                }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
+      }
+    }
+  }
+}

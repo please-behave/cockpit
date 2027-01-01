@@ -1,7 +1,9 @@
 //! The MCP endpoint for agents and the OAuth authorization server that issues its tokens (DEC-0035).
 
 mod authorization;
+mod findings;
 mod sealed;
+mod tools;
 
 use std::sync::Arc;
 
@@ -15,15 +17,12 @@ use axum::{
     routing::any,
 };
 use reqwest::Url;
-use rmcp::{
-    ServerHandler,
-    model::{Implementation, ServerCapabilities, ServerConfig},
-    transport::streamable_http_server::{
-        StreamableHttpServerConfig, StreamableHttpService, session::never::NeverSessionManager,
-    },
+use rmcp::transport::streamable_http_server::{
+    StreamableHttpServerConfig, StreamableHttpService, session::never::NeverSessionManager,
 };
 
-use crate::auth::Auth;
+use self::tools::{AgentServer, Viewer};
+use crate::{auth::Auth, cache::ResponseCache, ledger::LedgerClient};
 
 const ENDPOINT: &str = "/mcp";
 const MAX_REQUEST_BYTES: usize = 64 * 1024;
@@ -39,15 +38,21 @@ pub(crate) struct Mcp {
 
 impl Mcp {
     /// `page_policy` is the Content-Security-Policy of every page, which forbids forms.
-    pub(crate) fn new(auth: &Auth, page_policy: &'static str) -> Self {
+    pub(crate) fn new(
+        auth: &Auth,
+        page_policy: &'static str,
+        ledger: LedgerClient,
+        cache: ResponseCache,
+    ) -> Self {
         // `Auth` accepts only an HTTPS callback URL with a host.
         let public = auth.public_url().cloned();
         let origin = public
             .as_ref()
             .map_or_default(|url| url.origin().ascii_serialization());
+        let server = AgentServer::new(ledger, cache, &origin);
         Self {
             authorization: authorization::Server::new(auth, origin, page_policy),
-            endpoint: endpoint(public.as_ref()),
+            endpoint: endpoint(public.as_ref(), server),
         }
     }
 
@@ -69,7 +74,7 @@ impl Mcp {
 }
 
 /// Stateless for every protocol revision: no session is kept, and each request answers with JSON.
-fn endpoint(public: Option<&Url>) -> Endpoint {
+fn endpoint(public: Option<&Url>, server: AgentServer) -> Endpoint {
     // An empty list would disable the check of `Origin`, so each list names the public address.
     let host = public.and_then(|url| {
         let host = url.host_str()?;
@@ -93,22 +98,10 @@ fn endpoint(public: Option<&Url>) -> Endpoint {
         .with_allowed_hosts(host)
         .with_allowed_origins(origin);
     StreamableHttpService::new(
-        || Ok(AgentServer),
+        move || Ok(server.clone()),
         Arc::new(NeverSessionManager::default()),
         config,
     )
-}
-
-#[derive(Clone)]
-struct AgentServer;
-
-impl ServerHandler for AgentServer {
-    fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::default()).with_server_info(Implementation::new(
-            "please-behave-cockpit",
-            env!("CARGO_PKG_VERSION"),
-        ))
-    }
 }
 
 async fn serve(State(endpoint): State<Endpoint>, request: Request) -> Response {
@@ -131,10 +124,11 @@ async fn authenticate(
         return StatusCode::FORBIDDEN.into_response();
     }
     let token = bearer_token(headers.get(header::AUTHORIZATION));
-    if !token.is_some_and(|token| authorization.accepts(token)) {
+    let Some(viewer) = token.and_then(|token| authorization.viewer_of(token)) else {
         return authorization.challenge(token.is_some());
-    }
+    };
     request.headers_mut().remove(header::AUTHORIZATION);
+    request.extensions_mut().insert(Viewer(viewer));
     next.run(request).await
 }
 

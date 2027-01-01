@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["repository"],
+  "properties": {
+    "repository": {
+      "type": "string",
+      "description": "The repository as host/owner/name, or as owner/name when only one visible repository has that name."
+    }
+  }
+}

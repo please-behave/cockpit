@@ -8,6 +8,8 @@ use axum::body::Bytes;
 
 /// The bound on the bodies kept by one server instance.
 pub const CAPACITY: usize = 64 * 1024 * 1024;
+/// How long a repository overview is kept.
+pub(crate) const OVERVIEW_LIFETIME: Duration = Duration::from_mins(1);
 
 type Clock = Arc<dyn Fn() -> Instant + Send + Sync>;
 

@@ -18,7 +18,7 @@ use uuid::Uuid;
 use crate::{
     auth::Auth,
     cache::{CacheOutcome, ResponseCache},
-    ledger::{self, LedgerClient},
+    ledger::{self, LedgerClient, RequestId},
     mcp::Mcp,
 };
 
@@ -35,8 +35,9 @@ pub fn router_with_cache(ledger: LedgerClient, auth: &Auth, cache: ResponseCache
 
 /// The cockpit that also offers its MCP endpoint and the authorization server for it.
 pub fn router_with_mcp(ledger: LedgerClient, auth: &Auth) -> Router {
-    let mcp = Mcp::new(auth, CONTENT_SECURITY_POLICY);
-    build(ledger, auth, ResponseCache::default(), Some(mcp))
+    let cache = ResponseCache::default();
+    let mcp = Mcp::new(auth, CONTENT_SECURITY_POLICY, ledger.clone(), cache.clone());
+    build(ledger, auth, cache, Some(mcp))
 }
 
 fn build(ledger: LedgerClient, auth: &Auth, cache: ResponseCache, mcp: Option<Mcp>) -> Router {
@@ -85,8 +86,10 @@ fn build(ledger: LedgerClient, auth: &Auth, cache: ResponseCache, mcp: Option<Mc
 }
 
 // Gives the request an ID for the ledger calls and the log lines made while handling it.
-async fn log_request(request: Request, next: Next) -> Response {
+async fn log_request(mut request: Request, next: Next) -> Response {
     let request_id = Uuid::now_v7();
+    // The MCP library answers on a task of its own, which does not inherit the one set below.
+    request.extensions_mut().insert(RequestId(request_id));
     let route = request
         .extensions()
         .get::<MatchedPath>()

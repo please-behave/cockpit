@@ -23,6 +23,7 @@ COPY --from=frontend /src/frontend/dist/sign-in-unavailable.html ./frontend/dist
 COPY --from=frontend /src/frontend/dist/consent.html ./frontend/dist/consent.html
 COPY --from=ledger-schemas /src/vendor/ledger-schemas ./vendor/ledger-schemas
 COPY src ./src
+COPY why/contracts/mcp ./why/contracts/mcp
 RUN cargo build --release --locked
 
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd

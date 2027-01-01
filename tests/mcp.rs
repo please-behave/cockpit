@@ -1,5 +1,8 @@
 // @verifies REQ-0095, REQ-0096, REQ-0097.
 
+#[path = "mcp_findings/mod.rs"]
+mod findings;
+
 #[path = "support/logs.rs"]
 mod logs;
 
@@ -65,6 +68,11 @@ impl Site {
     }
 
     async fn start_with(router: fn(LedgerClient, &Auth) -> Router) -> Self {
+        Self::start_reading(router, Router::new()).await
+    }
+
+    /// The cockpit in front of a ledger that answers `reads` besides the viewer's admission.
+    async fn start_reading(router: fn(LedgerClient, &Auth) -> Router, reads: Router) -> Self {
         let github = Server::start(Router::new().route("/token", post(github_token)).route(
             "/user",
             get(|| async {
@@ -72,7 +80,7 @@ impl Site {
             }),
         ))
         .await;
-        let ledger = Server::start(Router::new().route(
+        let ledger = Server::start(reads.route(
             "/v1/viewer/access",
             get(|| async { json_body(&json!({"eligible": true})) }),
         ))
@@ -417,7 +425,7 @@ async fn assert_current_revision(site: &Site, token: &str) {
         .as_array()
         .unwrap();
     assert!(versions.contains(&json!("2026-07-28")), "{discovered}");
-    assert_eq!(discovered["result"]["capabilities"], json!({}));
+    assert_eq!(discovered["result"]["capabilities"], json!({"tools": {}}));
 }
 
 async fn assert_earlier_revision(site: &Site, token: &str) {
@@ -436,7 +444,7 @@ async fn assert_earlier_revision(site: &Site, token: &str) {
     assert!(!response.headers().contains_key("mcp-session-id"));
     let initialized = json_of(response).await;
     assert_eq!(initialized["result"]["protocolVersion"], "2025-11-25");
-    assert_eq!(initialized["result"]["capabilities"], json!({}));
+    assert_eq!(initialized["result"]["capabilities"], json!({"tools": {}}));
 
     let ping = site
         .mcp(token)

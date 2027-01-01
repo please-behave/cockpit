@@ -77,6 +77,6 @@ fn an_expired_token_is_refused() {
         };
         sealed::seal(&Key::from_ref(&server), Purpose::AccessToken, age, claims).unwrap()
     };
-    assert!(server.accepts(&token(Duration::from_hours(8))));
-    assert!(!server.accepts(&token(Duration::ZERO)));
+    assert!(server.viewer_of(&token(Duration::from_hours(8))).is_some());
+    assert!(server.viewer_of(&token(Duration::ZERO)).is_none());
 }

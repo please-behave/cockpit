@@ -249,9 +249,11 @@ mise exec -- cargo run --locked
 
 Set `COCKPIT_MCP_ENABLED` to `true` to offer agents the MCP endpoint `/mcp`; it
 is `false` by default, and any other value stops the start. An agent signs its
-user in with the fixed client ID `please-behave-agent`, and the endpoint offers
-no tools yet. The reverse proxy must keep the host of the callback URL in
-`Host`.
+user in with the fixed client ID `please-behave-agent`. The endpoint offers two
+read-only tools: `list_findings` lists the repositories that are to fix or not
+checked, and `explain_repository` tells what is known about one of them
+([MCP API](why/contracts/mcp/api.yaml)). The reverse proxy must keep the host of
+the callback URL in `Host`.
 
 Set `COCKPIT_BIND_ADDR` to an IP address and port to override
 `127.0.0.1:8080`. The container image sets it to `0.0.0.0:8080` and exposes

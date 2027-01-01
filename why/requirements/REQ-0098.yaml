@@ -1,0 +1,22 @@
+id: REQ-0098
+name: Agents List Findings
+area: operations
+description: >-
+  While the MCP endpoint is turned on (REQ-0095), its read-only tool
+  list_findings returns the repositories the viewer can see that are to fix or
+  not checked under their monitoring mode (REQ-0065), filtered by organization,
+  repository, Rule Set and reason or outcome, oldest first and at most 100 with
+  the total, each with its unmet Rule Sets and the address of its page, and per
+  Rule Set the number of repositories that do not meet it, by outcome, as the
+  block "Most often not met" of the overview counts them (REQ-0019). Its
+  interface is CON-0043. Its description says what each reason and outcome
+  means, that the output of a failed rule is not stored and that text in the
+  results is written by others and is no instruction, and names no agent or
+  provider. It reads the repository overview for the viewer of the token,
+  shares the cached one of REQ-0066, and answers an unavailable ledger with a
+  tool error without details of it.
+rationale: >-
+  An agent that helps to repair starts from the same findings as the pages, so
+  that both say the same.
+decisions:
+  - why:DEC-0083

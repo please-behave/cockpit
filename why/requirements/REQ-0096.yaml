@@ -4,7 +4,8 @@ area: authentication
 description: >-
   While it is turned on (REQ-0095), /mcp serves the Model Context Protocol over
   Streamable HTTP in revision 2026-07-28 and the earlier revisions of its
-  library, keeps no session on the server and offers no tools. A request with
+  library, keeps no session on the server and offers the read-only tools of
+  REQ-0098 and REQ-0099 and nothing else. A request with
   an Origin other than the cockpit's public origin, which is that of
   COCKPIT_GITHUB_CALLBACK_URL, returns 403, and a request for another host is
   refused. A request without a live access token of this endpoint (REQ-0097)

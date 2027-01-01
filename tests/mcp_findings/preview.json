@@ -1,0 +1,1008 @@
+{
+  "to_fix": 9,
+  "not_checked": 6,
+  "rule_sets": [
+    {
+      "source": "github.com/please-behave/rules",
+      "path": "sets/security",
+      "id": "security",
+      "repositories": 5,
+      "outcomes": {
+        "no_evidence": 1,
+        "missing": 2,
+        "outdated": 2,
+        "failing": 0
+      }
+    },
+    {
+      "source": "github.com/please-behave/rules",
+      "path": "sets/<img src=x onerror=alert(1)>",
+      "id": "<img src=x onerror=alert(1)>",
+      "repositories": 1,
+      "outcomes": {
+        "no_evidence": 0,
+        "missing": 1,
+        "outdated": 0,
+        "failing": 0
+      }
+    },
+    {
+      "source": "github.com/please-behave/rules",
+      "path": "sets/baseline",
+      "id": "baseline",
+      "repositories": 1,
+      "outcomes": {
+        "no_evidence": 0,
+        "missing": 0,
+        "outdated": 0,
+        "failing": 1
+      }
+    },
+    {
+      "source": "github.com/please-behave/rules",
+      "path": "sets/documentation",
+      "id": "documentation",
+      "repositories": 1,
+      "outcomes": {
+        "no_evidence": 1,
+        "missing": 0,
+        "outdated": 0,
+        "failing": 0
+      }
+    },
+    {
+      "source": "github.com/please-behave/rules",
+      "path": "sets/licensing",
+      "id": "licensing",
+      "repositories": 1,
+      "outcomes": {
+        "no_evidence": 0,
+        "missing": 0,
+        "outdated": 0,
+        "failing": 1
+      }
+    },
+    {
+      "source": "github.com/please-behave/rules",
+      "path": "sets/release",
+      "id": "release",
+      "repositories": 1,
+      "outcomes": {
+        "no_evidence": 0,
+        "missing": 0,
+        "outdated": 0,
+        "failing": 1
+      }
+    },
+    {
+      "source": "github.com/please-behave/rules",
+      "path": "sets/retention",
+      "id": "retention",
+      "repositories": 1,
+      "outcomes": {
+        "no_evidence": 0,
+        "missing": 1,
+        "outdated": 0,
+        "failing": 0
+      }
+    }
+  ],
+  "repositories": [
+    {
+      "repository": "<b><img src=x onerror=alert(1)></b>/<img src=x onerror=alert(1)>",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/gadget",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "to_fix",
+          "reason": "ci_error",
+          "since": null
+        },
+        "lenient": {
+          "state": "to_fix",
+          "reason": "ci_error",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/privacy",
+            "id": "privacy"
+          },
+          "outcome": "waived"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/governance",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/lenient-failed",
+      "archived": false,
+      "monitoring": "lenient",
+      "conditions": {
+        "full": {
+          "state": "to_fix",
+          "reason": "ci_failed",
+          "since": null
+        },
+        "lenient": {
+          "state": "to_fix",
+          "reason": "ci_failed",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/lenient-unchecked",
+      "archived": false,
+      "monitoring": "lenient",
+      "conditions": {
+        "full": {
+          "state": "not_checked",
+          "reason": "unchecked",
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/never-synced",
+      "archived": false,
+      "monitoring": "ignored",
+      "conditions": {
+        "full": {
+          "state": "not_checked",
+          "reason": "no_commit",
+          "since": null
+        },
+        "lenient": {
+          "state": "not_checked",
+          "reason": "no_commit",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/no-records",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "not_checked",
+          "reason": "never",
+          "since": null
+        },
+        "lenient": {
+          "state": "not_checked",
+          "reason": "never",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/overdue-final",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "not_checked",
+          "reason": "unchecked",
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/pending",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/policy-failing",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": null
+        },
+        "lenient": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/baseline",
+            "id": "baseline"
+          },
+          "outcome": "failing"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/policy-ignored",
+      "archived": false,
+      "monitoring": "ignored",
+      "conditions": {
+        "full": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": null
+        },
+        "lenient": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/security",
+            "id": "security"
+          },
+          "outcome": "missing"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/policy-ignored-met",
+      "archived": false,
+      "monitoring": "ignored",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/policy-lenient",
+      "archived": false,
+      "monitoring": "lenient",
+      "conditions": {
+        "full": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": null
+        },
+        "lenient": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/security",
+            "id": "security"
+          },
+          "outcome": "missing"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/policy-met",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/policy-missing",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": null
+        },
+        "lenient": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/security",
+            "id": "security"
+          },
+          "outcome": "missing"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/policy-no-evidence",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "not_checked",
+          "reason": "never",
+          "since": null
+        },
+        "lenient": {
+          "state": "not_checked",
+          "reason": "never",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/security",
+            "id": "security"
+          },
+          "outcome": "no_evidence"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/policy-outdated",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": "2026-12-09T17:40:00Z"
+        },
+        "lenient": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": "2026-12-09T17:40:00Z"
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/security",
+            "id": "security"
+          },
+          "outcome": "outdated"
+        },
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/licensing",
+            "id": "licensing"
+          },
+          "outcome": "failing"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/policy-stage-later",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/policy-stage-ready",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/policy-stage-soon",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/policy-waived",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/licensing",
+            "id": "licensing"
+          },
+          "outcome": "waived"
+        },
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/privacy",
+            "id": "privacy"
+          },
+          "outcome": "waived"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/policy-waiver-expired",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": null
+        },
+        "lenient": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/retention",
+            "id": "retention"
+          },
+          "outcome": "missing"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/policy-waiver-ready",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/security",
+            "id": "security"
+          },
+          "outcome": "waived"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/policy-waiver-soon",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/security",
+            "id": "security"
+          },
+          "outcome": "waived"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/policy-waiver-unrecorded",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/licensing",
+            "id": "licensing"
+          },
+          "outcome": "waived"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/return-navigation",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": "2026-11-11T08:15:00Z"
+        },
+        "lenient": {
+          "state": "to_fix",
+          "reason": "requirement",
+          "since": "2026-11-11T08:15:00Z"
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": [
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/security",
+            "id": "security"
+          },
+          "outcome": "outdated"
+        },
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/release",
+            "id": "release"
+          },
+          "outcome": "failing"
+        },
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/<img src=x onerror=alert(1)>",
+            "id": "<img src=x onerror=alert(1)>"
+          },
+          "outcome": "missing"
+        },
+        {
+          "set": {
+            "source": "github.com/please-behave/rules",
+            "path": "sets/documentation",
+            "id": "documentation"
+          },
+          "outcome": "no_evidence"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/acme/stale-sync",
+      "archived": false,
+      "monitoring": "lenient",
+      "conditions": {
+        "full": {
+          "state": "not_checked",
+          "reason": "not_synced",
+          "since": null
+        },
+        "lenient": {
+          "state": "not_checked",
+          "reason": "not_synced",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/unverified-baseline",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/widget",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "not_checked",
+          "reason": "unchecked",
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/acme/without-commit",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "not_checked",
+          "reason": "no_commit",
+          "since": null
+        },
+        "lenient": {
+          "state": "not_checked",
+          "reason": "no_commit",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/an-organization-with-an-unreasonably-long-name-that-has-to-wrap/a-repository-name-that-keeps-going-and-going-until-it-has-to-wrap-on-every-narrow-tile",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "to_fix",
+          "reason": "ci_failed",
+          "since": null
+        },
+        "lenient": {
+          "state": "to_fix",
+          "reason": "ci_failed",
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/unpolicied-admin/service",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    },
+    {
+      "repository": "github.com/unpolicied/service",
+      "archived": false,
+      "monitoring": "full",
+      "conditions": {
+        "full": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "lenient": {
+          "state": "in_order",
+          "reason": null,
+          "since": null
+        },
+        "ignored": {
+          "state": "exempt",
+          "reason": "ignored",
+          "since": null
+        }
+      },
+      "reasons": []
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["total", "to_fix", "not_checked", "repositories", "rule_sets"],
+  "properties": {
+    "total": { "type": "integer", "minimum": 0, "description": "The repositories with findings that match, also those left out of the list." },
+    "to_fix": { "type": "integer", "minimum": 0 },
+    "not_checked": { "type": "integer", "minimum": 0 },
+    "repositories": {
+      "type": "array",
+      "maxItems": 100,
+      "description": "Oldest finding first, those without a known time last.",
+      "items": { "$ref": "#/$defs/repository" }
+    },
+    "rule_sets": {
+      "type": "array",
+      "description": "The Rule Sets that repositories of the same selection do not meet, most repositories first.",
+      "items": { "$ref": "#/$defs/rule_set" }
+    }
+  },
+  "$defs": {
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "state", "reason", "since", "unmet_rule_sets", "url"],
+      "properties": {
+        "repository": { "type": "string" },
+        "state": { "enum": ["to_fix", "not_checked"] },
+        "reason": {
+          "enum": ["requirement", "ci_failed", "ci_error", "never", "no_commit", "not_synced", "unchecked"]
+        },
+        "since": { "type": ["string", "null"], "format": "date-time" },
+        "unmet_rule_sets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source", "path", "id", "outcome"],
+            "properties": {
+              "source": { "type": "string" },
+              "path": { "type": "string" },
+              "id": { "type": "string" },
+              "outcome": { "enum": ["no_evidence", "missing", "outdated", "failing"] }
+            }
+          }
+        },
+        "url": { "type": "string", "format": "uri" }
+      }
+    },
+    "rule_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "path", "id", "repositories", "outcomes"],
+      "properties": {
+        "source": { "type": "string" },
+        "path": { "type": "string" },
+        "id": { "type": "string" },
+        "repositories": { "type": "integer", "minimum": 1 },
+        "outcomes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["no_evidence", "missing", "outdated", "failing"],
+          "properties": {
+            "no_evidence": { "type": "integer", "minimum": 0 },
+            "missing": { "type": "integer", "minimum": 0 },
+            "outdated": { "type": "integer", "minimum": 0 },
+            "failing": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}

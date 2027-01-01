@@ -99,10 +99,11 @@ impl Server {
             .with_state(self.clone())
     }
 
-    /// Whether the value is an unexpired access token of this endpoint.
-    pub(super) fn accepts(&self, token: &str) -> bool {
+    /// The viewer of the value, if it is an unexpired access token of this endpoint.
+    pub(super) fn viewer_of(&self, token: &str) -> Option<String> {
         sealed::open::<TokenClaims>(&Key::from_ref(self), Purpose::AccessToken, token)
-            .is_some_and(|(claims, _)| claims.resource == *self.resource)
+            .filter(|(claims, _)| claims.resource == *self.resource)
+            .map(|(claims, _)| claims.viewer)
     }
 
     /// The 401 that leads a client to the authorization server.

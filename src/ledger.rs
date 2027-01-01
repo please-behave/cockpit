@@ -18,6 +18,10 @@ tokio::task_local! {
     static REQUEST_ID: Uuid;
 }
 
+/// The ID of an inbound request, for work on it that runs outside its task.
+#[derive(Clone, Copy)]
+pub(crate) struct RequestId(pub(crate) Uuid);
+
 /// Runs `future` so that every ledger request it makes carries `request_id` in `X-Request-Id`.
 pub async fn with_request_id<F: Future>(request_id: Uuid, future: F) -> F::Output {
     REQUEST_ID.scope(request_id, future).await

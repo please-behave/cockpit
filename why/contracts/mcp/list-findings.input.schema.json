@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "organization": {
+      "type": "string",
+      "description": "The owner of the repositories, the middle part of host/owner/name."
+    },
+    "repository": {
+      "type": "string",
+      "description": "One repository as host/owner/name or owner/name."
+    },
+    "rule_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "description": "Only repositories that do not meet this Rule Set. Use the values from an earlier result.",
+      "properties": {
+        "source": { "type": "string" },
+        "path": { "type": "string" },
+        "id": { "type": "string" }
+      }
+    },
+    "reason": {
+      "enum": [
+        "requirement", "missing", "outdated", "failing", "ci_failed", "ci_error",
+        "never", "no_commit", "not_synced", "unchecked"
+      ],
+      "description": "The reason of the finding, or the outcome of an unmet requirement: missing, outdated or failing. With rule_set, that Rule Set has the outcome."
+    }
+  }
+}

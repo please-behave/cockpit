@@ -1,0 +1,14 @@
+id: API-0002
+name: MCP
+version: 1
+contracts:
+  - id: CON-0043
+    name: List Findings Tool
+    document: list-findings.md
+    schema: list-findings.schema.json
+    requirements: [REQ-0096, REQ-0098]
+  - id: CON-0044
+    name: Explain Repository Tool
+    document: explain-repository.md
+    schema: explain-repository.schema.json
+    requirements: [REQ-0096, REQ-0099]

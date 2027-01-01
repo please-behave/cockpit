@@ -3,6 +3,7 @@ name: Agent Access
 purpose: "Serves the MCP endpoint for agents and issues the access tokens for it."
 scope:
   - "Serves the MCP endpoint without sessions and refuses requests without a live access token."
+  - "Offers the read-only tools that list and explain findings, for the viewer of the token."
   - "Is the OAuth authorization server of the endpoint: metadata, authorization with consent and token."
   - "Seals and opens authorization codes and access tokens, each for its purpose."
   - "Keeps the IDs of the codes this instance has exchanged until they expire."
@@ -25,10 +26,20 @@ files:
   - frontend/dist/consent.html
   - src/mcp.rs
   - src/mcp/authorization.rs
+  - src/mcp/findings.rs
   - src/mcp/sealed.rs
+  - src/mcp/tools.rs
+  - why/contracts/mcp/explain-repository.input.schema.json
+  - why/contracts/mcp/explain-repository.schema.json
+  - why/contracts/mcp/list-findings.input.schema.json
+  - why/contracts/mcp/list-findings.schema.json
 depends_on:
   - COMP-0001
+  - COMP-0002
+  - COMP-0003
 requirements:
   - REQ-0095
   - REQ-0096
   - REQ-0097
+  - REQ-0098
+  - REQ-0099

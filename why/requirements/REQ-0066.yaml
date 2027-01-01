@@ -17,7 +17,8 @@ description: >-
   not kept. A request with `Cache-Control: no-cache` reads the ledger and
   renews the entry. A successful write by a viewer (monitoring, policy
   binding) drops all entries of that viewer before it answers, and so does
-  sign-out. A cached read answers with the `Age` header in seconds, `Age: 0`
+  sign-out. The tools of the MCP endpoint (REQ-0098, REQ-0099) read and keep the
+  same overview entry for their viewer. A cached read answers with the `Age` header in seconds, `Age: 0`
   when the ledger was just read. The browser client exposes the age of a read
   and sends `Cache-Control: no-cache` only for a read started by the Refresh
   control, never for the automatic refresh of REQ-0020.

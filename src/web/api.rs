@@ -18,14 +18,13 @@ use serde::Deserialize;
 
 use crate::{
     auth::{Auth, Viewer},
-    cache::{CacheKey, CacheOutcome, ResponseCache},
+    cache::{CacheKey, CacheOutcome, OVERVIEW_LIFETIME, ResponseCache},
     ledger::{
         self, BindingAction, LedgerClient, Monitoring, PolicyBinding, ReadError, Report, WriteError,
     },
 };
 
 const MAX_NOTE_CHARS: usize = 1000;
-const OVERVIEW_LIFETIME: Duration = Duration::from_mins(1);
 const REPORT_LIFETIME: Duration = Duration::from_mins(15);
 const LIST_LIFETIME: Duration = Duration::from_mins(1);
 
