@@ -39,7 +39,7 @@ description: >-
   Ignored, the repository is exempt and the Overview does not count it. Lenient and Ignored show a reason
   field and need a reason that is not blank and has at most 1000 characters.
   A line states the state the repository will have after saving, from the
-  derivation of REQ-0065 applied to the chosen mode and reason. Choosing Full
+  condition of the chosen mode (REQ-0065) and the typed reason. Choosing Full
   clears the setting together with its reason. The dialog submits through the
   write route of REQ-0040; a refused write, also after the viewer lost the
   administration, is an alert inside the open dialog. On success the page

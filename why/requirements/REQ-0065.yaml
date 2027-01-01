@@ -3,41 +3,37 @@ name: Repository States
 area: operations
 description: >-
   The cockpit gives every repository of the overview of CON-0014 that is not
-  archived, deleted or unverified (REQ-0093) exactly one of four states, derived in the browser from its entry
-  alone, first match wins: Exempt with the reason ignored when monitoring is
-  ignored, the sentence "Ignored: " and the monitoring note; To fix with the
-  reason requirement when the policy summary holds a Rule Set with the outcome
-  missing, outdated or failing, the sentence naming the first such Rule Set
-  and its outcome as "not adopted", "version too old" or "not passed in full",
-  such as "security: version too old", then "and N more"; To fix with the
-  reason ci-failed, "The latest CI run failed", when the overall verdict of
-  the latest check is FAIL; To fix with the reason ci-error, "The latest CI run
-  ended with an error", when it is ERROR; Not checked with the reason never,
-  "Never set up", when the state is never_integrated;
-  Not checked with the reason no-commit, "No commit observed yet", when the
-  state is unknown and no head was observed; Not checked with the reason
-  not-synced, "The repository list is out of date", when the state is
-  unknown; Not checked with the reason unchecked, "Latest commit not checked
-  for " and the waiting time of the head, when the state is overdue and
-  monitoring is not lenient, then "(at least 3 newer commits)" from
-  observed_heads_since_evidence when it is more than the latest commit, a
-  lower bound because the ledger samples the heads; and In order otherwise, without a reason, also
-  when the state is overdue and monitoring is lenient: Lenient is a
-  monitoring mode that never makes a state of its own, and only Ignored is
-  Exempt (DEC-0034).
+  archived, deleted or unverified (REQ-0093) exactly one of four states:
+  Exempt, To fix, Not checked and In order. The ledger determines the state,
+  its reason and since when it holds and states them in the conditions of the
+  entry (why:DEC-0083); the cockpit takes them from the condition of the
+  entry's monitoring mode and derives none of them. Where a page says what
+  another mode would give, it takes the condition of that mode. The cockpit
+  words one sentence for every reason: for ignored "Ignored: " and the
+  monitoring note; for requirement the first Rule Set of the policy summary
+  with the outcome missing, outdated or failing and its outcome as "not
+  adopted", "version too old" or "not passed in full", such as "security:
+  version too old", then "and N more"; for ci-failed "The latest CI run
+  failed"; for ci-error "The latest CI run ended with an error"; for never
+  "Never set up"; for no-commit "No commit observed yet"; for not-synced "The
+  repository list is out of date"; for unchecked "Latest commit not checked
+  for " and the waiting time of the head, then "(at least 3 newer commits)"
+  from observed_heads_since_evidence when it is more than the latest commit, a
+  lower bound because the ledger samples the heads. In order has no reason and
+  no sentence. Lenient is a monitoring mode that never makes a state of its
+  own, and only Ignored is Exempt (DEC-0034). An entry of the overview that
+  takes part in a state and has no conditions comes from a ledger older than
+  the cockpit requires: the cockpit answers as for a response of the ledger
+  that fails validation, so the pages show the data as unavailable and never a
+  guessed state.
   Where the overview names the rules behind a reason, the lists and the verdict
   of the repository page name the first of them, each once and linked to its
   version: "The latest CI run failed: lint · 1.2 and 3 more", and for a Rule Set
   "release: not passed in full: lint · 1.2 and 3 more; 1 more not met", or
   "not passed in full: version not registered". Without these names the
   sentence stands as above.
-  A waived Rule Set and the outcome no_evidence are no reason to fix; a
-  pending head is in order; an archived, deleted or unverified
-  repository has no state. Since when
-  a state holds is the entry's since for the reasons ci-failed to unchecked,
-  policy.unmet_since of the entry for the reason requirement, and absent for
-  ignored, because the overview does not carry it, and wherever the field is
-  absent or null; absent is shown as no text, never as a dash. The states rank
+  An archived, deleted or unverified repository has no state. A since that
+  the condition does not carry is shown as no text, never as a dash. The states rank
   To fix, Not checked, In order, Exempt, and the counts of the four states of
   a list of entries add up to its entries that are not archived, deleted or unverified. A state is
   shown as an outcome with its word and its own symbol in the status tokens
@@ -49,8 +45,10 @@ rationale: >-
   A governance owner tells a real violation from a check that could not run
   at a glance (P1-W18 of the personas): a repository that never reported is
   Not checked and never To fix, and every state other than In order names its
-  reason in one sentence.
+  reason in one sentence. One place that determines the state keeps every
+  surface from reporting something else than another.
 decisions:
+  - why:DEC-0083
   - why:DEC-0064
   - DEC-0034
   - why:DEC-0046

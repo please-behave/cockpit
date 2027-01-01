@@ -688,7 +688,12 @@ impl LedgerClient {
             self.schemas.get(endpoint.contract()),
             serde_json::from_slice::<Value>(body),
         ) {
-            (Some(schema), Ok(response)) if schema.is_valid(&response) => return Ok(()),
+            (Some(schema), Ok(response)) if schema.is_valid(&response) => {
+                if !matches!(endpoint, Endpoint::RepositoryOverview) || has_conditions(&response) {
+                    return Ok(());
+                }
+                "missing_conditions"
+            }
             (Some(_), Ok(_)) => "schema_mismatch",
             (Some(_), Err(_)) => "invalid_json",
             (None, _) => "missing_schema",
@@ -865,6 +870,21 @@ impl LedgerClient {
             }
         }
     }
+}
+
+/// Whether every overview entry that takes part in a state carries it. The schema leaves the field
+/// optional, so an entry without it comes from a ledger older than the cockpit requires.
+fn has_conditions(overview: &Value) -> bool {
+    overview["repositories"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .all(|entry| {
+            entry.get("conditions").is_some()
+                || entry.get("deleted_at").is_some()
+                || entry["unverified"] == Value::Bool(true)
+                || entry["archived"] == Value::Bool(true)
+        })
 }
 
 fn unexpected_write_status(status: StatusCode) -> WriteError {

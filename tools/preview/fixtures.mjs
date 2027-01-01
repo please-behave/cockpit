@@ -1,3 +1,4 @@
+import { conditioned } from './conditions.mjs'
 import { asRequested } from './fixtures/overview-details.mjs'
 import { ruleSetVersionsResponse } from './fixtures/rule-set-versions.mjs'
 import {
@@ -144,10 +145,12 @@ const ciRunOf = (repository, commit) =>
     run.execution_points.includes('check'),
   )
 
+export { withConditions } from './conditions.mjs'
+
 const policyFixture = createPolicyFixture()
 
 /** Answers a read API request path with the status and JSON body of the fixture, or undefined for other paths. */
-export function respond(target) {
+export function respond(target, policies = policyFixture) {
   const url = new URL(target, 'http://preview.invalid')
   const slow =
     refreshReads.has(url.pathname) &&
@@ -155,8 +158,10 @@ export function respond(target) {
   if (slow) {
     url.searchParams.delete('preview')
   }
-  const response =
-    requiredSetResponse(url) ?? policyFixture(url) ?? fixtureResponse(url)
+  const response = conditioned(
+    url,
+    requiredSetResponse(url) ?? policies(url) ?? fixtureResponse(url),
+  )
   return slow && response ? { ...response, delay: 750 } : response
 }
 

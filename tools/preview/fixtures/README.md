@@ -11,7 +11,9 @@ case; it keeps its distance to `now`.
 ## A new case, in order
 
 1. **Data:** add it to the matching module in this folder. A repository starts in
-   `repositoryFixtures` in `repositories.mjs`.
+   `repositoryFixtures` in `repositories.mjs`. Write no `conditions`:
+   [`../conditions.mjs`](../conditions.mjs) adds them to every overview response,
+   and a test that changes an entry passes it through `withConditions`.
 2. **Preview parameter**, only if the case needs other responses than the default:
    define the variant beside its data. A read gets the parameter of its page
    through `selectPreviewFixture` in `../server.mjs`; a page without a parameter,

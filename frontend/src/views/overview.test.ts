@@ -20,6 +20,7 @@ import {
   dashboardOverviews,
   fixtureTargets,
   respond,
+  withConditions,
 } from '../../../tools/preview/fixtures.mjs'
 import { repositoryState, stateCounts } from '../repository-state'
 import { isMine } from '../scope'
@@ -50,14 +51,14 @@ function entry(
   repository: string,
   patch: Partial<RepositoryOverviewEntry> = {},
 ): RepositoryOverviewEntry {
-  return {
+  return withConditions({
     ...base,
     repository,
     archived: false,
     monitoring: 'full',
     viewer_permission: 'admin',
     ...patch,
-  }
+  })
 }
 
 const failing = (repository: string, since?: string) =>

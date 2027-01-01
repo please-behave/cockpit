@@ -12,6 +12,9 @@ export function respond(
 ):
   | { status: number; body: unknown; delay?: number; expectedError?: string }
   | undefined
+export function withConditions(
+  entry: RepositoryOverviewEntry,
+): RepositoryOverviewEntry
 export function createPolicyFixture(): (
   url: URL,
   method?: string,

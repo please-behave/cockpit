@@ -7,6 +7,7 @@ import {
   sharedRowRepository,
   unpolicedAdministeredRepository,
   unpolicedRepository,
+  withConditions,
 } from '../../../tools/preview/fixtures.mjs'
 import type { NextSteps } from '../components/pb-next-steps'
 import type {
@@ -1051,15 +1052,15 @@ test('counts in the verdict the oldest day since which a requirement is open', a
 
 // @verifies REQ-0042, REQ-0065. A lenient repository whose latest commit is unchecked is In order and does not claim it was checked.
 test('says what holds for a lenient repository with an unchecked head and every requirement met', () => {
-  const entry = {
+  const entry = withConditions({
     ...overviewEntries().find(
       (candidate) => candidate.repository === repository,
     )!,
-    state: 'overdue' as const,
+    state: 'overdue',
     pending_since: '2026-12-01T08:00:00Z',
-    monitoring: 'lenient' as const,
+    monitoring: 'lenient',
     policy: null,
-  }
+  })
   const sets = (
     respond(`/v1/repositories/policy?${new URLSearchParams({ repository })}`)!
       .body as { sets: RequiredSet[] }

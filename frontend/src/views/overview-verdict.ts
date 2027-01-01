@@ -77,8 +77,7 @@ export function ignoredLine(entries: readonly RepositoryOverviewEntry[]) {
     return nothing
   }
   const excused = ignored.filter(
-    (entry) =>
-      repositoryState({ ...entry, monitoring: 'full' })?.state === 'to-fix',
+    (entry) => repositoryState(entry, new Date(), 'full')?.state === 'to-fix',
   ).length
   return html`<span id="ignored" class="muted"><a class="muted" data-route href=${scoped(repositoryListPath({ s: ['exempt'] }))}>${bound(ignored.length, 'ignored')}</a>${
     excused > 0 ? `, ${bound(excused, 'of them')} would be to fix` : nothing

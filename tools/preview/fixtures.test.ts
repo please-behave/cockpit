@@ -500,18 +500,17 @@ test('serves deleted and unverified repositories only as the overview requests t
       `${fixtureTargets.repositoryOverview}?include_archived=true${query}`,
     ).repositories
   const plain = read('')
-  const deleted = read('&include_deleted=true').filter(
-    (entry) => !plain.includes(entry),
-  )
+  const listed = new Set(plain.map((entry) => JSON.stringify(entry)))
+  const added = (query: string) =>
+    read(query).filter((entry) => !listed.has(JSON.stringify(entry)))
+  const deleted = added('&include_deleted=true')
   expect(deleted.every((entry) => entry.deleted_at)).toBe(true)
   const reused = deleted.filter((entry) => entry.repository_id)
   expect(reused).toHaveLength(1)
   expect(
     plain.some(({ repository }) => repository === reused[0]!.repository),
   ).toBe(true)
-  const unverified = read('&include_unverified=true').filter(
-    (entry) => !plain.includes(entry),
-  )
+  const unverified = added('&include_unverified=true')
   expect(unverified).toMatchObject([
     { unverified: true, managed: false, platform: null, state: 'unknown' },
   ])

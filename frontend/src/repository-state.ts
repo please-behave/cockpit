@@ -83,13 +83,9 @@ function isFinding(outcome: PolicyOutcome): outcome is FindingOutcome {
 export const findings = (entry: RepositoryOverviewEntry): PolicyReason[] =>
   (entry.policy?.reasons ?? []).filter(({ outcome }) => isFinding(outcome))
 
-function requirementSentence(
-  entry: RepositoryOverviewEntry,
-): string | undefined {
-  const [first, ...more] = findings(entry)
-  if (first === undefined) {
-    return undefined
-  }
+function requirementSentence(entry: RepositoryOverviewEntry): string {
+  // The ledger gives this reason only where a required Rule Set is not met.
+  const [first, ...more] = findings(entry) as [PolicyReason, ...PolicyReason[]]
   const text = `${first.set.id}: ${findingOutcomes[first.outcome as FindingOutcome]}`
   return more.length > 0 ? `${text} and ${counted(more.length, 'more')}` : text
 }
@@ -123,19 +119,17 @@ function newerCommits({
   return seen > 1 ? ` (at least ${counted(seen, 'newer commits')})` : ''
 }
 
-function withNote(text: string, note: string | null) {
-  return note ? `${text}: ${note}` : text
+function uncheckedSentence(entry: RepositoryOverviewEntry, now: Date): string {
+  const waited = relativeTime(
+    new Date(now.getTime() - (entry.pending_age_seconds ?? 0) * 1000),
+    now,
+    true,
+  )
+  return `Latest commit not checked for ${waited}${newerCommits(entry)}`
 }
 
-function verdict(
-  state: RepositoryState,
-  reason: StateReason,
-  sentence: string,
-  since?: string | null,
-): StateVerdict {
-  return since
-    ? { state, reason, sentence, since }
-    : { state, reason, sentence }
+function withNote(text: string, note: string | null) {
+  return note ? `${text}: ${note}` : text
 }
 
 /** The repositories that take part in no state, count or policy, each hidden in the list until asked for. */
@@ -156,72 +150,43 @@ export function setAside(
   return entry.archived ? 'archived' : undefined
 }
 
-/** The state of a repository, first match wins; one that is set aside has none. */
+/** The one sentence of each reason. */
+const sentences: Record<
+  StateReason,
+  (entry: RepositoryOverviewEntry, now: Date) => string
+> = {
+  ignored: ({ monitoring_note }) => withNote('Ignored', monitoring_note),
+  requirement: requirementSentence,
+  'ci-failed': () => 'The latest CI run failed',
+  'ci-error': () => 'The latest CI run ended with an error',
+  never: () => 'Never set up',
+  'no-commit': () => 'No commit observed yet',
+  'not-synced': () => 'The repository list is out of date',
+  unchecked: uncheckedSentence,
+}
+
+/**
+ * The state of a repository as the ledger determines it, under its own monitoring mode or another one
+ * (why:DEC-0083). One that is set aside has none.
+ */
 export function repositoryState(
   entry: RepositoryOverviewEntry,
   now = new Date(),
+  mode = entry.monitoring,
 ): StateVerdict | undefined {
-  if (setAside(entry) !== undefined) {
+  const condition = entry.conditions?.[mode]
+  if (setAside(entry) !== undefined || condition === undefined) {
     return undefined
   }
-  const { since } = entry
-  if (entry.monitoring === 'ignored') {
-    return verdict(
-      'exempt',
-      'ignored',
-      withNote('Ignored', entry.monitoring_note),
-    )
+  const state = condition.state.replace('_', '-') as RepositoryState
+  if (condition.reason === null) {
+    return { state }
   }
-  const requirement = requirementSentence(entry)
-  if (requirement !== undefined) {
-    return verdict(
-      'to-fix',
-      'requirement',
-      requirement,
-      entry.policy?.unmet_since,
-    )
-  }
-  if (entry.latest_check?.overall === 'FAIL') {
-    return verdict('to-fix', 'ci-failed', 'The latest CI run failed', since)
-  }
-  if (entry.latest_check?.overall === 'ERROR') {
-    return verdict(
-      'to-fix',
-      'ci-error',
-      'The latest CI run ended with an error',
-      since,
-    )
-  }
-  if (entry.state === 'never_integrated') {
-    return verdict('not-checked', 'never', 'Never set up', since)
-  }
-  if (entry.state === 'unknown') {
-    return entry.head === null
-      ? verdict('not-checked', 'no-commit', 'No commit observed yet', since)
-      : verdict(
-          'not-checked',
-          'not-synced',
-          'The repository list is out of date',
-          since,
-        )
-  }
-  if (entry.state === 'overdue') {
-    if (entry.monitoring === 'lenient') {
-      return { state: 'in-order' }
-    }
-    const waited = relativeTime(
-      new Date(now.getTime() - (entry.pending_age_seconds ?? 0) * 1000),
-      now,
-      true,
-    )
-    return verdict(
-      'not-checked',
-      'unchecked',
-      `Latest commit not checked for ${waited}${newerCommits(entry)}`,
-      since,
-    )
-  }
-  return { state: 'in-order' }
+  const reason = condition.reason.replace('_', '-') as StateReason
+  const sentence = sentences[reason](entry, now)
+  return condition.since
+    ? { state, reason, sentence, since: condition.since }
+    : { state, reason, sentence }
 }
 
 export function stateRank(state: RepositoryState): number {

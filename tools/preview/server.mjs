@@ -30,13 +30,7 @@ async function fixtures() {
   if (loaded?.version !== version) {
     const current = version
     const [
-      {
-        createPolicyFixture,
-        isOverviewVariant,
-        outageResponse,
-        requiredSetResponse,
-        respond,
-      },
+      { createPolicyFixture, isOverviewVariant, outageResponse, respond },
       { viewManifest },
     ] = await Promise.all([
       import('./fixtures.mjs'),
@@ -47,7 +41,6 @@ async function fixtures() {
       policyFixture: createPolicyFixture(),
       isOverviewVariant,
       outageResponse,
-      requiredSetResponse,
       respond,
       viewManifest,
     }
@@ -245,7 +238,6 @@ async function serve(request, response) {
     isOverviewVariant,
     outageResponse,
     policyFixture,
-    requiredSetResponse,
     respond,
     viewManifest,
   } = await fixtures()
@@ -283,11 +275,7 @@ async function serve(request, response) {
 
   // The views use real API addresses. Their preview pages choose the fixtures.
   selectPreviewFixture(url, request.headers.referer, isOverviewVariant)
-  const fixture =
-    outageResponse(url) ??
-    requiredSetResponse(url) ??
-    policyFixture(url) ??
-    respond(url)
+  const fixture = outageResponse(url) ?? respond(url, policyFixture)
   if (fixture) {
     if (fixture.delay) {
       await setTimeout(fixture.delay)

@@ -111,15 +111,15 @@ export function repositoryVerdict(
   entry: RepositoryOverviewEntry,
   sets: readonly RequiredSet[],
   withPolicy: boolean,
+  mode = entry.monitoring,
 ): TemplateResult {
-  const state = repositoryState(entry)
+  const state = repositoryState(entry, new Date(), mode)
   if (state === undefined) {
     return html`Archived: the repository counts in no state, list or report.`
   }
   const label = repositoryStateLabels[state.state]
   if (state.state === 'exempt') {
-    const underFull = { ...entry, monitoring: 'full' as const }
-    return html`${label}: this repository is ignored and the Overview does not count it. Without the exemption it would be ${repositoryVerdict(underFull, sets, withPolicy)}`
+    return html`${label}: this repository is ignored and the Overview does not count it. Without the exemption it would be ${repositoryVerdict(entry, sets, withPolicy, 'full')}`
   }
   if (state.state === 'in-order') {
     return html`${label}: ${inOrder(entry, sets, withPolicy)}`

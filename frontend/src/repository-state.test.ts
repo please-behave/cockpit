@@ -24,57 +24,88 @@ const now = new Date('2026-12-18T12:00:00Z')
 const since = '2026-12-15T12:00:00Z'
 const note = 'Not part of the release process'
 
-const reason = (
+const setReason = (
   set: string,
   outcome: 'missing' | 'outdated' | 'failing' | 'no_evidence' | 'waived',
 ) => ({ set: { source: 's', path: `sets/${set}`, id: set }, outcome })
 
-const check = (overall: 'PASS' | 'FAIL' | 'ERROR') => ({
-  ...inOrder.latest_check!,
-  overall,
-})
+type Conditions = NonNullable<RepositoryOverviewEntry['conditions']>
+type Condition = Conditions['full']
 
+const inOrderCondition: Condition = {
+  state: 'in_order',
+  reason: null,
+  since: null,
+}
+
+/** An entry whose other fields are those of a repository in order, so that only its conditions say otherwise. */
 function entry(
-  changes: Partial<RepositoryOverviewEntry>,
+  condition: Condition,
+  changes: Partial<RepositoryOverviewEntry> = {},
 ): RepositoryOverviewEntry {
   return {
     ...inOrder,
     monitoring: 'full',
     monitoring_note: null,
     policy: null,
-    since,
+    conditions: {
+      full: condition,
+      lenient: inOrderCondition,
+      ignored: { state: 'exempt', reason: 'ignored', since: null },
+    },
     ...changes,
   }
 }
 
-const rows: [string, Partial<RepositoryOverviewEntry>, StateVerdict][] = [
+const unmet: Partial<RepositoryOverviewEntry> = {
+  policy: {
+    outcome: 'outdated',
+    reasons: [
+      setReason('licensing', 'waived'),
+      setReason('security', 'outdated'),
+      setReason('release', 'failing'),
+      setReason('docs', 'missing'),
+    ],
+  },
+}
+const overdue = (heads: number): Partial<RepositoryOverviewEntry> => ({
+  pending_age_seconds: 3 * 3600 + 59,
+  observed_heads_since_evidence: heads,
+})
+
+const rows: [
+  string,
+  Condition,
+  Partial<RepositoryOverviewEntry>,
+  StateVerdict,
+][] = [
   [
-    '1 ignored',
-    { monitoring: 'ignored', monitoring_note: note },
+    'ignored with a note',
+    { state: 'exempt', reason: 'ignored', since: null },
+    { monitoring_note: note },
     { state: 'exempt', reason: 'ignored', sentence: `Ignored: ${note}` },
   ],
   [
-    '2 unmet requirement',
-    {
-      policy: {
-        outcome: 'outdated',
-        reasons: [
-          reason('licensing', 'waived'),
-          reason('security', 'outdated'),
-          reason('release', 'failing'),
-          reason('docs', 'missing'),
-        ],
-      },
-    },
+    'ignored without a note',
+    { state: 'exempt', reason: 'ignored', since: null },
+    {},
+    { state: 'exempt', reason: 'ignored', sentence: 'Ignored' },
+  ],
+  [
+    'unmet requirement',
+    { state: 'to_fix', reason: 'requirement', since },
+    unmet,
     {
       state: 'to-fix',
       reason: 'requirement',
       sentence: 'security: version too old and 2 more',
+      since,
     },
   ],
   [
-    '3 failed CI run',
-    { latest_check: check('FAIL') },
+    'failed CI run',
+    { state: 'to_fix', reason: 'ci_failed', since },
+    {},
     {
       state: 'to-fix',
       reason: 'ci-failed',
@@ -83,8 +114,9 @@ const rows: [string, Partial<RepositoryOverviewEntry>, StateVerdict][] = [
     },
   ],
   [
-    '4 CI run with an error',
-    { latest_check: check('ERROR') },
+    'CI run with an error',
+    { state: 'to_fix', reason: 'ci_error', since },
+    {},
     {
       state: 'to-fix',
       reason: 'ci-error',
@@ -93,25 +125,15 @@ const rows: [string, Partial<RepositoryOverviewEntry>, StateVerdict][] = [
     },
   ],
   [
-    '5 never integrated',
-    {
-      state: 'never_integrated',
-      latest_check: null,
-      policy: {
-        outcome: 'no_evidence',
-        reasons: [reason('security', 'no_evidence')],
-      },
-    },
-    {
-      state: 'not-checked',
-      reason: 'never',
-      sentence: 'Never set up',
-      since,
-    },
+    'never set up',
+    { state: 'not_checked', reason: 'never', since },
+    {},
+    { state: 'not-checked', reason: 'never', sentence: 'Never set up', since },
   ],
   [
-    '6 unknown without a commit',
-    { state: 'unknown', head: null },
+    'no commit observed',
+    { state: 'not_checked', reason: 'no_commit', since },
+    {},
     {
       state: 'not-checked',
       reason: 'no-commit',
@@ -120,8 +142,9 @@ const rows: [string, Partial<RepositoryOverviewEntry>, StateVerdict][] = [
     },
   ],
   [
-    '7 unknown with a commit',
-    { state: 'unknown' },
+    'list out of date',
+    { state: 'not_checked', reason: 'not_synced', since },
+    {},
     {
       state: 'not-checked',
       reason: 'not-synced',
@@ -130,32 +153,9 @@ const rows: [string, Partial<RepositoryOverviewEntry>, StateVerdict][] = [
     },
   ],
   [
-    '8 lenient and overdue',
-    { state: 'overdue', monitoring: 'lenient', monitoring_note: note },
-    { state: 'in-order' },
-  ],
-  [
-    '8 lenient and overdue, with a failed run',
-    {
-      state: 'overdue',
-      monitoring: 'lenient',
-      monitoring_note: note,
-      latest_check: check('FAIL'),
-    },
-    {
-      state: 'to-fix',
-      reason: 'ci-failed',
-      sentence: 'The latest CI run failed',
-      since,
-    },
-  ],
-  [
-    '9 overdue',
-    {
-      state: 'overdue',
-      pending_age_seconds: 3 * 3600 + 59,
-      observed_heads_since_evidence: 1,
-    },
+    'unchecked',
+    { state: 'not_checked', reason: 'unchecked', since },
+    overdue(1),
     {
       state: 'not-checked',
       reason: 'unchecked',
@@ -164,12 +164,9 @@ const rows: [string, Partial<RepositoryOverviewEntry>, StateVerdict][] = [
     },
   ],
   [
-    '9 overdue, with more commits than the latest one seen',
-    {
-      state: 'overdue',
-      pending_age_seconds: 3 * 3600 + 59,
-      observed_heads_since_evidence: 3,
-    },
+    'unchecked with more commits than the latest one seen',
+    { state: 'not_checked', reason: 'unchecked', since },
+    overdue(3),
     {
       state: 'not-checked',
       reason: 'unchecked',
@@ -178,42 +175,7 @@ const rows: [string, Partial<RepositoryOverviewEntry>, StateVerdict][] = [
       since,
     },
   ],
-  [
-    '10 otherwise, with a waiver and a pending head',
-    {
-      state: 'pending',
-      policy: { outcome: 'waived', reasons: [reason('security', 'waived')] },
-    },
-    { state: 'in-order' },
-  ],
-  [
-    'precedence: lenient with an unmet requirement',
-    {
-      state: 'overdue',
-      monitoring: 'lenient',
-      policy: { outcome: 'missing', reasons: [reason('security', 'missing')] },
-    },
-    {
-      state: 'to-fix',
-      reason: 'requirement',
-      sentence: 'security: not adopted',
-    },
-  ],
-  [
-    'precedence: ignored with a failed run',
-    { monitoring: 'ignored', latest_check: check('FAIL') },
-    { state: 'exempt', reason: 'ignored', sentence: 'Ignored' },
-  ],
-  [
-    'precedence: a failed run before an unknown state',
-    { state: 'unknown', latest_check: check('FAIL') },
-    {
-      state: 'to-fix',
-      reason: 'ci-failed',
-      sentence: 'The latest CI run failed',
-      since,
-    },
-  ],
+  ['in order', inOrderCondition, {}, { state: 'in-order' }],
 ]
 
 const plain = (verdict?: StateVerdict) =>
@@ -224,48 +186,61 @@ const plain = (verdict?: StateVerdict) =>
       : {}),
   }
 
-test.each(rows)('derives row %s', (_, changes, expected) => {
-  expect(plain(repositoryState(entry(changes), now))).toEqual(expected)
+// @verifies REQ-0065.
+test.each(rows)(
+  'words the condition: %s',
+  (_, condition, changes, expected) => {
+    expect(plain(repositoryState(entry(condition, changes), now))).toEqual(
+      expected,
+    )
+  },
+)
+
+test('has a row for every reason', () => {
+  expect(new Set(rows.flatMap(([, , , { reason }]) => reason ?? []))).toEqual(
+    new Set(Object.keys(reasonStates)),
+  )
 })
 
 test('gives every reason the state it belongs to', () => {
-  for (const [, , verdict] of rows) {
+  for (const [, , , verdict] of rows) {
     if (verdict.reason) {
       expect(reasonStates[verdict.reason]).toBe(verdict.state)
     }
   }
 })
 
-test('shows no since where the overview carries none', () => {
+test('shows no since where the condition carries none', () => {
   expect(
-    repositoryState(entry({ latest_check: check('FAIL'), since: null }), now),
+    repositoryState(
+      entry({ state: 'to_fix', reason: 'ci_failed', since: null }),
+      now,
+    ),
   ).not.toHaveProperty('since')
 })
 
-test.each([
-  ['present', '2026-11-02T09:00:00Z', '2026-11-02T09:00:00Z'],
-  ['null', null, undefined],
-  ['absent', undefined, undefined],
-])(
-  'takes since for an unmet requirement from unmet_since when %s, never the since of the status',
-  (_, unmetSince, expected) => {
-    const verdict = repositoryState(
-      entry({
-        policy: {
-          outcome: 'missing',
-          reasons: [reason('security', 'missing')],
-          ...(unmetSince === undefined ? {} : { unmet_since: unmetSince }),
-        },
-      }),
-      now,
-    )
-    expect(verdict?.reason).toBe('requirement')
-    expect(verdict?.since).toBe(expected)
-  },
-)
+// @verifies REQ-0065.
+test('takes the condition of the monitoring mode, its own or another one', () => {
+  const failed = entry(
+    { state: 'to_fix', reason: 'ci_failed', since },
+    { monitoring: 'ignored', monitoring_note: note },
+  )
+  expect(repositoryState(failed, now)?.reason).toBe('ignored')
+  expect(repositoryState(failed, now, 'full')?.reason).toBe('ci-failed')
+  expect(repositoryState(failed, now, 'lenient')).toEqual({ state: 'in-order' })
+})
+
+test('gives no state to an entry without conditions, whatever its other fields', () => {
+  const { conditions: _, ...older } = entry(inOrderCondition, {
+    latest_check: { ...inOrder.latest_check!, overall: 'FAIL' },
+  })
+  expect(repositoryState(older, now)).toBeUndefined()
+})
 
 test('gives an archived repository no state', () => {
-  expect(repositoryState(entry({ archived: true }), now)).toBeUndefined()
+  expect(
+    repositoryState(entry(inOrderCondition, { archived: true }), now),
+  ).toBeUndefined()
 })
 
 test.each([overview, capped])(
@@ -300,15 +275,15 @@ test('the fixtures cover every reason key', () => {
 test('names every Rule Set that is not met, those with the same outcome together', () => {
   expect(
     unmetSentence(
-      entry({
+      entry(inOrderCondition, {
         policy: {
           outcome: 'no_evidence',
           reasons: [
-            reason('docs', 'no_evidence'),
-            reason('security', 'outdated'),
-            reason('licensing', 'outdated'),
-            reason('release', 'failing'),
-            reason('privacy', 'waived'),
+            setReason('docs', 'no_evidence'),
+            setReason('security', 'outdated'),
+            setReason('licensing', 'outdated'),
+            setReason('release', 'failing'),
+            setReason('privacy', 'waived'),
           ],
         },
       }),

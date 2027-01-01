@@ -2570,6 +2570,7 @@ async fn browser_repository_overview_requires_session_and_preserves_the_ledger_r
     });
     add_fields_required_by_pinned_overview_schema(&mut body["repositories"][0]);
     let mut deleted = body["repositories"][0].clone();
+    body["repositories"][0]["conditions"] = conditions_of_a_repository_never_set_up();
     deleted["repository_id"] = json!("17");
     deleted["deleted_at"] = json!("2026-11-20T09:00:00Z");
     let mut unverified = body["repositories"][0].clone();
@@ -2630,26 +2631,38 @@ async fn browser_repository_overview_requires_session_and_preserves_the_ledger_r
     )
     .await;
 
-    let mut malformed = body;
-    malformed["repositories"][0]
-        .as_object_mut()
-        .unwrap()
-        .remove("latest_check");
-    let upstream = malformed.to_string();
-    let site =
-        TestSite::start_with_ledger(Router::new().route(PATH, get(move || async { upstream })))
-            .await;
-    let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
-    assert_api_error(
-        site.get(PATH)
-            .header(header::COOKIE, session)
-            .send()
-            .await
-            .unwrap(),
-        StatusCode::SERVICE_UNAVAILABLE,
-        "ledger_unavailable",
-    )
-    .await;
+    for field in ["latest_check", "conditions"] {
+        let mut unusable = body.clone();
+        unusable["repositories"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove(field)
+            .unwrap();
+        let upstream = unusable.to_string();
+        let site =
+            TestSite::start_with_ledger(Router::new().route(PATH, get(move || async { upstream })))
+                .await;
+        let session = cookie_header(&cookie(&site.sign_in("allowed").await, SESSION).unwrap());
+        assert_api_error(
+            site.get(PATH)
+                .header(header::COOKIE, session)
+                .send()
+                .await
+                .unwrap(),
+            StatusCode::SERVICE_UNAVAILABLE,
+            "ledger_unavailable",
+        )
+        .await;
+    }
+}
+
+fn conditions_of_a_repository_never_set_up() -> Value {
+    let never = json!({ "state": "not_checked", "reason": "never", "since": null });
+    json!({
+        "full": never,
+        "lenient": never,
+        "ignored": { "state": "exempt", "reason": "ignored", "since": null }
+    })
 }
 
 const API_MONITORING: &str = "/v1/repositories/monitoring";

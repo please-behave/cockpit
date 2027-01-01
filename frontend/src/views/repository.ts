@@ -1090,11 +1090,11 @@ export class RepositoryView extends CockpitView<RepositoryData> {
     entry: RepositoryOverviewEntry,
     draft: MonitoringDraft,
   ) {
-    const result = repositoryState({
-      ...entry,
-      monitoring: draft.mode,
-      monitoring_note: draft.mode === 'full' ? null : draft.note.trim() || null,
-    })
+    const result = repositoryState(
+      { ...entry, monitoring_note: draft.note.trim() || null },
+      new Date(),
+      draft.mode,
+    )
     if (!result) {
       return nothing
     }

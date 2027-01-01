@@ -7,7 +7,15 @@ The ledger supplies the oldest covering sync completion, repository states
 (the [state table](https://github.com/please-behave/ledger/blob/main/why/contracts/read/repository-overview.md#heartbeat-and-status)),
 observed heads and latest reported checks. Every entry carries `archived` and
 the `monitoring` mode with its metadata and `viewer_administers`, whether the
-signed-in viewer administers the repository (REQ-0044). An entry may carry
+signed-in viewer administers the repository (REQ-0044). Every entry that is not
+archived, deleted or unverified carries `conditions`, the state the ledger
+determines for the repository under each monitoring mode with its reason and
+since when it holds (why:DEC-0083,
+[conditions](https://github.com/please-behave/ledger/blob/main/why/contracts/read/repository-overview.md#conditions));
+the Cockpit derives no state itself (REQ-0065). A ledger response with such an
+entry without `conditions` comes from a ledger older than the Cockpit requires
+and returns HTTP 503 with `{"code":"ledger_unavailable"}`, like a response that
+fails validation. An entry may carry
 `viewer_permission`, the highest level the stored access lists for the viewer
 (`pull`, `triage`, `push`, `maintain` or `admin`), `null` when no current stored
 access lists them and for a repository marked gone (ledger:CON-0024); the

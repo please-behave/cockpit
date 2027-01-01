@@ -140,7 +140,7 @@ description: >-
   five repositories in that state in aligned columns: the repository as a link
   to its page of REQ-0033, on one line, shortened where it does not fit, with
   the full name on hover and keyboard focus; the reason sentence of REQ-0065, which
-  wraps where it is long, and, where the derivation knows since when, for how
+  wraps where it is long, and, where the state carries since when, for how
   long as a duration, whatever the reason.
   Rows with a since come first, oldest first; the others follow by name.
   "All N to fix" in the heading row links to the list with s=to-fix.
