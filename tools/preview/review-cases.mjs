@@ -9,6 +9,7 @@ import {
 import { classCases } from './review-class-cases.mjs'
 import { registryCases } from './review-registry-cases.mjs'
 import { runsCases } from './review-runs-cases.mjs'
+import { signInCases } from './review-sign-in-cases.mjs'
 import { monitoringCases } from './review-monitoring-cases.mjs'
 import { policyCases } from './review-policy-cases.mjs'
 
@@ -972,14 +973,7 @@ const cases = [
     'Empty state',
   ],
   ...registryCases,
-  ['Sign in', '/sign-in', '.sign-in-card', '.sign-in-link', 'Sign-in action'],
-  [
-    'Sign in (ledger outage)',
-    '/preview/sign-in-unavailable',
-    '.sign-in-card',
-    '.sign-in-link',
-    'Why sign-in is not possible and the way back to it',
-  ],
+  ...signInCases,
   ['Status pills', '/preview/status-pill', 'main', tableRows, 'Status labels'],
   ['Charts', '/preview/charts', 'main', 'h2 ~ *', 'Charts with their tables'],
   [

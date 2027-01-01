@@ -65,6 +65,7 @@ const pages = new Map([
   ['/sign-in', 'sign-in.html'],
   ['/preview/sign-in-unavailable', 'sign-in-unavailable.html'],
   ['/preview/status-pill', 'status-pill-preview.html'],
+  ['/preview/consent', 'consent.html'],
   ['/preview/charts', 'charts-preview.html'],
 ])
 const reviewFiles = new Map([
@@ -197,6 +198,21 @@ function selectPreviewFixture(url, referer, isOverviewVariant) {
   }
 }
 
+// The cockpit fills these places of the consent page; here a long account and address stand in.
+const consentValues = {
+  account: 'Alexandra Featherstonehaugh-Montgomery',
+  address: 'http://localhost:53682/callback',
+  action: '/preview/consent',
+  viewer: '42',
+}
+
+async function readPage(page) {
+  const html = await readFile(join(dist, page), 'utf8')
+  return page === 'consent.html'
+    ? html.replace(/\{\{(\w+)\}\}/gu, (_, name) => consentValues[name])
+    : html
+}
+
 async function servePolicyWrite(request, response, url, policyFixture) {
   const chunks = []
   for await (const chunk of request) {
@@ -300,7 +316,7 @@ async function serve(request, response) {
     )
   }
   const page = pages.get(pathname) ?? 'index.html'
-  const html = await readFile(join(dist, page), 'utf8')
+  const html = await readPage(page)
   const referrer = request.headers.referer && new URL(request.headers.referer)
   const reviewFrame =
     request.headers['sec-fetch-dest'] === 'iframe' &&

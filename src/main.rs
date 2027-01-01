@@ -72,13 +72,19 @@ async fn run() -> Result<()> {
     let bind_addr = cockpit::bind_addr()?;
 
     let auth = Auth::from_env()?;
+    let mcp_enabled = cockpit::mcp_enabled()?;
     let listener = TcpListener::bind(bind_addr)
         .await
         .context("Cannot bind COCKPIT_BIND_ADDR")?;
     let shutdown = Shutdown::listen()?;
     tracing::info!(address = %listener.local_addr()?, "cockpit listening");
     tokio::spawn(report_ledger_readiness(ledger.clone()));
-    shutdown.serve(listener, web::router(ledger, &auth)).await
+    let router = if mcp_enabled {
+        web::router_with_mcp(ledger, &auth)
+    } else {
+        web::router(ledger, &auth)
+    };
+    shutdown.serve(listener, router).await
 }
 
 /// An operator sees at the start that the ledger is missing; the cockpit runs without it.

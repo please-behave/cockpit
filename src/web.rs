@@ -19,6 +19,7 @@ use crate::{
     auth::Auth,
     cache::{CacheOutcome, ResponseCache},
     ledger::{self, LedgerClient},
+    mcp::Mcp,
 };
 
 const CONTENT_SECURITY_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -29,8 +30,22 @@ pub fn router(ledger: LedgerClient, auth: &Auth) -> Router {
 
 /// The cockpit with the given response cache in place of one of the default bound.
 pub fn router_with_cache(ledger: LedgerClient, auth: &Auth, cache: ResponseCache) -> Router {
-    let logged = auth
-        .protect(Router::new().fallback(shell), {
+    build(ledger, auth, cache, None)
+}
+
+/// The cockpit that also offers its MCP endpoint and the authorization server for it.
+pub fn router_with_mcp(ledger: LedgerClient, auth: &Auth) -> Router {
+    let mcp = Mcp::new(auth, CONTENT_SECURITY_POLICY);
+    build(ledger, auth, ResponseCache::default(), Some(mcp))
+}
+
+fn build(ledger: LedgerClient, auth: &Auth, cache: ResponseCache, mcp: Option<Mcp>) -> Router {
+    let mut pages = Router::new().fallback(shell);
+    if let Some(mcp) = &mcp {
+        pages = pages.merge(mcp.consent_page());
+    }
+    let mut logged = auth
+        .protect(pages, {
             let cache = cache.clone();
             Arc::new(move |viewer: &str| cache.forget(viewer))
         })
@@ -38,8 +53,11 @@ pub fn router_with_cache(ledger: LedgerClient, auth: &Auth, cache: ResponseCache
         .merge(auth.sign_in_routes(ledger))
         .route("/v1", any(api::not_found))
         .route("/v1/", any(api::not_found))
-        .route("/v1/{*path}", any(api::not_found))
-        .layer(middleware::from_fn(log_request));
+        .route("/v1/{*path}", any(api::not_found));
+    if let Some(mcp) = mcp {
+        logged = logged.merge(mcp.routes());
+    }
+    let logged = logged.layer(middleware::from_fn(log_request));
     let unlogged = Router::new()
         .route("/healthz", get(health))
         .route("/readyz", get(health))
@@ -52,7 +70,7 @@ pub fn router_with_cache(ledger: LedgerClient, auth: &Auth, cache: ResponseCache
             header::CACHE_CONTROL,
             HeaderValue::from_static("no-store"),
         ))
-        .layer(SetResponseHeaderLayer::overriding(
+        .layer(SetResponseHeaderLayer::if_not_present(
             header::CONTENT_SECURITY_POLICY,
             HeaderValue::from_static(CONTENT_SECURITY_POLICY),
         ))

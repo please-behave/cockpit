@@ -87,6 +87,38 @@
     text-decoration: underline;
   }
 
+  .consent-card p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .consent-choices {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+    margin-block-start: var(--space-3);
+  }
+
+  .consent-choices button {
+    margin-block-start: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .consent-refuse {
+    min-block-size: var(--target-min-size);
+    padding: var(--control-padding-block) var(--control-padding-inline);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .consent-refuse:hover {
+    background: var(--surface-hover);
+  }
+
   @media (forced-colors: active) {
     .sign-in-link {
       background: var(--panel-surface);

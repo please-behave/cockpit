@@ -33,7 +33,7 @@ const RETURN_COOKIE: &str = "__Host-cockpit-return";
 const MAX_RETURN_LENGTH: usize = 2048;
 const SESSION_COOKIE: &str = "__Host-cockpit-session";
 const STATE_AGE: Duration = Duration::from_mins(10);
-const SESSION_AGE: Duration = Duration::from_hours(8);
+pub(crate) const SESSION_AGE: Duration = Duration::from_hours(8);
 
 type OAuthClient =
     BasicClient<EndpointSet, EndpointNotSet, EndpointNotSet, EndpointNotSet, EndpointSet>;
@@ -145,6 +145,11 @@ impl Auth {
                 self.clone(),
                 require_session,
             ))
+    }
+
+    /// The origin under which viewers reach the cockpit, as the callback URL names it.
+    pub(crate) fn public_url(&self) -> Option<&Url> {
+        self.oauth.redirect_uri().map(RedirectUrl::url)
     }
 
     pub(crate) fn has_live_session(jar: &PrivateCookieJar) -> bool {
@@ -408,7 +413,7 @@ fn live_value<'a>(cookie: &'a Cookie<'_>) -> Option<&'a str> {
     (expiry > unix_time()).then_some(value)
 }
 
-fn unix_time() -> u64 {
+pub(crate) fn unix_time() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(u64::MAX, |elapsed| elapsed.as_secs())

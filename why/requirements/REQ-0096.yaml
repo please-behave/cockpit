@@ -1,0 +1,20 @@
+id: REQ-0096
+name: MCP Endpoint for Agents
+area: authentication
+description: >-
+  While it is turned on (REQ-0095), /mcp serves the Model Context Protocol over
+  Streamable HTTP in revision 2026-07-28 and the earlier revisions of its
+  library, keeps no session on the server and offers no tools. A request with
+  an Origin other than the cockpit's public origin, which is that of
+  COCKPIT_GITHUB_CALLBACK_URL, returns 403, and a request for another host is
+  refused. A request without a live access token of this endpoint (REQ-0097)
+  returns 401 with a WWW-Authenticate header that names the protected resource
+  metadata. A request body above 64 KiB is refused. No credential but the
+  access token is accepted, in particular no session cookie and no token of the
+  code host.
+rationale: >-
+  Agents of different providers support different revisions, and an endpoint on
+  the public network must answer only the signed-in viewer's own program.
+decisions:
+  - DEC-0035
+  - why:DEC-0083

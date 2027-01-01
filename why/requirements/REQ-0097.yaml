@@ -1,0 +1,34 @@
+id: REQ-0097
+name: Agent Sign-In and Consent
+area: authentication
+description: >-
+  While the MCP endpoint is turned on (REQ-0095), the cockpit is the OAuth
+  authorization server of it, with its public origin as the issuer. It
+  publishes the protected resource metadata of /mcp (RFC 9728) and the
+  authorization server metadata (RFC 8414), which state PKCE with S256, public
+  clients and the iss response parameter and name neither client registration
+  nor refresh tokens. GET /oauth/authorize accepts the client ID
+  please-behave-agent and redirect addresses with http on 127.0.0.1, [::1] or
+  localhost, written as such, with any port and path. An unknown client or
+  address is answered with an error and never redirected to. PKCE with S256 is
+  required, and a resource other than the address of /mcp is refused. A viewer
+  without a live session signs in first and returns to the request (REQ-0063).
+  A consent page then always asks: it names the account, says that a program on
+  this computer will be able to read the viewer's findings for eight hours and
+  shows the redirect address. Only a same-origin submission counts; refusing
+  returns access_denied. Only this page allows a form submission, to the
+  cockpit and to the redirect address; as the Content-Security-Policy cannot
+  name an IPv6 address, it allows the http scheme for [::1]. Every answer to
+  the client names the issuer (RFC 9207). The code is sealed, bound to the
+  viewer, the redirect address, the PKCE challenge and the resource, valid for
+  one minute and exchanged at most once by an instance. POST /oauth/token
+  exchanges it for an access token that is sealed, valid for this endpoint only
+  and for eight hours, without a refresh token. A session cookie, a code and an
+  access token are never accepted in place of one another, and no code, token
+  or query appears in a log line.
+rationale: >-
+  An agent gets the rights of the person who agrees to it, for a working day,
+  without the cockpit storing anything or a code leaving the viewer's computer.
+decisions:
+  - DEC-0035
+  - why:DEC-0083

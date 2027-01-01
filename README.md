@@ -247,6 +247,12 @@ After setup, set those variables in the process environment before running:
 mise exec -- cargo run --locked
 ```
 
+Set `COCKPIT_MCP_ENABLED` to `true` to offer agents the MCP endpoint `/mcp`; it
+is `false` by default, and any other value stops the start. An agent signs its
+user in with the fixed client ID `please-behave-agent`, and the endpoint offers
+no tools yet. The reverse proxy must keep the host of the callback URL in
+`Host`.
+
 Set `COCKPIT_BIND_ADDR` to an IP address and port to override
 `127.0.0.1:8080`. The container image sets it to `0.0.0.0:8080` and exposes
 port 8080. An empty optional variable counts as unset, so an empty

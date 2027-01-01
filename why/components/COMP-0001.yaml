@@ -14,6 +14,8 @@ out_of_scope:
     owner: COMP-0003
   - description: "Reading the sign-in configuration from the environment at startup."
     owner: COMP-0004
+  - description: "Signing agents in and issuing credentials for them."
+    owner: COMP-0014
 must_not:
   - "Authorize by login name instead of the immutable user ID."
   - "Keep the sign-in token once the identity is known."

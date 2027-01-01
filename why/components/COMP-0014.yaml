@@ -1,0 +1,34 @@
+id: COMP-0014
+name: Agent Access
+purpose: "Serves the MCP endpoint for agents and issues the access tokens for it."
+scope:
+  - "Serves the MCP endpoint without sessions and refuses requests without a live access token."
+  - "Is the OAuth authorization server of the endpoint: metadata, authorization with consent and token."
+  - "Seals and opens authorization codes and access tokens, each for its purpose."
+  - "Keeps the IDs of the codes this instance has exchanged until they expire."
+out_of_scope:
+  - description: "Signing the viewer in and reading the session."
+    owner: COMP-0001
+  - description: "Reading evidence from the ledger."
+    owner: COMP-0002
+  - description: "Response headers, request lines and the route of the consent page behind the session."
+    owner: COMP-0003
+  - description: "Reading the setting that turns the endpoint on."
+    owner: COMP-0004
+must_not:
+  - "Log a code, an access token or a query string."
+  - "Accept a session cookie, a code or a token of the code host as an access token."
+  - "Redirect to an address that is not a loopback address of the viewer's computer."
+  - "Issue a credential without the viewer's consent."
+  - "Change anything through the endpoint."
+files:
+  - frontend/dist/consent.html
+  - src/mcp.rs
+  - src/mcp/authorization.rs
+  - src/mcp/sealed.rs
+depends_on:
+  - COMP-0001
+requirements:
+  - REQ-0095
+  - REQ-0096
+  - REQ-0097

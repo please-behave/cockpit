@@ -5,7 +5,8 @@ description: >-
   Lit templates escape all dynamic page output. Pages use no inline
   scripts or styles. Every HTTP response carries a Content-Security-Policy
   that allows scripts, styles, images and connections only from the same
-  origin and blocks all other sources, framing, base URLs and form submission.
+  origin and blocks all other sources, framing, base URLs and form submission,
+  except the consent page for agents (REQ-0097).
   Every response also carries protective headers for MIME sniffing and
   referrer disclosure.
 rationale: >-

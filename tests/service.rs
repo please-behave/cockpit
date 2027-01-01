@@ -225,6 +225,60 @@ fn ledger_with_readiness(status: Option<&'static str>) -> SocketAddr {
     address
 }
 
+// @verifies REQ-0095.
+#[test]
+fn startup_rejects_an_mcp_setting_that_is_neither_true_nor_false() {
+    for value in ["yes", "TRUE", "1", " true", "synthetic-secret"] {
+        let output = support::command()
+            .envs(support::AUTH_SETTINGS)
+            .env("COCKPIT_LEDGER_URL", "http://127.0.0.1:8080")
+            .env("COCKPIT_MCP_ENABLED", value)
+            .output()
+            .expect("run cockpit");
+        assert_eq!(output.status.code(), Some(1), "{value}");
+        let log: Value = serde_json::from_slice(&output.stderr).expect("one startup error");
+        assert_eq!(log["error"], "COCKPIT_MCP_ENABLED must be true or false");
+    }
+}
+
+// @verifies REQ-0095.
+#[tokio::test]
+async fn the_running_cockpit_offers_the_mcp_endpoint_only_when_turned_on() {
+    for (value, status) in [
+        (None, StatusCode::SEE_OTHER),
+        (Some(""), StatusCode::SEE_OTHER),
+        (Some("false"), StatusCode::SEE_OTHER),
+        (Some("true"), StatusCode::UNAUTHORIZED),
+    ] {
+        let mut command = support::command();
+        command
+            .envs(support::AUTH_SETTINGS)
+            .env("COCKPIT_LEDGER_URL", "http://127.0.0.1:1")
+            .env("COCKPIT_BIND_ADDR", "127.0.0.1:0")
+            .stderr(Stdio::piped());
+        if let Some(value) = value {
+            command.env("COCKPIT_MCP_ENABLED", value);
+        }
+        let mut cockpit = RunningCockpit(command.spawn().expect("start cockpit"));
+        let mut line = String::new();
+        let mut stderr = BufReader::new(cockpit.0.stderr.take().unwrap());
+        stderr.read_line(&mut line).expect("startup log");
+        let log: Value = serde_json::from_str(&line).expect("JSON startup log");
+        let address = log["address"].as_str().expect("listening");
+        let response = Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .no_proxy()
+            .timeout(Duration::from_secs(5))
+            .build()
+            .unwrap()
+            .get(format!("http://{address}/mcp"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status, "{value:?}");
+    }
+}
+
 // @verifies REQ-0001, REQ-0005.
 #[test]
 fn a_ledger_that_is_not_ready_is_logged_once_at_the_start() {

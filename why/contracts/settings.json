@@ -42,6 +42,12 @@
       "required": false,
       "default": "info",
       "secret": false
+    },
+    {
+      "name": "COCKPIT_MCP_ENABLED",
+      "required": false,
+      "default": "false",
+      "secret": false
     }
   ]
 }

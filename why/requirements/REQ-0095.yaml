@@ -1,0 +1,15 @@
+id: REQ-0095
+name: The MCP Endpoint Is Turned On by the Operator
+area: operations
+description: >-
+  The cockpit offers its MCP endpoint (REQ-0096) and the authorization server
+  for it (REQ-0097) only while COCKPIT_MCP_ENABLED is true. The setting is true
+  or false and false by default; any other value fails the start with an error
+  that names the variable. While it is off, every address of the endpoint and
+  of the authorization server behaves like any other address that the cockpit
+  does not know.
+rationale: >-
+  The endpoint sends names and states of private repositories to the model an
+  agent uses, which the organization has to decide.
+decisions:
+  - why:DEC-0083

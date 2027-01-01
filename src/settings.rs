@@ -36,6 +36,7 @@ settings! {
     GITHUB_CLIENT_SECRET: RequiredSecret = "COCKPIT_GITHUB_CLIENT_SECRET", RequiredSecret;
     LEDGER_URL: Required = "COCKPIT_LEDGER_URL", Required;
     LOG: &str = "COCKPIT_LOG", "info";
+    MCP_ENABLED: &str = "COCKPIT_MCP_ENABLED", "false";
 }
 
 impl<D> Setting<D> {
