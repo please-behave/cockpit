@@ -1,0 +1,61 @@
+id: DEC-0035
+name: Agents Sign In with a Sealed Token and a Fixed Client ID
+context: >-
+  The cockpit offers agents a read-only MCP endpoint for findings
+  (why:DEC-0083) and has to issue credentials of its own for it. The MCP
+  specification requires OAuth with tokens that are issued for the endpoint,
+  which GitHub does not offer. The cockpit keeps no session storage, several
+  instances can serve one viewer, and its only contact outside the
+  installation is the sign-in provider.
+decision: |-
+  The cockpit is the OAuth authorization server of its MCP endpoint and signs
+  the viewer in as it does for its pages (DEC-0003, DEC-0028).
+
+  Consent
+
+  - Every authorization asks the viewer, also during a live session, whether a
+    program on their computer may read their findings. Without consent no
+    credential is issued.
+
+  Client
+
+  - All MCP clients use one fixed, public client ID that the viewer enters in
+    the client. There is no client secret and no registration.
+  - The answer goes only to a loopback address of the viewer's computer, on any
+    port. PKCE is required.
+
+  Token
+
+  - The access token is sealed like a session, names the viewer's immutable
+    provider ID, its expiry and its purpose, and is stored nowhere. It is valid
+    only for the MCP endpoint, and a session cookie is not valid there.
+  - It expires after eight hours like a session. There is no refresh token; the
+    viewer signs in again.
+  - The ledger applies the viewer's current access to every read, so a token
+    never grants more than the stored access does (why:DEC-0069).
+
+  Known limits
+
+  - A single token cannot be revoked. Changing the cookie key ends all tokens
+    together with all sessions.
+  - OAuth requires an authorization code to be used once. Each instance ensures
+    that for the codes it has seen, but instances share nothing. A lifetime of
+    one minute and PKCE limit what a repeated code is worth.
+  - Agents that do not run on the viewer's computer, such as cloud agents and
+    CI, cannot sign in.
+
+  Rejected alternatives
+
+  - Client ID Metadata Documents, the way the MCP specification recommends.
+    They save entering the client ID, but the cockpit would fetch addresses
+    that a client names. They can be added later without breaking clients.
+  - Refresh tokens. Public clients need their rotation with detection of reuse,
+    which needs shared storage.
+  - Personal access tokens that the viewer creates. They are long-lived secrets
+    in configuration files and need storage and management.
+rationale: >-
+  An agent gets what the viewer's browser has: the same sign-in, lifetime and
+  rights. This needs no storage, no new outside contact and no administration.
+  Returning the code only to the viewer's computer keeps it from any other
+  server without checking who a client claims to be. Signing in once a working
+  day is the price, and during a live session it is only the consent.
